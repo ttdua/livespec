@@ -303,3 +303,25 @@ worktree is missing or dirty outside any unit, a required tool is missing.
 Precedence when several apply: `waiting-for-you` > `blocked` > `paused` >
 `running` > `waiting-external` > `queued` > `ready`. The status line lists every
 reason.
+
+## Review screen: Triage
+
+Question for the user: **what should this issue or idea become?**
+
+| Part | Shows |
+|---|---|
+| Source | the issue (title, body, comments) or the chat excerpt |
+| Scout report | summary, affected capabilities, related existing changes, open questions |
+| Proposal | attach to an existing change · one new change · **split into several changes** · small fix · decline (with reason) |
+| Proposed changes | per change: name, goal, priority, dependencies; a dependency graph when split |
+| Briefing | the agent's recommendation (labelled) |
+
+The user edits the proposal on the screen: rename, merge or split changes, edit
+dependencies (cycles refused), set priorities. On approval the changes are
+created **not started** (status `ready` or `blocked`).
+
+**Forge after triage.** The issue gets the label of every change it maps to
+(`livespec:<change-name>`, created when missing) and **one** comment listing the
+changes in dependency order. No sub-issues are created. When an issue maps to
+several changes, the application closes it when the **last** of them is done; a
+decline adds one comment with the reason and leaves the issue open for the user.
