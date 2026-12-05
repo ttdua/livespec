@@ -2,6 +2,9 @@
 
 Status: draft; decisions recorded as the discussion goes. Mockups come after.
 
+**Layout sketches in this file are examples to illustrate content, not the
+final design.** Only the listed decisions are binding once approved.
+
 ## Opening the app
 
 - `livespec` starts the background app and opens the browser at
@@ -60,6 +63,34 @@ issue write) when the project is added.
   message.
 - The chat contains **widgets** that the orchestrator provides.
 
+## Chat
+
+- **One chat per project**, shared by every change of the project. There is no
+  per-change chat.
+- A message refers to a change with `@<change-name>`; the orchestrator gets that
+  change's context.
+- The change page has an **Ask about this change** action that switches to the
+  chat with `@<change-name>` prefilled.
+
+## Change page
+
+Opened from a board row. Content (layout below is an example only):
+
+- header: change name, linked issues, PR, current phase, abandon action;
+- a bar that always shows what waits for the user on this change, with a link to
+  its review screen;
+- sections: overview (phase progress, past gates with who and when, issues and
+  PR), documents (proposal, design, durable docs), spec diff per capability,
+  units (state, Verify, red/green receipts, commits), review findings, activity
+  (timeline of events and workers, logs).
+
+```text
+(example layout)
+← Board   per-ip-cap   #12 · PR #30 · Build            [Abandon]
+● Waiting for you: U3 stuck, pick a way out          [Open review]
+[Overview] [Documents] [Spec] [Units] [Review] [Activity]
+```
+
 ## Chat widgets
 
 A widget is a reference to a domain object (kind + id), not a copy of it. It
@@ -87,6 +118,7 @@ A phase moves only through its gate or checks, so the board offers no way to mov
 one.
 
 ```text
+(example layout)
 ttdua/livespec                     [Board | Chat]            ● 2 waiting for you
 
 ▾ Define (1)
