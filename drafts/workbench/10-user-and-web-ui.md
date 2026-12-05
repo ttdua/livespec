@@ -58,11 +58,28 @@ issue write) when the project is added.
 - **Chat replaces the board** in the main area (a view switch, not a side panel).
   The switch keeps the state of each view: scroll position, open dialog, draft
   message.
-- The chat contains **widgets** that the orchestrator provides (see open
-  questions).
+- The chat contains **widgets** that the orchestrator provides.
+
+## Chat widgets
+
+A widget is a reference to a domain object (kind + id), not a copy of it. It
+always renders the **current** state, updated live over SSE. The message text
+around it already says what the state was when it was sent, so the widget shows
+no "at send time" marker.
+
+| Widget | Shows | Actions |
+|---|---|---|
+| Change | name, phase, unit progress, pending requests | open the change page |
+| Request | one gate, question, stuck report, triage, amendment or decision | open its review screen |
+| Worker | role, task or unit, state, short log tail | open the log, stop |
+| Scout report | summary, affected capabilities | open the full report |
+| Spec diff | the spec delta of a change | open the full diff |
+| PR / CI | PR state, checks, new review comments | open on the forge |
+| Issue | issue title, state, labels | open on the forge |
+
+A widget whose object was deleted (for example, an abandoned change) shows that
+state instead of disappearing.
 
 ## Open questions
 
 1. Board: columns and what a card shows.
-2. Chat widgets: which kinds, and whether they are live (update with state) or a
-   snapshot at the time of the message.
