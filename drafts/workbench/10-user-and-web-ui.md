@@ -142,3 +142,28 @@ status line (every pending item: what waits for the user, running workers, unit
 progress, external waits), time since the last change. A click opens the change
 page. Inside a group, rows waiting for the user come first, then the most
 recently updated.
+
+## Review screens: shared rules
+
+Every human request (gate, question, stuck report, amendment, triage, decision)
+opens a review screen that follows these rules:
+
+1. **Facts first.** What the application wrote (diffs, checks, receipts) comes
+   first. The agent's **briefing** (summary, watch points, recommended choice,
+   rationale) sits in its own area labelled as an agent recommendation.
+2. Answer buttons stay fixed at the bottom. The recommended choice is marked but
+   **never preselected**.
+3. **Only the user's click is an answer.** No tool or agent output can answer.
+4. **Live staleness.** If what the screen shows changes while it is open (new
+   commit, edited document), the screen says "Content changed" at once and
+   disables the answer buttons until the user reloads. An answer is also checked
+   on submit against the version the user saw.
+5. Notes may include **inline comments** on spec or diff lines; they go to the
+   worker together with the answer.
+6. Keyboard shortcuts for the main actions; earlier answers to the same request
+   can be viewed.
+
+**Request changes** goes straight to the orchestrator, which dispatches the
+worker to revise and asks again when done. The user sees only the next request.
+The orchestrator asks in chat only when the notes are ambiguous or contradict
+each other.
