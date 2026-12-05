@@ -271,6 +271,16 @@ a request; the user approves adding it. Cycles are refused.
 A dependency is satisfied when the change it points to is **done** (its pull
 request merged). Until then the dependent change is `blocked`.
 
+How far `blocked` reaches is a project setting `dependencyBlock`:
+
+- `start` (**default**): the dependent change cannot be started until every
+  dependency is done. Its spec is always written on code that already has them.
+- `build`: the dependent change can be started and go through define and plan in
+  parallel; it stops as `blocked` before build. When the dependencies are done,
+  its branch is rebased on the integration branch and build continues. If a
+  dependency changes its spec after the dependent change's plan was approved,
+  the dependent change goes back to define.
+
 ## Change status (derived)
 
 Besides its phase, a change has one derived **status**, with every reason listed:
