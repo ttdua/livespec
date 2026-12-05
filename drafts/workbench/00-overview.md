@@ -71,6 +71,7 @@ in one chat per project. It borrows the orchestrator/worker model and the
 | D9 | One Bun binary (`bun build --compile`): SvelteKit (adapter-bun), domain, orchestrator, MCP server, worker pool. | One stack; the heavy part is the agent processes, not the coordinator. Pending spike. |
 | D10 | pi is reached through a Rust `pi-acp`, rewritten from buzz-pi-acp: MCP via pi's built-in `registerMcpServer`, tool restriction via `--tools`. | Small, stable, low RAM per worker. |
 | D11 | Single user on localhost. Binds `127.0.0.1`, checks `Host`/`Origin`, random token in the URL opened at start. Closing the browser does not stop the app. | Protects the local API from other pages and processes. |
+| D13 | Vendor a thin fork of `@sveltejs/adapter-bun` (1.0.3) in the repo as `packages/adapter-bun`, adding an app-owned entry: the app's `main` parses argv, takes a single-instance lock, chooses the port, then starts `Bun.serve` with the adapter's `handler` and static routes, owns shutdown, and may add WebSocket routes. The fork keeps the upstream diff small so it can be rebased. | adapter-bun has no entry hook (spike used `instrumentation.server.ts` as a workaround) and its `envPrefix` guard rejects unknown variables. |
 | D12 | Issues are picked by the user from a dialog in the project chat (open issues list); no polling. | Simple; the user decides what enters the workflow. |
 
 ## Approaches considered
