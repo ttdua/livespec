@@ -1,0 +1,68 @@
+# A1 User ↔ web UI (DRAFT, being discussed)
+
+Status: draft; decisions recorded as the discussion goes. Mockups come after.
+
+## Opening the app
+
+- `livespec` starts the background app and opens the browser at
+  `http://127.0.0.1:<port>/?t=<token>`; the token becomes a cookie. If the app is
+  already running, the command opens a new tab on that instance.
+- Several tabs are kept live over SSE. Closing every tab does not stop the app or
+  its workers.
+- First run: environment check (`git`, `pi`, `pi-acp`), then **Connections**,
+  then **Add project**.
+- The first screen is the **project list**.
+
+## Connections (forge accounts)
+
+The user connects accounts explicitly: Settings → Connections → **Connect** →
+choose GitHub or Gitea → choose one of the accounts already logged in to the CLI.
+
+| Forge | Accounts offered | Token |
+|---|---|---|
+| GitHub | every host/account in `gh auth status` | `gh auth token -h <host> -u <user>` |
+| Gitea | every login in the `tea` config (url, user) | the login's token, read from the `tea` config file; `tea` is never run |
+
+- A connection stores only *which* account (forge, host, user, tea login name).
+  The token is read again when needed and kept in memory for a few minutes, so a
+  re-login or refresh in the CLI is picked up without reconnecting.
+- Each project is bound to one connection; commands pass the user explicitly,
+  so the CLI's active account does not matter.
+- Workers never see a token (D8).
+
+### Permission check
+
+On connect, and when the user presses **Check again**:
+
+| Forge | How the scopes are read | Required | When missing |
+|---|---|---|---|
+| GitHub | `X-OAuth-Scopes` header of an API call made with the token | `repo`, `read:org`; `workflow` only if changes may touch `.github/workflows/` | show the exact command: `gh auth refresh -h <host> -u <user> -s <missing scopes>`, then **Check again** |
+| Gitea | probe calls; Gitea answers 403 `token does not have at least one of required scope(s): [...]` for a missing scope | `write:repository`, `write:issue`, `read:user`, `read:organization` | Gitea cannot add scopes to an existing token: create a new token in *Settings → Applications* with the listed scopes, then update the tea login (`tea login delete <name>` + `tea login add --token …`), then **Check again** |
+
+Per repository, the app also checks the user's permission on that repo (push and
+issue write) when the project is added.
+
+## Projects
+
+- Location: `$HOME/ls_projects/<owner>/<repo>/` (root configurable in Settings).
+  Each change gets a worktree under `<repo>/.worktrees/<change-name>/`.
+- Clone over HTTPS with the token passed per command; the stored remote URL holds
+  no token.
+- **Add project:** choose a connection → search the repositories that account can
+  reach → pick → clone (reuse the folder if it exists with the same `origin`) →
+  open the project.
+
+## Project screen
+
+- **Default view: the project board.**
+- **Chat replaces the board** in the main area (a view switch, not a side panel).
+  The switch keeps the state of each view: scroll position, open dialog, draft
+  message.
+- The chat contains **widgets** that the orchestrator provides (see open
+  questions).
+
+## Open questions
+
+1. Board: columns and what a card shows.
+2. Chat widgets: which kinds, and whether they are live (update with state) or a
+   snapshot at the time of the message.
