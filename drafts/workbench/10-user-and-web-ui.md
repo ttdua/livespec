@@ -54,7 +54,7 @@ issue write) when the project is added.
 
 ## Project screen
 
-- **Default view: the project board.**
+- **Default view: the project board**, a task list grouped by state (below).
 - **Chat replaces the board** in the main area (a view switch, not a side panel).
   The switch keeps the state of each view: scroll position, open dialog, draft
   message.
@@ -80,6 +80,31 @@ no "at send time" marker.
 A widget whose object was deleted (for example, an abandoned change) shows that
 state instead of disappearing.
 
-## Open questions
+## Project board (task list)
 
-1. Board: columns and what a card shows.
+Not a kanban board. One list of changes, grouped by state; no drag and drop.
+A phase moves only through its gate or checks, so the board offers no way to move
+one.
+
+```text
+ttdua/livespec                     [Board | Chat]            ● 2 waiting for you
+
+▾ Waiting for you (2)
+  per-ip-cap      #12   Define   🚦 Define gate to review          3h
+  auth-refresh    #15   Build    ⛔ U3 stuck: pick a way out        20m
+▾ In progress (2)
+  auth-refresh    #15   Build    ⚙ 2 workers · units 3/5           now
+  search-index    #18   Review   ⚙ reviewer running                5m
+▾ Waiting for others (1)
+  rate-headers    #9    Ship     ⏳ CI running on PR #30           12m
+▸ Fixes (1)
+▸ Closed (5)
+```
+
+Row: change name, linked issues, phase, one status line saying who it waits for
+and what is needed, time since the last change. A click opens the change page.
+
+Open points for the board:
+
+- the exact groups (see the chat);
+- sort order inside a group.
