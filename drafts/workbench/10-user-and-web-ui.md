@@ -82,29 +82,31 @@ state instead of disappearing.
 
 ## Project board (task list)
 
-Not a kanban board. One list of changes, grouped by state; no drag and drop.
+Not a kanban board. One list of changes, grouped by **phase**; no drag and drop.
 A phase moves only through its gate or checks, so the board offers no way to move
 one.
 
 ```text
 ttdua/livespec                     [Board | Chat]            ● 2 waiting for you
 
-▾ Waiting for you (2)
-  per-ip-cap      #12   Define   🚦 Define gate to review          3h
-  auth-refresh    #15   Build    ⛔ U3 stuck: pick a way out        20m
-▾ In progress (2)
-  auth-refresh    #15   Build    ⚙ 2 workers · units 3/5           now
-  search-index    #18   Review   ⚙ reviewer running                5m
-▾ Waiting for others (1)
-  rate-headers    #9    Ship     ⏳ CI running on PR #30           12m
+▾ Define (1)
+  ● per-ip-cap    #12   🚦 Define gate to review               3h
+▾ Build (1)
+  ● auth-refresh  #15   ⛔ U3 stuck · ⚙ 2 workers · units 3/5   20m
+▾ Review (1)
+    search-index  #18   ⚙ reviewer running                    5m
+▾ Ship (1)
+    rate-headers  #9    ⏳ CI running on PR #30               12m
 ▸ Fixes (1)
 ▸ Closed (5)
 ```
 
-Row: change name, linked issues, phase, one status line saying who it waits for
-and what is needed, time since the last change. A click opens the change page.
+Groups follow the flow pack's phases in order (shape, define, plan, build,
+review, ship); an empty phase is hidden. Then **Fixes** (small-fix lane) and
+**Closed** (closed and abandoned changes, folded by default).
 
-Open points for the board:
-
-- the exact groups (see the chat);
-- sort order inside a group.
+Row: a dot when something waits for the user, change name, linked issues, one
+status line (every pending item: what waits for the user, running workers, unit
+progress, external waits), time since the last change. A click opens the change
+page. Inside a group, rows waiting for the user come first, then the most
+recently updated.
