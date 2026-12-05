@@ -209,3 +209,37 @@ Question for the user: **is this a sensible way to build it?**
 
 The default lets the user learn how agents split work before trusting the
 automatic mode.
+
+## Principle: structured data, derived state
+
+Workflow data is stored as typed records in SQLite, not as markdown text. The UI
+renders records; markdown is used only for free prose inside a record (a
+proposal's problem statement, a note).
+
+**State is derived, never typed in.** A state that follows from other records
+is computed by the domain and shown automatically; nobody (user or agent) sets
+it. Examples:
+
+| Object | Derived state | From |
+|---|---|---|
+| Unit | `blocked` | a unit in `Depends` is not done |
+| Unit | `ready` | every dependency done, plan locked, not started |
+| Unit | `running` | start receipt recorded, no finish receipt |
+| Unit | `stuck` | attempt cap reached and no stuck answer since |
+| Unit | `done` | green finish receipt at a commit on the branch |
+| Unit | `reopened` | a review finding inside its `Files` after done |
+| Change | phase | the latest valid gate result and checks |
+| Change | waiting for user | at least one open human request |
+| Change | coverage gaps | requirements or scenarios no unit covers |
+
+Agents write facts (a receipt, a finding, a document field) through tools; the
+domain derives states from facts.
+
+## Ratings: different for changes and units
+
+| Object | Rating | Values | Drives | Set by |
+|---|---|---|---|---|
+| Unit | difficulty | low, medium, high | worker model and thinking level (mapping in Settings), reviewers | rules at plan time, user can override on the plan gate |
+| Unit | tags | security, migration, api, ... | extra reviewers, plan gate escalation | rules, user override |
+| Change | priority | see open question | order in which the orchestrator gives worker slots to changes | open question |
+| Change | size | derived: unit count, capabilities, files | shown only; size limits | derived |
