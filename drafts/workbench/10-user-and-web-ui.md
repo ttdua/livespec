@@ -244,12 +244,32 @@ domain derives states from facts.
 | Change | priority | see open question | order in which the orchestrator gives worker slots to changes | open question |
 | Change | size | derived: unit count, capabilities, files | shown only; size limits | derived |
 
+## Starting a change
+
+A change is created (by triage or from chat) **not started**. Nothing runs on it
+until the user presses **Start** on the board or the change page. After Start,
+the orchestrator drives it through the phases; gates still wait for the user.
+The user can **Pause** a started change (no new worker is dispatched; running
+workers finish their current task) and **Resume** it.
+
 ## Change priority
 
 `urgent`, `high`, `normal` (default), `low`. Set by the user on the triage
-screen or the change page. The orchestrator gives free worker slots by priority,
-then by age (older first). An `urgent` change takes the next slot freed by a
-lower one; a running unit is never interrupted.
+screen or the change page. Among **started** changes, the orchestrator gives
+free worker slots by priority, then by start time (earlier first). An `urgent`
+change takes the next slot freed by a lower one; a running unit is never
+interrupted.
+
+## Change dependencies
+
+A change may depend on other changes (`dependsOn`). One idea or issue can produce
+several changes that depend on each other: triage may propose a split into
+several changes with their dependencies, and the user approves the split on the
+triage screen. A worker that discovers a missing dependency while working files
+a request; the user approves adding it. Cycles are refused.
+
+A dependency is satisfied when the change it points to is **done** (its pull
+request merged). Until then the dependent change is `blocked`.
 
 ## Change status (derived)
 
@@ -257,20 +277,19 @@ Besides its phase, a change has one derived **status**, with every reason listed
 
 | Status | Meaning | Derived from |
 |---|---|---|
-| `waiting-for-you` | an answer from the user is needed | an open human request (gate, question, stuck, amendment, triage, decision) |
-| `blocked` | no work can proceed, and no answer from the user alone unblocks it | see below |
-| `running` | at least one worker is working on it | a live worker session bound to the change |
-| `waiting-external` | the forge must act | CI running, PR waiting for merge or review |
-| `queued` | work is ready but no worker slot is free | ready work, no slot |
-| `idle` | nothing to do now | none of the above |
+| `blocked` | cannot start or continue | a change in `dependsOn` is not done; or a system problem (below) |
+| `ready` | not started, every dependency done: the user can start it | not started, no blocker |
+| `waiting-for-you` | started, an answer from the user is needed | an open human request (gate, question, stuck, amendment, decision) |
+| `running` | started, at least one worker is working on it | a live worker session bound to the change |
+| `waiting-external` | started, the forge must act | CI running, PR waiting for merge or review |
+| `queued` | started, work is ready but no worker slot is free | ready work, no slot |
+| `paused` | started, paused by the user | pause flag |
+| `done` / `abandoned` | closed | merged PR / abandon action |
 
-`blocked` reasons:
+System problems that block: the project's connection lacks a permission, the
+branch conflicts with the integration branch and needs a rebase decision, the
+worktree is missing or dirty outside any unit, a required tool is missing.
 
-- a change it depends on is not merged yet (see open question);
-- every remaining unit is `blocked` by dependencies that cannot progress;
-- the branch conflicts with the integration branch and needs a rebase decision;
-- a system problem: the project's connection lacks a permission, the worktree
-  is missing or dirty outside any unit, a required tool is not installed.
-
-Precedence when several apply: `waiting-for-you` > `blocked` > `running` >
-`waiting-external` > `queued` > `idle`. The status line lists every reason.
+Precedence when several apply: `waiting-for-you` > `blocked` > `paused` >
+`running` > `waiting-external` > `queued` > `ready`. The status line lists every
+reason.
