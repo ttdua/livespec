@@ -167,3 +167,30 @@ opens a review screen that follows these rules:
 worker to revise and asks again when done. The user sees only the next request.
 The orchestrator asks in chat only when the notes are ambiguous or contradict
 each other.
+
+## Review screen: Define gate
+
+Question for the user: **does the spec describe the behavior I want?**
+
+Content:
+
+| Part | Shows |
+|---|---|
+| What changes | the rendered proposal: problem, scope, out of scope |
+| Spec changes | per capability, per requirement (below) |
+| Capabilities and impact | new or modified capabilities, product impact |
+| Glossary | new terms; approving the gate approves them |
+| Checks | spec validation results |
+| Briefing | watch points and the agent's recommendation (labelled) |
+
+**Spec changes are shown by structure, not as a git diff (default).** Each
+requirement is a block labelled **New**, **Changed** or **Removed**. A Changed
+block expands to a word-level diff of that block. Scenarios are shown as
+WHEN/THEN cards. A toggle shows the raw `spec.md` diff instead.
+
+Inline comments attach to a requirement or a scenario (by its name), not to a
+line number, so they survive a revision of the file.
+
+**UI quality bar:** friendly to a non-expert reader. Plain-language labels,
+clear visual hierarchy (what changed stands out, unchanged context is muted),
+progressive disclosure (details on demand), no internal ids in the main view.
