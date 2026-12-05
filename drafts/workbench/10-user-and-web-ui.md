@@ -415,3 +415,27 @@ change has a draft delta for it.
   When another change merges a newer version first, the change becomes
   `blocked` with the reason "spec conflict"; an author worker proposes a merged
   delta, and the user reviews it again on the Define gate.
+
+## Watching workers
+
+- **Change page, Activity:** one row per worker session: role, unit or task,
+  agent and model, run time, state. Opening a row shows the live activity stream:
+  agent messages, tool calls, edited files with diffs, command output.
+- **Chat:** the Worker widget shows a short version of the same.
+- **Stop:** the user can stop a worker. A stop does not count as a failed
+  attempt; the task goes back to the queue and the orchestrator dispatches it
+  again.
+- **No direct messages to workers.** Every instruction goes through the
+  orchestrator in the project chat; the orchestrator decides to stop a worker or
+  pass the instruction on. This keeps one line of conversation and an
+  orchestrator that always knows what changed.
+
+## Project settings (so far)
+
+| Setting | Default | Other values |
+|---|---|---|
+| connection | the account chosen when the project was added | another connected account |
+| `planGate` | `always` | `on-escalation` |
+| `dependencyBlock` | `start` | `build` |
+| `specConcurrency` | `lock` | `detect` |
+| difficulty → model | low: fast model, medium: default model, high: strongest model, high thinking | custom mapping |
