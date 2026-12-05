@@ -325,3 +325,31 @@ created **not started** (status `ready` or `blocked`).
 changes in dependency order. No sub-issues are created. When an issue maps to
 several changes, the application closes it when the **last** of them is done; a
 decline adds one comment with the reason and leaves the issue open for the user.
+
+## Other review screens
+
+| Screen | Question for the user | Main content | Choices |
+|---|---|---|---|
+| Question | what does the agent need to know? | the question, blocking or not, 2–4 candidate answers with descriptions | a candidate · write my own · answer later (non-blocking) |
+| Stuck | how do we get past this? | the stuck unit, attempt history with failure output, the agent's hypothesis, 2–3 options | choose an option (restarts the attempt budget) · dismiss (does not restart it) |
+| Amendment | may a locked unit change? | old and new unit side by side, affected dependent units | approve · request changes · dismiss |
+| New dependency | add this dependency? | the change, the reason, the dependency graph after adding it | add · refuse |
+
+## Review screen: Ship gate and merge
+
+Ship gate content: durable docs table, review summary (disputed and rebutted
+findings with the verifier's reason, follow-ups), the full diff, CI state.
+Follow-ups can be turned into forge issues with one action.
+
+After the ship gate is approved, the application marks the PR ready and requests
+the configured reviewers. **Merge happens in the app**:
+
+- Merge method is always **squash**.
+- When the PR has CI checks, the **Merge** button appears only when every
+  required check has passed (and the forge's branch protection allows it).
+- When the PR has no CI checks at all (for example, before the project has CI),
+  the button appears with a **warning** that nothing was checked by CI.
+- Merging cannot be undone, so the button asks for a separate confirmation.
+- After the merge the application closes the change, deletes the branch and
+  worktree, comments on the linked issues and closes an issue when its last
+  change is done.
