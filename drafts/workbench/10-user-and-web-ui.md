@@ -243,3 +243,34 @@ domain derives states from facts.
 | Unit | tags | security, migration, api, ... | extra reviewers, plan gate escalation | rules, user override |
 | Change | priority | see open question | order in which the orchestrator gives worker slots to changes | open question |
 | Change | size | derived: unit count, capabilities, files | shown only; size limits | derived |
+
+## Change priority
+
+`urgent`, `high`, `normal` (default), `low`. Set by the user on the triage
+screen or the change page. The orchestrator gives free worker slots by priority,
+then by age (older first). An `urgent` change takes the next slot freed by a
+lower one; a running unit is never interrupted.
+
+## Change status (derived)
+
+Besides its phase, a change has one derived **status**, with every reason listed:
+
+| Status | Meaning | Derived from |
+|---|---|---|
+| `waiting-for-you` | an answer from the user is needed | an open human request (gate, question, stuck, amendment, triage, decision) |
+| `blocked` | no work can proceed, and no answer from the user alone unblocks it | see below |
+| `running` | at least one worker is working on it | a live worker session bound to the change |
+| `waiting-external` | the forge must act | CI running, PR waiting for merge or review |
+| `queued` | work is ready but no worker slot is free | ready work, no slot |
+| `idle` | nothing to do now | none of the above |
+
+`blocked` reasons:
+
+- a change it depends on is not merged yet (see open question);
+- every remaining unit is `blocked` by dependencies that cannot progress;
+- the branch conflicts with the integration branch and needs a rebase decision;
+- a system problem: the project's connection lacks a permission, the worktree
+  is missing or dirty outside any unit, a required tool is not installed.
+
+Precedence when several apply: `waiting-for-you` > `blocked` > `running` >
+`waiting-external` > `queued` > `idle`. The status line lists every reason.
