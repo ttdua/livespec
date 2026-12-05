@@ -194,3 +194,18 @@ line number, so they survive a revision of the file.
 **UI quality bar:** friendly to a non-expert reader. Plain-language labels,
 clear visual hierarchy (what changed stands out, unchanged context is muted),
 progressive disclosure (details on demand), no internal ids in the main view.
+
+## Review screen: Plan gate
+
+Question for the user: **is this a sensible way to build it?**
+
+**When it is asked.** Per project setting `planGate`:
+
+- `always` (**default**): every plan comes to the user.
+- `on-escalation`: the application approves a plan alone when every check passes,
+  and asks only when a waivable check fails (more than 8 units or 3
+  capabilities), the plan review found a critical issue, or a unit is tagged
+  `security` or `migration`. The request then states why it escalated.
+
+The default lets the user learn how agents split work before trusting the
+automatic mode.
