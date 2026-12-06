@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Implement `discovery.rs`: locate pi (env override, PATH, well-known directories), run `--version`, parse it, enforce the 1.0.4 minimum
-- [ ] 2.2 Implement `initialize` in `agent.rs` with the advertised capabilities and the error codes `-32001` and `-32004`
-- [ ] 2.3 Tests: supported pi, missing pi, pi too old, version unreadable
+- [x] 2.1 Implement `discovery.rs`: locate pi (env override, PATH, well-known directories), run `--version`, parse it, enforce the 1.0.4 minimum
+- [x] 2.2 Implement `initialize` in `agent.rs` with the advertised capabilities and the error codes `-32001` and `-32004`
+- [x] 2.3 Tests: supported pi, missing pi, pi too old, version unreadable
 
 ## 3. Session launch: metadata, flags and MCP bridge
 
