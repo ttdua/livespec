@@ -695,3 +695,57 @@ so an agent's judgement can be wrong but never unsafe.
 Example: the orchestrator decides *that* a message goes to `per-ip-cap` (agent,
 routing skill); the routing tool checks that the change exists and is not
 closed, stores the Input and delivers it (code).
+
+## Model roster and rule-based matching (proposal; supersedes the tier mapping above)
+
+No Jev for now: models are chosen by rules. Unlike pi-jev-pilot (one model per
+tier), the workbench has a **roster**: many models from many ACP agents, several
+of them at the same level, like a team with several seniors, juniors and
+freshers.
+
+### Roster entry (Settings → Agents → Models)
+
+| Field | Values | Meaning |
+|---|---|---|
+| agent + model | e.g. `pi / openai/sol-6.2`, `pi / anthropic/opus-5.5`, `gemini-cli / gemini-4-neon` | read from each agent over ACP; the user picks which go into the roster |
+| level | `fresher` · `junior` · `senior` · `principal` | how much the model can be trusted with; several models may share a level |
+| strengths | tags from a fixed list (below), each optionally weighted | what the model is good at |
+| cost | `low` · `medium` · `high` | used to break ties |
+| limits | max concurrent sessions, context size, enabled | |
+| thinking | default level and allowed range | |
+
+Fixed strength tags (first proposal): `spec-writing`, `planning`,
+`frontend`, `backend`, `systems`, `data`, `security`, `testing`, `review`,
+`refactor`, `long-context`, `vision`, `speed`.
+
+### Task profile (derived by code)
+
+Every session launch gets a profile from data the application already has:
+
+| Input | Example |
+|---|---|
+| role | shaping, main, scout, implementer, reviewer (persona), verifier |
+| required level | from unit difficulty (low → junior, medium → senior, high → principal), from role (main and shaping ≥ senior, scout ≥ fresher), raised one level per failed attempt |
+| wanted strengths | from role (reviewer → `review`), unit tags (`security`, `ui` → `frontend`, `migration` → `data`), file kinds (`*.svelte` → `frontend`), context size (`long-context`) |
+| change mode | `budget` / `standard` / `premium`, per project and per change |
+
+### Matching rule (code)
+
+1. **Filter:** enabled, level ≥ required, a free session slot, context large
+   enough.
+2. **Score** each candidate: strength match (sum of matched strength weights),
+   minus a penalty for each level above the required one (do not waste a
+   principal on a fresher task), adjusted by mode (`budget` favours low cost,
+   `premium` favours higher level).
+3. **Ties between peers:** least busy first, then least recently used, so equal
+   models share the work.
+4. **Diversity:** a reviewer or verifier of a unit or change never uses the
+   model that implemented it, when a peer exists.
+5. **Retry:** after a failed attempt the next attempt prefers a peer that has
+   not tried the unit, before raising the level.
+6. **Nothing fits:** relax in order (cost, strengths, then the level by one step
+   up); if still nothing, the launch waits as `queued` and the change shows why.
+
+The chosen model, its score and the reason are recorded on the step and shown
+on the timeline. The user can override the model of a change, a unit or a
+session launch from its dialog.
