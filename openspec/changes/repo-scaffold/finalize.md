@@ -7,7 +7,7 @@
 
 **Change**: `repo-scaffold`
 **Finalized at**: `2026-12-06T15:20Z`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/repo-scaffold`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (none yet; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/65` (title `feat(repo-scaffold): set up Bun monorepo, check gate and CI`, closes #2; the owner chose this title instead of the suggested one)
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/65#issuecomment-7459672520)
 
 ---
 
@@ -46,10 +46,12 @@
 
 - **Baseline status at finish**: `passing`. `bun run check` exit 0 (24 pass / 0 fail) in the worktree before the merge, and again after the fast-forward on `change/repo-scaffold` following `bun install --frozen-lockfile`.
 
+- **CI on the PR**: `ci / check` passed on `ubuntu-latest` in 18s (https://github.com/ttdua/livespec/actions/runs/47665557712). This closes the acceptance criterion "CI runs and passes on a pull request" and the Linux half of "Clean clone installs", both not verified in verify.md.
+
 Finalize also recorded the internal contract drift that verify found (`PackageJson.license`) in plan.md and apply.md. Documentation only; no code changed.
 
 ---
 
 ## Next step
 
-Wait for the PR code review; the logic pre-review has already happened. After approval, run `/opsx-archive` on this feature branch so the archive commits land here, then push them to update the PR. Then merge the PR with `gh pr merge --squash --delete-branch` or the GitHub UI. That single merge lands the implementation and the archive in `main`. Acceptance check still open: the first GitHub Actions `ci / check` run on the PR must pass.
+Wait for the review of PR #65. After approval, run `/opsx-archive` on this feature branch so the archive commits land here, then push them to update the PR. Then merge the PR with `gh pr merge --squash --delete-branch` or the GitHub UI. That single merge lands the implementation and the archive in `main`.
