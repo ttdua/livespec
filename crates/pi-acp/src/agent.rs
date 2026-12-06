@@ -54,17 +54,20 @@ impl Adapter {
         self.outbound_tx = None;
     }
 
-    pub async fn handle_request(&mut self, method: &str, params: Value) -> Result<Value, AcpError> {
+    pub async fn handle_request(
+        &mut self,
+        method: &str,
+        _params: Value,
+    ) -> Result<Value, AcpError> {
         match method {
-            "initialize" => self.initialize(&params).await,
+            "initialize" => self.initialize().await,
             _ => Err(method_not_found(method)),
         }
     }
 
-    async fn initialize(&mut self, params: &Value) -> Result<Value, AcpError> {
+    async fn initialize(&mut self) -> Result<Value, AcpError> {
         self.ensure_supported_pi().await?;
         // Only ACP v1 is spoken: echo 1, answer 1 for anything else.
-        let _requested = params.get("protocolVersion");
         Ok(json!({
             "protocolVersion": 1,
             "agentCapabilities": {

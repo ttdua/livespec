@@ -34,6 +34,8 @@ impl AdapterProcess {
         let mut child = Command::new(ADAPTER_BIN)
             .env_clear()
             .env("PATH", "/nonexistent-pi-acp-test")
+            // Test-only knob: skip /opt/homebrew and /usr/local probing.
+            .env("PI_ACP_TEST_NO_SYSTEM_DIRS", "1")
             .envs(extra.iter().map(|(k, v)| (*k, *v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

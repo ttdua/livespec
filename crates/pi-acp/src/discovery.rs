@@ -14,6 +14,12 @@ pub const PI_BIN_ENV: &str = "PI_ACP_PI_BIN";
 pub const PI_CANDIDATES_ENV: &str = "PI_ACP_PI_CANDIDATES";
 const PI_BINARY: &str = "pi";
 
+/// System install prefixes probed after user-level locations.
+const SYSTEM_PI_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin"];
+/// Test-only knob (not a public contract, intentionally undocumented in
+/// README): `1` skips `SYSTEM_PI_DIRS` so black-box tests are hermetic.
+pub const NO_SYSTEM_DIRS_ENV: &str = "PI_ACP_TEST_NO_SYSTEM_DIRS";
+
 /// Lowest supported pi version.
 pub const MIN_PI_VERSION: (u32, u32, u32) = (1, 0, 4);
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
@@ -61,16 +67,24 @@ pub fn resolve_pi(get_env: impl Fn(&str) -> Option<String>) -> Result<PathBuf, D
             Err(DiscoveryError::OverrideInvalid { path })
         };
     }
+    let system_dirs = if get_env(NO_SYSTEM_DIRS_ENV).as_deref() == Some("1") {
+        &[]
+    } else {
+        SYSTEM_PI_DIRS
+    };
     find_on_path(PI_BINARY, get_env("PATH").as_deref())
         .or_else(|| {
-            well_known_pi_locations(&get_env)
+            well_known_pi_locations(&get_env, system_dirs)
                 .into_iter()
                 .find(|p| is_executable_file(p))
         })
         .ok_or(DiscoveryError::NotFound)
 }
 
-fn well_known_pi_locations(get_env: &impl Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+fn well_known_pi_locations(
+    get_env: &impl Fn(&str) -> Option<String>,
+    system_dirs: &[&str],
+) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(home) = get_env("HOME")
         .filter(|v| !v.trim().is_empty())
@@ -110,8 +124,7 @@ fn well_known_pi_locations(get_env: &impl Fn(&str) -> Option<String>) -> Vec<Pat
             );
         }
     }
-    out.push(PathBuf::from("/opt/homebrew/bin").join(PI_BINARY));
-    out.push(PathBuf::from("/usr/local/bin").join(PI_BINARY));
+    out.extend(system_dirs.iter().map(|d| Path::new(d).join(PI_BINARY)));
     if let Some(extra) = get_env(PI_CANDIDATES_ENV).filter(|v| !v.trim().is_empty()) {
         out.extend(
             extra
@@ -161,6 +174,14 @@ pub async fn check_version(program: &Path) -> Result<(u32, u32, u32), DiscoveryE
         Ok(Err(e)) => return unparseable(format!("failed to run `--version`: {e}")),
         Err(_) => return unparseable("`--version` timed out after 5s".to_owned()),
     };
+    if !output.status.success() {
+        return unparseable(format!(
+            "exit status {}: {}{}",
+            output.status,
+            String::from_utf8_lossy(&output.stdout).trim(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
     // Older pi builds print the version on stderr.
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     if text.trim().is_empty() {
@@ -256,14 +277,29 @@ mod tests {
             ("PATH", "/nonexistent"),
             ("HOME", "/nonexistent"),
             (PI_CANDIDATES_ENV, dir.join("c").to_str().unwrap()),
+            (NO_SYSTEM_DIRS_ENV, "1"),
         ]));
-        // A real /opt/homebrew or /usr/local install is probed first.
-        assert!(got.is_ok());
-        let locations = well_known_pi_locations(&env(&[(
-            PI_CANDIDATES_ENV,
-            dir.join("c").to_str().unwrap(),
-        )]));
-        assert_eq!(locations.last(), Some(&pi));
+        assert_eq!(got, Ok(pi));
+    }
+
+    #[test]
+    fn test_knob_disables_system_dirs() {
+        let on = well_known_pi_locations(&env(&[]), SYSTEM_PI_DIRS);
+        assert!(on.iter().any(|p| p.starts_with("/usr/local/bin")));
+        let off = well_known_pi_locations(&env(&[]), &[]);
+        assert!(off.is_empty());
+    }
+
+    #[tokio::test]
+    async fn nonzero_exit_is_unparseable() {
+        let dir = scratch("exit");
+        let bin = dir.join("pi-fail");
+        fs::write(&bin, "#!/bin/sh\necho 'pi 1.8.0'\nexit 3\n").unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let err = check_version(&bin).await.unwrap_err();
+        assert!(
+            matches!(&err, DiscoveryError::Unparseable { output } if output.contains("pi 1.8.0"))
+        );
     }
 
     #[test]
