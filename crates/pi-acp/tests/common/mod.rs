@@ -1,0 +1,334 @@
+//! Shared black-box test harness: drives the real `pi-acp` binary at its
+//! stdio boundary and scripts the fake-pi stub via env vars (PRD Testing
+//! Decisions). No network, no real pi.
+
+// Each test binary links this module but uses a different subset.
+#![allow(dead_code)]
+
+use std::io::{Read, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+pub const ADAPTER_BIN: &str = env!("CARGO_BIN_EXE_pi-acp");
+pub const FAKE_PI_BIN: &str = env!("CARGO_BIN_EXE_fake-pi");
+pub const FRAME_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Drives one adapter process: frames in on stdin, raw lines out from
+/// stdout (with `\n` kept so framing is assertable), stderr captured
+/// for failure diagnostics.
+pub struct AdapterProcess {
+    pub child: Child,
+    stdin: Option<std::process::ChildStdin>,
+    lines: mpsc::Receiver<String>,
+    stderr: Arc<Mutex<Vec<u8>>>,
+}
+
+impl AdapterProcess {
+    /// Spawn with a scrubbed environment: only `extra` vars are set and
+    /// PATH points nowhere, so discovery can only see `PI_ACP_PI_BIN`.
+    pub fn spawn(extra: &[(&str, &str)]) -> Self {
+        let mut child = Command::new(ADAPTER_BIN)
+            .env_clear()
+            .env("PATH", "/nonexistent-pi-acp-test")
+            .envs(extra.iter().map(|(k, v)| (*k, *v)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn pi-acp");
+
+        let stdin = child.stdin.take().expect("adapter stdin");
+        let stdout = child.stdout.take().expect("adapter stdout");
+        let stderr = child.stderr.take().expect("adapter stderr");
+
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut stdout = stdout;
+            let mut buf = Vec::new();
+            loop {
+                buf.clear();
+                // Read a full line including its terminator so tests can
+                // assert on exact framing.
+                let mut byte = [0u8; 1];
+                loop {
+                    match stdout.read(&mut byte) {
+                        Ok(0) => return,
+                        Ok(_) if byte[0] == b'\n' => {
+                            buf.push(b'\n');
+                            let _ = tx.send(String::from_utf8_lossy(&buf).into_owned());
+                            break;
+                        }
+                        Ok(_) => buf.push(byte[0]),
+                        Err(_) => return,
+                    }
+                }
+            }
+        });
+
+        let stderr_shared = Arc::new(Mutex::new(Vec::new()));
+        let stderr_sink = Arc::clone(&stderr_shared);
+        std::thread::spawn(move || {
+            let mut stderr = stderr;
+            let mut chunk = [0u8; 4096];
+            loop {
+                match stderr.read(&mut chunk) {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => stderr_sink.lock().unwrap().extend_from_slice(&chunk[..n]),
+                }
+            }
+        });
+
+        Self {
+            child,
+            stdin: Some(stdin),
+            lines: rx,
+            stderr: stderr_shared,
+        }
+    }
+
+    /// Send one frame (a JSON value) as a single LF-terminated line.
+    pub fn send_json(&mut self, frame: &Value) {
+        self.send(&frame.to_string());
+    }
+
+    pub fn send(&mut self, line: &str) {
+        self.send_raw(line.as_bytes());
+        self.send_raw(b"\n");
+    }
+
+    pub fn send_raw(&mut self, bytes: &[u8]) {
+        self.stdin
+            .as_mut()
+            .expect("adapter stdin already closed")
+            .write_all(bytes)
+            .and_then(|_| self.stdin.as_mut().unwrap().flush())
+            .expect("write frame to adapter stdin");
+    }
+
+    /// Read one output line (raw, terminator included) or panic with the
+    /// captured stderr.
+    pub fn next_line(&self) -> String {
+        match self.lines.recv_timeout(FRAME_TIMEOUT) {
+            Ok(line) => line,
+            Err(_) => panic!(
+                "timed out waiting for adapter frame; stderr so far: {:?}",
+                String::from_utf8_lossy(&self.stderr.lock().unwrap())
+            ),
+        }
+    }
+
+    pub fn next_frame(&self) -> Value {
+        let line = self.next_line();
+        serde_json::from_str(line.trim_end_matches('\n'))
+            .unwrap_or_else(|e| panic!("frame is not JSON ({e}): {line:?}"))
+    }
+
+    pub fn assert_no_frame_soon(&self) {
+        assert!(
+            self.lines.recv_timeout(Duration::from_millis(300)).is_err(),
+            "expected no frame, got: {:?}",
+            self.lines.try_recv()
+        );
+    }
+
+    pub fn close_stdin(&mut self) {
+        // Dropping the pipe handle closes stdin.
+        self.stdin = None;
+    }
+
+    /// Wait for the child to exit, with a test deadline.
+    pub fn wait_exit(&mut self) -> std::process::ExitStatus {
+        let child = &mut self.child;
+        let (done_tx, done_rx) = mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(move || {
+                let _ = done_tx.send(child.wait().expect("wait adapter"));
+            });
+            done_rx
+                .recv_timeout(FRAME_TIMEOUT)
+                .expect("adapter did not exit after stdin EOF")
+        })
+    }
+
+    /// Poll the captured stderr until it contains `needle`, then return
+    /// the full text so far (startup diagnostics land before any frame
+    /// is answered, so waiting on a first frame first is deterministic).
+    pub fn wait_stderr_contains(&self, needle: &str) -> String {
+        let deadline = Instant::now() + FRAME_TIMEOUT;
+        loop {
+            let text = String::from_utf8_lossy(&self.stderr.lock().unwrap()).into_owned();
+            if text.contains(needle) {
+                return text;
+            }
+            if Instant::now() >= deadline {
+                panic!(
+                    "timed out waiting for adapter stderr to contain {needle:?}; stderr: {text:?}"
+                );
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    /// Snapshot the captured stderr text so far.
+    pub fn stderr_text(&self) -> String {
+        String::from_utf8_lossy(&self.stderr.lock().unwrap()).into_owned()
+    }
+}
+
+impl Drop for AdapterProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Standard `initialize` params used by every test session flow.
+pub fn initialize_params() -> Value {
+    json!({
+        "protocolVersion": 1,
+        "clientCapabilities": {"fs": {"readTextFile": true, "writeTextFile": true}},
+    })
+}
+
+/// Per-test scratch directory (unique per test + run).
+pub fn temp_dir(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "pi-acp-{tag}-{}-{}",
+        std::process::id(),
+        nanos_suffix()
+    ));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    dir
+}
+
+fn nanos_suffix() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    COUNTER.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Env vars pointing the adapter's pi Runtime at the fake-pi stub with
+/// per-process (`{pid}`-templated) logs under `dir` and the given fixture.
+pub fn fake_pi_env(dir: &std::path::Path, fixture: &std::path::Path) -> Vec<(String, String)> {
+    [
+        ("PI_ACP_PI_BIN", FAKE_PI_BIN.to_string()),
+        (
+            "FAKE_PI_STDIN_LOG",
+            dir.join("stdin-{pid}.log").display().to_string(),
+        ),
+        (
+            "FAKE_PI_ARGS_LOG",
+            dir.join("args-{pid}.log").display().to_string(),
+        ),
+        (
+            "FAKE_PI_CWD_LOG",
+            dir.join("cwd-{pid}.log").display().to_string(),
+        ),
+        ("FAKE_PI_FIXTURE", fixture.display().to_string()),
+    ]
+    .map(|(k, v)| (k.to_string(), v))
+    .to_vec()
+}
+
+/// Poll a file until it exists and contains `needle`, or panic.
+pub fn wait_for_file_contains(path: &std::path::Path, needle: &str) -> String {
+    let deadline = Instant::now() + FRAME_TIMEOUT;
+    loop {
+        if let Ok(content) = std::fs::read_to_string(path)
+            && content.contains(needle)
+        {
+            return content;
+        }
+        if Instant::now() >= deadline {
+            let content = std::fs::read_to_string(path).unwrap_or_default();
+            panic!(
+                "timed out waiting for {:?} to contain {needle:?}; content: {content:?}",
+                path.display()
+            );
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Resolve the single `{pid}`-templated log file in `dir` matching
+/// `prefix` + digits + `suffix`, asserting exactly one match exists.
+pub fn sole_log_path(dir: &std::path::Path, prefix: &str, suffix: &str) -> std::path::PathBuf {
+    let matches: Vec<_> = std::fs::read_dir(dir)
+        .expect("read log dir")
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| {
+                    n.starts_with(prefix)
+                        && n.ends_with(suffix)
+                        && n[prefix.len()..n.len() - suffix.len()]
+                            .chars()
+                            .all(|c| c.is_ascii_digit())
+                })
+                .unwrap_or(false)
+        })
+        .collect();
+    assert_eq!(
+        matches.len(),
+        1,
+        "expected exactly one {prefix}*{suffix} log in {}: {matches:?}",
+        dir.display()
+    );
+    matches[0].clone()
+}
+
+/// Read one `{pid}`-templated log file in `dir` matching `glob_prefix`
+/// (e.g. "stdin-"), asserting exactly one match exists.
+pub fn sole_log(dir: &std::path::Path, prefix: &str, suffix: &str) -> String {
+    std::fs::read_to_string(sole_log_path(dir, prefix, suffix)).expect("read log")
+}
+
+/// Build a JSON-RPC 2.0 request frame.
+pub fn request(id: u64, method: &str, params: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
+/// Absolute path of a file under `tests/fixtures/`.
+pub fn fixture_path(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join(name)
+}
+
+/// Read a JSONL file into values (blank lines skipped).
+pub fn read_json_lines(path: &std::path::Path) -> Vec<Value> {
+    std::fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("bad JSON line {l:?}: {e}")))
+        .collect()
+}
+
+/// Collect `{pid}`-templated stdin logs (`stdin-<pid>.log`) in `dir` as
+/// `(pid, lines)`, sorted by pid. Each line is parsed as JSON.
+pub fn pid_logs(dir: &std::path::Path) -> Vec<(u32, Value)> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("read log dir").flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(pid) = name
+            .strip_prefix("stdin-")
+            .and_then(|r| r.strip_suffix(".log"))
+            .and_then(|p| p.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        for line in read_json_lines(&entry.path()) {
+            out.push((pid, line));
+        }
+    }
+    out.sort_by_key(|(pid, _)| *pid);
+    out
+}
