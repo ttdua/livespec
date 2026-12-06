@@ -72,24 +72,43 @@ issue write) when the project is added.
 - The change page has an **Ask about this change** action that switches to the
   chat with `@<change-name>` prefilled.
 
-## Change page
+## Change page: the timeline
 
-Opened from a board row. Content (layout below is an example only):
-
-- header: change name, linked issues, PR, current phase, abandon action;
-- a bar that always shows what waits for the user on this change, with a link to
-  its review screen;
-- sections: overview (phase progress, past gates with who and when, issues and
-  PR), documents (proposal, design, durable docs), spec diff per capability,
-  units (state, Verify, red/green receipts, commits), review findings, activity
-  (timeline of events and workers, logs).
+The change page is a **timeline of what actually happened**, not a fixed list
+of phases. Each row is one **step**; loops and returns appear as new rows, so
+the history is never overwritten. Below the last real step, the **expected
+remaining steps** are shown muted, derived from the current state.
 
 ```text
 (example layout)
-← Board   per-ip-cap   #12 · PR #30 · Build            [Abandon]
-● Waiting for you: U3 stuck, pick a way out          [Open review]
-[Overview] [Documents] [Spec] [Units] [Review] [Activity]
+per-ip-cap  #12 · PR #30         normal · running        [Pause] [Session ▾]
+
+✓ Shape        intent agreed                                      2d ago
+✓ Define       3 requirements · 7 scenarios · approved by you     1d ago
+✓ Plan         5 units · approved by you                          1d ago
+● Build
+   ✓ U1        implement → review → fix → re-review ✓             20h ago
+   ✓ U2        implement → review ✓                               18h ago
+✗ Define (2)   back: U3 needs a requirement change (question Q2)  16h ago
+✓ Plan (2)     U3 amended · approved by you                       15h ago
+● Build (2)
+   ⚙ U3        implement · attempt 2 of 3                         now
+   ⛔ U4        blocked: waits for U3
+┄ Review                                                       expected
+┄ Ship                                                         expected
 ```
+
+- A row shows: the step, its outcome, who acted (worker role, agent, model, or
+  the user for a gate), and when. A repeated phase carries its iteration number
+  and the reason it was entered again.
+- Unit steps (implement, review, fix, re-review, retry) nest under their build
+  row, one line per unit, expandable to one row per step.
+- **Every row expands** to its brief (what the actor was given), its report
+  (what it returned), and its documents (spec delta, plan, receipts, findings,
+  gate answer with notes).
+- What waits for the user is marked on its row and opens its review screen.
+- The timeline is built from recorded facts (steps, receipts, requests,
+  answers); nothing in it is typed by hand.
 
 ## Chat widgets
 
