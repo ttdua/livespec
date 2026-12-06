@@ -571,3 +571,25 @@ not straight to a change).
 - Similar topic without an explicit reference never attaches.
 - One message opens at most one Shaping; the orchestrator checks open Shapings
   and changes first to avoid duplicates.
+
+## Issues in shaping (decided)
+
+An issue sent to the orchestrator always goes to a Shaping. What the Shaping
+does depends on whether the issue was shaped before:
+
+| Issue state | Shaping starts from | Typical outcomes |
+|---|---|---|
+| **Already shaped** (has `livespec:<change>` labels) | the linked changes, their state and the previous shaping brief; the user's new message and the issue's comments since then | adjust a linked change (by the scope rule: amend, or a new change that depends on it); no change needed (reply on the issue) |
+| **New** | a search of every open change, and of changes closed recently, for one that already handles the same problem (capabilities, requirements, intent, linked issues) | **attach** to that change: add its label to the issue, one comment, and adjust the change to cover the issue (by the scope rule); or new changes; or no change |
+
+- Adjusting a change follows the scope rule: before the define gate it is a
+  plain amend; after it, a correction asks the user with its cost, and an
+  enhancement becomes a new change that depends on it.
+- Labels and the issue comment are written only after the user approves the
+  shaping brief.
+- An issue whose linked changes are all closed is shaped as new work, with those
+  changes as context (`followUpOf`).
+
+## Pull requests (open)
+
+To be discussed separately.
