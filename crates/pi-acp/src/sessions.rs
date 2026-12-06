@@ -42,7 +42,18 @@ impl Sessions {
         }
     }
 
-    /// Close every session (stdin EOF).
+    /// Stdin EOF: stop the idle drains (they hold outbound senders), then
+    /// wait for the running turns to settle and queue their responses.
+    pub async fn settle_turns(&self) {
+        for session in self.open.values() {
+            session.events.begin_close();
+        }
+        for session in self.open.values() {
+            session.events.wait_idle().await;
+        }
+    }
+
+    /// Close every session (stdin EOF, after [`Sessions::settle_turns`]).
     pub async fn close_all(&mut self) {
         for (_, session) in self.open.drain() {
             session.close().await;
@@ -103,7 +114,7 @@ impl Sessions {
     pub fn start_prompt(&mut self, id: Value, params: Value) -> Result<(), AcpError> {
         let request: PromptRequest = parse_params("session/prompt", params)?;
         let session_id = request.session_id.to_string();
-        let session = self.get_mut(&session_id)?;
+        let session = self.get(&session_id)?;
         let lease = session.events.begin_turn().ok_or_else(|| {
             AcpError::new(
                 codes::TURN_IN_FLIGHT,
@@ -145,6 +156,12 @@ impl Sessions {
         if let Err(e) = session.runtime.notify("abort", Value::Null).await {
             eprintln!("pi-acp: cannot abort session {session_id}: {e}");
         }
+    }
+
+    fn get(&self, session_id: &str) -> Result<&Session, AcpError> {
+        self.open
+            .get(session_id)
+            .ok_or_else(|| session_not_found(session_id))
     }
 
     fn get_mut(&mut self, session_id: &str) -> Result<&mut Session, AcpError> {

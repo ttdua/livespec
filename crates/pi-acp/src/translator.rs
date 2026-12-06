@@ -155,9 +155,14 @@ impl Translator {
             ToolCallStatus::Completed
         };
 
-        // write/edit → diff content derived from the call arguments,
-        // then the tool's own text result; everything else → text only.
-        let mut content = diff_content(&tool_name, args.as_ref(), &self.cwd);
+        // A completed write/edit → diff content derived from the call
+        // arguments, then the tool's own text result; a failed one and
+        // every other tool → text only.
+        let mut content = if is_error {
+            Vec::new()
+        } else {
+            diff_content(&tool_name, args.as_ref(), &self.cwd)
+        };
         content.extend(result_content(event.get("result")));
 
         vec![SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(
@@ -469,6 +474,39 @@ mod tests {
         };
         assert_eq!(d1.old_text.as_deref(), Some("p"));
         assert_eq!(d1.new_text, "q");
+    }
+
+    fn failed_content(tool: &str, args: Value) -> Vec<ToolCallContent> {
+        let mut t = Translator::new(PathBuf::from("/w"));
+        t.translate(
+            &json!({"type":"tool_execution_start","toolCallId":"f1","toolName":tool,"args":args}),
+        );
+        let out = updates(
+            &mut t,
+            json!({"type":"tool_execution_end","toolCallId":"f1","result":{"content":[{"type":"text","text":"boom"}]},"isError":true}),
+        );
+        let SessionUpdate::ToolCallUpdate(u) = &out[0] else {
+            panic!("expected update");
+        };
+        assert_eq!(u.fields.status, Some(ToolCallStatus::Failed));
+        u.fields.content.clone().unwrap()
+    }
+
+    #[test]
+    fn failed_edit_carries_no_diff() {
+        let content = failed_content(
+            "edit",
+            json!({"path":"a.rs","edits":[{"oldText":"x","newText":"y"}]}),
+        );
+        assert_eq!(content.len(), 1, "text result only");
+        assert!(matches!(&content[0], ToolCallContent::Content(_)));
+    }
+
+    #[test]
+    fn failed_write_carries_no_diff() {
+        let content = failed_content("write", json!({"path":"a.rs","content":"z"}));
+        assert_eq!(content.len(), 1, "text result only");
+        assert!(matches!(&content[0], ToolCallContent::Content(_)));
     }
 
     #[test]

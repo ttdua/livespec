@@ -60,10 +60,12 @@ impl Adapter {
         })
     }
 
-    /// Stdin reached EOF: close every session (pi exits, so turns settle
-    /// and idle drains end) and drop the adapter's own sender, so the
-    /// queue ends once every in-flight task releases its clone.
+    /// Stdin reached EOF: let in-flight turns finish (idle drains stop
+    /// first, as they hold outbound senders), then reap every pi and
+    /// drop the adapter's own sender, so the queue ends once every turn
+    /// has queued its response.
     pub async fn shutdown(&mut self) {
+        self.sessions.settle_turns().await;
         self.sessions.close_all().await;
         self.outbound_tx = None;
     }

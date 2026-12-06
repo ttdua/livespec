@@ -42,6 +42,10 @@ pub struct EventHub {
     returned: Notify,
     /// Turn end → idle drain: the receiver is free again.
     resume: Notify,
+    /// Turn end → shutdown: `busy` was cleared.
+    idle: Notify,
+    /// Shutting down: the idle drain must exit instead of reclaiming.
+    closing: AtomicBool,
 }
 
 impl EventHub {
@@ -55,6 +59,8 @@ impl EventHub {
             release: Notify::new(),
             returned: Notify::new(),
             resume: Notify::new(),
+            idle: Notify::new(),
+            closing: AtomicBool::new(false),
         })
     }
 
@@ -75,6 +81,27 @@ impl EventHub {
         })
     }
 
+    /// Shutdown step 1: the idle drain gives the receiver back and exits,
+    /// whether it is reading, or waiting for a turn to end.
+    pub fn begin_close(&self) {
+        self.closing.store(true, Ordering::SeqCst);
+        self.release.notify_one();
+        self.resume.notify_one();
+    }
+
+    /// Shutdown step 2: resolves once no turn is in flight.
+    pub async fn wait_idle(&self) {
+        loop {
+            let idle = self.idle.notified();
+            tokio::pin!(idle);
+            idle.as_mut().enable();
+            if !self.busy.load(Ordering::SeqCst) {
+                return;
+            }
+            idle.await;
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, EventTap> {
         self.tap.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -90,7 +117,7 @@ impl EventHub {
     /// The receiver for the idle drain of `generation`.
     fn claim_idle(&self, generation: u64) -> IdleClaim {
         let mut tap = self.lock();
-        if tap.generation != generation {
+        if tap.generation != generation || self.closing.load(Ordering::SeqCst) {
             return IdleClaim::Stale;
         }
         if self.busy.load(Ordering::SeqCst) {
@@ -143,6 +170,7 @@ impl Drop for TurnLease {
         }
         self.hub.busy.store(false, Ordering::SeqCst);
         self.hub.resume.notify_one();
+        self.hub.idle.notify_waiters();
     }
 }
 
@@ -175,7 +203,7 @@ async fn idle_drain(hub: Arc<EventHub>, generation: u64, runtime: PiRuntime, sin
         // A closed receiver goes back too, so a turn sees the end at once.
         hub.put_back(rx, generation);
         hub.returned.notify_one();
-        if closed {
+        if closed || hub.closing.load(Ordering::SeqCst) {
             return;
         }
     }

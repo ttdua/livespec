@@ -54,3 +54,30 @@ fn unknown_argument_prints_usage_and_exits_two() {
     assert!(out.stdout.is_empty(), "stdout carries frames only");
     assert!(String::from_utf8_lossy(&out.stderr).contains("Usage"));
 }
+
+#[test]
+fn eof_during_turn_still_answers_prompt() {
+    let dir = common::temp_dir("eof-turn");
+    let mut p = common::spawn_initialized(&dir, "turn-text-thinking.jsonl", &[]);
+    let session = common::open_session(&mut p, 2, &dir);
+    p.send_json(&common::request(
+        3,
+        "session/prompt",
+        common::prompt_params(&session, "hi"),
+    ));
+    p.close_stdin();
+    let (frames, response) = common::frames_until_response(&p, 3);
+    assert_eq!(
+        response["result"]["stopReason"],
+        serde_json::json!("end_turn")
+    );
+    // The turn ran to its end: streamed text and the settled usage meta.
+    assert!(
+        frames
+            .iter()
+            .any(|f| f["params"]["update"]["sessionUpdate"] == "agent_message_chunk"),
+        "turn streamed before EOF shutdown: {frames:?}"
+    );
+    assert!(response["result"]["_meta"]["piAcp"]["usage"].is_object());
+    assert!(p.wait_exit().success());
+}

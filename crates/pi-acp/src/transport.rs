@@ -39,7 +39,8 @@ pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 /// by an in-flight turn reach stdout promptly and in send
 /// order — a turn's updates always precede its `session/prompt`
 /// response, because the turn sends the response through the same queue
-/// only after its last update.
+/// only after its last update. At EOF, running turns are allowed to
+/// finish and answer before the sessions are reaped.
 pub async fn run<R, W>(
     mut input: BufReader<R>,
     mut output: W,
@@ -101,9 +102,10 @@ where
         }
     }
 
-    // Drain whatever remains queued (a detached turn may still answer
-    // after EOF); shutdown closes the sessions and drops the adapter's
-    // sender, so recv terminates once every in-flight turn is done.
+    // Drain whatever remains queued. Shutdown first lets in-flight turns
+    // finish (they answer after EOF), then closes the sessions and drops
+    // the adapter's sender, so recv terminates once every turn has
+    // queued its response.
     drop(outbound_tx);
     adapter.shutdown().await;
     while let Some(frame) = outbound_rx.recv().await {

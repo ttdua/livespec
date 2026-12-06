@@ -128,6 +128,7 @@ fn edit_produces_one_diff_per_edit_resolved_against_cwd() {
     let (mut p, dir, session) = start("turn-edit", "turn-write-edit-tools.jsonl");
     let (updates, _) = run_turn(&mut p, 3, &session, "edit");
     let done = completion(&updates, "call_e_1");
+    assert_eq!(done["status"], json!("completed"));
     let path = dir.join("src/lib.rs").display().to_string();
     let diffs: Vec<&Value> = done["content"]
         .as_array()

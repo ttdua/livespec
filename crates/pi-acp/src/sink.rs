@@ -30,19 +30,19 @@ impl SessionSink {
         }
     }
 
-    /// Queue one `session/update`; `false` once the transport is gone.
-    pub fn send(&self, update: &SessionUpdate) -> bool {
+    /// Queue one `session/update`; dropped once the transport is gone.
+    pub fn send(&self, update: &SessionUpdate) {
         let update = match serde_json::to_value(update) {
             Ok(update) => update,
             Err(e) => {
                 eprintln!("pi-acp: dropping unserializable session update: {e}");
-                return true;
+                return;
             }
         };
         let params = json!({"sessionId": self.session_id, "update": update});
-        self.outbound
-            .send(rpc::notification("session/update", params))
-            .is_ok()
+        let _ = self
+            .outbound
+            .send(rpc::notification("session/update", params));
     }
 
     /// Queue a response frame.
