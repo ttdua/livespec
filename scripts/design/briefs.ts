@@ -1,0 +1,707 @@
+// Per-change briefs: enough for /opsx-ff to start without re-asking settled questions.
+// refs: [file key, exact heading text]; W=01-workflow, U=10-user-and-web-ui, A=20-agents, P=30-platform, O=00-overview
+export type Brief = {
+  goal: string;
+  scope: string[];
+  out?: string[];
+  accept: string[];
+  refs: [string, string][];
+  provides?: string;
+  open?: string[];
+  external?: string[];
+};
+
+export const briefs: Record<string, Brief> = {
+  "repo-scaffold": {
+    goal: "Set up the Bun monorepo that every other change builds on.",
+    scope: [
+      "Bun workspace: `apps/web` (SvelteKit 3, Svelte 5 runes, `experimental.remoteFunctions` and async enabled, config in `vite.config.ts`) and `packages/*`.",
+      "TypeScript strict; `#lib` import alias (SvelteKit 3 removed `$lib`).",
+      "`bun test` for packages; oxlint and oxfmt; one `bun run check` script running typecheck, lint, format check and tests.",
+      "GitHub Actions CI running `bun run check` on pull requests and `main`.",
+      "Root `AGENTS.md` with the commands and conventions; `.gitignore`.",
+    ],
+    out: ["The adapter fork (`adapter-bun-fork`).", "Database and any domain code."],
+    accept: [
+      "`bun install && bun run check` passes on a clean clone.",
+      "CI runs and passes on a pull request.",
+      "One sample package test and one sample web route build.",
+      "Bun ≥ 1.4, SvelteKit 3 and Svelte 5 are pinned in the lockfile.",
+    ],
+    refs: [["P", "1. Tech stack"], ["O", "Constraints"]],
+    provides: "Workspace layout, scripts and CI every later change uses.",
+  },
+  "pi-acp": {
+    goal: "Rust ACP adapter for pi, rewritten from naicoi92/buzz-pi-acp, shipped as its own binary.",
+    scope: [
+      "One `pi --mode rpc` process per ACP session; `session/new`, `session/resume` (load), `session/close`; respawn and resume after a pi crash.",
+      "Streaming: message chunks, thoughts, tool calls with structured diffs.",
+      "`mcpServers` from `session/new` reach pi through a small bundled pi extension that calls `pi.registerMcpServer` (replaces buzz-pi-acp's `pi-acp-mcp` package).",
+      "Per-session tool allowlist and skill paths passed in `_meta`, mapped to pi `--tools` and `--skill`.",
+      "Config options: `model` (`provider/id`) and `thinkingLevel` (category `thought_level`); a thinking change between steps is applied without restarting the session.",
+      "Usage per turn (tokens, cache read and write) reported to the client.",
+      "Every `extension_ui_request` (select, confirm, input, editor) is cancelled at once and reported as a warning; no interactive tool is ever offered.",
+      "Release binaries for macOS (arm64, x64) and Linux (x64, arm64, static).",
+    ],
+    out: ["ACP v2 (later).", "Windows."],
+    accept: [
+      "Hermetic tests with a fake pi binary replaying JSONL fixtures (as buzz-pi-acp).",
+      "An MCP server passed in `session/new` is callable from pi.",
+      "A tool outside the allowlist is not offered to the model.",
+      "A `thought_level` change between steps takes effect on the next step in the same session.",
+      "An extension UI request is cancelled and surfaced as a warning.",
+    ],
+    refs: [["A", "The workbench model"], ["P", "3. No tool may need a UI"], ["P", "2b. Tools and MCP servers the runtime brings (proposal)"], ["A", "Effort changes inside a session (decided)"], ["P", "Delivery without manual installation"]],
+    external: ["https://github.com/naicoi92/buzz-pi-acp (ADR 0002, 0004, 0005)"],
+    open: ["Repository location: `crates/pi-acp` in this repository (Cargo workspace) or a separate repository."],
+  },
+  "adapter-bun-fork": {
+    goal: "Vendor a thin fork of `@sveltejs/adapter-bun` 1.0.3 with an application-owned entry.",
+    scope: [
+      "`packages/adapter-bun`: the upstream adapter with an option to supply an entry module that receives the adapter's `handler` and static routes and owns `Bun.serve` (port, hostname, shutdown, extra routes).",
+      "Drop the `envPrefix` rejection of unknown variables.",
+      "Keep `buildOptions.compile` (single binary with embedded client assets).",
+      "Keep the diff with upstream small; document it and the rebase steps in the package README.",
+    ],
+    out: ["Daemon behaviour (`app-daemon`)."],
+    accept: [
+      "The SvelteKit app builds to one executable that runs from an empty directory with no `node_modules`.",
+      "The app entry starts the server on a port it chooses.",
+      "Embedded static assets are served.",
+      "An unknown `LIVESPEC_*` environment variable no longer aborts start-up.",
+    ],
+    refs: [["O", "Decisions"], ["O", "Architecture"]],
+    external: ["Spike findings: build with `bun run --bun build`; `$lib` → `#lib`; `Migrator` from `kysely/migration`; the spike used `instrumentation.server.ts` as the entry workaround that this fork replaces."],
+  },
+  "app-daemon": {
+    goal: "The `livespec` binary's entry: background app, browser launch, single instance, localhost security.",
+    scope: [
+      "argv: `--no-open`, `--port`; app data dir per OS (`~/Library/Application Support/livespec`, `~/.local/share/livespec`).",
+      "Single-instance lock; a second launch opens a browser tab on the running instance and exits.",
+      "Free port with retry on `EADDRINUSE`; bind `127.0.0.1` only.",
+      "Random token in the opened URL (`?t=`), turned into an httpOnly cookie; `Host` and `Origin` checks on every request.",
+      "Detached browser launch (`open` / `xdg-open`); closing tabs never stops the app.",
+      "Shutdown hook registry so later modules stop sessions and close the store in order.",
+    ],
+    accept: [
+      "A request without the token gets 401; a request with a foreign `Origin` is refused.",
+      "A second launch does not start a second server.",
+      "A failed browser launch is logged, not fatal.",
+      "Shutdown hooks run in registration order on SIGINT and SIGTERM.",
+    ],
+    refs: [["U", "Opening the app"], ["O", "Decisions"], ["W", "13. Settings"]],
+  },
+  "sqlite-store": {
+    goal: "The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and the effects outbox.",
+    scope: [
+      "Kysely over `bun:sqlite` (WAL, foreign keys, busy timeout) with `kysely-bun-sqlite-dialect`.",
+      "Migration runner (`kysely/migration`); each module owns its migrations folder; a typed `Database` interface composed per module.",
+      "Transaction helper; domain events collected inside the transaction.",
+      "Effects outbox: work decided in a transaction is stored in it and performed after commit, with idempotency keys, retries with backoff, and a failure surfaced after three failures in a row (store first, act after).",
+      "pi-durable opens the same file through `node:sqlite` with table prefix `pi_` (proof test).",
+      "Test helpers: temporary database per test.",
+    ],
+    accept: [
+      "Migrations apply on a fresh and on an existing database.",
+      "An effect stored in a rolled-back transaction never runs.",
+      "A failing effect is retried with backoff and reported after three failures.",
+      "pi-durable tables and application tables coexist in one file.",
+    ],
+    refs: [["W", "3. Principles"], ["O", "Decisions"]],
+    provides: "`Database`, migrations API, transaction helper, outbox API.",
+  },
+  "domain-contracts": {
+    goal: "Shared types, ports and in-memory fakes, so every module can build and test without waiting for real adapters.",
+    scope: [
+      "`packages/contracts`: branded ids, `Result` and domain errors, shared value types (phase kinds, statuses, priority, tier `basic|broad|deep|frontier`, effort `low…max`, the 14 capability tags and 4 operating traits).",
+      "Ports: `ForgePort`, `GitPort`, `VerifyPort`, `DeciderPort`, `AgentSessionPort`, `UsagePort`, `Clock`, `IdGenerator`, `EventBus` with the domain event catalog.",
+      "An in-memory fake per port, plus a contract test suite per port that real adapters must also pass.",
+      "Domain stays free of infrastructure (ddd-standards).",
+    ],
+    accept: [
+      "Every port has a fake that passes its exported contract test suite.",
+      "No runtime dependency beyond the standard library.",
+      "The capability tags match the approved list exactly.",
+    ],
+    refs: [["W", "3. Principles"], ["A", "Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)"], ["W", "10. Sessions and models"], ["W", "12. Forge (v1)"]],
+    provides: "The port interfaces and fakes that most later changes depend on: get the shapes right, they are hard to change later.",
+  },
+  "project-settings": {
+    goal: "The Project aggregate and the app and project settings.",
+    scope: [
+      "Project: repository (owner, name, forge), connection reference, orchestrator model reference, integration branch, clone path.",
+      "Project settings with defaults: mode `standard`, frontier switch off, `planGate` `always`, `dependencyBlock` `start`, `specConcurrency` `lock`, workflow pack reference.",
+      "App settings: projects root `$HOME/ls_projects`, session limits.",
+      "Settings history; a change of mode applies to sessions created afterwards (event).",
+    ],
+    accept: [
+      "Defaults match the settings table of the workflow.",
+      "Invalid values are refused with field paths.",
+      "Changing the mode emits an event and does not touch running sessions.",
+    ],
+    refs: [["W", "13. Settings"], ["U", "Projects"], ["U", "Project settings (so far)"]],
+  },
+  "durable-docs": {
+    goal: "Durable docs as versioned records in SQLite, with draft deltas, validation, deterministic rendering and spec locks.",
+    scope: [
+      "Records: capability (purpose, requirements, scenarios WHEN/THEN, owned paths), product, constraints, glossary term, decision (with status); each versioned.",
+      "Draft delta per change: add, change or remove an item, with the base version it was written against.",
+      "Validator: a requirement has SHALL or MUST and at least one scenario; names unique per capability; glossary terms defined.",
+      "Deterministic renderer to `specs/` markdown: the same records always give the same bytes.",
+      "Spec locks: `lock` (one started change per item; granularity: requirement with scenarios, whole capability for rename or removal, glossary term, decision, whole product, whole constraints) and `detect` (conflict when the base version moved).",
+      "Applying a delta on merge produces new versions.",
+    ],
+    accept: [
+      "Rendering twice gives identical bytes.",
+      "In `lock` mode a second change writing the same item is refused with the holder named.",
+      "In `detect` mode a moved base version is reported as a conflict.",
+      "A requirement without a scenario fails validation.",
+    ],
+    refs: [["W", "11. Durable docs"], ["U", "Durable docs (project knowledge)"]],
+    external: ["Format reference: pi-livespec `openspec/specs/spec-formats`, `spec-validation`."],
+  },
+  "workflow-packs": {
+    goal: "Workflow packs on top of the livespec core, with `agent-skills` as the bundled default.",
+    scope: [
+      "Manifest: phases with phase kinds (`specify`, `plan`, `build`, `review`, `ship`), gates (`human`, `self`, `escalating`), checks from the core catalog, loops and limits, skills per role and phase, subagent policy, prompt fragments.",
+      "Loader and validator; immutable pack versions with a skills snapshot.",
+      "Bundled `agent-skills` pack (addyosmani/agent-skills, pinned commit) as the default.",
+      "Project pack setting; a change pins the project's pack when the user presses Start; a Shaping pins it when it opens.",
+      "Switching the project's pack is disabled while any change is started and not closed or any Shaping is open; the holders are listed.",
+    ],
+    out: ["Other packs (superpowers, mattpocock-skills): later, same contract."],
+    accept: [
+      "An invalid manifest is refused with field paths.",
+      "The bundled pack loads and validates.",
+      "Start pins the pack version on the change.",
+      "A pack switch is refused while a holder exists, naming it.",
+    ],
+    refs: [["P", "4. Workflow packs"], ["P", "What a pack defines"], ["P", "Which pack a change uses (decided)"], ["P", "Tables"]],
+    external: ["pi-livespec `src/packs/agent-skills.yaml` as the starting point."],
+  },
+  inputs: {
+    goal: "The per-session Input queue that makes the workflow non-blocking.",
+    scope: [
+      "Input classes `answer`, `instruction`, `signal`, `notice`; per-session order; stored with an idempotency key.",
+      "States queued → delivered → read → acknowledged (instructions).",
+      "Delivery contract: steer at the next step of a running turn, wake an idle session, `notice` without waking.",
+      "Unread Inputs are delivered again to a replacement session after a restart or a new session.",
+      "Routing records for chat messages: decision, reason, quoted evidence, redirects.",
+    ],
+    accept: [
+      "The same Input is never delivered twice.",
+      "Unread Inputs reach the replacement session.",
+      "A `notice` does not wake an idle session.",
+    ],
+    refs: [["W", "9. Messages and Inputs"], ["A", "Input while an agent is running"]],
+  },
+  "references-search": {
+    goal: "References to any project item and a fuzzy search over all of them.",
+    scope: [
+      "Reference format (kind, id, version) with parse, format and chip encoding.",
+      "Resolution that reports whether the item changed since the referenced version.",
+      "FTS5 trigram index over titles and text of every item, updated from domain events in the same transaction; fuzzy title scoring; kind prefixes (`chg:`, `req:`, `u:`, ...).",
+    ],
+    accept: [
+      "A search with a typo finds the item.",
+      "The index is updated in the same transaction as the item.",
+      "Resolving a stale reference reports the change.",
+    ],
+    refs: [["A", "References and search"], ["W", "9. Messages and Inputs"]],
+  },
+  "repo-workspace": {
+    goal: "Clones, worktrees and the guarded push.",
+    scope: [
+      "Clone to `$HOME/ls_projects/<owner>/<repo>` over HTTPS with the token passed per command (never stored in `.git/config`); reuse an existing clone with the same `origin`.",
+      "`remote.origin.pushurl` set to `disabled://agents-cannot-push`.",
+      "Change worktree `.worktrees/<change>` on `livespec/<change>`; unit worktree `.worktrees/<change>--<unit>` branched from the change worktree; merge a unit into the change branch; cleanup.",
+      "Fast-forward the main clone's integration branch after a merge (`--ff-only`).",
+      "Guarded push with an explicit URL and token; `.git/info/exclude` entries for delivered skill links.",
+    ],
+    accept: [
+      "A plain `git push` from a worktree fails with the disabled URL message.",
+      "The application push succeeds.",
+      "A unit merge conflict is reported, not resolved silently.",
+      "After a merge the main clone is fast-forwarded.",
+    ],
+    refs: [["W", "Worktrees"], ["W", "Agents cannot push"], ["W", "Ship, PR and merge"], ["U", "Projects"]],
+  },
+  "verify-runner": {
+    goal: "Run a unit's `Verify` command and record evidence.",
+    scope: [
+      "Run in a worktree as a background job with timeout and cancel; exit code and an output tail (max 8 KB) with known tokens redacted.",
+      "Run on `Base` in a temporary worktree for `verify-red-on-base`, memoised.",
+      "A command that cannot run (not found, timeout, spawn error) never counts as red.",
+      "Results are emitted as events that become `signal` Inputs.",
+    ],
+    accept: [
+      "Red, green and cannot-run are distinguished.",
+      "Known tokens never appear in stored output.",
+      "A red-on-base run does not touch the change worktree.",
+    ],
+    refs: [["W", "Phases"], ["W", "Fix loop (per unit, 5 rounds)"]],
+    external: ["pi-livespec `docs/architecture.md` › Evidence and guards."],
+  },
+  "specs-export": {
+    goal: "Export the durable docs into `specs/` on the change branch.",
+    scope: [
+      "Render the living docs plus the change's delta into `specs/` and commit `docs(specs): export <change>` with the application identity.",
+      "Run before every push; no commit when nothing changed.",
+      "Agents never write `specs/`.",
+    ],
+    accept: [
+      "An unchanged delta produces no commit.",
+      "The pull request diff shows the spec changes.",
+    ],
+    refs: [["W", "11. Durable docs"], ["P", "Commits (who commits what)"]],
+  },
+  "forge-accounts": {
+    goal: "Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes checked.",
+    scope: [
+      "List GitHub accounts from `gh auth status` and Gitea logins from the `tea` config file (never run `tea`).",
+      "Connection record: forge, host, user or login; the token is read when needed (`gh auth token -h -u`) and cached in memory for a few minutes, never stored.",
+      "Scope check: GitHub `X-OAuth-Scopes` (`repo`, `read:org`, `workflow` when needed) with the exact `gh auth refresh` command; Gitea probe calls with instructions to create a new token.",
+      "The fixed marker line prepended to every forge write.",
+    ],
+    accept: [
+      "Switching the active `gh` account does not change a project's token.",
+      "A missing scope yields the exact fix command.",
+      "A token never reaches disk or the database.",
+    ],
+    refs: [["U", "Connections (forge accounts)"], ["U", "Permission check"], ["A", "Forge identity (decided)"]],
+    external: ["Reuse pi-livespec `src/forge/tea-config.ts`."],
+  },
+  "forge-github": {
+    goal: "The GitHub adapter of `ForgePort`.",
+    scope: [
+      "Repositories the account can reach; issues: list open, search, get with comments, create, labels (create, add, remove), comment, close.",
+      "Pull requests: create with the standard description, update, get; CI check status; squash merge; merge state.",
+      "Marker line on every write; rate-limit handling.",
+    ],
+    accept: ["Passes the `ForgePort` contract suite against recorded fixtures.", "Every write starts with the marker line."],
+    refs: [["W", "12. Forge (v1)"], ["W", "Ship, PR and merge"], ["A", "Issues in shaping (decided)"]],
+  },
+  "forge-gitea": {
+    goal: "The Gitea adapter of `ForgePort`, with the same surface as GitHub.",
+    scope: ["Same operations as `forge-github` through the Gitea REST API."],
+    accept: ["Passes the `ForgePort` contract suite against recorded fixtures."],
+    refs: [["W", "12. Forge (v1)"]],
+    external: ["Reuse pi-livespec `src/forge/gitea*.ts`."],
+  },
+  "model-pools": {
+    goal: "The orchestrator pool and the worker pool of agents and models.",
+    scope: [
+      "Orchestrator pool: models reachable through pi-ai.",
+      "Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.",
+      "Per model: tier, scores on the capability tags and traits, cost, `effort-change-keeps-cache` (initialised from pi's `supportsMidConvoEffort`), enabled.",
+      "Concurrency limits per agent and per model; slot accounting.",
+    ],
+    accept: [
+      "Models are discovered from a fake ACP agent.",
+      "The cache trait is imported from pi's model registry.",
+      "Slot limits per agent and per model are enforced.",
+    ],
+    refs: [["W", "Pools and deciders"], ["A", "Two pools (decided; replaces agent roles)"], ["A", "Effort change and prompt cache (decided)"], ["A", "Concurrency (configurable)"]],
+  },
+  "decider-rules": {
+    goal: "Work profiles and the rules fallback for model, effort and build-mode decisions.",
+    scope: [
+      "Work profiles (tags and weights) for Shapings, changes, units and session kinds; `fit = Σ weight × score / Σ weight` with a threshold (0.6).",
+      "Model choice by the mode's tier policy and target tier mix; reviewer and verifier avoid the implementer's model.",
+      "Effort from the work profile with the risk floor (`high`) and the ceiling (`xhigh`).",
+      "Build mode per unit (subagent when 3+ units, difficulty ≥ medium, context ≥ 60% or the main model does not fit).",
+      "Fix-loop constraints: round 4 only higher tiers; round 5 `max`.",
+      "Pure functions, no I/O.",
+    ],
+    accept: ["Table-driven tests for each rule.", "Rules never run when a decider answered (enforced by the caller contract)."],
+    refs: [["A", "Work profiles: tags on work, matched against tags on models (proposal)"], ["A", "Effort and mode, aligned with pi-jev-pilot (decided; supersedes the effort and mode tables above)"], ["W", "Choosing"], ["W", "Fix loop (per unit, 5 rounds)"]],
+  },
+  "decider-system-one": {
+    goal: "The global decider list (Jev and System One compatible deciders) in front of the rules.",
+    scope: [
+      "Entries: URL, model, API key variable name, timeout; strategy `ordered`, `round-robin` or `random`; rules always last.",
+      "Requests carry the context of the workflow (work profile, mode and target mix, risk, attempts, models tried, eligible candidates with tier, scores and cost, allowed effort `low…xhigh`); the answer is final when valid.",
+      "Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.",
+      "Decisions recorded with the entry that answered.",
+      "Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.",
+    ],
+    accept: [
+      "A timeout falls through to the next entry, then to rules.",
+      "An answer naming a model that was not offered is rejected.",
+      "No rule runs before or after a valid answer.",
+    ],
+    refs: [["A", "Decider list (decided, global)"], ["A", "Jev decides; rules are only the fallback (decided; overrides the rule steps above when a decider answers)"], ["A", "Model scoring"]],
+    external: ["pi-jev-pilot `docs/jev-contract.md`, `docs/jev-questions.md`."],
+  },
+  "mcp-server": {
+    goal: "The livespec MCP server and the role-scoped tool registry.",
+    scope: [
+      "`@modelcontextprotocol/sdk` streamable HTTP on `127.0.0.1`, served by the app.",
+      "Session tokens bound to project, Shaping or change, role and task.",
+      "Tool registry: modules register tools with Valibot schemas and the roles allowed; every call validated against the arguments schema and a state hook; tools appear as `mcp__livespec__<name>`.",
+      "No tool may declare an answer, approval or outcome parameter (registry check).",
+      "Shared read tools `get_status`, `read_item`, `search_project`, `read_forge` wired to ports.",
+      "Call audit log.",
+    ],
+    accept: [
+      "A token for one role cannot call another role's tool.",
+      "A tool with an answer-like parameter cannot be registered.",
+      "The read tools work against the fakes.",
+    ],
+    refs: [["P", "2. livespec tools per session"], ["P", "Shared read tools (every session)"]],
+    provides: "The registry API that `mcp-tools-*`, `orchestrator` and `session-pool` use.",
+  },
+  "role-prompts": {
+    goal: "Role prompts with stable prefixes for the prompt cache.",
+    scope: [
+      "Assembly order: role → protocol → pack skills → project shared skills → task; nothing that varies before the task.",
+      "Protocol: untrusted data, no interactive tools, ask only through requests, never push, commit rules, use `get_status` each turn.",
+      "Prompts for orchestrator (routing), Shaping, main agent, scout, implementer, reviewer personas, verifier; the task packet format.",
+      "Versioned prompts.",
+    ],
+    accept: ["Same role, model and pack give a byte-identical prefix.", "Only the task section varies between two tasks of one role."],
+    refs: [["A", "Session reuse and prompt cache (decided direction)"], ["P", "3. No tool may need a UI"], ["A", "Revised routing proposal (replaces the \"Orchestrator routing\" table above)"], ["W", "Requests"]],
+  },
+  "skill-library": {
+    goal: "livespec ships skills and delivers them to every agent runtime without manual installation.",
+    scope: [
+      "App-level library: import from a git repository and ref, a URL or a folder; immutable versions; update from source.",
+      "Shared skills are on in every project by default; a project disables one or limits it to roles or phases.",
+      "Per-session skill set (pack skills for the role and phase + project shared skills), materialised read-only in the app data dir.",
+      "Delivery per agent: `flag` (pi `--skill`), `project-dir` (links in the worktree, excluded from git), `inline` (text in the task).",
+      "Collision warning with the agent's own skills; delivery recorded per session.",
+    ],
+    accept: [
+      "A pi session receives the skills through `--skill`.",
+      "A running session keeps its skill versions after an update.",
+      "A disabled skill is not delivered in that project.",
+    ],
+    refs: [["P", "5. Skills shipped by livespec"], ["P", "Library"], ["P", "Delivery without manual installation"]],
+    external: ["Multica skills: https://multica.ai/docs/skills"],
+  },
+  "usage-metrics": {
+    goal: "Usage records, prices and workflow metrics.",
+    scope: [
+      "Per-step records: agent, model, tier, effort, input, output, cache read and write tokens, duration, decider entry; attributed to project, Shaping or change, unit, role and session.",
+      "Prices from pi's model registry, with user overrides and alias mapping; unpriced models shown as such.",
+      "Aggregates by day, provider, model, tier, role, project, change and phase.",
+      "Workflow metrics: cost per change and per merged change, per unit and per fix round, first-attempt green rate, rounds per unit, stuck count, findings per review, cache hit rate and cache loss after effort changes, decider answers and fallbacks, tier mix vs target, time per phase and waiting for the user.",
+      "Retention 92 days by default.",
+    ],
+    out: ["Subscription limits (after v1)."],
+    accept: ["Totals equal the sum of their rows.", "An unpriced model is never counted as zero cost.", "Records older than the retention are removed."],
+    refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
+    external: ["t3code Usage: https://t3.codes/docs/usage"],
+  },
+  "change-lifecycle": {
+    goal: "The Change aggregate: lifecycle, status, priority, dependencies and the scope rule.",
+    scope: [
+      "Kinds: normal, `spec-init`, fix without spec change.",
+      "Names unique in the project forever (closed and abandoned included), kebab-case, ≤ 41 characters; the application assigns `-2`, `-3` suffixes.",
+      "Not started → Start (pins the pack) → phases of the pack; Pause, Resume, Interrupt, Abandon; new main session with handoff.",
+      "Derived status with precedence `waiting-for-you` > `blocked` > `paused` > `running` > `waiting-external` > `queued` > `ready`, every reason listed.",
+      "Priority; `dependsOn` with cycle refusal and the `dependencyBlock` setting.",
+      "Scope rule table (class + state → amend, new change or ask); change-iterations cap.",
+      "Context package; timeline step records (repeated phases as new rows).",
+    ],
+    accept: [
+      "A taken name gets the next suffix.",
+      "A dependency cycle is refused.",
+      "Status precedence and reasons match the table.",
+      "The scope table gives the approved outcome for every cell.",
+    ],
+    refs: [["W", "5. The change lifecycle"], ["W", "Start, pause, interrupt, sessions"], ["W", "Phases"], ["W", "Derived status, priority, dependencies"], ["W", "Change names (all changes)"], ["W", "Scope rule: amend the change or open a new one"], ["U", "Change page: the timeline"]],
+  },
+  shaping: {
+    goal: "The Shaping aggregate: from ideas and issues to approved changes.",
+    scope: [
+      "Open from a routed message or issues; sources with versions; related issues found by search.",
+      "Findings (confirmed, refuted, unclear) with evidence; questions.",
+      "Structured brief; Shaping review request; on approval: changes created not started with context packages and final names; forge effects queued (labels and one comment on related issues, a new issue for each change without one).",
+      "Decline; derived status; concurrency limit (`queued`); pack pinned at open.",
+    ],
+    accept: [
+      "Approval creates every proposed change with its dependencies.",
+      "No forge write happens before approval.",
+      "A change without a related issue gets exactly one new issue.",
+    ],
+    refs: [["W", "4. Shaping: how new work enters"], ["A", "Shaping brief (structured record)"], ["A", "Issues in shaping (decided)"], ["A", "Shaping list and page (decided)"]],
+  },
+  requests: {
+    goal: "The Request aggregate behind every review dialog.",
+    scope: [
+      "Kinds: Shaping review, Define, Plan and Ship gates, question, stuck, amendment, new dependency, scope decision.",
+      "Required context: the ask, why now, origin, at least one resolvable evidence reference, options with consequences, what happens if not answered; refused when incomplete.",
+      "Briefing claims linked to evidence (unsupported claims flagged).",
+      "Answers only from the user; the recommended option is never preselected; staleness by content version; draft answers kept; a discussion thread that never answers.",
+      "Request changes becomes an Input to the asking session; answers emit events that move the workflow.",
+    ],
+    accept: [
+      "A request without evidence is refused.",
+      "An answer against a stale version is refused.",
+      "No code path lets an agent answer a request.",
+    ],
+    refs: [["W", "Requests"], ["U", "Review screens: shared rules"], ["U", "1. Required context, enforced by the application"]],
+  },
+  "units-and-evidence": {
+    goal: "Units, the plan lock and red/green evidence.",
+    scope: [
+      "Units: covers, scenarios, files, depends, one `Verify`, difficulty, tags, build mode with who proposed it (main agent, decider, rules).",
+      "Plan lock with digests; amendments; `verify-red-on-base` check.",
+      "Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.",
+      "Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.",
+    ],
+    accept: [
+      "A green-on-base unit fails the plan check.",
+      "Finishing with uncommitted changes is refused.",
+      "A unit is done only with a green receipt at a commit on the branch.",
+    ],
+    refs: [["W", "Phases"], ["W", "Fix loop (per unit, 5 rounds)"], ["P", "Commits (who commits what)"]],
+    external: ["pi-livespec specs `unit-planning`, `unit-evidence`."],
+  },
+  "review-findings": {
+    goal: "Review rounds, findings, verification and routing.",
+    scope: [
+      "Rounds at `HEAD`; subjects: whole change always, personas by tags.",
+      "Findings (severity, location, evidence, fix); aggregation; verifier verdicts (refuted = disputed).",
+      "Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.",
+      "Rebuttals; the `review-clean` check; review-round cap 3.",
+    ],
+    accept: ["Routing matches the rules for each finding kind.", "`review-clean` fails after any new commit until a new round."],
+    refs: [["W", "Phases"]],
+    external: ["pi-livespec specs `review-phase`, `finding-routing`, `review-findings`."],
+  },
+  "mcp-tools-shaping": {
+    goal: "The Shaping agent's livespec tools.",
+    scope: ["`record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests."],
+    accept: ["Each tool refuses calls the Shaping's state does not allow.", "A brief missing required fields is refused."],
+    refs: [["P", "Shaping agent"]],
+  },
+  "mcp-tools-change": {
+    goal: "The main agent's and subagents' livespec tools.",
+    scope: [
+      "Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_finding`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.",
+      "Subagents: `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_finding`, `complete_review`, `submit_verdict`.",
+      "State validation per phase kind (for example `start_unit` only in a `build` phase).",
+    ],
+    accept: ["Every tool is refused outside the phase kinds that allow it.", "No tool takes an answer or outcome."],
+    refs: [["P", "Change main agent"], ["P", "Subagents"], ["P", "Commits (who commits what)"]],
+  },
+  "mcp-library": {
+    goal: "An app-level MCP server library with per-project opt-in.",
+    scope: [
+      "Servers: name, stdio command or URL, environment variable names; values read from the user's environment or the OS keychain (`Bun.secrets`) at session start, never stored.",
+      "Per project: opt in, and limit to roles and phases.",
+      "Start check and tool listing.",
+      "Runtime-owned tools and MCP servers listed per agent, with a deny list per project or role; servers with forge or git names flagged.",
+    ],
+    accept: ["A secret value never reaches the database.", "A server not opted in is not passed to the session.", "A denied runtime tool is excluded from the allowlist."],
+    refs: [["P", "2b. Tools and MCP servers the runtime brings (proposal)"]],
+  },
+  "session-pool": {
+    goal: "Agent sessions over ACP: creation, slots, Input delivery, effort, resume.",
+    scope: [
+      "ACP client (`@agentclientprotocol/sdk`): spawn the agent, `initialize` without elicitation, file system or terminal capabilities; `session/new` with the worktree as cwd, `mcpServers` (livespec + project servers), `_meta` (tool allowlist, skills), model and `thought_level`.",
+      "Session creation through `DeciderPort`; slots (total, per agent, per model, one reserved for the user, wakes before launches, warm-cache preference).",
+      "Input delivery: steer at the next step, idempotent, delivered and read recorded.",
+      "Effort change between steps only for models with `effort-change-keeps-cache`.",
+      "`session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.",
+      "Resume after restart; Interrupt; stop; usage capture.",
+    ],
+    accept: [
+      "Against a fake ACP agent: an Input reaches a running session at its next step.",
+      "A restart resumes sessions and delivers unread Inputs once.",
+      "An effort change is not sent to a model without the cache trait.",
+    ],
+    refs: [["W", "10. Sessions and models"], ["W", "Prompt cache"], ["A", "Input while an agent is running"], ["A", "Interrupt"], ["P", "3. No tool may need a UI"]],
+  },
+  "fix-loop": {
+    goal: "Subagent dispatch for build and review, with the 5-round fix loop.",
+    scope: [
+      "Implementer subagents per unit in their unit worktree, by build mode.",
+      "Rounds 1–3 resume the implementer; round 4 a fresh session limited to higher tiers (highest allowed tier with `xhigh` when already at the top); round 5 `max`, set directly; then a Stuck request.",
+      "A fresh reviewer session for every re-review; scoped re-review of the fix diff.",
+      "Reviewer and verifier dispatch in the review phase; stop subagents whose task no longer holds.",
+    ],
+    accept: ["Round numbers drive session reuse, tier and effort exactly as the table.", "After round 5 a Stuck request exists and no new round starts."],
+    refs: [["W", "Fix loop (per unit, 5 rounds)"], ["A", "Fix loop and escalation (decided)"]],
+    external: ["Superpowers `subagent-driven-development` › references/fix-loop.md."],
+  },
+  orchestrator: {
+    goal: "The per-project orchestrator on pi-durable.",
+    scope: [
+      "pi-durable harness on the shared SQLite file (prefix `pi_`), one conversation per project, model from the orchestrator pool.",
+      "In-process tools: `route_message`, `post_chat_message`, `run_user_command`, `request_scope_decision`, plus the shared read tools.",
+      "Routing skill: `reply`, `command`, `attach` (explicit reference, verbatim), `shape`; similar topic never attaches.",
+      "Woken by user messages and change reports (relays); notices injected without waking; never waits.",
+      "Writes every chat message to the user; main agents only acknowledge.",
+    ],
+    accept: [
+      "Every user message gets exactly one routing record.",
+      "A forwarded message reaches the change verbatim.",
+      "The orchestrator has no code, shell or edit tool.",
+    ],
+    refs: [["W", "9. Messages and Inputs"], ["A", "Chat messages (decided)"], ["A", "Revised routing proposal (replaces the \"Orchestrator routing\" table above)"], ["P", "Orchestrator"]],
+  },
+  "ship-and-merge": {
+    goal: "Ship gate to merged change, end to end.",
+    scope: [
+      "On Ship gate approval: export `specs/`, push, open the PR (standard description, `Refs` linked issues, marker line).",
+      "Watch CI; the Merge command is enabled when every required check passed, with a warning when there is no CI; confirmation required; always squash.",
+      "After merge: new durable doc versions, issues whose changes are all merged closed with one comment, branch and worktrees removed, main clone fast-forwarded, dependent changes `ready`.",
+      "Abandon: close the PR, remove labels from issues with a one-line comment.",
+    ],
+    accept: [
+      "Merge is refused while a required check is failing or pending.",
+      "After merge the next change's worktree starts from the merged code.",
+      "An issue with another open change stays open.",
+    ],
+    refs: [["W", "Ship, PR and merge"], ["W", "12. Forge (v1)"]],
+  },
+  "fix-without-spec-change": {
+    goal: "The change kind for work that changes no durable doc.",
+    scope: [
+      "Tools refuse any durable-doc delta for this kind; no size limit.",
+      "Flow: implement → `Verify` and review pass → PR → CI → merge.",
+      "Converts into a normal change when a spec change turns out to be needed.",
+    ],
+    accept: ["A spec delta is refused.", "Conversion keeps commits and history."],
+    refs: [["W", "6. Fix without a spec change"]],
+  },
+  "spec-init": {
+    goal: "Initialise or regenerate the durable docs from the codebase as a change.",
+    scope: [
+      "Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).",
+      "Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project (\"Init specs\" opens it).",
+      "Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.",
+      "On merge every durable doc gets a new version and `specs/` is exported.",
+    ],
+    accept: ["A second \"Init specs\" while one is open opens the existing change.", "Names never collide across runs."],
+    refs: [["W", "7. Spec init"], ["A", "Spec init as a change (decided)"]],
+    external: ["pi-superspec `/opsx-generate-specs` for the investigation steps."],
+  },
+  "ui-shell-dialogs": {
+    goal: "The UI shell and the two-panel dialog system.",
+    scope: [
+      "Layout: project navigation (`Shapings | Changes | Specs`), the waiting-for-you badge.",
+      "Dialogs: main panel + related panel grouped by relation; a stack with breadcrumb; `Esc` closes the top one; each dialog keeps its state; draft answers persist; every stack has a URL; a \"content changed\" banner.",
+      "`query.live` wiring and `.reconnect()` from `form` / `command`.",
+      "shadcn-svelte + Tailwind CSS 4 design tokens; keyboard shortcut infrastructure.",
+    ],
+    accept: ["Closing the top dialog restores the one below exactly.", "Reloading a deep link reopens the same stack.", "Live updates arrive without polling."],
+    refs: [["U", "5. Dialog stack (decided; supersedes the peek panel)"], ["U", "6. One dialog layout for every item (decided)"], ["P", "1. Tech stack"]],
+  },
+  "ui-connections-projects": {
+    goal: "First run, connections and projects.",
+    scope: [
+      "Environment check (`git`, `pi`, `pi-acp`) with fix commands.",
+      "Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, \"Check again\".",
+      "Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.",
+    ],
+    accept: ["A missing scope shows the exact fix command.", "Adding a project clones it to the projects root."],
+    refs: [["U", "Opening the app"], ["U", "Connections (forge accounts)"], ["U", "Projects"]],
+  },
+  "ui-board": {
+    goal: "The project board: Shapings and Changes lists.",
+    scope: [
+      "Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.",
+      "Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.",
+      "Start and Pause actions; \"Init specs\".",
+    ],
+    accept: ["Rows update live.", "Rows waiting for the user come first in their group."],
+    refs: [["U", "Project board (task list)"], ["A", "Shaping list and page (decided)"]],
+  },
+  "ui-chat": {
+    goal: "The project chat dialog.",
+    scope: [
+      "Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.",
+      "Related panel: waiting for you, running now, items referenced in the conversation.",
+    ],
+    accept: ["Widgets show the current state of their item.", "A redirect is recorded and the message re-routed."],
+    refs: [["U", "7. The project chat is a dialog (decided)"], ["U", "Chat widgets"], ["A", "References and search"]],
+  },
+  "ui-review-shaping-define": {
+    goal: "The common request frame, the Shaping review and the Define gate dialogs.",
+    scope: [
+      "Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.",
+      "Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.",
+      "Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.",
+    ],
+    accept: ["The recommended option is marked and never preselected.", "Inline comments survive a revision of the delta."],
+    refs: [["U", "Review screen: Define gate"], ["U", "2. Common screen structure"], ["U", "3. Per-screen content"]],
+  },
+  "ui-review-plan-build": {
+    goal: "The Plan gate and the build-time request dialogs.",
+    scope: [
+      "Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.",
+      "Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).",
+    ],
+    accept: ["Coverage gaps are highlighted.", "Edits on the Plan gate are part of the answer."],
+    refs: [["U", "Review screen: Plan gate"], ["U", "3. Per-screen content"], ["U", "Other review screens"]],
+  },
+  "ui-review-ship": {
+    goal: "The Ship gate dialog and the Merge action.",
+    scope: [
+      "Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.",
+      "Merge button gated on CI, warning without CI, confirmation.",
+    ],
+    accept: ["Merge is disabled while a required check is not green.", "Merge asks for confirmation."],
+    refs: [["U", "Review screen: Ship gate and merge"], ["W", "Ship, PR and merge"]],
+  },
+  "ui-timelines": {
+    goal: "Change and Shaping dialogs with their timelines and live sessions.",
+    scope: [
+      "Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.",
+      "Live session activity (messages, tool calls, diffs) for the main session and subagents.",
+      "Pause, Interrupt, stop a subagent, open a new session; the Cost group.",
+    ],
+    accept: ["A loop shows as new rows, never overwriting history.", "Interrupt stops the current turn at once."],
+    refs: [["U", "Change page: the timeline"], ["U", "Watching workers"], ["A", "Interrupt"]],
+  },
+  "ui-specs-view": {
+    goal: "The Specs view of the durable docs.",
+    scope: [
+      "Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.",
+      "\"Being changed by <change>\" badges.",
+    ],
+    accept: ["Every item opens its own dialog.", "Badges reflect the current locks and deltas."],
+    refs: [["U", "Durable docs (project knowledge)"]],
+  },
+  "ui-settings-pools": {
+    goal: "Settings for pools, models and deciders.",
+    scope: [
+      "Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).",
+      "Decider list and strategy; per-project mode and frontier switch.",
+    ],
+    accept: ["A user edit of a model score overrides the decider's score.", "Invalid concurrency values are refused."],
+    refs: [["W", "Pools and deciders"], ["A", "Decider list (decided, global)"]],
+  },
+  "ui-settings-library": {
+    goal: "Settings for workflow packs, skills and MCP servers.",
+    scope: [
+      "Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.",
+      "Skill library: import, update, versions, per-project disable.",
+      "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
+    ],
+    accept: ["The pack switch shows why it is disabled.", "A skill update creates a new version."],
+    refs: [["P", "4. Workflow packs"], ["P", "5. Skills shipped by livespec"], ["P", "2b. Tools and MCP servers the runtime brings (proposal)"]],
+  },
+  "ui-usage": {
+    goal: "The usage page and the cost in the change dialog.",
+    scope: [
+      "Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.",
+      "The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.",
+    ],
+    accept: ["Totals equal the sum of the chart.", "Unpriced models are labelled."],
+    refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
+  },
+  notifications: {
+    goal: "Tell the user when an answer is needed.",
+    scope: [
+      "Desktop notifications (`osascript`, `notify-send`) only for requests waiting for the user and blocking system problems; tab badge; browser notifications while a tab is open.",
+      "A notification carries the ask and the why-now line; clicking opens the request dialog's deep link.",
+    ],
+    accept: ["Finished work and passing CI never notify.", "Clicking a notification opens the right dialog."],
+    refs: [["U", "Notifications"], ["U", "4. Notifications and chat carry the ask"]],
+  },
+};

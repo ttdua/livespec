@@ -1,0 +1,3184 @@
+---
+title: livespec workbench — change briefs
+summary: The brief of every change, as published on its GitHub issue, ready for /opsx-ff.
+---
+
+Generated from `03-change-breakdown.json` and the briefs; the GitHub issue of each change carries the same text.
+
+## `repo-scaffold` (#2)
+
+**Change name:** `repo-scaffold` · **Module:** `foundation` · **Wave:** 0
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/repo-scaffold --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff repo-scaffold
+
+Context: change `repo-scaffold` of the livespec workbench, GitHub issue ttdua/livespec#2.
+Goal: Set up the Bun monorepo that every other change builds on.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+No dependencies.
+Capability (new spec): repo-scaffold.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Set up the Bun monorepo that every other change builds on.
+
+### In scope (approved)
+
+- Bun workspace: `apps/web` (SvelteKit 3, Svelte 5 runes, `experimental.remoteFunctions` and async enabled, config in `vite.config.ts`) and `packages/*`.
+- TypeScript strict; `#lib` import alias (SvelteKit 3 removed `$lib`).
+- `bun test` for packages; oxlint and oxfmt; one `bun run check` script running typecheck, lint, format check and tests.
+- GitHub Actions CI running `bun run check` on pull requests and `main`.
+- Root `AGENTS.md` with the commands and conventions; `.gitignore`.
+
+### Out of scope
+
+- The adapter fork (`adapter-bun-fork`).
+- Database and any domain code.
+
+### Acceptance criteria
+
+- `bun install && bun run check` passes on a clean clone.
+- CI runs and passes on a pull request.
+- One sample package test and one sample web route build.
+- Bun ≥ 1.4, SvelteKit 3 and Svelte 5 are pinned in the lockfile.
+
+### Provides to later changes
+
+Workspace layout, scripts and CI every later change uses.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- None: can start now.
+
+Unblocks: `adapter-bun-fork` #15, `sqlite-store` #17, `domain-contracts` #18.
+
+### Design references
+
+- [30-platform.md › 1. Tech stack](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1-tech-stack)
+- [00-overview.md › Constraints](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#constraints)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `adapter-bun-fork` (#15)
+
+**Change name:** `adapter-bun-fork` · **Module:** `app-shell` · **Wave:** 1
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/adapter-bun-fork --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff adapter-bun-fork
+
+Context: change `adapter-bun-fork` of the livespec workbench, GitHub issue ttdua/livespec#15.
+Goal: Vendor a thin fork of `@sveltejs/adapter-bun` 1.0.3 with an application-owned entry.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: repo-scaffold (#2).
+Capability (new spec): adapter-bun-fork.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Vendor a thin fork of `@sveltejs/adapter-bun` 1.0.3 with an application-owned entry.
+
+### In scope (approved)
+
+- `packages/adapter-bun`: the upstream adapter with an option to supply an entry module that receives the adapter's `handler` and static routes and owns `Bun.serve` (port, hostname, shutdown, extra routes).
+- Drop the `envPrefix` rejection of unknown variables.
+- Keep `buildOptions.compile` (single binary with embedded client assets).
+- Keep the diff with upstream small; document it and the rebase steps in the package README.
+
+### Out of scope
+
+- Daemon behaviour (`app-daemon`).
+
+### Acceptance criteria
+
+- The SvelteKit app builds to one executable that runs from an empty directory with no `node_modules`.
+- The app entry starts the server on a port it chooses.
+- Embedded static assets are served.
+- An unknown `LIVESPEC_*` environment variable no longer aborts start-up.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `repo-scaffold` #2 (must be merged first)
+
+Unblocks: `app-daemon` #16.
+
+### Design references
+
+- [00-overview.md › Decisions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#decisions)
+- [00-overview.md › Architecture](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#architecture)
+
+Other references:
+
+- Spike findings: build with `bun run --bun build`; `$lib` → `#lib`; `Migrator` from `kysely/migration`; the spike used `instrumentation.server.ts` as the entry workaround that this fork replaces.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `app-daemon` (#16)
+
+**Change name:** `app-daemon` · **Module:** `app-shell` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/app-daemon --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff app-daemon
+
+Context: change `app-daemon` of the livespec workbench, GitHub issue ttdua/livespec#16.
+Goal: The `livespec` binary's entry: background app, browser launch, single instance, localhost security.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: adapter-bun-fork (#15).
+Capability (new spec): app-daemon.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The `livespec` binary's entry: background app, browser launch, single instance, localhost security.
+
+### In scope (approved)
+
+- argv: `--no-open`, `--port`; app data dir per OS (`~/Library/Application Support/livespec`, `~/.local/share/livespec`).
+- Single-instance lock; a second launch opens a browser tab on the running instance and exits.
+- Free port with retry on `EADDRINUSE`; bind `127.0.0.1` only.
+- Random token in the opened URL (`?t=`), turned into an httpOnly cookie; `Host` and `Origin` checks on every request.
+- Detached browser launch (`open` / `xdg-open`); closing tabs never stops the app.
+- Shutdown hook registry so later modules stop sessions and close the store in order.
+
+### Acceptance criteria
+
+- A request without the token gets 401; a request with a foreign `Origin` is refused.
+- A second launch does not start a second server.
+- A failed browser launch is logged, not fatal.
+- Shutdown hooks run in registration order on SIGINT and SIGTERM.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `adapter-bun-fork` #15 (must be merged first)
+
+Unblocks: `ui-shell-dialogs` #49, `notifications` #60.
+
+### Design references
+
+- [10-user-and-web-ui.md › Opening the app](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#opening-the-app)
+- [00-overview.md › Decisions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#decisions)
+- [01-workflow.md › 13. Settings](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#13-settings)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `sqlite-store` (#17)
+
+**Change name:** `sqlite-store` · **Module:** `app-shell` · **Wave:** 1
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/sqlite-store --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff sqlite-store
+
+Context: change `sqlite-store` of the livespec workbench, GitHub issue ttdua/livespec#17.
+Goal: The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and the effects outbox.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: repo-scaffold (#2).
+Capability (new spec): sqlite-store.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and the effects outbox.
+
+### In scope (approved)
+
+- Kysely over `bun:sqlite` (WAL, foreign keys, busy timeout) with `kysely-bun-sqlite-dialect`.
+- Migration runner (`kysely/migration`); each module owns its migrations folder; a typed `Database` interface composed per module.
+- Transaction helper; domain events collected inside the transaction.
+- Effects outbox: work decided in a transaction is stored in it and performed after commit, with idempotency keys, retries with backoff, and a failure surfaced after three failures in a row (store first, act after).
+- pi-durable opens the same file through `node:sqlite` with table prefix `pi_` (proof test).
+- Test helpers: temporary database per test.
+
+### Acceptance criteria
+
+- Migrations apply on a fresh and on an existing database.
+- An effect stored in a rolled-back transaction never runs.
+- A failing effect is retried with backoff and reported after three failures.
+- pi-durable tables and application tables coexist in one file.
+
+### Provides to later changes
+
+`Database`, migrations API, transaction helper, outbox API.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `repo-scaffold` #2 (must be merged first)
+
+Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `model-pools` #34, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+
+### Design references
+
+- [01-workflow.md › 3. Principles](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#3-principles)
+- [00-overview.md › Decisions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#decisions)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `domain-contracts` (#18)
+
+**Change name:** `domain-contracts` · **Module:** `foundation` · **Wave:** 1
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/domain-contracts --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff domain-contracts
+
+Context: change `domain-contracts` of the livespec workbench, GitHub issue ttdua/livespec#18.
+Goal: Shared types, ports and in-memory fakes, so every module can build and test without waiting for real adapters.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: repo-scaffold (#2).
+Capability (new spec): domain-contracts.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Shared types, ports and in-memory fakes, so every module can build and test without waiting for real adapters.
+
+### In scope (approved)
+
+- `packages/contracts`: branded ids, `Result` and domain errors, shared value types (phase kinds, statuses, priority, tier `basic|broad|deep|frontier`, effort `low…max`, the 14 capability tags and 4 operating traits).
+- Ports: `ForgePort`, `GitPort`, `VerifyPort`, `DeciderPort`, `AgentSessionPort`, `UsagePort`, `Clock`, `IdGenerator`, `EventBus` with the domain event catalog.
+- An in-memory fake per port, plus a contract test suite per port that real adapters must also pass.
+- Domain stays free of infrastructure (ddd-standards).
+
+### Acceptance criteria
+
+- Every port has a fake that passes its exported contract test suite.
+- No runtime dependency beyond the standard library.
+- The capability tags match the approved list exactly.
+
+### Provides to later changes
+
+The port interfaces and fakes that most later changes depend on: get the shapes right, they are hard to change later.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `repo-scaffold` #2 (must be merged first)
+
+Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `role-prompts` #41, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+
+### Design references
+
+- [01-workflow.md › 3. Principles](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#3-principles)
+- [20-agents.md › Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#capability-tags-revised-for-per-session-choice-proposal-supersedes-the-17-tag-list)
+- [01-workflow.md › 10. Sessions and models](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#10-sessions-and-models)
+- [01-workflow.md › 12. Forge (v1)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#12-forge-v1)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `project-settings` (#19)
+
+**Change name:** `project-settings` · **Module:** `workflow-core` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/project-settings --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff project-settings
+
+Context: change `project-settings` of the livespec workbench, GitHub issue ttdua/livespec#19.
+Goal: The Project aggregate and the app and project settings.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): project-settings.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Project aggregate and the app and project settings.
+
+### In scope (approved)
+
+- Project: repository (owner, name, forge), connection reference, orchestrator model reference, integration branch, clone path.
+- Project settings with defaults: mode `standard`, frontier switch off, `planGate` `always`, `dependencyBlock` `start`, `specConcurrency` `lock`, workflow pack reference.
+- App settings: projects root `$HOME/ls_projects`, session limits.
+- Settings history; a change of mode applies to sessions created afterwards (event).
+
+### Acceptance criteria
+
+- Defaults match the settings table of the workflow.
+- Invalid values are refused with field paths.
+- Changing the mode emits an event and does not touch running sessions.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `change-lifecycle` #21, `ui-connections-projects` #50, `mcp-library` #63.
+
+### Design references
+
+- [01-workflow.md › 13. Settings](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#13-settings)
+- [10-user-and-web-ui.md › Projects](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#projects)
+- [10-user-and-web-ui.md › Project settings (so far)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#project-settings-so-far)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `durable-docs` (#20)
+
+**Change name:** `durable-docs` · **Module:** `workflow-core` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/durable-docs --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff durable-docs
+
+Context: change `durable-docs` of the livespec workbench, GitHub issue ttdua/livespec#20.
+Goal: Durable docs as versioned records in SQLite, with draft deltas, validation, deterministic rendering and spec locks.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): durable-docs.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Durable docs as versioned records in SQLite, with draft deltas, validation, deterministic rendering and spec locks.
+
+### In scope (approved)
+
+- Records: capability (purpose, requirements, scenarios WHEN/THEN, owned paths), product, constraints, glossary term, decision (with status); each versioned.
+- Draft delta per change: add, change or remove an item, with the base version it was written against.
+- Validator: a requirement has SHALL or MUST and at least one scenario; names unique per capability; glossary terms defined.
+- Deterministic renderer to `specs/` markdown: the same records always give the same bytes.
+- Spec locks: `lock` (one started change per item; granularity: requirement with scenarios, whole capability for rename or removal, glossary term, decision, whole product, whole constraints) and `detect` (conflict when the base version moved).
+- Applying a delta on merge produces new versions.
+
+### Acceptance criteria
+
+- Rendering twice gives identical bytes.
+- In `lock` mode a second change writing the same item is refused with the holder named.
+- In `detect` mode a moved base version is reported as a conflict.
+- A requirement without a scenario fails validation.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57.
+
+### Design references
+
+- [01-workflow.md › 11. Durable docs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#11-durable-docs)
+- [10-user-and-web-ui.md › Durable docs (project knowledge)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#durable-docs-project-knowledge)
+
+Other references:
+
+- Format reference: pi-livespec `openspec/specs/spec-formats`, `spec-validation`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `change-lifecycle` (#21)
+
+**Change name:** `change-lifecycle` · **Module:** `workflow-core` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/change-lifecycle --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff change-lifecycle
+
+Context: change `change-lifecycle` of the livespec workbench, GitHub issue ttdua/livespec#21.
+Goal: The Change aggregate: lifecycle, status, priority, dependencies and the scope rule.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: project-settings (#19), workflow-packs (#61).
+Capability (new spec): change-lifecycle.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Change aggregate: lifecycle, status, priority, dependencies and the scope rule.
+
+### In scope (approved)
+
+- Kinds: normal, `spec-init`, fix without spec change.
+- Names unique in the project forever (closed and abandoned included), kebab-case, ≤ 41 characters; the application assigns `-2`, `-3` suffixes.
+- Not started → Start (pins the pack) → phases of the pack; Pause, Resume, Interrupt, Abandon; new main session with handoff.
+- Derived status with precedence `waiting-for-you` > `blocked` > `paused` > `running` > `waiting-external` > `queued` > `ready`, every reason listed.
+- Priority; `dependsOn` with cycle refusal and the `dependencyBlock` setting.
+- Scope rule table (class + state → amend, new change or ask); change-iterations cap.
+- Context package; timeline step records (repeated phases as new rows).
+
+### Acceptance criteria
+
+- A taken name gets the next suffix.
+- A dependency cycle is refused.
+- Status precedence and reasons match the table.
+- The scope table gives the approved outcome for every cell.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `project-settings` #19 (must be merged first)
+- `workflow-packs` #61 (must be merged first)
+
+Unblocks: `shaping` #22, `requests` #23, `units-and-evidence` #24, `orchestrator` #44, `spec-init` #48, `ui-board` #51, `ui-timelines` #56.
+
+### Design references
+
+- [01-workflow.md › 5. The change lifecycle](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#5-the-change-lifecycle)
+- [01-workflow.md › Start, pause, interrupt, sessions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#start-pause-interrupt-sessions)
+- [01-workflow.md › Phases](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#phases)
+- [01-workflow.md › Derived status, priority, dependencies](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#derived-status-priority-dependencies)
+- [01-workflow.md › Change names (all changes)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#change-names-all-changes)
+- [01-workflow.md › Scope rule: amend the change or open a new one](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#scope-rule-amend-the-change-or-open-a-new-one)
+- [10-user-and-web-ui.md › Change page: the timeline](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#change-page-the-timeline)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `shaping` (#22)
+
+**Change name:** `shaping` · **Module:** `workflow-core` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/shaping --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff shaping
+
+Context: change `shaping` of the livespec workbench, GitHub issue ttdua/livespec#22.
+Goal: The Shaping aggregate: from ideas and issues to approved changes.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: change-lifecycle (#21).
+Capability (new spec): shaping.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Shaping aggregate: from ideas and issues to approved changes.
+
+### In scope (approved)
+
+- Open from a routed message or issues; sources with versions; related issues found by search.
+- Findings (confirmed, refuted, unclear) with evidence; questions.
+- Structured brief; Shaping review request; on approval: changes created not started with context packages and final names; forge effects queued (labels and one comment on related issues, a new issue for each change without one).
+- Decline; derived status; concurrency limit (`queued`); pack pinned at open.
+
+### Acceptance criteria
+
+- Approval creates every proposed change with its dependencies.
+- No forge write happens before approval.
+- A change without a related issue gets exactly one new issue.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `change-lifecycle` #21 (must be merged first)
+
+Unblocks: `mcp-tools-shaping` #39, `orchestrator` #44, `ui-board` #51, `ui-review-shaping-define` #53.
+
+### Design references
+
+- [01-workflow.md › 4. Shaping: how new work enters](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#4-shaping-how-new-work-enters)
+- [20-agents.md › Shaping brief (structured record)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#shaping-brief-structured-record)
+- [20-agents.md › Issues in shaping (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#issues-in-shaping-decided)
+- [20-agents.md › Shaping list and page (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#shaping-list-and-page-decided)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `requests` (#23)
+
+**Change name:** `requests` · **Module:** `workflow-core` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/requests --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff requests
+
+Context: change `requests` of the livespec workbench, GitHub issue ttdua/livespec#23.
+Goal: The Request aggregate behind every review dialog.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: change-lifecycle (#21).
+Capability (new spec): requests.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Request aggregate behind every review dialog.
+
+### In scope (approved)
+
+- Kinds: Shaping review, Define, Plan and Ship gates, question, stuck, amendment, new dependency, scope decision.
+- Required context: the ask, why now, origin, at least one resolvable evidence reference, options with consequences, what happens if not answered; refused when incomplete.
+- Briefing claims linked to evidence (unsupported claims flagged).
+- Answers only from the user; the recommended option is never preselected; staleness by content version; draft answers kept; a discussion thread that never answers.
+- Request changes becomes an Input to the asking session; answers emit events that move the workflow.
+
+### Acceptance criteria
+
+- A request without evidence is refused.
+- An answer against a stale version is refused.
+- No code path lets an agent answer a request.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `change-lifecycle` #21 (must be merged first)
+
+Unblocks: `units-and-evidence` #24, `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-ship` #55, `notifications` #60.
+
+### Design references
+
+- [01-workflow.md › Requests](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#requests)
+- [10-user-and-web-ui.md › Review screens: shared rules](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#review-screens-shared-rules)
+- [10-user-and-web-ui.md › 1. Required context, enforced by the application](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#1-required-context-enforced-by-the-application)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `units-and-evidence` (#24)
+
+**Change name:** `units-and-evidence` · **Module:** `workflow-core` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/units-and-evidence --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff units-and-evidence
+
+Context: change `units-and-evidence` of the livespec workbench, GitHub issue ttdua/livespec#24.
+Goal: Units, the plan lock and red/green evidence.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: change-lifecycle (#21), requests (#23).
+Capability (new spec): units-and-evidence.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Units, the plan lock and red/green evidence.
+
+### In scope (approved)
+
+- Units: covers, scenarios, files, depends, one `Verify`, difficulty, tags, build mode with who proposed it (main agent, decider, rules).
+- Plan lock with digests; amendments; `verify-red-on-base` check.
+- Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.
+- Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.
+
+### Acceptance criteria
+
+- A green-on-base unit fails the plan check.
+- Finishing with uncommitted changes is refused.
+- A unit is done only with a green receipt at a commit on the branch.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `change-lifecycle` #21 (must be merged first)
+- `requests` #23 (must be merged first)
+
+Unblocks: `review-findings` #25, `mcp-tools-change` #40, `fix-loop` #43, `ui-review-plan-build` #54.
+
+### Design references
+
+- [01-workflow.md › Phases](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#phases)
+- [01-workflow.md › Fix loop (per unit, 5 rounds)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#fix-loop-per-unit-5-rounds)
+- [30-platform.md › Commits (who commits what)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#commits-who-commits-what)
+
+Other references:
+
+- pi-livespec specs `unit-planning`, `unit-evidence`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `review-findings` (#25)
+
+**Change name:** `review-findings` · **Module:** `workflow-core` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/review-findings --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff review-findings
+
+Context: change `review-findings` of the livespec workbench, GitHub issue ttdua/livespec#25.
+Goal: Review rounds, findings, verification and routing.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: units-and-evidence (#24).
+Capability (new spec): review-findings.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Review rounds, findings, verification and routing.
+
+### In scope (approved)
+
+- Rounds at `HEAD`; subjects: whole change always, personas by tags.
+- Findings (severity, location, evidence, fix); aggregation; verifier verdicts (refuted = disputed).
+- Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.
+- Rebuttals; the `review-clean` check; review-round cap 3.
+
+### Acceptance criteria
+
+- Routing matches the rules for each finding kind.
+- `review-clean` fails after any new commit until a new round.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `units-and-evidence` #24 (must be merged first)
+
+Unblocks: `mcp-tools-change` #40, `fix-loop` #43, `ship-and-merge` #46, `ui-review-ship` #55.
+
+### Design references
+
+- [01-workflow.md › Phases](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#phases)
+
+Other references:
+
+- pi-livespec specs `review-phase`, `finding-routing`, `review-findings`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `inputs` (#26)
+
+**Change name:** `inputs` · **Module:** `workflow-core` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/inputs --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff inputs
+
+Context: change `inputs` of the livespec workbench, GitHub issue ttdua/livespec#26.
+Goal: The per-session Input queue that makes the workflow non-blocking.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): inputs.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The per-session Input queue that makes the workflow non-blocking.
+
+### In scope (approved)
+
+- Input classes `answer`, `instruction`, `signal`, `notice`; per-session order; stored with an idempotency key.
+- States queued → delivered → read → acknowledged (instructions).
+- Delivery contract: steer at the next step of a running turn, wake an idle session, `notice` without waking.
+- Unread Inputs are delivered again to a replacement session after a restart or a new session.
+- Routing records for chat messages: decision, reason, quoted evidence, redirects.
+
+### Acceptance criteria
+
+- The same Input is never delivered twice.
+- Unread Inputs reach the replacement session.
+- A `notice` does not wake an idle session.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `session-pool` #42, `orchestrator` #44.
+
+### Design references
+
+- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+- [20-agents.md › Input while an agent is running](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#input-while-an-agent-is-running)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `references-search` (#27)
+
+**Change name:** `references-search` · **Module:** `workflow-core` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/references-search --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff references-search
+
+Context: change `references-search` of the livespec workbench, GitHub issue ttdua/livespec#27.
+Goal: References to any project item and a fuzzy search over all of them.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): references-search.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+References to any project item and a fuzzy search over all of them.
+
+### In scope (approved)
+
+- Reference format (kind, id, version) with parse, format and chip encoding.
+- Resolution that reports whether the item changed since the referenced version.
+- FTS5 trigram index over titles and text of every item, updated from domain events in the same transaction; fuzzy title scoring; kind prefixes (`chg:`, `req:`, `u:`, ...).
+
+### Acceptance criteria
+
+- A search with a typo finds the item.
+- The index is updated in the same transaction as the item.
+- Resolving a stale reference reports the change.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `mcp-tools-shaping` #39, `ui-chat` #52.
+
+### Design references
+
+- [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
+- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `repo-workspace` (#28)
+
+**Change name:** `repo-workspace` · **Module:** `repo-git` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/repo-workspace --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff repo-workspace
+
+Context: change `repo-workspace` of the livespec workbench, GitHub issue ttdua/livespec#28.
+Goal: Clones, worktrees and the guarded push.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: domain-contracts (#18).
+Capability (new spec): repo-workspace.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Clones, worktrees and the guarded push.
+
+### In scope (approved)
+
+- Clone to `$HOME/ls_projects/<owner>/<repo>` over HTTPS with the token passed per command (never stored in `.git/config`); reuse an existing clone with the same `origin`.
+- `remote.origin.pushurl` set to `disabled://agents-cannot-push`.
+- Change worktree `.worktrees/<change>` on `livespec/<change>`; unit worktree `.worktrees/<change>--<unit>` branched from the change worktree; merge a unit into the change branch; cleanup.
+- Fast-forward the main clone's integration branch after a merge (`--ff-only`).
+- Guarded push with an explicit URL and token; `.git/info/exclude` entries for delivered skill links.
+
+### Acceptance criteria
+
+- A plain `git push` from a worktree fails with the disabled URL message.
+- The application push succeeds.
+- A unit merge conflict is reported, not resolved silently.
+- After a merge the main clone is fast-forwarded.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `verify-runner` #29, `specs-export` #30, `ship-and-merge` #46, `ui-connections-projects` #50.
+
+### Design references
+
+- [01-workflow.md › Worktrees](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#worktrees)
+- [01-workflow.md › Agents cannot push](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#agents-cannot-push)
+- [01-workflow.md › Ship, PR and merge](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#ship-pr-and-merge)
+- [10-user-and-web-ui.md › Projects](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#projects)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `verify-runner` (#29)
+
+**Change name:** `verify-runner` · **Module:** `repo-git` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/verify-runner --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff verify-runner
+
+Context: change `verify-runner` of the livespec workbench, GitHub issue ttdua/livespec#29.
+Goal: Run a unit's `Verify` command and record evidence.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: repo-workspace (#28).
+Capability (new spec): verify-runner.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Run a unit's `Verify` command and record evidence.
+
+### In scope (approved)
+
+- Run in a worktree as a background job with timeout and cancel; exit code and an output tail (max 8 KB) with known tokens redacted.
+- Run on `Base` in a temporary worktree for `verify-red-on-base`, memoised.
+- A command that cannot run (not found, timeout, spawn error) never counts as red.
+- Results are emitted as events that become `signal` Inputs.
+
+### Acceptance criteria
+
+- Red, green and cannot-run are distinguished.
+- Known tokens never appear in stored output.
+- A red-on-base run does not touch the change worktree.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `repo-workspace` #28 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › Phases](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#phases)
+- [01-workflow.md › Fix loop (per unit, 5 rounds)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#fix-loop-per-unit-5-rounds)
+
+Other references:
+
+- pi-livespec `docs/architecture.md` › Evidence and guards.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `specs-export` (#30)
+
+**Change name:** `specs-export` · **Module:** `repo-git` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/specs-export --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff specs-export
+
+Context: change `specs-export` of the livespec workbench, GitHub issue ttdua/livespec#30.
+Goal: Export the durable docs into `specs/` on the change branch.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: durable-docs (#20), repo-workspace (#28).
+Capability (new spec): specs-export.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Export the durable docs into `specs/` on the change branch.
+
+### In scope (approved)
+
+- Render the living docs plus the change's delta into `specs/` and commit `docs(specs): export <change>` with the application identity.
+- Run before every push; no commit when nothing changed.
+- Agents never write `specs/`.
+
+### Acceptance criteria
+
+- An unchanged delta produces no commit.
+- The pull request diff shows the spec changes.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `durable-docs` #20 (must be merged first)
+- `repo-workspace` #28 (must be merged first)
+
+Unblocks: `ship-and-merge` #46.
+
+### Design references
+
+- [01-workflow.md › 11. Durable docs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#11-durable-docs)
+- [30-platform.md › Commits (who commits what)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#commits-who-commits-what)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `forge-accounts` (#31)
+
+**Change name:** `forge-accounts` · **Module:** `forge` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/forge-accounts --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff forge-accounts
+
+Context: change `forge-accounts` of the livespec workbench, GitHub issue ttdua/livespec#31.
+Goal: Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes checked.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: domain-contracts (#18).
+Capability (new spec): forge-accounts.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes checked.
+
+### In scope (approved)
+
+- List GitHub accounts from `gh auth status` and Gitea logins from the `tea` config file (never run `tea`).
+- Connection record: forge, host, user or login; the token is read when needed (`gh auth token -h -u`) and cached in memory for a few minutes, never stored.
+- Scope check: GitHub `X-OAuth-Scopes` (`repo`, `read:org`, `workflow` when needed) with the exact `gh auth refresh` command; Gitea probe calls with instructions to create a new token.
+- The fixed marker line prepended to every forge write.
+
+### Acceptance criteria
+
+- Switching the active `gh` account does not change a project's token.
+- A missing scope yields the exact fix command.
+- A token never reaches disk or the database.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `forge-github` #32, `forge-gitea` #33, `ui-connections-projects` #50.
+
+### Design references
+
+- [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
+- [10-user-and-web-ui.md › Permission check](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#permission-check)
+- [20-agents.md › Forge identity (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#forge-identity-decided)
+
+Other references:
+
+- Reuse pi-livespec `src/forge/tea-config.ts`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `forge-github` (#32)
+
+**Change name:** `forge-github` · **Module:** `forge` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/forge-github --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff forge-github
+
+Context: change `forge-github` of the livespec workbench, GitHub issue ttdua/livespec#32.
+Goal: The GitHub adapter of `ForgePort`.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: forge-accounts (#31).
+Capability (new spec): forge-github.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The GitHub adapter of `ForgePort`.
+
+### In scope (approved)
+
+- Repositories the account can reach; issues: list open, search, get with comments, create, labels (create, add, remove), comment, close.
+- Pull requests: create with the standard description, update, get; CI check status; squash merge; merge state.
+- Marker line on every write; rate-limit handling.
+
+### Acceptance criteria
+
+- Passes the `ForgePort` contract suite against recorded fixtures.
+- Every write starts with the marker line.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `forge-accounts` #31 (must be merged first)
+
+Unblocks: `ship-and-merge` #46.
+
+### Design references
+
+- [01-workflow.md › 12. Forge (v1)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#12-forge-v1)
+- [01-workflow.md › Ship, PR and merge](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#ship-pr-and-merge)
+- [20-agents.md › Issues in shaping (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#issues-in-shaping-decided)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `forge-gitea` (#33)
+
+**Change name:** `forge-gitea` · **Module:** `forge` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/forge-gitea --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff forge-gitea
+
+Context: change `forge-gitea` of the livespec workbench, GitHub issue ttdua/livespec#33.
+Goal: The Gitea adapter of `ForgePort`, with the same surface as GitHub.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: forge-accounts (#31).
+Capability (new spec): forge-gitea.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Gitea adapter of `ForgePort`, with the same surface as GitHub.
+
+### In scope (approved)
+
+- Same operations as `forge-github` through the Gitea REST API.
+
+### Acceptance criteria
+
+- Passes the `ForgePort` contract suite against recorded fixtures.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `forge-accounts` #31 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › 12. Forge (v1)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#12-forge-v1)
+
+Other references:
+
+- Reuse pi-livespec `src/forge/gitea*.ts`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `model-pools` (#34)
+
+**Change name:** `model-pools` · **Module:** `decider` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/model-pools --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff model-pools
+
+Context: change `model-pools` of the livespec workbench, GitHub issue ttdua/livespec#34.
+Goal: The orchestrator pool and the worker pool of agents and models.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): model-pools.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The orchestrator pool and the worker pool of agents and models.
+
+### In scope (approved)
+
+- Orchestrator pool: models reachable through pi-ai.
+- Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.
+- Per model: tier, scores on the capability tags and traits, cost, `effort-change-keeps-cache` (initialised from pi's `supportsMidConvoEffort`), enabled.
+- Concurrency limits per agent and per model; slot accounting.
+
+### Acceptance criteria
+
+- Models are discovered from a fake ACP agent.
+- The cache trait is imported from pi's model registry.
+- Slot limits per agent and per model are enforced.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `decider-rules` #35, `session-pool` #42, `orchestrator` #44.
+
+### Design references
+
+- [01-workflow.md › Pools and deciders](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#pools-and-deciders)
+- [20-agents.md › Two pools (decided; replaces agent roles)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#two-pools-decided-replaces-agent-roles)
+- [20-agents.md › Effort change and prompt cache (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#effort-change-and-prompt-cache-decided)
+- [20-agents.md › Concurrency (configurable)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#concurrency-configurable)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `decider-rules` (#35)
+
+**Change name:** `decider-rules` · **Module:** `decider` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/decider-rules --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff decider-rules
+
+Context: change `decider-rules` of the livespec workbench, GitHub issue ttdua/livespec#35.
+Goal: Work profiles and the rules fallback for model, effort and build-mode decisions.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: model-pools (#34).
+Capability (new spec): decider-rules.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Work profiles and the rules fallback for model, effort and build-mode decisions.
+
+### In scope (approved)
+
+- Work profiles (tags and weights) for Shapings, changes, units and session kinds; `fit = Σ weight × score / Σ weight` with a threshold (0.6).
+- Model choice by the mode's tier policy and target tier mix; reviewer and verifier avoid the implementer's model.
+- Effort from the work profile with the risk floor (`high`) and the ceiling (`xhigh`).
+- Build mode per unit (subagent when 3+ units, difficulty ≥ medium, context ≥ 60% or the main model does not fit).
+- Fix-loop constraints: round 4 only higher tiers; round 5 `max`.
+- Pure functions, no I/O.
+
+### Acceptance criteria
+
+- Table-driven tests for each rule.
+- Rules never run when a decider answered (enforced by the caller contract).
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `model-pools` #34 (must be merged first)
+
+Unblocks: `decider-system-one` #36.
+
+### Design references
+
+- [20-agents.md › Work profiles: tags on work, matched against tags on models (proposal)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#work-profiles-tags-on-work-matched-against-tags-on-models-proposal)
+- [20-agents.md › Effort and mode, aligned with pi-jev-pilot (decided; supersedes the effort and mode tables above)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#effort-and-mode-aligned-with-pi-jev-pilot-decided-supersedes-the-effort-and-mode-tables-above)
+- [01-workflow.md › Choosing](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#choosing)
+- [01-workflow.md › Fix loop (per unit, 5 rounds)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#fix-loop-per-unit-5-rounds)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `decider-system-one` (#36)
+
+**Change name:** `decider-system-one` · **Module:** `decider` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/decider-system-one --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff decider-system-one
+
+Context: change `decider-system-one` of the livespec workbench, GitHub issue ttdua/livespec#36.
+Goal: The global decider list (Jev and System One compatible deciders) in front of the rules.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: decider-rules (#35).
+Capability (new spec): decider-system-one.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The global decider list (Jev and System One compatible deciders) in front of the rules.
+
+### In scope (approved)
+
+- Entries: URL, model, API key variable name, timeout; strategy `ordered`, `round-robin` or `random`; rules always last.
+- Requests carry the context of the workflow (work profile, mode and target mix, risk, attempts, models tried, eligible candidates with tier, scores and cost, allowed effort `low…xhigh`); the answer is final when valid.
+- Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.
+- Decisions recorded with the entry that answered.
+- Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.
+
+### Acceptance criteria
+
+- A timeout falls through to the next entry, then to rules.
+- An answer naming a model that was not offered is rejected.
+- No rule runs before or after a valid answer.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `decider-rules` #35 (must be merged first)
+
+Unblocks: `ui-settings-pools` #58.
+
+### Design references
+
+- [20-agents.md › Decider list (decided, global)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#decider-list-decided-global)
+- [20-agents.md › Jev decides; rules are only the fallback (decided; overrides the rule steps above when a decider answers)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#jev-decides-rules-are-only-the-fallback-decided-overrides-the-rule-steps-above-when-a-decider-answers)
+- [20-agents.md › Model scoring](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#model-scoring)
+
+Other references:
+
+- pi-jev-pilot `docs/jev-contract.md`, `docs/jev-questions.md`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `pi-acp` (#37)
+
+**Change name:** `pi-acp` · **Module:** `agents` · **Wave:** 0
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/pi-acp --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff pi-acp
+
+Context: change `pi-acp` of the livespec workbench, GitHub issue ttdua/livespec#37.
+Goal: Rust ACP adapter for pi, rewritten from naicoi92/buzz-pi-acp, shipped as its own binary.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there.
+No dependencies.
+Capability (new spec): pi-acp.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Rust ACP adapter for pi, rewritten from naicoi92/buzz-pi-acp, shipped as its own binary.
+
+### In scope (approved)
+
+- One `pi --mode rpc` process per ACP session; `session/new`, `session/resume` (load), `session/close`; respawn and resume after a pi crash.
+- Streaming: message chunks, thoughts, tool calls with structured diffs.
+- `mcpServers` from `session/new` reach pi through a small bundled pi extension that calls `pi.registerMcpServer` (replaces buzz-pi-acp's `pi-acp-mcp` package).
+- Per-session tool allowlist and skill paths passed in `_meta`, mapped to pi `--tools` and `--skill`.
+- Config options: `model` (`provider/id`) and `thinkingLevel` (category `thought_level`); a thinking change between steps is applied without restarting the session.
+- Usage per turn (tokens, cache read and write) reported to the client.
+- Every `extension_ui_request` (select, confirm, input, editor) is cancelled at once and reported as a warning; no interactive tool is ever offered.
+- Release binaries for macOS (arm64, x64) and Linux (x64, arm64, static).
+
+### Out of scope
+
+- ACP v2 (later).
+- Windows.
+
+### Acceptance criteria
+
+- Hermetic tests with a fake pi binary replaying JSONL fixtures (as buzz-pi-acp).
+- An MCP server passed in `session/new` is callable from pi.
+- A tool outside the allowlist is not offered to the model.
+- A `thought_level` change between steps takes effect on the next step in the same session.
+- An extension UI request is cancelled and surfaced as a warning.
+
+### Open questions for the brainstorm
+
+- Repository location: `crates/pi-acp` in this repository (Cargo workspace) or a separate repository.
+
+### Dependencies
+
+- None: can start now.
+
+Unblocks: nothing.
+
+### Design references
+
+- [20-agents.md › The workbench model](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#the-workbench-model)
+- [30-platform.md › 3. No tool may need a UI](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#3-no-tool-may-need-a-ui)
+- [30-platform.md › 2b. Tools and MCP servers the runtime brings (proposal)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#2b-tools-and-mcp-servers-the-runtime-brings-proposal)
+- [20-agents.md › Effort changes inside a session (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#effort-changes-inside-a-session-decided)
+- [30-platform.md › Delivery without manual installation](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#delivery-without-manual-installation)
+
+Other references:
+
+- https://github.com/naicoi92/buzz-pi-acp (ADR 0002, 0004, 0005)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `mcp-server` (#38)
+
+**Change name:** `mcp-server` · **Module:** `agents` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/mcp-server --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff mcp-server
+
+Context: change `mcp-server` of the livespec workbench, GitHub issue ttdua/livespec#38.
+Goal: The livespec MCP server and the role-scoped tool registry.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: domain-contracts (#18).
+Capability (new spec): mcp-server.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The livespec MCP server and the role-scoped tool registry.
+
+### In scope (approved)
+
+- `@modelcontextprotocol/sdk` streamable HTTP on `127.0.0.1`, served by the app.
+- Session tokens bound to project, Shaping or change, role and task.
+- Tool registry: modules register tools with Valibot schemas and the roles allowed; every call validated against the arguments schema and a state hook; tools appear as `mcp__livespec__<name>`.
+- No tool may declare an answer, approval or outcome parameter (registry check).
+- Shared read tools `get_status`, `read_item`, `search_project`, `read_forge` wired to ports.
+- Call audit log.
+
+### Acceptance criteria
+
+- A token for one role cannot call another role's tool.
+- A tool with an answer-like parameter cannot be registered.
+- The read tools work against the fakes.
+
+### Provides to later changes
+
+The registry API that `mcp-tools-*`, `orchestrator` and `session-pool` use.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `mcp-tools-shaping` #39, `mcp-tools-change` #40, `session-pool` #42.
+
+### Design references
+
+- [30-platform.md › 2. livespec tools per session](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#2-livespec-tools-per-session)
+- [30-platform.md › Shared read tools (every session)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#shared-read-tools-every-session)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `mcp-tools-shaping` (#39)
+
+**Change name:** `mcp-tools-shaping` · **Module:** `agents` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/mcp-tools-shaping --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff mcp-tools-shaping
+
+Context: change `mcp-tools-shaping` of the livespec workbench, GitHub issue ttdua/livespec#39.
+Goal: The Shaping agent's livespec tools.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: mcp-server (#38), shaping (#22), references-search (#27).
+Capability (new spec): mcp-tools-shaping.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Shaping agent's livespec tools.
+
+### In scope (approved)
+
+- `record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.
+
+### Acceptance criteria
+
+- Each tool refuses calls the Shaping's state does not allow.
+- A brief missing required fields is refused.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `mcp-server` #38 (must be merged first)
+- `shaping` #22 (must be merged first)
+- `references-search` #27 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [30-platform.md › Shaping agent](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#shaping-agent)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `mcp-tools-change` (#40)
+
+**Change name:** `mcp-tools-change` · **Module:** `agents` · **Wave:** 7
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/mcp-tools-change --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff mcp-tools-change
+
+Context: change `mcp-tools-change` of the livespec workbench, GitHub issue ttdua/livespec#40.
+Goal: The main agent's and subagents' livespec tools.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: mcp-server (#38), units-and-evidence (#24), review-findings (#25), durable-docs (#20).
+Capability (new spec): mcp-tools-change.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The main agent's and subagents' livespec tools.
+
+### In scope (approved)
+
+- Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_finding`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.
+- Subagents: `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_finding`, `complete_review`, `submit_verdict`.
+- State validation per phase kind (for example `start_unit` only in a `build` phase).
+
+### Acceptance criteria
+
+- Every tool is refused outside the phase kinds that allow it.
+- No tool takes an answer or outcome.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `mcp-server` #38 (must be merged first)
+- `units-and-evidence` #24 (must be merged first)
+- `review-findings` #25 (must be merged first)
+- `durable-docs` #20 (must be merged first)
+
+Unblocks: `spec-init` #48.
+
+### Design references
+
+- [30-platform.md › Change main agent](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#change-main-agent)
+- [30-platform.md › Subagents](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#subagents)
+- [30-platform.md › Commits (who commits what)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#commits-who-commits-what)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `role-prompts` (#41)
+
+**Change name:** `role-prompts` · **Module:** `agents` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/role-prompts --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff role-prompts
+
+Context: change `role-prompts` of the livespec workbench, GitHub issue ttdua/livespec#41.
+Goal: Role prompts with stable prefixes for the prompt cache.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: domain-contracts (#18), workflow-packs (#61).
+Capability (new spec): role-prompts.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Role prompts with stable prefixes for the prompt cache.
+
+### In scope (approved)
+
+- Assembly order: role → protocol → pack skills → project shared skills → task; nothing that varies before the task.
+- Protocol: untrusted data, no interactive tools, ask only through requests, never push, commit rules, use `get_status` each turn.
+- Prompts for orchestrator (routing), Shaping, main agent, scout, implementer, reviewer personas, verifier; the task packet format.
+- Versioned prompts.
+
+### Acceptance criteria
+
+- Same role, model and pack give a byte-identical prefix.
+- Only the task section varies between two tasks of one role.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `domain-contracts` #18 (must be merged first)
+- `workflow-packs` #61 (must be merged first)
+
+Unblocks: `orchestrator` #44.
+
+### Design references
+
+- [20-agents.md › Session reuse and prompt cache (decided direction)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#session-reuse-and-prompt-cache-decided-direction)
+- [30-platform.md › 3. No tool may need a UI](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#3-no-tool-may-need-a-ui)
+- [20-agents.md › Revised routing proposal (replaces the "Orchestrator routing" table above)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#revised-routing-proposal-replaces-the-orchestrator-routing-table-above)
+- [01-workflow.md › Requests](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#requests)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `session-pool` (#42)
+
+**Change name:** `session-pool` · **Module:** `session-pool` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/session-pool --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff session-pool
+
+Context: change `session-pool` of the livespec workbench, GitHub issue ttdua/livespec#42.
+Goal: Agent sessions over ACP: creation, slots, Input delivery, effort, resume.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: inputs (#26), model-pools (#34), mcp-server (#38), skill-library (#62), mcp-library (#63).
+Capability (new spec): session-pool.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Agent sessions over ACP: creation, slots, Input delivery, effort, resume.
+
+### In scope (approved)
+
+- ACP client (`@agentclientprotocol/sdk`): spawn the agent, `initialize` without elicitation, file system or terminal capabilities; `session/new` with the worktree as cwd, `mcpServers` (livespec + project servers), `_meta` (tool allowlist, skills), model and `thought_level`.
+- Session creation through `DeciderPort`; slots (total, per agent, per model, one reserved for the user, wakes before launches, warm-cache preference).
+- Input delivery: steer at the next step, idempotent, delivered and read recorded.
+- Effort change between steps only for models with `effort-change-keeps-cache`.
+- `session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.
+- Resume after restart; Interrupt; stop; usage capture.
+
+### Acceptance criteria
+
+- Against a fake ACP agent: an Input reaches a running session at its next step.
+- A restart resumes sessions and delivers unread Inputs once.
+- An effort change is not sent to a model without the cache trait.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `inputs` #26 (must be merged first)
+- `model-pools` #34 (must be merged first)
+- `mcp-server` #38 (must be merged first)
+- `skill-library` #62 (must be merged first)
+- `mcp-library` #63 (must be merged first)
+
+Unblocks: `fix-loop` #43, `ui-timelines` #56.
+
+### Design references
+
+- [01-workflow.md › 10. Sessions and models](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#10-sessions-and-models)
+- [01-workflow.md › Prompt cache](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#prompt-cache)
+- [20-agents.md › Input while an agent is running](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#input-while-an-agent-is-running)
+- [20-agents.md › Interrupt](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#interrupt)
+- [30-platform.md › 3. No tool may need a UI](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#3-no-tool-may-need-a-ui)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `fix-loop` (#43)
+
+**Change name:** `fix-loop` · **Module:** `session-pool` · **Wave:** 7
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/fix-loop --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff fix-loop
+
+Context: change `fix-loop` of the livespec workbench, GitHub issue ttdua/livespec#43.
+Goal: Subagent dispatch for build and review, with the 5-round fix loop.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: session-pool (#42), units-and-evidence (#24), review-findings (#25).
+Capability (new spec): fix-loop.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Subagent dispatch for build and review, with the 5-round fix loop.
+
+### In scope (approved)
+
+- Implementer subagents per unit in their unit worktree, by build mode.
+- Rounds 1–3 resume the implementer; round 4 a fresh session limited to higher tiers (highest allowed tier with `xhigh` when already at the top); round 5 `max`, set directly; then a Stuck request.
+- A fresh reviewer session for every re-review; scoped re-review of the fix diff.
+- Reviewer and verifier dispatch in the review phase; stop subagents whose task no longer holds.
+
+### Acceptance criteria
+
+- Round numbers drive session reuse, tier and effort exactly as the table.
+- After round 5 a Stuck request exists and no new round starts.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `session-pool` #42 (must be merged first)
+- `units-and-evidence` #24 (must be merged first)
+- `review-findings` #25 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › Fix loop (per unit, 5 rounds)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#fix-loop-per-unit-5-rounds)
+- [20-agents.md › Fix loop and escalation (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#fix-loop-and-escalation-decided)
+
+Other references:
+
+- Superpowers `subagent-driven-development` › references/fix-loop.md.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `orchestrator` (#44)
+
+**Change name:** `orchestrator` · **Module:** `orchestrator` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/orchestrator --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff orchestrator
+
+Context: change `orchestrator` of the livespec workbench, GitHub issue ttdua/livespec#44.
+Goal: The per-project orchestrator on pi-durable.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: inputs (#26), model-pools (#34), shaping (#22), change-lifecycle (#21), role-prompts (#41).
+Capability (new spec): orchestrator.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The per-project orchestrator on pi-durable.
+
+### In scope (approved)
+
+- pi-durable harness on the shared SQLite file (prefix `pi_`), one conversation per project, model from the orchestrator pool.
+- In-process tools: `route_message`, `post_chat_message`, `run_user_command`, `request_scope_decision`, plus the shared read tools.
+- Routing skill: `reply`, `command`, `attach` (explicit reference, verbatim), `shape`; similar topic never attaches.
+- Woken by user messages and change reports (relays); notices injected without waking; never waits.
+- Writes every chat message to the user; main agents only acknowledge.
+
+### Acceptance criteria
+
+- Every user message gets exactly one routing record.
+- A forwarded message reaches the change verbatim.
+- The orchestrator has no code, shell or edit tool.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `inputs` #26 (must be merged first)
+- `model-pools` #34 (must be merged first)
+- `shaping` #22 (must be merged first)
+- `change-lifecycle` #21 (must be merged first)
+- `role-prompts` #41 (must be merged first)
+
+Unblocks: `ui-chat` #52.
+
+### Design references
+
+- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+- [20-agents.md › Chat messages (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#chat-messages-decided)
+- [20-agents.md › Revised routing proposal (replaces the "Orchestrator routing" table above)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#revised-routing-proposal-replaces-the-orchestrator-routing-table-above)
+- [30-platform.md › Orchestrator](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#orchestrator)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `usage-metrics` (#45)
+
+**Change name:** `usage-metrics` · **Module:** `usage` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/usage-metrics --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff usage-metrics
+
+Context: change `usage-metrics` of the livespec workbench, GitHub issue ttdua/livespec#45.
+Goal: Usage records, prices and workflow metrics.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): usage-metrics.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Usage records, prices and workflow metrics.
+
+### In scope (approved)
+
+- Per-step records: agent, model, tier, effort, input, output, cache read and write tokens, duration, decider entry; attributed to project, Shaping or change, unit, role and session.
+- Prices from pi's model registry, with user overrides and alias mapping; unpriced models shown as such.
+- Aggregates by day, provider, model, tier, role, project, change and phase.
+- Workflow metrics: cost per change and per merged change, per unit and per fix round, first-attempt green rate, rounds per unit, stuck count, findings per review, cache hit rate and cache loss after effort changes, decider answers and fallbacks, tier mix vs target, time per phase and waiting for the user.
+- Retention 92 days by default.
+
+### Out of scope
+
+- Subscription limits (after v1).
+
+### Acceptance criteria
+
+- Totals equal the sum of their rows.
+- An unpriced model is never counted as zero cost.
+- Records older than the retention are removed.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `ui-usage` #59.
+
+### Design references
+
+- [10-user-and-web-ui.md › Usage and metrics (proposal, modelled on t3code's Usage page)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#usage-and-metrics-proposal-modelled-on-t3codes-usage-page)
+
+Other references:
+
+- t3code Usage: https://t3.codes/docs/usage
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ship-and-merge` (#46)
+
+**Change name:** `ship-and-merge` · **Module:** `flows` · **Wave:** 7
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ship-and-merge --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ship-and-merge
+
+Context: change `ship-and-merge` of the livespec workbench, GitHub issue ttdua/livespec#46.
+Goal: Ship gate to merged change, end to end.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: specs-export (#30), forge-github (#32), review-findings (#25), repo-workspace (#28).
+Capability (new spec): ship-and-merge.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Ship gate to merged change, end to end.
+
+### In scope (approved)
+
+- On Ship gate approval: export `specs/`, push, open the PR (standard description, `Refs` linked issues, marker line).
+- Watch CI; the Merge command is enabled when every required check passed, with a warning when there is no CI; confirmation required; always squash.
+- After merge: new durable doc versions, issues whose changes are all merged closed with one comment, branch and worktrees removed, main clone fast-forwarded, dependent changes `ready`.
+- Abandon: close the PR, remove labels from issues with a one-line comment.
+
+### Acceptance criteria
+
+- Merge is refused while a required check is failing or pending.
+- After merge the next change's worktree starts from the merged code.
+- An issue with another open change stays open.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `specs-export` #30 (must be merged first)
+- `forge-github` #32 (must be merged first)
+- `review-findings` #25 (must be merged first)
+- `repo-workspace` #28 (must be merged first)
+
+Unblocks: `fix-without-spec-change` #47, `ui-review-ship` #55.
+
+### Design references
+
+- [01-workflow.md › Ship, PR and merge](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#ship-pr-and-merge)
+- [01-workflow.md › 12. Forge (v1)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#12-forge-v1)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `fix-without-spec-change` (#47)
+
+**Change name:** `fix-without-spec-change` · **Module:** `flows` · **Wave:** 8
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/fix-without-spec-change --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff fix-without-spec-change
+
+Context: change `fix-without-spec-change` of the livespec workbench, GitHub issue ttdua/livespec#47.
+Goal: The change kind for work that changes no durable doc.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ship-and-merge (#46).
+Capability (new spec): fix-without-spec-change.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The change kind for work that changes no durable doc.
+
+### In scope (approved)
+
+- Tools refuse any durable-doc delta for this kind; no size limit.
+- Flow: implement → `Verify` and review pass → PR → CI → merge.
+- Converts into a normal change when a spec change turns out to be needed.
+
+### Acceptance criteria
+
+- A spec delta is refused.
+- Conversion keeps commits and history.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ship-and-merge` #46 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › 6. Fix without a spec change](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#6-fix-without-a-spec-change)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `spec-init` (#48)
+
+**Change name:** `spec-init` · **Module:** `flows` · **Wave:** 8
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/spec-init --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff spec-init
+
+Context: change `spec-init` of the livespec workbench, GitHub issue ttdua/livespec#48.
+Goal: Initialise or regenerate the durable docs from the codebase as a change.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: durable-docs (#20), change-lifecycle (#21), mcp-tools-change (#40).
+Capability (new spec): spec-init.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Initialise or regenerate the durable docs from the codebase as a change.
+
+### In scope (approved)
+
+- Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).
+- Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project ("Init specs" opens it).
+- Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.
+- On merge every durable doc gets a new version and `specs/` is exported.
+
+### Acceptance criteria
+
+- A second "Init specs" while one is open opens the existing change.
+- Names never collide across runs.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `durable-docs` #20 (must be merged first)
+- `change-lifecycle` #21 (must be merged first)
+- `mcp-tools-change` #40 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › 7. Spec init](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#7-spec-init)
+- [20-agents.md › Spec init as a change (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#spec-init-as-a-change-decided)
+
+Other references:
+
+- pi-superspec `/opsx-generate-specs` for the investigation steps.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-shell-dialogs` (#49)
+
+**Change name:** `ui-shell-dialogs` · **Module:** `web-ui` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-shell-dialogs --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-shell-dialogs
+
+Context: change `ui-shell-dialogs` of the livespec workbench, GitHub issue ttdua/livespec#49.
+Goal: The UI shell and the two-panel dialog system.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: app-daemon (#16).
+Capability (new spec): ui-shell-dialogs.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The UI shell and the two-panel dialog system.
+
+### In scope (approved)
+
+- Layout: project navigation (`Shapings | Changes | Specs`), the waiting-for-you badge.
+- Dialogs: main panel + related panel grouped by relation; a stack with breadcrumb; `Esc` closes the top one; each dialog keeps its state; draft answers persist; every stack has a URL; a "content changed" banner.
+- `query.live` wiring and `.reconnect()` from `form` / `command`.
+- shadcn-svelte + Tailwind CSS 4 design tokens; keyboard shortcut infrastructure.
+
+### Acceptance criteria
+
+- Closing the top dialog restores the one below exactly.
+- Reloading a deep link reopens the same stack.
+- Live updates arrive without polling.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `app-daemon` #16 (must be merged first)
+
+Unblocks: `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-ship` #55, `ui-timelines` #56, `ui-specs-view` #57, `ui-settings-pools` #58, `ui-usage` #59, `ui-settings-library` #64.
+
+### Design references
+
+- [10-user-and-web-ui.md › 5. Dialog stack (decided; supersedes the peek panel)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#5-dialog-stack-decided-supersedes-the-peek-panel)
+- [10-user-and-web-ui.md › 6. One dialog layout for every item (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#6-one-dialog-layout-for-every-item-decided)
+- [30-platform.md › 1. Tech stack](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1-tech-stack)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-connections-projects` (#50)
+
+**Change name:** `ui-connections-projects` · **Module:** `web-ui` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-connections-projects --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-connections-projects
+
+Context: change `ui-connections-projects` of the livespec workbench, GitHub issue ttdua/livespec#50.
+Goal: First run, connections and projects.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), project-settings (#19), forge-accounts (#31), repo-workspace (#28).
+Capability (new spec): ui-connections-projects.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+First run, connections and projects.
+
+### In scope (approved)
+
+- Environment check (`git`, `pi`, `pi-acp`) with fix commands.
+- Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".
+- Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.
+
+### Acceptance criteria
+
+- A missing scope shows the exact fix command.
+- Adding a project clones it to the projects root.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `project-settings` #19 (must be merged first)
+- `forge-accounts` #31 (must be merged first)
+- `repo-workspace` #28 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Opening the app](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#opening-the-app)
+- [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
+- [10-user-and-web-ui.md › Projects](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#projects)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-board` (#51)
+
+**Change name:** `ui-board` · **Module:** `web-ui` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-board --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-board
+
+Context: change `ui-board` of the livespec workbench, GitHub issue ttdua/livespec#51.
+Goal: The project board: Shapings and Changes lists.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), shaping (#22), change-lifecycle (#21).
+Capability (new spec): ui-board.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The project board: Shapings and Changes lists.
+
+### In scope (approved)
+
+- Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.
+- Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.
+- Start and Pause actions; "Init specs".
+
+### Acceptance criteria
+
+- Rows update live.
+- Rows waiting for the user come first in their group.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `shaping` #22 (must be merged first)
+- `change-lifecycle` #21 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Project board (task list)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#project-board-task-list)
+- [20-agents.md › Shaping list and page (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#shaping-list-and-page-decided)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-chat` (#52)
+
+**Change name:** `ui-chat` · **Module:** `web-ui` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-chat --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-chat
+
+Context: change `ui-chat` of the livespec workbench, GitHub issue ttdua/livespec#52.
+Goal: The project chat dialog.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), references-search (#27), orchestrator (#44).
+Capability (new spec): ui-chat.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The project chat dialog.
+
+### In scope (approved)
+
+- Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.
+- Related panel: waiting for you, running now, items referenced in the conversation.
+
+### Acceptance criteria
+
+- Widgets show the current state of their item.
+- A redirect is recorded and the message re-routed.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `references-search` #27 (must be merged first)
+- `orchestrator` #44 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › 7. The project chat is a dialog (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#7-the-project-chat-is-a-dialog-decided)
+- [10-user-and-web-ui.md › Chat widgets](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#chat-widgets)
+- [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-review-shaping-define` (#53)
+
+**Change name:** `ui-review-shaping-define` · **Module:** `web-ui` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-review-shaping-define --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-review-shaping-define
+
+Context: change `ui-review-shaping-define` of the livespec workbench, GitHub issue ttdua/livespec#53.
+Goal: The common request frame, the Shaping review and the Define gate dialogs.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), shaping (#22), durable-docs (#20).
+Capability (new spec): ui-review-shaping-define.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The common request frame, the Shaping review and the Define gate dialogs.
+
+### In scope (approved)
+
+- Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.
+- Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.
+- Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.
+
+### Acceptance criteria
+
+- The recommended option is marked and never preselected.
+- Inline comments survive a revision of the delta.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `requests` #23 (must be merged first)
+- `shaping` #22 (must be merged first)
+- `durable-docs` #20 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Review screen: Define gate](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#review-screen-define-gate)
+- [10-user-and-web-ui.md › 2. Common screen structure](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#2-common-screen-structure)
+- [10-user-and-web-ui.md › 3. Per-screen content](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#3-per-screen-content)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-review-plan-build` (#54)
+
+**Change name:** `ui-review-plan-build` · **Module:** `web-ui` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-review-plan-build --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-review-plan-build
+
+Context: change `ui-review-plan-build` of the livespec workbench, GitHub issue ttdua/livespec#54.
+Goal: The Plan gate and the build-time request dialogs.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), units-and-evidence (#24).
+Capability (new spec): ui-review-plan-build.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Plan gate and the build-time request dialogs.
+
+### In scope (approved)
+
+- Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.
+- Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).
+
+### Acceptance criteria
+
+- Coverage gaps are highlighted.
+- Edits on the Plan gate are part of the answer.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `requests` #23 (must be merged first)
+- `units-and-evidence` #24 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Review screen: Plan gate](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#review-screen-plan-gate)
+- [10-user-and-web-ui.md › 3. Per-screen content](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#3-per-screen-content)
+- [10-user-and-web-ui.md › Other review screens](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#other-review-screens)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-review-ship` (#55)
+
+**Change name:** `ui-review-ship` · **Module:** `web-ui` · **Wave:** 8
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-review-ship --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-review-ship
+
+Context: change `ui-review-ship` of the livespec workbench, GitHub issue ttdua/livespec#55.
+Goal: The Ship gate dialog and the Merge action.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), review-findings (#25), ship-and-merge (#46).
+Capability (new spec): ui-review-ship.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Ship gate dialog and the Merge action.
+
+### In scope (approved)
+
+- Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.
+- Merge button gated on CI, warning without CI, confirmation.
+
+### Acceptance criteria
+
+- Merge is disabled while a required check is not green.
+- Merge asks for confirmation.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `requests` #23 (must be merged first)
+- `review-findings` #25 (must be merged first)
+- `ship-and-merge` #46 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Review screen: Ship gate and merge](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#review-screen-ship-gate-and-merge)
+- [01-workflow.md › Ship, PR and merge](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#ship-pr-and-merge)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-timelines` (#56)
+
+**Change name:** `ui-timelines` · **Module:** `web-ui` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-timelines --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-timelines
+
+Context: change `ui-timelines` of the livespec workbench, GitHub issue ttdua/livespec#56.
+Goal: Change and Shaping dialogs with their timelines and live sessions.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), change-lifecycle (#21), session-pool (#42).
+Capability (new spec): ui-timelines.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Change and Shaping dialogs with their timelines and live sessions.
+
+### In scope (approved)
+
+- Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.
+- Live session activity (messages, tool calls, diffs) for the main session and subagents.
+- Pause, Interrupt, stop a subagent, open a new session; the Cost group.
+
+### Acceptance criteria
+
+- A loop shows as new rows, never overwriting history.
+- Interrupt stops the current turn at once.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `change-lifecycle` #21 (must be merged first)
+- `session-pool` #42 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Change page: the timeline](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#change-page-the-timeline)
+- [10-user-and-web-ui.md › Watching workers](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#watching-workers)
+- [20-agents.md › Interrupt](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#interrupt)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-specs-view` (#57)
+
+**Change name:** `ui-specs-view` · **Module:** `web-ui` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-specs-view --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-specs-view
+
+Context: change `ui-specs-view` of the livespec workbench, GitHub issue ttdua/livespec#57.
+Goal: The Specs view of the durable docs.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), durable-docs (#20).
+Capability (new spec): ui-specs-view.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Specs view of the durable docs.
+
+### In scope (approved)
+
+- Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.
+- "Being changed by <change>" badges.
+
+### Acceptance criteria
+
+- Every item opens its own dialog.
+- Badges reflect the current locks and deltas.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `durable-docs` #20 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Durable docs (project knowledge)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#durable-docs-project-knowledge)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-settings-pools` (#58)
+
+**Change name:** `ui-settings-pools` · **Module:** `web-ui` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-settings-pools --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-settings-pools
+
+Context: change `ui-settings-pools` of the livespec workbench, GitHub issue ttdua/livespec#58.
+Goal: Settings for pools, models and deciders.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), decider-system-one (#36).
+Capability (new spec): ui-settings-pools.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Settings for pools, models and deciders.
+
+### In scope (approved)
+
+- Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).
+- Decider list and strategy; per-project mode and frontier switch.
+
+### Acceptance criteria
+
+- A user edit of a model score overrides the decider's score.
+- Invalid concurrency values are refused.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `decider-system-one` #36 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [01-workflow.md › Pools and deciders](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#pools-and-deciders)
+- [20-agents.md › Decider list (decided, global)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#decider-list-decided-global)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-usage` (#59)
+
+**Change name:** `ui-usage` · **Module:** `web-ui` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-usage --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-usage
+
+Context: change `ui-usage` of the livespec workbench, GitHub issue ttdua/livespec#59.
+Goal: The usage page and the cost in the change dialog.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), usage-metrics (#45).
+Capability (new spec): ui-usage.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The usage page and the cost in the change dialog.
+
+### In scope (approved)
+
+- Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.
+- The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.
+
+### Acceptance criteria
+
+- Totals equal the sum of the chart.
+- Unpriced models are labelled.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `usage-metrics` #45 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Usage and metrics (proposal, modelled on t3code's Usage page)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#usage-and-metrics-proposal-modelled-on-t3codes-usage-page)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `notifications` (#60)
+
+**Change name:** `notifications` · **Module:** `web-ui` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/notifications --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff notifications
+
+Context: change `notifications` of the livespec workbench, GitHub issue ttdua/livespec#60.
+Goal: Tell the user when an answer is needed.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: requests (#23), app-daemon (#16).
+Capability (new spec): notifications.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Tell the user when an answer is needed.
+
+### In scope (approved)
+
+- Desktop notifications (`osascript`, `notify-send`) only for requests waiting for the user and blocking system problems; tab badge; browser notifications while a tab is open.
+- A notification carries the ask and the why-now line; clicking opens the request dialog's deep link.
+
+### Acceptance criteria
+
+- Finished work and passing CI never notify.
+- Clicking a notification opens the right dialog.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `requests` #23 (must be merged first)
+- `app-daemon` #16 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Notifications](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#notifications)
+- [10-user-and-web-ui.md › 4. Notifications and chat carry the ask](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#4-notifications-and-chat-carry-the-ask)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `workflow-packs` (#61)
+
+**Change name:** `workflow-packs` · **Module:** `platform` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/workflow-packs --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff workflow-packs
+
+Context: change `workflow-packs` of the livespec workbench, GitHub issue ttdua/livespec#61.
+Goal: Workflow packs on top of the livespec core, with `agent-skills` as the bundled default.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): workflow-packs.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Workflow packs on top of the livespec core, with `agent-skills` as the bundled default.
+
+### In scope (approved)
+
+- Manifest: phases with phase kinds (`specify`, `plan`, `build`, `review`, `ship`), gates (`human`, `self`, `escalating`), checks from the core catalog, loops and limits, skills per role and phase, subagent policy, prompt fragments.
+- Loader and validator; immutable pack versions with a skills snapshot.
+- Bundled `agent-skills` pack (addyosmani/agent-skills, pinned commit) as the default.
+- Project pack setting; a change pins the project's pack when the user presses Start; a Shaping pins it when it opens.
+- Switching the project's pack is disabled while any change is started and not closed or any Shaping is open; the holders are listed.
+
+### Out of scope
+
+- Other packs (superpowers, mattpocock-skills): later, same contract.
+
+### Acceptance criteria
+
+- An invalid manifest is refused with field paths.
+- The bundled pack loads and validates.
+- Start pins the pack version on the change.
+- A pack switch is refused while a holder exists, naming it.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `change-lifecycle` #21, `role-prompts` #41, `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 4. Workflow packs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#4-workflow-packs)
+- [30-platform.md › What a pack defines](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#what-a-pack-defines)
+- [30-platform.md › Which pack a change uses (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#which-pack-a-change-uses-decided)
+- [30-platform.md › Tables](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#tables)
+
+Other references:
+
+- pi-livespec `src/packs/agent-skills.yaml` as the starting point.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `skill-library` (#62)
+
+**Change name:** `skill-library` · **Module:** `platform` · **Wave:** 2
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/skill-library --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff skill-library
+
+Context: change `skill-library` of the livespec workbench, GitHub issue ttdua/livespec#62.
+Goal: livespec ships skills and delivers them to every agent runtime without manual installation.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): skill-library.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+livespec ships skills and delivers them to every agent runtime without manual installation.
+
+### In scope (approved)
+
+- App-level library: import from a git repository and ref, a URL or a folder; immutable versions; update from source.
+- Shared skills are on in every project by default; a project disables one or limits it to roles or phases.
+- Per-session skill set (pack skills for the role and phase + project shared skills), materialised read-only in the app data dir.
+- Delivery per agent: `flag` (pi `--skill`), `project-dir` (links in the worktree, excluded from git), `inline` (text in the task).
+- Collision warning with the agent's own skills; delivery recorded per session.
+
+### Acceptance criteria
+
+- A pi session receives the skills through `--skill`.
+- A running session keeps its skill versions after an update.
+- A disabled skill is not delivered in that project.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `session-pool` #42, `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 5. Skills shipped by livespec](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#5-skills-shipped-by-livespec)
+- [30-platform.md › Library](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#library)
+- [30-platform.md › Delivery without manual installation](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#delivery-without-manual-installation)
+
+Other references:
+
+- Multica skills: https://multica.ai/docs/skills
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `mcp-library` (#63)
+
+**Change name:** `mcp-library` · **Module:** `platform` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/mcp-library --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff mcp-library
+
+Context: change `mcp-library` of the livespec workbench, GitHub issue ttdua/livespec#63.
+Goal: An app-level MCP server library with per-project opt-in.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: project-settings (#19).
+Capability (new spec): mcp-library.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+An app-level MCP server library with per-project opt-in.
+
+### In scope (approved)
+
+- Servers: name, stdio command or URL, environment variable names; values read from the user's environment or the OS keychain (`Bun.secrets`) at session start, never stored.
+- Per project: opt in, and limit to roles and phases.
+- Start check and tool listing.
+- Runtime-owned tools and MCP servers listed per agent, with a deny list per project or role; servers with forge or git names flagged.
+
+### Acceptance criteria
+
+- A secret value never reaches the database.
+- A server not opted in is not passed to the session.
+- A denied runtime tool is excluded from the allowlist.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `project-settings` #19 (must be merged first)
+
+Unblocks: `session-pool` #42, `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 2b. Tools and MCP servers the runtime brings (proposal)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#2b-tools-and-mcp-servers-the-runtime-brings-proposal)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-settings-library` (#64)
+
+**Change name:** `ui-settings-library` · **Module:** `web-ui` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-settings-library --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-settings-library
+
+Context: change `ui-settings-library` of the livespec workbench, GitHub issue ttdua/livespec#64.
+Goal: Settings for workflow packs, skills and MCP servers.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), workflow-packs (#61), skill-library (#62), mcp-library (#63).
+Capability (new spec): ui-settings-library.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Settings for workflow packs, skills and MCP servers.
+
+### In scope (approved)
+
+- Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.
+- Skill library: import, update, versions, per-project disable.
+- MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.
+
+### Acceptance criteria
+
+- The pack switch shows why it is disabled.
+- A skill update creates a new version.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `workflow-packs` #61 (must be merged first)
+- `skill-library` #62 (must be merged first)
+- `mcp-library` #63 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [30-platform.md › 4. Workflow packs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#4-workflow-packs)
+- [30-platform.md › 5. Skills shipped by livespec](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#5-skills-shipped-by-livespec)
+- [30-platform.md › 2b. Tools and MCP servers the runtime brings (proposal)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#2b-tools-and-mcp-servers-the-runtime-brings-proposal)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
