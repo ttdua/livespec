@@ -29,10 +29,10 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Implement `runtime.rs`: spawn from `SpawnSpec`, id-correlated `call`/`notify`, read loop with an events channel, exit marker, `reap`
-- [ ] 4.2 Implement `config_options.rs`: build the `model` and `thinkingLevel` options from pi, apply `set_config_option`, validate against the advertised values
-- [ ] 4.3 Implement `session.rs` plus `session/new`, `session/resume` (with the empty-conversation check) and `session/close` in `agent.rs`
-- [ ] 4.4 Black-box tests: new session spawn flags, concurrent sessions, relative cwd, resume after adapter restart, unknown session on resume, close, tools, exclude list, skills, interactive exclusion, exclusion over allowlist, interactive tool in allowlist, MCP stdio and HTTP env, no MCP env leak, SSE rejected, bridge not writable, invalid meta, options advertised, model switch, unknown option value
+- [x] 4.1 Implement `runtime.rs`: spawn from `SpawnSpec`, id-correlated `call`/`notify`, read loop with an events channel, exit marker, `reap`
+- [x] 4.2 Implement `config_options.rs`: build the `model` and `thinkingLevel` options from pi, apply `set_config_option`, validate against the advertised values
+- [x] 4.3 Implement `session.rs` plus `session/new`, `session/resume` (with the empty-conversation check) and `session/close` in `agent.rs`
+- [x] 4.4 Black-box tests: new session spawn flags, concurrent sessions, relative cwd, resume after adapter restart, unknown session on resume, close, tools, exclude list, skills, interactive exclusion, exclusion over allowlist, interactive tool in allowlist, MCP stdio and HTTP env, no MCP env leak, SSE rejected, bridge not writable, invalid meta, options advertised, model switch, unknown option value
 
 ## 5. Turns: streaming, diffs, cancel, extension UI and usage
 
