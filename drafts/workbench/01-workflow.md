@@ -192,6 +192,21 @@ specs".
   capability with scouts gathering evidence; Define gate; documentation units
   verified by the spec validator; review; ship.
 - On merge every durable doc gets a new version and `specs/` is exported.
+- **Runs any number of times.** Each run is a new change named
+  `spec-init-<YYYYMMDD>`, with `-2`, `-3`, ... when that name is taken.
+- **At most one open `spec-init` per project**: "Init specs" opens the existing
+  one while it is open.
+
+### Change names (all changes)
+
+- A change name is **unique within the project forever**, closed and abandoned
+  changes included, because its branch `livespec/<name>`, its worktree and its
+  forge label `livespec:<name>` outlive it.
+- At most 41 characters (forge labels are limited to 50, `livespec:` takes 9),
+  kebab-case.
+- A proposed name that is taken (by the Shaping brief, the user or a template)
+  gets the next free suffix `-2`, `-3`, ...; the application assigns it, never
+  the agent, and shows the final name on the Shaping review.
 
 ## 8. Requests, dialogs and the scope rule
 
