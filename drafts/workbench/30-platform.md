@@ -13,7 +13,7 @@ Status: **proposal, being discussed** (2026-12-06).
 | Language | TypeScript (strict) | the same compiler line as pi-livespec |
 | Web | SvelteKit 3, Svelte 5 (runes, async, remote functions), forked `@sveltejs/adapter-bun` | spike: `$lib` → `#lib`, `kysely/migration` |
 | UI kit | shadcn-svelte + Tailwind CSS 4 | dialogs, tables, forms |
-| Server calls | **SvelteKit remote functions** (`query`, `form`, `command`, `prerender`) for every UI call; `+server` routes only for SSE and the MCP endpoint | decided |
+| Server calls | **SvelteKit remote functions** for every UI call: `query`, `form`, `command`, and **`query.live`** (async generator streamed over SSE, kit PR #15957) for live data (board, timelines, chat, dialogs, notifications); `form`/`command` call `.reconnect()` on the live queries they affect. `+server` only for the MCP endpoint | decided |
 | Validation | Valibot (Standard Schema, accepted by remote functions) | one schema per tool argument and form |
 | Database | SQLite (`bun:sqlite`) + Kysely 0.29 + `kysely-bun-sqlite-dialect`; FTS5 trigram | WAL, one file |
 | Orchestrator | `@earendil-works/pi-durable`, `chord`, `pi-ai` (pinned), SQLite storage through `node:sqlite` with prefix `pi_` | spike passed |
@@ -62,6 +62,18 @@ parameter.** Names are written in full, never abbreviated.
 | `dispatch_subagent` | Starts a scout with a task. | A survey too wide for the shaping session. |
 | `acknowledge_message` | Writes the one-line acknowledgement under the user's message. | Once, when a user message reaches the session. |
 | `report_progress` | Adds a progress entry to the timeline (not shown in the chat). | After a meaningful step. |
+
+### Commits (who commits what)
+
+| What | Who commits | How |
+|---|---|---|
+| Code of a unit | the agent building it (main agent inline, or the implementer), with git in its worktree | the agent commits in the unit worktree with the trailer `Livespec-Unit: <change>/<unit>`; `finish_unit` (inline) or `submit_unit_report` (subagent) **refuses** while the worktree has uncommitted changes, so every receipt points at a commit |
+| Merge of a unit into the change branch | the application | after the green receipt: merge into `livespec/<change>`, run `Verify` there, remove the unit worktree |
+| `specs/` export | the application, never an agent | rendered from the durable docs plus the change's delta, committed on the change branch as `docs(specs): export <change>`; done before every push, so the PR always shows the spec diff, and at the latest on the ship gate |
+| Push | the application | on the ship gate approval (and before CI reruns) |
+
+There is therefore no "commit" tool: agents commit code with git as they
+normally do; the application commits what it renders and checks the rest.
 
 ### Change main agent
 
@@ -114,12 +126,13 @@ Sessions can use three layers of tools:
 | **Project MCP servers** | Sentry MCP to inspect production, a database MCP, a docs MCP | livespec, per project (like shared skills) | passed in ACP `session/new` → `mcpServers`, so **every ACP agent** gets them; pi through pi-acp's `registerMcpServer` bridge |
 | Runtime's own tools and MCP servers | the user's `~/.pi/agent/mcp.json`, pi extensions | the agent runtime, by the user | kept as the runtime has them (pi keeps MCP tools under `--tools` unless an `mcp__` entry filters them) |
 
-Project MCP servers:
+Project MCP servers (decided):
 
-- Stored per project: name, command or URL, environment variable **names** (values
+- Defined once at **app level** in a library of MCP servers; **each project picks
+  the servers it needs**, and per server the roles and phases allowed to use it.
+- Stored: name, command or URL, environment variable **names** (values
   read from the user's environment or the OS keychain when the session starts,
-  never stored in SQLite), and the roles and phases allowed to use it (for
-  example Sentry for Shaping, main and scout; not for reviewers).
+  never stored in SQLite).
 - The application checks the server starts and lists its tools in settings.
 
 Runtime-owned tools:
