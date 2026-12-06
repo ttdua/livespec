@@ -259,3 +259,52 @@ reason and becomes a triage candidate.
 
 Triage of a reference to an item locked by a started change proposes either
 attaching to that change or a new change that depends on it.
+
+## Scope decision: amend the change or open a new one (proposal)
+
+A request about work that already has a change (a user message, a handed-back
+follow-up, a PR review comment beyond a unit) gets a **scope decision**: amend
+that change, or open a new change, the way a team opens a new issue for an
+enhancement instead of reopening a pull request that is about to merge.
+
+### Classification
+
+The orchestrator (with a scout when the references are not enough) classifies
+the request against the change's **approved** requirements:
+
+| Class | Meaning |
+|---|---|
+| `defect` | the change does not yet deliver what its approved spec says |
+| `clarification` | the approved spec is ambiguous; the request picks a reading without adding behavior |
+| `correction` | the approved spec is wrong: shipping it as approved would ship behavior the user does not want |
+| `enhancement` | new or different behavior on top of what the change delivers |
+
+### Rule
+
+| Change state | defect | clarification | correction | enhancement |
+|---|---|---|---|---|
+| not started, or before the define gate is approved | amend | amend | amend | amend |
+| define approved, plan not approved | amend | amend | amend (back to define) | **new change** |
+| plan approved: build, review, ship | amend (reopen the unit or add a fix unit) | amend (question or amendment) | **ask** | **new change** |
+| closed (merged or abandoned) | new change | new change | new change | new change |
+
+- **New change** means: a new change, not started, with `dependsOn` the current
+  change (or `followUpOf` when that one is closed). The current change continues
+  unchanged and ships what was approved.
+- **Ask** (correction after the plan is locked): a scope request shows the cost of
+  each option, so the user decides knowingly:
+  - amend: back to define; units whose requirements change are reopened (listed),
+    gates to approve again (listed);
+  - ship as approved, then a new change that corrects it (`dependsOn`);
+  - abandon the current change and open a new one.
+
+### Who decides
+
+- **Without asking:** when the rule gives amend with zero rework (not started,
+  or before the define gate), or the class is `defect`. The orchestrator forwards
+  the request and says in one chat line what it did.
+- **Triage screen:** whenever the rule gives a new change; the user approves
+  the new change (name, priority, dependencies) as for any triage.
+- **Scope request:** for `correction` after the plan is locked.
+- The classification and its reason are recorded on the change timeline. The user
+  can always override: "amend instead" or "new change instead" from the chat.
