@@ -692,5 +692,7 @@ as such, never as zero.
 
 **Retention.** Usage records are kept 92 days by default (setting), as t3code.
 
-Open questions: subscription limits per agent (which agents can report them);
-whether metrics also appear inside the change dialog (cost so far, per unit).
+Decided: the **Limits** view (subscription quotas read per provider) is after
+v1; v1 has Cost, Tokens, Breakdown and the workflow metrics. The **change
+dialog** has a "Cost" group in its related panel: total so far, per phase and
+per unit, cache hit rate.
