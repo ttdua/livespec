@@ -474,3 +474,35 @@ by the Shaping.
   status (investigating, waiting for you, brief ready).
 - Each Shaping has a page: its thread with the shaping agent, the inputs, the
   findings, the brief.
+
+## Orchestrator routing: what opens a Shaping
+
+The orchestrator classifies every user message before acting. Opening a Shaping
+is one outcome among several, never the default.
+
+| Intent | Signals | Action |
+|---|---|---|
+| **Question / status** | asks what, why, where, how far; no request to change anything | answer in chat from records, with widgets; nothing is created |
+| **Command** | start, pause, resume, interrupt, set priority, open a screen | do it through the matching tool (only actions the user may take); confirm in one line |
+| **About a running change** | references a started change or an item it holds (unit, request, finding, delta item); or replies to a message of that change; the request fits the change's scope by the scope rule (defect, clarification; correction or enhancement before the gates that freeze them) | forward verbatim as an Input to that change's main session |
+| **About a change not started** | references a `ready` or `blocked` change or its items; refines its intent | record on the change (its context package); one line in chat |
+| **New work** | sends an issue or a PR; describes a problem or an idea not covered by a change; references living docs no change holds; the scope rule gives "new change" | open a Shaping (or add to an open Shaping its references point to) |
+| **Unclear** | none of the above fits with confidence | ask **one** question in chat with the choices as buttons (for example: *add to `per-ip-cap`* · *open a shaping* · *just answer*); nothing happens until the user picks |
+
+Rules:
+
+- **Issues and PRs always go to a Shaping.** They are data to investigate and
+  verify, never a change and never a direct instruction to a running change.
+- **A reference to a started change is a strong signal, not a verdict.** If the
+  message asks for something outside that change's scope (by the scope rule), the
+  orchestrator proposes a Shaping with the change as context instead of
+  forwarding it.
+- **A forwarded message can still come back.** The main agent may hand a message
+  back as beyond its scope (one-sentence reason); the orchestrator then asks the
+  user whether to open a Shaping.
+- **Every routing is visible and reversible.** The chat shows, under the user's
+  message, where it went (for example *→ per-ip-cap* or *→ Shaping: per-user
+  limits*). The user can redirect it with one action; the redirect is recorded.
+- The orchestrator only classifies and routes. It reads records and references
+  (titles, states, scope of changes) but never code, and never rewrites the
+  message.
