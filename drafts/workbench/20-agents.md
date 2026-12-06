@@ -646,50 +646,52 @@ use and for reviewing other people's PRs.
   read-only and mostly a conversation). A per-app limit on concurrent shaping
   sessions applies; extra Shapings wait as `queued`.
 
-## Agents and models: tiers instead of models (decided direction)
+## Agents and models (proposal, replaces the earlier tier table)
 
-The user configures **agents and models once at app level**, and every other
-setting refers to **tiers**: `budget`, `standard`, `premium`.
+Modelled on pi-jev-pilot, which the user already uses
+(`~/.pi/agent/git/github.com/ttdua/pi-jev-pilot`, `docs/configuration.md`,
+`docs/jev-contract.md`):
 
-### Agent registry (Settings → Agents)
+- **Tiers name knowledge, not effort:** `basic`, `broad`, `deep`, `frontier`,
+  each mapped to one model. Effort (thinking level) is chosen separately; risky
+  work raises effort, never the tier. `frontier` is capped.
+- **Modes shift the mix:** `budget`, `standard` (default), `premium`.
+- **Slots:** a named model with a `when` description (for example a `reviewer`
+  model), chosen when the task fits the description.
+- **Per launch, Jev decides** tier and effort from the task; fallback moves to a
+  tier that can run, never to `frontier`.
 
-- The user adds ACP agents: pi (through pi-acp), and any other ACP agent
-  (command and arguments). The app checks each one starts (`initialize`).
-- For each agent the app reads the models it offers from ACP: the `configOptions`
-  of category `model` returned by `session/new` (pi-acp lists pi's
-  `get_available_models`, value `provider/id`) and the `thought_level` options.
-- The user **picks some of those models into the pool** and gives each pool
-  entry:
-  - **tier**: `budget`, `standard` or `premium`;
-  - **tags** (free, for example `fast`, `long-context`, `vision`, `cheap`);
-  - default thinking level.
+In the workbench the application launches every agent session itself over ACP,
+so pi-jev-pilot's worker routing (which hooks pi-subagents) does not apply. The
+same model moves into the application:
 
-```text
-(example layout)
-Pool                      agent   tier      tags                 thinking
-pi / anthropic/sonnet     pi      standard  default              medium
-pi / anthropic/opus       pi      premium   long-context         high
-pi / openai/mini          pi      budget    fast cheap           low
-claude-code / default     cc      premium                        —
-```
-
-### Who uses which tier
-
-| Use | Tier rule (defaults, editable in project settings) |
-|---|---|
-| Unit difficulty | low → `budget`, medium → `standard`, high → `premium` |
-| Main agent of a change | `standard`; raise per change |
-| Shaping agent | `standard` |
-| Reviewers, verifier | `standard`; `premium` for the security persona |
-| Scouts | `budget` |
-| Orchestrator (pi-durable) | `budget` (it only routes) |
-| Retry after a failed attempt | one tier up (`budget` → `standard` → `premium`) |
-
-**Picking a model inside a tier:** the first pool entry of that tier whose
-agent is available and has a free slot; tags can narrow the choice (a role may
-ask for `long-context`). When a tier is empty, the next tier up is used, then
-down, with a warning on the timeline. The model actually used is recorded on
-every step.
+| Setting | Scope | Content |
+|---|---|---|
+| Agent pool | app | ACP agents; for each, the models it offers (read over ACP) and the user's mapping `basic / broad / deep / frontier` → model, plus named slots with `when` |
+| Mode | app default, overridable per project and per change | `budget` / `standard` / `premium` |
+| Routing | per session launch | tier and effort decided per launch (open question: Jev, rules, or both); the model and effort used are recorded on the step |
 
 The orchestrator runs on pi-durable with pi-ai, not over ACP, so its pool
 entries come from pi-ai's providers; the same tiers apply.
+
+
+## Code or agent: who decides what (decided principle)
+
+**Code** does what always has one correct answer and must be exactly right.
+**Agents** do what needs judgement, following the skills of their role, and act
+only through tools. Every tool validates its arguments against current state,
+so an agent's judgement can be wrong but never unsafe.
+
+| Code (deterministic, in the application) | Agent (judgement, guided by skills) |
+|---|---|
+| state machine, derived statuses, gates opening only on the user's answer | routing a user message (orchestrator, through its routing tool) |
+| checking every tool call against state; refusing invalid targets | classifying a request (defect, clarification, correction, enhancement) |
+| running `Verify`, recording receipts, red/green | shaping: investigating, verifying claims, writing the brief |
+| push, PR create/update, labels, comments, merge, closing issues | writing specs, plans, code; reviewing; verifying findings |
+| exporting `specs/`, locks on spec items, dependency checks | proposing options and recommendations in requests |
+| delivering Inputs, slots, restarts, worktrees | deciding what to do next within the phase |
+| applying the scope rule's table once the class is given | choosing tier and effort (open question) |
+
+Example: the orchestrator decides *that* a message goes to `per-ip-cap` (agent,
+routing skill); the routing tool checks that the change exists and is not
+closed, stores the Input and delivers it (code).
