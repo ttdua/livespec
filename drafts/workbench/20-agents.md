@@ -58,6 +58,18 @@ have git credentials (credential helper, SSH keys). The worker pool must run
 agents with an environment that cannot push (for example an isolated git config
 and no credential helper); pushes go through the application only.
 
-## Open question
+## Build mode
 
-Build: who decides between inline and subagent per unit? (see the chat)
+Each change has a **build mode**, chosen by the user when pressing Start or on
+the plan gate:
+
+- `auto` (**default**): the flow pack's rule decides per unit, as pi-livespec:
+  an implementer subagent when the change has 3 or more units, the unit's
+  difficulty is medium or higher, or the main session's context is 60% full or
+  more; otherwise the main agent builds the unit itself.
+- `inline`: the main agent builds every unit itself.
+- `subagent`: every unit goes to an implementer subagent.
+
+On the plan gate the user can also override the mode of a single unit. The mode
+only decides who builds; evidence is the same either way (the application runs
+`Verify` and records receipts). Review is always done by independent subagents.
