@@ -986,3 +986,43 @@ prefers the best fit; `premium` may pay one tier more and more thinking.
 - A fallback never moves to `frontier`, whatever the switch.
 
 Change-level mode override is dropped (decided).
+
+### Tier and effort are independent (decided; supersedes "Tier, mode and frontier")
+
+- **Tier rates models only**: how deep a model's knowledge is (weights,
+  training data): `basic`, `broad`, `deep`, `frontier`. Assigned by Jev when it
+  scores the model, editable by the user. **Work items have no tier.**
+- **Effort rates a session's care**: how carefully and thoroughly it works
+  (thinking, tool calls, checking): `low` … `max`. Derived from the work.
+- Neither decides the other: a choice of model never changes the effort, and an
+  effort never changes the model.
+
+**Choosing the model (proposal):** from the work's tag needs only.
+
+1. Candidates: enabled, a free slot, tier allowed by the project (below),
+   `fit` ≥ threshold.
+2. The mode's **tier policy** picks among candidates (below).
+3. Peers: least busy, then least recently used; reviewer ≠ implementer model.
+
+**Choosing the effort (proposal):** from the work's care factors only.
+
+| Factor | Effect |
+|---|---|
+| session kind | scout `low` · implementer, verifier `medium` · reviewer, Shaping `high` · main session per phase: define and plan `high`, build `medium`, ship `medium` |
+| unit difficulty | low −1 · high +1 |
+| risk tags (`security`, `data`, migration) | +1 |
+| attempt number | +1 per failed attempt |
+| change priority `urgent` | none (urgency is about order, not care) |
+
+Clamped to the model's supported range, then to the mode's **effort ceiling**.
+
+**Mode** (per project) = two separate cost knobs, neither reading the other:
+
+| Mode | Tier policy (model cost) | Effort ceiling (thinking cost) |
+|---|---|---|
+| `budget` | the **lowest** allowed tier that has a candidate | `high` |
+| `standard` | the best `fit`; on a tie, the lower tier | `xhigh` |
+| `premium` | the best `fit`; on a tie, the higher tier | `max` |
+
+**Frontier switch** (per project, off by default): when off, `frontier` models
+are never candidates.
