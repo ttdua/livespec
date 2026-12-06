@@ -2,12 +2,12 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add repository invariant tests in `tests/repo/` (Bun version declared, exact versions, Bun-only lockfile, `.gitignore` entries, format scope) and see them fail
-- [ ] 1.2 Add root `package.json` (workspaces `apps/*` and `packages/*`, `packageManager`, `engines`), `.gitignore`, and exact-pinned dev dependencies (`typescript`, `@types/bun`, `oxlint`, `oxfmt`), producing `bun.lock`
-- [ ] 1.3 Add root strict `tsconfig.json` covering `packages/*/src` and `tests/`, `.oxlintrc.json` and `.oxfmtrc.json` (ignoring `docs/` and `openspec/`)
-- [ ] 1.4 Add `packages/sample` (`@livespec/sample`) with one pure function and its `bun test` test, written test first
-- [ ] 1.5 Add `LICENSE.md` (required notice + PolyForm Strict 1.0.0 verbatim), the `license` field in every manifest and a License section in `README.md`, test first (`tests/repo/license.test.ts`)
-- [ ] 1.6 Add root scripts `typecheck`, `lint`, `format`, `format:check` and `test`; format `scripts/design/*.ts` once; all invariant tests pass
+- [x] 1.1 Add repository invariant tests in `tests/repo/` (Bun version declared, exact versions, Bun-only lockfile, `.gitignore` entries, format scope) and see them fail
+- [x] 1.2 Add root `package.json` (workspaces `apps/*` and `packages/*`, `packageManager`, `engines`), `.gitignore`, and exact-pinned dev dependencies (`typescript`, `@types/bun`, `oxlint`, `oxfmt`), producing `bun.lock`
+- [x] 1.3 Add root strict `tsconfig.json` covering `packages/*/src` and `tests/`, `.oxlintrc.json` and `.oxfmtrc.json` (ignoring `docs/` and `openspec/`)
+- [x] 1.4 Add `packages/sample` (`@livespec/sample`) with one pure function and its `bun test` test, written test first
+- [x] 1.5 Add `LICENSE.md` (required notice + PolyForm Strict 1.0.0 verbatim), the `license` field in every manifest and a License section in `README.md`, test first (`tests/repo/license.test.ts`)
+- [x] 1.6 Add root scripts `typecheck`, `lint`, `format`, `format:check` and `test`; format `scripts/design/*.ts` once; all invariant tests pass
 
 ## 2. Web application
 
