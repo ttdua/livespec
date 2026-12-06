@@ -73,3 +73,65 @@ the plan gate:
 On the plan gate the user can also override the mode of a single unit. The mode
 only decides who builds; evidence is the same either way (the application runs
 `Verify` and records receipts). Review is always done by independent subagents.
+
+## Reference: how dsh-superagent works
+
+Sources: `dsh-superagent-prototype` docs 001 (domain), 003 (execution), 004
+(prompts), 007 (architecture) and `prompts/`.
+
+### Roles
+
+| Role | Session | Does | Does not |
+|---|---|---|---|
+| Main Session (`orchestrator`) | one per deployment | route candidates (accept, attach, stop, ignore), relay worker reports and questions to people, write short human-facing messages | read code or logs, plan, add requirements, solve blockers, rewrite the request (a routing note is at most 30 words; the original trigger is always passed as is) |
+| Executor Session (`worker`) | one per Ticket, own directory | read the original source, judge scope, implement, verify, open the PR, follow CI and review, acknowledge and decide follow-ups on its own threads | message people directly in chat (the orchestrator owns that) |
+| Worker subagents | under a worker | helper work with the worker's permissions | outlive the Ticket's handoff |
+
+### Non-blocking, in five places
+
+1. **The orchestrator never waits.** Reports, follow-up notices, new candidates
+   and finished background jobs arrive by themselves as messages steered into
+   its turn. It ends its turn when nothing is left. A guard refuses `sleep`,
+   shell timeouts over 30 s and job waits over 5 s, because a blocked step
+   delays every other candidate.
+2. **Workers never block on a long command.** A foreground shell command moves
+   to a background job after 5 s; the worker keeps working or ends its turn, and
+   the job's end wakes it with the result. Background work keeps the worker's
+   slot, for at most 30 minutes after the turn.
+3. **Questions to people do not stop the work.** A worker puts one concrete
+   question in its report (`human_action`); the host relays it at once and the
+   orchestrator copies it unchanged to the person. The worker may continue
+   unambiguous authorized work meanwhile. The Ticket shows "Awaiting answer"
+   from the stored question, not from the worker stopping.
+4. **Inputs are queued, not pushed into a call.** Everything for a Ticket
+   (person's messages, CI, notes, policy changes) is an Input, stored first and
+   delivered to the worker's session inbox; the session takes it at its next
+   step. The host records delivered and read, so a restart neither loses nor
+   duplicates an Input.
+5. **Stored work.** Every effect after a decision (relay, launch, delivery,
+   reply) is stored in the same transaction and performed after commit, with
+   retries and backoff.
+
+### Messages from people
+
+- A person's message on a thread a Ticket follows goes **straight to that
+  Ticket's worker**, without Eval and without passing through the orchestrator.
+  The orchestrator only gets a `follow_up` notice and may act on it only to stop
+  the work when the person asks.
+- The worker decides: in scope → acknowledge and do it; beyond scope or for
+  another Ticket → hand it back with a one-sentence reason, and it becomes a new
+  candidate for the orchestrator.
+- Relays wake the orchestrator; notices (ticket ended, settings saved) are
+  injected without waking it.
+
+### Derived Ticket stage
+
+First matching row wins: input undelivered → awaiting answer (open question) →
+awaiting review (`ready`) → blocked or failed (no person's message since) →
+queued (no running assignment) → idle (waiting for a trigger) → working.
+
+### Slots
+
+A concurrency limit on worker slots, plus one extra slot reserved for a
+person's message or a status request, so new work never prevents a person from
+continuing an existing Ticket. Wakes take priority over new launches.
