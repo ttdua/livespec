@@ -646,3 +646,51 @@ The project chat follows the same two-panel dialog layout:
   position, draft message).
 - The chat opens from the project's board, from any dialog, and with a keyboard
   shortcut; it keeps its state while closed.
+
+## Usage and metrics (proposal, modelled on t3code's Usage page)
+
+Reference: t3code Usage (`t3.codes/docs/usage`; PRs #5743, #28952): tokens,
+cache hit rate, API-equivalent cost estimate and subscription limits across
+agents; 24h / 7d / 30d / 90d windows; Cost / Tokens / Limits views; stacked
+daily chart by provider; per-provider and per-model breakdown; custom model
+prices and model aliasing ("Map to"); model filter; coverage notes for partial
+or stale data; keyboard shortcuts.
+
+**Source of data.** Unlike t3code, which scans each agent's local history, the
+workbench records usage itself: every session step stores model, agent, input,
+output, cache read and cache write tokens, effort and duration, attributed to
+its project, Shaping or change, unit, role and session. pi reports usage over
+ACP (and pi-acp forwards `get_session_stats`); the orchestrator's usage comes
+from pi-durable (`pi.usage`); decider calls (Jev) are recorded too.
+
+**Views (app-level page, also filtered per project and per change):**
+
+| View | Shows |
+|---|---|
+| Cost | API-equivalent estimate (not a bill), stacked daily chart, totals, cache savings |
+| Tokens | uncached input, output, cache read, cache write; cache hit rate |
+| Limits | subscription quotas of the connected agents where they report them |
+| Breakdown | by provider, agent, model, tier, role, project, change, phase |
+
+**Workbench-specific metrics** (what t3code cannot show, because it has no
+workflow):
+
+| Metric | Why it matters |
+|---|---|
+| cost per change, per merged change, per phase | what a feature costs end to end |
+| cost per unit and per fix-loop round | where rework spends money |
+| first-attempt green rate, rounds per unit, stuck count, findings per review, per model and tier | model quality on real work; input to the decider's model scores |
+| cache hit rate per session kind and model; cache lost after effort changes | the cache rules working or not |
+| decider: answers vs fallbacks, latency, which entry answered | Jev health |
+| tier mix vs the project mode's target | mode working as intended |
+| time per phase, time waiting for the user | where the flow stalls |
+
+**Prices.** Model prices come from pi's registry (input, output, cache read,
+cache write per million tokens); the user can set or override a price and map
+an alias model id onto another model, as in t3code. Unpriced models are shown
+as such, never as zero.
+
+**Retention.** Usage records are kept 92 days by default (setting), as t3code.
+
+Open questions: subscription limits per agent (which agents can report them);
+whether metrics also appear inside the change dialog (cost so far, per unit).
