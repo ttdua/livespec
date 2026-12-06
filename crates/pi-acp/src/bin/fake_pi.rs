@@ -20,11 +20,14 @@
 //!   is deleted and the stub exits with `FAKE_PI_EXIT_CODE` (default 1).
 //! - `FAKE_PI_EXIT_CODE`: exit code at the gate and on stdin EOF (default 0
 //!   on EOF).
+//! - `FAKE_PI_FAIL_START_GATE` (path): at startup, after the argv/env/cwd
+//!   logs, if the file exists it is deleted and the stub exits 1 before
+//!   reading stdin. One-shot across processes, so a respawn fails once.
 
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -203,6 +206,11 @@ impl<R: BufRead, W: Write> Stub<R, W> {
     }
 }
 
+/// Consume the one-shot start gate; `true` when the stub must fail now.
+fn consume_start_gate(gate: Option<&Path>) -> bool {
+    gate.is_some_and(|gate| std::fs::remove_file(gate).is_ok())
+}
+
 fn log_path(var: &str, pid: &str) -> Option<PathBuf> {
     std::env::var_os(var)
         .filter(|v| !v.is_empty())
@@ -239,6 +247,11 @@ fn main() {
         &pid,
         &serde_json::to_string(&env).unwrap_or_default(),
     );
+
+    let start_gate = std::env::var_os("FAKE_PI_FAIL_START_GATE").map(PathBuf::from);
+    if consume_start_gate(start_gate.as_deref()) {
+        std::process::exit(1);
+    }
 
     let stdin_log = log_path("FAKE_PI_STDIN_LOG", &pid).and_then(|path| File::create(path).ok());
     let fixture = std::env::var_os("FAKE_PI_FIXTURE")
@@ -345,6 +358,17 @@ mod tests {
             "answered while paused"
         );
         assert_eq!(out[2]["e"], json!("after"));
+    }
+
+    #[test]
+    fn start_gate_fails_exactly_once() {
+        let gate = std::env::temp_dir().join(format!("fake-pi-start-{}", std::process::id()));
+        assert!(!consume_start_gate(None), "no gate configured");
+        assert!(!consume_start_gate(Some(&gate)), "gate file absent");
+        std::fs::write(&gate, "").unwrap();
+        assert!(consume_start_gate(Some(&gate)), "armed gate fails");
+        assert!(!gate.exists(), "gate file consumed");
+        assert!(!consume_start_gate(Some(&gate)), "next start succeeds");
     }
 
     #[test]

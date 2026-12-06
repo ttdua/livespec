@@ -150,12 +150,24 @@ fn restore_bridge(spec: &SpawnSpec) -> Result<(), AcpError> {
             format!("invalid MCP bridge path {}", path.display()),
         )
     })?;
-    materialize_extension(root).map(|_| ()).map_err(|e| {
+    let written = materialize_extension(root).map_err(|e| {
         AcpError::new(
             codes::RUNTIME_FAILURE,
             format!("cannot rewrite MCP bridge to {}: {e}", root.display()),
         )
-    })
+    })?;
+    // The argv names `path`; a file written elsewhere would not load.
+    if written != *path {
+        return Err(AcpError::new(
+            codes::RUNTIME_FAILURE,
+            format!(
+                "MCP bridge rewritten to {} instead of {}",
+                written.display(),
+                path.display()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// A validated new/resume request; only the pi program is missing.

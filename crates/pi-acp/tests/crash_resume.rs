@@ -25,25 +25,39 @@ struct CrashTest {
     adapter: AdapterProcess,
     dir: PathBuf,
     gate: PathBuf,
+    start_gate: PathBuf,
 }
 
 impl CrashTest {
     fn start(tag: &str, fixture: &str) -> Self {
         let dir = temp_dir(tag);
         let gate = dir.join("crash.gate");
+        let start_gate = dir.join("start.gate");
         let cache = dir.join("cache");
         let gate_str = gate.display().to_string();
+        let start_gate_str = start_gate.display().to_string();
         let cache_str = cache.display().to_string();
         let adapter = spawn_initialized(
             &dir,
             fixture,
             &[
                 ("FAKE_PI_EXIT_GATE", gate_str.as_str()),
+                ("FAKE_PI_FAIL_START_GATE", start_gate_str.as_str()),
                 ("FAKE_PI_EXIT_CODE", "1"),
                 ("XDG_CACHE_HOME", cache_str.as_str()),
             ],
         );
-        Self { adapter, dir, gate }
+        Self {
+            adapter,
+            dir,
+            gate,
+            start_gate,
+        }
+    }
+
+    /// The next fake pi to start exits(1) before reading stdin.
+    fn arm_start_failure(&self) {
+        std::fs::write(&self.start_gate, b"fail\n").expect("arm start gate");
     }
 
     /// The next replay reaching an exit-gate marker exits pi with 1.
@@ -169,12 +183,7 @@ fn no_zombie_after_crash_cycles() {
     let pids = logs_by_pid(&t.dir, "args-", ".log");
     assert_eq!(pids.len(), 4, "{pids:?}");
     for (pid, _) in pids {
-        let out = Command::new("/bin/ps")
-            .args(["-o", "stat=", "-p", &pid.to_string()])
-            .output()
-            .expect("run ps");
-        let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        assert!(!stat.starts_with('Z'), "pid {pid} is a zombie ({stat})");
+        assert_not_zombie(pid);
     }
 }
 
@@ -221,4 +230,57 @@ fn close_during_turn_settles_prompt() {
         prompt_params(&session, "again"),
     );
     assert_eq!(frame["error"]["code"], json!(-32002), "{frame}");
+}
+
+#[test]
+fn respawn_failure_reports_runtime_error_then_retries() {
+    let mut t = CrashTest::start("crash-respawn-fail", "crash-resume.jsonl");
+    let session = t.new_session(json!({"_meta": {"piAcp": {"tools": ["read"]}}}));
+    t.arm_crash();
+    let (updates, response) = t.turn(3, &session);
+    assert_eq!(texts(&updates).last(), Some(&CRASH_NOTICE));
+    assert_eq!(stop_reason(&response), &json!("end_turn"));
+
+    // The respawned pi dies at startup: the prompt fails, no turn runs.
+    t.arm_start_failure();
+    let failed = call(
+        &mut t.adapter,
+        4,
+        "session/prompt",
+        prompt_params(&session, "hi"),
+    );
+    assert_eq!(failed["error"]["code"], json!(-32005), "{failed}");
+    assert!(!t.start_gate.exists(), "the start gate fired");
+    t.adapter.assert_no_frame_soon();
+
+    // The session stayed idle: the next prompt respawns again and runs.
+    let (updates, response) = t.turn(5, &session);
+    assert_eq!(texts(&updates), ["before crash", "resumed reply"]);
+    assert_eq!(stop_reason(&response), &json!("end_turn"), "{response}");
+
+    let args = logs_by_pid(&t.dir, "args-", ".log");
+    assert_eq!(args.len(), 3, "original, failed and retried pi: {args:?}");
+    assert!(
+        args.iter().all(|(_, argv)| argv == &args[0].1),
+        "argv byte-equal"
+    );
+    let stdin = logs_by_pid(&t.dir, "stdin-", ".log");
+    let served = stdin
+        .iter()
+        .filter(|(_, log)| log.contains("\"prompt\""))
+        .count();
+    assert_eq!(served, 2, "the failed pi never got a prompt: {stdin:?}");
+    for (pid, _) in args {
+        assert_not_zombie(pid);
+    }
+}
+
+/// `ps` stat for `pid` is empty (reaped) or not a zombie.
+fn assert_not_zombie(pid: u32) {
+    let out = Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .expect("run ps");
+    let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    assert!(!stat.starts_with('Z'), "pid {pid} is a zombie ({stat})");
 }
