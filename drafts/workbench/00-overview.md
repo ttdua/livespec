@@ -64,9 +64,9 @@ attention" principle from DeepSeek's dsh-superagent.
 | D3 | ~~Living specs in the repository~~ → **Durable docs are versioned records in SQLite; `specs/` is an export** rendered on every push, so the PR shows the spec diff. | Agents cannot write malformed specs; no parse step trusted for state. |
 | D4 | Forge is a surface: issues are inputs, the change's PR is output; no workflow state on the forge. | Normal project hygiene without coupling state to it. |
 | D5 | Human requests are answered only in the web UI, one screen per kind. | Proper review screens; no reactions or slash commands. |
-| D6 | One orchestrator per project (pi-durable), livespec tools only. | Superagent model; cannot bypass the workflow. |
-| D7 | Agents are coding agents over ACP; each runs with the tools of its role. | Default agents, no per-agent setup. |
-| D8 | Agents never hold forge credentials or push; only the application does. | Replaces the pi-livespec guard for any agent. |
+| D6 | One orchestrator per project on pi-durable, with a model from the **orchestrator pool**; livespec tools only; it writes every chat message to the user. | Superagent model; cannot bypass the workflow. |
+| D7 | Worker agents are coding agents over ACP from the **worker pool**; each session runs with the tools of its role. | Default agents, no per-agent setup. |
+| D8 | Agents never hold forge credentials or push; clones get an unusable `pushurl`; only the application pushes. | Simple; nothing installed on the machine. |
 | D9 | One Bun binary (`bun build --compile`): SvelteKit, domain, orchestrator, MCP server, session pool. | Spike passed: ~86 MB, ~150 ms start, ~45 MB RSS idle. |
 | D10 | pi reached through a Rust `pi-acp` rewritten from buzz-pi-acp (pi's `registerMcpServer`, `--tools`). | Small and stable per session. |
 | D11 | Single user on `127.0.0.1`; `Host`/`Origin` checks; token in the opened URL. | Protects the local API. |
@@ -77,8 +77,16 @@ attention" principle from DeepSeek's dsh-superagent.
 | D16 | One **main agent session per change** does define and plan itself; build inline or via subagents (build mode); review always by independent subagents. | Keeps the core of the change in one context, as pi-livespec. |
 | D17 | Changes are created not started; the user presses Start. | The user decides what runs. |
 | D18 | Non-blocking execution: requests do not stop agents; everything arriving later is a stored Input delivered at the next step. | dsh-superagent model; a restart loses nothing. |
-| D19 | Merge happens in the app, always squash, gated on CI when CI exists. | The user stays in one place. |
+| D19 | Single-user workflow: review happens in the review phase; the PR is the ship step for CI and merge; merge in the app, always squash, gated on CI when CI exists. | The user stays in one place. |
 | D20 | All forge writes use the user's account with a fixed marker line added by the app. | No extra account in v1. |
+| D21 | Code decides what has one correct answer; agents decide what needs judgement, by role skills, through tools that validate against state. | Judgement can be wrong but never unsafe. |
+| D22 | Every interaction is a two-panel dialog (main + related); related items open their own dialogs on top; the chat is a dialog too. | Never lose the request being answered. |
+| D23 | Requests must carry their context (ask, why now, origin, evidence, consequences); the application refuses incomplete ones. | The user never searches for information. |
+| D24 | Models are chosen per session creation by a global **decider list** (Jev and compatible deciders, then rules as fallback only); tier rates models, effort rates work (ceiling `xhigh`); mode is a per-project target tier mix; frontier is a per-project switch. | Cost control without hard-coding models. |
+| D25 | Fix loop of 5 rounds per unit: resume 1–3, fresh session on a higher tier at 4, `max` effort at 5, then Stuck. | Superpowers' fix loop with escalation. |
+| D26 | One worktree per change and one per implemented unit, merged back and removed when done. | Isolation without lanes. |
+| D27 | Sessions keep the prompt cache: stable prefix, appended Inputs, resume over recreate, effort changes only on models that keep cache. | Cache misses dominate cost. |
+| D28 | Initialising or regenerating durable docs is a `spec-init` change; fixes that change no durable doc have no size limit. | One flow for everything. |
 
 ## Architecture
 
@@ -94,9 +102,10 @@ livespec (one binary)
 │   ├─ git                        clones, worktrees, guarded push
 │   ├─ verify runner              runs Verify in the background, records receipts
 │   └─ specs exporter             renders durable docs into specs/ on push
-├─ orchestrator (pi-durable)      one conversation per project; livespec tools only
+├─ orchestrator (pi-durable)      one conversation per project; model from the orchestrator pool
 ├─ livespec MCP server            tool sets per role, bound to a session token
-└─ session pool                   ACP client; slots; Inputs; resume after restart
+├─ decider                        decider list (Jev, compatible deciders) → rules fallback
+└─ session pool                   ACP client; worker pool; slots; Inputs; cache; resume after restart
         │ ACP over stdio
         ▼
    shaping agent · change main agent · subagents
@@ -112,7 +121,5 @@ livespec (one binary)
 
 ## Open points
 
-- Agent isolation: agents with bash must not be able to push with credentials
-  present on the machine (settle in the session pool).
 - Slot counts and limits (settle in the session pool).
 - The list in [01-workflow.md §11](01-workflow.md#11-calls-made-without-an-explicit-decision-please-check).
