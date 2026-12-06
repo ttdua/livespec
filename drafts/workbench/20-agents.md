@@ -308,3 +308,64 @@ the request against the change's **approved** requirements:
 - **Scope request:** for `correction` after the plan is locked.
 - The classification and its reason are recorded on the change timeline. The user
   can always override: "amend instead" or "new change instead" from the chat.
+
+## Input while an agent is running
+
+### How dsh-superagent does it (from `src/executor/dsh.ts`, `src/app/delivery.ts`)
+
+- Everything for a Ticket is a stored **Input**; `undelivered` is a per-Ticket
+  queue. A `delivery` effect delivers them **one at a time, in order**, after
+  re-reading the Ticket before each one (stop if it ended or another Assignment
+  took over).
+- Each Input is sent with **steer**: it lands in the session inbox and is taken
+  at the **next step** of the running turn, never by interrupting a tool call.
+  An idle session is woken (a slot is reserved; a person's message gets the
+  reserved extra slot).
+- Delivery is **idempotent** by Input id: the host checks history and the
+  pending inbox before sending, so retries and restarts do not duplicate.
+- The host records **delivered** and **read** (`agent/inbox/claimed` + a later
+  report or turn end). Unread Inputs are re-delivered to a new Assignment.
+- Long input text is cut and replaced by a resource pointer the worker reads.
+- The worker, not the host, decides what the Input means (in scope, hand back,
+  stop).
+- Only a person's **stop** cancels a turn; nothing else interrupts work.
+
+### Proposal for livespec workbench
+
+Same mechanism (stored Inputs, ordered per change, steer at the next step,
+idempotent, delivered/read tracking), plus three livespec-specific rules.
+
+**1. Input classes.** Each Input has a class that decides how it is delivered:
+
+| Class | Examples | Delivery |
+|---|---|---|
+| `answer` | gate result, question answer, stuck choice, scope decision | steer at the next step; the domain state already changed (phase moved, unit unblocked) when it arrives |
+| `instruction` | a user message routed to the change | steer at the next step; the agent acknowledges once |
+| `signal` | Verify finished, CI result, PR review comment, dependency merged | steer if the session is running; wakes it if idle |
+| `notice` | another change locked a spec item, settings changed | appended to the next turn without waking the session |
+
+**2. State is truth, messages are hints.** An Input tells the agent *that*
+something changed; the agent reads current state through livespec tools before
+acting. Every livespec tool call is checked against the current state, so an
+agent that has not read an Input yet still cannot act on stale state (for
+example, `unit_finish` after the user requested changes on the plan is refused
+with the reason). This replaces pi-livespec's polling and phase card.
+
+**3. Work in flight when the change goes back.** When an answer or instruction
+moves the change backwards (request changes, back to define, unit reopened):
+
+- the main session gets the Input at its next step and re-plans;
+- **subagents whose task no longer holds are stopped** by the application (for
+  example implementers of units the new spec reopens); their partial commits are
+  kept on the branch and reported in the Input;
+- subagents whose task still holds keep running;
+- a stop never counts as a failed attempt.
+
+**Main session vs subagents.** User Inputs go to the change's **main session**
+only. Subagents never receive user messages; the main agent decides whether to
+pass something on (through the livespec tool that sends a note to its child).
+This keeps one owner of the change's context.
+
+**Visible in the UI.** Each Input appears on the change timeline with its state:
+queued, delivered, read, acknowledged (for instructions). The chat shows the
+acknowledgement line under the user's message.
