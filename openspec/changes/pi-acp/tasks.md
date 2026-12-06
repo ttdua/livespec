@@ -55,6 +55,6 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 Add `.github/workflows/pi-acp-ci.yml` (path-filtered; fmt, clippy, test)
-- [ ] 7.2 Add `.github/workflows/pi-acp-release.yml` (tag `pi-acp-v*`, four targets, scratch smoke test, archives and checksums)
-- [ ] 7.3 Add `crates/pi-acp/README.md` (install, `_meta.piAcp` contract, MCP rule under an allowlist, env vars, error codes, fake-pi contract) and an opt-in real-pi MCP test behind `PI_ACP_REAL_PI=1`
+- [x] 7.1 Add `.github/workflows/pi-acp-ci.yml` (path-filtered; fmt, clippy, test)
+- [x] 7.2 Add `.github/workflows/pi-acp-release.yml` (tag `pi-acp-v*`, four targets, scratch smoke test, archives and checksums)
+- [x] 7.3 Add `crates/pi-acp/README.md` (install, `_meta.piAcp` contract, MCP rule under an allowlist, env vars, error codes, fake-pi contract) and an opt-in real-pi MCP test behind `PI_ACP_REAL_PI=1`
