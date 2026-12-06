@@ -1,311 +1,271 @@
-# livespec workbench — workflow (DRAFT, needs the user's review)
+---
+title: livespec workbench — workflow
+summary: The complete v1 workflow, consolidated from the decisions in 10-user-and-web-ui.md and 20-agents.md, for the user's review.
+---
 
-Status: draft. This is the part the user asked to review before it becomes
-OpenSpec. It adapts the pi-livespec workflow
-(`pi-livespec/README.md`, `pi-livespec/openspec/specs/`) to the workbench:
-state in SQLite, human answers on review screens, an orchestrator that only
-coordinates, and workers that do the work.
+Status: **draft for review** (rewrite of the first draft). Once approved it
+becomes the basis of the OpenSpec changes. Details and the reasoning behind each
+rule are in [10-user-and-web-ui.md](10-user-and-web-ui.md) and
+[20-agents.md](20-agents.md); this file is the single place to read the flow.
 
-Each section ends with **Review notes**: points where the draft deliberately
-differs from pi-livespec, or where a choice is still open.
+**This file covers:** who acts, how work enters (Shaping), the change lifecycle,
+human requests, messages and Inputs, the forge, and v1 scope. **Not covered:**
+the data model (next step: workflow-core), screen layouts (mockups later).
 
 ## 1. Actors
 
-| Actor | What it is | What it may do |
-|---|---|---|
-| **User** | you, in the web UI | chat with the orchestrator, pick issues, answer every human request, merge pull requests on the forge |
-| **Orchestrator** | pi-durable agent, one conversation per project | talk to the user, triage issues, create and move changes, dispatch workers, read results. Livespec tools only: no bash, edit, read |
-| **Worker** | a coding agent session over ACP, started for one role and one task | the work of its role, with the tools of its role (below) |
-| **Application** | the workbench itself | enforce the flow, run `Verify` commands, record evidence, push branches, write to the forge |
+| Actor | One per | Runs as | Tools | Job |
+|---|---|---|---|---|
+| **User** | — | web UI | — | chat, answer every request, Start changes, merge |
+| **Orchestrator** | project | pi-durable conversation | livespec tools only (no bash, edit, read) | the project chat: answer from records, run commands, route messages, open Shapings. Never reads code, plans or rewrites messages |
+| **Shaping agent** | Shaping | coding agent over ACP | read-only + livespec shaping tools | investigate, verify, discuss with the user, write the shaping brief |
+| **Main agent** | change (one main session) | coding agent over ACP, pi by default | its own tools + livespec main tools | define and plan itself; build inline or through subagents; dispatch reviewers; request gates |
+| **Subagent** | dispatch | coding agent over ACP, fresh context | role tools + livespec child tools | `scout`, `implementer`, `reviewer`, `verifier` |
+| **Application** | — | the workbench | — | owns state and evidence (runs `Verify`), enforces the flow, pushes, writes to the forge, exports `specs/` |
 
-Worker roles:
+Agents never hold forge credentials and never push; only the application does.
 
-| Role | Job | Tools |
-|---|---|---|
-| `scout` | investigate an issue or a question in the codebase; read-only | read, search; livespec: read change, report findings |
-| `author` | write the proposal, design, spec delta and unit plan | read, search, edit limited to `specs/` and the change documents; livespec: write documents, ask a question |
-| `implementer` | build one unit | read, edit, bash; livespec: `unit_start`, `unit_finish`, ask a question, report stuck |
-| `reviewer` | review the change diff (whole change, security, performance, tests by tags) | read, search, bash (read-only intent); livespec: report findings |
-| `verifier` | check reviewer findings with fresh evidence | read, bash; livespec: confirm or dispute a finding |
-
-Only the application pushes and writes to the forge (D8).
-
-**Review notes**
-
-- R1.1 pi-livespec could run every role inline in one session. Here every role
-  is a worker; the orchestrator never does a role's work itself.
-- R1.2 For pi, role tools are enforced with `--tools`. For other ACP agents only
-  the livespec MCP tools are enforced; their built-in tools are whatever the
-  agent offers.
-
-## 2. The flow at a glance
+## 2. The big picture
 
 ```text
- issue / chat
-      │  orchestrator: dispatch scout, then triage
-      ▼
-   shape ──► define ──[Define gate]──► plan ──[Plan gate]──► build ──► review ──► ship ──[Ship gate]──► close
-                ▲                         ▲                    │  ▲       │                 │
-                │                         │       unit attempts│  └rebuild┘   PR feedback    │
-                └──── spec changed after the plan is locked ───┴──────────────────────────────┘
+issue / idea / message
+        │ orchestrator routes
+        ▼
+   SHAPING ──[Shaping review]──► changes created (not started)
+                                        │ user presses Start
+                                        ▼
+   define ──[Define gate]──► plan ──[Plan gate]──► build ──► review ──► ship ──[Ship gate]──► merge (in app)
+      ▲                         ▲                   │  ▲        │
+      └── scope rule: correction┘     unit attempts └──┘ rebuild┘
 ```
 
-One change = one branch `livespec/<name>` = one worktree = one pull request.
-Phases and gates come from a flow pack (YAML), as in pi-livespec.
+## 3. Principles
 
-The board shows changes as cards in columns by phase, plus a **Waiting for
-you** lane that collects every pending human request across changes.
+1. **Nobody waits inside a call.** Agents file requests and reports, then keep
+   working on what does not depend on the answer, or end their turn. Answers,
+   messages, CI and finished `Verify` runs arrive later as **Inputs**.
+2. **The application enforces the flow.** Every livespec tool call is checked
+   against current state; a tool the state does not allow is refused with the
+   reason. No agent can approve, skip a gate or move a phase.
+3. **State is derived from recorded facts.** Agents record facts (documents,
+   receipts, findings, reports); the domain derives every status. Nobody types a
+   status.
+4. **Store first, act after.** Every decision, Input and effect is stored before
+   it is performed, with retries; a restart loses and duplicates nothing.
+5. **Structured data.** Workflow data and durable docs are typed records in
+   SQLite; markdown only for prose inside a record.
+6. **Least attention.** The user is notified only when an answer is needed.
 
-## 3. Intake: from an issue or a chat to a change
+## 4. Shaping: how work enters
 
-1. In the project chat the user opens the **Issues** dialog: the open issues of
-   the repository, with a filter and the label `livespec:*` shown when an issue
-   is already triaged. The user picks one or more and sends them, optionally
-   with a message. The user can also just describe the work in chat.
-2. The orchestrator dispatches a `scout` with the issue text (and comments) and
-   the project context. The scout returns: a summary, affected capabilities,
-   related existing changes, size estimate, open questions.
-3. The orchestrator proposes a **triage**: attach to an existing change, create
-   a new change (name + intent), treat as a **small fix**, or decline (with a
-   reason). This is a human request of kind `triage` (screen 6.1).
-4. After the user's answer, the application:
-   - creates or updates the change (and its worktree when it is created);
-   - comments once on the issue: the decision, the change name, and a link-free
-     summary (the workbench is local, so no links to it);
-   - adds the label `livespec:<change-name>` (or `livespec:fix`), creating the
-     label when missing.
+An issue, a PR of a change, or an idea never becomes a change directly. New work
+goes through a **Shaping**: a read-only investigation and conversation that
+ends with a **shaping brief** the user approves.
 
-**Review notes**
+1. **Open.** The orchestrator opens a Shaping (or adds to an open one the
+   references point to). A Shaping runs at once: no Start, no priority; a limit
+   on concurrent shaping sessions applies.
+2. **Investigate and verify.** The shaping agent reads the sources, checks each
+   claim against code, history and the living docs (scouts for wide surveys)
+   and records **findings with evidence**.
+3. **Discuss.** One concrete question at a time, in the Shaping's own thread.
+   The user can add sources at any time.
+4. **Brief.** Sources, findings, the user's decisions in their words, the
+   proposed outcome, and per proposed change: name, intent, scope, out of scope,
+   affected capabilities and requirements, applicable constraints and decisions,
+   open questions for define, priority, `dependsOn`.
+5. **Shaping review** (screen). Outcomes: new changes (one idea may become
+   several dependent changes) · adjust an existing change (by the scope rule,
+   §7) · small fix · no change.
+6. **On approval** the application creates the changes **not started**, each
+   with its **context package** (its part of the brief), and writes the forge
+   effects (§9).
 
-- R3.1 The triage answer is a human request so nothing is posted to the issue
-  without the user. Alternative: the orchestrator decides alone and the user
-  only sees the result. Which one?
-- R3.2 One issue may map to one change; one change may collect several issues.
+**Issues in Shaping.** An issue with `livespec:<change>` labels starts from its
+linked changes and the previous brief. A new issue is first checked against
+existing changes that already handle the same problem; attaching to one needs
+evidence and the user's approval.
 
-## 4. Phases
+## 5. The change lifecycle
 
-### shape — clarify the intent
+### Start, pause, interrupt
 
-- **Who:** the orchestrator, in chat with the user. It may dispatch a scout.
-- **Output:** the change's intent, scope and out-of-scope; whether it is too big
-  for one change.
-- **Ends:** self gate (checks only): intent and scope present.
+- A change is created **not started**. Nothing runs until the user presses
+  **Start**; the context package becomes the main agent's first Input.
+- **Pause**: no new work is dispatched; running steps finish. **Resume**
+  continues.
+- **Interrupt**: cancels the main session's current turn at once (including a
+  running tool call) and stops its subagents; the session waits for the user.
+  Not a failed attempt.
+- **Main session**: one per change, kept across app restarts. The user can open
+  a **new session**; the old one writes a handoff summary first.
 
-### define — what behavior, exactly
+### Phases
 
-- **Who:** an `author` worker on the change worktree.
-- **Writes:** the change documents (stored in SQLite): `Capabilities`,
-  `Product impact`, `What changes`, `Design`; and the spec delta in
-  `specs/<capability>/spec.md` on the branch (requirements with SHALL/MUST,
-  scenarios WHEN/THEN).
-- **Questions** the author cannot answer become `question` requests (screen 6.4).
-  A blocking question keeps every gate closed.
-- **Checks:** spec format valid, every new requirement has a scenario,
-  capabilities match the diff, product impact stated, glossary terms defined.
-- **Ends:** **Define gate**, human (screen 6.2).
+| Phase | Who | Output | Ends with |
+|---|---|---|---|
+| **define** | main agent (scouts if needed; advisory spec reviewer) | proposal and design fields; **spec delta** as records | **Define gate** (human) |
+| **plan** | main agent (advisory plan reviewer) | units: covers, scenarios, files, depends, one `Verify`, difficulty, tags; `verify-red-on-base` run by the application | **Plan gate**: `always` human by default; `on-escalation` per project setting |
+| **build** | main agent or implementer subagents, by **build mode** | commits per unit; red → green receipts recorded by the application | every unit done |
+| **review** | independent subagents always: whole-change reviewer, personas by tags, verifier per finding | findings routed: unit → reopened; needs decision → question; out of scope → follow-up; lowered standards → critical | self gate: latest round at `HEAD`, nothing blocking |
+| **ship** | main agent | durable docs table | **Ship gate** (human), then merge |
 
-### plan — how to build it
+**Build mode** per change (chosen at Start or on the plan gate, overridable per
+unit): `auto` (default: subagent when 3+ units, difficulty ≥ medium or context
+≥ 60%; else inline) · `inline` · `subagent`.
 
-- **Who:** an `author` worker.
-- **Writes:** units. Each unit: id, title, `Covers` (requirements),
-  `Scenarios`, `Files`, `Depends`, `Verify` (one command), and
-  `Difficulty`/`Tags` set by rules.
-- **Checks:** every requirement and scenario covered; `Files` of parallel units
-  disjoint; size limits (8 units, 3 capabilities); `verify-red-on-base`: the
-  application runs every `Verify` on `Base` in a temporary worktree and a normal
-  unit must fail there.
-- **Ends:** **Plan gate**. Self by default; escalates to the user when a
-  waivable check fails, the plan review found a critical issue, or a unit is
-  tagged `security`/`migration` (screen 6.3). Approval locks each unit's digest.
+**Difficulty → model** mapping in project settings decides the worker's model
+and thinking level.
 
-### build — one unit at a time (or parallel lanes)
+**Loops and caps:** unit attempts 3 (or 2 identical failures), review rounds 3,
+change iterations 3 → a **stuck** request. Choosing an option restarts the
+budget; dismissing does not.
 
-- **Who:** `implementer` workers, one per unit; units whose `Files` are disjoint
-  and whose dependencies are done may run in parallel (concurrency limit in
-  settings).
-- **Loop per unit:**
-  1. `unit_start` — the application checks the worktree is clean and the
-     dependencies are done, runs `Verify`, and records a start receipt. It must
-     be **red**.
-  2. The implementer writes the test and the code within `Files` and commits
-     (trailer `Livespec-Unit: U<n>`).
-  3. `unit_finish` — the application runs `Verify` again. **Green** → receipt
-     with both SHAs and exit codes; the unit is done. Not green → one attempt.
-- **Caps:** 3 failed attempts, or 2 identical failures in a row → the unit is
-  blocked and the implementer files a **stuck report** (screen 6.5).
-- **Amendment:** changing a locked unit needs an **amendment** request
-  (screen 6.6).
-- **Push and draft PR:** after the first unit is done the application pushes the
-  branch and opens a **draft pull request** whose description follows the
-  project template (section 5). Later pushes happen after each finished unit.
+### Derived status
 
-### review — independent check
+Each change has a phase and one derived status (every reason is listed):
 
-- **Who:** `reviewer` workers (whole change always; security, performance and
-  tests by tags), then a `verifier` that confirms or disputes each finding.
-- **Routing:**
-  - finding inside a unit's `Files` → that unit is reopened, back to build;
-  - finding needing a decision → question;
-  - out-of-scope finding → follow-up, never blocks;
-  - lowered standards (added skip/only, ignored type errors, deleted test) →
-    always critical.
-- **Forge:** findings are posted as review comments on the pull request.
-- **Ends:** self gate: the latest review round ran at the current `HEAD` and
-  left no blocking finding. After 3 rounds with blocking findings → stuck report.
+`waiting-for-you` > `blocked` > `paused` > `running` > `waiting-external` >
+`queued` > `ready`; closed: `done`, `abandoned`.
 
-### ship — ready to publish
+Units: `blocked` (dependency not done) · `ready` · `running` · `stuck` · `done`
+· `reopened`.
 
-- **Who:** an `author` worker fills the **Durable docs** table (spec, product,
-  glossary, constraints, decisions: updated or why not needed).
-- **Ends:** **Ship gate**, human (screen 6.7). After approval the application
-  pushes the reviewed commit, marks the pull request ready and requests the
-  configured reviewers.
-- **PR feedback:** review comments from people with write access and failing CI
-  are read when the user opens the change or on a periodic refresh while the app
-  runs; they send the change back to build (unit finding) or review.
+### Priority, dependencies, slots
 
-### close
+- Priority `urgent | high | normal | low`; among started changes, free worker
+  slots go by priority, then start time. A running unit is never interrupted.
+- `dependsOn` between changes; a dependency is satisfied when that change is
+  done (merged). Project setting `dependencyBlock`: `start` (default: cannot
+  Start before) or `build` (define and plan may run; build waits).
+- One extra slot is reserved for waking a session because of the user.
 
-- **Who:** the user merges the pull request on the forge. The application sees
-  the merge, comments a summary on the linked issues, and closes the change.
-- **Abandon:** the user can abandon a change from its page (reason required);
-  the application closes the draft pull request and comments on the issues.
+### Merge and close
 
-**Review notes**
+After the ship gate the application marks the PR ready and requests reviewers.
+**Merge is in the app, always squash**: with CI, only when every required check
+passed; without CI, with a warning. Merging needs a confirmation. Then the
+application closes the change, deletes the branch and worktree, updates the
+living docs, and handles linked issues (§9).
 
-- R4.1 Change documents (proposal, design) live in SQLite, not in the issue
-  body. The pull request description carries a rendered summary. Agree?
-- R4.2 Should `shape` be a separate phase, or folded into intake + define?
-- R4.3 Plan gate: always human, or self with escalation as in pi-livespec?
-- R4.4 Keep the parallel lanes in v1, or one unit at a time first?
+## 6. Human requests
 
-## 5. Forge surface
+| Request | Asked by | Screen focus |
+|---|---|---|
+| Shaping review | shaping agent | brief, findings, proposed changes and dependencies (editable) |
+| Define gate | main agent | structured spec delta (New / Changed / Removed blocks, WHEN/THEN cards), proposal, glossary |
+| Plan gate | main agent / rule | units, dependency graph, coverage matrix, red-on-base, difficulty and tags editable |
+| Question | any agent | 2–4 candidates; answer later (non-blocking) |
+| Stuck | main agent | attempts with output, hypothesis, 2–3 options |
+| Amendment | main agent | old vs new unit |
+| New dependency | main agent | the dependency graph after adding |
+| Scope decision | orchestrator | the cost of each option (§7) |
+| Ship gate | main agent | durable docs, review summary, diff, CI |
+
+Shared rules: facts first, agent briefing labelled; recommended choice marked,
+never preselected; only a click answers; the screen goes stale and disables its
+buttons when its content changes; inline comments attach to requirements or
+scenarios. **Request changes** goes straight back to the agent, which revises
+and asks again.
+
+## 7. Messages, routing and Inputs
+
+### Routing a user message
+
+- **Structural first.** A reply in a change's or Shaping's chat thread, or a
+  message sent from its page, goes straight to that session.
+- **Top-level messages**: the orchestrator decides one of
+  - `reply`: questions, status, opinions, anything without a clear intent to
+    change the project; nothing is created;
+  - `command`: start, pause, interrupt, priority, open a screen;
+  - `attach`: an **explicit reference** (chip, name, PR, issue) to one change,
+    and the request fits its scope;
+  - `shape`: an issue is sent, or there is a clear intent to change the project
+    that no change covers.
+- Similar topic without an explicit reference never attaches. Every routing
+  shows where the message went and can be redirected with one action.
+- A session may hand a message back as beyond its scope (one-line reason).
+
+**References:** `@` opens a fuzzy search over every project item (changes,
+Shapings, capabilities, requirements, scenarios, units, requests, findings,
+documents, issues, PRs, sessions). A reference stores the version at send time.
+
+### Scope rule: amend the change or open a new one
+
+| Change state | defect | clarification | correction | enhancement |
+|---|---|---|---|---|
+| not started / before Define gate | amend | amend | amend | amend |
+| Define approved, Plan not | amend | amend | amend (back to define) | new change |
+| Plan approved | amend | amend | **ask** (scope decision with costs) | new change |
+| closed | new change | new change | new change | new change |
+
+A new change depends on the current one (`followUpOf` when it is closed); the
+current change ships what was approved.
+
+### Inputs while an agent runs
+
+- Inputs are stored per session and delivered **in order, one at a time, at the
+  next step** of a running turn (steer), or wake an idle session. Delivery is
+  idempotent; delivered and read are recorded.
+- Classes: `answer`, `instruction` (acknowledged once in the chat), `signal`
+  (Verify, CI, review comment, dependency merged), `notice` (no wake).
+- Inputs are hints; agents read current state before acting, and tools refuse
+  stale actions.
+- When the change goes back (request changes, back to define, unit reopened),
+  subagents whose task no longer holds are stopped; partial commits stay.
+- User Inputs go to the main session only; subagents get notes from the main
+  agent.
+
+## 8. Durable docs
+
+Capability specs, product, glossary, constraints and decisions are **versioned
+records in SQLite**. Agents never edit `specs/` files: they write a **draft
+delta** through livespec tools. On every push the application renders the
+living docs plus the delta into `specs/` on the branch (deterministic), so the
+PR shows the spec diff. On merge the delta becomes the new version.
+
+Concurrent edits: project setting `specConcurrency`: `lock` (default: one
+started change per item) or `detect` (conflicts found at merge, revised on the
+Define gate).
+
+## 9. Forge (v1)
 
 | Event | Forge write |
 |---|---|
-| issue triaged | one comment + label `livespec:<change>` |
-| first unit done | push branch, open draft PR with the standard description |
-| each unit done | push; update the PR description's unit checklist |
-| review round | review comments on the PR (one per finding), one summary review |
-| ship approved | PR marked ready, reviewers requested |
-| merged | summary comment on linked issues |
-| abandoned | PR closed, comment on linked issues |
+| Shaping approved | labels `livespec:<change>` on source issues, one comment |
+| first unit done | push branch, open a **draft PR** with the standard description |
+| each unit done | push, update the PR's unit checklist |
+| review round | review comments on the PR |
+| ship approved | PR ready, reviewers requested |
+| merged (in app) | squash merge; linked issues closed when all their changes merged; one comment |
+| abandoned | PR closed; labels removed from issues with a one-line comment |
 
-Standard PR description (template, overridable per project):
-summary, linked issues (`Refs #n`), what changes, spec changes, units checklist
-with verify evidence, durable docs table, test result.
+Rules: forge writes happen only after the user's approval of the step that
+causes them; one comment per approval; the application never closes an issue
+for other reasons. All writes use the **user's connected account**, each
+starting with a fixed marker line the application adds.
 
-No workflow state is read back from the forge except: open issues (intake),
-PR review comments and checks (feedback), and merge state (close).
+**Not in v1:** PRs whose code comes from third parties as inputs (backlog).
 
-## 6. Human requests and their screens
+## 10. Settings
 
-Every request: kind, change, phase, the facts written by the application, a
-**briefing** written by the agent (summary, watch points, recommended choice,
-rationale; shown as advisory), and the choices. The answer comes only from a
-click in the UI; no tool has an answer parameter. An answer is checked against
-what the user saw (same `HEAD`, same documents); if anything moved, the answer
-is recorded as superseded and the agent must ask again.
-
-Every screen: facts first, briefing in a labelled side panel, choices at the
-bottom with the recommended one marked, notes field, keyboard shortcuts.
-
-### 6.1 Triage
-Issue text and comments, scout report, proposed outcome (attach / new change /
-small fix / decline). Choices: accept, pick another outcome, edit the name,
-decline.
-
-### 6.2 Define gate — "is this the right behavior?"
-Tabs: **What changes** (rendered proposal), **Spec diff** (side-by-side per
-capability, requirements and scenarios highlighted), **Capabilities and
-product impact**, **Glossary** (new terms). Inline comments on any requirement
-or scenario line. Choices: approve, approve with notes, request changes (notes
-required, inline comments included), dismiss.
-
-### 6.3 Plan gate — "is this the right way to build it?"
-Unit table (id, title, Covers, Files, Depends, Verify, Difficulty, Tags), a
-dependency graph, a coverage matrix (requirements × units), red-on-base
-results, failing waivable checks. Difficulty and Tags editable inline.
-Choices: approve, waive (when a waivable check fails), request changes, dismiss.
-
-### 6.4 Question
-Question text, blocking or not, 2–4 candidate answers with descriptions, the
-recommended one. Choices: a candidate, write my own answer, answer later
-(non-blocking).
-
-### 6.5 Stuck report
-Where it stopped, what was tried (attempt history with failure output),
-hypothesis, 2–3 options. Choose one option; dismiss does not lift the cap.
-
-### 6.6 Amendment
-Old unit vs new unit diff, affected dependents. Answered like the plan gate.
-
-### 6.7 Ship gate — "is this ready to publish?"
-Durable docs table, review summary (disputed and rebutted findings with the
-verifier's reason, follow-ups), full diff with the PR link, CI state.
-Choices: approve, request changes, dismiss. Follow-ups can be turned into forge
-issues from this screen.
-
-### 6.8 Decision
-A rule could not decide; choose one of its options.
-
-From the chat, the user can open any of these screens as a dialog; the board's
-**Waiting for you** lane and a badge in the header list them all.
-
-**Review notes**
-
-- R6.1 Inline comments on spec lines (6.2) are new compared to pi-livespec;
-  they are sent to the author worker with the request-changes notes.
-- R6.2 Notifications when a request arrives: browser notification only, or also
-  a macOS/Linux desktop notification from the binary?
-
-## 7. Small-fix lane
-
-For a typo, a bug that restores specified behavior, or a tiny refactor. No
-gate, no unit.
-
-1. Triage outcome **small fix** (or the user asks in chat).
-2. The application creates `fix/<slug>` in a worktree; an `implementer` worker
-   edits and commits.
-3. Lane rule on the diff: at most 3 files and 100 changed lines, no added or
-   removed requirement or scenario, no new capability, no edit to constraints
-   or decisions. Over the limit → the fix is turned into a change (commits kept).
-4. The application runs the project test command; it must pass. Then it pushes
-   and opens one pull request (standard description, test result).
-5. The user reviews and merges on the forge.
-
-## 8. Loops and caps
-
-| Loop | Cap | On reaching it |
+| Scope | Setting | Default |
 |---|---|---|
-| unit attempts | 3 (or 2 identical failures) | stuck report |
-| review rounds | 3 | stuck report |
-| change iterations (spec changed after the plan lock) | 3 | stuck report; every gate refuses until answered |
+| project | connection (GitHub or Gitea account from `gh` / `tea`) | — |
+| project | `planGate` | `always` |
+| project | `dependencyBlock` | `start` |
+| project | `specConcurrency` | `lock` |
+| project | difficulty → model | low: fast · medium: default · high: strongest |
+| app | projects root | `$HOME/ls_projects` |
+| app | worker slots, concurrent Shapings | to be set in worker-pool |
 
-A choice on a stuck report restarts the budget; dismiss does not.
+## 11. Calls made without an explicit decision (please check)
 
-## 9. Project setup
-
-Adding a project: pick a local repository; the application detects the forge
-from `origin`, checks the token (`gh auth token` or a Gitea token stored in the
-OS keychain), the integration branch and the test command. If `specs/` is
-missing it creates `specs/product.md`, `glossary.md`, `constraints.md`,
-`decisions/` on a setup branch, and the orchestrator asks the user to review
-them in chat.
-
-## 10. Not carried over from pi-livespec (v1)
-
-- Git ledger, forge comment markers, `/livespec` slash commands, reactions,
-  quiet period, approver adapter chain.
-- Phase card and routing note injection (the orchestrator gets state through
-  tools; workers get a task packet).
-- Initiatives, discovered dependencies, drift audit, OpenSpec migration — later.
-
-## Open questions
-
-1. R3.1 — triage as a human request, or orchestrator decides alone?
-2. R4.1 — change documents in SQLite, rendered into the PR description?
-3. R4.2 — keep `shape` as a phase?
-4. R4.3 — plan gate always human?
-5. R4.4 — parallel lanes in v1?
-6. R6.2 — desktop notifications?
+1. **Small-fix lane** kept as a Shaping outcome, with pi-livespec's lane rule (3
+   files, 100 lines, no requirement change); not discussed in detail.
+2. **Routing** (§7, structural first + four decisions) and the **scope rule** were
+   proposed and then built upon, but not explicitly approved.
+3. **Input classes** (§7) were proposed; only Interrupt was explicitly approved.
+4. Change phases no longer include `shape`; pi-livespec's `shape` interview moves
+   into the Shaping.
+5. After merge the branch and worktree are deleted.
