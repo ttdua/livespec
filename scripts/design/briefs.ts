@@ -28,7 +28,10 @@ export const briefs: Record<string, Brief> = {
       "One sample package test and one sample web route build.",
       "Bun ≥ 1.4, SvelteKit 3 and Svelte 5 are pinned in the lockfile.",
     ],
-    refs: [["P", "1. Tech stack"], ["O", "Constraints"]],
+    refs: [
+      ["P", "1. Tech stack"],
+      ["O", "Constraints"],
+    ],
     provides: "Workspace layout, scripts and CI every later change uses.",
   },
   "pi-acp": {
@@ -51,9 +54,17 @@ export const briefs: Record<string, Brief> = {
       "A `thought_level` change between steps takes effect on the next step in the same session.",
       "An extension UI request is cancelled and surfaced as a warning.",
     ],
-    refs: [["A", "The workbench model"], ["P", "3. No tool may need a UI"], ["P", "2b. Tools and MCP servers the runtime brings (proposal)"], ["A", "Effort changes inside a session (decided)"], ["P", "Delivery without manual installation"]],
+    refs: [
+      ["A", "The workbench model"],
+      ["P", "3. No tool may need a UI"],
+      ["P", "2b. Tools and MCP servers the runtime brings (proposal)"],
+      ["A", "Effort changes inside a session (decided)"],
+      ["P", "Delivery without manual installation"],
+    ],
     external: ["https://github.com/naicoi92/buzz-pi-acp (ADR 0002, 0004, 0005)"],
-    open: ["Repository location: `crates/pi-acp` in this repository (Cargo workspace) or a separate repository."],
+    open: [
+      "Repository location: `crates/pi-acp` in this repository (Cargo workspace) or a separate repository.",
+    ],
   },
   "adapter-bun-fork": {
     goal: "Vendor a thin fork of `@sveltejs/adapter-bun` 1.0.3 with an application-owned entry.",
@@ -70,8 +81,13 @@ export const briefs: Record<string, Brief> = {
       "Embedded static assets are served.",
       "An unknown `LIVESPEC_*` environment variable no longer aborts start-up.",
     ],
-    refs: [["O", "Decisions"], ["O", "Architecture"]],
-    external: ["Spike findings: build with `bun run --bun build`; `$lib` → `#lib`; `Migrator` from `kysely/migration`; the spike used `instrumentation.server.ts` as the entry workaround that this fork replaces."],
+    refs: [
+      ["O", "Decisions"],
+      ["O", "Architecture"],
+    ],
+    external: [
+      "Spike findings: build with `bun run --bun build`; `$lib` → `#lib`; `Migrator` from `kysely/migration`; the spike used `instrumentation.server.ts` as the entry workaround that this fork replaces.",
+    ],
   },
   "app-daemon": {
     goal: "The `livespec` binary's entry: background app, browser launch, single instance, localhost security.",
@@ -89,7 +105,11 @@ export const briefs: Record<string, Brief> = {
       "A failed browser launch is logged, not fatal.",
       "Shutdown hooks run in registration order on SIGINT and SIGTERM.",
     ],
-    refs: [["U", "Opening the app"], ["O", "Decisions"], ["W", "13. Settings"]],
+    refs: [
+      ["U", "Opening the app"],
+      ["O", "Decisions"],
+      ["W", "13. Settings"],
+    ],
   },
   "sqlite-store": {
     goal: "The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and the effects outbox.",
@@ -107,7 +127,10 @@ export const briefs: Record<string, Brief> = {
       "A failing effect is retried with backoff and reported after three failures.",
       "pi-durable tables and application tables coexist in one file.",
     ],
-    refs: [["W", "3. Principles"], ["O", "Decisions"]],
+    refs: [
+      ["W", "3. Principles"],
+      ["O", "Decisions"],
+    ],
     provides: "`Database`, migrations API, transaction helper, outbox API.",
   },
   "domain-contracts": {
@@ -123,8 +146,17 @@ export const briefs: Record<string, Brief> = {
       "No runtime dependency beyond the standard library.",
       "The capability tags match the approved list exactly.",
     ],
-    refs: [["W", "3. Principles"], ["A", "Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)"], ["W", "10. Sessions and models"], ["W", "12. Forge (v1)"]],
-    provides: "The port interfaces and fakes that most later changes depend on: get the shapes right, they are hard to change later.",
+    refs: [
+      ["W", "3. Principles"],
+      [
+        "A",
+        "Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)",
+      ],
+      ["W", "10. Sessions and models"],
+      ["W", "12. Forge (v1)"],
+    ],
+    provides:
+      "The port interfaces and fakes that most later changes depend on: get the shapes right, they are hard to change later.",
   },
   "project-settings": {
     goal: "The Project aggregate and the app and project settings.",
@@ -139,7 +171,11 @@ export const briefs: Record<string, Brief> = {
       "Invalid values are refused with field paths.",
       "Changing the mode emits an event and does not touch running sessions.",
     ],
-    refs: [["W", "13. Settings"], ["U", "Projects"], ["U", "Project settings (so far)"]],
+    refs: [
+      ["W", "13. Settings"],
+      ["U", "Projects"],
+      ["U", "Project settings (so far)"],
+    ],
   },
   "durable-docs": {
     goal: "Durable docs as versioned records in SQLite, with draft deltas, validation, deterministic rendering and spec locks.",
@@ -157,7 +193,10 @@ export const briefs: Record<string, Brief> = {
       "In `detect` mode a moved base version is reported as a conflict.",
       "A requirement without a scenario fails validation.",
     ],
-    refs: [["W", "11. Durable docs"], ["U", "Durable docs (project knowledge)"]],
+    refs: [
+      ["W", "11. Durable docs"],
+      ["U", "Durable docs (project knowledge)"],
+    ],
     external: ["Format reference: pi-livespec `openspec/specs/spec-formats`, `spec-validation`."],
   },
   "workflow-packs": {
@@ -176,7 +215,12 @@ export const briefs: Record<string, Brief> = {
       "Start pins the pack version on the change.",
       "A pack switch is refused while a holder exists, naming it.",
     ],
-    refs: [["P", "4. Workflow packs"], ["P", "What a pack defines"], ["P", "Which pack a change uses (decided)"], ["P", "Tables"]],
+    refs: [
+      ["P", "4. Workflow packs"],
+      ["P", "What a pack defines"],
+      ["P", "Which pack a change uses (decided)"],
+      ["P", "Tables"],
+    ],
     external: ["pi-livespec `src/packs/agent-skills.yaml` as the starting point."],
   },
   inputs: {
@@ -193,7 +237,10 @@ export const briefs: Record<string, Brief> = {
       "Unread Inputs reach the replacement session.",
       "A `notice` does not wake an idle session.",
     ],
-    refs: [["W", "9. Messages and Inputs"], ["A", "Input while an agent is running"]],
+    refs: [
+      ["W", "9. Messages and Inputs"],
+      ["A", "Input while an agent is running"],
+    ],
   },
   "references-search": {
     goal: "References to any project item and a fuzzy search over all of them.",
@@ -207,7 +254,10 @@ export const briefs: Record<string, Brief> = {
       "The index is updated in the same transaction as the item.",
       "Resolving a stale reference reports the change.",
     ],
-    refs: [["A", "References and search"], ["W", "9. Messages and Inputs"]],
+    refs: [
+      ["A", "References and search"],
+      ["W", "9. Messages and Inputs"],
+    ],
   },
   "repo-workspace": {
     goal: "Clones, worktrees and the guarded push.",
@@ -224,7 +274,12 @@ export const briefs: Record<string, Brief> = {
       "A unit merge conflict is reported, not resolved silently.",
       "After a merge the main clone is fast-forwarded.",
     ],
-    refs: [["W", "Worktrees"], ["W", "Agents cannot push"], ["W", "Ship, PR and merge"], ["U", "Projects"]],
+    refs: [
+      ["W", "Worktrees"],
+      ["W", "Agents cannot push"],
+      ["W", "Ship, PR and merge"],
+      ["U", "Projects"],
+    ],
   },
   "verify-runner": {
     goal: "Run a unit's `Verify` command and record evidence.",
@@ -239,7 +294,10 @@ export const briefs: Record<string, Brief> = {
       "Known tokens never appear in stored output.",
       "A red-on-base run does not touch the change worktree.",
     ],
-    refs: [["W", "Phases"], ["W", "Fix loop (per unit, 5 rounds)"]],
+    refs: [
+      ["W", "Phases"],
+      ["W", "Fix loop (per unit, 5 rounds)"],
+    ],
     external: ["pi-livespec `docs/architecture.md` › Evidence and guards."],
   },
   "specs-export": {
@@ -253,7 +311,10 @@ export const briefs: Record<string, Brief> = {
       "An unchanged delta produces no commit.",
       "The pull request diff shows the spec changes.",
     ],
-    refs: [["W", "11. Durable docs"], ["P", "Commits (who commits what)"]],
+    refs: [
+      ["W", "11. Durable docs"],
+      ["P", "Commits (who commits what)"],
+    ],
   },
   "forge-accounts": {
     goal: "Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes checked.",
@@ -268,7 +329,11 @@ export const briefs: Record<string, Brief> = {
       "A missing scope yields the exact fix command.",
       "A token never reaches disk or the database.",
     ],
-    refs: [["U", "Connections (forge accounts)"], ["U", "Permission check"], ["A", "Forge identity (decided)"]],
+    refs: [
+      ["U", "Connections (forge accounts)"],
+      ["U", "Permission check"],
+      ["A", "Forge identity (decided)"],
+    ],
     external: ["Reuse pi-livespec `src/forge/tea-config.ts`."],
   },
   "forge-github": {
@@ -278,8 +343,15 @@ export const briefs: Record<string, Brief> = {
       "Pull requests: create with the standard description, update, get; CI check status; squash merge; merge state.",
       "Marker line on every write; rate-limit handling.",
     ],
-    accept: ["Passes the `ForgePort` contract suite against recorded fixtures.", "Every write starts with the marker line."],
-    refs: [["W", "12. Forge (v1)"], ["W", "Ship, PR and merge"], ["A", "Issues in shaping (decided)"]],
+    accept: [
+      "Passes the `ForgePort` contract suite against recorded fixtures.",
+      "Every write starts with the marker line.",
+    ],
+    refs: [
+      ["W", "12. Forge (v1)"],
+      ["W", "Ship, PR and merge"],
+      ["A", "Issues in shaping (decided)"],
+    ],
   },
   "forge-gitea": {
     goal: "The Gitea adapter of `ForgePort`, with the same surface as GitHub.",
@@ -301,7 +373,12 @@ export const briefs: Record<string, Brief> = {
       "The cache trait is imported from pi's model registry.",
       "Slot limits per agent and per model are enforced.",
     ],
-    refs: [["W", "Pools and deciders"], ["A", "Two pools (decided; replaces agent roles)"], ["A", "Effort change and prompt cache (decided)"], ["A", "Concurrency (configurable)"]],
+    refs: [
+      ["W", "Pools and deciders"],
+      ["A", "Two pools (decided; replaces agent roles)"],
+      ["A", "Effort change and prompt cache (decided)"],
+      ["A", "Concurrency (configurable)"],
+    ],
   },
   "decider-rules": {
     goal: "Work profiles and the rules fallback for model, effort and build-mode decisions.",
@@ -313,8 +390,19 @@ export const briefs: Record<string, Brief> = {
       "Fix-loop constraints: round 4 only higher tiers; round 5 `max`.",
       "Pure functions, no I/O.",
     ],
-    accept: ["Table-driven tests for each rule.", "Rules never run when a decider answered (enforced by the caller contract)."],
-    refs: [["A", "Work profiles: tags on work, matched against tags on models (proposal)"], ["A", "Effort and mode, aligned with pi-jev-pilot (decided; supersedes the effort and mode tables above)"], ["W", "Choosing"], ["W", "Fix loop (per unit, 5 rounds)"]],
+    accept: [
+      "Table-driven tests for each rule.",
+      "Rules never run when a decider answered (enforced by the caller contract).",
+    ],
+    refs: [
+      ["A", "Work profiles: tags on work, matched against tags on models (proposal)"],
+      [
+        "A",
+        "Effort and mode, aligned with pi-jev-pilot (decided; supersedes the effort and mode tables above)",
+      ],
+      ["W", "Choosing"],
+      ["W", "Fix loop (per unit, 5 rounds)"],
+    ],
   },
   "decider-system-one": {
     goal: "The global decider list (Jev and System One compatible deciders) in front of the rules.",
@@ -330,7 +418,14 @@ export const briefs: Record<string, Brief> = {
       "An answer naming a model that was not offered is rejected.",
       "No rule runs before or after a valid answer.",
     ],
-    refs: [["A", "Decider list (decided, global)"], ["A", "Jev decides; rules are only the fallback (decided; overrides the rule steps above when a decider answers)"], ["A", "Model scoring"]],
+    refs: [
+      ["A", "Decider list (decided, global)"],
+      [
+        "A",
+        "Jev decides; rules are only the fallback (decided; overrides the rule steps above when a decider answers)",
+      ],
+      ["A", "Model scoring"],
+    ],
     external: ["pi-jev-pilot `docs/jev-contract.md`, `docs/jev-questions.md`."],
   },
   "mcp-server": {
@@ -348,7 +443,10 @@ export const briefs: Record<string, Brief> = {
       "A tool with an answer-like parameter cannot be registered.",
       "The read tools work against the fakes.",
     ],
-    refs: [["P", "2. livespec tools per session"], ["P", "Shared read tools (every session)"]],
+    refs: [
+      ["P", "2. livespec tools per session"],
+      ["P", "Shared read tools (every session)"],
+    ],
     provides: "The registry API that `mcp-tools-*`, `orchestrator` and `session-pool` use.",
   },
   "role-prompts": {
@@ -359,8 +457,16 @@ export const briefs: Record<string, Brief> = {
       "Prompts for orchestrator (routing), Shaping, main agent, scout, implementer, reviewer personas, verifier; the task packet format.",
       "Versioned prompts.",
     ],
-    accept: ["Same role, model and pack give a byte-identical prefix.", "Only the task section varies between two tasks of one role."],
-    refs: [["A", "Session reuse and prompt cache (decided direction)"], ["P", "3. No tool may need a UI"], ["A", "Revised routing proposal (replaces the \"Orchestrator routing\" table above)"], ["W", "Requests"]],
+    accept: [
+      "Same role, model and pack give a byte-identical prefix.",
+      "Only the task section varies between two tasks of one role.",
+    ],
+    refs: [
+      ["A", "Session reuse and prompt cache (decided direction)"],
+      ["P", "3. No tool may need a UI"],
+      ["A", 'Revised routing proposal (replaces the "Orchestrator routing" table above)'],
+      ["W", "Requests"],
+    ],
   },
   "skill-library": {
     goal: "livespec ships skills and delivers them to every agent runtime without manual installation.",
@@ -376,7 +482,11 @@ export const briefs: Record<string, Brief> = {
       "A running session keeps its skill versions after an update.",
       "A disabled skill is not delivered in that project.",
     ],
-    refs: [["P", "5. Skills shipped by livespec"], ["P", "Library"], ["P", "Delivery without manual installation"]],
+    refs: [
+      ["P", "5. Skills shipped by livespec"],
+      ["P", "Library"],
+      ["P", "Delivery without manual installation"],
+    ],
     external: ["Multica skills: https://multica.ai/docs/skills"],
   },
   "usage-metrics": {
@@ -389,7 +499,11 @@ export const briefs: Record<string, Brief> = {
       "Retention 92 days by default.",
     ],
     out: ["Subscription limits (after v1)."],
-    accept: ["Totals equal the sum of their rows.", "An unpriced model is never counted as zero cost.", "Records older than the retention are removed."],
+    accept: [
+      "Totals equal the sum of their rows.",
+      "An unpriced model is never counted as zero cost.",
+      "Records older than the retention are removed.",
+    ],
     refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
     external: ["t3code Usage: https://t3.codes/docs/usage"],
   },
@@ -410,7 +524,15 @@ export const briefs: Record<string, Brief> = {
       "Status precedence and reasons match the table.",
       "The scope table gives the approved outcome for every cell.",
     ],
-    refs: [["W", "5. The change lifecycle"], ["W", "Start, pause, interrupt, sessions"], ["W", "Phases"], ["W", "Derived status, priority, dependencies"], ["W", "Change names (all changes)"], ["W", "Scope rule: amend the change or open a new one"], ["U", "Change page: the timeline"]],
+    refs: [
+      ["W", "5. The change lifecycle"],
+      ["W", "Start, pause, interrupt, sessions"],
+      ["W", "Phases"],
+      ["W", "Derived status, priority, dependencies"],
+      ["W", "Change names (all changes)"],
+      ["W", "Scope rule: amend the change or open a new one"],
+      ["U", "Change page: the timeline"],
+    ],
   },
   shaping: {
     goal: "The Shaping aggregate: from ideas and issues to approved changes.",
@@ -425,7 +547,12 @@ export const briefs: Record<string, Brief> = {
       "No forge write happens before approval.",
       "A change without a related issue gets exactly one new issue.",
     ],
-    refs: [["W", "4. Shaping: how new work enters"], ["A", "Shaping brief (structured record)"], ["A", "Issues in shaping (decided)"], ["A", "Shaping list and page (decided)"]],
+    refs: [
+      ["W", "4. Shaping: how new work enters"],
+      ["A", "Shaping brief (structured record)"],
+      ["A", "Issues in shaping (decided)"],
+      ["A", "Shaping list and page (decided)"],
+    ],
   },
   requests: {
     goal: "The Request aggregate behind every review dialog.",
@@ -441,7 +568,11 @@ export const briefs: Record<string, Brief> = {
       "An answer against a stale version is refused.",
       "No code path lets an agent answer a request.",
     ],
-    refs: [["W", "Requests"], ["U", "Review screens: shared rules"], ["U", "1. Required context, enforced by the application"]],
+    refs: [
+      ["W", "Requests"],
+      ["U", "Review screens: shared rules"],
+      ["U", "1. Required context, enforced by the application"],
+    ],
   },
   "units-and-evidence": {
     goal: "Units, the plan lock and red/green evidence.",
@@ -456,7 +587,11 @@ export const briefs: Record<string, Brief> = {
       "Finishing with uncommitted changes is refused.",
       "A unit is done only with a green receipt at a commit on the branch.",
     ],
-    refs: [["W", "Phases"], ["W", "Fix loop (per unit, 5 rounds)"], ["P", "Commits (who commits what)"]],
+    refs: [
+      ["W", "Phases"],
+      ["W", "Fix loop (per unit, 5 rounds)"],
+      ["P", "Commits (who commits what)"],
+    ],
     external: ["pi-livespec specs `unit-planning`, `unit-evidence`."],
   },
   "review-findings": {
@@ -467,14 +602,22 @@ export const briefs: Record<string, Brief> = {
       "Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.",
       "Rebuttals; the `review-clean` check; review-round cap 3.",
     ],
-    accept: ["Routing matches the rules for each finding kind.", "`review-clean` fails after any new commit until a new round."],
+    accept: [
+      "Routing matches the rules for each finding kind.",
+      "`review-clean` fails after any new commit until a new round.",
+    ],
     refs: [["W", "Phases"]],
     external: ["pi-livespec specs `review-phase`, `finding-routing`, `review-findings`."],
   },
   "mcp-tools-shaping": {
     goal: "The Shaping agent's livespec tools.",
-    scope: ["`record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests."],
-    accept: ["Each tool refuses calls the Shaping's state does not allow.", "A brief missing required fields is refused."],
+    scope: [
+      "`record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.",
+    ],
+    accept: [
+      "Each tool refuses calls the Shaping's state does not allow.",
+      "A brief missing required fields is refused.",
+    ],
     refs: [["P", "Shaping agent"]],
   },
   "mcp-tools-change": {
@@ -484,8 +627,15 @@ export const briefs: Record<string, Brief> = {
       "Subagents: `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_finding`, `complete_review`, `submit_verdict`.",
       "State validation per phase kind (for example `start_unit` only in a `build` phase).",
     ],
-    accept: ["Every tool is refused outside the phase kinds that allow it.", "No tool takes an answer or outcome."],
-    refs: [["P", "Change main agent"], ["P", "Subagents"], ["P", "Commits (who commits what)"]],
+    accept: [
+      "Every tool is refused outside the phase kinds that allow it.",
+      "No tool takes an answer or outcome.",
+    ],
+    refs: [
+      ["P", "Change main agent"],
+      ["P", "Subagents"],
+      ["P", "Commits (who commits what)"],
+    ],
   },
   "mcp-library": {
     goal: "An app-level MCP server library with per-project opt-in.",
@@ -495,7 +645,11 @@ export const briefs: Record<string, Brief> = {
       "Start check and tool listing.",
       "Runtime-owned tools and MCP servers listed per agent, with a deny list per project or role; servers with forge or git names flagged.",
     ],
-    accept: ["A secret value never reaches the database.", "A server not opted in is not passed to the session.", "A denied runtime tool is excluded from the allowlist."],
+    accept: [
+      "A secret value never reaches the database.",
+      "A server not opted in is not passed to the session.",
+      "A denied runtime tool is excluded from the allowlist.",
+    ],
     refs: [["P", "2b. Tools and MCP servers the runtime brings (proposal)"]],
   },
   "session-pool": {
@@ -513,7 +667,13 @@ export const briefs: Record<string, Brief> = {
       "A restart resumes sessions and delivers unread Inputs once.",
       "An effort change is not sent to a model without the cache trait.",
     ],
-    refs: [["W", "10. Sessions and models"], ["W", "Prompt cache"], ["A", "Input while an agent is running"], ["A", "Interrupt"], ["P", "3. No tool may need a UI"]],
+    refs: [
+      ["W", "10. Sessions and models"],
+      ["W", "Prompt cache"],
+      ["A", "Input while an agent is running"],
+      ["A", "Interrupt"],
+      ["P", "3. No tool may need a UI"],
+    ],
   },
   "fix-loop": {
     goal: "Subagent dispatch for build and review, with the 5-round fix loop.",
@@ -523,8 +683,14 @@ export const briefs: Record<string, Brief> = {
       "A fresh reviewer session for every re-review; scoped re-review of the fix diff.",
       "Reviewer and verifier dispatch in the review phase; stop subagents whose task no longer holds.",
     ],
-    accept: ["Round numbers drive session reuse, tier and effort exactly as the table.", "After round 5 a Stuck request exists and no new round starts."],
-    refs: [["W", "Fix loop (per unit, 5 rounds)"], ["A", "Fix loop and escalation (decided)"]],
+    accept: [
+      "Round numbers drive session reuse, tier and effort exactly as the table.",
+      "After round 5 a Stuck request exists and no new round starts.",
+    ],
+    refs: [
+      ["W", "Fix loop (per unit, 5 rounds)"],
+      ["A", "Fix loop and escalation (decided)"],
+    ],
     external: ["Superpowers `subagent-driven-development` › references/fix-loop.md."],
   },
   orchestrator: {
@@ -541,7 +707,12 @@ export const briefs: Record<string, Brief> = {
       "A forwarded message reaches the change verbatim.",
       "The orchestrator has no code, shell or edit tool.",
     ],
-    refs: [["W", "9. Messages and Inputs"], ["A", "Chat messages (decided)"], ["A", "Revised routing proposal (replaces the \"Orchestrator routing\" table above)"], ["P", "Orchestrator"]],
+    refs: [
+      ["W", "9. Messages and Inputs"],
+      ["A", "Chat messages (decided)"],
+      ["A", 'Revised routing proposal (replaces the "Orchestrator routing" table above)'],
+      ["P", "Orchestrator"],
+    ],
   },
   "ship-and-merge": {
     goal: "Ship gate to merged change, end to end.",
@@ -556,7 +727,10 @@ export const briefs: Record<string, Brief> = {
       "After merge the next change's worktree starts from the merged code.",
       "An issue with another open change stays open.",
     ],
-    refs: [["W", "Ship, PR and merge"], ["W", "12. Forge (v1)"]],
+    refs: [
+      ["W", "Ship, PR and merge"],
+      ["W", "12. Forge (v1)"],
+    ],
   },
   "fix-without-spec-change": {
     goal: "The change kind for work that changes no durable doc.",
@@ -572,44 +746,68 @@ export const briefs: Record<string, Brief> = {
     goal: "Initialise or regenerate the durable docs from the codebase as a change.",
     scope: [
       "Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).",
-      "Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project (\"Init specs\" opens it).",
+      'Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project ("Init specs" opens it).',
       "Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.",
       "On merge every durable doc gets a new version and `specs/` is exported.",
     ],
-    accept: ["A second \"Init specs\" while one is open opens the existing change.", "Names never collide across runs."],
-    refs: [["W", "7. Spec init"], ["A", "Spec init as a change (decided)"]],
+    accept: [
+      'A second "Init specs" while one is open opens the existing change.',
+      "Names never collide across runs.",
+    ],
+    refs: [
+      ["W", "7. Spec init"],
+      ["A", "Spec init as a change (decided)"],
+    ],
     external: ["pi-superspec `/opsx-generate-specs` for the investigation steps."],
   },
   "ui-shell-dialogs": {
     goal: "The UI shell and the two-panel dialog system.",
     scope: [
       "Layout: project navigation (`Shapings | Changes | Specs`), the waiting-for-you badge.",
-      "Dialogs: main panel + related panel grouped by relation; a stack with breadcrumb; `Esc` closes the top one; each dialog keeps its state; draft answers persist; every stack has a URL; a \"content changed\" banner.",
+      'Dialogs: main panel + related panel grouped by relation; a stack with breadcrumb; `Esc` closes the top one; each dialog keeps its state; draft answers persist; every stack has a URL; a "content changed" banner.',
       "`query.live` wiring and `.reconnect()` from `form` / `command`.",
       "shadcn-svelte + Tailwind CSS 4 design tokens; keyboard shortcut infrastructure.",
     ],
-    accept: ["Closing the top dialog restores the one below exactly.", "Reloading a deep link reopens the same stack.", "Live updates arrive without polling."],
-    refs: [["U", "5. Dialog stack (decided; supersedes the peek panel)"], ["U", "6. One dialog layout for every item (decided)"], ["P", "1. Tech stack"]],
+    accept: [
+      "Closing the top dialog restores the one below exactly.",
+      "Reloading a deep link reopens the same stack.",
+      "Live updates arrive without polling.",
+    ],
+    refs: [
+      ["U", "5. Dialog stack (decided; supersedes the peek panel)"],
+      ["U", "6. One dialog layout for every item (decided)"],
+      ["P", "1. Tech stack"],
+    ],
   },
   "ui-connections-projects": {
     goal: "First run, connections and projects.",
     scope: [
       "Environment check (`git`, `pi`, `pi-acp`) with fix commands.",
-      "Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, \"Check again\".",
+      'Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".',
       "Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.",
     ],
-    accept: ["A missing scope shows the exact fix command.", "Adding a project clones it to the projects root."],
-    refs: [["U", "Opening the app"], ["U", "Connections (forge accounts)"], ["U", "Projects"]],
+    accept: [
+      "A missing scope shows the exact fix command.",
+      "Adding a project clones it to the projects root.",
+    ],
+    refs: [
+      ["U", "Opening the app"],
+      ["U", "Connections (forge accounts)"],
+      ["U", "Projects"],
+    ],
   },
   "ui-board": {
     goal: "The project board: Shapings and Changes lists.",
     scope: [
       "Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.",
       "Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.",
-      "Start and Pause actions; \"Init specs\".",
+      'Start and Pause actions; "Init specs".',
     ],
     accept: ["Rows update live.", "Rows waiting for the user come first in their group."],
-    refs: [["U", "Project board (task list)"], ["A", "Shaping list and page (decided)"]],
+    refs: [
+      ["U", "Project board (task list)"],
+      ["A", "Shaping list and page (decided)"],
+    ],
   },
   "ui-chat": {
     goal: "The project chat dialog.",
@@ -617,8 +815,15 @@ export const briefs: Record<string, Brief> = {
       "Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.",
       "Related panel: waiting for you, running now, items referenced in the conversation.",
     ],
-    accept: ["Widgets show the current state of their item.", "A redirect is recorded and the message re-routed."],
-    refs: [["U", "7. The project chat is a dialog (decided)"], ["U", "Chat widgets"], ["A", "References and search"]],
+    accept: [
+      "Widgets show the current state of their item.",
+      "A redirect is recorded and the message re-routed.",
+    ],
+    refs: [
+      ["U", "7. The project chat is a dialog (decided)"],
+      ["U", "Chat widgets"],
+      ["A", "References and search"],
+    ],
   },
   "ui-review-shaping-define": {
     goal: "The common request frame, the Shaping review and the Define gate dialogs.",
@@ -627,8 +832,15 @@ export const briefs: Record<string, Brief> = {
       "Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.",
       "Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.",
     ],
-    accept: ["The recommended option is marked and never preselected.", "Inline comments survive a revision of the delta."],
-    refs: [["U", "Review screen: Define gate"], ["U", "2. Common screen structure"], ["U", "3. Per-screen content"]],
+    accept: [
+      "The recommended option is marked and never preselected.",
+      "Inline comments survive a revision of the delta.",
+    ],
+    refs: [
+      ["U", "Review screen: Define gate"],
+      ["U", "2. Common screen structure"],
+      ["U", "3. Per-screen content"],
+    ],
   },
   "ui-review-plan-build": {
     goal: "The Plan gate and the build-time request dialogs.",
@@ -637,7 +849,11 @@ export const briefs: Record<string, Brief> = {
       "Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).",
     ],
     accept: ["Coverage gaps are highlighted.", "Edits on the Plan gate are part of the answer."],
-    refs: [["U", "Review screen: Plan gate"], ["U", "3. Per-screen content"], ["U", "Other review screens"]],
+    refs: [
+      ["U", "Review screen: Plan gate"],
+      ["U", "3. Per-screen content"],
+      ["U", "Other review screens"],
+    ],
   },
   "ui-review-ship": {
     goal: "The Ship gate dialog and the Merge action.",
@@ -645,8 +861,14 @@ export const briefs: Record<string, Brief> = {
       "Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.",
       "Merge button gated on CI, warning without CI, confirmation.",
     ],
-    accept: ["Merge is disabled while a required check is not green.", "Merge asks for confirmation."],
-    refs: [["U", "Review screen: Ship gate and merge"], ["W", "Ship, PR and merge"]],
+    accept: [
+      "Merge is disabled while a required check is not green.",
+      "Merge asks for confirmation.",
+    ],
+    refs: [
+      ["U", "Review screen: Ship gate and merge"],
+      ["W", "Ship, PR and merge"],
+    ],
   },
   "ui-timelines": {
     goal: "Change and Shaping dialogs with their timelines and live sessions.",
@@ -655,14 +877,21 @@ export const briefs: Record<string, Brief> = {
       "Live session activity (messages, tool calls, diffs) for the main session and subagents.",
       "Pause, Interrupt, stop a subagent, open a new session; the Cost group.",
     ],
-    accept: ["A loop shows as new rows, never overwriting history.", "Interrupt stops the current turn at once."],
-    refs: [["U", "Change page: the timeline"], ["U", "Watching workers"], ["A", "Interrupt"]],
+    accept: [
+      "A loop shows as new rows, never overwriting history.",
+      "Interrupt stops the current turn at once.",
+    ],
+    refs: [
+      ["U", "Change page: the timeline"],
+      ["U", "Watching workers"],
+      ["A", "Interrupt"],
+    ],
   },
   "ui-specs-view": {
     goal: "The Specs view of the durable docs.",
     scope: [
       "Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.",
-      "\"Being changed by <change>\" badges.",
+      '"Being changed by <change>" badges.',
     ],
     accept: ["Every item opens its own dialog.", "Badges reflect the current locks and deltas."],
     refs: [["U", "Durable docs (project knowledge)"]],
@@ -673,8 +902,14 @@ export const briefs: Record<string, Brief> = {
       "Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).",
       "Decider list and strategy; per-project mode and frontier switch.",
     ],
-    accept: ["A user edit of a model score overrides the decider's score.", "Invalid concurrency values are refused."],
-    refs: [["W", "Pools and deciders"], ["A", "Decider list (decided, global)"]],
+    accept: [
+      "A user edit of a model score overrides the decider's score.",
+      "Invalid concurrency values are refused.",
+    ],
+    refs: [
+      ["W", "Pools and deciders"],
+      ["A", "Decider list (decided, global)"],
+    ],
   },
   "ui-settings-library": {
     goal: "Settings for workflow packs, skills and MCP servers.",
@@ -684,7 +919,11 @@ export const briefs: Record<string, Brief> = {
       "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
     ],
     accept: ["The pack switch shows why it is disabled.", "A skill update creates a new version."],
-    refs: [["P", "4. Workflow packs"], ["P", "5. Skills shipped by livespec"], ["P", "2b. Tools and MCP servers the runtime brings (proposal)"]],
+    refs: [
+      ["P", "4. Workflow packs"],
+      ["P", "5. Skills shipped by livespec"],
+      ["P", "2b. Tools and MCP servers the runtime brings (proposal)"],
+    ],
   },
   "ui-usage": {
     goal: "The usage page and the cost in the change dialog.",
@@ -701,7 +940,13 @@ export const briefs: Record<string, Brief> = {
       "Desktop notifications (`osascript`, `notify-send`) only for requests waiting for the user and blocking system problems; tab badge; browser notifications while a tab is open.",
       "A notification carries the ask and the why-now line; clicking opens the request dialog's deep link.",
     ],
-    accept: ["Finished work and passing CI never notify.", "Clicking a notification opens the right dialog."],
-    refs: [["U", "Notifications"], ["U", "4. Notifications and chat carry the ask"]],
+    accept: [
+      "Finished work and passing CI never notify.",
+      "Clicking a notification opens the right dialog.",
+    ],
+    refs: [
+      ["U", "Notifications"],
+      ["U", "4. Notifications and chat carry the ask"],
+    ],
   },
 };

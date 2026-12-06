@@ -1,0 +1,3 @@
+{
+  "ignorePatterns": ["docs/**", "openspec/**", "LICENSE.md"]
+}

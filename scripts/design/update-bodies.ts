@@ -8,7 +8,13 @@ import { briefs } from "./briefs.ts";
 const [root, repo, statePath, flag] = process.argv.slice(2);
 const DESIGN_DIR = `${root}/docs/design/workbench`;
 const WEB = `https://github.com/${repo}/blob/main/docs/design/workbench`;
-const FILES: Record<string, string> = { W: "01-workflow.md", U: "10-user-and-web-ui.md", A: "20-agents.md", P: "30-platform.md", O: "00-overview.md" };
+const FILES: Record<string, string> = {
+  W: "01-workflow.md",
+  U: "10-user-and-web-ui.md",
+  A: "20-agents.md",
+  P: "30-platform.md",
+  O: "00-overview.md",
+};
 
 type Row = [string, string, string, string[]];
 const rows: Row[] = await Bun.file(`${DESIGN_DIR}/03-change-breakdown.json`).json();
@@ -23,7 +29,10 @@ for (const [key, file] of Object.entries(FILES)) {
     const m = /^#{1,6}\s+(.*)$/.exec(line);
     if (!m) continue;
     const text = m[1].trim();
-    let slug = text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+    let slug = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/\s/g, "-");
     const n = seen.get(slug) ?? 0;
     seen.set(slug, n + 1);
     if (n > 0) slug = `${slug}-${n}`;
@@ -61,7 +70,9 @@ function body([module, id, , depIds]: Row): string {
     "Before brainstorming, read the issue and every design section it links. Scope, out of scope,",
     "approved decisions and acceptance criteria in the issue are settled: do not reopen them;",
     `brainstorm only the open questions listed there${b.open?.length ? "" : " (none listed: confirm the design and move on)"}.`,
-    depIds.length ? `Merged dependencies to build on: ${depIds.map((d) => `${d} (#${num(d)})`).join(", ")}.` : "No dependencies.",
+    depIds.length
+      ? `Merged dependencies to build on: ${depIds.map((d) => `${d} (#${num(d)})`).join(", ")}.`
+      : "No dependencies.",
     `Capability (new spec): ${id}.`,
     "Use the ports and in-memory fakes from domain-contracts for anything owned by another change.",
   ].join("\n");
@@ -70,7 +81,9 @@ function body([module, id, , depIds]: Row): string {
     "",
     "## Start",
     "",
-    "Open a worktree for the change (`wt switch -c change/" + id + " --no-cd`), start pi in it, then send:",
+    "Open a worktree for the change (`wt switch -c change/" +
+      id +
+      " --no-cd`), start pi in it, then send:",
     "",
     "```text",
     prompt,
@@ -96,9 +109,17 @@ function body([module, id, , depIds]: Row): string {
     "",
     "## Dependencies",
     "",
-    depIds.length ? list(depIds.map((d) => `\`${d}\` #${num(d)} (must be merged first)`)) : "- None: can start now.",
+    depIds.length
+      ? list(depIds.map((d) => `\`${d}\` #${num(d)} (must be merged first)`))
+      : "- None: can start now.",
     "",
-    `Unblocks: ${dependents(id).length ? dependents(id).map((d) => `\`${d}\` #${num(d)}`).join(", ") : "nothing"}.`,
+    `Unblocks: ${
+      dependents(id).length
+        ? dependents(id)
+            .map((d) => `\`${d}\` #${num(d)}`)
+            .join(", ")
+        : "nothing"
+    }.`,
     "",
     "## Design references",
     "",
@@ -124,7 +145,8 @@ const doc: string[] = [
   "Generated from `03-change-breakdown.json` and the briefs; the GitHub issue of each change carries the same text.",
   "",
 ];
-for (const r of rows) doc.push(`## \`${r[1]}\` (#${num(r[1])})`, "", body(r).replace(/^## /gm, "### "), "");
+for (const r of rows)
+  doc.push(`## \`${r[1]}\` (#${num(r[1])})`, "", body(r).replace(/^## /gm, "### "), "");
 await Bun.write(`${DESIGN_DIR}/04-change-briefs.md`, doc.join("\n"));
 console.log(`rendered ${rows.length} briefs; all design links resolved`);
 
