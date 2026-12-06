@@ -590,27 +590,16 @@ does depends on whether the issue was shaped before:
 - An issue whose linked changes are all closed is shaped as new work, with those
   changes as context (`followUpOf`).
 
-### Refinements (proposal, pending the user's review)
+### Rules (compact)
 
-1. **No attach by topic alone.** The Shaping proposes an existing change only with
-   evidence (same requirement, same capability, same failing behavior); the user
-   approves the attach.
-2. **Coverage per issue.** The brief records which part of the issue each change
-   covers. The issue closes only when every part has a merged change; a part left
-   uncovered is reported when the change merges.
-3. **Labels follow changes.** An abandoned change removes its label from its
-   issues with one comment, and the issue counts as not shaped. Moving an issue to
-   another change swaps the label. Labels are limited to 50 characters, so change
-   names are at most 41.
-4. **Issue version at shaping.** The application stores the issue's body version
-   and comment count when it is shaped, so a later Shaping starts from what is new.
-5. **Not reproduced / invalid.** One comment with the verification result and its
-   evidence; the issue is never closed automatically. Closing with a comment is an
-   option on the review screen.
-6. **Duplicates.** Several issues may attach to one change; closing a duplicate is
-   proposed and needs the user's approval.
-7. **Few comments.** One short comment per approved shaping; change state changes
-   add no comment; merge and abandon add one.
+1. Every forge write about an issue (labels, comments) happens only after the
+   user approves the shaping brief.
+2. One comment per approved shaping; otherwise only when a change is merged or
+   abandoned.
+3. The application closes an issue only when every change linked to it has
+   merged. It never closes an issue for other reasons (invalid, duplicate); the
+   user closes it on the forge.
+4. An abandoned change removes its label from its issues with a one-line comment.
 
 ## Pull requests (proposal, pending the user's review)
 
@@ -646,3 +635,24 @@ starts with a fixed marker line added by the application, which agents cannot
 remove or alter (for example `🤖 Written by the livespec agent on behalf of
 @<user>.`). A separate agent account or GitHub App is in the backlog, for team
 use and for reviewing other people's PRs.
+
+## Shaping list and page (decided)
+
+- **Navigation:** Shapings and Changes are separate lists in the project
+  (`Shapings | Changes | Chat | Specs`), with the same row layout.
+- **Shaping list**, grouped by derived status: `waiting-for-you` (a question or
+  the brief waits for the user) · `investigating` · `discussing` · `approved`
+  (changes created, folded) · `declined` (no change, folded). Row: name, sources
+  (issues, PRs, chat), one status line, time since the last change.
+- **Shaping page**, same timeline pattern as the change page: sources; timeline
+  of steps (investigate, discuss, brief, review, each request-changes round as a
+  new row), every row expands to its brief and report; the thread with the
+  shaping agent; findings with evidence; outcome (links to the changes created
+  or adjusted); a bar with what waits for the user.
+- **Links both ways:** a change's first timeline row links to its Shaping; the
+  Shaping lists its changes; issues link to both.
+- Chat widget, the "waiting for you" list and desktop notifications cover
+  Shapings as they cover changes.
+- **No Start and no priority:** a Shaping runs as soon as it is opened (it is
+  read-only and mostly a conversation). A per-app limit on concurrent shaping
+  sessions applies; extra Shapings wait as `queued`.
