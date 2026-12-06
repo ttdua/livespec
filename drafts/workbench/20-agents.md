@@ -603,13 +603,18 @@ does depends on whether the issue was shaped before:
 
 ## v1 scope for the forge (decided)
 
-v1 talks to the user (chat, review screens) and works on the forge only through
-**the change's own PR and issues**: PR description, push, review comments on it,
-CI, merge, and the labels and comments on issues linked to the change.
+**In v1:**
 
-**Backlog (after v1):** issues and PRs from third parties as inputs (shaping an
-external issue, reviewing or adopting an external PR, bot PRs, PRs made outside
-the app). The issue rules and PR proposals above are kept as notes for that work.
+- **Issues as inputs**, as planned above: the user picks open issues in the
+  chat dialog and sends them to the orchestrator; each goes to a Shaping (an
+  already shaped issue starts from its linked changes; a new one is checked
+  against existing changes first); the compact issue rules apply.
+- **The change's own PR and issues**: PR description, push, review comments on
+  it, CI, merge, labels and comments on linked issues.
+
+**Backlog (after v1):** PRs whose code comes from someone else (external
+contributions, bot PRs, PRs made outside the app) as inputs: reviewing,
+adopting or reimplementing them. The PR notes above are kept for that work.
 
 ## Forge identity (decided)
 
