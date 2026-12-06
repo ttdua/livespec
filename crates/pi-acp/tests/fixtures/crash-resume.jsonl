@@ -1,0 +1,6 @@
+{"on":"get_available_models","data":{"models":[{"id":"claude-x","name":"Claude X","provider":"anthropic","reasoning":true}]}}
+{"on":"get_available_thinking_levels","data":{"levels":["off","low","high"]}}
+{"on":"get_state","data":{"model":{"id":"claude-x","provider":"anthropic"},"thinkingLevel":"low","messageCount":2}}
+{"on":"prompt","data":{"disposition":"started"}}
+{"on":"get_session_stats","data":{}}
+{"__turn__":[{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"before crash"}},{"__exit_gate__":true},{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"resumed reply"}},{"type":"agent_settled","aborted":false}]}

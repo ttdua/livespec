@@ -40,7 +40,9 @@ pub struct EventHub {
     release: Notify,
     /// Idle drain → turn: the receiver is back in the tap.
     returned: Notify,
-    /// Turn end → idle drain: the receiver is free again.
+    /// Turn end, respawn or shutdown → idle drains: re-check the tap.
+    /// Broadcast (`notify_waiters`), so a stale drain cannot swallow
+    /// the wake-up of the current one; drains enable it before checking.
     resume: Notify,
     /// Turn end → shutdown: `busy` was cleared.
     idle: Notify,
@@ -81,12 +83,25 @@ impl EventHub {
         })
     }
 
+    /// Install the events receiver of a respawned runtime. The
+    /// generation bump and the install happen under one lock, so a stale
+    /// holder can never return its dead receiver over the new one. Stale
+    /// drains wake up and exit; the caller starts the new drain.
+    pub fn replace_stream(&self, rx: EventRx) {
+        {
+            let mut tap = self.lock();
+            tap.generation += 1;
+            tap.rx = Some(rx);
+        }
+        self.resume.notify_waiters();
+    }
+
     /// Shutdown step 1: the idle drain gives the receiver back and exits,
     /// whether it is reading, or waiting for a turn to end.
     pub fn begin_close(&self) {
         self.closing.store(true, Ordering::SeqCst);
         self.release.notify_one();
-        self.resume.notify_one();
+        self.resume.notify_waiters();
     }
 
     /// Shutdown step 2: resolves once no turn is in flight.
@@ -146,9 +161,15 @@ pub struct TurnLease {
 
 impl TurnLease {
     /// Take the receiver, asking the idle drain to hand it back first.
+    /// The lease adopts the generation of the receiver it takes, so a
+    /// lease claimed before a respawn streams (and returns) the new one.
     pub async fn acquire(&mut self) {
         while self.rx.is_none() {
-            self.rx = self.hub.lock().rx.take();
+            {
+                let mut tap = self.hub.lock();
+                self.rx = tap.rx.take();
+                self.generation = tap.generation;
+            }
             if self.rx.is_none() {
                 self.hub.release.notify_one();
                 self.hub.returned.notified().await;
@@ -169,7 +190,7 @@ impl Drop for TurnLease {
             self.hub.put_back(rx, self.generation);
         }
         self.hub.busy.store(false, Ordering::SeqCst);
-        self.hub.resume.notify_one();
+        self.hub.resume.notify_waiters();
         self.hub.idle.notify_waiters();
     }
 }
@@ -182,10 +203,14 @@ pub fn spawn_idle_drain(hub: Arc<EventHub>, runtime: PiRuntime, sink: SessionSin
 
 async fn idle_drain(hub: Arc<EventHub>, generation: u64, runtime: PiRuntime, sink: SessionSink) {
     loop {
+        // Enabled before the claim, so a wake-up between the two is kept.
+        let resumed = hub.resume.notified();
+        tokio::pin!(resumed);
+        resumed.as_mut().enable();
         let mut rx = match hub.claim_idle(generation) {
             IdleClaim::Got(rx) => rx,
             IdleClaim::Busy => {
-                hub.resume.notified().await;
+                resumed.await;
                 continue;
             }
             IdleClaim::Stale => return,
@@ -244,5 +269,36 @@ mod tests {
         hub.lock().generation = 1;
         drop(lease);
         assert!(hub.lock().rx.is_none(), "stale receiver dropped");
+    }
+
+    #[tokio::test]
+    async fn stale_lease_cannot_clobber_replaced_stream() {
+        let (_old_tx, old_rx) = mpsc::unbounded_channel();
+        let hub = EventHub::new(old_rx);
+        let mut lease = hub.begin_turn().expect("idle");
+        lease.acquire().await;
+        let (new_tx, new_rx) = mpsc::unbounded_channel();
+        hub.replace_stream(new_rx);
+        drop(lease);
+        new_tx.send(serde_json::json!({"n": 2})).unwrap();
+        let mut next = hub.begin_turn().expect("idle again");
+        next.acquire().await;
+        assert_eq!(next.recv().await.unwrap()["n"], 2, "new stream kept");
+    }
+
+    #[tokio::test]
+    async fn lease_claimed_before_respawn_takes_new_stream() {
+        let (old_tx, old_rx) = mpsc::unbounded_channel::<Value>();
+        drop(old_tx);
+        let hub = EventHub::new(old_rx);
+        let mut lease = hub.begin_turn().expect("idle");
+        hub.lock().rx = None; // the dead receiver was discarded
+        let (new_tx, new_rx) = mpsc::unbounded_channel();
+        hub.replace_stream(new_rx);
+        new_tx.send(serde_json::json!({"n": 3})).unwrap();
+        lease.acquire().await;
+        assert_eq!(lease.recv().await.unwrap()["n"], 3);
+        drop(lease);
+        assert!(hub.lock().rx.is_some(), "returned under the new generation");
     }
 }

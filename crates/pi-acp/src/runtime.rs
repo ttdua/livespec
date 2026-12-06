@@ -159,10 +159,6 @@ impl PiRuntime {
     }
 
     /// Whether pi's stdout has closed (the process exited or is exiting).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "crash detection lands with respawn (Task 6)")
-    )]
     pub fn is_exited(&self) -> bool {
         self.inner.exited.load(Ordering::SeqCst)
     }

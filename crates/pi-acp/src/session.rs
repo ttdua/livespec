@@ -18,8 +18,12 @@ use crate::session_meta::SessionMeta;
 use crate::sink::SessionSink;
 use crate::turn::TurnState;
 
+/// Sent before the next turn's updates when a respawned pi lost the
+/// conversation of a session that had one (design D3).
+pub const CONTEXT_LOSS_NOTICE: &str = "⚠️ pi was restarted but this session's earlier context could not be restored; continuing with a fresh context.";
+
 pub struct Session {
-    /// Respawn after a crash reuses it (Task 6); turns read its cwd.
+    /// Respawn after a crash reuses it; turns read its cwd.
     pub spec: SpawnSpec,
     pub runtime: PiRuntime,
     pub events: Arc<EventHub>,
@@ -80,10 +84,78 @@ impl Session {
         self.turn.had_messages.load(Ordering::SeqCst)
     }
 
-    /// Terminate and reap the pi process.
+    /// Whether pi exited on its own (a crash, unless the session closed).
+    pub fn needs_respawn(&self) -> bool {
+        self.runtime.is_exited()
+    }
+
+    /// Replace an exited pi with a new process spawned from the same
+    /// [`SpawnSpec`] (so the same `--session-id` reopens the
+    /// conversation), then refresh the options and hand the new event
+    /// stream to the tap. A context-loss notice is queued when pi now
+    /// reports no messages for a session that had some. On failure the
+    /// session keeps its exited runtime, so the next prompt retries.
+    ///
+    /// # Errors
+    /// `-32005` when the bridge cannot be rewritten or pi cannot be
+    /// spawned or does not answer.
+    pub async fn respawn(&mut self) -> Result<(), AcpError> {
+        self.runtime.reap().await;
+        restore_bridge(&self.spec)?;
+        let (runtime, events_rx) = PiRuntime::spawn(&self.spec)?;
+        let (config_options, state) = match config_options::refresh(&runtime).await {
+            Ok(refreshed) => refreshed,
+            Err(e) => {
+                runtime.reap().await;
+                return Err(e.into());
+            }
+        };
+        if self.had_messages() && state.message_count == 0 {
+            eprintln!(
+                "pi-acp: session {} restarted without its earlier context",
+                self.spec.session_id
+            );
+            self.sink.send_text(CONTEXT_LOSS_NOTICE);
+        }
+        self.turn
+            .had_messages
+            .store(state.message_count > 0, Ordering::SeqCst);
+        self.config_options = config_options;
+        self.runtime = runtime;
+        self.events.replace_stream(events_rx);
+        self.start_idle_drain();
+        Ok(())
+    }
+
+    /// Stop updates for this session, then terminate and reap pi. A turn
+    /// in flight still answers its prompt.
     pub async fn close(&self) {
+        self.sink.close();
         self.runtime.reap().await;
     }
+}
+
+/// Write the bridge extension again when its file disappeared (for
+/// example a cleaned cache), at the path the argv already names.
+fn restore_bridge(spec: &SpawnSpec) -> Result<(), AcpError> {
+    let Some(path) = &spec.bridge_path else {
+        return Ok(());
+    };
+    if path.is_file() {
+        return Ok(());
+    }
+    let root = path.parent().ok_or_else(|| {
+        AcpError::new(
+            codes::RUNTIME_FAILURE,
+            format!("invalid MCP bridge path {}", path.display()),
+        )
+    })?;
+    materialize_extension(root).map(|_| ()).map_err(|e| {
+        AcpError::new(
+            codes::RUNTIME_FAILURE,
+            format!("cannot rewrite MCP bridge to {}: {e}", root.display()),
+        )
+    })
 }
 
 /// A validated new/resume request; only the pi program is missing.

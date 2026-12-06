@@ -111,10 +111,12 @@ impl Sessions {
     }
 
     /// Start a detached turn; it answers `id` through the session sink.
-    pub fn start_prompt(&mut self, id: Value, params: Value) -> Result<(), AcpError> {
+    /// A pi that exited since the last turn is respawned first, so a
+    /// context-loss notice precedes the turn's own updates.
+    pub async fn start_prompt(&mut self, id: Value, params: Value) -> Result<(), AcpError> {
         let request: PromptRequest = parse_params("session/prompt", params)?;
         let session_id = request.session_id.to_string();
-        let session = self.get(&session_id)?;
+        let session = self.get_mut(&session_id)?;
         let lease = session.events.begin_turn().ok_or_else(|| {
             AcpError::new(
                 codes::TURN_IN_FLIGHT,
@@ -122,6 +124,10 @@ impl Sessions {
             )
             .data(json!({"sessionId": session_id}))
         })?;
+        if session.needs_respawn() {
+            // On failure the lease drops here and the session stays idle.
+            session.respawn().await?;
+        }
         session.turn.cancel_requested.store(false, Ordering::SeqCst);
         let turn = Turn {
             request_id: id,
@@ -156,12 +162,6 @@ impl Sessions {
         if let Err(e) = session.runtime.notify("abort", Value::Null).await {
             eprintln!("pi-acp: cannot abort session {session_id}: {e}");
         }
-    }
-
-    fn get(&self, session_id: &str) -> Result<&Session, AcpError> {
-        self.open
-            .get(session_id)
-            .ok_or_else(|| session_not_found(session_id))
     }
 
     fn get_mut(&mut self, session_id: &str) -> Result<&mut Session, AcpError> {

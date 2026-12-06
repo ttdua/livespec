@@ -13,13 +13,16 @@ use serde_json::{Value, json};
 use crate::event_tap::TurnLease;
 use crate::extension_ui::{self, UiKind};
 use crate::rpc;
-use crate::runtime::PiRuntime;
+use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
 use crate::translator::Translator;
 use crate::usage::{self, TurnUsage};
 
 /// Best-effort limit for the end-of-turn `get_session_stats`.
 const STATS_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Sent when pi exits mid-turn (design D10); the next prompt respawns it.
+pub const CRASH_NOTICE: &str = "⚠️ The pi runtime exited unexpectedly during this turn; ending the turn. The next message restarts pi and resumes this session.";
 
 /// Cross-turn state of one session, shared with its turns.
 #[derive(Debug, Default)]
@@ -44,6 +47,8 @@ pub struct Turn {
 #[derive(Default)]
 struct Outcome {
     aborted: bool,
+    /// pi's stdout closed before `agent_settled`.
+    pi_exited: bool,
     usage: TurnUsage,
     /// At least one assistant `message_end` arrived.
     replied: bool,
@@ -72,16 +77,25 @@ impl Turn {
         let accepted = self
             .runtime
             .call("prompt", json!({"message": self.message}))
-            .await?;
-        let outcome = if is_handled(&accepted) {
-            Outcome::default()
-        } else {
-            self.stream().await
+            .await;
+        let outcome = match accepted {
+            Ok(accepted) if is_handled(&accepted) => Outcome::default(),
+            Ok(_) => self.stream().await,
+            // pi went away before answering: the same as exiting mid-turn.
+            Err(RuntimeError::Closed { .. }) => Outcome {
+                pi_exited: true,
+                ..Outcome::default()
+            },
+            Err(e) => return Err(e.into()),
         };
         if outcome.replied {
             self.state.had_messages.store(true, Ordering::SeqCst);
         }
-        self.send_usage_update().await;
+        if outcome.pi_exited {
+            self.report_exit();
+        } else {
+            self.send_usage_update().await;
+        }
         let cancelled = outcome.aborted || self.state.cancel_requested.load(Ordering::SeqCst);
         let stop_reason = if cancelled {
             StopReason::Cancelled
@@ -121,9 +135,18 @@ impl Turn {
                 }
             }
         }
-        // pi's stdout closed mid-turn; crash reporting lands with respawn.
-        eprintln!("pi-acp: the pi event stream closed before the agent settled");
+        outcome.pi_exited = true;
         outcome
+    }
+
+    /// pi's stdout closed mid-turn. After `session/close` that is the
+    /// expected end and stays silent; otherwise pi crashed.
+    fn report_exit(&self) {
+        if self.sink.is_closed() {
+            return;
+        }
+        eprintln!("pi-acp: pi exited mid-turn; the next prompt respawns it");
+        self.sink.send_text(CRASH_NOTICE);
     }
 
     async fn send_usage_update(&self) {

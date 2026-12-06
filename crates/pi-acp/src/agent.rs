@@ -193,7 +193,7 @@ impl Adapter {
     /// Start a detached `session/prompt` turn. The turn answers through
     /// the outbound queue; an `Err` here is answered by the transport.
     pub async fn start_prompt(&mut self, id: Value, params: Value) -> Result<(), AcpError> {
-        self.sessions.start_prompt(id, params)
+        self.sessions.start_prompt(id, params).await
     }
 }
 
