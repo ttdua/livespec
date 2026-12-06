@@ -234,3 +234,28 @@ chosen item becomes a reference chip in the message.
   changed since the message was sent.
 - References in agent messages and widgets use the same format, so anything an
   agent mentions can be opened.
+
+## Routing by the state of what the message refers to (proposal)
+
+The orchestrator routes a message by the **state of the change it concerns**.
+A reference to a doc item (capability, requirement, scenario, decision, ...)
+resolves to the started change that holds its lock or draft delta, if any;
+otherwise it concerns the living docs only.
+
+| Message concerns | Session | Route |
+|---|---|---|
+| a started change, session busy | running | Input, taken at the next step |
+| a started change, session idle | exists, no turn | Input wakes the session (resumed if needed) |
+| a change not started yet (`ready` / `blocked`) | none | Input stored on the change, shown on its page; delivered as the first Input when the user presses Start. The orchestrator confirms in one line that it is noted |
+| a living doc item no open change touches | none | **triage**: a scout investigates with the references; the triage screen proposes attach to an open change, a new change, a small fix, or no change |
+| a closed (merged or abandoned) change | none | **triage** with the closed change as context; a closed change never reopens, a new change records `followUpOf: <closed change>` |
+| nothing specific (an idea, a problem) | none | **triage** |
+
+Inside a started change, the main agent decides as a dsh-superagent worker
+does: a request **within the change's scope** is acknowledged and done (a spec
+edit after the define gate sends the change back to define, so the user reviews
+it again); a request **beyond the scope** is handed back with a one-sentence
+reason and becomes a triage candidate.
+
+Triage of a reference to an item locked by a started change proposes either
+attaching to that change or a new change that depends on it.
