@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add a root `Cargo.toml` workspace, `crates/pi-acp/Cargo.toml` (bins `pi-acp` and `fake-pi`) and `.gitignore` entries for `target/`
-- [ ] 1.2 Implement `--version`/`--help` in `main.rs`, the JSON-RPC classification in `rpc.rs`, and the LF transport with a single outbound queue in `transport.rs`
-- [ ] 1.3 Implement the `fake-pi` binary (fixture replay, scripted responses, logs of args, env, cwd and stdin, `--version` output, exit gate) and the black-box harness `tests/common/mod.rs`
-- [ ] 1.4 Black-box tests: version flag, malformed frame, clean exit on EOF
+- [x] 1.1 Add a root `Cargo.toml` workspace, `crates/pi-acp/Cargo.toml` (bins `pi-acp` and `fake-pi`) and `.gitignore` entries for `target/`
+- [x] 1.2 Implement `--version`/`--help` in `main.rs`, the JSON-RPC classification in `rpc.rs`, and the LF transport with a single outbound queue in `transport.rs`
+- [x] 1.3 Implement the `fake-pi` binary (fixture replay, scripted responses, logs of args, env, cwd and stdin, `--version` output, exit gate) and the black-box harness `tests/common/mod.rs`
+- [x] 1.4 Black-box tests: version flag, malformed frame, clean exit on EOF
 
 ## 2. Initialize and pi discovery
 
