@@ -3,7 +3,7 @@ title: livespec workbench — overview
 summary: Intent, goals, decisions and architecture of the local web workbench that replaces pi-livespec.
 ---
 
-Status: **draft for review**. Once approved, this content moves into OpenSpec
+Status: **approved design reference** (2026-12-06). Each OpenSpec change cites the sections it implements.
 (`openspec/changes/...`, then `openspec/specs/`). Until then nothing here is
 binding.
 

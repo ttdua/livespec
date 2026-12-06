@@ -1,6 +1,6 @@
 # A1 User ↔ web UI (DRAFT, being discussed)
 
-Status: draft; decisions recorded as the discussion goes. Mockups come after.
+Status: **approved design reference** (2026-12-06); superseded rules are kept for their reasoning, and 01-workflow.md wins on conflict. Mockups come later.
 
 **Layout sketches in this file are examples to illustrate content, not the
 final design.** Only the listed decisions are binding once approved.

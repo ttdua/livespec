@@ -3,7 +3,7 @@ title: livespec workbench — workflow
 summary: The complete v1 workflow, consolidated from every decision in 10-user-and-web-ui.md and 20-agents.md, for the user's review.
 ---
 
-Status: **draft for review** (third revision, 2026-12-06). Details and the
+Status: **approved design reference** (2026-12-06). Each OpenSpec change cites the sections it implements.
 reasoning behind each rule are in [10-user-and-web-ui.md](10-user-and-web-ui.md)
 and [20-agents.md](20-agents.md); this file is the single place to read the flow.
 Where the detail files hold an earlier, superseded version of a rule, this file

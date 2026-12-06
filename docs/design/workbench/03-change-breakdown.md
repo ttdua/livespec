@@ -3,7 +3,7 @@ title: livespec workbench — change breakdown
 summary: The modules split into 51 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
 ---
 
-Status: **draft for review**. Each row becomes one OpenSpec change
+Status: **approved design reference** (2026-12-06). Each OpenSpec change cites the sections it implements.
 (`openspec/changes/<id>`, pi-superspec) and one GitHub issue on
 `ttdua/livespec`, a sub-issue of its module's parent issue, with "blocked by"
 links for its dependencies.

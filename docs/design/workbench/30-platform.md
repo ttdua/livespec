@@ -3,7 +3,7 @@ title: livespec workbench — platform
 summary: Tech stack, livespec tools per session, workflow packs that a project can switch, bundled skills delivered to every agent runtime, and the rule against tools that need a UI.
 ---
 
-Status: **proposal, being discussed** (2026-12-06).
+Status: **approved design reference** (2026-12-06).
 
 ## 1. Tech stack
 

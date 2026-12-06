@@ -1,6 +1,6 @@
 # Agents: project orchestrator, change main agent, subagents (DRAFT)
 
-Status: draft, being discussed. Modelled on how pi-livespec works today
+Status: **approved design reference** (2026-12-06); superseded rules are kept for their reasoning, and 01-workflow.md wins on conflict.
 (`pi-livespec/docs/architecture.md` "Subagents" and "Review",
 `openspec/specs/subagent-*`, `parallel-lanes`, `child-sessions`).
 

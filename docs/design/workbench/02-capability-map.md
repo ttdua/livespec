@@ -3,7 +3,7 @@ title: livespec workbench — capability map
 summary: Modules of the workbench, their dependencies, build order and the first vertical slice; each module becomes one OpenSpec change.
 ---
 
-Status: **draft for review** (second revision, 2026-12-06), derived from the
+Status: **approved design reference** (2026-12-06). Each OpenSpec change cites the sections it implements.
 approved workflow ([01-workflow.md](01-workflow.md)). Module ids are stable.
 
 | Module id | Responsibility | Depends on |
