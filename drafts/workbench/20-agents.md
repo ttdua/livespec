@@ -645,3 +645,51 @@ use and for reviewing other people's PRs.
 - **No Start and no priority:** a Shaping runs as soon as it is opened (it is
   read-only and mostly a conversation). A per-app limit on concurrent shaping
   sessions applies; extra Shapings wait as `queued`.
+
+## Agents and models: tiers instead of models (decided direction)
+
+The user configures **agents and models once at app level**, and every other
+setting refers to **tiers**: `budget`, `standard`, `premium`.
+
+### Agent registry (Settings → Agents)
+
+- The user adds ACP agents: pi (through pi-acp), and any other ACP agent
+  (command and arguments). The app checks each one starts (`initialize`).
+- For each agent the app reads the models it offers from ACP: the `configOptions`
+  of category `model` returned by `session/new` (pi-acp lists pi's
+  `get_available_models`, value `provider/id`) and the `thought_level` options.
+- The user **picks some of those models into the pool** and gives each pool
+  entry:
+  - **tier**: `budget`, `standard` or `premium`;
+  - **tags** (free, for example `fast`, `long-context`, `vision`, `cheap`);
+  - default thinking level.
+
+```text
+(example layout)
+Pool                      agent   tier      tags                 thinking
+pi / anthropic/sonnet     pi      standard  default              medium
+pi / anthropic/opus       pi      premium   long-context         high
+pi / openai/mini          pi      budget    fast cheap           low
+claude-code / default     cc      premium                        —
+```
+
+### Who uses which tier
+
+| Use | Tier rule (defaults, editable in project settings) |
+|---|---|
+| Unit difficulty | low → `budget`, medium → `standard`, high → `premium` |
+| Main agent of a change | `standard`; raise per change |
+| Shaping agent | `standard` |
+| Reviewers, verifier | `standard`; `premium` for the security persona |
+| Scouts | `budget` |
+| Orchestrator (pi-durable) | `budget` (it only routes) |
+| Retry after a failed attempt | one tier up (`budget` → `standard` → `premium`) |
+
+**Picking a model inside a tier:** the first pool entry of that tier whose
+agent is available and has a free slot; tags can narrow the choice (a role may
+ask for `long-context`). When a tier is empty, the next tier up is used, then
+down, with a warning on the timeline. The model actually used is recorded on
+every step.
+
+The orchestrator runs on pi-durable with pi-ai, not over ACP, so its pool
+entries come from pi-ai's providers; the same tiers apply.
