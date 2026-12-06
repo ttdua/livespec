@@ -58,9 +58,9 @@ issue write) when the project is added.
 ## Project screen
 
 - **Default view: the project board**, a task list grouped by state (below).
-- **Chat replaces the board** in the main area (a view switch, not a side panel).
-  The switch keeps the state of each view: scroll position, open dialog, draft
-  message.
+- ~~Chat replaces the board in the main area~~ → **the chat is a dialog**
+  (see "Review screens: self-contained context", section 7). The board stays
+  the base page of the project.
 - The chat contains **widgets** that the orchestrator provides.
 
 ## Chat
@@ -626,3 +626,23 @@ Related groups per kind (first proposal):
 | Unit | Covers (requirements, scenarios) · Depends · Attempts and receipts · Files · Findings · Requests |
 | Requirement | Capability · Scenarios · Units covering it · Changes that touched it · Open deltas or locks |
 | Finding | Location (file, unit) · Verifier verdict · Rebuttal · Resulting request or reopened unit |
+
+The groups above are a first proposal; each dialog's groups are settled when it
+is implemented.
+
+### 7. The project chat is a dialog (decided)
+
+The project chat follows the same two-panel dialog layout:
+
+- **Main panel:** the conversation with the orchestrator, its threads (one per
+  change or Shaping), inline widgets, and the message box with `@` references.
+- **Related panel**, live:
+  - **Waiting for you:** open requests of the project (ask line, why now);
+  - **Running now:** started changes and Shapings with their status line;
+  - **In this conversation:** every item referenced in the visible messages,
+    grouped by kind (changes, Shapings, requirements, units, issues, ...).
+- A click on any item (related panel, widget or reference chip) opens that
+  item's dialog on top; closing it returns to the chat as it was (scroll
+  position, draft message).
+- The chat opens from the project's board, from any dialog, and with a keyboard
+  shortcut; it keeps its state while closed.
