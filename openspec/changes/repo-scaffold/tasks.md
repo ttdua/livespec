@@ -22,8 +22,8 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add tests in `tests/repo/` for the `check` script order, the CI workflow triggers and commands, and the required `AGENTS.md` content; see them fail
-- [ ] 3.2 Add root `check` script running typecheck, lint, format check, test and build in order, stopping at the first failure
-- [ ] 3.3 Add `.github/workflows/ci.yml` running `bun install --frozen-lockfile` and `bun run check` on pull requests and pushes to `main`, with the Bun version from `package.json`
-- [ ] 3.4 Add root `AGENTS.md` (commands, layout, adding a package, conventions, expected `adapter_missing` warning)
-- [ ] 3.5 Verify every failure gate by hand (type error, Svelte warning, lint error, unformatted file, failing test, lockfile drift), commit, then run `bun install && bun run check` on a fresh clone
+- [x] 3.1 Add tests in `tests/repo/` for the `check` script order, the CI workflow triggers and commands, and the required `AGENTS.md` content; see them fail
+- [x] 3.2 Add root `check` script running typecheck, lint, format check, test and build in order, stopping at the first failure
+- [x] 3.3 Add `.github/workflows/ci.yml` running `bun install --frozen-lockfile` and `bun run check` on pull requests and pushes to `main`, with the Bun version from `package.json`
+- [x] 3.4 Add root `AGENTS.md` (commands, layout, adding a package, conventions, expected `adapter_missing` warning)
+- [x] 3.5 Verify every failure gate by hand (type error, Svelte warning, lint error, unformatted file, failing test, lockfile drift), commit, then run `bun install && bun run check` on a fresh clone
