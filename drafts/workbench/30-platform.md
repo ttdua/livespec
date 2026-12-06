@@ -13,6 +13,7 @@ Status: **proposal, being discussed** (2026-12-06).
 | Language | TypeScript (strict) | the same compiler line as pi-livespec |
 | Web | SvelteKit 3, Svelte 5 (runes, async, remote functions), forked `@sveltejs/adapter-bun` | spike: `$lib` → `#lib`, `kysely/migration` |
 | UI kit | shadcn-svelte + Tailwind CSS 4 | dialogs, tables, forms |
+| Server calls | **SvelteKit remote functions** (`query`, `form`, `command`, `prerender`) for every UI call; `+server` routes only for SSE and the MCP endpoint | decided |
 | Validation | Valibot (Standard Schema, accepted by remote functions) | one schema per tool argument and form |
 | Database | SQLite (`bun:sqlite`) + Kysely 0.29 + `kysely-bun-sqlite-dialect`; FTS5 trigram | WAL, one file |
 | Orchestrator | `@earendil-works/pi-durable`, `chord`, `pi-ai` (pinned), SQLite storage through `node:sqlite` with prefix `pi_` | spike passed |
@@ -21,76 +22,115 @@ Status: **proposal, being discussed** (2026-12-06).
 | pi adapter | Rust `pi-acp` (from buzz-pi-acp): `tokio`, the `agent-client-protocol` crate | separate binary |
 | Rendering | a markdown renderer + Shiki for code; a diff view component | |
 | Tests | `bun test` (unit, domain with in-memory fakes); Playwright or e2e Army for the UI; `cargo test` for pi-acp | |
-| Lint / format | Biome | |
+| Lint / format | **oxlint** and **oxfmt** | decided |
 
 ## 2. livespec tools per session
 
 One **tool registry** in the application. The orchestrator gets the tools
-in-process (pi-durable extension); every worker session gets them over the
-livespec MCP server, with a session token that binds the session to one
-project, one Shaping or change, one role and one task. A session only sees the
-tools of its role; every call is validated against current state. **No tool has
-an answer, approval or outcome parameter.**
+in-process (pi-durable extension); every worker session gets them from the
+livespec MCP server (the agent sees them as `mcp__livespec__<name>`), with a
+session token that binds the session to one project, one Shaping or change,
+one role and one task. A session only sees the tools of its role; every call is
+validated against current state. **No tool has an answer, approval or outcome
+parameter.** Names are written in full, never abbreviated.
 
 ### Shared read tools (every session)
 
-| Tool | Does |
-|---|---|
-| `ls_status` | the bound object's current state and the actions allowed now (replaces pi-livespec's phase card) |
-| `ls_read` | resolve a reference (change, unit, requirement, finding, doc, issue, ...) to its current content, flagging a change since a given version |
-| `ls_search` | fuzzy search over the project's items |
-| `forge_read` | read issues, PRs and CI through the application (agents have no token) |
+| Tool | What it does | When it is used |
+|---|---|---|
+| `get_status` | Returns the bound Shaping or change: phase, derived status, open requests, units and their states, and the actions allowed right now. Replaces pi-livespec's phase card. | At the start of every turn and after every Input, before deciding the next step. |
+| `read_item` | Resolves a reference (change, Shaping, unit, requirement, scenario, finding, request, document, issue, PR) to its current content, and says whether it changed since the version in the reference. | A message or Input contains a reference; the agent needs the text of a requirement, unit or finding. |
+| `search_project` | Fuzzy search over every item of the project, with kind filters. | Finding related changes, requirements or decisions before writing a spec, a plan or a routing decision. |
+| `read_forge` | Reads issues, PRs, comments and CI runs through the application (agents have no forge token). | Reading an issue's discussion; reading a CI failure log. |
 
 ### Orchestrator
 
-| Tool | Does |
-|---|---|
-| `route_message` | decide `reply`, `attach` (to a change, verbatim), `shape` (open or extend a Shaping), `command`, with the reason and quoted evidence |
-| `chat_post` | write a chat message to the user, with widgets (references to live items) |
-| `run_command` | pause, resume, set priority, open a dialog, on the user's explicit message (cites the message) |
-| `scope_decision_request` | ask the user to choose amend or new change, with costs |
+| Tool | What it does | When it is used |
+|---|---|---|
+| `route_message` | Records the decision for one user message: `reply`, `attach` (to a change, forwarded verbatim), `shape` (open or extend a Shaping), or `command`, with the reason and the quoted words it relied on. | Every user message in the chat. |
+| `post_chat_message` | Writes a message to the user in the chat, with widgets (live references). | Answering the user; telling the user a result or what waits for them. Never for routine progress. |
+| `run_user_command` | Performs an action only the user may take (start, pause, resume, set priority, open a dialog), citing the user's message that asked for it. | The user asks for it in the chat ("start per-ip-cap"). |
+| `request_scope_decision` | Creates a scope-decision request: amend the change or open a new one, with the cost of each option. | A correction to a change whose plan is already approved. |
 
 ### Shaping agent
 
-| Tool | Does |
-|---|---|
-| `finding_record` | a checked claim with status and evidence |
-| `question_ask` | a request of kind question (non-blocking) |
-| `brief_submit` | write the shaping brief and request the Shaping review |
-| `subagent_dispatch` | scouts only |
-| `ack` / `report` | one-line acknowledgement; progress for the timeline |
+| Tool | What it does | When it is used |
+|---|---|---|
+| `record_finding` | Records a checked claim with its status (confirmed, refuted, unclear) and evidence (file and line, command and output, link). | Each claim from the sources or the discussion, once checked. |
+| `ask_question` | Creates a non-blocking question request with 2–4 candidate answers and their consequences. | Something only the user can decide; the agent keeps working on the rest. |
+| `submit_shaping_brief` | Writes the shaping brief and requests the Shaping review. | The user and the agent agree on the outcome. |
+| `dispatch_subagent` | Starts a scout with a task. | A survey too wide for the shaping session. |
+| `acknowledge_message` | Writes the one-line acknowledgement under the user's message. | Once, when a user message reaches the session. |
+| `report_progress` | Adds a progress entry to the timeline (not shown in the chat). | After a meaningful step. |
 
 ### Change main agent
 
-| Tool | Does |
-|---|---|
-| `change_write` | proposal and design fields |
-| `spec_delta` | add, change or remove a requirement, scenario, glossary term, decision, product or constraints item (takes the lock) |
-| `plan_units` / `unit_amend` | write the plan; propose an amendment (a request once locked) |
-| `unit_start` / `unit_finish` | the application runs `Verify` and records receipts |
-| `subagent_dispatch` / `subagent_note` | scout, implementer, reviewer, verifier; a note to a running child |
-| `gate_request` | Define, Plan, Ship gates (with the required context) |
-| `question_ask` / `stuck_report` / `dependency_request` | requests |
-| `finding_rebut` | rebut a finding with evidence |
-| `docs_table` | the durable docs table at ship |
-| `ack` / `report` / `handback` | acknowledgement; progress, ready, blocked; hand a message back as beyond scope |
+| Tool | What it does | When it is used |
+|---|---|---|
+| `write_change_document` | Writes the proposal and design fields of the change. | Define. |
+| `edit_spec_delta` | Adds, changes or removes a requirement, scenario, glossary term, decision, or product or constraints item in the change's draft delta; takes the spec lock. | Define; after an answer that changes behavior. |
+| `write_plan` | Writes the units (covers, scenarios, files, depends, `Verify`, difficulty, tags, optional build mode). | Plan. |
+| `request_unit_amendment` | Proposes a change to a locked unit; becomes an amendment request. | Build, when a unit must change after the plan gate. |
+| `start_unit` | The application checks the unit can start, runs its `Verify` (must be red) and records the start receipt. | Before building a unit inline. |
+| `finish_unit` | The application runs `Verify` again (must be green) and records the receipt. | After building a unit inline. |
+| `dispatch_subagent` | Starts a scout, implementer, reviewer or verifier with its task; the application chooses the session and model. | Building a unit by subagent; review; wide surveys. |
+| `send_note_to_subagent` | Delivers a note to a running subagent as an Input. | The main agent learned something a child needs. |
+| `request_gate` | Requests the Define, Plan or Ship gate with the required context. | The phase's output is ready. |
+| `ask_question` | As for the Shaping agent. | Something only the user can decide. |
+| `report_stuck` | Creates a stuck request with the attempts, a hypothesis and 2–3 options. | A cap is reached. |
+| `request_dependency` | Proposes a dependency on another change; becomes a new-dependency request. | Work outside the change is needed first. |
+| `rebut_finding` | Records a rebuttal of a review finding with evidence; shown on the Ship gate. | The agent believes a finding is wrong. |
+| `write_durable_docs_table` | Records, per durable doc, updated or not needed and why. | Ship. |
+| `acknowledge_message` | One-line acknowledgement under the user's message. | Once per user message. |
+| `report_progress` | Progress, `ready` or `blocked` for the timeline and the orchestrator. | After a meaningful step; at the end of a phase. |
+| `hand_back_message` | Returns a user message as beyond the change's scope, with a one-sentence reason. | A forwarded request does not belong to this change. |
 
 ### Subagents
 
-| Role | Tools (besides shared read) |
-|---|---|
-| scout | `result_submit` |
-| implementer | `unit_report` (commits, notes, discoveries), `parent_ask` |
-| reviewer | `finding_submit`, `review_complete` |
-| verifier | `verdict_submit` (confirmed or refuted, with reason) |
+| Role | Tool | What it does | When it is used |
+|---|---|---|---|
+| scout | `submit_scout_result` | Returns the survey: summary, findings, files, open points. | End of the task. |
+| implementer | `submit_unit_report` | Returns commits, notes, discoveries and tests run. | End of each attempt. |
+| implementer | `ask_parent` | Asks the main agent a question and ends the turn; the answer arrives as an Input. | The task cannot continue without information only the parent has. |
+| reviewer | `submit_finding` | Records one finding: severity, location, evidence, suggested fix. | Each defect found. |
+| reviewer | `complete_review` | Closes the review round, at the reviewed `HEAD`. | End of the review. |
+| verifier | `submit_verdict` | Confirms or refutes one finding, with the reason. | End of the verification. |
 
 ### Agent built-in tools per role (pi: `--tools`)
 
 | Role | Built-in tools |
 |---|---|
-| Shaping, scout | read, search, `bash` (read-only by prompt: git log, grep, running nothing that writes) |
+| Shaping, scout | read, search, `bash` (kept; the prompt limits it to reading and reproducing) |
 | Main, implementer | the agent's defaults (read, edit, write, bash, ...) |
-| Reviewer, verifier | read, search, `bash` (to run tests) — no edit, no write |
+| Reviewer, verifier | read, search, `bash` (to run tests); no edit, no write |
+
+## 2b. Tools and MCP servers the runtime brings (proposal)
+
+Sessions can use three layers of tools:
+
+| Layer | Example | Configured in | Reaches the session |
+|---|---|---|---|
+| livespec tools | `get_status`, `start_unit` | the application | always, by role |
+| **Project MCP servers** | Sentry MCP to inspect production, a database MCP, a docs MCP | livespec, per project (like shared skills) | passed in ACP `session/new` → `mcpServers`, so **every ACP agent** gets them; pi through pi-acp's `registerMcpServer` bridge |
+| Runtime's own tools and MCP servers | the user's `~/.pi/agent/mcp.json`, pi extensions | the agent runtime, by the user | kept as the runtime has them (pi keeps MCP tools under `--tools` unless an `mcp__` entry filters them) |
+
+Project MCP servers:
+
+- Stored per project: name, command or URL, environment variable **names** (values
+  read from the user's environment or the OS keychain when the session starts,
+  never stored in SQLite), and the roles and phases allowed to use it (for
+  example Sentry for Shaping, main and scout; not for reviewers).
+- The application checks the server starts and lists its tools in settings.
+
+Runtime-owned tools:
+
+- Allowed by default. The worker pool lists, per agent, the MCP servers and
+  extension tools the runtime reports; the user can **deny** any of them per
+  project or per role.
+- ⚠️ A runtime MCP server that writes to the forge or pushes (for example a
+  GitHub MCP with its own token) bypasses "agents never push". The pool flags
+  servers with forge or git names for the user to review.
+- Interactive tools stay excluded (section 3).
 
 ## 3. No tool may need a UI
 
