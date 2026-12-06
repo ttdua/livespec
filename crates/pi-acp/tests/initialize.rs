@@ -63,4 +63,6 @@ fn initialize_fails_when_version_unparseable() {
         ("FAKE_PI_VERSION", "banana"),
     ]);
     assert_eq!(frame["error"]["code"], json!(-32004));
+    let msg = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains("banana"), "{msg}");
 }
