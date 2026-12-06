@@ -1026,3 +1026,42 @@ Clamped to the model's supported range, then to the mode's **effort ceiling**.
 
 **Frontier switch** (per project, off by default): when off, `frontier` models
 are never candidates.
+
+### Effort and mode, aligned with pi-jev-pilot (decided; supersedes the effort and mode tables above)
+
+Source: pi-jev-pilot `docs/domain-model.md` (WorkerDecision), `docs/jev-questions.md`
+(`effort`, `risky` rubrics), `docs/usage-guide.md` (modes), ADR 0008 and 0010.
+
+**Effort depends on the work only**, never on the model, the tier or the mode.
+
+- Decided per launch (and per significant turn of a long session) with the
+  pi-jev-pilot `effort` rubric: `low` (a lookup, a one-line change) · `medium`
+  (an ordinary, well-specified change) · `high` (several steps with tracing,
+  tests, a careful review) · `xhigh` (design across components, unknown cause,
+  refactor with many dependents) · `max` (a failure that resisted earlier
+  attempts, or a costly hard-to-undo mistake).
+- **Risk floor:** work judged risky (`risky` rubric: it acts on a real system
+  with lasting effect) is raised to at least `high`.
+- **Ceiling `xhigh`** on what is decided, for every mode and model.
+- Clamped to what the chosen model supports.
+- Rules fallback (no decider): the same rubric approximated from the work
+  profile (session kind, unit difficulty, risk tags, attempt number), capped at
+  `xhigh`.
+
+**Mode decides the model tier only**, as a **target mix** of tier-routed
+launches (pi-jev-pilot ADR 0008):
+
+| Mode | `basic` | `broad` | `deep` | `frontier` cap |
+|---|---|---|---|---|
+| `budget` | 50% | 40% | 10% | 0% |
+| `standard` | 20% | 53% | 26% | ≤ 1% |
+| `premium` | 0% | 50% | 47% | ≤ 3% |
+
+- Each launch gets a **knowledge score** (how deep the knowledge it needs is;
+  pi-jev-pilot tier rubric, never effort). Cut points recomputed from the
+  latest launches turn scores into tiers so that the mix stays near the target.
+- Within the tier, the model with the best `fit` on the work's tags is chosen;
+  peers share the load.
+- The `frontier` cap applies only when the project's **frontier switch** is on;
+  otherwise it is 0%.
+- Mode is a project setting; a change applies to sessions opened afterwards.
