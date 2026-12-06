@@ -200,26 +200,15 @@ A phase kind tells the core which tools and checks apply (for example only a
 - Core data (spec delta, units, receipts, findings, requests, Inputs) belongs to
   the core, not to a pack, so it stays valid whatever the pack.
 
-### Switching an open change (proposal)
+### Which pack a change uses (decided)
 
-Allowed only at a **milestone**: between phases, with no session turn running
-and no open request.
-
-| Milestone | Carried over | Redone under the new pack |
-|---|---|---|
-| Not started | the context package | nothing |
-| Define gate approved | spec delta, proposal, approval | the new pack's plan phase |
-| Plan gate approved | spec delta, units and plan lock | the new pack's build policy (build mode, subagent policy) |
-| Build done (every unit green) | units, receipts, commits | the new pack's review phase |
-| Review clean | findings and verdicts | the new pack's ship checks |
-
-- The application maps the current milestone to the new pack by phase kind and
-  shows the result before the switch: phases kept, gates to answer again,
-  checks that start to apply. A switch it cannot map is refused.
-- The main session keeps its model; it receives the new pack's skills and prompt
-  at the next session (a new session is opened, because the skill set is part of
-  the stable prompt prefix).
-- Recorded in `change_workflow_switch` and on the timeline.
+- A change **takes the project's current pack when the user presses Start**.
+  Before Start it has no session, so it simply follows whatever pack the
+  project uses at that moment.
+- **A started change never switches pack.** It finishes under the pack it
+  started with, even if the project switches meanwhile.
+- No milestone switching, no phase mapping, no session to rebuild.
+- A Shaping takes the project's pack when it opens and keeps it.
 
 ### Tables
 
@@ -228,9 +217,8 @@ and no open request.
 | `workflow_pack` | id, source (git URL or bundled), name |
 | `workflow_pack_version` | pack id, version or commit, parsed manifest, skills snapshot, installed at; **immutable** |
 | `project.workflow_pack_version_id` | the pack for new Shapings and changes |
-| `change.workflow_pack_version_id` | the pack of the change |
+| `change.workflow_pack_version_id` | set at Start; empty before |
 | `change_phase` history rows | pack version, phase id, phase kind, entered, left |
-| `change_workflow_switch` | from and to pack version, milestone, phase mapping, by, at |
 
 ## 5. Skills shipped by livespec
 

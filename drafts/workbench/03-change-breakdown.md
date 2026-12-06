@@ -1,6 +1,6 @@
 ---
 title: livespec workbench — change breakdown
-summary: The modules split into 47 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
+summary: The modules split into 51 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
 ---
 
 Status: **draft for review**. Each row becomes one OpenSpec change
@@ -22,10 +22,10 @@ same wave are independent of each other.
 
 - **Wave 0** (2): `repo-scaffold`, `pi-acp`
 - **Wave 1** (3): `adapter-bun-fork`, `sqlite-store`, `domain-contracts`
-- **Wave 2** (11): `app-daemon`, `project-settings`, `durable-docs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `role-prompts`, `usage-metrics`
-- **Wave 3** (8): `change-lifecycle`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `session-pool`, `ui-shell-dialogs`
-- **Wave 4** (7): `shaping`, `requests`, `decider-system-one`, `ui-connections-projects`, `ui-timelines`, `ui-specs-view`, `ui-usage`
-- **Wave 5** (7): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `ui-settings-pools`, `notifications`
+- **Wave 2** (12): `app-daemon`, `project-settings`, `durable-docs`, `workflow-packs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`
+- **Wave 3** (9): `change-lifecycle`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `role-prompts`, `mcp-library`, `ui-shell-dialogs`
+- **Wave 4** (8): `shaping`, `requests`, `decider-system-one`, `session-pool`, `ui-connections-projects`, `ui-specs-view`, `ui-usage`, `ui-settings-library`
+- **Wave 5** (8): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `ui-timelines`, `ui-settings-pools`, `notifications`
 - **Wave 6** (3): `review-findings`, `ui-chat`, `ui-review-plan-build`
 - **Wave 7** (3): `mcp-tools-change`, `fix-loop`, `ship-and-merge`
 - **Wave 8** (3): `fix-without-spec-change`, `spec-init`, `ui-review-ship`
@@ -53,7 +53,7 @@ same wave are independent of each other.
 |---|---|---|---|
 | `project-settings` | 2 | Project aggregate, connection binding, project and app settings | `sqlite-store`, `domain-contracts` |
 | `durable-docs` | 2 | Versioned doc records, draft deltas, validator, deterministic renderer, spec locks | `sqlite-store`, `domain-contracts` |
-| `change-lifecycle` | 3 | Change aggregate: flow pack, phases, start/pause/interrupt/abandon, derived status, priority, dependencies, unique names, scope rule | `project-settings` |
+| `change-lifecycle` | 3 | Change aggregate: flow pack, phases, start/pause/interrupt/abandon, derived status, priority, dependencies, unique names, scope rule | `project-settings`, `workflow-packs` |
 | `shaping` | 4 | Shaping aggregate: sources, findings, brief, approval creating changes | `change-lifecycle` |
 | `requests` | 4 | Request aggregate for every kind: required context, options and consequences, staleness, drafts, answers and their effects | `change-lifecycle` |
 | `units-and-evidence` | 5 | Units, plan lock, build mode per unit, red/green receipts, verify-red-on-base, unit status, fix-loop budget, amendments | `change-lifecycle`, `requests` |
@@ -93,13 +93,13 @@ same wave are independent of each other.
 | `mcp-server` | 2 | MCP over HTTP on localhost, session token binding, role tool-set registry, state validation | `domain-contracts` |
 | `mcp-tools-shaping` | 5 | Shaping agent tools and shared read tools | `mcp-server`, `shaping`, `references-search` |
 | `mcp-tools-change` | 7 | Main agent and subagent tools: spec delta, plan, units, requests, dispatch, findings, ship | `mcp-server`, `units-and-evidence`, `review-findings`, `durable-docs` |
-| `role-prompts` | 2 | Role prompts with stable prefixes, protocol, skills per role and phase, routing and shaping skills | `domain-contracts` |
+| `role-prompts` | 3 | Role prompts with stable prefixes, protocol, skills per role and phase, routing and shaping skills | `domain-contracts`, `workflow-packs` |
 
 ### Module `session-pool`
 
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
-| `session-pool` | 3 | ACP client: spawn, create via decider, slots, Input delivery by steer, effort changes, resume, interrupt, usage capture, cache rules | `inputs`, `model-pools`, `mcp-server` |
+| `session-pool` | 4 | ACP client: spawn, create via decider, slots, Input delivery by steer, effort changes, resume, interrupt, usage capture, cache rules | `inputs`, `model-pools`, `mcp-server`, `skill-library`, `mcp-library` |
 | `fix-loop` | 7 | Fix rounds: resume 1-3, fresh higher tier at 4, max at 5, Stuck; subagent dispatch for build and review | `session-pool`, `units-and-evidence`, `review-findings` |
 
 ### Module `orchestrator`
@@ -133,9 +133,18 @@ same wave are independent of each other.
 | `ui-review-shaping-define` | 5 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs` |
 | `ui-review-plan-build` | 6 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence` |
 | `ui-review-ship` | 8 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge` |
-| `ui-timelines` | 4 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool` |
+| `ui-timelines` | 5 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool` |
 | `ui-specs-view` | 4 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs` |
 | `ui-settings-pools` | 5 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one` |
 | `ui-usage` | 4 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics` |
 | `notifications` | 5 | Desktop notifications and tab badge | `requests`, `app-daemon` |
+| `ui-settings-library` | 4 | Settings for workflow packs, skills and MCP servers, app and project level | `ui-shell-dialogs`, `workflow-packs`, `skill-library`, `mcp-library` |
+
+### Module `platform`
+
+| Change | Wave | Scope | Depends on |
+|---|---|---|---|
+| `workflow-packs` | 2 | Pack format and loader: phases with phase kinds, gates, checks, loops, skills per role and phase, subagent policy; immutable pack versions; bundled agent-skills pack; project pack setting; pack pinned at Start | `sqlite-store`, `domain-contracts` |
+| `skill-library` | 2 | App-level skill library: import from git, URL or folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records | `sqlite-store`, `domain-contracts` |
+| `mcp-library` | 3 | App-level MCP server library, per-project opt-in with roles and phases, env values from the user's environment or keychain, start check and tool listing; runtime tool deny list | `project-settings` |
 
