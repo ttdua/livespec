@@ -590,6 +590,59 @@ does depends on whether the issue was shaped before:
 - An issue whose linked changes are all closed is shaped as new work, with those
   changes as context (`followUpOf`).
 
-## Pull requests (open)
+### Refinements (proposal, pending the user's review)
 
-To be discussed separately.
+1. **No attach by topic alone.** The Shaping proposes an existing change only with
+   evidence (same requirement, same capability, same failing behavior); the user
+   approves the attach.
+2. **Coverage per issue.** The brief records which part of the issue each change
+   covers. The issue closes only when every part has a merged change; a part left
+   uncovered is reported when the change merges.
+3. **Labels follow changes.** An abandoned change removes its label from its
+   issues with one comment, and the issue counts as not shaped. Moving an issue to
+   another change swaps the label. Labels are limited to 50 characters, so change
+   names are at most 41.
+4. **Issue version at shaping.** The application stores the issue's body version
+   and comment count when it is shaped, so a later Shaping starts from what is new.
+5. **Not reproduced / invalid.** One comment with the verification result and its
+   evidence; the issue is never closed automatically. Closing with a comment is an
+   option on the review screen.
+6. **Duplicates.** Several issues may attach to one change; closing a duplicate is
+   proposed and needs the user's approval.
+7. **Few comments.** One short comment per approved shaping; change state changes
+   add no comment; merge and abandon add one.
+
+## Pull requests (proposal, pending the user's review)
+
+PRs sent to the orchestrator go to a Shaping, except a PR of a change.
+
+| Kind | Handling | Outcomes |
+|---|---|---|
+| A. PR of a livespec change | no Shaping; treated as a message about that change (attach); its review comments are already Inputs | amend within the change, by the scope rule |
+| B. PR by someone else | Shaping reads diff and discussion, compares with the living docs, assesses quality | **B1 adopt**: a change starts from the PR's commits, adds spec delta, units and verify, opens its own PR with `Co-authored-by`, then closes the original PR with thanks · **B2 review**: review comments on the PR for its author; when it merges, a spec-sync change · **B3 reimplement**: a change uses the PR as reference; the PR is closed after the change merges · **B4 decline**: comment with the reason; the user closes it |
+| C. PR by a bot (Dependabot, Renovate) | light path: changelog read for breaking changes, tests, CI | merge in the app (CI rule applies) · or open a Shaping when a breaking change is found |
+| D. PR the user made outside the app | Shaping compares the diff with the living docs | no behavior change: merge · behavior change: a **spec-sync change** bound to the PR's branch (spec delta and units that verify the existing tests; no rewrite of the code) |
+
+Principle: the living docs in SQLite are the source of truth, so every PR that
+changes behavior carries a spec delta, either in the PR (B1, D) or through a
+later spec-sync change (B2).
+
+Other cases:
+
+| Case | Handling |
+|---|---|
+| PR already merged | spec-sync change or no change (drift audit) |
+| PR from a fork (untrusted code) | read-only by default. Running its tests runs foreign code on the user's machine: it needs an explicit confirmation per PR, in an environment without tokens or credentials |
+| PR touches spec items locked by a started change | `specConcurrency` applies: attach to the locking change, or wait for it |
+| Draft PR asking for early feedback | B2 only, no change |
+| Stale PR with conflicts | reported by the Shaping; B1 rebases when adopting, B2 asks the author to rebase |
+| PR linked to issues (`Fixes #12`) | shaped together in one Shaping; the issues get the labels of the resulting changes |
+
+## Forge identity (decided)
+
+All forge writes (comments, labels, reviews, PRs) use the **user's connected
+account**. Every comment, review and PR description the application writes
+starts with a fixed marker line added by the application, which agents cannot
+remove or alter (for example `🤖 Written by the livespec agent on behalf of
+@<user>.`). A separate agent account or GitHub App is in the backlog, for team
+use and for reviewing other people's PRs.
