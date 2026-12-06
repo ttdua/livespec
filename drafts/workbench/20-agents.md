@@ -1171,3 +1171,52 @@ Cache misses re-bill the whole prompt, so sessions are designed to keep cache:
   (Anthropic: changing thinking or effort invalidates cached messages unless
   the model supports per-message effort; OpenAI keeps the cache with
   `supportsMidConvoEffort`). See the open question.
+
+### Effort change and prompt cache (decided)
+
+Evidence (2026-12-06): pi 1.8.0 model registry
+(`pi-ai/dist/providers/data/*.json`, `compat.supportsMidConvoEffort`) and
+pi-jev-pilot's host-seams spike Q8 (`claude-code/claude-haiku-5-5`, low → high,
+no cache loss, one run).
+
+| Provider | Keeps cache on an effort change | Loses it |
+|---|---|---|
+| Anthropic | Opus 5, Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1, Fable 5.2 | Fable 5, Sonnet 5, every 4.x model |
+| OpenAI (Responses and Codex) | GPT-6 Sol, Luna, Astra; 6.1 Sol, Terra; 6.2 Sol, Astra | GPT-5.x, o3, `-healthcare` and `-cyber` variants, `chat-latest` |
+| Google Gemini | none flagged by pi | all, including Gemini 4 (status unknown: treated as losing) |
+| Through GitHub Copilot | the same Claude 5.5 / Fable 5.1+ and GPT-6 models | Gemini, Grok, Kimi, MAI and older models |
+
+Rules:
+
+- Every pool model has a trait **`effort-change-keeps-cache`**. It is filled
+  first from pi's `supportsMidConvoEffort` for the model (an agent other than pi,
+  or a model pi does not flag, starts as unknown), then confirmed or corrected by
+  the decider when it scores the model, and the user can edit it.
+- A long-lived session (change main session, Shaping) changes effort between
+  steps **only** when its model has the trait. Otherwise its effort is fixed at
+  creation; the decider is asked once, when the session is created.
+- The fix loop's round 5 sets `max` regardless (last round).
+- Measured cache reads and writes per step confirm the trait in use; a cache
+  loss right after an effort change flags the model for review.
+
+## Spec init as a change (decided)
+
+Initialising or regenerating the durable docs is a **change of kind
+`spec-init`**, created from a template:
+
+- **Where it comes from:** offered when a project is added; available any time
+  as "Init specs" on the project's change list.
+- **Template content (context package):** the goal (investigate the current
+  codebase and write the durable docs: product, constraints, glossary, decisions,
+  capability specs), the sources found in the repository (`openspec/specs/`,
+  `specs/`, READMEs, ADRs) marked as evidence, not authority, and the rule that
+  the code decides current behavior and any disagreement is a drift finding.
+- **Flow:** the normal change flow, adapted: define = the main agent proposes the
+  capability map and the user approves it; then the docs are written per
+  capability with scouts gathering evidence; the user reviews them on the Define
+  gate; there are no code units (the plan has documentation units verified by
+  the spec validator); review and ship as usual.
+- **Result:** on merge, the delta becomes the new version of every durable doc in
+  SQLite and `specs/` is exported, as for any change (the same outcome as
+  pi-livespec's init plus drafting).
+- Reference for the investigation steps: pi-superspec `/opsx-generate-specs`.
