@@ -831,24 +831,26 @@ from the session's next step (ACP `session/set_config_option` on the
 `thought_level` option, sent between steps). An agent without a thinking-level
 option keeps its level. The change is recorded on the timeline.
 
-### Decider chain (decided, global)
+### Decider list (decided, global)
 
-Model and effort decisions come from a **global decider chain** in app
-settings, tried in order:
+Model and effort decisions come from a **global decider list** in app settings:
 
-1. Jev (System One): URL, model, API key variable, timeout.
-2. Further System One compatible deciders as fallbacks, each with its own URL,
-   model, key variable and timeout (for example a Jev-compatible proxy).
-3. **Rules**, always last, built in, cannot be removed.
+- Entries: Jev (System One) and any number of System One compatible deciders,
+  each with URL, model, API key variable and timeout.
+- **Selection strategy** for the list: `ordered` (always the first, the next on
+  failure), `round-robin` (rotate the starting entry per request), or `random`
+  (random starting entry per request).
+- Whatever the strategy, an entry that times out, errors or returns an invalid
+  answer is skipped and the next one is asked; **rules** are always the last
+  fallback, built in, cannot be removed.
+- Every decision records which entry answered.
 
-A decider that times out, errors or returns an invalid answer is skipped and
-the next is asked. Every decision records which decider answered.
+### Two pools (decided; replaces agent roles)
 
-### Agent roles (decided direction)
+| Pool | Holds | Used for | Chosen |
+|---|---|---|---|
+| **Orchestrator pool** | models reachable through pi-ai (provider/id), with notes | the project orchestrator, which runs on **pi-durable** inside the app | per project, when the project is added (changeable later) |
+| **Worker pool** | ACP agents (pi through pi-acp, others), the models picked from each, concurrency per agent and per model, Jev tag scores | Shaping, change main sessions, subagents | per session launch, by the decider list |
 
-Each ACP agent in the pool has **roles**: `orchestrator`, `worker`, or both.
-Only `worker` agents are candidates for Shaping, main and subagent sessions;
-only `orchestrator` agents can be chosen as a project's orchestrator. Adding a
-project asks for the repository **and the orchestrator** (agent and model).
-An `orchestrator` agent must support restricting its tools to the livespec
-orchestrator tools (pi: `--tools`); the application refuses the role otherwise.
+Adding a project asks for the repository and the orchestrator model from the
+orchestrator pool. No agent roles are needed: the two pools are separate.
