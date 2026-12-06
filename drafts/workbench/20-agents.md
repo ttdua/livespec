@@ -1093,3 +1093,81 @@ raise, cap or replace its answer.
 The capability tags (14 capabilities, 4 operating traits), work profiles and
 the `fit` formula are confirmed. With a decider they are context; they decide
 directly only in the rules fallback.
+
+## Round of decisions (2026-12-06)
+
+### Spec bootstrap (decided; replaces "import existing specs" and project init)
+
+A **Spec bootstrap** investigates the current codebase and generates the
+durable docs (product, constraints, glossary, decisions, capability specs).
+It runs:
+
+- when a project is added (no specs, third-party specs such as
+  `openspec/specs/`, or pi-livespec `specs/`);
+- on demand, to **regenerate** the project's own durable docs from the code.
+
+Existing specs of any format are **evidence, not authority**: the code decides
+what the system does today; a spec that disagrees with the code is reported as
+a drift finding. Process details: open question.
+
+### Agent isolation (direction)
+
+No container or VM, nothing installed on the machine. Simple measures only:
+agents get no forge token in their environment; each clone has
+`remote.origin.pushurl` set to an unusable value, so an ordinary `git push`
+from an agent fails while the application pushes with an explicit URL and
+token; the application notices forge objects it did not create (a PR or push
+on a `livespec/*` branch) and shows a warning. Agents are told in their role
+prompt that pushing and forge writes belong to the application.
+
+### PR and merge (decided)
+
+Single-user workflow. Review happens in the workflow's review phase, not on the
+PR. The PR is the **ship step**: it exists to run CI and to merge. Review
+findings are not posted to the PR. Reviews and comments from other people on
+the PR are not handled in v1. When CI passes, the user can press Merge.
+
+### Fix without a spec change (decided; replaces the small-fix lane rule)
+
+No size limit. The only condition is **no change to the durable docs**. Flow:
+work → Verify and review pass → PR → CI passes → the user merges. A fix that
+turns out to need a spec change becomes a change.
+
+### Fix loop and escalation (decided)
+
+Applies to a unit's failed `Verify` and to review findings on a unit: one budget
+of **5 rounds** per unit. Re-reviews always run in a **fresh** reviewer session.
+
+| Round | Session | Model | Effort |
+|---|---|---|---|
+| 1–3 | **resume** the original implementer session | unchanged | unchanged |
+| 4 | **fresh** implementer session | the decider chooses among models **one tier or more above** the implementer's tier only; if the implementer is already at the highest allowed tier (`deep` with frontier off, or `frontier`), the highest allowed tier | decider; at the highest allowed tier: `xhigh` |
+| 5 | resume the round-4 session | unchanged | `max`, set directly, no decider |
+| after 5 | — | — | **Stuck** request to the user |
+
+The fresh session of round 4 gets the brief, the report of every earlier round
+and the open findings ("a prior implementer attempted this N times; you own it
+now").
+
+### Session reuse and prompt cache (decided direction)
+
+Cache misses re-bill the whole prompt, so sessions are designed to keep cache:
+
+- **Stable prefix:** every session of the same role and model starts with the
+  same system prompt, tool set and skill list (role → protocol → flow skills),
+  and only then the task; nothing varying comes before the task. Subagents of
+  one role reuse the provider cache across sessions.
+- **No model switch inside a session** (already decided).
+- **Inputs are appended**, never edited into the system prompt.
+- **Resume instead of recreate:** fix rounds 1–3 resume the implementer; the
+  main session of a change lives across phases; after an app restart sessions
+  are resumed, not recreated.
+- **Warm while waiting:** pi's `cacheWarming` (`idle`, up to 30 minutes)
+  keeps eligible sessions warm between turns; the application prefers giving a
+  freed slot to a session whose cache is still warm.
+- **Measured:** cache read and write tokens are recorded per step and shown per
+  change and per model, so a drop in hit rate is visible.
+- **Effort change inside a session breaks the message cache** on many models
+  (Anthropic: changing thinking or effort invalidates cached messages unless
+  the model supports per-message effort; OpenAI keeps the cache with
+  `supportsMidConvoEffort`). See the open question.
