@@ -1065,3 +1065,25 @@ launches (pi-jev-pilot ADR 0008):
 - The `frontier` cap applies only when the project's **frontier switch** is on;
   otherwise it is 0%.
 - Mode is a project setting; a change applies to sessions opened afterwards.
+
+### Jev decides; rules are only the fallback (decided; overrides the rule steps above when a decider answers)
+
+When a decider in the decider list answers, **its answer is the decision**. No
+rule runs before it to narrow, score or pre-pick, and none runs after it to
+raise, cap or replace its answer.
+
+| Step | With a decider | Without one (none enabled, or all failed) |
+|---|---|---|
+| Eligibility (code, facts only) | models that exist, are enabled, have a free slot, and are allowed by the project's frontier switch | same |
+| Context | everything else is **context in the request**: work profile and tags, mode and its target mix, recent mix, risk signals, attempt history, models already tried, which model implemented the work under review, each candidate's tier, tag scores and cost, the allowed effort options (`low` … `xhigh`) | — |
+| Decision | the decider picks **model** and **effort** | rules: `fit`, mode tier policy, effort from the work profile, risk floor, reviewer ≠ implementer |
+| Validation (code) | the answer must name an offered candidate and an offered effort; otherwise the next decider is asked, then rules | — |
+| After | the user's explicit override on a change, unit or launch wins | same |
+
+- The effort ceiling `xhigh` is expressed by **offering** only `low` … `xhigh`
+  to the decider, not by clamping its answer. Clamping to the model's supported
+  range happens only if the model cannot run the level, and is recorded.
+- Mode, frontier policy and reviewer ≠ implementer reach the decider as
+  context; it may weigh them.
+- Every decision records the decider, its answer, and, for the rules fallback,
+  the rule that decided.
