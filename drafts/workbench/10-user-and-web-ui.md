@@ -458,3 +458,91 @@ change has a draft delta for it.
 | `dependencyBlock` | `start` | `build` |
 | `specConcurrency` | `lock` | `detect` |
 | difficulty → model | low: fast model, medium: default model, high: strongest model, high thinking | custom mapping |
+
+## Review screens: self-contained context (decided direction, layouts are examples)
+
+**Rule: a request must be answerable without leaving the screen.** The user
+should never see a question and wonder where to find the information behind it.
+
+### 1. Required context, enforced by the application
+
+A request tool refuses a request whose required context is missing; the agent
+must fix it before the user sees anything. Every request carries:
+
+| Field | Content | Written by |
+|---|---|---|
+| The ask | one line: what the user must decide | agent |
+| Why now | what is blocked or waiting on the answer; what the agent does meanwhile | agent + application (blocked items are derived) |
+| Where | the step on the timeline that raised it (phase, unit, attempt, session) | application |
+| Evidence | references to the items the ask is about (requirements, units, files and lines, logs, findings, issues, earlier answers); at least one | agent, validated by the application (each reference must resolve) |
+| Options | each with **what happens if chosen**: effect on the change, rework, and what the agent does next | agent for the description, application for the derived effects (units reopened, gates to repeat) |
+| If not answered | blocking or not; what happens on "answer later" | application |
+
+Every claim in the agent's briefing links to an evidence reference; a claim
+without one is shown as unsupported.
+
+### 2. Common screen structure
+
+```text
+(example layout)
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ❓ Question Q2 · per-ip-cap · Build · U3 · asked 12m ago · blocking U3    │
+│ Which header should be trusted for the client IP?                        │
+├───────────────────────────────────────────┬──────────────────────────────┤
+│ WHY NOW                                   │ PEEK                          │
+│ U3 cannot finish; U1, U2 continue.        │ (opens the item clicked on    │
+│                                           │  the left, in place)          │
+│ CONTEXT                    [expand all]   │                               │
+│ ▸ Requirement  Per-IP cap › Client IP     │ src/net/client-ip.ts  L12-40  │
+│ ▸ Unit         U3 Read client IP          │ ─────────────────────────────│
+│ ▸ Code         src/net/client-ip.ts:12    │ 12  export function clientIp( │
+│ ▸ Shaping      decision: "behind Nginx"   │ 13    req: Request …          │
+│ ▸ Attempt log  U3 attempt 1 (failed)      │                               │
+│                                           │ [open in change page]         │
+│ AGENT BRIEFING (advisory)                 │                               │
+│ Nginx sets X-Real-IP [Code:nginx.conf:8]; │                               │
+│ X-Forwarded-For can be spoofed [Doc…]     │                               │
+│ Recommended: A, because …                 │                               │
+│                                           │                               │
+│ DISCUSS (does not answer)                 │                               │
+│ > why not use the socket address?         │                               │
+│ < behind Nginx it is always 127.0.0.1 …   │                               │
+├───────────────────────────────────────────┴──────────────────────────────┤
+│ ○ A X-Real-IP (recommended)  → U3 uses it; agent adds a test for spoof   │
+│ ○ B X-Forwarded-For, first hop → U3 …                                    │
+│ ○ C Write my own answer                                                  │
+│ ○ Answer later  → U3 stays blocked; other units continue                 │
+│ Notes [                                     ]           [Submit]          │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Context list:** every reference as a row; a click opens it in the **peek
+  panel** on the right (requirement text, unit contract, file excerpt with the
+  lines highlighted, log tail, diff, earlier answer), without leaving the screen.
+  "Open in change page" goes to the full view.
+- **Discuss:** the user can ask the agent about the request in place. The
+  question is an Input to the session that asked; the reply appears here. It
+  never answers the request.
+- **Options:** each shows its consequences; derived effects (units reopened,
+  gates to repeat) are computed by the application.
+- **History:** earlier rounds of the same request (previous answers and notes)
+  are a folded row at the top.
+
+### 3. Per-screen content
+
+| Screen | The ask | Context always shown | Main view |
+|---|---|---|---|
+| **Shaping review** | approve these changes? | sources (issues, messages), related issues found, findings with evidence and status, the user's decisions from the discussion | per proposed change: intent, scope, out of scope, affected requirements, priority, dependencies (graph); editable |
+| **Define gate** | is this the right behavior? | shaping brief, related issues, current version of each affected capability, decisions and constraints that apply, glossary | structured spec delta (New / Changed / Removed blocks, WHEN/THEN cards); inline comments per requirement or scenario; toggle raw `spec.md` diff |
+| **Plan gate** | is this a sensible way to build it? | approved spec delta, constraints, red-on-base output per unit, plan reviewer's notes | unit table, dependency graph, coverage matrix (gaps highlighted); difficulty, tags, build mode editable |
+| **Question** | the question | as in section 2 | candidates with consequences |
+| **Stuck** | which way out? | the unit contract, every attempt with its diff and failing output, Verify command, the agent's hypothesis, related findings | 2–3 options with consequences; attempt budget shown |
+| **Amendment** | may this locked unit change? | why (the finding, question or discovery that caused it), dependent units | old vs new unit side by side; effect on dependents |
+| **New dependency** | add this dependency? | what was discovered, where (unit, file), the other change's state | dependency graph before and after; effect on start and build |
+| **Scope decision** | amend this change or open a new one? | the user's message, classification and its reason, approved requirements it touches, change progress | the options with their cost (units reopened, gates repeated) |
+| **Ship gate** | ready to publish? | review rounds with findings (fixed, disputed with the verifier's reason, rebutted, follow-ups), CI checks, durable docs table | full diff by file, spec diff, PR description preview; follow-ups can become issues |
+
+### 4. Notifications and chat carry the ask
+
+A notification and the chat widget show **the ask line and the "why now"
+line**, so the user knows what it is about before opening the screen.
