@@ -65,9 +65,12 @@ ends with a **shaping brief** the user approves.
 1. **Open.** The orchestrator opens a Shaping (or adds to an open one the
    references point to). A Shaping runs at once: no Start, no priority; a limit
    on concurrent shaping sessions applies.
-2. **Investigate and verify.** The shaping agent reads the sources, checks each
-   claim against code, history and the living docs (scouts for wide surveys)
-   and records **findings with evidence**.
+2. **Investigate and verify.** The shaping agent first **searches the
+   repository's issues** (open and recently closed) for related ones and reads
+   them as context; then it reads the sources, checks each claim against code,
+   history and the living docs (scouts for wide surveys) and records
+   **findings with evidence**. Related issues found this way are listed in the
+   brief with the reason they relate.
 3. **Discuss.** One concrete question at a time, in the Shaping's own thread.
    The user can add sources at any time.
 4. **Brief.** Sources, findings, the user's decisions in their words, the
@@ -79,7 +82,11 @@ ends with a **shaping brief** the user approves.
    §7) · small fix · no change.
 6. **On approval** the application creates the changes **not started**, each
    with its **context package** (its part of the brief), and writes the forge
-   effects (§9).
+   effects (§9): related issues get the change's label and one comment; **a
+   change with no related issue gets a new issue** (title from the change's
+   intent, body a short summary of problem, scope and out of scope, label
+   `livespec:<change>`). The issue is created once and not kept in sync; it gets
+   a comment only when the change merges or is abandoned.
 
 **Issues in Shaping.** An issue with `livespec:<change>` labels starts from its
 linked changes and the previous brief. A new issue is first checked against
@@ -232,7 +239,7 @@ Define gate).
 
 | Event | Forge write |
 |---|---|
-| Shaping approved | labels `livespec:<change>` on source issues, one comment |
+| Shaping approved | labels `livespec:<change>` on related issues, one comment each; a new issue for every change without a related issue |
 | first unit done | push branch, open a **draft PR** with the standard description |
 | each unit done | push, update the PR's unit checklist |
 | review round | review comments on the PR |
