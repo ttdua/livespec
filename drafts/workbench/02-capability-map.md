@@ -6,12 +6,12 @@ design → tasks) once the workflow draft is approved. Module ids are stable.
 | Module id | Responsibility | Depends on |
 |---|---|---|
 | `app-shell` | binary entry, daemon start, browser open, localhost token and `Host`/`Origin` checks, settings, SQLite + migrations, packaging | — |
-| `workflow-core` | domain: Project, Change, Phase, flow pack, Request (gate, question, stuck, amendment, triage, decision), Unit, Receipt, Finding; application services; repository ports | app-shell |
+| `workflow-core` | domain: Project, Change, Phase, flow pack, Shaping, Request (shaping review, gate, question, stuck, amendment, scope decision, new dependency), Input, Unit, Receipt, Finding; application services; repository ports | app-shell |
 | `repo-git` | worktrees per change, branches, guarded push, `Verify` runner and receipts, spec parsing and validation of `specs/` | workflow-core |
 | `forge` | `Forge` port; GitHub and Gitea adapters: open issues, comments, labels, PR create/update/ready, review comments, checks, merge state | workflow-core |
 | `livespec-mcp` | MCP server over HTTP on localhost; role-scoped tool sets bound to a session token (orchestrator, scout, author, implementer, reviewer, verifier) | workflow-core, repo-git, forge |
 | `pi-acp` | Rust ACP adapter for pi from buzz-pi-acp: `registerMcpServer` bridge extension, `--tools` per role, session resume | — (separate binary) |
-| `worker-pool` | ACP client, spawn and supervise worker sessions, concurrency limit, task packets, event stream to the UI, crash recovery | livespec-mcp, pi-acp |
+| `worker-pool` | ACP client, spawn and supervise agent sessions (shaping, main, subagents), concurrency limit, task packets, event stream to the UI, crash recovery | livespec-mcp, pi-acp |
 | `orchestrator` | pi-durable harness on the shared SQLite file, one conversation per project, livespec tools only, dispatch through worker-pool | livespec-mcp, worker-pool |
 | `web-ui` | board, change page, document reader, review screens, project chat with dialogs (issues, PR, requests), worker activity | all above |
 
@@ -27,10 +27,12 @@ Thin pieces of every module, end to end:
 
 1. Add a project (local repo with a GitHub or Gitea `origin`).
 2. Project chat; open the Issues dialog; send one issue.
-3. Orchestrator dispatches a `scout` worker (pi through pi-acp); scout report.
-4. Triage request → user accepts "new change" on the triage screen.
-5. Change created with worktree; comment + label `livespec:<name>` on the issue.
-6. `author` worker writes the proposal and the spec delta.
+3. Orchestrator opens a Shaping; the shaping agent (pi through pi-acp)
+   investigates and discusses with the user in the Shaping thread.
+4. Shaping review → user approves one new change.
+5. Change created not started; comment + label `livespec:<name>` on the issue.
+6. User presses Start; the change's main agent writes the proposal and the spec
+   delta (records).
 7. User reviews the **Define gate** screen and approves or requests changes.
 
 Out of the slice: plan, build, review, ship, small-fix lane, parallel lanes.
