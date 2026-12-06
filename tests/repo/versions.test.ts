@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { workspaceManifests } from "./helpers";
+import { ROOT, workspaceManifests } from "./helpers";
 
 const EXACT = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
@@ -13,4 +13,8 @@ test("every declared dependency is an exact version", async () => {
   }
 });
 
-test.todo("lockfile pins SvelteKit 3 and Svelte 5");
+test("lockfile pins SvelteKit 3 and Svelte 5", async () => {
+  const lock = await Bun.file(`${ROOT}/bun.lock`).text();
+  expect(lock).toContain('"@sveltejs/kit@3.');
+  expect(lock).toContain('"svelte@5.');
+});

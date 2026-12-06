@@ -8,11 +8,12 @@
   ],
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . && bun run --filter @livespec/web typecheck",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "bun test"
+    "test": "bun test",
+    "build": "bun run --filter @livespec/web build"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

@@ -25,4 +25,5 @@ test("workspaces are linked", async () => {
     workspaces: Record<string, { name?: string }>;
   };
   expect(lock.workspaces["packages/sample"]?.name).toBe("@livespec/sample");
+  expect(lock.workspaces["apps/web"]?.name).toBe("@livespec/web");
 });
