@@ -48,8 +48,8 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 Respawn pi with the same `SpawnSpec` on the next prompt after an exit; emit the crash notice and the context-loss notice
-- [ ] 6.2 Black-box tests: crash mid-turn then continue (same flags and MCP env), context could not be restored, no zombie processes
+- [x] 6.1 Respawn pi with the same `SpawnSpec` on the next prompt after an exit; emit the crash notice and the context-loss notice
+- [x] 6.2 Black-box tests: crash mid-turn then continue (same flags and MCP env), context could not be restored, no zombie processes
 
 ## 7. CI, release and documentation
 
