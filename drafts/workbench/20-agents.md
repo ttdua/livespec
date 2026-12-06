@@ -1087,3 +1087,9 @@ raise, cap or replace its answer.
   context; it may weigh them.
 - Every decision records the decider, its answer, and, for the rules fallback,
   the rule that decided.
+
+### Confirmed
+
+The capability tags (14 capabilities, 4 operating traits), work profiles and
+the `fit` formula are confirmed. With a decider they are context; they decide
+directly only in the rules fallback.
