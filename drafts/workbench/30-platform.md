@@ -209,6 +209,10 @@ A phase kind tells the core which tools and checks apply (for example only a
   started with, even if the project switches meanwhile.
 - No milestone switching, no phase mapping, no session to rebuild.
 - A Shaping takes the project's pack when it opens and keeps it.
+- **Switching the project's pack is disabled while any change of the project is
+  started and not closed** (or any Shaping is open). The setting shows which
+  changes and Shapings hold the lock; the switch is enabled again when they are
+  all done, abandoned or approved.
 
 ### Tables
 
