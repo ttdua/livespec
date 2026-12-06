@@ -3,7 +3,10 @@
 mod acp_surface;
 mod agent;
 mod discovery;
+mod launch;
+mod mcp_bridge;
 mod rpc;
+mod session_meta;
 mod transport;
 
 use agent::Adapter;
