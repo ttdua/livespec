@@ -19,11 +19,11 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 Implement `session_meta.rs`: parse and validate `_meta.piAcp` (tools, excludeTools, skills, title)
-- [ ] 3.2 Implement `mcp_bridge.rs`: ACP `McpServer` (stdio, HTTP) → bridge entries with `exposure: "direct"`, reject SSE, serialize `PI_ACP_MCP_SERVERS`
-- [ ] 3.3 Write `extension/pi-acp-bridge.ts`, embed it with `include_str!`, and materialize it atomically in the cache directory
-- [ ] 3.4 Implement `launch.rs`: `SpawnSpec` → argv and env (`--mode rpc`, `--session-id`, `--tools`, `--exclude-tools` with `INTERACTIVE_TOOLS`, `--skill`, `--name`, `-e`, env set or removed)
-- [ ] 3.5 Unit tests for the metadata validation, the bridge mapping and the argv/env building
+- [x] 3.1 Implement `session_meta.rs`: parse and validate `_meta.piAcp` (tools, excludeTools, skills, title)
+- [x] 3.2 Implement `mcp_bridge.rs`: ACP `McpServer` (stdio, HTTP) → bridge entries with `exposure: "direct"`, reject SSE, serialize `PI_ACP_MCP_SERVERS`
+- [x] 3.3 Write `extension/pi-acp-bridge.ts`, embed it with `include_str!`, and materialize it atomically in the cache directory
+- [x] 3.4 Implement `launch.rs`: `SpawnSpec` → argv and env (`--mode rpc`, `--session-id`, `--tools`, `--exclude-tools` with `INTERACTIVE_TOOLS`, `--skill`, `--name`, `-e`, env set or removed)
+- [x] 3.5 Unit tests for the metadata validation, the bridge mapping and the argv/env building
 
 ## 4. pi runtime, session lifecycle and config options
 
