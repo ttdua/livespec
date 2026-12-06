@@ -787,3 +787,36 @@ difficulty and attempt number.
 A candidate is offered to Jev only when every limit that applies to it has a
 free slot.
 
+
+### Correction: models are chosen per session, not per phase (decided)
+
+A model is chosen **only when a session is created**; a session never changes
+its model. The decision points are therefore sessions, not phases:
+
+| Session | Created | Lives | Model chosen from |
+|---|---|---|---|
+| Orchestrator | project added | whole project | fixed in settings (pi-durable, `routing`) |
+| Shaping session | Shaping opened | whole Shaping | Shaping profile (below) |
+| **Change main session** | user presses Start (or opens a new session) | whole change: define, plan, inline build, ship | **change profile**: every need of the change at once |
+| Scout | dispatch | one task | `code-investigation` |
+| Implementer | dispatch per unit (and per retry) | one unit attempt | the unit's needs |
+| Reviewer | dispatch per round and persona | one review | `code-review` (+ `security-review`, `ui-design` by persona) |
+| Verifier | dispatch per finding | one finding | `verification` |
+
+Consequences:
+
+- **Change profile** for the main session: `requirements`, `planning`,
+  `technical-writing`, `code-investigation`, plus the implementation tags the
+  shaping brief already shows (affected capabilities, files, UI or data work),
+  the change's priority, mode and size. One choice at Start.
+- **Shaping profile**: `code-investigation`, `requirements`, `verification`,
+  `technical-writing`.
+- **Per-unit choices happen only for subagents.** This is where tags such as
+  `implementation-frontend`, `data-migration`, `debugging` (on retries) matter.
+- **Build mode `auto` takes the main session's model into account:** a unit is
+  built inline only when the main session's model fits the unit's needs (score
+  and tier); otherwise it goes to an implementer subagent with a better-fitting
+  model. Retries always go to a subagent with a fresh session.
+- **Effort can still change inside a session**, per turn, when the agent exposes
+  a thinking-level option (pi does, through ACP `thought_level`): for example
+  higher effort for plan than for writing the PR description. To confirm.
