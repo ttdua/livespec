@@ -114,10 +114,21 @@ attaching it to one needs evidence and the user's approval.
 | **review** | independent subagents always: whole-change reviewer, personas by tags, verifier per finding | findings routed: unit → reopened; needs decision → question; out of scope → follow-up; lowered standards → critical | latest round at `HEAD`, nothing blocking |
 | **ship** | main agent | durable docs table | **Ship gate** → PR → CI → Merge |
 
-**Build mode** (per change at Start or on the Plan gate, overridable per unit):
-`auto` (default: a subagent when 3+ units, difficulty ≥ medium, the main
-session's context ≥ 60%, or the main session's model does not fit the unit;
-else inline) · `inline` · `subagent`.
+**Who builds each unit** (`inline` = the main agent, `subagent` = an
+implementer subagent), decided per unit when the plan is written:
+
+1. The main agent may set it for a unit in `plan_units`; then it stands.
+2. For every unit left open, the application asks the **decider** (Jev, then the
+   fallback deciders) with the unit's profile, the main session's model and
+   its fit for the unit, and the main session's context usage. No extra tool for
+   the main agent, and a decider call is cheaper than a main-agent turn.
+3. Without a decider, rules decide: subagent when the change has 3+ units,
+   difficulty ≥ medium, the main session's context ≥ 60%, or the main session's
+   model does not fit the unit; else inline.
+
+The result is shown on the Plan gate as the selected value, marked with who
+proposed it (main agent, Jev, rules); the user changes any unit before
+approving.
 
 ### Worktrees
 
@@ -168,6 +179,13 @@ Single-user workflow: review happens in the review phase, not on the PR.
 3. After merge: the spec delta becomes the new version of the durable docs,
    linked issues whose changes are all merged are closed with one comment, the
    branch and worktree are removed, dependent changes become `ready`.
+4. **The main clone is updated**: the application fetches and fast-forwards the
+   integration branch in `$HOME/ls_projects/<owner>/<repo>` (the equivalent of
+   `git pull --ff-only`), so new worktrees start from the merged code. The main
+   clone is never edited, so the fast-forward cannot conflict; if it fails, the
+   project shows a blocking system problem. Open changes are not rebased
+   automatically; a change whose branch is behind shows it, and its main agent
+   merges the integration branch when it next works on it.
 
 ## 6. Fix without a spec change
 
@@ -324,9 +342,11 @@ cache is warm; cache reads and writes recorded per step.
 
 ### Agents cannot push
 
-Agents get no forge token; each clone's `remote.origin.pushurl` is unusable so
-an ordinary `git push` fails; the application pushes with an explicit URL and
-token; forge objects on `livespec/*` that the application did not create raise a
+Agents get no forge token; each clone's `remote.origin.pushurl` is set to
+`disabled://agents-cannot-push` so an ordinary `git push` fails with a clear
+message (an **empty** `pushurl` does not work: git treats it as unset and pushes
+to `url`, verified with git 2.x); the application pushes with an explicit URL
+and token; forge objects on `livespec/*` that the application did not create raise a
 warning.
 
 ## 11. Durable docs
