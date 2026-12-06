@@ -1,0 +1,165 @@
+# repo-scaffold Specification
+
+## Purpose
+
+Defines the Bun monorepo foundation of the livespec workbench: the workspace layout and pinned toolchain, the single `bun run check` quality gate and the CI that enforces it, contributor conventions, and the project license that every later change builds on.
+
+## Requirements
+
+### Requirement: Bun workspace layout
+The repository SHALL be a Bun workspace whose root `package.json` declares the workspaces `apps/*` and `packages/*`, contains a web application at `apps/web` and at least one package under `packages/`, and declares Bun 1.4 or later as its package manager and required engine. Bun SHALL be the only package manager: the repository MUST NOT contain a lockfile of another package manager.
+
+#### Scenario: Clean clone installs
+- **WHEN** a contributor clones the repository on macOS or Linux with Bun 1.4 or later and runs `bun install --frozen-lockfile`
+- **THEN** the install succeeds without changing `bun.lock`
+
+#### Scenario: Workspaces are discovered
+- **WHEN** `bun install` completes
+- **THEN** `apps/web` and every directory under `packages/` with a `package.json` are linked as workspaces
+
+#### Scenario: Bun version is declared
+- **WHEN** the root `package.json` is read
+- **THEN** its `packageManager` field names Bun at version 1.4 or later and its `engines.bun` field is `>=1.4`
+
+#### Scenario: Only the Bun lockfile exists
+- **WHEN** the repository root is listed
+- **THEN** `bun.lock` exists and no `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` exists
+
+### Requirement: Pinned core versions
+The lockfile SHALL pin SvelteKit at major version 3 and Svelte at major version 5, and every dependency declared in any workspace `package.json` MUST use an exact version.
+
+#### Scenario: Lockfile pins SvelteKit 3 and Svelte 5
+- **WHEN** `bun.lock` is inspected
+- **THEN** it resolves `@sveltejs/kit` to a 3.x version and `svelte` to a 5.x version
+
+#### Scenario: Declared versions are exact
+- **WHEN** the `dependencies` and `devDependencies` of the root and every workspace `package.json` are read
+- **THEN** each version is an exact version with no range operator such as `^`, `~` or `>=`, except `workspace:` references to other workspaces
+
+#### Scenario: Lockfile drift fails install
+- **WHEN** a `package.json` in the workspace changes a dependency without updating `bun.lock` and `bun install --frozen-lockfile` runs
+- **THEN** the install fails
+
+### Requirement: Web application configuration
+The web application SHALL be a SvelteKit application whose SvelteKit and Svelte options are set only in `apps/web/vite.config.ts`, with Svelte runes mode, Svelte async mode and SvelteKit remote functions enabled. The `#lib` import specifier SHALL resolve, through the `imports` field of `apps/web/package.json`, to the application's `src/lib` directory.
+
+#### Scenario: Sample route builds
+- **WHEN** the web application is built
+- **THEN** the build succeeds
+
+#### Scenario: Sample route renders remote data
+- **WHEN** the built application is served and `/` is requested
+- **THEN** the response HTML contains the value returned by the sample remote function
+
+#### Scenario: #lib imports resolve
+- **WHEN** a module in `apps/web/src` imports from `#lib` or `#lib/<path>` and the web application is type-checked and built
+- **THEN** both succeed and the import resolves to `apps/web/src/lib`
+
+#### Scenario: No legacy Svelte config
+- **WHEN** `apps/web` is listed
+- **THEN** it contains `vite.config.ts` and no `svelte.config.js` or `svelte.config.ts`
+
+### Requirement: Strict TypeScript
+All TypeScript in `apps/web` and in `packages/*` SHALL be type-checked in strict mode with unchecked indexed access reported, and any type error or Svelte compiler warning MUST fail the typecheck. Scripts under `scripts/` are not type-checked; they are linted and format-checked like other files.
+
+#### Scenario: Type error fails typecheck
+- **WHEN** a file in a package or a `.svelte` component in the web application contains a type error and `bun run typecheck` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Unchecked index access fails typecheck
+- **WHEN** a package file uses an indexed array element as a non-optional value without a check and `bun run typecheck` runs
+- **THEN** the command exits with a non-zero status
+
+#### Scenario: Svelte warning fails typecheck
+- **WHEN** a `.svelte` component produces a Svelte compiler warning and `bun run typecheck` runs
+- **THEN** the command exits with a non-zero status
+
+### Requirement: Package tests with bun test
+Packages SHALL be tested with `bun test`, and the repository SHALL contain at least one package with at least one passing test.
+
+#### Scenario: Sample package test runs
+- **WHEN** `bun run test` runs on a clean clone
+- **THEN** at least one test in a package under `packages/` runs and passes
+
+#### Scenario: Failing test fails the run
+- **WHEN** a package test fails and `bun run test` runs
+- **THEN** the command exits with a non-zero status
+
+### Requirement: Lint and format
+The repository SHALL lint JavaScript and TypeScript files with oxlint and check formatting with oxfmt, excluding `docs/`, `openspec/` and `LICENSE.md` from the format check, and a lint error or an unformatted file MUST fail the respective command. `.svelte` files are covered by the typecheck only, not by lint or format.
+
+#### Scenario: Lint error fails lint
+- **WHEN** a TypeScript file contains an oxlint error and `bun run lint` runs
+- **THEN** the command exits with a non-zero status
+
+#### Scenario: Unformatted file fails format check
+- **WHEN** a TypeScript or JSON file outside `docs/` and `openspec/` is not formatted per oxfmt and `bun run format:check` runs
+- **THEN** the command exits with a non-zero status and lists the file
+
+#### Scenario: Docs and license are not format-checked
+- **WHEN** a Markdown file under `docs/` or `openspec/`, or `LICENSE.md`, is not formatted per oxfmt and `bun run format:check` runs
+- **THEN** the command does not report that file
+
+### Requirement: Single quality command
+The root SHALL provide `bun run check`, which runs, in this order, typecheck, lint, format check, tests and the web application build, stops at the first failing step and exits with a non-zero status when any step fails.
+
+#### Scenario: Clean clone passes check
+- **WHEN** a contributor runs `bun install && bun run check` on a clean clone
+- **THEN** every step runs and the command exits with status 0
+
+#### Scenario: Any failing step fails check
+- **WHEN** any one of typecheck, lint, format check, tests or build fails
+- **THEN** `bun run check` exits with a non-zero status
+
+#### Scenario: Later steps do not run after a failure
+- **WHEN** the typecheck step fails
+- **THEN** `bun run check` does not run lint, format check, tests or build
+
+### Requirement: Continuous integration
+A GitHub Actions workflow SHALL run `bun install --frozen-lockfile` and then `bun run check` on every pull request and on every push to `main`, using the Bun version declared in the root `package.json`, and the workflow MUST fail when either command fails.
+
+#### Scenario: Pull request runs check
+- **WHEN** a pull request is opened or updated
+- **THEN** the workflow runs `bun run check` and reports its result on the pull request
+
+#### Scenario: Push to main runs check
+- **WHEN** a commit is pushed to `main`
+- **THEN** the workflow runs `bun run check`
+
+#### Scenario: Failing check fails the workflow
+- **WHEN** `bun install --frozen-lockfile` or `bun run check` exits with a non-zero status in the workflow
+- **THEN** the workflow run fails
+
+### Requirement: Contributor conventions
+The repository root SHALL contain an `AGENTS.md` that states the install and quality commands, the workspace layout, how to add a package, and the conventions (Bun only, English for code, docs and commits, the coding-standards skills, TDD), and a `.gitignore` that excludes dependencies, build output, generated SvelteKit files and local environment files except an example file.
+
+#### Scenario: Generated and local files stay untracked
+- **WHEN** a contributor runs `bun install && bun run check`, creates a `.env` file, and then runs `git status`
+- **THEN** no file under `node_modules/`, `.svelte-kit/`, `build/` or `dist/` and no `.env` file appears as untracked
+
+#### Scenario: Example env file is not ignored
+- **WHEN** a contributor creates `.env.example` and runs `git status`
+- **THEN** `.env.example` is listed as untracked
+
+#### Scenario: AGENTS.md names the commands
+- **WHEN** `AGENTS.md` is read
+- **THEN** it names `bun install`, `bun run check` and each step `bun run check` runs
+
+#### Scenario: AGENTS.md names layout and conventions
+- **WHEN** `AGENTS.md` is read
+- **THEN** it describes `apps/web` and `packages/*`, the steps to add a package, and the conventions Bun only, English for code, docs and commits, the coding-standards skills and TDD
+
+### Requirement: Project license
+The repository root SHALL contain `LICENSE.md` with a required notice naming the copyright holder followed by the unmodified text of the PolyForm Strict License 1.0.0, which permits only noncommercial use and grants no right to distribute the software or to make changes or new works based on it. Every `package.json` in the repository MUST declare `"license": "SEE LICENSE IN LICENSE.md"`, and `README.md` MUST name the license and link to `LICENSE.md`.
+
+#### Scenario: License text is PolyForm Strict
+- **WHEN** `LICENSE.md` is read
+- **THEN** its first line is `Required Notice: Copyright 2026 ttdua (https://github.com/ttdua/livespec)` and the rest is the PolyForm Strict License 1.0.0 text byte for byte
+
+#### Scenario: Every manifest points to the license
+- **WHEN** the root and every workspace `package.json` are read
+- **THEN** each has `"license": "SEE LICENSE IN LICENSE.md"`
+
+#### Scenario: README names the license
+- **WHEN** `README.md` is read
+- **THEN** it names the PolyForm Strict License 1.0.0 and links to `LICENSE.md`
