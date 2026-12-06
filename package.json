@@ -13,7 +13,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun test",
-    "build": "bun run --filter @livespec/web build"
+    "build": "bun run --filter @livespec/web build",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
