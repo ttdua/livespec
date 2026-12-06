@@ -1,9 +1,12 @@
-//! ACP method dispatch. Task 1 stub: every method answers `-32601`.
+//! ACP method dispatch. `initialize` is implemented; the rest answer `-32601`.
+
+use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::Error as AcpError;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use crate::discovery::{self, DiscoveryError};
 use crate::rpc::codes;
 
 /// Queue of frames (responses and notifications) destined for stdout.
@@ -12,12 +15,17 @@ pub type Outbound = mpsc::UnboundedSender<Value>;
 pub struct Adapter {
     outbound_tx: Option<Outbound>,
     outbound_rx: Option<mpsc::UnboundedReceiver<Value>>,
+    /// Discovery result; the version check runs once in `initialize`.
+    pi: Result<PathBuf, DiscoveryError>,
+    version_check: Option<Result<(), DiscoveryError>>,
 }
 
 impl Adapter {
-    pub fn new() -> Self {
+    pub fn new(pi: Result<PathBuf, DiscoveryError>) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
         Self {
+            pi,
+            version_check: None,
             outbound_tx: Some(tx),
             outbound_rx: Some(rx),
         }
@@ -46,12 +54,41 @@ impl Adapter {
         self.outbound_tx = None;
     }
 
-    pub async fn handle_request(
-        &mut self,
-        method: &str,
-        _params: Value,
-    ) -> Result<Value, AcpError> {
-        Err(method_not_found(method))
+    pub async fn handle_request(&mut self, method: &str, params: Value) -> Result<Value, AcpError> {
+        match method {
+            "initialize" => self.initialize(&params).await,
+            _ => Err(method_not_found(method)),
+        }
+    }
+
+    async fn initialize(&mut self, params: &Value) -> Result<Value, AcpError> {
+        self.ensure_supported_pi().await?;
+        // Only ACP v1 is spoken: echo 1, answer 1 for anything else.
+        let _requested = params.get("protocolVersion");
+        Ok(json!({
+            "protocolVersion": 1,
+            "agentCapabilities": {
+                "loadSession": false,
+                "promptCapabilities": {},
+                "mcpCapabilities": {"http": true, "sse": false},
+                "sessionCapabilities": {"resume": {}, "close": {}},
+            },
+            "agentInfo": {"name": "pi-acp", "version": env!("CARGO_PKG_VERSION")},
+            "authMethods": [],
+        }))
+    }
+
+    /// Resolve and version-check pi once; the outcome is cached.
+    async fn ensure_supported_pi(&mut self) -> Result<(), DiscoveryError> {
+        if let Some(cached) = &self.version_check {
+            return cached.clone();
+        }
+        let outcome = match &self.pi {
+            Ok(path) => discovery::check_version(path).await.map(|_| ()),
+            Err(e) => Err(e.clone()),
+        };
+        self.version_check = Some(outcome.clone());
+        outcome
     }
 
     pub async fn handle_notification(&mut self, _method: &str, _params: Value) {}

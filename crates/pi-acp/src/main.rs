@@ -2,6 +2,7 @@
 
 mod acp_surface;
 mod agent;
+mod discovery;
 mod rpc;
 mod transport;
 
@@ -36,7 +37,7 @@ fn main() -> std::io::Result<()> {
     runtime.block_on(async {
         let stdin = BufReader::new(tokio::io::stdin());
         let stdout = BufWriter::new(tokio::io::stdout());
-        let mut adapter = Adapter::new();
+        let mut adapter = Adapter::new(discovery::resolve_pi(|k| std::env::var(k).ok()));
         transport::run(stdin, stdout, &mut adapter).await
     })
 }
