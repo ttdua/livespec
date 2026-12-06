@@ -546,3 +546,32 @@ without one is shown as unsupported.
 
 A notification and the chat widget show **the ask line and the "why now"
 line**, so the user knows what it is about before opening the screen.
+
+### 5. Dialog stack (decided; supersedes the peek panel)
+
+Everything the user interacts with about a request opens as a **dialog** over
+the current view (board, chat, change page), and every item opened from a
+dialog opens as **another dialog stacked on top**. Nothing navigates away.
+
+- **Review screens are dialogs**: a gate, question, stuck report, etc. opens as
+  a dialog from a notification, the chat, the board or the change page.
+- **Every reference opens a stacked dialog**: requirement, unit, file excerpt,
+  log, diff, finding, earlier answer, issue, Shaping, another change. Items
+  inside that dialog open further dialogs the same way.
+- **Stack navigation:** a breadcrumb at the top of the stack shows every open
+  dialog (`Q2 › Unit U3 › client-ip.ts:12`); clicking a crumb returns to it and
+  closes the ones above. `Esc` closes the top dialog only. Lower dialogs stay
+  visible, dimmed, at a small offset.
+- **State is kept** in every dialog of the stack: scroll position, expanded
+  rows, the selected option, notes and inline comments written so far. Closing
+  the dialogs above returns to the request exactly as it was.
+- **A draft answer survives closing.** If the request dialog itself is closed
+  before submitting, its draft (choice, notes, comments) is saved and restored
+  the next time it is opened.
+- **Live content.** A dialog showing an item that changes (for example the unit
+  reopened while the user reads) shows "Content changed" and a reload action;
+  the request dialog disables its answer buttons as the shared rules say.
+- **Deep links.** Every dialog stack has a URL, so it can be reopened, shared
+  between tabs and opened from a desktop notification.
+- **Pin aside** (to confirm): a dialog can be pinned to a side panel to keep it
+  visible while working in the dialog below.
