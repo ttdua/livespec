@@ -13,10 +13,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add a test in `tests/repo/` that `apps/web` has `vite.config.ts`, no `svelte.config.*`, and the `#lib` imports mapping; see it fail
-- [ ] 2.2 Add `apps/web` (`@livespec/web`): `package.json` with `#lib` imports and exact-pinned SvelteKit 3, Svelte 5, Vite 8, `@sveltejs/vite-plugin-svelte`, `svelte-check`; `vite.config.ts` enabling runes, async and remote functions; `tsconfig.json` extending `$app/tsconfig`; `src/app.html`
-- [ ] 2.3 Add the sample route `/` reading a remote `query` that uses a `#lib` helper; add workspace scripts `build`, `preview` and `typecheck` (`svelte-check --fail-on-warnings`)
-- [ ] 2.4 Extend the root `typecheck` to include the web app and add root `build`; confirm `/` renders the remote value from the built app
+- [x] 2.1 Add a test in `tests/repo/` that `apps/web` has `vite.config.ts`, no `svelte.config.*`, and the `#lib` imports mapping; see it fail
+- [x] 2.2 Add `apps/web` (`@livespec/web`): `package.json` with `#lib` imports and exact-pinned SvelteKit 3, Svelte 5, Vite 8, `@sveltejs/vite-plugin-svelte`, `svelte-check`; `vite.config.ts` enabling runes, async and remote functions; `tsconfig.json` extending `$app/tsconfig`; `src/app.html`
+- [x] 2.3 Add the sample route `/` reading a remote `query` that uses a `#lib` helper; add workspace scripts `build`, `preview` and `typecheck` (`svelte-check --fail-on-warnings`)
+- [x] 2.4 Extend the root `typecheck` to include the web app and add root `build`; confirm `/` renders the remote value from the built app
 
 ## 3. Quality command, CI and conventions
 
