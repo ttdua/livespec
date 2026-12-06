@@ -1,15 +1,32 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { ROOT, readJson, type PackageJson } from "./helpers";
+import { ROOT, readJson, workspaceManifests, type PackageJson } from "./helpers";
 
 const pkg = await readJson<PackageJson>("package.json");
+
+function isBunAtLeast_1_4(spec: string): boolean {
+  const match = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(spec);
+  if (!match) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  return major > 1 || (major === 1 && minor >= 4);
+}
+
+test("isBunAtLeast_1_4 accepts 1.4+ and rejects older or patch-less specs", () => {
+  for (const spec of ["bun@1.4.0", "bun@1.10.2", "bun@2.0.0"]) {
+    expect(isBunAtLeast_1_4(spec)).toBe(true);
+  }
+  for (const spec of ["bun@1.3.9", "npm@10.0.0", "bun@1.4"]) {
+    expect(isBunAtLeast_1_4(spec)).toBe(false);
+  }
+});
 
 test("root declares apps/* and packages/* workspaces", () => {
   expect(pkg.workspaces).toEqual(["apps/*", "packages/*"]);
 });
 
 test("root declares Bun 1.4 or later", () => {
-  expect(pkg.packageManager).toMatch(/^bun@1\.(4|[5-9]|\d{2,})\./);
+  expect(isBunAtLeast_1_4(pkg.packageManager ?? "")).toBe(true);
   expect(pkg.engines?.bun).toBe(">=1.4");
 });
 
@@ -24,6 +41,11 @@ test("workspaces are linked", async () => {
   const lock = Bun.JSONC.parse(await Bun.file(`${ROOT}/bun.lock`).text()) as {
     workspaces: Record<string, { name?: string }>;
   };
-  expect(lock.workspaces["packages/sample"]?.name).toBe("@livespec/sample");
-  expect(lock.workspaces["apps/web"]?.name).toBe("@livespec/web");
+  const manifests = (await workspaceManifests()).filter((m) => m.path !== "package.json");
+  const dirs = manifests.map((m) => m.path.replace(/\/package\.json$/, ""));
+  expect(dirs).toContain("apps/web");
+  for (const { path, json } of manifests) {
+    const dir = path.replace(/\/package\.json$/, "");
+    expect(lock.workspaces[dir]?.name).toBe(json.name);
+  }
 });
