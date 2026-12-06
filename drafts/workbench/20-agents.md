@@ -506,3 +506,68 @@ Rules:
 - The orchestrator only classifies and routes. It reads records and references
   (titles, states, scope of changes) but never code, and never rewrites the
   message.
+
+## Reference: how dsh-superagent separates existing work from new work
+
+Sources: `docs/002-authorization.md`, `prompts/dispatch.md`, `prompts/admission.md`,
+`prompts/subscriptions.md`.
+
+1. **Structure first, judgement second.** A message on a Thread that a Ticket
+   follows (its issue, its PR, the chat thread it started from) is delivered
+   **straight to that Ticket's worker**, with no Eval and no orchestrator
+   decision. Only messages that reach no Ticket go to Eval.
+2. **The worker decides scope.** In scope: acknowledge and do it. Beyond the
+   Ticket or for another Ticket: hand it back once with a one-sentence reason;
+   only then does it become a candidate for the orchestrator.
+3. **Eval = gate + assessment.** The gate is deterministic (who sent it, did it
+   address the agent, admission table). The orchestrator then decides one of:
+   accept (new work), attach (to an existing Ticket), stop, ignore.
+4. **Attach only on an explicit reference**: the message quotes or links the
+   Ticket's PR, issue, source message or acknowledgement, or refers to the change
+   just made and exactly one Ticket fits. Topic similarity is not enough: a
+   message on a similar subject is new work or nothing, never an attach.
+5. **Accept needs three facts, with quoted evidence** (`intent_evidence`): the
+   discussion targets this project; someone expresses intent to have a specific
+   change made; the direction is settled. A preference, a hypothetical, or a
+   design debate is not a request: "do not convert design debate into a ticket".
+6. **When unsure, do nothing quietly.** "When intent remains uncertain, ignore
+   quietly and let subsequent messages establish it; do not ask humans to confirm
+   routine chatter." Ignore always records a reason.
+7. **One source message produces at most one Ticket**; accept is idempotent by
+   message id; the orchestrator checks existing Tickets (open and ended) to avoid
+   duplicates.
+
+## Revised routing proposal (replaces the "Orchestrator routing" table above)
+
+Adapted to a one-to-one chat (every message addresses the agent, so "ignore"
+becomes "reply without acting") and to livespec (new work goes to a Shaping,
+not straight to a change).
+
+**1. Structural routing (no classification).**
+
+- The project chat has **threads**: every message an agent posts about a change
+  or a Shaping (acknowledgement, result, question, widget) starts or continues
+  that object's thread. A reply in that thread, or a message sent from the
+  change page or Shaping page, goes **straight to that session** as an Input.
+- The main agent (or shaping agent) decides scope by the scope rule; beyond scope
+  it hands the message back with a reason, and the orchestrator then treats it
+  as a top-level message.
+
+**2. Top-level messages: the orchestrator decides one of four.**
+
+| Decision | When | Effect |
+|---|---|---|
+| `reply` | a question, status request, opinion, preference, hypothetical, or anything without a clear intent to change the project | answer in chat from records; nothing is created; the chat shows small actions *open a shaping* and *send to <change>* under the reply |
+| `command` | an explicit action the user may take (start, pause, interrupt, priority, open a screen) | done through the tool; one line |
+| `attach` | an **explicit reference** to one started or not-started change or to an item it holds (chip, name, its PR or issue), and the request fits its scope by the scope rule | Input to that change (or its context package if not started) |
+| `shape` | an issue or PR is sent; or intent to change the project is clear (what to change is named, even if how is open) and no change covers it, or the scope rule gives "new change" | open a Shaping, or add to an open Shaping the references point to |
+
+- Opening a Shaping needs intent to change the project, **not** a settled
+  direction: settling the direction is the Shaping's job (where dsh-superagent
+  ignores an unsettled design debate, the workbench lets the user choose to
+  shape it).
+- Every decision records its reason and the quoted evidence; the chat shows
+  where the message went, and one action redirects it.
+- Similar topic without an explicit reference never attaches.
+- One message opens at most one Shaping; the orchestrator checks open Shapings
+  and changes first to avoid duplicates.
