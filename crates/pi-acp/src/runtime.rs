@@ -32,7 +32,40 @@ pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long `reap` waits for pi to exit after stdin closes.
 const REAP_GRACE: Duration = Duration::from_secs(2);
 
-type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
+type Waiter = oneshot::Sender<Value>;
+
+/// Callers awaiting a response, by id. `None` once pi's stdout closed:
+/// no response can arrive, so new calls fail at once.
+#[derive(Default)]
+struct PendingCalls(Mutex<Option<HashMap<String, Waiter>>>);
+
+type Pending = Arc<PendingCalls>;
+
+impl PendingCalls {
+    fn open() -> Pending {
+        Arc::new(PendingCalls(Mutex::new(Some(HashMap::new()))))
+    }
+
+    /// Register a waiter; `false` when stdout is already closed.
+    fn register(&self, id: String, waiter: Waiter) -> bool {
+        match lock(&self.0).as_mut() {
+            Some(map) => {
+                map.insert(id, waiter);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn take(&self, id: &str) -> Option<Waiter> {
+        lock(&self.0).as_mut()?.remove(id)
+    }
+
+    /// Drop every waiter (their callers see `Closed`) and refuse new ones.
+    fn close(&self) {
+        lock(&self.0).take();
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
@@ -104,7 +137,7 @@ impl PiRuntime {
             .take()
             .ok_or_else(|| RuntimeError::Spawn("stdout pipe missing".into()))?;
 
-        let pending: Pending = Arc::default();
+        let pending = PendingCalls::open();
         let exited = Arc::new(AtomicBool::new(false));
         let (events_tx, events_rx) = mpsc::unbounded_channel();
         tokio::spawn(read_loop(
@@ -126,7 +159,10 @@ impl PiRuntime {
     }
 
     /// Whether pi's stdout has closed (the process exited or is exiting).
-    #[expect(dead_code, reason = "crash detection lands with respawn (Task 6)")]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "crash detection lands with respawn (Task 6)")
+    )]
     pub fn is_exited(&self) -> bool {
         self.inner.exited.load(Ordering::SeqCst)
     }
@@ -140,7 +176,12 @@ impl PiRuntime {
     pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
         let id = self.next_id();
         let (tx, rx) = oneshot::channel();
-        lock(&self.inner.pending).insert(id.clone(), tx);
+        if !self.inner.pending.register(id.clone(), tx) {
+            return Err(RuntimeError::Closed {
+                command: command.to_owned(),
+                detail: "stdout closed".into(),
+            });
+        }
         let outcome = timeout(RPC_TIMEOUT, async {
             self.write(&command_frame(&id, command, fields), command)
                 .await?;
@@ -151,7 +192,7 @@ impl PiRuntime {
         })
         .await;
         // Drop the waiter on every failure path; a no-op on success.
-        lock(&self.inner.pending).remove(&id);
+        self.inner.pending.take(&id);
         let response = outcome.map_err(|_| RuntimeError::Timeout {
             command: command.to_owned(),
         })??;
@@ -254,8 +295,7 @@ async fn read_loop<R: AsyncRead + Unpin>(
 ) {
     route_frames(stdout, &pending, &events).await;
     exited.store(true, Ordering::SeqCst);
-    // Pending callers see their sender dropped and report `Closed`.
-    lock(&pending).clear();
+    pending.close();
 }
 
 async fn route_frames<R: AsyncRead + Unpin>(
@@ -283,7 +323,7 @@ async fn route_frames<R: AsyncRead + Unpin>(
             let waiter = frame
                 .get("id")
                 .and_then(response_id_key)
-                .and_then(|key| lock(pending).remove(&key));
+                .and_then(|key| pending.take(&key));
             if let Some(waiter) = waiter {
                 let _ = waiter.send(frame);
             }
@@ -352,11 +392,11 @@ mod tests {
 
     #[tokio::test]
     async fn read_loop_routes_responses_and_forwards_everything_else() {
-        let pending: Pending = Arc::default();
+        let pending = PendingCalls::open();
         let (tx_a, rx_a) = oneshot::channel();
         let (tx_b, rx_b) = oneshot::channel();
-        lock(&pending).insert("1".into(), tx_a);
-        lock(&pending).insert("2".into(), tx_b);
+        assert!(pending.register("1".into(), tx_a));
+        assert!(pending.register("2".into(), tx_b));
         let input = concat!(
             "{\"type\":\"response\",\"id\":\"2\",\"success\":true}\n",
             "{\"type\":\"extension_ui_request\",\"id\":\"ui-1\",\"method\":\"select\"}\n",
@@ -394,10 +434,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn call_after_stdout_closed_fails_fast() {
+        // pi alive with stdout closed: stdin writes still succeed, so only
+        // the pending map can tell the caller nobody will answer.
+        let dir = std::env::temp_dir().join(format!("pi-acp-rt-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("closed-stdout.sh");
+        std::fs::write(&script, "#!/bin/sh\nexec >&-\nexec sleep 30\n").unwrap();
+        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        let spec = SpawnSpec {
+            program: script,
+            cwd: std::env::temp_dir(),
+            session_id: "S".into(),
+            meta: crate::session_meta::SessionMeta::default(),
+            mcp: Vec::new(),
+            bridge_path: None,
+        };
+        let (runtime, _events) = PiRuntime::spawn(&spec).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while !runtime.is_exited() {
+            assert!(std::time::Instant::now() < deadline, "stdout never closed");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let started = std::time::Instant::now();
+        let err = runtime.call("get_state", Value::Null).await.unwrap_err();
+        assert!(matches!(err, RuntimeError::Closed { .. }), "{err:?}");
+        assert!(started.elapsed() < Duration::from_secs(1));
+        runtime.reap().await;
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn read_loop_end_releases_pending_callers() {
-        let pending: Pending = Arc::default();
+        let pending = PendingCalls::open();
         let (tx, rx) = oneshot::channel();
-        lock(&pending).insert("5".into(), tx);
+        assert!(pending.register("5".into(), tx));
         let (events_tx, _rx) = mpsc::unbounded_channel();
         read_loop(
             b"".as_slice(),
@@ -407,5 +479,7 @@ mod tests {
         )
         .await;
         assert!(rx.await.is_err(), "sender dropped → Closed");
+        let (late, _late_rx) = oneshot::channel();
+        assert!(!pending.register("6".into(), late), "closed map refuses");
     }
 }

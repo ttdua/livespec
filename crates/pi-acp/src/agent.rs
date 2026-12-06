@@ -145,12 +145,17 @@ impl Adapter {
         let spec = self.validated_spec(open).await?;
         // Resuming a session this adapter already runs restarts it with
         // the request's servers and `_meta`; two pi processes must never
-        // share one session file.
-        if let Some(previous) = self.sessions.remove(&session_id) {
-            previous.close().await;
-        }
+        // share one session file. Such a session is known to exist, so
+        // an empty conversation is not "not found".
+        let live = match self.sessions.remove(&session_id) {
+            Some(previous) => {
+                previous.close().await;
+                true
+            }
+            None => false,
+        };
         let session = self.spawn_session(spec).await?;
-        if !session.had_messages {
+        if !live && !session.had_messages {
             session.close().await;
             return Err(session_not_found(&session_id));
         }

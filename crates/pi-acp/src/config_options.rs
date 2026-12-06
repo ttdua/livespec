@@ -24,14 +24,10 @@ struct PiModel {
 }
 
 /// The `get_state` fields the adapter uses.
-#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PiState {
-    #[serde(default)]
     model: Option<PiModel>,
-    #[serde(default)]
     thinking_level: Option<String>,
-    #[serde(default)]
     pub message_count: u64,
 }
 
@@ -64,8 +60,52 @@ pub async fn refresh(
         }
     };
     let state_data = runtime.call("get_state", Value::Null).await?;
-    let state: PiState = serde_json::from_value(state_data).unwrap_or_default();
+    let state = parse_state(&state_data);
     Ok((build(&models, &levels, &state), state))
+}
+
+/// Read each field on its own, so one malformed field cannot zero the
+/// others (a lost `messageCount` would make resume drop a real session).
+fn parse_state(data: &Value) -> PiState {
+    let model = data.get("model").and_then(|m| {
+        let parsed = PiModel::deserialize(m).ok();
+        if parsed.is_none() && !m.is_null() {
+            eprintln!("pi-acp: ignoring malformed get_state.model: {m}");
+        }
+        parsed
+    });
+    let thinking_level = data.get("thinkingLevel").and_then(|l| {
+        let parsed = l.as_str().map(str::to_owned);
+        if parsed.is_none() && !l.is_null() {
+            eprintln!("pi-acp: ignoring malformed get_state.thinkingLevel: {l}");
+        }
+        parsed
+    });
+    let message_count = data
+        .get("messageCount")
+        .and_then(Value::as_u64)
+        .unwrap_or_else(|| {
+            eprintln!("pi-acp: get_state has no numeric messageCount; assuming 0");
+            0
+        });
+    PiState {
+        model,
+        thinking_level,
+        message_count,
+    }
+}
+
+/// `current` when it is one of `values`, otherwise the first value
+/// (with a warning): `currentValue` must name an advertised option.
+fn advertised_or_first(config_id: &str, current: Option<String>, values: &[String]) -> String {
+    match current {
+        Some(value) if values.contains(&value) => value,
+        other => {
+            let first = values.first().cloned().unwrap_or_default();
+            eprintln!("pi-acp: current {config_id} {other:?} is not advertised; showing {first:?}");
+            first
+        }
+    }
 }
 
 /// Validate `value` against the advertised `options`, then send it to pi.
@@ -160,33 +200,38 @@ fn parse_levels(data: &Value) -> Vec<String> {
 fn build(models: &[PiModel], levels: &[String], state: &PiState) -> Vec<SessionConfigOption> {
     let mut options = Vec::new();
     if !models.is_empty() {
+        let values: Vec<String> = models
+            .iter()
+            .map(|m| model_value(&m.provider, &m.id))
+            .collect();
         let choices: Vec<SessionConfigSelectOption> = models
             .iter()
-            .map(|m| {
+            .zip(&values)
+            .map(|(m, value)| {
                 let name = m.name.as_deref().filter(|n| !n.is_empty()).unwrap_or(&m.id);
-                SessionConfigSelectOption::new(model_value(&m.provider, &m.id), name)
+                SessionConfigSelectOption::new(value.clone(), name)
             })
             .collect();
-        let current = state
-            .model
-            .as_ref()
-            .map(|m| model_value(&m.provider, &m.id))
-            .unwrap_or_default();
+        let current = advertised_or_first(
+            MODEL_CONFIG_ID,
+            state
+                .model
+                .as_ref()
+                .map(|m| model_value(&m.provider, &m.id)),
+            &values,
+        );
         options.push(
             SessionConfigOption::select(MODEL_CONFIG_ID, "Model", current, choices)
                 .description("The pi model powering this session")
                 .category(SessionConfigOptionCategory::Model),
         );
     }
-    if let Some(first) = levels.first() {
+    if !levels.is_empty() {
         let choices: Vec<SessionConfigSelectOption> = levels
             .iter()
             .map(|l| SessionConfigSelectOption::new(l.clone(), l.clone()))
             .collect();
-        let current = state
-            .thinking_level
-            .clone()
-            .unwrap_or_else(|| first.clone());
+        let current = advertised_or_first(THINKING_CONFIG_ID, state.thinking_level.clone(), levels);
         options.push(
             SessionConfigOption::select(THINKING_CONFIG_ID, "Thinking level", current, choices)
                 .description("Reasoning effort pi applies to each turn")
@@ -223,13 +268,12 @@ mod tests {
     }
 
     fn state() -> PiState {
-        serde_json::from_value(json!({
+        parse_state(&json!({
             "model": {"id": "claude-x", "provider": "anthropic"},
             "thinkingLevel": "low",
             "messageCount": 3,
             "isStreaming": false
         }))
-        .unwrap()
     }
 
     #[test]
@@ -259,6 +303,41 @@ mod tests {
         assert_eq!(only_levels.len(), 1);
         let current = serde_json::to_value(&only_levels[0]).unwrap()["currentValue"].clone();
         assert_eq!(current, json!("off"), "first level when state has none");
+    }
+
+    fn current_value(option: &SessionConfigOption) -> Value {
+        serde_json::to_value(option).unwrap()["currentValue"].clone()
+    }
+
+    #[test]
+    fn malformed_model_keeps_message_count_and_thinking_level() {
+        for model in [json!({"id": "claude-x"}), json!("anthropic/claude-x")] {
+            let state = parse_state(&json!({
+                "model": model, "thinkingLevel": "high", "messageCount": 3
+            }));
+            assert_eq!(state.message_count, 3, "model {model}");
+            assert_eq!(state.model, None);
+            assert_eq!(state.thinking_level.as_deref(), Some("high"));
+        }
+        let odd = parse_state(&json!({"thinkingLevel": 7, "messageCount": "x"}));
+        assert_eq!(odd, PiState::default());
+        assert_eq!(parse_state(&Value::Null), PiState::default());
+    }
+
+    #[test]
+    fn absent_model_falls_back_to_first_advertised() {
+        let options = build(&models(), &levels(), &PiState::default());
+        assert_eq!(current_value(&options[0]), json!("anthropic/claude-x"));
+    }
+
+    #[test]
+    fn unadvertised_current_values_fall_back_to_first() {
+        let state = parse_state(&json!({
+            "model": {"id": "gone", "provider": "x"}, "thinkingLevel": "max"
+        }));
+        let options = build(&models(), &levels(), &state);
+        assert_eq!(current_value(&options[0]), json!("anthropic/claude-x"));
+        assert_eq!(current_value(&options[1]), json!("off"));
     }
 
     #[test]

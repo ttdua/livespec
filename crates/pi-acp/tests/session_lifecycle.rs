@@ -92,6 +92,43 @@ fn resume_unknown_session_is_not_found() {
 }
 
 #[test]
+fn resume_of_live_session_respawns_without_message_check() {
+    // session-basic reports messageCount 0: the session was never
+    // prompted, but this adapter knows it exists.
+    let dir = temp_dir("resume-live");
+    let mut p = spawn_initialized(&dir, "session-basic.jsonl", &[]);
+    let created = call(
+        &mut p,
+        2,
+        "session/new",
+        json!({"cwd": dir, "mcpServers": []}),
+    );
+    let session_id = created["result"]["sessionId"]
+        .as_str()
+        .expect("sessionId")
+        .to_string();
+    let first_pid = sole_log_pid(&dir, "args-", ".log");
+
+    let resumed = call(
+        &mut p,
+        3,
+        "session/resume",
+        json!({"sessionId": session_id, "cwd": dir, "mcpServers": []}),
+    );
+    assert!(resumed["result"]["configOptions"].is_array(), "{resumed}");
+    wait_pid_gone(first_pid);
+
+    let logs = logs_by_pid(&dir, "args-", ".log");
+    assert_eq!(logs.len(), 2, "{logs:?}");
+    let (second_pid, second_argv) = logs
+        .iter()
+        .find(|(pid, _)| *pid != first_pid)
+        .expect("a new pid");
+    assert_ne!(*second_pid, first_pid);
+    assert_eq!(session_id_flag(second_argv), session_id);
+}
+
+#[test]
 fn resume_rejects_relative_cwd_without_spawn() {
     let dir = temp_dir("resume-relative");
     let mut p = spawn_initialized(&dir, "session-resume-existing.jsonl", &[]);
