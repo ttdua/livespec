@@ -262,17 +262,23 @@ starting with a fixed marker line the application adds.
 | project | `planGate` | `always` |
 | project | `dependencyBlock` | `start` |
 | project | `specConcurrency` | `lock` |
-| project | difficulty → model | low: fast · medium: default · high: strongest |
+| app | agent and model pool with tiers `budget` / `standard` / `premium` and tags | — |
+| project | difficulty → tier, role → tier | low → budget · medium → standard · high → premium |
 | app | projects root | `$HOME/ls_projects` |
 | app | worker slots, concurrent Shapings | to be set in worker-pool |
 
 ## 11. Calls made without an explicit decision (please check)
 
-1. **Small-fix lane** kept as a Shaping outcome, with pi-livespec's lane rule (3
-   files, 100 lines, no requirement change); not discussed in detail.
+1. **Small fix (no spec change)**: kept, decided. Details still to settle (lane
+   rule, review before push).
 2. **Routing** (§7, structural first + four decisions) and the **scope rule** were
    proposed and then built upon, but not explicitly approved.
 3. **Input classes** (§7) were proposed; only Interrupt was explicitly approved.
 4. Change phases no longer include `shape`; pi-livespec's `shape` interview moves
    into the Shaping.
-5. After merge the branch and worktree are deleted.
+5. **Worktrees (decided):** one worktree per change
+   (`<repo>/.worktrees/<change>`, branch `livespec/<change>`); every implemented
+   unit works in its own worktree branched from the change worktree
+   (`<repo>/.worktrees/<change>--<unit>`). When the unit is done the application
+   merges it into the change branch, runs `Verify` there, and removes the unit
+   worktree. After the change merges, the change branch and worktree are removed.
