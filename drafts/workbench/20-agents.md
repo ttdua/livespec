@@ -135,3 +135,102 @@ queued (no running assignment) → idle (waiting for a trigger) → working.
 A concurrency limit on worker slots, plus one extra slot reserved for a
 person's message or a status request, so new work never prevents a person from
 continuing an existing Ticket. Wakes take priority over new launches.
+
+## Proposed standard process (non-blocking, adapted from dsh-superagent)
+
+### Principles
+
+- **Nobody waits inside a call.** Agents send requests and reports, then keep
+  working or end their turn. Answers, user messages, CI results and finished
+  background work arrive later as **Inputs** that wake the agent.
+- **Store first, act after.** Every message, Input, report and effect is stored
+  in the same transaction as the decision that caused it, then performed with
+  retries. A restart neither loses nor duplicates anything.
+- **The orchestrator routes, the main agent works.** The orchestrator never
+  reads code, plans or adds requirements. It forwards the user's message
+  **verbatim** with its references, plus a routing note of at most 30 words.
+- **Gates are enforced by the application, not by waiting.** A main agent may
+  continue work that does not depend on a pending answer, but the application
+  refuses any tool the current state does not allow (for example `unit_start`
+  before the plan gate is approved).
+- **Speak only when the user must act or can use a result.**
+
+### Objects
+
+| Object | What it is |
+|---|---|
+| Message | one user message in the project chat, with its references |
+| Reference | a pointer to a project item (kind, id, version at send time) |
+| Input | something delivered to a change's main session: a forwarded message, a request answer, a CI result, a PR review comment, a finished Verify run, a note |
+| Report | what a main agent tells the application: `progress` (timeline only), `question` / gate request, `ready`, `blocked`, `failed` |
+| Request | a human request (gate, question, stuck, ...) answered on a review screen |
+
+### Flow
+
+```text
+User ──message+refs──► Orchestrator ──route──┬─ answer in chat (from records)
+                                             ├─ forward ──► Input ──► Main agent (change)
+                                             ├─ triage  ──► scout ──► Triage request
+                                             └─ pause/stop (explicit user instruction only)
+
+Main agent ──ack──────────────► chat (one line under the user's message)
+           ──progress─────────► timeline only
+           ──request──────────► review screen + notification   (keeps working)
+           ──ready/blocked────► Orchestrator ──► short chat message + widget
+
+User answers on review screen ──► Input ──► Main agent (woken)
+CI / PR review / Verify result ──► Input ──► Main agent
+```
+
+1. **Message.** The user writes in the project chat and may insert references.
+   The message is stored and the orchestrator is woken.
+2. **Route.** The orchestrator decides with one routing tool, one item per
+   message: `answer` (status questions it can answer from records), `forward`
+   (to one or more changes, verbatim, with refs), `triage` (new work), `pause` or
+   `stop` (only when the user asks for it explicitly).
+3. **Acknowledge.** A main agent that receives a forwarded request acknowledges
+   once, naming the object and the intended result; the line appears under the
+   user's message in the chat.
+4. **Work and ask.** The main agent works through the phases. When it needs the
+   user it files a request and continues with independent work or ends its turn.
+5. **Answer.** The user answers on the review screen; the answer becomes an
+   Input that wakes the main agent at its next step.
+6. **Report.** `progress` stays on the timeline. `ready`, `blocked`, `failed` and
+   new requests reach the orchestrator, which writes a short chat message with a
+   widget only when the user must act or can use the result. It never repeats an
+   unchanged outcome.
+
+### Slots and waking
+
+- Worker slots have a limit per app; one extra slot is reserved for waking a
+  session because of the user (a forwarded message or an answer), so new work
+  never delays the user's own changes.
+- Wakes take priority over new launches; among launches, change priority then
+  start time decides.
+- Long commands (Verify, tests) run in the background; their result is an Input.
+
+## References and search
+
+In the chat, `@` opens a **fuzzy search over every item of the project**. The
+chosen item becomes a reference chip in the message.
+
+| Kind | Examples |
+|---|---|
+| change | `per-ip-cap` |
+| capability, requirement, scenario | `rate-limit › Per-IP cap › rejects 101st request` |
+| unit | `per-ip-cap › U3 Retry-After header` |
+| request | `per-ip-cap › Define gate (2)` |
+| finding | `per-ip-cap › review 2 › F4` |
+| document | proposal, design, product, constraints, a decision, a glossary term |
+| forge | issue `#12`, PR `#30` |
+| worker session | `per-ip-cap › implementer U3 #2` |
+
+- Typing filters by kind with a prefix (`req:`, `u:`, `chg:`, ...); results show
+  kind, path, title and current state; open changes and recent items rank first.
+- Index: SQLite FTS5 with the trigram tokenizer over titles and text, plus fuzzy
+  scoring of titles for typos; updated in the same transaction as the records.
+- A reference stores the item's version at send time. Agents resolve it through
+  a livespec read tool, which returns the current content and says when it
+  changed since the message was sent.
+- References in agent messages and widgets use the same format, so anything an
+  agent mentions can be opened.
