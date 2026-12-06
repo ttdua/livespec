@@ -70,7 +70,7 @@
 - `"root declares apps/* and packages/* workspaces"` → `expect(pkg.workspaces).toEqual(["apps/*", "packages/*"])`
 - `"root declares Bun 1.4 or later"` → `pkg.packageManager` matches `/^bun@1\.(4|[5-9]|\d{2,})\./`; `expect(pkg.engines?.bun).toBe(">=1.4")`
 - `"only the Bun lockfile exists"` → `bun.lock` exists; `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` do not
-- `"workspaces are linked"` → `node_modules/@livespec/sample/package.json` exists (Task 2 Step 1 adds `@livespec/web` to this test)
+- `"workspaces are linked"` → the `workspaces` object of `bun.lock` (parse with `Bun.JSONC.parse` or strip trailing commas) has the key `packages/sample` with `name` `@livespec/sample` (Task 2 Step 1 adds `apps/web`). Bun 1.4.5 does not create `node_modules/@livespec/*` for a workspace nobody depends on, so the lockfile is the evidence of discovery (apply ruling).
 
 `tests/repo/versions.test.ts`:
 - `"every declared dependency is an exact version"` → for each manifest from `workspaceManifests()`, every value of `dependencies` and `devDependencies` either starts with `workspace:` or matches `/^\d+\.\d+\.\d+(-[\w.]+)?$/`
@@ -147,7 +147,7 @@ git commit -m "chore: add Bun workspace, root tooling and sample package"
 - `"vite config enables runes, async and remote functions"` → the text of `vite.config.ts` contains `runes: true`, `async: true` and `remoteFunctions: true`
 - `"#lib resolves through package imports"` → `apps/web/package.json` `imports` equals the `#lib` alias contract
 
-In `tests/repo/workspace.test.ts` extend `"workspaces are linked"` with `node_modules/@livespec/web/package.json`.
+In `tests/repo/workspace.test.ts` extend `"workspaces are linked"` with the `bun.lock` workspace key `apps/web` (name `@livespec/web`).
 In `tests/repo/versions.test.ts` replace the `todo` with `"lockfile pins SvelteKit 3 and Svelte 5"`: read `bun.lock` as text; assert it contains `"@sveltejs/kit@3.` and `"svelte@5.`.
 Run: `bun test tests/repo` → FAIL.
 
