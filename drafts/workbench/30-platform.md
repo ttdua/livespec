@@ -190,23 +190,47 @@ docs, deltas, export and locks; Inputs and sessions; the forge; usage.
 A phase kind tells the core which tools and checks apply (for example only a
 `build` phase allows `unit_start`), so the core enforces any pack the same way.
 
-### Switching a project's workflow
+### Switching a project's workflow (decided)
+
+- The project's workflow pack can be changed **at any time**. New Shapings and
+  changes use the new pack.
+- Every change keeps the pack version it was created with, and the UI renders
+  each change by **its own pack's flow** (phases, gates, checks). Two packs can
+  live side by side in one project.
+- Core data (spec delta, units, receipts, findings, requests, Inputs) belongs to
+  the core, not to a pack, so it stays valid whatever the pack.
+
+### Switching an open change (proposal)
+
+Allowed only at a **milestone**: between phases, with no session turn running
+and no open request.
+
+| Milestone | Carried over | Redone under the new pack |
+|---|---|---|
+| Not started | the context package | nothing |
+| Define gate approved | spec delta, proposal, approval | the new pack's plan phase |
+| Plan gate approved | spec delta, units and plan lock | the new pack's build policy (build mode, subagent policy) |
+| Build done (every unit green) | units, receipts, commits | the new pack's review phase |
+| Review clean | findings and verdicts | the new pack's ship checks |
+
+- The application maps the current milestone to the new pack by phase kind and
+  shows the result before the switch: phases kept, gates to answer again,
+  checks that start to apply. A switch it cannot map is refused.
+- The main session keeps its model; it receives the new pack's skills and prompt
+  at the next session (a new session is opened, because the skill set is part of
+  the stable prompt prefix).
+- Recorded in `change_workflow_switch` and on the timeline.
+
+### Tables
 
 | Table | Holds |
 |---|---|
 | `workflow_pack` | id, source (git URL or bundled), name |
-| `workflow_pack_version` | pack id, version or commit, the parsed manifest, the skills snapshot, installed at; **immutable** |
-| `project.workflow_pack_version_id` | the pack used by **new** Shapings and changes |
-| `change.workflow_pack_version_id` | pinned when the change is created |
+| `workflow_pack_version` | pack id, version or commit, parsed manifest, skills snapshot, installed at; **immutable** |
+| `project.workflow_pack_version_id` | the pack for new Shapings and changes |
+| `change.workflow_pack_version_id` | the pack of the change |
 | `change_phase` history rows | pack version, phase id, phase kind, entered, left |
-| `change_workflow_switch` | from and to pack version, phase mapping applied, by the user, at |
-
-- Changing the project's workflow is allowed at any time; it applies to new work.
-- An open change keeps its pack version until the user **switches it**
-  explicitly: the application maps its current phase to the new pack by phase
-  kind, shows the result (phases kept, gates to answer again, checks that start
-  to apply), and refuses a switch it cannot map.
-- History rows keep their own pack version, so old timelines stay readable.
+| `change_workflow_switch` | from and to pack version, milestone, phase mapping, by, at |
 
 ## 5. Skills shipped by livespec
 
@@ -217,11 +241,12 @@ A phase kind tells the core which tools and checks apply (for example only a
 | `skill_source` | git repository and ref, URL, local folder, or bundled |
 | `skill_version` | source, commit or content hash, files stored under the app data dir, fetched at; immutable |
 | `skill` | name, description, kind (`workflow` from a pack, `shared` such as coding-standards or a UI style), version |
-| `project_skill` | which shared skills a project uses, optionally limited to roles or phases |
+| `project_skill_setting` | per project: a shared skill **disabled**, or limited to roles or phases. Shared skills in the app library are **enabled in every project by default** (decided); a project turns one off in its settings |
 
-Workflow skills come with the pack version. Shared skills are added by the user
-(import from a git repository, a URL or a folder, like Multica) and attached to
-projects. **Update from source** creates a new version; new sessions use it,
+Workflow skills come with the pack version. Shared skills live in an **app-level
+library** (import from a git repository, a URL or a folder, like Multica) and
+apply to every project unless the project disables them. (MCP servers differ:
+a project opts in, because they reach external systems.) **Update from source** creates a new version; new sessions use it,
 running sessions keep theirs (stable prompt prefix, reproducible runs).
 
 ### Delivery without manual installation
