@@ -3,6 +3,7 @@ name = "pi-acp"
 version = "0.1.0"
 description = "ACP (Agent Client Protocol) adapter for the pi coding agent"
 edition.workspace = true
+rust-version.workspace = true
 publish = false
 
 [dependencies]

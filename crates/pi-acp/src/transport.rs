@@ -51,8 +51,10 @@ where
     let outbound_tx = adapter.outbound();
 
     let mut buf = Vec::with_capacity(1024);
+    // `buf` accumulates one line across loop iterations: a cancelled
+    // `read_until` keeps the bytes it already read, so it is cleared only
+    // after a complete line has been consumed.
     loop {
-        buf.clear();
         let read = tokio::select! {
             read = input.read_until(b'\n', &mut buf) => read,
             frame = outbound_rx.recv() => {
@@ -65,7 +67,7 @@ where
                 }
             }
         }?;
-        if read == 0 {
+        if read == 0 && buf.is_empty() {
             break; // clean EOF
         }
         let ended_with_newline = buf.last() == Some(&b'\n');
@@ -83,10 +85,12 @@ where
             if !ended_with_newline {
                 break;
             }
+            buf.clear();
             continue;
         }
 
         handle_line(adapter, &outbound_tx, line).await;
+        buf.clear();
 
         if !ended_with_newline {
             // Trailing bytes after the final newline: the peer closed
@@ -232,5 +236,42 @@ mod tests {
         let out = rx.recv().await.unwrap_or_default();
         assert_eq!(out["id"], json!(4));
         assert_eq!(out["error"]["code"], json!(-32601));
+    }
+
+    #[tokio::test]
+    async fn partial_line_survives_interleaved_outbound_frame() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (mut client, server) = tokio::io::duplex(4096);
+        let (server_read, server_write) = tokio::io::split(server);
+        let mut adapter = Adapter::new();
+        let queue = adapter.outbound();
+        let task = tokio::spawn(async move {
+            run(BufReader::new(server_read), server_write, &mut adapter).await
+        });
+
+        // Half a request line, then an outbound frame wins the select!.
+        client
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":5,")
+            .await
+            .unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        queue.send(json!({"interleaved": true})).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        client.write_all(b"\"method\":\"x\"}\n").await.unwrap();
+        client.shutdown().await.unwrap();
+        drop(queue);
+
+        let mut out = String::new();
+        client.read_to_string(&mut out).await.unwrap();
+        task.await.unwrap().unwrap();
+        let frames: Vec<Value> = out
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(frames.len(), 2, "no spurious parse error: {out}");
+        assert_eq!(frames[0], json!({"interleaved": true}));
+        assert_eq!(frames[1]["id"], json!(5));
+        assert_eq!(frames[1]["error"]["code"], json!(-32601));
     }
 }

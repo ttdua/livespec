@@ -199,13 +199,13 @@ pub fn temp_dir(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "pi-acp-{tag}-{}-{}",
         std::process::id(),
-        nanos_suffix()
+        unique_counter()
     ));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     dir
 }
 
-fn nanos_suffix() -> u64 {
+fn unique_counter() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     COUNTER.fetch_add(1, Ordering::Relaxed)
@@ -283,8 +283,8 @@ pub fn sole_log_path(dir: &std::path::Path, prefix: &str, suffix: &str) -> std::
     matches[0].clone()
 }
 
-/// Read one `{pid}`-templated log file in `dir` matching `glob_prefix`
-/// (e.g. "stdin-"), asserting exactly one match exists.
+/// Read one `{pid}`-templated log file in `dir` matching `prefix`
+/// + `suffix` (e.g. "stdin-"), asserting exactly one match exists.
 pub fn sole_log(dir: &std::path::Path, prefix: &str, suffix: &str) -> String {
     std::fs::read_to_string(sole_log_path(dir, prefix, suffix)).expect("read log")
 }

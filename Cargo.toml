@@ -4,6 +4,7 @@ members = ["crates/pi-acp"]
 
 [workspace.package]
 edition = "2024"
+rust-version = "1.88"
 
 [workspace.dependencies]
 agent-client-protocol = "5"

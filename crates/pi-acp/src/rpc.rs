@@ -4,7 +4,7 @@
 //! crate's connection machinery) so it has exact control over the wire
 //! contract: strict LF-delimited output, `\r\n`-tolerant input, and
 //! spec error responses for malformed frames. Typed ACP payloads come
-//! from the official schema via `agent_client_protocol::schema::v1`.
+//! from the official schema via `agent_client_protocol::v1::schema`.
 
 use agent_client_protocol::v1::schema::Error as AcpError;
 use serde_json::{Value, json};
