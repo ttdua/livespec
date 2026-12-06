@@ -1,0 +1,156 @@
+# pi-acp
+
+An [Agent Client Protocol](https://agentclientprotocol.com) (ACP, protocol v1)
+adapter for the [pi](https://github.com/badlogic/pi-mono) coding agent. It
+speaks ACP over stdio and drives one `pi --mode rpc` process per session.
+
+Supported: pi >= 1.0.4, macOS and Linux.
+
+## Install
+
+Download `pi-acp-v<semver>-<target>.tar.gz` from the GitHub release for tag
+`pi-acp-v<semver>` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`,
+`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`; each has a
+`.sha256`). The archive contains `pi-acp` and this README.
+
+Or build from source:
+
+```sh
+cargo build --release -p pi-acp   # -> target/release/pi-acp
+```
+
+```sh
+pi-acp --version   # pi-acp <version>
+pi-acp --help
+```
+
+Point your ACP client at the `pi-acp` executable (no arguments). stdout
+carries protocol frames only; diagnostics go to stderr.
+
+## pi discovery
+
+Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
+`PI_ACP_PI_CANDIDATES`.
+
+| Variable | Meaning |
+|---|---|
+| `PI_ACP_PI_BIN` | Absolute path of the pi executable. Highest priority. |
+| `PI_ACP_PI_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
+
+`initialize` runs `pi --version`; a missing or too-old pi fails there.
+
+## `initialize` result
+
+```json
+{
+  "protocolVersion": 1,
+  "agentCapabilities": {
+    "loadSession": false,
+    "promptCapabilities": {},
+    "mcpCapabilities": {"http": true, "sse": false},
+    "sessionCapabilities": {"resume": {}, "close": {}}
+  },
+  "agentInfo": {"name": "pi-acp", "version": "<version>"},
+  "authMethods": []
+}
+```
+
+## Sessions and `_meta.piAcp`
+
+`session/new` and `session/resume` accept `_meta.piAcp` (unknown keys are
+ignored; a non-object `piAcp` is `-32602`):
+
+| Key | Type | Effect |
+|---|---|---|
+| `tools` | `string[]` | Allowlist, passed to pi as `--tools`. |
+| `excludeTools` | `string[]` | Denylist, passed as `--exclude-tools`. Wins over `tools`. |
+| `skills` | `string[]` | Absolute skill paths, one `--skill` each. |
+| `title` | `string` | Session name, passed as `--name`. |
+
+`ask_user_question` is always excluded, even when named in `tools`.
+
+```json
+{"method": "session/new", "params": {
+  "cwd": "/abs/project",
+  "mcpServers": [],
+  "_meta": {"piAcp": {
+    "tools": ["read", "bash", "mcp__docs__*"],
+    "excludeTools": ["write"],
+    "skills": ["/abs/skills/review"],
+    "title": "Review"
+  }}
+}}
+```
+
+`cwd` must be absolute. `session/resume` respawns pi with the same session id.
+If the previous conversation cannot be restored, the adapter reports the
+context loss to the client.
+
+## MCP servers
+
+stdio and HTTP servers from `mcpServers` are exposed to pi through an embedded
+bridge extension (exposure `direct`), written to
+`${XDG_CACHE_HOME:-~/.cache}/pi-acp/<version>/pi-acp-bridge.ts`. SSE servers
+are rejected with `-32602`.
+
+**Allowlist rule:** when `_meta.piAcp.tools` is set, MCP tools are only
+offered if the list contains matching `mcp__<server>__*` (or exact
+`mcp__<server>__<tool>`) entries.
+
+## Config options
+
+| `configId` | Category | Values |
+|---|---|---|
+| `model` | `model` | `<provider>/<id>` |
+| `thinkingLevel` | `thought_level` | pi levels, verbatim |
+
+Changing `thinkingLevel` mid-turn takes effect on the next step. An unknown
+value is rejected without touching pi.
+
+## Usage and warnings
+
+- The `session/prompt` response carries `_meta.piAcp.usage`:
+  `{inputTokens, outputTokens, cachedReadTokens, cachedWriteTokens, totalTokens}`
+  (`totalTokens` is the sum of the four).
+- When pi knows the context window, a `usage_update` is sent before the
+  response.
+- Extension dialogs (`select`, `confirm`, `input`, `editor`) cannot be shown:
+  they are cancelled and a warning is emitted. Clients that advertise
+  `clientCapabilities.session.notices` get a `Notice` update; others get an
+  `agent_message_chunk` with
+  `_meta: {"piAcp": {"warning": "extension_ui_cancelled", "method": "<method>"}}`.
+
+## Errors
+
+| Code | Meaning |
+|---|---|
+| `-32001` | pi not found |
+| `-32002` | session not found (`data.sessionId`) |
+| `-32003` | a turn is already in flight |
+| `-32004` | unsupported pi version (minimum 1.0.4) |
+| `-32005` | pi runtime failure |
+| `-32602` | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server) |
+| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors |
+
+## Testing
+
+`cargo test --workspace` is hermetic: black-box tests spawn `pi-acp` with a
+scrubbed environment and a scripted `fake-pi` binary (test-only, not shipped).
+`fake-pi` is configured by env vars: `FAKE_PI_VERSION`, `FAKE_PI_FIXTURE`
+(JSONL script), `FAKE_PI_EVENT_TRIGGER`, `FAKE_PI_ARGS_LOG`, `FAKE_PI_ENV_LOG`,
+`FAKE_PI_CWD_LOG`, `FAKE_PI_STDIN_LOG` (paths may contain `{pid}`),
+`FAKE_PI_EXIT_GATE`, `FAKE_PI_EXIT_CODE` and `FAKE_PI_FAIL_START_GATE`
+(one-shot startup failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
+
+### Real pi (opt-in)
+
+`tests/real_pi.rs` starts the real `pi` on `PATH` with a stub stdio MCP server
+(`tests/support/stub_mcp_server.ts`, run by `bun`) and checks that pi calls
+its `echo` tool. It needs pi >= 1.0.4, a configured model and `bun`; it calls
+a real model.
+
+```sh
+PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi -- --ignored --nocapture
+```
+
+Without `PI_ACP_REAL_PI=1` the test skips. It runs in a temp directory.

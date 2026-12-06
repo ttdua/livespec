@@ -1,0 +1,131 @@
+# Release (issue 07): cross-compiled binaries for macOS (arm64, x64) and
+# Linux (x64, arm64), attached to the GitHub release for the pushed tag.
+# Distribution is a download, not a build (PRD story 20).
+#
+# Linux targets are musl and fully static ("static enough to run on stock
+# OS images"): each is verified inside a `scratch` container — an image
+# with no shell, no libc, nothing — by running `pi-acp --version`, which
+# answers before any stdio transport or pi discovery (see src/main.rs).
+
+name: pi-acp-release
+
+on:
+  push:
+    tags: ["pi-acp-v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest # arm64 runner: native build + native run check
+            use-cross: false
+          - target: x86_64-apple-darwin
+            os: macos-latest # arm64 runner: cross-compile; run check via Rosetta 2
+            use-cross: false
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            use-cross: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            use-cross: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # Prebuilt `cross` (runs cargo inside a target toolchain container).
+      - uses: taiki-e/install-action@v2
+        if: matrix.use-cross
+        with:
+          tool: cross
+
+      - name: build (release)
+        run: |
+          if [ "${{ matrix.use-cross }}" = "true" ]; then
+            cross build --release --locked --target ${{ matrix.target }}
+          else
+            cargo build --release --locked --target ${{ matrix.target }}
+          fi
+
+      - name: smoke — binary executes
+        run: |
+          # x64 runners need a qemu arm64 binfmt handler to execute the
+          # aarch64 static binary under --platform linux/arm64.
+          if [ "${{ matrix.target }}" = "aarch64-unknown-linux-musl" ]; then
+            docker run --privileged --rm tonistiigi/binfmt --install arm64
+          fi
+          bin="target/${{ matrix.target }}/release/pi-acp"
+          case "${{ matrix.target }}" in
+            aarch64-apple-darwin)
+              "$bin" --version ;;
+            x86_64-apple-darwin)
+              # Rosetta 2 ships on the arm64 GitHub macOS runners.
+              arch -x86_64 "$bin" --version ;;
+            x86_64-unknown-linux-musl)
+              info=$(file "$bin"); echo "$info"; grep -Eq 'statically linked|static-pie linked' <<<"$info"
+              # `docker run scratch` is illegal (reserved name): bake a
+              # FROM scratch image instead — no shell, no libc, so the
+              # binary must carry everything it needs.
+              docker build -t piacp-smoke -f- . <<'EOF'
+          FROM scratch
+          COPY target/x86_64-unknown-linux-musl/release/pi-acp /pi-acp
+          ENTRYPOINT ["/pi-acp"]
+          EOF
+              docker run --rm piacp-smoke --version ;;
+            aarch64-unknown-linux-musl)
+              info=$(file "$bin"); echo "$info"; grep -Eq 'statically linked|static-pie linked' <<<"$info"
+              docker build --platform linux/arm64 -t piacp-smoke -f- . <<'EOF'
+          FROM scratch
+          COPY target/aarch64-unknown-linux-musl/release/pi-acp /pi-acp
+          ENTRYPOINT ["/pi-acp"]
+          EOF
+              docker run --rm --platform linux/arm64 piacp-smoke --version ;;
+          esac
+
+      - name: package
+        run: |
+          dist="pi-acp-${GITHUB_REF_NAME#pi-acp-}-${{ matrix.target }}"
+          mkdir "$dist"
+          cp "target/${{ matrix.target }}/release/pi-acp" "$dist/"
+          cp crates/pi-acp/README.md "$dist/README.md"
+          tar czf "$dist.tar.gz" "$dist"
+          shasum -a 256 "$dist.tar.gz" > "$dist.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: pi-acp-*.tar.gz*
+
+  release:
+    name: attach to release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/pi-acp-*.tar.gz*

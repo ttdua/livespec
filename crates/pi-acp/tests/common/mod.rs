@@ -123,6 +123,18 @@ impl AdapterProcess {
         }
     }
 
+    /// Like [`Self::next_frame`] with a caller-chosen deadline (real-model turns).
+    pub fn next_frame_within(&self, timeout: Duration) -> Value {
+        let line = self.lines.recv_timeout(timeout).unwrap_or_else(|_| {
+            panic!(
+                "timed out after {timeout:?}; stderr: {:?}",
+                self.stderr_text()
+            )
+        });
+        serde_json::from_str(line.trim_end_matches('\n'))
+            .unwrap_or_else(|e| panic!("frame is not JSON ({e}): {line:?}"))
+    }
+
     pub fn next_frame(&self) -> Value {
         let line = self.next_line();
         serde_json::from_str(line.trim_end_matches('\n'))
