@@ -36,7 +36,8 @@
 
 ## Contract deviations
 
-- None. Controller rulings changed only test wording, not contract shapes:
+- Test helpers / `PackageJson` (internal): added `license?: string`, which `license.test.ts` needs to read the `license` field of each manifest. Found by verify iteration 1 and recorded at finalize; plan.md updated. No public contract changed.
+- Controller rulings that changed only test wording, not contract shapes:
   - Ruling 2: the "workspaces are linked" test checks the `bun.lock` `workspaces` entries instead of `node_modules/@livespec/*`, because Bun 1.4.5 does not link a workspace that nothing depends on. The plan.md Task 1 and Task 2 step text was updated to match.
 
 ---
