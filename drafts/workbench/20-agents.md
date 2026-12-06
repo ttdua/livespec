@@ -696,55 +696,65 @@ Example: the orchestrator decides *that* a message goes to `per-ip-cap` (agent,
 routing skill); the routing tool checks that the change exists and is not
 closed, stores the Input and delivers it (code).
 
-## Model roster and rule-based matching (proposal; supersedes the tier mapping above)
+## Model selection: three independent axes (proposal; supersedes the tier mapping and the roster draft above)
 
-No Jev for now: models are chosen by rules. Unlike pi-jev-pilot (one model per
-tier), the workbench has a **roster**: many models from many ACP agents, several
-of them at the same level, like a team with several seniors, juniors and
-freshers.
+| Axis | Property of | What it decides | Values |
+|---|---|---|---|
+| **Tier** | the model (weights, knowledge, training data) | how much the model *knows*: whether it can handle rare or deep knowledge | `basic` · `broad` · `deep` · `frontier` (pi-jev-pilot rubric) |
+| **Effort** | the launch (thinking level) | how *carefully* the agent works: longer thinking, more tool calls, more checking, fewer misses | `low` · `medium` · `high` · `xhigh` · `max` |
+| **Strengths** | the model | what the model is *good at* | `coding` · `review` · `reasoning` · `ui-design` (first list; extendable) |
 
-### Roster entry (Settings → Agents → Models)
+The axes are independent: a long but familiar task needs a `broad` model at
+high effort; a short task needing rare knowledge needs a `deep` or `frontier`
+model; risky work raises effort, never the tier (pi-jev-pilot rule).
 
-| Field | Values | Meaning |
-|---|---|---|
-| agent + model | e.g. `pi / openai/sol-6.2`, `pi / anthropic/opus-5.5`, `gemini-cli / gemini-4-neon` | read from each agent over ACP; the user picks which go into the roster |
-| level | `fresher` · `junior` · `senior` · `principal` | how much the model can be trusted with; several models may share a level |
-| strengths | tags from a fixed list (below), each optionally weighted | what the model is good at |
-| cost | `low` · `medium` · `high` | used to break ties |
-| limits | max concurrent sessions, context size, enabled | |
-| thinking | default level and allowed range | |
+### Roster (Settings → Agents → Models)
 
-Fixed strength tags (first proposal): `spec-writing`, `planning`,
-`frontend`, `backend`, `systems`, `data`, `security`, `testing`, `review`,
-`refactor`, `long-context`, `vision`, `speed`.
+Many models from many ACP agents; **several models can share a tier** (peers).
 
-### Task profile (derived by code)
+```text
+(example layout)
+Model                          tier      strengths                  cost   effort range
+pi / openai/sol-6.2            frontier  reasoning, coding, review  high   low–max
+pi / anthropic/opus-5.5        frontier  coding, review, reasoning  high   low–max
+gemini-cli / gemini-4-neon     frontier  ui-design, reasoning       medium low–high
+pi / anthropic/sonnet-5.5      deep      coding, review             medium low–xhigh
+pi / openai/mini               basic     coding                     low    low–medium
+```
 
-Every session launch gets a profile from data the application already has:
+### What each launch needs
 
-| Input | Example |
+| Need | Decided by |
 |---|---|
-| role | shaping, main, scout, implementer, reviewer (persona), verifier |
-| required level | from unit difficulty (low → junior, medium → senior, high → principal), from role (main and shaping ≥ senior, scout ≥ fresher), raised one level per failed attempt |
-| wanted strengths | from role (reviewer → `review`), unit tags (`security`, `ui` → `frontend`, `migration` → `data`), file kinds (`*.svelte` → `frontend`), context size (`long-context`) |
-| change mode | `budget` / `standard` / `premium`, per project and per change |
+| tier | Jev (when enabled) or rules: role and unit difficulty set a minimum tier |
+| effort | Jev (when enabled) or rules: unit difficulty, risk tags, attempt number (each failed attempt raises effort first) |
+| strengths wanted | rules (code): role (reviewer, verifier → `review`; shaping, main in define/plan → `reasoning`; implementer → `coding`), unit tags and file kinds (`ui`, `*.svelte` → `ui-design`) |
 
-### Matching rule (code)
+### Choosing the model (code)
 
-1. **Filter:** enabled, level ≥ required, a free session slot, context large
-   enough.
-2. **Score** each candidate: strength match (sum of matched strength weights),
-   minus a penalty for each level above the required one (do not waste a
-   principal on a fresher task), adjusted by mode (`budget` favours low cost,
-   `premium` favours higher level).
-3. **Ties between peers:** least busy first, then least recently used, so equal
-   models share the work.
-4. **Diversity:** a reviewer or verifier of a unit or change never uses the
-   model that implemented it, when a peer exists.
-5. **Retry:** after a failed attempt the next attempt prefers a peer that has
-   not tried the unit, before raising the level.
-6. **Nothing fits:** relax in order (cost, strengths, then the level by one step
-   up); if still nothing, the launch waits as `queued` and the change shows why.
+1. Filter: enabled, tier ≥ needed, supports the needed effort, free slot.
+2. Prefer models whose strengths match; then the lowest tier that satisfies the
+   need (do not use `frontier` for `basic` work); the mode (`budget` /
+   `standard` / `premium`) shifts this, as in pi-jev-pilot.
+3. Among peers: least busy, then least recently used.
+4. A reviewer or verifier avoids the model that implemented the work, when a
+   peer exists. A retry prefers a peer that has not tried the unit.
+5. Nothing fits: relax strengths, then raise the tier one step (never to
+   `frontier` as a fallback); else the launch waits, with the reason shown.
+
+The model, tier, effort and the reason are recorded on every step.
+
+### Jev (System One)
+
+Integrated as an **optional decider behind a port**, off by default:
+
+- When enabled (API key present), each launch asks Jev for **tier** and
+  **effort** from the task brief and role, with the pi-jev-pilot rubrics and a
+  short timeout; strengths and the final model choice stay in code.
+- When Jev is off, slow, failing or the key is missing, the rules above decide.
+  The application never depends on Jev to run.
+- Every Jev decision and its fallback are recorded, so rules and Jev can be
+  compared on real launches.
 
 The chosen model, its score and the reason are recorded on the step and shown
 on the timeline. The user can override the model of a change, a unit or a
