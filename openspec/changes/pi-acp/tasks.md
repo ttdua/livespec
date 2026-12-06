@@ -38,11 +38,11 @@ Blocked by: 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 Implement `translator.rs`: text and thinking chunks, the tool call lifecycle, write/edit diffs resolved against the cwd
-- [ ] 5.2 Implement `extension_ui.rs` and route each dialog to a cancel reply plus a session warning (a notice, or a marked message chunk)
-- [ ] 5.3 Implement `usage.rs`: sum the assistant `message_end` usage, read `get_session_stats`, build `usage_update` and `_meta.piAcp.usage`
-- [ ] 5.4 Implement `turn.rs` and `session/prompt`/`session/cancel` in `agent.rs`: detached turn, turn-in-flight guard, stop reasons, inline `set_config_option` during a turn
-- [ ] 5.5 Black-box tests with JSONL fixtures: text and thoughts, tool lifecycle, edit and write diffs, prompt during a turn, cancel, cancel with no turn, dialog with and without notices, dialog outside a turn, fire-and-forget ignored, usage response and usage update, thought level change during and between turns
+- [x] 5.1 Implement `translator.rs`: text and thinking chunks, the tool call lifecycle, write/edit diffs resolved against the cwd
+- [x] 5.2 Implement `extension_ui.rs` and route each dialog to a cancel reply plus a session warning (a notice, or a marked message chunk)
+- [x] 5.3 Implement `usage.rs`: sum the assistant `message_end` usage, read `get_session_stats`, build `usage_update` and `_meta.piAcp.usage`
+- [x] 5.4 Implement `turn.rs` and `session/prompt`/`session/cancel` in `agent.rs`: detached turn, turn-in-flight guard, stop reasons, inline `set_config_option` during a turn
+- [x] 5.5 Black-box tests with JSONL fixtures: text and thoughts, tool lifecycle, edit and write diffs, prompt during a turn, cancel, cancel with no turn, dialog with and without notices, dialog outside a turn, fire-and-forget ignored, usage response and usage update, thought level change during and between turns
 
 ## 6. Crash recovery
 
