@@ -237,7 +237,8 @@ mod tests {
         .await;
         let out = rx.recv().await.unwrap_or_default();
         assert_eq!(out["id"], json!(4));
-        assert_eq!(out["error"]["code"], json!(-32601));
+        // No such session: `start_prompt` answered (not method dispatch).
+        assert_eq!(out["error"]["code"], json!(-32002));
     }
 
     #[tokio::test]

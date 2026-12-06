@@ -291,6 +291,111 @@ pub fn sole_log(dir: &std::path::Path, prefix: &str, suffix: &str) -> String {
     std::fs::read_to_string(sole_log_path(dir, prefix, suffix)).expect("read log")
 }
 
+/// Borrow owned env pairs for [`AdapterProcess::spawn`].
+pub fn env_refs(pairs: &[(String, String)]) -> Vec<(&str, &str)> {
+    pairs
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect()
+}
+
+/// Spawn the adapter on fake pi (argv/env/cwd/stdin logs under `dir`,
+/// `FAKE_PI_ENV_LOG` included) plus `extra` env, and initialize it.
+pub fn spawn_initialized(
+    dir: &std::path::Path,
+    fixture: &str,
+    extra: &[(&str, &str)],
+) -> AdapterProcess {
+    let mut env = fake_pi_env(dir, &fixture_path(fixture));
+    env.push((
+        "FAKE_PI_ENV_LOG".to_string(),
+        dir.join("env-{pid}.log").display().to_string(),
+    ));
+    let mut all = env_refs(&env);
+    all.extend_from_slice(extra);
+    let mut p = AdapterProcess::spawn(&all);
+    initialize(&mut p);
+    p
+}
+
+/// Send one request and return its response frame (asserting the id).
+pub fn call(p: &mut AdapterProcess, id: u64, method: &str, params: Value) -> Value {
+    p.send_json(&request(id, method, params));
+    let frame = p.next_frame();
+    assert_eq!(frame["id"], json!(id), "unexpected frame: {frame}");
+    frame
+}
+
+/// Send `initialize` and assert success.
+pub fn initialize(p: &mut AdapterProcess) {
+    p.send_json(&request(1, "initialize", initialize_params()));
+    let frame = p.next_frame();
+    assert!(frame.get("result").is_some(), "initialize failed: {frame}");
+}
+
+/// The pid encoded in the single `<prefix><pid><suffix>` log in `dir`.
+pub fn sole_log_pid(dir: &std::path::Path, prefix: &str, suffix: &str) -> u32 {
+    let path = sole_log_path(dir, prefix, suffix);
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .expect("log file name");
+    name[prefix.len()..name.len() - suffix.len()]
+        .parse()
+        .expect("pid in log name")
+}
+
+/// Every `<prefix><pid><suffix>` log in `dir` as `(pid, content)`.
+pub fn logs_by_pid(dir: &std::path::Path, prefix: &str, suffix: &str) -> Vec<(u32, String)> {
+    let mut out: Vec<(u32, String)> = std::fs::read_dir(dir)
+        .expect("read log dir")
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let pid = name
+                .strip_prefix(prefix)?
+                .strip_suffix(suffix)?
+                .parse::<u32>()
+                .ok()?;
+            Some((pid, std::fs::read_to_string(e.path()).ok()?))
+        })
+        .collect();
+    out.sort_by_key(|(pid, _)| *pid);
+    out
+}
+
+/// Whether any `<prefix>*` file exists in `dir`.
+pub fn has_log(dir: &std::path::Path, prefix: &str) -> bool {
+    std::fs::read_dir(dir)
+        .expect("read log dir")
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().starts_with(prefix))
+}
+
+/// Poll `ps` until `pid` no longer exists (or is a zombie), or panic.
+pub fn wait_pid_gone(pid: u32) {
+    let deadline = Instant::now() + FRAME_TIMEOUT;
+    loop {
+        let out = Command::new("/bin/ps")
+            .args(["-o", "stat=", "-p", &pid.to_string()])
+            .output()
+            .expect("run ps");
+        let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if stat.is_empty() || stat.starts_with('Z') {
+            return;
+        }
+        if Instant::now() >= deadline {
+            panic!("pid {pid} still running (stat {stat:?})");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Parse a log line holding one JSON value.
+pub fn json_line(content: &str) -> Value {
+    serde_json::from_str(content.trim()).unwrap_or_else(|e| panic!("bad JSON log {content:?}: {e}"))
+}
+
 /// Build a JSON-RPC 2.0 request frame.
 pub fn request(id: u64, method: &str, params: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})

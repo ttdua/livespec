@@ -14,8 +14,12 @@ pub mod codes {
     pub const PARSE_ERROR: i32 = -32700;
     pub const INVALID_REQUEST: i32 = -32600;
     pub const METHOD_NOT_FOUND: i32 = -32601;
-    #[allow(dead_code)] // used by later tasks
     pub const INVALID_PARAMS: i32 = -32602;
+    /// ACP resource-not-found: an unknown session id.
+    pub const SESSION_NOT_FOUND: i32 = -32002;
+    /// The pi process failed (spawn, closed pipe, timeout, rejected
+    /// command, extension file not writable).
+    pub const RUNTIME_FAILURE: i32 = -32005;
 }
 
 /// A frame read from stdin, classified per JSON-RPC 2.0.

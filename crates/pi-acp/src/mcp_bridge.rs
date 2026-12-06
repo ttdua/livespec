@@ -4,26 +4,23 @@ use std::collections::BTreeMap;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_client_protocol::v1::schema::{Error as AcpError, McpServer};
 use serde::Serialize;
 
-// Consumed by the session wiring in the next task.
-#[cfg_attr(not(test), allow(dead_code))]
 pub const MCP_SERVERS_ENV: &str = "PI_ACP_MCP_SERVERS";
 const EXPOSURE: &str = "direct";
 const EXTENSION_FILE: &str = "pi-acp-bridge.ts";
 const EXTENSION_SOURCE: &str = include_str!("../extension/pi-acp-bridge.ts");
 
 /// One server as the embedded extension expects it.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BridgeEntry {
     pub name: String,
     pub config: BridgeConfig,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum BridgeConfig {
@@ -40,7 +37,6 @@ pub enum BridgeConfig {
     },
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BridgeError {
     #[error("unsupported MCP transport for server {name}")]
@@ -54,7 +50,6 @@ impl From<BridgeError> for AcpError {
 }
 
 /// Map ACP MCP servers to bridge entries; only stdio and http are supported.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn to_bridge_entries(servers: &[McpServer]) -> Result<Vec<BridgeEntry>, BridgeError> {
     servers.iter().map(to_entry).collect()
 }
@@ -97,7 +92,6 @@ fn to_entry(server: &McpServer) -> Result<BridgeEntry, BridgeError> {
 }
 
 /// JSON for `PI_ACP_MCP_SERVERS`; `None` when there is nothing to register.
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn serialize_env(entries: &[BridgeEntry]) -> Option<String> {
     if entries.is_empty() {
         return None;
@@ -105,25 +99,30 @@ pub fn serialize_env(entries: &[BridgeEntry]) -> Option<String> {
     serde_json::to_string(entries).ok()
 }
 
-/// `${XDG_CACHE_HOME:-$HOME/.cache}/pi-acp/<version>`.
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn cache_root(get_env: impl Fn(&str) -> Option<String>) -> PathBuf {
-    let base = get_env("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(get_env("HOME").unwrap_or_default()).join(".cache"));
-    base.join("pi-acp").join(env!("CARGO_PKG_VERSION"))
+/// `${XDG_CACHE_HOME:-$HOME/.cache}/pi-acp/<version>`; `None` when
+/// neither variable holds an absolute path (a relative cache would land
+/// in the session cwd).
+pub fn cache_root(get_env: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    let absolute = |key: &str| get_env(key).map(PathBuf::from).filter(|p| p.is_absolute());
+    let base = absolute("XDG_CACHE_HOME").or_else(|| absolute("HOME").map(|h| h.join(".cache")))?;
+    Some(base.join("pi-acp").join(env!("CARGO_PKG_VERSION")))
 }
 
 /// Write the embedded extension under `cache_root` (atomically, only if changed).
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn materialize_extension(cache_root: &Path) -> io::Result<PathBuf> {
+    // Unique per call: concurrent sessions of one adapter must not share
+    // a temporary file.
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
     let target = cache_root.join(EXTENSION_FILE);
     if std::fs::read_to_string(&target).is_ok_and(|current| current == EXTENSION_SOURCE) {
         return Ok(target);
     }
     std::fs::create_dir_all(cache_root)?;
-    let temp = cache_root.join(format!(".{EXTENSION_FILE}.{}.tmp", std::process::id()));
+    let temp = cache_root.join(format!(
+        ".{EXTENSION_FILE}.{}.{}.tmp",
+        std::process::id(),
+        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::write(&temp, EXTENSION_SOURCE)?;
     let finish = std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o644))
         .and_then(|()| std::fs::rename(&temp, &target));
@@ -194,13 +193,31 @@ mod tests {
     fn cache_root_prefers_xdg_then_home() {
         let v = env!("CARGO_PKG_VERSION");
         let xdg = cache_root(|k| (k == "XDG_CACHE_HOME").then(|| "/xdg".to_string()));
-        assert_eq!(xdg, PathBuf::from("/xdg/pi-acp").join(v));
+        assert_eq!(xdg, Some(PathBuf::from("/xdg/pi-acp").join(v)));
         let home = cache_root(|k| match k {
             "XDG_CACHE_HOME" => Some(String::new()),
             "HOME" => Some("/h".into()),
             _ => None,
         });
-        assert_eq!(home, PathBuf::from("/h/.cache/pi-acp").join(v));
+        assert_eq!(home, Some(PathBuf::from("/h/.cache/pi-acp").join(v)));
+    }
+
+    #[test]
+    fn cache_root_requires_an_absolute_base() {
+        assert_eq!(cache_root(|_| None), None);
+        let relative = cache_root(|k| match k {
+            "XDG_CACHE_HOME" => Some("rel".into()),
+            "HOME" => Some(String::new()),
+            _ => None,
+        });
+        assert_eq!(relative, None);
+    }
+
+    #[test]
+    fn bridge_guards_non_array_input() {
+        let src = EXTENSION_SOURCE;
+        let guard_at = src.find("Array.isArray(entries)").unwrap();
+        assert!(guard_at < src.find("for (const entry").unwrap());
     }
 
     #[test]

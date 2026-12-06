@@ -5,12 +5,9 @@ use std::path::PathBuf;
 use agent_client_protocol::v1::schema::Error as AcpError;
 use serde_json::{Map, Value};
 
-// Consumed by the session wiring in the next task.
-#[cfg_attr(not(test), allow(dead_code))]
 const META_KEY: &str = "piAcp";
 
 /// Per-session launch options carried in `_meta.piAcp`.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SessionMeta {
     pub tools: Option<Vec<String>>,
@@ -20,7 +17,6 @@ pub struct SessionMeta {
 }
 
 /// An invalid `_meta.piAcp` value.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid _meta.piAcp.{key}: {reason}")]
 pub struct MetaError {
@@ -36,7 +32,6 @@ impl From<MetaError> for AcpError {
 
 impl SessionMeta {
     /// Parse the request `_meta` map; absent `_meta` or `piAcp` yields defaults.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn parse(meta: Option<&Map<String, Value>>) -> Result<SessionMeta, MetaError> {
         let Some(raw) = meta.and_then(|m| m.get(META_KEY)) else {
             return Ok(SessionMeta::default());

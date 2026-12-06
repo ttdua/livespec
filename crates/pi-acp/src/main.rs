@@ -2,10 +2,13 @@
 
 mod acp_surface;
 mod agent;
+mod config_options;
 mod discovery;
 mod launch;
 mod mcp_bridge;
 mod rpc;
+mod runtime;
+mod session;
 mod session_meta;
 mod transport;
 

@@ -1,0 +1,315 @@
+//! Black-box tests: `session/new` spawns one fake pi per session with the
+//! expected argv, cwd and environment, and rejects bad input before any
+//! process exists.
+
+mod common;
+
+use std::path::Path;
+
+use common::{
+    AdapterProcess, call, has_log, json_line, logs_by_pid, sole_log, spawn_initialized, temp_dir,
+};
+use serde_json::{Value, json};
+
+const FIXTURE: &str = "session-basic.jsonl";
+
+fn new_session(p: &mut AdapterProcess, cwd: &Path, extra: Value) -> Value {
+    let mut params = json!({"cwd": cwd, "mcpServers": []});
+    if let (Some(target), Some(extra)) = (params.as_object_mut(), extra.as_object()) {
+        for (k, v) in extra {
+            target.insert(k.clone(), v.clone());
+        }
+    }
+    call(p, 2, "session/new", params)
+}
+
+fn argv(dir: &Path) -> Vec<String> {
+    serde_json::from_value(json_line(&sole_log(dir, "args-", ".log"))).expect("argv array")
+}
+
+fn flag_value(argv: &[String], flag: &str) -> Option<String> {
+    let i = argv.iter().position(|a| a == flag)?;
+    argv.get(i + 1).cloned()
+}
+
+/// Open a session with `_meta.piAcp = meta` and return the pi argv.
+fn argv_with_meta(tag: &str, meta: Value) -> Vec<String> {
+    let dir = temp_dir(tag);
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let frame = new_session(&mut p, &dir, json!({"_meta": {"piAcp": meta}}));
+    assert!(frame.get("result").is_some(), "{frame}");
+    argv(&dir)
+}
+
+fn error_code(frame: &Value) -> i64 {
+    frame["error"]["code"].as_i64().unwrap_or_default()
+}
+
+#[test]
+fn new_session_spawns_pi_with_rpc_and_session_id() {
+    let dir = temp_dir("launch-new");
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let frame = new_session(&mut p, &dir, json!({}));
+    let session_id = frame["result"]["sessionId"].as_str().expect("sessionId");
+    assert!(uuid_like(session_id), "{session_id}");
+    assert!(frame["result"]["configOptions"].is_array(), "{frame}");
+
+    let argv = argv(&dir);
+    assert_eq!(argv[..2], ["--mode", "rpc"]);
+    assert_eq!(
+        flag_value(&argv, "--session-id").as_deref(),
+        Some(session_id)
+    );
+    let cwd = sole_log(&dir, "cwd-", ".log");
+    assert_eq!(
+        Path::new(cwd.trim()).canonicalize().unwrap(),
+        dir.canonicalize().unwrap()
+    );
+}
+
+fn uuid_like(id: &str) -> bool {
+    id.len() == 36 && id.chars().filter(|c| *c == '-').count() == 4
+}
+
+#[test]
+fn concurrent_sessions_spawn_separate_processes() {
+    // The prompt half of this scenario (updates carry their own
+    // sessionId) needs turns and lands with Task 5.
+    let dir = temp_dir("launch-concurrent");
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let a = new_session(&mut p, &dir, json!({}));
+    let b = call(
+        &mut p,
+        3,
+        "session/new",
+        json!({"cwd": dir, "mcpServers": []}),
+    );
+    let ids = [
+        a["result"]["sessionId"].as_str().expect("a").to_string(),
+        b["result"]["sessionId"].as_str().expect("b").to_string(),
+    ];
+    assert_ne!(ids[0], ids[1]);
+
+    let logs = logs_by_pid(&dir, "args-", ".log");
+    assert_eq!(logs.len(), 2, "two pi processes: {logs:?}");
+    assert_ne!(logs[0].0, logs[1].0);
+    let mut spawned: Vec<String> = logs
+        .iter()
+        .map(|(_, content)| {
+            let argv: Vec<String> = serde_json::from_value(json_line(content)).expect("argv");
+            flag_value(&argv, "--session-id").expect("--session-id")
+        })
+        .collect();
+    spawned.sort();
+    let mut expected = ids.to_vec();
+    expected.sort();
+    assert_eq!(spawned, expected);
+}
+
+#[test]
+fn relative_cwd_is_rejected_without_spawn() {
+    let dir = temp_dir("launch-relative");
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let frame = call(
+        &mut p,
+        2,
+        "session/new",
+        json!({"cwd": "relative/dir", "mcpServers": []}),
+    );
+    assert_eq!(error_code(&frame), -32602, "{frame}");
+    assert!(!has_log(&dir, "args-"));
+}
+
+#[test]
+fn allowlist_limits_offered_tools() {
+    let argv = argv_with_meta("launch-allow", json!({"tools": ["read", "bash"]}));
+    assert_eq!(flag_value(&argv, "--tools").as_deref(), Some("read,bash"));
+}
+
+#[test]
+fn exclude_list_is_passed() {
+    let argv = argv_with_meta("launch-exclude", json!({"excludeTools": ["write"]}));
+    assert_eq!(
+        flag_value(&argv, "--exclude-tools").as_deref(),
+        Some("write,ask_user_question")
+    );
+}
+
+#[test]
+fn interactive_tools_always_excluded() {
+    let argv = argv_with_meta("launch-interactive", json!({}));
+    assert_eq!(
+        flag_value(&argv, "--exclude-tools").as_deref(),
+        Some("ask_user_question")
+    );
+    assert!(!argv.contains(&"--tools".to_string()));
+}
+
+#[test]
+fn skills_are_passed() {
+    let argv = argv_with_meta("launch-skills", json!({"skills": ["/s/a", "/s/b"]}));
+    let skills: Vec<&str> = argv
+        .windows(2)
+        .filter(|w| w[0] == "--skill")
+        .map(|w| w[1].as_str())
+        .collect();
+    assert_eq!(skills, ["/s/a", "/s/b"]);
+}
+
+#[test]
+fn allowlist_with_mcp_pattern_is_verbatim() {
+    let argv = argv_with_meta(
+        "launch-mcp-pattern",
+        json!({"tools": ["read", "mcp__livespec__*"]}),
+    );
+    assert_eq!(
+        flag_value(&argv, "--tools").as_deref(),
+        Some("read,mcp__livespec__*")
+    );
+}
+
+#[test]
+fn invalid_meta_is_rejected_without_spawn() {
+    let dir = temp_dir("launch-bad-meta");
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let frame = new_session(
+        &mut p,
+        &dir,
+        json!({"_meta": {"piAcp": {"skills": ["relative/skill"]}}}),
+    );
+    assert_eq!(error_code(&frame), -32602, "{frame}");
+    let msg = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains("skills"), "{msg}");
+    assert!(!has_log(&dir, "args-"));
+}
+
+#[test]
+fn exclusion_wins_over_allowlist() {
+    let argv = argv_with_meta(
+        "launch-exclusion-wins",
+        json!({"tools": ["read", "write"], "excludeTools": ["write"]}),
+    );
+    assert_eq!(flag_value(&argv, "--tools").as_deref(), Some("read,write"));
+    assert_eq!(
+        flag_value(&argv, "--exclude-tools").as_deref(),
+        Some("write,ask_user_question")
+    );
+}
+
+#[test]
+fn interactive_tool_in_allowlist_stays_excluded() {
+    let argv = argv_with_meta(
+        "launch-interactive-allow",
+        json!({"tools": ["read", "ask_user_question"]}),
+    );
+    assert_eq!(
+        flag_value(&argv, "--tools").as_deref(),
+        Some("read,ask_user_question")
+    );
+    let excluded = flag_value(&argv, "--exclude-tools").expect("--exclude-tools");
+    assert!(excluded.split(',').any(|t| t == "ask_user_question"));
+}
+
+#[test]
+fn sse_server_is_rejected_without_spawn() {
+    let dir = temp_dir("launch-sse");
+    let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+    let frame = new_session(
+        &mut p,
+        &dir,
+        json!({"mcpServers": [{"type": "sse", "name": "legacy", "url": "https://x/sse", "headers": []}]}),
+    );
+    assert_eq!(error_code(&frame), -32602, "{frame}");
+    let msg = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains("legacy"), "{msg}");
+    assert!(!has_log(&dir, "args-"));
+}
+
+fn stdio_server() -> Value {
+    json!({"name": "fs", "command": "/bin/mcp-fs", "args": ["--root", "/w"], "env": [{"name": "K", "value": "V"}]})
+}
+
+#[test]
+fn unwritable_bridge_cache_fails_session() {
+    use std::os::unix::fs::PermissionsExt;
+    if effective_uid_is_root() {
+        return; // root ignores the 0555 mode
+    }
+    let dir = temp_dir("launch-unwritable");
+    let cache = temp_dir("launch-unwritable-cache");
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let cache_str = cache.display().to_string();
+    let mut p = spawn_initialized(&dir, FIXTURE, &[("XDG_CACHE_HOME", &cache_str)]);
+    let frame = new_session(&mut p, &dir, json!({"mcpServers": [stdio_server()]}));
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(error_code(&frame), -32005, "{frame}");
+    let msg = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains(&cache_str), "{msg}");
+    assert!(!has_log(&dir, "args-"));
+}
+
+fn effective_uid_is_root() -> bool {
+    std::process::Command::new("/usr/bin/id")
+        .arg("-u")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "0")
+        .unwrap_or(false)
+}
+
+/// Open a session declaring `servers` with a writable cache; return
+/// (argv, pi env).
+fn launch_with_servers(tag: &str, servers: Value, extra: &[(&str, &str)]) -> (Vec<String>, Value) {
+    let dir = temp_dir(tag);
+    let cache = temp_dir(&format!("{tag}-cache"));
+    let cache_str = cache.display().to_string();
+    let mut env = vec![("XDG_CACHE_HOME", cache_str.as_str())];
+    env.extend_from_slice(extra);
+    let mut p = spawn_initialized(&dir, FIXTURE, &env);
+    let frame = new_session(&mut p, &dir, json!({"mcpServers": servers}));
+    assert!(frame.get("result").is_some(), "{frame}");
+    (argv(&dir), json_line(&sole_log(&dir, "env-", ".log")))
+}
+
+fn bridge_entries(env: &Value) -> Value {
+    let raw = env["PI_ACP_MCP_SERVERS"]
+        .as_str()
+        .expect("PI_ACP_MCP_SERVERS set");
+    serde_json::from_str(raw).expect("valid JSON")
+}
+
+#[test]
+fn stdio_mcp_server_reaches_bridge_env() {
+    let (argv, env) = launch_with_servers("launch-stdio", json!([stdio_server()]), &[]);
+    assert_eq!(
+        bridge_entries(&env),
+        json!([{"name": "fs", "config": {
+            "command": "/bin/mcp-fs", "args": ["--root", "/w"], "env": {"K": "V"}, "exposure": "direct"
+        }}])
+    );
+    let bridge = flag_value(&argv, "-e").expect("-e flag");
+    assert!(bridge.ends_with("pi-acp-bridge.ts"), "{bridge}");
+    assert!(Path::new(&bridge).is_file());
+}
+
+#[test]
+fn http_mcp_server_reaches_bridge_env() {
+    let server = json!({"type": "http", "name": "web", "url": "https://x/mcp",
+        "headers": [{"name": "Authorization", "value": "Bearer t"}]});
+    let (_, env) = launch_with_servers("launch-http", json!([server]), &[]);
+    let entries = bridge_entries(&env);
+    let config = &entries[0]["config"];
+    assert_eq!(config["url"], json!("https://x/mcp"));
+    assert_eq!(config["headers"]["Authorization"], json!("Bearer t"));
+    assert_eq!(config["exposure"], json!("direct"));
+}
+
+#[test]
+fn no_servers_strip_inherited_mcp_env() {
+    let (argv, env) = launch_with_servers(
+        "launch-no-servers",
+        json!([]),
+        &[("PI_ACP_MCP_SERVERS", "leak")],
+    );
+    assert!(env.get("PI_ACP_MCP_SERVERS").is_none(), "{env}");
+    assert!(!argv.contains(&"-e".to_string()));
+}

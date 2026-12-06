@@ -8,6 +8,10 @@ export default function (pi) {
     console.error("pi-acp-bridge: invalid PI_ACP_MCP_SERVERS:", error);
     return;
   }
+  if (!Array.isArray(entries)) {
+    console.error("pi-acp-bridge: PI_ACP_MCP_SERVERS is not a JSON array");
+    return;
+  }
   for (const entry of entries) {
     try {
       pi.registerMcpServer(entry.name, entry.config);

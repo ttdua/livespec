@@ -7,11 +7,9 @@ use crate::mcp_bridge::{BridgeEntry, MCP_SERVERS_ENV, serialize_env};
 use crate::session_meta::SessionMeta;
 
 /// Tools that need an interactive UI the ACP adapter cannot provide.
-#[cfg_attr(not(test), allow(dead_code))]
 pub const INTERACTIVE_TOOLS: &[&str] = &["ask_user_question"];
 
 /// Environment changes to apply on top of the inherited environment.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnvOverrides {
     pub set: Vec<(String, String)>,
@@ -19,8 +17,6 @@ pub struct EnvOverrides {
 }
 
 /// Everything needed to spawn one `pi --mode rpc` process.
-// `program` and `cwd` are consumed by the spawner in the next task.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct SpawnSpec {
     pub program: PathBuf,
@@ -33,7 +29,6 @@ pub struct SpawnSpec {
 
 impl SpawnSpec {
     /// Arguments after the program name.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn argv(&self) -> Vec<OsString> {
         let mut argv: Vec<OsString> = vec![
             "--mode".into(),
@@ -64,7 +59,6 @@ impl SpawnSpec {
         argv
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn env_overrides(&self) -> EnvOverrides {
         let servers = self
             .bridge_path

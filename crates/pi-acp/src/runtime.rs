@@ -1,0 +1,411 @@
+//! One `pi --mode rpc` child process and its JSONL RPC channel.
+//!
+//! Commands go to pi's stdin; pi's stdout carries responses and events.
+//! Every [`PiRuntime::call`] gets a fresh id, and the read loop routes
+//! each `{"type":"response"}` frame back to its caller by id, so several
+//! calls may be outstanding at once and none depends on a turn. Every
+//! other frame (agent events and `extension_ui_request`) is forwarded
+//! to the events channel returned by [`PiRuntime::spawn`].
+//!
+//! [`PiRuntime`] is a cheap handle (an `Arc` inside). Writes are
+//! serialized on an async mutex. The child is killed when the last
+//! handle drops (`kill_on_drop`); [`PiRuntime::reap`] terminates it
+//! deterministically.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use agent_client_protocol::v1::schema::Error as AcpError;
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, Command};
+use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot};
+use tokio::time::timeout;
+
+use crate::launch::SpawnSpec;
+use crate::rpc::codes;
+
+/// Upper bound for one pi RPC command (write plus response).
+pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long `reap` waits for pi to exit after stdin closes.
+const REAP_GRACE: Duration = Duration::from_secs(2);
+
+type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Value>>>>;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RuntimeError {
+    #[error("failed to spawn pi: {0}")]
+    Spawn(String),
+    #[error("the pi process closed while `{command}` was in flight: {detail}")]
+    Closed { command: String, detail: String },
+    #[error("timed out waiting for pi to answer `{command}`")]
+    Timeout { command: String },
+    #[error("pi rejected `{command}`: {message}")]
+    CommandFailed { command: String, message: String },
+}
+
+impl From<RuntimeError> for AcpError {
+    fn from(err: RuntimeError) -> Self {
+        AcpError::new(codes::RUNTIME_FAILURE, err.to_string())
+    }
+}
+
+/// One live pi process, shared by handle.
+#[derive(Clone)]
+pub struct PiRuntime {
+    inner: Arc<RuntimeInner>,
+}
+
+struct RuntimeInner {
+    /// Taken by `reap`, so a second call is a no-op.
+    child: Mutex<Option<Child>>,
+    /// `None` once `reap` closed it.
+    stdin: AsyncMutex<Option<ChildStdin>>,
+    pending: Pending,
+    next_id: AtomicU64,
+    /// Set when pi's stdout closes (pi exited).
+    exited: Arc<AtomicBool>,
+}
+
+impl PiRuntime {
+    /// Spawn pi from `spec` and return the handle plus its events channel.
+    ///
+    /// # Errors
+    /// [`RuntimeError::Spawn`] when the process cannot start.
+    pub fn spawn(
+        spec: &SpawnSpec,
+    ) -> Result<(PiRuntime, mpsc::UnboundedReceiver<Value>), RuntimeError> {
+        let mut command = Command::new(&spec.program);
+        command
+            .args(spec.argv())
+            .current_dir(&spec.cwd)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            // pi's own diagnostics pass through to the adapter's stderr.
+            .stderr(std::process::Stdio::inherit())
+            .kill_on_drop(true);
+        let env = spec.env_overrides();
+        for key in &env.remove {
+            command.env_remove(key);
+        }
+        command.envs(env.set.iter().map(|(k, v)| (k, v)));
+
+        let mut child = command
+            .spawn()
+            .map_err(|e| RuntimeError::Spawn(format!("{}: {e}", spec.program.display())))?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| RuntimeError::Spawn("stdin pipe missing".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| RuntimeError::Spawn("stdout pipe missing".into()))?;
+
+        let pending: Pending = Arc::default();
+        let exited = Arc::new(AtomicBool::new(false));
+        let (events_tx, events_rx) = mpsc::unbounded_channel();
+        tokio::spawn(read_loop(
+            stdout,
+            Arc::clone(&pending),
+            events_tx,
+            Arc::clone(&exited),
+        ));
+        let runtime = PiRuntime {
+            inner: Arc::new(RuntimeInner {
+                child: Mutex::new(Some(child)),
+                stdin: AsyncMutex::new(Some(stdin)),
+                pending,
+                next_id: AtomicU64::new(0),
+                exited,
+            }),
+        };
+        Ok((runtime, events_rx))
+    }
+
+    /// Whether pi's stdout has closed (the process exited or is exiting).
+    #[expect(dead_code, reason = "crash detection lands with respawn (Task 6)")]
+    pub fn is_exited(&self) -> bool {
+        self.inner.exited.load(Ordering::SeqCst)
+    }
+
+    /// Send `command` (with `fields` merged in) and await its response.
+    /// Returns the response's `data` (`Null` when absent).
+    ///
+    /// # Errors
+    /// `Closed` when pi went away, `Timeout` after [`RPC_TIMEOUT`],
+    /// `CommandFailed` when pi answered `success: false`.
+    pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
+        let id = self.next_id();
+        let (tx, rx) = oneshot::channel();
+        lock(&self.inner.pending).insert(id.clone(), tx);
+        let outcome = timeout(RPC_TIMEOUT, async {
+            self.write(&command_frame(&id, command, fields), command)
+                .await?;
+            rx.await.map_err(|_| RuntimeError::Closed {
+                command: command.to_owned(),
+                detail: "stdout closed".into(),
+            })
+        })
+        .await;
+        // Drop the waiter on every failure path; a no-op on success.
+        lock(&self.inner.pending).remove(&id);
+        let response = outcome.map_err(|_| RuntimeError::Timeout {
+            command: command.to_owned(),
+        })??;
+        response_data(command, response)
+    }
+
+    /// Send `command` without awaiting a response.
+    ///
+    /// # Errors
+    /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
+    #[expect(dead_code, reason = "used by session/cancel (Task 5)")]
+    pub async fn notify(&self, command: &str, fields: Value) -> Result<(), RuntimeError> {
+        let frame = command_frame(&self.next_id(), command, fields);
+        timeout(RPC_TIMEOUT, self.write(&frame, command))
+            .await
+            .map_err(|_| RuntimeError::Timeout {
+                command: command.to_owned(),
+            })?
+    }
+
+    /// Terminate pi: close stdin, wait up to 2 s, then kill and wait.
+    /// Idempotent.
+    pub async fn reap(&self) {
+        // Closing stdin asks pi to exit. A writer stuck past the RPC
+        // timeout cannot block the kill below.
+        if let Ok(mut stdin) = timeout(RPC_TIMEOUT, self.inner.stdin.lock()).await {
+            stdin.take();
+        }
+        let Some(mut child) = lock(&self.inner.child).take() else {
+            return;
+        };
+        if timeout(REAP_GRACE, child.wait()).await.is_err() {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+        }
+    }
+
+    fn next_id(&self) -> String {
+        self.inner
+            .next_id
+            .fetch_add(1, Ordering::Relaxed)
+            .to_string()
+    }
+
+    async fn write(&self, frame: &Value, command: &str) -> Result<(), RuntimeError> {
+        let closed = |detail: String| RuntimeError::Closed {
+            command: command.to_owned(),
+            detail,
+        };
+        let mut line = frame.to_string();
+        line.push('\n');
+        let mut guard = self.inner.stdin.lock().await;
+        let stdin = guard
+            .as_mut()
+            .ok_or_else(|| closed("stdin already closed".into()))?;
+        stdin
+            .write_all(line.as_bytes())
+            .await
+            .map_err(|e| closed(e.to_string()))?;
+        stdin.flush().await.map_err(|e| closed(e.to_string()))
+    }
+}
+
+/// Lock a std mutex; poisoning only follows a panic elsewhere, and the
+/// guarded maps stay consistent, so the data is used as is.
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn command_frame(id: &str, command: &str, fields: Value) -> Value {
+    let mut frame = json!({"id": id, "type": command});
+    if let (Some(target), Value::Object(extra)) = (frame.as_object_mut(), fields) {
+        target.extend(extra);
+    }
+    frame
+}
+
+fn response_data(command: &str, response: Value) -> Result<Value, RuntimeError> {
+    if response.get("success").and_then(Value::as_bool) == Some(false) {
+        return Err(RuntimeError::CommandFailed {
+            command: command.to_owned(),
+            message: response
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown error")
+                .to_owned(),
+        });
+    }
+    Ok(response.get("data").cloned().unwrap_or(Value::Null))
+}
+
+/// Route pi's stdout until it closes, then mark the runtime exited.
+async fn read_loop<R: AsyncRead + Unpin>(
+    stdout: R,
+    pending: Pending,
+    events: mpsc::UnboundedSender<Value>,
+    exited: Arc<AtomicBool>,
+) {
+    route_frames(stdout, &pending, &events).await;
+    exited.store(true, Ordering::SeqCst);
+    // Pending callers see their sender dropped and report `Closed`.
+    lock(&pending).clear();
+}
+
+async fn route_frames<R: AsyncRead + Unpin>(
+    stdout: R,
+    pending: &Pending,
+    events: &mpsc::UnboundedSender<Value>,
+) {
+    let mut reader = BufReader::new(stdout);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        match reader.read_line(&mut line).await {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        let text = line.trim_end_matches(['\r', '\n']);
+        if text.is_empty() {
+            continue;
+        }
+        let Ok(frame) = serde_json::from_str::<Value>(text) else {
+            eprintln!("pi-acp: ignoring non-JSON pi output: {text:?}");
+            continue;
+        };
+        if frame.get("type").and_then(Value::as_str) == Some("response") {
+            let waiter = frame
+                .get("id")
+                .and_then(response_id_key)
+                .and_then(|key| lock(pending).remove(&key));
+            if let Some(waiter) = waiter {
+                let _ = waiter.send(frame);
+            }
+            // A response nobody awaits (timed out or `notify`) is dropped.
+            continue;
+        }
+        // Events, including `extension_ui_request`, belong to the session.
+        // A dropped receiver must not stop response routing.
+        let _ = events.send(frame);
+    }
+}
+
+/// Normalize a response `id` (number or string) into a correlation key.
+fn response_id_key(id: &Value) -> Option<String> {
+    match id {
+        Value::Number(n) => Some(n.to_string()),
+        Value::String(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_frames_carry_id_type_and_fields() {
+        let frame = command_frame("7", "set_model", json!({"provider": "a", "modelId": "x"}));
+        assert_eq!(
+            frame,
+            json!({"id": "7", "type": "set_model", "provider": "a", "modelId": "x"})
+        );
+        assert_eq!(
+            command_frame("1", "get_state", Value::Null),
+            json!({"id": "1", "type": "get_state"})
+        );
+    }
+
+    #[test]
+    fn response_id_keys_accept_numbers_and_strings() {
+        assert_eq!(response_id_key(&json!(42)).as_deref(), Some("42"));
+        assert_eq!(response_id_key(&json!("r-9")).as_deref(), Some("r-9"));
+        assert_eq!(response_id_key(&json!(null)), None);
+    }
+
+    #[test]
+    fn failed_response_maps_to_command_failed() {
+        let err = response_data(
+            "set_model",
+            json!({"type": "response", "success": false, "error": "Model not found"}),
+        )
+        .unwrap_err();
+        assert_eq!(
+            err,
+            RuntimeError::CommandFailed {
+                command: "set_model".into(),
+                message: "Model not found".into()
+            }
+        );
+        assert_eq!(i32::from(AcpError::from(err).code), -32005);
+        assert_eq!(
+            response_data("x", json!({"success": true})).unwrap(),
+            Value::Null
+        );
+    }
+
+    #[tokio::test]
+    async fn read_loop_routes_responses_and_forwards_everything_else() {
+        let pending: Pending = Arc::default();
+        let (tx_a, rx_a) = oneshot::channel();
+        let (tx_b, rx_b) = oneshot::channel();
+        lock(&pending).insert("1".into(), tx_a);
+        lock(&pending).insert("2".into(), tx_b);
+        let input = concat!(
+            "{\"type\":\"response\",\"id\":\"2\",\"success\":true}\n",
+            "{\"type\":\"extension_ui_request\",\"id\":\"ui-1\",\"method\":\"select\"}\n",
+            "not json\n",
+            "\r\n",
+            "{\"type\":\"response\",\"id\":\"99\",\"success\":true}\n",
+            "{\"type\":\"message_update\"}\r\n",
+            "{\"type\":\"response\",\"id\":1,\"success\":true}\n",
+        );
+        let (events_tx, mut events_rx) = mpsc::unbounded_channel();
+        let exited = Arc::new(AtomicBool::new(false));
+        read_loop(
+            input.as_bytes(),
+            Arc::clone(&pending),
+            events_tx,
+            Arc::clone(&exited),
+        )
+        .await;
+
+        assert_eq!(
+            rx_b.await.unwrap()["id"],
+            json!("2"),
+            "out of order is fine"
+        );
+        assert_eq!(rx_a.await.unwrap()["id"], json!(1), "numeric id matches");
+        let mut events = Vec::new();
+        while let Ok(e) = events_rx.try_recv() {
+            events.push(e["type"].clone());
+        }
+        assert_eq!(
+            events,
+            [json!("extension_ui_request"), json!("message_update")]
+        );
+        assert!(exited.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn read_loop_end_releases_pending_callers() {
+        let pending: Pending = Arc::default();
+        let (tx, rx) = oneshot::channel();
+        lock(&pending).insert("5".into(), tx);
+        let (events_tx, _rx) = mpsc::unbounded_channel();
+        read_loop(
+            b"".as_slice(),
+            Arc::clone(&pending),
+            events_tx,
+            Arc::default(),
+        )
+        .await;
+        assert!(rx.await.is_err(), "sender dropped → Closed");
+    }
+}
