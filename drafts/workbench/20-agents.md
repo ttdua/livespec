@@ -380,3 +380,97 @@ The change page has an **Interrupt** action, separate from Pause:
 | Interrupt | cancels the main session's current turn at once, including a running tool call (as Esc in pi), and stops its subagents; the session then waits for the user's next message. Inputs not yet read stay queued. Not a failed attempt |
 
 Interrupt is a user action only; no agent or rule triggers it.
+
+## Shaping: from issues, PRs and ideas to changes (proposal; supersedes "triage")
+
+In pi-livespec, `shape` is the first phase of a change (`interview-me`, optional
+`idea-refine`, scout when the code is unfamiliar, self gate), and a shape that is
+too big becomes an initiative (`initiative_propose` → `initiative` gate → several
+change issues in `shape`). The workbench moves shaping **before** any change
+exists, so an issue or a PR is never turned into a change directly.
+
+### Concept
+
+A **Shaping** is a discussion that turns inputs into zero or more approved
+changes. It has its own agent session and its own conversation with the user.
+
+| | Shaping | Change |
+|---|---|---|
+| Input | issues, PRs, chat messages, references to docs and changes | an approved shaping brief |
+| Agent | **shaping agent**: one coding-agent session over ACP, read-only (read, search, `gh`/forge reads through livespec tools), may dispatch scouts | change main agent |
+| Talks to the user | yes, in the shaping's own thread | through requests and the project chat |
+| Output | a **shaping brief** with a set of proposed changes | code, spec delta, PR |
+| Ends | approved (changes created), declined, or merged into another shaping | merged or abandoned |
+
+The change phases become **define → plan → build → review → ship**; `shape` is
+no longer a change phase.
+
+### Flow
+
+```text
+User sends issue / PR / idea (+ refs) in the project chat
+        │ orchestrator: create a Shaping (or add to an open one the refs point to)
+        ▼
+Shaping session  ── investigate ── verify ── discuss with the user ──┐
+  (read-only; scouts for unfamiliar code; reads issue/PR threads)    │
+        │                                                            │
+        ▼                                                            │
+Shaping brief  ── Shaping review screen ── request changes ──────────┘
+        │ approve
+        ▼
+Changes created (not started), each with its full context;
+issue/PR gets one comment + labels
+```
+
+1. **Open.** The user sends issues, PRs or an idea to the orchestrator. The
+   orchestrator only opens a Shaping (or adds the inputs to an open Shaping the
+   references point to) and links its thread in the chat. It never decides
+   anything about the content.
+2. **Investigate and verify.** The shaping agent reads the inputs and their
+   threads, reproduces or checks the claims where it can (read-only: reading
+   code, history, existing specs; scouts for wider surveys), and records
+   **findings with evidence**: what is confirmed, what is not, what is unclear.
+3. **Discuss.** The shaping agent talks with the user in the Shaping thread, one
+   concrete question at a time (`interview-me`, `idea-refine`). The user can add
+   inputs and references at any time; they are Inputs to the shaping session.
+4. **Brief.** When the user and the agent agree, the agent writes the
+   **shaping brief** (structured, below) and requests the **Shaping review**.
+5. **Approve.** On approval the application creates the changes, not started,
+   with their dependencies, and writes to the forge: one comment on each source
+   issue or PR, and the `livespec:<change>` labels.
+
+### Shaping brief (structured record)
+
+- **Sources:** the issues, PRs, messages and references, with their versions.
+- **Findings:** each claim checked, with status (confirmed, refuted, unclear) and
+  evidence (file and line, command and output, link).
+- **Decisions from the discussion:** what the user decided, in their words.
+- **Proposed outcome:** one or more new changes · amend an existing change (by
+  the scope rule) · small fix · no change (with reason).
+- **Per proposed change:** name, intent, scope, out of scope, affected
+  capabilities and requirements (references), constraints and decisions that
+  apply, open questions left for define, priority, `dependsOn`, the source items
+  it covers.
+
+### What a created change carries
+
+Every change created from a Shaping starts with its **context package**, which
+the main agent receives as its first Input when the user presses Start: the
+brief's part for this change, the findings and decisions, the source items, and
+references to the affected docs. Define starts from it; the change keeps a link
+to its Shaping, shown on the timeline as its first row.
+
+### Pull requests as input
+
+A PR sent to the orchestrator (for example, an external contribution) is
+shaped like an issue: the shaping agent reads its diff and discussion and
+proposes, for example, a change that adopts the PR's branch, a change that
+reimplements it, or declining with a comment. The PR is never merged or edited
+by the Shaping.
+
+### Where it shows
+
+- Board: a **Shaping** group above the phases, one row per open Shaping with its
+  status (investigating, waiting for you, brief ready).
+- Each Shaping has a page: its thread with the shaping agent, the inputs, the
+  findings, the brief.
