@@ -1,0 +1,63 @@
+# Agents: project orchestrator, change main agent, subagents (DRAFT)
+
+Status: draft, being discussed. Modelled on how pi-livespec works today
+(`pi-livespec/docs/architecture.md` "Subagents" and "Review",
+`openspec/specs/subagent-*`, `parallel-lanes`, `child-sessions`).
+
+## How pi-livespec works (reference)
+
+- One **parent session** (the pi session the user works in) owns the change:
+  it shapes, writes the spec and the plan itself, so it always holds the core of
+  the change. It keeps every piece of state, evidence, forge write and gate for
+  itself (ADR 0003, parent-owned evidence).
+- **Children** get role work through `subagent_dispatch <role>`: a fresh
+  context, a four-layer packet (role, protocol, flow skills, task with sources),
+  a structured result recorded by the parent.
+- Per-phase policy in the flow pack (`subagents:` entries) suggests when to
+  dispatch:
+  - shape, define, plan: `scout` when the code is unfamiliar (auto); in define
+    and plan an advisory `reviewer` of the spec or plan (always).
+  - build: `implementer` when `units>=3`, `difficulty>=medium` or
+    `context>=60%`; otherwise the parent builds the unit inline. A unit
+    `reviewer` when `difficulty>=medium`. Independent ready units can run in
+    parallel lanes (own worktree per unit, merged one at a time).
+  - review: always independent children: the whole-change `reviewer`, personas
+    by tag (security, performance, tests), and a `verifier` per finding.
+- Without a subagent executor every role runs inline and leaves the same records.
+- A child can ask the parent (`ask_parent`); the parent answers or turns it into
+  a question for the user.
+
+## The workbench model
+
+| Agent | One per | Runs as | Tools | Job |
+|---|---|---|---|---|
+| **Project orchestrator** | project | pi-durable conversation | livespec tools only (no bash, edit, read) | the project chat, triage, starting changes when the user presses Start, priorities and worker slots, relaying the user's instructions to a change's main agent |
+| **Change main agent** | change (one main session) | coding agent over ACP (pi by default) | the agent's own tools (read, edit, bash) + livespec "main" MCP tools | shape, define and plan itself; build inline or by dispatching implementers; dispatch reviewers and verifiers; request gates; ask questions |
+| **Subagent** | dispatch | coding agent over ACP, fresh context | role tools + livespec "child" MCP tools | scout, implementer, reviewer, verifier |
+
+- The main agent dispatches subagents through a livespec MCP tool; the
+  application's worker pool starts the child over ACP. This replaces
+  pi-subagents and works for any ACP agent.
+- The application, not any agent, owns state, evidence (runs `Verify`),
+  pushes, forge writes and the export of `specs/`.
+
+### The main session
+
+- Pressing **Start** creates the change's main session. It continues across app
+  restarts (ACP `session/resume`; pi keeps its session file).
+- The user can open a **new session** for the change: the old session writes a
+  handoff summary, the new session starts from it plus the change's records.
+  Sessions are listed on the change page; one is active.
+- The change page shows the main session's live progress (messages, tool calls,
+  subagent dispatches) next to the timeline.
+
+### Isolation note (to settle in worker-pool)
+
+The main agent has bash. Workers get no forge token, but the machine may still
+have git credentials (credential helper, SSH keys). The worker pool must run
+agents with an environment that cannot push (for example an isolated git config
+and no credential helper); pushes go through the application only.
+
+## Open question
+
+Build: who decides between inline and subagent per unit? (see the chat)
