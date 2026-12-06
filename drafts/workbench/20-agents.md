@@ -820,3 +820,35 @@ Consequences:
 - **Effort can still change inside a session**, per turn, when the agent exposes
   a thinking-level option (pi does, through ACP `thought_level`): for example
   higher effort for plan than for writing the PR description. To confirm.
+
+### Effort changes inside a session (decided)
+
+Before a significant turn of a long-lived session (main session of a change,
+Shaping session), for example a new phase or the answer to a gate, the
+application asks the decider for an effort level and delivers it **like a
+queued Input**: it never interrupts the running turn. The new level applies
+from the session's next step (ACP `session/set_config_option` on the
+`thought_level` option, sent between steps). An agent without a thinking-level
+option keeps its level. The change is recorded on the timeline.
+
+### Decider chain (decided, global)
+
+Model and effort decisions come from a **global decider chain** in app
+settings, tried in order:
+
+1. Jev (System One): URL, model, API key variable, timeout.
+2. Further System One compatible deciders as fallbacks, each with its own URL,
+   model, key variable and timeout (for example a Jev-compatible proxy).
+3. **Rules**, always last, built in, cannot be removed.
+
+A decider that times out, errors or returns an invalid answer is skipped and
+the next is asked. Every decision records which decider answered.
+
+### Agent roles (decided direction)
+
+Each ACP agent in the pool has **roles**: `orchestrator`, `worker`, or both.
+Only `worker` agents are candidates for Shaping, main and subagent sessions;
+only `orchestrator` agents can be chosen as a project's orchestrator. Adding a
+project asks for the repository **and the orchestrator** (agent and model).
+An `orchestrator` agent must support restricting its tools to the livespec
+orchestrator tools (pi: `--tools`); the application refuses the role otherwise.
