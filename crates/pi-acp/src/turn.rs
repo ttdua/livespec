@@ -1,0 +1,185 @@
+//! One detached `session/prompt` turn: send `prompt`, stream pi's
+//! events as `session/update` until `agent_settled`, then report usage
+//! and answer with the stop reason (design D7, D8, D10).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use agent_client_protocol::v1::schema::{ContentBlock, Error as AcpError, StopReason};
+use serde_json::{Value, json};
+
+use crate::event_tap::TurnLease;
+use crate::extension_ui::{self, UiKind};
+use crate::rpc;
+use crate::runtime::PiRuntime;
+use crate::sink::SessionSink;
+use crate::translator::Translator;
+use crate::usage::{self, TurnUsage};
+
+/// Best-effort limit for the end-of-turn `get_session_stats`.
+const STATS_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Cross-turn state of one session, shared with its turns.
+#[derive(Debug, Default)]
+pub struct TurnState {
+    /// Set by `session/cancel`; reset when a turn starts.
+    pub cancel_requested: AtomicBool,
+    /// pi reported, or a turn produced, at least one assistant message.
+    pub had_messages: AtomicBool,
+}
+
+pub struct Turn {
+    pub request_id: Value,
+    pub message: String,
+    pub runtime: PiRuntime,
+    pub lease: TurnLease,
+    pub state: Arc<TurnState>,
+    pub cwd: PathBuf,
+    pub sink: SessionSink,
+}
+
+/// How the event stream of a turn ended.
+#[derive(Default)]
+struct Outcome {
+    aborted: bool,
+    usage: TurnUsage,
+    /// At least one assistant `message_end` arrived.
+    replied: bool,
+}
+
+impl Turn {
+    pub async fn run(mut self) {
+        let result = self.drive().await;
+        let Turn {
+            request_id,
+            lease,
+            sink,
+            ..
+        } = self;
+        // Free the session before answering, so a prompt sent right after
+        // the response is never refused as "turn in flight".
+        drop(lease);
+        sink.respond(match result {
+            Ok(result) => rpc::ok_response(&request_id, result),
+            Err(e) => rpc::error_response(request_id, e),
+        });
+    }
+
+    async fn drive(&mut self) -> Result<Value, AcpError> {
+        self.lease.acquire().await;
+        let accepted = self
+            .runtime
+            .call("prompt", json!({"message": self.message}))
+            .await?;
+        let outcome = if is_handled(&accepted) {
+            Outcome::default()
+        } else {
+            self.stream().await
+        };
+        if outcome.replied {
+            self.state.had_messages.store(true, Ordering::SeqCst);
+        }
+        self.send_usage_update().await;
+        let cancelled = outcome.aborted || self.state.cancel_requested.load(Ordering::SeqCst);
+        let stop_reason = if cancelled {
+            StopReason::Cancelled
+        } else {
+            StopReason::EndTurn
+        };
+        Ok(json!({
+            "stopReason": stop_reason,
+            "_meta": {"piAcp": {"usage": outcome.usage.to_meta()}},
+        }))
+    }
+
+    /// Stream events until `agent_settled` or the end of pi's stdout.
+    async fn stream(&mut self) -> Outcome {
+        let mut translator = Translator::new(self.cwd.clone());
+        let mut outcome = Outcome::default();
+        while let Some(event) = self.lease.recv().await {
+            if event.get("type").and_then(Value::as_str) == Some("agent_settled") {
+                outcome.aborted = event.get("aborted").and_then(Value::as_bool) == Some(true);
+                return outcome;
+            }
+            match extension_ui::classify(&event) {
+                UiKind::Dialog { id, method, title } => {
+                    self.sink
+                        .cancel_dialog(&self.runtime, id.as_ref(), &method, &title)
+                        .await;
+                }
+                UiKind::Ignored => {}
+                UiKind::NotUi => {
+                    if usage::is_assistant_message_end(&event) {
+                        outcome.replied = true;
+                        outcome.usage.add_message_end(&event);
+                    }
+                    for update in translator.translate(&event) {
+                        self.sink.send(&update);
+                    }
+                }
+            }
+        }
+        // pi's stdout closed mid-turn; crash reporting lands with respawn.
+        eprintln!("pi-acp: the pi event stream closed before the agent settled");
+        outcome
+    }
+
+    async fn send_usage_update(&self) {
+        let stats = self
+            .runtime
+            .call_within(STATS_TIMEOUT, "get_session_stats", Value::Null)
+            .await;
+        match stats {
+            Ok(stats) => {
+                if let Some(update) = usage::usage_update(&stats) {
+                    self.sink.send(&update);
+                }
+            }
+            Err(e) => eprintln!("pi-acp: no usage update: {e}"),
+        }
+    }
+}
+
+/// An extension consumed the prompt; no run starts.
+fn is_handled(accepted: &Value) -> bool {
+    accepted.get("disposition").and_then(Value::as_str) == Some("handled")
+}
+
+/// The pi `prompt` message: the prompt's text blocks joined by `\n`;
+/// other block kinds are ignored.
+pub fn prompt_text(blocks: &[ContentBlock]) -> String {
+    blocks
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Text(text) => Some(text.text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_client_protocol::v1::schema::{ResourceLink, TextContent};
+
+    #[test]
+    fn prompt_text_joins_text_blocks_only() {
+        let blocks = [
+            ContentBlock::Text(TextContent::new("a")),
+            ContentBlock::ResourceLink(ResourceLink::new("x", "file:///x")),
+            ContentBlock::Text(TextContent::new("b")),
+        ];
+        assert_eq!(prompt_text(&blocks), "a\nb");
+        assert_eq!(prompt_text(&[]), "");
+    }
+
+    #[test]
+    fn handled_disposition_is_detected() {
+        assert!(is_handled(&json!({"disposition": "handled"})));
+        assert!(!is_handled(&json!({"disposition": "started"})));
+        assert!(!is_handled(&Value::Null));
+    }
+}

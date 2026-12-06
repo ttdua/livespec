@@ -1,0 +1,155 @@
+//! The session table and the per-session requests: open, resume,
+//! close, config changes, prompts and cancellation.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use agent_client_protocol::v1::schema::{
+    CancelNotification, CloseSessionRequest, Error as AcpError, PromptRequest,
+    SetSessionConfigOptionRequest,
+};
+use serde_json::{Value, json};
+
+use crate::config_options;
+use crate::rpc::{codes, parse_params};
+use crate::session::{Session, session_not_found};
+use crate::turn::{Turn, prompt_text};
+
+#[derive(Default)]
+pub struct Sessions {
+    open: HashMap<String, Session>,
+    /// Sessions announced by the response being sent; their idle drains
+    /// start once that response is queued.
+    announced: Vec<String>,
+}
+
+impl Sessions {
+    /// Add an opened session; its idle drain starts after the response.
+    pub fn insert(&mut self, session_id: String, session: Session) {
+        self.announced.push(session_id.clone());
+        self.open.insert(session_id, session);
+    }
+
+    /// Remove and reap a live session; `false` when it is unknown.
+    pub async fn close_if_open(&mut self, session_id: &str) -> bool {
+        match self.open.remove(session_id) {
+            Some(session) => {
+                session.close().await;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Close every session (stdin EOF).
+    pub async fn close_all(&mut self) {
+        for (_, session) in self.open.drain() {
+            session.close().await;
+        }
+    }
+
+    /// Start the idle drains of the sessions just announced.
+    pub fn after_response(&mut self) {
+        for session_id in self.announced.drain(..) {
+            if let Some(session) = self.open.get(&session_id) {
+                session.start_idle_drain();
+            }
+        }
+    }
+
+    pub async fn close(&mut self, params: Value) -> Result<(), AcpError> {
+        let request: CloseSessionRequest = parse_params("session/close", params)?;
+        let session_id = request.session_id.to_string();
+        if self.close_if_open(&session_id).await {
+            Ok(())
+        } else {
+            Err(session_not_found(&session_id))
+        }
+    }
+
+    /// Apply a config option at once, even while a turn streams: pi
+    /// applies it to its next step, and `call` is id-correlated, so the
+    /// response never waits for the turn.
+    pub async fn set_config_option(&mut self, params: Value) -> Result<&Session, AcpError> {
+        let request: SetSessionConfigOptionRequest =
+            parse_params("session/set_config_option", params)?;
+        let session = self.get_mut(&request.session_id.to_string())?;
+        let config_id = request.config_id.to_string();
+        let value = request.value.as_value_id().ok_or_else(|| {
+            AcpError::new(
+                codes::INVALID_PARAMS,
+                format!("config option `{config_id}` expects a value id"),
+            )
+        })?;
+        config_options::apply(
+            &session.runtime,
+            &session.config_options,
+            &config_id,
+            &value.to_string(),
+        )
+        .await?;
+        // A model switch can change the available thinking levels. The
+        // change is applied already, so a failed refresh keeps the last
+        // options instead of failing the request.
+        match config_options::refresh(&session.runtime).await {
+            Ok((options, _state)) => session.config_options = options,
+            Err(e) => eprintln!("pi-acp: config options not refreshed: {e}"),
+        }
+        Ok(session)
+    }
+
+    /// Start a detached turn; it answers `id` through the session sink.
+    pub fn start_prompt(&mut self, id: Value, params: Value) -> Result<(), AcpError> {
+        let request: PromptRequest = parse_params("session/prompt", params)?;
+        let session_id = request.session_id.to_string();
+        let session = self.get_mut(&session_id)?;
+        let lease = session.events.begin_turn().ok_or_else(|| {
+            AcpError::new(
+                codes::TURN_IN_FLIGHT,
+                format!("a turn is already running on session {session_id}"),
+            )
+            .data(json!({"sessionId": session_id}))
+        })?;
+        session.turn.cancel_requested.store(false, Ordering::SeqCst);
+        let turn = Turn {
+            request_id: id,
+            message: prompt_text(&request.prompt),
+            runtime: session.runtime.clone(),
+            lease,
+            state: Arc::clone(&session.turn),
+            cwd: session.spec.cwd.clone(),
+            sink: session.sink.clone(),
+        };
+        tokio::spawn(turn.run());
+        Ok(())
+    }
+
+    /// `session/cancel`: flag the running turn (if any) and send pi
+    /// `abort` either way. Notifications get no answer, so problems go
+    /// to stderr.
+    pub async fn cancel(&mut self, params: Value) {
+        let notification: CancelNotification = match parse_params("session/cancel", params) {
+            Ok(notification) => notification,
+            Err(e) => {
+                eprintln!("pi-acp: ignoring session/cancel: {}", e.message);
+                return;
+            }
+        };
+        let session_id = notification.session_id.to_string();
+        let Some(session) = self.open.get(&session_id) else {
+            eprintln!("pi-acp: ignoring session/cancel for unknown session {session_id}");
+            return;
+        };
+        session.turn.cancel_requested.store(true, Ordering::SeqCst);
+        if let Err(e) = session.runtime.notify("abort", Value::Null).await {
+            eprintln!("pi-acp: cannot abort session {session_id}: {e}");
+        }
+    }
+
+    fn get_mut(&mut self, session_id: &str) -> Result<&mut Session, AcpError> {
+        self.open
+            .get_mut(session_id)
+            .ok_or_else(|| session_not_found(session_id))
+    }
+}

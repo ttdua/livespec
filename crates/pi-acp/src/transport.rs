@@ -102,10 +102,10 @@ where
     }
 
     // Drain whatever remains queued (a detached turn may still answer
-    // after EOF); close_outbound drops the adapter's sender so recv
-    // terminates once every in-flight turn is done.
+    // after EOF); shutdown closes the sessions and drops the adapter's
+    // sender, so recv terminates once every in-flight turn is done.
     drop(outbound_tx);
-    adapter.close_outbound();
+    adapter.shutdown().await;
     while let Some(frame) = outbound_rx.recv().await {
         write_frame(&mut output, &frame).await?;
     }
@@ -140,6 +140,7 @@ async fn handle_line(adapter: &mut Adapter, outbound: &mpsc::UnboundedSender<Val
                 Err(e) => rpc::error_response(id, e),
             };
             let _ = outbound.send(response);
+            adapter.after_response();
         }
         // Notifications are dispatched (session/cancel) but never
         // answered on the wire.
@@ -232,7 +233,7 @@ mod tests {
         handle_line(
             &mut a,
             &tx,
-            b"{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"session/prompt\",\"params\":{}}",
+            b"{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"nope\",\"prompt\":[]}}",
         )
         .await;
         let out = rx.recv().await.unwrap_or_default();

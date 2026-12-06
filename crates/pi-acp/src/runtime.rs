@@ -174,6 +174,19 @@ impl PiRuntime {
     /// `Closed` when pi went away, `Timeout` after [`RPC_TIMEOUT`],
     /// `CommandFailed` when pi answered `success: false`.
     pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
+        self.call_within(RPC_TIMEOUT, command, fields).await
+    }
+
+    /// [`PiRuntime::call`] with its own time limit.
+    ///
+    /// # Errors
+    /// As [`PiRuntime::call`], with `Timeout` after `limit`.
+    pub async fn call_within(
+        &self,
+        limit: Duration,
+        command: &str,
+        fields: Value,
+    ) -> Result<Value, RuntimeError> {
         let id = self.next_id();
         let (tx, rx) = oneshot::channel();
         if !self.inner.pending.register(id.clone(), tx) {
@@ -182,7 +195,7 @@ impl PiRuntime {
                 detail: "stdout closed".into(),
             });
         }
-        let outcome = timeout(RPC_TIMEOUT, async {
+        let outcome = timeout(limit, async {
             self.write(&command_frame(&id, command, fields), command)
                 .await?;
             rx.await.map_err(|_| RuntimeError::Closed {
@@ -203,10 +216,19 @@ impl PiRuntime {
     ///
     /// # Errors
     /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
-    #[expect(dead_code, reason = "used by session/cancel (Task 5)")]
     pub async fn notify(&self, command: &str, fields: Value) -> Result<(), RuntimeError> {
-        let frame = command_frame(&self.next_id(), command, fields);
-        timeout(RPC_TIMEOUT, self.write(&frame, command))
+        self.send(&command_frame(&self.next_id(), command, fields))
+            .await
+    }
+
+    /// Write `frame` verbatim (for example an `extension_ui_response`,
+    /// which carries pi's own id).
+    ///
+    /// # Errors
+    /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
+    pub async fn send(&self, frame: &Value) -> Result<(), RuntimeError> {
+        let command = frame.get("type").and_then(Value::as_str).unwrap_or("frame");
+        timeout(RPC_TIMEOUT, self.write(frame, command))
             .await
             .map_err(|_| RuntimeError::Timeout {
                 command: command.to_owned(),

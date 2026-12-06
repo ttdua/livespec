@@ -1,0 +1,8 @@
+{"on":"get_available_models","data":{"models":[{"id":"sonnet","name":"Claude Sonnet 4","provider":"anthropic","reasoning":true}]}}
+{"on":"get_available_thinking_levels","data":{"levels":["off","low","high"]}}
+{"on":"prompt","data":{"disposition":"started"}}
+{"on":"abort","data":{}}
+{"on":"set_thinking_level"}
+{"on":"get_state","data":{"model":{"id":"sonnet","provider":"anthropic"},"thinkingLevel":"low","messageCount":0}}
+{"on":"get_session_stats","data":{"tokens":{"input":150,"output":30,"cacheRead":120,"cacheWrite":5,"total":305},"cost":0.45,"contextUsage":{"tokens":60000,"contextWindow":200000,"percent":30}}}
+{"__turn__":[{"type":"message_end","message":{"role":"user","content":"hi","usage":{"input":999,"output":999,"cacheRead":999,"cacheWrite":999}}},{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"one"}},{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"toolUse","usage":{"input":100,"output":20,"cacheRead":80,"cacheWrite":5,"totalTokens":205}}},{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"stop","usage":{"input":50,"output":10,"cacheRead":40,"cacheWrite":0,"totalTokens":100}}},{"type":"agent_settled","aborted":false}]}

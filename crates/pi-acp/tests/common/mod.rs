@@ -439,3 +439,107 @@ pub fn pid_logs(dir: &std::path::Path) -> Vec<(u32, Value)> {
     out.sort_by_key(|(pid, _)| *pid);
     out
 }
+
+/// Spawn the adapter on fake pi and initialize it with `client_capabilities`.
+pub fn spawn_with_capabilities(
+    dir: &std::path::Path,
+    fixture: &str,
+    client_capabilities: Value,
+) -> AdapterProcess {
+    let env = fake_pi_env(dir, &fixture_path(fixture));
+    let mut p = AdapterProcess::spawn(&env_refs(&env));
+    let frame = call(
+        &mut p,
+        1,
+        "initialize",
+        json!({"protocolVersion": 1, "clientCapabilities": client_capabilities}),
+    );
+    assert!(frame.get("result").is_some(), "initialize failed: {frame}");
+    p
+}
+
+/// `session/new` in `cwd`; returns the session id.
+pub fn open_session(p: &mut AdapterProcess, id: u64, cwd: &std::path::Path) -> String {
+    let frame = call(p, id, "session/new", json!({"cwd": cwd, "mcpServers": []}));
+    frame["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("session/new failed: {frame}"))
+        .to_string()
+}
+
+/// The `session/prompt` params for one text block.
+pub fn prompt_params(session_id: &str, text: &str) -> Value {
+    json!({"sessionId": session_id, "prompt": [{"type": "text", "text": text}]})
+}
+
+/// Read frames until the response with `id`; returns the frames before
+/// it (in order) and the response.
+pub fn frames_until_response(p: &AdapterProcess, id: u64) -> (Vec<Value>, Value) {
+    let mut before = Vec::new();
+    loop {
+        let frame = p.next_frame();
+        if frame.get("id") == Some(&json!(id)) && frame.get("method").is_none() {
+            return (before, frame);
+        }
+        before.push(frame);
+    }
+}
+
+/// Send a prompt and collect its turn: the `session/update` params
+/// streamed before the response, and the response.
+pub fn run_turn(
+    p: &mut AdapterProcess,
+    id: u64,
+    session_id: &str,
+    text: &str,
+) -> (Vec<Value>, Value) {
+    p.send_json(&request(
+        id,
+        "session/prompt",
+        prompt_params(session_id, text),
+    ));
+    let (frames, response) = frames_until_response(p, id);
+    let updates = frames
+        .into_iter()
+        .map(|f| {
+            assert_eq!(
+                f["method"],
+                json!("session/update"),
+                "unexpected frame: {f}"
+            );
+            f["params"].clone()
+        })
+        .collect();
+    (updates, response)
+}
+
+/// The `sessionUpdate` discriminators of `updates`, in order.
+pub fn update_kinds(updates: &[Value]) -> Vec<String> {
+    updates
+        .iter()
+        .map(|u| {
+            u["update"]["sessionUpdate"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect()
+}
+
+/// Send a JSON-RPC notification.
+pub fn notify(p: &mut AdapterProcess, method: &str, params: Value) {
+    p.send_json(&json!({"jsonrpc": "2.0", "method": method, "params": params}));
+}
+
+/// Every stdin line of the single fake pi in `dir`, parsed as JSON.
+pub fn stdin_lines(dir: &std::path::Path) -> Vec<Value> {
+    read_json_lines(&sole_log_path(dir, "stdin-", ".log"))
+}
+
+/// The stdin command types of the single fake pi in `dir`, in order.
+pub fn stdin_types(dir: &std::path::Path) -> Vec<String> {
+    stdin_lines(dir)
+        .iter()
+        .map(|l| l["type"].as_str().unwrap_or_default().to_string())
+        .collect()
+}

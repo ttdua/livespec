@@ -2,45 +2,30 @@
 //! state turns share.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use agent_client_protocol::v1::schema::{Error as AcpError, McpServer, SessionConfigOption};
 use serde_json::{Map, Value, json};
-use tokio::sync::mpsc;
 
 use crate::config_options;
+use crate::event_tap::{EventHub, spawn_idle_drain};
 use crate::launch::SpawnSpec;
 use crate::mcp_bridge::{BridgeEntry, cache_root, materialize_extension, to_bridge_entries};
 use crate::rpc::codes;
 use crate::runtime::PiRuntime;
 use crate::session_meta::SessionMeta;
-
-/// The pi events receiver while the session is idle, plus the runtime
-/// generation it belongs to. A turn takes `rx` and gives it back when
-/// it ends.
-#[expect(dead_code, reason = "drained by turns (Task 5)")]
-pub struct EventTap {
-    pub rx: Option<mpsc::UnboundedReceiver<Value>>,
-    pub generation: u64,
-}
-
-/// Cross-turn state of one session (filled in by the turn tasks).
-#[derive(Debug, Default)]
-pub struct TurnState {}
+use crate::sink::SessionSink;
+use crate::turn::TurnState;
 
 pub struct Session {
-    #[expect(dead_code, reason = "respawn after a crash reuses it (Task 6)")]
+    /// Respawn after a crash reuses it (Task 6); turns read its cwd.
     pub spec: SpawnSpec,
     pub runtime: PiRuntime,
-    #[expect(dead_code, reason = "drained by turns (Task 5)")]
-    pub events: Arc<Mutex<EventTap>>,
-    #[expect(dead_code, reason = "used by turns (Task 5)")]
+    pub events: Arc<EventHub>,
     pub turn: Arc<TurnState>,
     pub config_options: Vec<SessionConfigOption>,
-    /// Whether the client advertised `clientCapabilities.session.notices`.
-    pub client_notices: bool,
-    /// Whether pi reported a non-empty conversation at the last check.
-    pub had_messages: bool,
+    pub sink: SessionSink,
 }
 
 /// The request fields `session/new` and `session/resume` share.
@@ -53,11 +38,12 @@ pub struct OpenRequest<'a> {
 
 impl Session {
     /// Spawn pi from `spec` and read its config options. On failure the
-    /// process is reaped before the error is returned.
+    /// process is reaped before the error is returned. Events stay
+    /// queued until [`Session::start_idle_drain`].
     ///
     /// # Errors
     /// `-32005` when pi cannot be spawned or does not answer.
-    pub async fn open(spec: SpawnSpec) -> Result<Session, AcpError> {
+    pub async fn open(spec: SpawnSpec, sink: SessionSink) -> Result<Session, AcpError> {
         let (runtime, events_rx) = PiRuntime::spawn(&spec)?;
         let (config_options, state) = match config_options::refresh(&runtime).await {
             Ok(refreshed) => refreshed,
@@ -66,18 +52,32 @@ impl Session {
                 return Err(e.into());
             }
         };
+        let turn = TurnState::default();
+        turn.had_messages
+            .store(state.message_count > 0, Ordering::SeqCst);
         Ok(Session {
             spec,
             runtime,
-            events: Arc::new(Mutex::new(EventTap {
-                rx: Some(events_rx),
-                generation: 0,
-            })),
-            turn: Arc::default(),
+            events: EventHub::new(events_rx),
+            turn: Arc::new(turn),
             config_options,
-            client_notices: false,
-            had_messages: state.message_count > 0,
+            sink,
         })
+    }
+
+    /// Start answering dialogs between turns. Called once the response
+    /// that announces the session is queued, so no update precedes it.
+    pub fn start_idle_drain(&self) {
+        spawn_idle_drain(
+            Arc::clone(&self.events),
+            self.runtime.clone(),
+            self.sink.clone(),
+        );
+    }
+
+    /// Whether pi reported, or a turn produced, an assistant message.
+    pub fn had_messages(&self) -> bool {
+        self.turn.had_messages.load(Ordering::SeqCst)
     }
 
     /// Terminate and reap the pi process.

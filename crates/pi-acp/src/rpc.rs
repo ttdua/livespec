@@ -17,6 +17,8 @@ pub mod codes {
     pub const INVALID_PARAMS: i32 = -32602;
     /// ACP resource-not-found: an unknown session id.
     pub const SESSION_NOT_FOUND: i32 = -32002;
+    /// A `session/prompt` while a turn of the same session runs.
+    pub const TURN_IN_FLIGHT: i32 = -32003;
     /// The pi process failed (spawn, closed pipe, timeout, rejected
     /// command, extension file not writable).
     pub const RUNTIME_FAILURE: i32 = -32005;
@@ -115,8 +117,20 @@ pub fn error_response(id: Value, error: AcpError) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": error })
 }
 
+/// Decode request params; `-32602` when they do not match `T`.
+pub fn parse_params<T: serde::de::DeserializeOwned>(
+    method: &str,
+    params: Value,
+) -> Result<T, AcpError> {
+    serde_json::from_value(params).map_err(|e| {
+        AcpError::new(
+            codes::INVALID_PARAMS,
+            format!("invalid params for {method}: {e}"),
+        )
+    })
+}
+
 /// Build a notification envelope (no `id`, never answered).
-#[allow(dead_code)] // used by later tasks (session/update streaming)
 pub fn notification(method: &str, params: Value) -> Value {
     json!({ "jsonrpc": "2.0", "method": method, "params": params })
 }

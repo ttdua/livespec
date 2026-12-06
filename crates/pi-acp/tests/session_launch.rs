@@ -7,7 +7,8 @@ mod common;
 use std::path::Path;
 
 use common::{
-    AdapterProcess, call, has_log, json_line, logs_by_pid, sole_log, spawn_initialized, temp_dir,
+    AdapterProcess, call, has_log, json_line, logs_by_pid, run_turn, sole_log, spawn_initialized,
+    temp_dir,
 };
 use serde_json::{Value, json};
 
@@ -73,8 +74,6 @@ fn uuid_like(id: &str) -> bool {
 
 #[test]
 fn concurrent_sessions_spawn_separate_processes() {
-    // The prompt half of this scenario (updates carry their own
-    // sessionId) needs turns and lands with Task 5.
     let dir = temp_dir("launch-concurrent");
     let mut p = spawn_initialized(&dir, FIXTURE, &[]);
     let a = new_session(&mut p, &dir, json!({}));
@@ -104,6 +103,16 @@ fn concurrent_sessions_spawn_separate_processes() {
     let mut expected = ids.to_vec();
     expected.sort();
     assert_eq!(spawned, expected);
+
+    // One prompt per session: every update names the prompted session.
+    for (n, id) in ids.iter().enumerate() {
+        let (updates, response) = run_turn(&mut p, 10 + n as u64, id, "hi");
+        assert!(!updates.is_empty(), "{response}");
+        for update in &updates {
+            assert_eq!(update["sessionId"], json!(id), "{update}");
+        }
+        assert_eq!(response["result"]["stopReason"], json!("end_turn"));
+    }
 }
 
 #[test]

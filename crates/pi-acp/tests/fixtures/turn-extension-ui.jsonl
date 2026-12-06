@@ -1,0 +1,9 @@
+{"on":"get_available_models","data":{"models":[{"id":"sonnet","name":"Claude Sonnet 4","provider":"anthropic","reasoning":true}]}}
+{"on":"get_available_thinking_levels","data":{"levels":["off","low","high"]}}
+{"on":"prompt","data":{"disposition":"started"}}
+{"on":"abort","data":{}}
+{"on":"set_thinking_level"}
+{"on":"get_state","data":{"model":{"id":"sonnet","provider":"anthropic"},"thinkingLevel":"low","messageCount":0}}
+{"on":"get_session_stats","data":{}}
+{"__turn__":[{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Before dialog "}},{"type":"extension_ui_request","id":"ui-1","method":"select","title":"Which flavor?","options":["a","b"],"timeout":10000},{"type":"extension_ui_request","id":"ui-notify-1","method":"notify","message":"Command blocked by user","notifyType":"warning"},{"type":"extension_ui_request","id":"ui-status-1","method":"setStatus","statusKey":"my-ext","statusText":"Turn 3 running..."},{"type":"extension_ui_request","id":"ui-widget-1","method":"setWidget","widgetKey":"my-ext","widgetLines":["--- Widget ---"],"widgetPlacement":"aboveEditor"},{"type":"extension_ui_request","id":"ui-title-1","method":"setTitle","title":"pi - my project"},{"type":"extension_ui_request","id":"ui-editor-text-1","method":"set_editor_text","text":"prefilled text"},{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"after dialogs"}},{"type":"agent_settled","aborted":false}]}
+{"__turn__":[{"type":"extension_ui_request","id":"ui-2","method":"confirm","title":"Sure?","message":"Really?","timeout":5000},{"type":"extension_ui_request","method":"input","title":"Enter a value","placeholder":"type something..."},{"type":"agent_settled","aborted":false}]}
