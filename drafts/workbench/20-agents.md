@@ -854,3 +854,59 @@ Model and effort decisions come from a **global decider list** in app settings:
 
 Adding a project asks for the repository and the orchestrator model from the
 orchestrator pool. No agent roles are needed: the two pools are separate.
+
+### Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)
+
+Models are chosen when a session is created, and the orchestrator has its own
+pool, so the tags follow the **worker session kinds** and the **unit needs**.
+`routing` is dropped (orchestrator pool), `api-design` merges into
+`specification`, `refactoring` into the implementation tags, `technical-writing`
+becomes `writing`.
+
+| Tag | Meaning | Used to choose |
+|---|---|---|
+| `investigation` | read unfamiliar code, trace behavior, find where things live | Shaping, main, scout |
+| `specification` | requirements, WHEN/THEN scenarios, interfaces and data models | Shaping, main |
+| `planning` | small independent units, each with one Verify | main |
+| `writing` | proposals, durable docs, PR descriptions, briefings | Shaping, main |
+| `verification` | check a claim against evidence, refute when wrong | Shaping, verifier |
+| `backend` | server, domain, APIs | implementer; main when it builds inline |
+| `frontend` | UI components, state, styling, accessibility | implementer; main when it builds inline |
+| `data` | schemas, migrations, data transformation | implementer |
+| `infrastructure` | build, CI, packaging, shell and system integration | implementer |
+| `testing` | tests that fail first and prove the behavior | implementer |
+| `debugging` | find the cause of a failure | implementer on a retry |
+| `code-review` | defects, scope violations, lowered standards in a diff | reviewer |
+| `security-review` | vulnerabilities and unsafe patterns | reviewer (security persona) |
+| `ui-design` | visual and interaction judgement | main of a UI change; reviewer (UI persona) |
+
+Operating traits, scored too: `long-context`, `tool-reliability`,
+`instruction-following`, `speed`. Cost is a property of the model, not a score.
+
+| Session | Needed tags |
+|---|---|
+| Shaping | `investigation`, `specification`, `verification`, `writing` + `long-context` |
+| Change main | `specification`, `planning`, `writing`, `investigation` + the implementation tags the brief shows + `ui-design` for a UI change + `long-context` |
+| Scout | `investigation` + `speed` |
+| Implementer | the unit's implementation tags + `testing`; + `debugging` on a retry |
+| Reviewer | `code-review`; + `security-review` / `ui-design` by persona |
+| Verifier | `verification` |
+
+### Mode (proposal)
+
+`budget` · `standard` · `premium`: a cost/quality preference.
+
+- **Where it is set:** app default `standard`; project setting overrides it; a
+  change can override it (on the Shaping review or the change dialog). Shaping
+  sessions use the project's mode.
+- **What it does:** it is sent to the decider with every request. The rules
+  fallback applies it as:
+
+| Mode | Model | Effort |
+|---|---|---|
+| `budget` | lowest sufficient tier, cheapest among the best-scoring peers; `frontier` only when nothing else fits | as derived, no raise |
+| `standard` | lowest sufficient tier, best tag score | as derived |
+| `premium` | one tier above the minimum when available, best tag score | one level above derived |
+
+- Hard rules stay above the mode: user overrides win; fallback never goes to
+  `frontier`.
