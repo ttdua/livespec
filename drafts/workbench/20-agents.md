@@ -910,3 +910,79 @@ Operating traits, scored too: `long-context`, `tool-reliability`,
 
 - Hard rules stay above the mode: user overrides win; fallback never goes to
   `frontier`.
+
+### Chat messages (decided)
+
+Every message the user writes in the project chat goes through the
+orchestrator, including a reply under a message about a change: the replied-to
+message counts as a reference, and the orchestrator forwards the text verbatim
+to that change. The orchestrator writes every chat message to the user (results,
+what waits for the user, answers about a change), based on the changes'
+reports; a main agent writes only its one-line acknowledgement. Questions and
+gates are requests (dialogs), not chat messages. To talk to a main agent
+without the orchestrator, the user writes from the change's dialog.
+
+### Work profiles: tags on work, matched against tags on models (proposal)
+
+Models carry **scores** per tag; work items carry **needs** per tag. Rules
+compute the compatibility between them.
+
+| Work item | Needs come from | Set by | Editable on |
+|---|---|---|---|
+| Shaping | fixed profile (investigation, specification, verification, writing) + tags of the sources | code | — |
+| Change | the shaping brief: implementation areas, UI, data, security, size | shaping agent, through the brief tool | Shaping review |
+| Unit | its files and kind (rules), plus the main agent's plan | code + main agent, through `plan_units` | Plan gate |
+| Session | the work item's needs + the session kind's needs (table above) | code | the launch dialog (override) |
+
+Each need has a weight: `core` (1.0) or `useful` (0.5). Each work item also has
+a **required tier** (below).
+
+Compatibility of a model for a session (rules fallback; also sent to Jev as
+context):
+
+```text
+fit = Σ weight(tag) × score(model, tag) / Σ weight(tag)
+```
+
+A model is a candidate only when its tier is allowed (below) and `fit` is at
+least a threshold (default 0.6). Among candidates the mode picks.
+
+### Tier, mode and frontier (proposal; supersedes the mode table above)
+
+**Tier of a model** = how much it knows (weights, training data): `basic`,
+`broad`, `deep`, `frontier`. When Jev scores a model's tags it also assigns its
+tier; the user can change it in the worker pool.
+
+**Required tier of a work item** = the least knowledge the work needs:
+
+| Work | Required tier (rules; Jev may raise it) |
+|---|---|
+| scout, verifier | `basic` |
+| unit difficulty low | `basic` |
+| unit difficulty medium, reviewer | `broad` |
+| unit difficulty high, change main session, Shaping | `deep` |
+| work marked as needing rare expertise | `frontier` |
+
+**Mode** = how the project trades cost for quality. Set **per project only**;
+a change applies immediately to every session opened afterwards (running
+sessions keep their model).
+
+| Mode | Tier used | Choice among candidates | Effort |
+|---|---|---|---|
+| `budget` | exactly the required tier; one below for scouts and verifiers when a candidate fits | cheapest candidate | derived, capped at `high` |
+| `standard` | exactly the required tier | best `fit`, then cheaper | derived, capped at `xhigh` |
+| `premium` | the required tier or one above | best `fit` | derived + one level, up to `max` |
+
+Cost effect, for the same work: `budget` never pays for a tier above the
+minimum and keeps effort low; `standard` pays only the minimum tier but
+prefers the best fit; `premium` may pay one tier more and more thinking.
+
+**Frontier is a project switch** (off by default):
+
+- Off: `frontier` models are never candidates; work whose required tier is
+  `frontier` uses `deep` and the timeline shows a warning.
+- On: `frontier` models are candidates when the required tier is `frontier`, and
+  in `premium` mode as the "one above" `deep`.
+- A fallback never moves to `frontier`, whatever the switch.
+
+Change-level mode override is dropped (decided).
