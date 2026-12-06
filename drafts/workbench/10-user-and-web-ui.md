@@ -573,5 +573,56 @@ dialog opens as **another dialog stacked on top**. Nothing navigates away.
   the request dialog disables its answer buttons as the shared rules say.
 - **Deep links.** Every dialog stack has a URL, so it can be reopened, shared
   between tabs and opened from a desktop notification.
-- **Pin aside** (to confirm): a dialog can be pinned to a side panel to keep it
-  visible while working in the dialog below.
+
+### 6. One dialog layout for every item (decided)
+
+Every item kind (request, change, Shaping, unit, requirement, capability,
+finding, file excerpt, log, issue, PR, session, ...) has **its own dialog**, and
+every dialog uses the **same two-panel layout**:
+
+```text
+(example layout)
+┌──────────────────────────────────────────────┬─────────────────────────┐
+│ MAIN PANEL                                   │ RELATED                 │
+│ the item itself: its content and its actions │ ▾ Spec                  │
+│ (for a request: the ask, why now, briefing,  │   Per-IP cap            │
+│  discuss, options and the answer form)       │   Client IP scenario    │
+│                                              │ ▾ Work                  │
+│                                              │   U3 Read client IP     │
+│                                              │   U3 attempt 1 (failed) │
+│                                              │ ▾ Code                  │
+│                                              │   client-ip.ts:12       │
+│                                              │ ▾ Origin                │
+│                                              │   Shaping per-ip-limits │
+│                                              │   Issue #12             │
+└──────────────────────────────────────────────┴─────────────────────────┘
+```
+
+- **Main panel (left):** the item itself, in the layout of its kind (a unit shows
+  its contract, state and attempts; a requirement its text and scenarios; a file
+  excerpt the highlighted lines; a request its ask and answer form).
+- **Related panel (right):** the items linked to it, **grouped by relation**
+  (for example Spec, Work, Code, Review, Origin, History). Each row shows kind,
+  title and current state. Groups are fixed per item kind so the same
+  information is always in the same place.
+- **A click on a related item opens that item's own dialog**, with the same
+  two-panel layout, on top. That dialog's related items open further dialogs,
+  without limit.
+- **Every dialog is independent:** it has its own state and actions, works the
+  same whichever dialog it was opened from, and can be closed without affecting
+  the others. The stack only records the order in which they were opened
+  (breadcrumb, `Esc` closes the top one); the request dialog keeps its draft
+  answer while others are open on top.
+- References inside the main panel text (chips in a briefing, links in a
+  message) open dialogs the same way.
+
+Related groups per kind (first proposal):
+
+| Item | Related groups |
+|---|---|
+| Request | Spec (requirements, scenarios it concerns) · Work (units, attempts, sessions) · Code (files and lines) · Review (findings) · Origin (Shaping, issues, the user's messages) · History (earlier rounds) |
+| Change | Spec delta · Units · Requests (open first) · Review · Sessions · Origin · Dependencies (depends on, depended on by) |
+| Shaping | Sources · Related issues · Findings · Proposed or created changes |
+| Unit | Covers (requirements, scenarios) · Depends · Attempts and receipts · Files · Findings · Requests |
+| Requirement | Capability · Scenarios · Units covering it · Changes that touched it · Open deltas or locks |
+| Finding | Location (file, unit) · Verifier verdict · Rebuttal · Resulting request or reopened unit |
