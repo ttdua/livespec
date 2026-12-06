@@ -601,31 +601,15 @@ does depends on whether the issue was shaped before:
    user closes it on the forge.
 4. An abandoned change removes its label from its issues with a one-line comment.
 
-## Pull requests (proposal, pending the user's review)
+## v1 scope for the forge (decided)
 
-PRs sent to the orchestrator go to a Shaping, except a PR of a change.
+v1 talks to the user (chat, review screens) and works on the forge only through
+**the change's own PR and issues**: PR description, push, review comments on it,
+CI, merge, and the labels and comments on issues linked to the change.
 
-| Kind | Handling | Outcomes |
-|---|---|---|
-| A. PR of a livespec change | no Shaping; treated as a message about that change (attach); its review comments are already Inputs | amend within the change, by the scope rule |
-| B. PR by someone else | Shaping reads diff and discussion, compares with the living docs, assesses quality | **B1 adopt**: a change starts from the PR's commits, adds spec delta, units and verify, opens its own PR with `Co-authored-by`, then closes the original PR with thanks · **B2 review**: review comments on the PR for its author; when it merges, a spec-sync change · **B3 reimplement**: a change uses the PR as reference; the PR is closed after the change merges · **B4 decline**: comment with the reason; the user closes it |
-| C. PR by a bot (Dependabot, Renovate) | light path: changelog read for breaking changes, tests, CI | merge in the app (CI rule applies) · or open a Shaping when a breaking change is found |
-| D. PR the user made outside the app | Shaping compares the diff with the living docs | no behavior change: merge · behavior change: a **spec-sync change** bound to the PR's branch (spec delta and units that verify the existing tests; no rewrite of the code) |
-
-Principle: the living docs in SQLite are the source of truth, so every PR that
-changes behavior carries a spec delta, either in the PR (B1, D) or through a
-later spec-sync change (B2).
-
-Other cases:
-
-| Case | Handling |
-|---|---|
-| PR already merged | spec-sync change or no change (drift audit) |
-| PR from a fork (untrusted code) | read-only by default. Running its tests runs foreign code on the user's machine: it needs an explicit confirmation per PR, in an environment without tokens or credentials |
-| PR touches spec items locked by a started change | `specConcurrency` applies: attach to the locking change, or wait for it |
-| Draft PR asking for early feedback | B2 only, no change |
-| Stale PR with conflicts | reported by the Shaping; B1 rebases when adopting, B2 asks the author to rebase |
-| PR linked to issues (`Fixes #12`) | shaped together in one Shaping; the issues get the labels of the resulting changes |
+**Backlog (after v1):** issues and PRs from third parties as inputs (shaping an
+external issue, reviewing or adopting an external PR, bot PRs, PRs made outside
+the app). The issue rules and PR proposals above are kept as notes for that work.
 
 ## Forge identity (decided)
 
