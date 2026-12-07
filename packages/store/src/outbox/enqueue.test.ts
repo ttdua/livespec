@@ -1,29 +1,23 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { sql, type Kysely } from "kysely";
 import type { Clock } from "../clock";
-import { openStore } from "../connection";
-import { migrateToLatest } from "../migrations";
+import { createTestStore, type TestStore } from "../testing";
 import { transact, type UnitOfWork } from "../transaction";
 import { enqueueEffect } from "./enqueue";
-import { storeMigrations, type OutboxTables } from "./schema";
+import type { OutboxTables } from "./schema";
 
 const clock: Clock = { now: () => new Date(1_000_000) };
 
-let dir: string;
+let store: TestStore<OutboxTables>;
 let db: Kysely<OutboxTables>;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "store-enqueue-"));
-  db = openStore<OutboxTables>(join(dir, "store.sqlite"));
-  await migrateToLatest(db, [storeMigrations]);
+  store = await createTestStore();
+  db = store.db;
 });
 
 afterEach(async () => {
-  await db.destroy();
-  await rm(dir, { recursive: true, force: true });
+  await store.dispose();
 });
 
 async function rowCount(key: string): Promise<number> {

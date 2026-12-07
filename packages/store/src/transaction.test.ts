@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { sql, type Generated, type Kysely } from "kysely";
 import type { Clock } from "./clock";
-import { openStore } from "./connection";
-import { migrateToLatest, type ModuleMigrations } from "./migrations";
-import { storeMigrations, type OutboxTables } from "./outbox/schema";
+import type { ModuleMigrations } from "./migrations";
+import type { OutboxTables } from "./outbox/schema";
+import { createTestStore, type TestStore } from "./testing";
 import { transact, type UnitOfWork } from "./transaction";
 
 interface ItemTables {
@@ -32,18 +29,16 @@ const itemsModule: ModuleMigrations = {
   },
 };
 
-let dir: string;
+let store: TestStore<Database>;
 let db: Kysely<Database>;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "store-transact-"));
-  db = openStore<Database>(join(dir, "store.sqlite"));
-  await migrateToLatest(db, [storeMigrations, itemsModule]);
+  store = await createTestStore<Database>({ modules: [itemsModule] });
+  db = store.db;
 });
 
 afterEach(async () => {
-  await db.destroy();
-  await rm(dir, { recursive: true, force: true });
+  await store.dispose();
 });
 
 async function itemCount(): Promise<number> {
