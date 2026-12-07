@@ -40,11 +40,11 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 `AccountDirectory.list()`: GitHub then Gitea accounts (Gitea filtered to logins with user and token), per-source failures reported alongside the accounts found
-- [ ] 5.2 `ForgeConnections`: `connect(ref)` only for a currently discovered account (`not-found` otherwise), idempotent upsert, `get` (`not-found`), `list`
-- [ ] 5.3 Token reader (`token-reader.ts`, no cache) and `TokenSource` over it: `token(connection)` with 5-minute `Clock`-based cache and shared pending reads; `fresh(connection)` bypasses and replaces; Gitea token from the tea login matching name, host and user (`not-found` otherwise, `unauthorized` when empty); generation guard against stale pending reads; failed reads not cached; `dispose` clears the cache; every read token added to `KnownTokens`
-- [ ] 5.4 `ScopeCheck.check(connection, { workflow })`: fresh token, GitHub and Gitea reports (`ok` / `missing` with fix / `unknown`), failures as forge codes
-- [ ] 5.5 Service tests with the fakes and `ManualClock`, covering the forge-accounts scenarios, including "Logs hold no token" with a recording logger
+- [x] 5.1 `AccountDirectory.list()`: GitHub then Gitea accounts (Gitea filtered to logins with user and token), per-source failures reported alongside the accounts found
+- [x] 5.2 `ForgeConnections`: `connect(ref)` only for a currently discovered account (`not-found` otherwise), idempotent upsert, `get` (`not-found`), `list`
+- [x] 5.3 Token reader (`token-reader.ts`, no cache) and `TokenSource` over it: `token(connection)` with 5-minute `Clock`-based cache and shared pending reads; `fresh(connection)` bypasses and replaces; Gitea token from the tea login matching name, host and user (`not-found` otherwise, `unauthorized` when empty); generation guard against stale pending reads; failed reads not cached; `dispose` clears the cache; every read token added to `KnownTokens`
+- [x] 5.4 `ScopeCheck.check(connection, { workflow })`: fresh token, GitHub and Gitea reports (`ok` / `missing` with fix / `unknown`), failures as forge codes
+- [x] 5.5 Service tests with the fakes and `ManualClock`, covering the forge-accounts scenarios, including "Logs hold no token" with a recording logger
 
 ## 6. Composition root wiring
 
