@@ -29,8 +29,12 @@ every returned error message has the token replaced by `***`.
 
 ## Known limitations
 
-`removeChange` does not delete unit branches that no longer have a worktree (needs a branch-listing
-port method).
+- `removeChange` does not delete unit branches that no longer have a worktree (needs a
+  branch-listing port method).
+- The host of `origin` is not pinned: credentialed calls re-check the URL scheme and refuse
+  embedded credentials, but an `https` origin rewritten to another host still receives the token.
+- Child git processes inherit only `PATH`, `HOME`, `TMPDIR` and `LANG`; pass proxy or CA variables
+  (`HTTPS_PROXY`, `NO_PROXY`, `SSL_CERT_FILE`, `GIT_SSL_CAINFO`) through `GitCliOptions.env`.
 
 ## Testing
 

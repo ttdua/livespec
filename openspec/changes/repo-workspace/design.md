@@ -127,6 +127,9 @@ The `GitCli` contract run uses `file://` remotes, which is fast. The acceptance 
 - [The per-clone mutex is in-process only] → only one daemon runs per data directory (single-instance lock in app-daemon).
 - [Force-deleting a branch loses unmerged unit commits] → `removeUnit` and `removeChange` are called only after a merge or an explicit abandon by the caller. This is stated in the API docs.
 
+- [The host of `origin` is not pinned] → the re-check refuses a changed scheme and embedded credentials. An agent that can write `.git/config`, however, could still point `origin` (or `url.<x>.insteadOf`) at another `https` host, and the credential helper would answer it. Pinning needs a trusted origin held outside the clone, for example the Project's stored URL passed to `push` and `fastForwardMain`, which is a public API change. It is left to a follow-up change.
+- [The child environment drops proxy and CA variables] → `HTTPS_PROXY`, `NO_PROXY`, `SSL_CERT_FILE` and `GIT_SSL_CAINFO` are not inherited. A host behind a proxy or a private CA must pass them through `GitCliOptions.env` from the composition root. This is documented in the package README.
+
 ## Migration Plan
 
 No data migration. Clones made by hand before this change are reused and get the push guard on the next `openProject`.
