@@ -63,6 +63,18 @@ describe("createConfigFileStore", () => {
     expect(await store.read()).toEqual({ log: { level: "warn" } });
   });
 
+  test("A synchronously throwing syncDir is ignored after the rename", async () => {
+    const store = createConfigFileStore(path, {
+      ...nodeAtomicFs,
+      syncDir: () => {
+        throw new Error("sync boom");
+      },
+    });
+    await store.write({ log: { level: "warn" } });
+    expect(await store.read()).toEqual({ log: { level: "warn" } });
+    expect((await readdir(dir)).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
   test("Invalid write is refused", async () => {
     const before = '[log]\nlevel = "warn"\n';
     await writeFile(path, before);

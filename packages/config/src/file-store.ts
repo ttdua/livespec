@@ -65,11 +65,15 @@ export function createConfigFileStore(path: string, fs: AtomicFs = nodeAtomicFs)
       try {
         await fs.writeTemp(tmp, patched.value, 0o600);
         await fs.rename(tmp, path);
-        // The rename already happened; a directory fsync failure must not fail the write.
-        await fs.syncDir?.(dirname(path)).catch(() => undefined);
       } catch (error) {
         await fs.remove(tmp).catch(() => undefined);
         throw error;
+      }
+      // The rename already happened; any directory fsync failure (sync or async) is ignored.
+      try {
+        await fs.syncDir?.(dirname(path));
+      } catch {
+        // ignored on purpose
       }
     },
   };

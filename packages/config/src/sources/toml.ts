@@ -1,12 +1,11 @@
 import { parse } from "@decimalturn/toml-patch";
 import * as v from "valibot";
 import { err, ok, type Result } from "@livespec/contracts";
-import type { ConfigFileValues, Scalar, Section } from "../app-config.ts";
+import { SECTIONS, type ConfigFileValues, type Scalar, type Section } from "../app-config.ts";
 import type { ConfigIssue } from "../errors.ts";
 import { FIELDS, fieldPath } from "../fields.ts";
 
 const SOURCE = "config.toml";
-const SECTIONS: readonly Section[] = ["server", "storage", "telemetry", "log"];
 
 export type ParsedConfigToml = {
   /** The full parsed document, including unknown keys; used by the patcher. */

@@ -1,12 +1,11 @@
 import { patch } from "@decimalturn/toml-patch";
 import { err, ok, type Result } from "@livespec/contracts";
-import type { ConfigFileValues, ConfigPatch, Section } from "./app-config.ts";
+import { SECTIONS, type ConfigFileValues, type ConfigPatch, type Section } from "./app-config.ts";
 import type { ConfigIssue } from "./errors.ts";
 import { FIELDS } from "./fields.ts";
 import { parseConfigToml } from "./sources/toml.ts";
 
 const SOURCE = "config.toml";
-const SECTIONS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.section));
 
 /** Reads the known, validated values of a `config.toml` text. */
 export function readConfigText(text: string): Result<ConfigFileValues, ConfigIssue[]> {
@@ -17,7 +16,7 @@ export function readConfigText(text: string): Result<ConfigFileValues, ConfigIss
 function unknownKeyIssues(patchValues: ConfigPatch): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [section, table] of Object.entries(patchValues)) {
-    if (!SECTIONS.has(section)) {
+    if (!(SECTIONS as readonly string[]).includes(section)) {
       issues.push({ source: SOURCE, path: section, message: "is not a known setting" });
       continue;
     }

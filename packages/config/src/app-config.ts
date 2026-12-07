@@ -16,6 +16,8 @@ export type AppConfig = Readonly<{
 
 export type Scalar = string | number | boolean;
 export type Section = "server" | "storage" | "telemetry" | "log";
+/** Every known section, in file order. */
+export const SECTIONS: readonly Section[] = ["server", "storage", "telemetry", "log"];
 
 /** Known keys only, file key names (snake_case). */
 export type ConfigFileValues = { [S in Section]?: Record<string, Scalar> };
