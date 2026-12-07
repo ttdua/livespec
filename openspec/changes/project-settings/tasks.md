@@ -38,7 +38,7 @@ Blocked by: 3
 
 Blocked by: 1, 4
 
-- [ ] 5.1 `AppDatabase` includes `ProjectsTables`; new tokens `EventBusToken`, `ProjectsToken`, `AppSettingsToken`
-- [ ] 5.2 `wireApp` takes the event bus and binds both services (with the bound `Tracer`); `composeApp(config, { home })` migrates `projectsMigrations` and ensures app settings
-- [ ] 5.3 `main.ts` and `hooks.server.ts` pass `readProcessInput().home`; `apps/web/package.json` depends on `@livespec/projects`
-- [ ] 5.4 Update `tests/web/composition/*` for the modified scenarios and run `bun run check`
+- [x] 5.1 `AppDatabase` includes `ProjectsTables`; new tokens `EventBusToken`, `ProjectsToken`, `AppSettingsToken`
+- [x] 5.2 `wireApp` takes the event bus and binds both services (with the bound `Tracer`); `composeApp(config, { home })` migrates `projectsMigrations` and ensures app settings
+- [x] 5.3 `main.ts` and `hooks.server.ts` pass `readProcessInput().home`; `apps/web/package.json` depends on `@livespec/projects`
+- [x] 5.4 Update `tests/web/composition/*` for the modified scenarios and run `bun run check`
