@@ -3,6 +3,7 @@ import type { AppConfig } from "@livespec/config";
 import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { createFileLogger } from "@livespec/logging";
+import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import type { AppDatabase, Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
@@ -38,6 +39,7 @@ export async function composeApp(
       ids: systemIdGenerator,
       logger,
       tracer: noopTracer,
+      git: new GitCli(),
     });
   } catch (error) {
     // Closing is best effort: the original error is what the caller needs.
