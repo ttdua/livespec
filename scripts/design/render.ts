@@ -1,8 +1,13 @@
-const rows: [string,string,string,string[]][] = await Bun.file(process.argv[2]).json();
-const deps = new Map(rows.map(r=>[r[1],r[3]]));
-const wave = new Map<string,number>();
-const w = (id:string):number => { if (wave.has(id)) return wave.get(id)!; const v = Math.max(-1,...deps.get(id)!.map(w))+1; wave.set(id,v); return v; };
-rows.forEach(r=>w(r[1]));
+const rows: [string, string, string, string[]][] = await Bun.file(process.argv[2]).json();
+const deps = new Map(rows.map((r) => [r[1], r[3]]));
+const wave = new Map<string, number>();
+const w = (id: string): number => {
+  if (wave.has(id)) return wave.get(id)!;
+  const v = Math.max(-1, ...deps.get(id)!.map(w)) + 1;
+  wave.set(id, v);
+  return v;
+};
+rows.forEach((r) => w(r[1]));
 const out: string[] = [];
 out.push(`---
 title: livespec workbench — change breakdown
@@ -26,13 +31,19 @@ real behavior.
 A change can start when every change it depends on is merged. Changes in the
 same wave are independent of each other.
 `);
-const by = new Map<number,string[]>(); for (const [id,v] of wave) by.set(v,[...(by.get(v)??[]),id]);
-for (const [v,l] of [...by].sort((a,b)=>a[0]-b[0])) out.push(`- **Wave ${v}** (${l.length}): ${l.map(x=>"`"+x+"`").join(", ")}`);
+const by = new Map<number, string[]>();
+for (const [id, v] of wave) by.set(v, [...(by.get(v) ?? []), id]);
+for (const [v, l] of [...by].sort((a, b) => a[0] - b[0]))
+  out.push(`- **Wave ${v}** (${l.length}): ${l.map((x) => "`" + x + "`").join(", ")}`);
 out.push(`\n## Changes\n`);
-const mods = [...new Set(rows.map(r=>r[0]))];
+const mods = [...new Set(rows.map((r) => r[0]))];
 for (const m of mods) {
   out.push(`### Module \`${m}\`\n\n| Change | Wave | Scope | Depends on |\n|---|---|---|---|`);
-  for (const [mm,id,scope,d] of rows) if (mm===m) out.push(`| \`${id}\` | ${wave.get(id)} | ${scope} | ${d.length? d.map(x=>"`"+x+"`").join(", ") : "—"} |`);
+  for (const [mm, id, scope, d] of rows)
+    if (mm === m)
+      out.push(
+        `| \`${id}\` | ${wave.get(id)} | ${scope} | ${d.length ? d.map((x) => "`" + x + "`").join(", ") : "—"} |`,
+      );
   out.push("");
 }
 console.log(out.join("\n"));

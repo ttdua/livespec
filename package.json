@@ -1,0 +1,29 @@
+{
+  "name": "livespec",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p . && bun run --filter @livespec/web typecheck",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun test",
+    "build": "bun run --filter @livespec/web build",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "packageManager": "bun@1.4.5"
+}
