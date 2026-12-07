@@ -1,3 +1,8 @@
 {
-  "ignorePatterns": ["docs/**", "openspec/**", "LICENSE.md"]
+  "ignorePatterns": [
+    "docs/**",
+    "openspec/**",
+    "LICENSE.md",
+    "packages/durable-docs/src/domain/fixtures/**"
+  ]
 }
