@@ -20,10 +20,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `ProjectsTables` and the `projects` migration set (tables, unique repository index, history tables)
-- [ ] 3.2 Repository ports (`ProjectRepository` with `list()`, `AppSettingsRepository`) in `server/ports.ts`
-- [ ] 3.3 Shared repository contract tests; in-memory repositories in the `fakes` entry pass them
-- [ ] 3.4 SQLite repositories pass them, with optimistic version update, `project-exists` from the unique index, and re-validation on read that throws naming the project
+- [x] 3.1 `ProjectsTables` and the `projects` migration set (tables, unique repository index, history tables)
+- [x] 3.2 Repository ports (`ProjectRepository` with `list()`, `AppSettingsRepository`) in `server/ports.ts`
+- [x] 3.3 Shared repository contract tests; in-memory repositories in the `fakes` entry pass them
+- [x] 3.4 SQLite repositories pass them, with optimistic version update, `project-exists` from the unique index, and re-validation on read that throws naming the project
 
 ## 4. Application services
 
