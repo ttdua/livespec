@@ -7,7 +7,7 @@
 
 **Change**: `domain-contracts`
 **Finalized at**: `2026-12-07 11:10`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/domain-contracts`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (worktree branch `domain-contracts` fast-forwarded into the feature branch at `9ca83a7`; feature branch pushed to `origin`)
-- **PR URL**: N/A at the time of writing (no PR existed for `change/domain-contracts`; see PR comment)
+- **Final state**: `pr-open` (worktree branch `domain-contracts` fast-forwarded into the feature branch at `9ca83a7`; feature branch pushed to `origin`; PR opened at finalize step 11 because none existed)
+- **PR URL**: https://github.com/ttdua/livespec/pull/69
 
 Deviations from the canonical steps:
 - Step 3: `git pull` skipped, because the feature branch had no upstream yet (first push happens in step 10).
@@ -33,7 +33,7 @@ Deviations from the canonical steps:
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/69#issuecomment-7471706280)
 
 ---
 
@@ -53,4 +53,4 @@ Deviations from the canonical steps:
 
 ## Next step
 
-Wait for PR code review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in `main`.
+Wait for PR review and CI. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in `main`.
