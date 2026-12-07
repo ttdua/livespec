@@ -30,7 +30,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 5.1 `apps/web/src/lib/server/daemon/instance.ts`: `acquire` creates `instance.json` with `wx` and mode 0600 or reports the existing instance; `record(port, token)`; `release`; stale detection via injected `isAlive(pid)` and `probe(port)` (health route `ok`); wait up to 5 s for a starting instance; stale takeover under `takeover.lock` with a content re-check (design decision 5). Tests in `tests/web/daemon/instance.test.ts` on a temp dir with fakes
+- [x] 5.1 `apps/web/src/lib/server/daemon/instance.ts`: `acquire` creates `instance.json` with `wx` and mode 0600 or reports the existing instance; `record(port, token)`; `release`; stale detection via injected `isAlive(pid)` and `probe(port)` (health route `ok`); wait up to 5 s for a starting instance; stale takeover under `takeover.lock` with a content re-check (design decision 5). Tests in `tests/web/daemon/instance.test.ts` on a temp dir with fakes
 
 ## 6. Daemon composition and entry
 
