@@ -16,7 +16,7 @@
 - **Branch**: `change/observability`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR when the branch was first pushed; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/82`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened after the push)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/82#issuecomment-7500033623)
 
 ---
 
