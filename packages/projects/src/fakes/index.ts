@@ -1,1 +1,1 @@
-export {};
+export { InMemoryRepositories } from "./repositories.ts";
