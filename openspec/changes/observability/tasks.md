@@ -57,7 +57,7 @@ Blocked by: 1
 
 Blocked by: 3, 4, 5, 6
 
-- [ ] 7.1 Document the Rustrak smoke check in `AGENTS.md` (DSN from the local `vr-rustrak` at `http://127.0.0.1:18080`, start with `LIVESPEC_TELEMETRY_DSN`, call `raiseTestError`, verify error, transaction, log and shared trace id) and extend `tests/repo/agents-md.test.ts`
-- [ ] 7.2 Run the measurement script after the change and record size and start time in `apply.md` (information only, no budget)
-- [ ] 7.3 Run the smoke check against `vr-rustrak` and record the result
-- [ ] 7.4 `bun run check` and `cargo test -p pi-acp` / `cargo clippy` pass
+- [x] 7.1 Document the Rustrak smoke check in `AGENTS.md` (DSN from the local `vr-rustrak` at `http://127.0.0.1:18080`, start with `LIVESPEC_TELEMETRY_DSN`, call `raiseTestError`, verify error, transaction, log and shared trace id) and extend `tests/repo/agents-md.test.ts`
+- [x] 7.2 Run the measurement script after the change and record size and start time in `apply.md` (information only, no budget)
+- [x] 7.3 Run the smoke check against `vr-rustrak` and record the result
+- [x] 7.4 `bun run check` and `cargo test -p pi-acp` / `cargo clippy` pass
