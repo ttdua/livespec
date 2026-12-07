@@ -1,0 +1,161 @@
+import { describe, expect, test } from "bun:test";
+import { idOf } from "../../kernel/ids.ts";
+import { CAPABILITY_TAGS, OPERATING_TRAITS } from "../../kernel/values.ts";
+import type { BuildModeRequest, EffortDecisionRequest, ModelScoringRequest } from "./port.ts";
+import type { SessionDecisionRequest } from "./port.ts";
+import {
+  validateBuildModeDecision,
+  validateEffortDecision,
+  validateModelScoring,
+  validateSessionDecision,
+} from "./validate.ts";
+
+const modelA = { agentId: idOf("agent", "a"), modelId: "m1" };
+const modelB = { agentId: idOf("agent", "a"), modelId: "m2" };
+
+const sessionReq: SessionDecisionRequest = {
+  requestId: "r1",
+  role: "implementer",
+  needs: [],
+  mode: "standard",
+  frontierAllowed: false,
+  attempt: 1,
+  triedModels: [],
+  candidates: [
+    { model: modelA, tier: "broad", scores: {} },
+    { model: modelB, tier: "deep", scores: {} },
+  ],
+  offeredEfforts: ["low", "medium", "high"],
+};
+const effortReq: EffortDecisionRequest = {
+  requestId: "r2",
+  sessionId: idOf("session", "s1"),
+  currentEffort: "low",
+  offeredEfforts: ["low", "high"],
+  context: "c",
+};
+const buildReq: BuildModeRequest = {
+  requestId: "r3",
+  unitId: idOf("unit", "u1"),
+  difficulty: "low",
+  tags: [],
+  unitCount: 1,
+  mainModel: modelA,
+  mainContextUsage: 0.1,
+};
+const scoreReq: ModelScoringRequest = { requestId: "r4", model: modelA };
+
+const allScores = Object.fromEntries(
+  [...CAPABILITY_TAGS, ...OPERATING_TRAITS].map((k) => [k, 0.5]),
+);
+const scoring = { tier: "deep", scores: allScores, effortChangeKeepsCache: "unknown", reason: "r" };
+
+function code(r: { ok: boolean; error?: { code: string } }) {
+  return r.ok ? "ok" : r.error?.code;
+}
+
+describe("validateSessionDecision", () => {
+  const good = { model: { agentId: "a", modelId: "m2" }, effort: "high", reason: "fits" };
+  test("offered model and effort is ok", () => {
+    const r = validateSessionDecision(sessionReq, good);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toEqual({ model: modelB, effort: "high", reason: "fits" });
+  });
+  test("unoffered model", () => {
+    const r = validateSessionDecision(sessionReq, {
+      ...good,
+      model: { agentId: "a", modelId: "zz" },
+    });
+    expect(code(r)).toBe("invalid-answer");
+  });
+  test("unoffered effort", () => {
+    expect(code(validateSessionDecision(sessionReq, { ...good, effort: "xhigh" }))).toBe(
+      "invalid-answer",
+    );
+  });
+  test("non-object answer", () => {
+    expect(code(validateSessionDecision(sessionReq, "nope"))).toBe("invalid-answer");
+    expect(code(validateSessionDecision(sessionReq, null))).toBe("invalid-answer");
+  });
+  test("missing reason", () => {
+    expect(code(validateSessionDecision(sessionReq, { ...good, reason: 3 }))).toBe(
+      "invalid-answer",
+    );
+  });
+});
+
+describe("validateEffortDecision", () => {
+  test("offered effort ok", () => {
+    const r = validateEffortDecision(effortReq, { effort: "high", reason: "x" });
+    expect(r.ok && r.value).toEqual({ effort: "high", reason: "x" });
+  });
+  test("unoffered effort invalid", () => {
+    expect(code(validateEffortDecision(effortReq, { effort: "medium", reason: "x" }))).toBe(
+      "invalid-answer",
+    );
+  });
+  test("missing reason invalid", () => {
+    expect(code(validateEffortDecision(effortReq, { effort: "low" }))).toBe("invalid-answer");
+  });
+});
+
+describe("validateBuildModeDecision", () => {
+  test("subagent ok", () => {
+    expect(code(validateBuildModeDecision(buildReq, { buildMode: "subagent", reason: "x" }))).toBe(
+      "ok",
+    );
+  });
+  test("parallel invalid", () => {
+    expect(code(validateBuildModeDecision(buildReq, { buildMode: "parallel", reason: "x" }))).toBe(
+      "invalid-answer",
+    );
+  });
+});
+
+describe("validateModelScoring", () => {
+  test("complete scoring ok", () => {
+    const r = validateModelScoring(scoreReq, { ...scoring, extra: 1 });
+    expect(r.ok).toBe(true);
+    if (r.ok)
+      expect(Object.keys(r.value).sort()).toEqual([
+        "effortChangeKeepsCache",
+        "reason",
+        "scores",
+        "tier",
+      ]);
+  });
+  test("true and false cache accepted", () => {
+    expect(code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: true }))).toBe(
+      "ok",
+    );
+    expect(
+      code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: false })),
+    ).toBe("ok");
+  });
+  test("missing score", () => {
+    const { speed: _drop, ...rest } = allScores;
+    expect(code(validateModelScoring(scoreReq, { ...scoring, scores: rest }))).toBe(
+      "invalid-answer",
+    );
+  });
+  test("score out of range", () => {
+    expect(
+      code(validateModelScoring(scoreReq, { ...scoring, scores: { ...allScores, speed: 1.2 } })),
+    ).toBe("invalid-answer");
+  });
+  test("bad tier", () => {
+    expect(code(validateModelScoring(scoreReq, { ...scoring, tier: "huge" }))).toBe(
+      "invalid-answer",
+    );
+  });
+  test("bad cache flag", () => {
+    expect(
+      code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: "maybe" })),
+    ).toBe("invalid-answer");
+  });
+  test("missing reason", () => {
+    expect(code(validateModelScoring(scoreReq, { ...scoring, reason: undefined }))).toBe(
+      "invalid-answer",
+    );
+  });
+});
