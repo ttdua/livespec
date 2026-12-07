@@ -50,6 +50,19 @@ function applyPatch(
   return next;
 }
 
+/** Wraps the TOML patch library; its error messages may echo values, so they are never surfaced. */
+export function safePatch(
+  text: string,
+  next: Record<string, unknown>,
+  patchFn: (text: string, next: Record<string, unknown>) => string = patch,
+): Result<string, ConfigIssue[]> {
+  try {
+    return ok(patchFn(text, next));
+  } catch {
+    return err([{ source: SOURCE, path: "", message: "invalid TOML" }]);
+  }
+}
+
 /**
  * Applies a patch to `config.toml` text, keeping comments and unknown keys.
  * The patched result is validated through the field table before it is returned.
@@ -62,7 +75,9 @@ export function patchConfigText(
   if (!parsed.ok) return err(parsed.error);
   const unknown = unknownKeyIssues(patchValues);
   if (unknown.length > 0) return err(unknown);
-  const output = patch(text, applyPatch(parsed.value.raw, patchValues));
+  const patched = safePatch(text, applyPatch(parsed.value.raw, patchValues));
+  if (!patched.ok) return err(patched.error);
+  const output = patched.value;
   const checked = parseConfigToml(output);
   return checked.ok ? ok(output) : err(checked.error);
 }

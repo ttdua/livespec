@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { patchConfigText, readConfigText } from "./file-text.ts";
+import { patchConfigText, readConfigText, safePatch } from "./file-text.ts";
 
 function okText(result: ReturnType<typeof patchConfigText>): string {
   if (!result.ok) throw new Error("expected ok");
@@ -43,6 +43,20 @@ describe("patchConfigText", () => {
     for (const patch of [{ server: { browser: "x" } }, { future: { x: 1 } }]) {
       const result = patchConfigText("", patch as never);
       expect(result.ok).toBe(false);
+    }
+  });
+});
+
+describe("safePatch", () => {
+  test("A throwing patch library never leaks its message", () => {
+    const secret = "https://k@e/1";
+    const result = safePatch("", {}, () => {
+      throw new Error(`bad ${secret}`);
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual([{ source: "config.toml", path: "", message: "invalid TOML" }]);
+      expect(JSON.stringify(result.error)).not.toContain(secret);
     }
   });
 });
