@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Scaffold `packages/durable-docs` (with `README.md` per the package precedent) (`@livespec/durable-docs`, exports `.` and `./testing`, depends on `@livespec/contracts`, `@livespec/store`, `kysely` 0.29.9) from `packages/sample`; run `bun install`
-- [ ] 1.2 Domain types in `packages/durable-docs/src/domain/records.ts`: item kinds and contents (capability, requirement with scenarios, product, constraints, glossary term, decision), `DocItem`, `StoredContent`, `DeltaOp` (with `requirementBases`), `SpecConcurrency`, error codes (design D1–D3)
-- [ ] 1.3 Content decoders per kind in `domain/decode.ts` (trust-boundary shape checks returning `invalid-op`) CRLF → LF normalisation of text fields and line-break rejection in single-line fields
-- [ ] 1.4 `applyDelta(living, ops)` in `domain/apply-delta.ts`: docs with a delta applied (adds, changes, removes, capability cascade per D10b, decision numbers and successor resolution per D4), with tests
+- [x] 1.1 Scaffold `packages/durable-docs` (with `README.md` per the package precedent) (`@livespec/durable-docs`, exports `.` and `./testing`, depends on `@livespec/contracts`, `@livespec/store`, `kysely` 0.29.9) from `packages/sample`; run `bun install`
+- [x] 1.2 Domain types in `packages/durable-docs/src/domain/records.ts`: item kinds and contents (capability, requirement with scenarios, product, constraints, glossary term, decision), `DocItem`, `StoredContent`, `DeltaOp` (with `requirementBases`), `SpecConcurrency`, error codes (design D1–D3)
+- [x] 1.3 Content decoders per kind in `domain/decode.ts` (trust-boundary shape checks returning `invalid-op`) CRLF → LF normalisation of text fields and line-break rejection in single-line fields
+- [x] 1.4 `applyDelta(living, ops)` in `domain/apply-delta.ts`: docs with a delta applied (adds, changes, removes, capability cascade per D10b, decision numbers and successor resolution per D4), with tests
 
 ## 2. Validator
 
