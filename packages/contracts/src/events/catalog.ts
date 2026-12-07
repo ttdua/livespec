@@ -102,4 +102,4 @@ const EVENT_TYPE_KEYS = {
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */
-export const EVENT_TYPES = Object.keys(EVENT_TYPE_KEYS) as EventType[];
+export const EVENT_TYPES: readonly EventType[] = Object.keys(EVENT_TYPE_KEYS) as EventType[];

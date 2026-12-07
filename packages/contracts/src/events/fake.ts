@@ -12,8 +12,8 @@ export class InMemoryEventBus implements EventBus {
     return [...this.#published];
   }
 
-  subscribe(type: EventType | "*", h: EventHandler<never>): () => void {
-    const subscription: Subscription = { type, handler: h as EventHandler<DomainEvent> };
+  subscribe(type: EventType | "*", h: EventHandler<DomainEvent>): () => void {
+    const subscription: Subscription = { type, handler: h };
     this.#subscriptions.push(subscription);
     return () => {
       const i = this.#subscriptions.indexOf(subscription);
@@ -24,9 +24,11 @@ export class InMemoryEventBus implements EventBus {
   async publish(events: readonly DomainEvent[]): Promise<PublishReport> {
     let delivered = 0;
     const failures: { eventId: DomainEvent["id"]; error: unknown }[] = [];
+    // Subscriptions are snapshotted per publish: a handler unsubscribed during it still receives its events.
+    const snapshot = this.#subscriptions.slice();
     for (const event of events) {
       this.#published.push(event);
-      for (const s of this.#subscriptions.slice()) {
+      for (const s of snapshot) {
         if (s.type !== "*" && s.type !== event.type) continue;
         try {
           await s.handler(event);
