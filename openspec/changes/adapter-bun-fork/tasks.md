@@ -11,10 +11,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Write failing unit tests in `packages/adapter-bun/test/adapter.test.ts`. With `entry` set, the `bundleRuntime` input maps `adapter-index` to `src/entry.js`; without it, the input maps to `src/index.js`. The entry plugin resolves `virtual:adapter-bun/entry` to the entry path under the Vite root, and `configResolved` throws an error naming a missing path.
-- [ ] 2.2 Implement the `entry` option in `index.js` and `index.d.ts`: the `EntryContext`/`Entry` types, the input switch and the `adapter-bun-entry` Vite plugin. Add the runtime `src/entry.js`, which runs the Bun version guard and then `await start({ handler, routes })`.
-- [ ] 2.3 Write failing tests in `packages/adapter-bun/test/env.test.ts`, mocking `#@sveltejs/adapter-bun` with `env_prefix: 'LIVESPEC_'`. Importing `src/env.js` with `LIVESPEC_UNKNOWN_SETTING` set does not throw, and `number_env('XFF_DEPTH', 1, { min: 1 })` with `LIVESPEC_XFF_DEPTH=0` throws an error naming `LIVESPEC_XFF_DEPTH`.
-- [ ] 2.4 Remove the `expected` set and the rejection loop from `src/env.js`. Delete the temporary baseline test; `src/index.js`, `src/handler.js` and `src/assets.js` stay pinned.
+- [x] 2.1 Write failing unit tests in `packages/adapter-bun/test/adapter.test.ts`. With `entry` set, the `bundleRuntime` input maps `adapter-index` to `src/entry.js`; without it, the input maps to `src/index.js`. The entry plugin resolves `virtual:adapter-bun/entry` to the entry path under the Vite root, and `configResolved` throws an error naming a missing path.
+- [x] 2.2 Implement the `entry` option in `index.js` and `index.d.ts`: the `EntryContext`/`Entry` types, the input switch and the `adapter-bun-entry` Vite plugin. Add the runtime `src/entry.js`, which runs the Bun version guard and then `await start({ handler, routes })`.
+- [x] 2.3 Write failing tests in `packages/adapter-bun/test/env.test.ts`, mocking `#@sveltejs/adapter-bun` with `env_prefix: 'LIVESPEC_'`. Importing `src/env.js` with `LIVESPEC_UNKNOWN_SETTING` set does not throw, and `number_env('XFF_DEPTH', 1, { min: 1 })` with `LIVESPEC_XFF_DEPTH=0` throws an error naming `LIVESPEC_XFF_DEPTH`.
+- [x] 2.4 Remove the `expected` set and the rejection loop from `src/env.js`. Delete the temporary baseline test; `src/index.js`, `src/handler.js` and `src/assets.js` stay pinned.
 
 ## 3. Fork documentation
 
