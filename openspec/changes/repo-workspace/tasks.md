@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Extend `describeGitContract` in `packages/contracts/src/testing/git.ts`:
+- [x] 1.1 Extend `describeGitContract` in `packages/contracts/src/testing/git.ts`:
   - add the required hook `readExcludes(repoDir)` to `GitSubject`;
   - add the scenarios "Exclude patterns are not repeated", "Unmerged branch is deleted" and "Checked-out or unknown branch is not deleted" (domain-contracts delta). They fail first.
-- [ ] 1.2 Add `deleteBranch(repoDir, branch)` to `GitPort` in `packages/contracts/src/ports/git/port.ts`, with a doc comment.
-- [ ] 1.3 Change `InMemoryGit` in `packages/contracts/src/ports/git/fake.ts`:
+- [x] 1.2 Add `deleteBranch(repoDir, branch)` to `GitPort` in `packages/contracts/src/ports/git/port.ts`, with a doc comment.
+- [x] 1.3 Change `InMemoryGit` in `packages/contracts/src/ports/git/fake.ts`:
   - implement `deleteBranch`;
   - make `addExcludes` skip patterns already listed;
   - add the control hook `readExcludes`;
