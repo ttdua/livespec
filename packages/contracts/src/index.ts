@@ -11,6 +11,8 @@ export * from "./ports/decider/port.ts";
 export * from "./ports/forge/port.ts";
 export * from "./ports/git/port.ts";
 export * from "./ports/id-generator/port.ts";
+export * from "./ports/logger/port.ts";
+export * from "./ports/tracer/port.ts";
 export * from "./ports/usage/port.ts";
 export * from "./ports/verify/port.ts";
 export * from "./ports/decider/validate.ts";

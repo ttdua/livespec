@@ -5,5 +5,7 @@ export * from "./event-bus.ts";
 export * from "./forge.ts";
 export * from "./git.ts";
 export * from "./id-generator.ts";
+export * from "./logger.ts";
+export * from "./tracer.ts";
 export * from "./usage.ts";
 export * from "./verify.ts";
