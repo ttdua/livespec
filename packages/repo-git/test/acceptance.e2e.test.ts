@@ -110,6 +110,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     must(await ws.push(ref, { branch: "livespec/add-login", auth }));
     expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBe(sha);
     expect(must(await git.getConfig(clone, "remote.origin.pushurl"))).toBe(GUARD);
+    expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);
   }, 30_000);
 
   test("diverged push is rejected", async () => {
@@ -122,6 +123,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     commit(change.path, "more.ts", "z\n");
     const result = await ws.push(ref, { branch: "livespec/add-login", auth });
     expect(codeOf(result)).toBe("rejected");
+    if (!result.ok) expect(result.error.message).not.toContain(TOKEN);
     expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBe(remote);
   }, 30_000);
 
@@ -146,6 +148,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
     expect(change.head).toBe(sha);
     expect(existsSync(join(clone, "new.txt"))).toBe(true);
+    expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);
   }, 30_000);
 
   test("main clone on another branch", async () => {
@@ -184,7 +187,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     );
     for (const r of results) must(r);
     const listed = must(await git.listWorktrees(clone));
-    expect(listed.filter((w) => w.path.includes("--"))).toHaveLength(3);
+    expect(listed.filter((w) => w.branch?.startsWith("livespec/add-login--"))).toHaveLength(3);
   }, 30_000);
 
   test("main clone stays clean with open worktrees", async () => {
@@ -193,6 +196,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(status(clone)).toBe("");
     await server.addCommit(`acme/${ref.repo}`, "main", { "new.txt": "n\n" });
     must(await ws.fastForwardMain(ref, { branch: "main", auth }));
+    expect(status(clone)).toBe("");
   }, 30_000);
 
   test("exclude is restored on reuse", async () => {
