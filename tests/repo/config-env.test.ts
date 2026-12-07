@@ -7,13 +7,19 @@ type SourceFile = { path: string; text: string };
 
 const EXEMPT = ["packages/config/src/", "packages/adapter-bun/"];
 
-const ENV_PATTERNS = [
-  /\bprocess\.env\b/,
-  /\bBun\.env\b/,
-  /\bprocess\.argv\b/,
-  /\bBun\.argv\b/,
-  /\bimport\.meta\.env\b/,
-  /["']\$env\/[^"']+["']/,
+type Pattern = { re: RegExp; label: string };
+
+// String literals are not stripped, so a false positive is possible and deliberate.
+const ENV_PATTERNS: Pattern[] = [
+  { re: /\bprocess\.env\b/, label: "process.env" },
+  { re: /\bBun\.env\b/, label: "Bun.env" },
+  { re: /\bprocess\.argv\b/, label: "process.argv" },
+  { re: /\bBun\.argv\b/, label: "Bun.argv" },
+  { re: /\bprocess\[\s*["'](env|argv)["']\s*\]/, label: "process bracket access" },
+  { re: /\{[^}]*\b(env|argv)\b[^}]*\}\s*=\s*process\b/, label: "process destructuring" },
+  { re: /["']node:process["']/, label: "node:process" },
+  { re: /\bimport\.meta\.env\b/, label: "import.meta.env" },
+  { re: /["']\$env\/[^"']+["']/, label: "$env module" },
 ];
 
 export function findEnvReads(files: SourceFile[]): string[] {
@@ -21,26 +27,17 @@ export function findEnvReads(files: SourceFile[]): string[] {
   for (const { path, text } of files) {
     if (EXEMPT.some((dir) => path.startsWith(dir))) continue;
     const code = stripComments(text);
-    for (const re of ENV_PATTERNS) {
-      if (re.test(code)) {
-        violations.push(`${path}: reads ${describeRead(re)}`);
-        break;
-      }
-    }
+    const hit = ENV_PATTERNS.find(({ re }) => re.test(code));
+    if (hit) violations.push(`${path}: reads ${hit.label}`);
   }
   return violations;
-}
-
-function describeRead(re: RegExp): string {
-  if (re.source.startsWith("[\"']")) return "$env module";
-  return re.source.replace(/\\b/g, "").replace(/\\\./g, ".");
 }
 
 async function loadSources(): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
   for (const pattern of ["apps/*/src/**/*.{ts,js,svelte}", "packages/*/src/**/*.{ts,js}"]) {
     for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
-      if (path.endsWith(".test.ts")) continue;
+      if (/\.(test|spec)\.[jt]s$/.test(path)) continue;
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
   }
@@ -70,8 +67,20 @@ describe("findEnvReads", () => {
     ["Bun.argv", "const a = Bun.argv;"],
     ["import.meta.env", "const a = import.meta.env.X;"],
     ["$env module", 'import { env } from "$env/dynamic/private";'],
+    ["process bracket access", 'const a = process["env"];'],
+    ["process bracket access", "const a = process['argv'];"],
+    ["process destructuring", "const { env } = process;"],
+    ["process destructuring", "const { argv } = process;"],
+    ["node:process", 'import { env } from "node:process";'],
+    ["node:process", 'import process from "node:process";'],
+    ["node:process", 'const p = require("node:process");'],
   ])("reports %s", (name, text) => {
     expect(findEnvReads(f(text))).toEqual([`apps/web/src/x.ts: reads ${name}`]);
+  });
+
+  test("process.exit, process.on and process.pid are not reads", () => {
+    const text = "process.exit(1); process.on('SIGTERM', f); const a = process.pid;";
+    expect(findEnvReads(f(text))).toEqual([]);
   });
 
   test("ignores comment-only mentions", () => {
