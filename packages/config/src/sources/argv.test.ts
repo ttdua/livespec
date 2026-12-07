@@ -43,6 +43,16 @@ describe("readArgv", () => {
     expect(issue?.source).toBe("argv");
   });
 
+  test("--port followed by another flag yields an issue and no settings", () => {
+    const result = readArgv(["--port", "--no-open"]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toHaveLength(1);
+      expect(result.error[0]?.source).toBe("argv");
+      expect(result.error[0]?.message).toContain("--port");
+    }
+  });
+
   test("rejects a positional argument", () => {
     expect(issues(["extra"])[0]?.source).toBe("argv");
   });
