@@ -73,8 +73,10 @@ export function describeAgentSessionContract(
       await sessions.deliver(id, { inputId: i1, text: "a" });
       const steered = await sessions.deliver(id, { inputId: i2, text: "b" });
       expect(steered.ok && steered.value).toBe("steered");
+      // Adapters may report their own usage; the suite only checks its shape.
       await subject.finishTurn(id, USAGE);
       await until(() => updates.some((u) => u.kind === "turn-ended"));
+      expect(updates.map((u) => u.kind)).toEqual(["turn-started", "turn-ended"]);
       expect(kinds(updates, "turn-started")).toHaveLength(1);
       const ended = kinds(updates, "turn-ended");
       expect(ended).toHaveLength(1);
@@ -101,9 +103,10 @@ export function describeAgentSessionContract(
     });
 
     test("repeated delivery after the turn ended returns the first result", async () => {
-      const { subject, sessions, id } = await open();
+      const { subject, sessions, id, updates } = await open();
       await sessions.deliver(id, { inputId: i1, text: "a" });
       await subject.finishTurn(id);
+      await until(() => updates.some((u) => u.kind === "turn-ended"));
       const again = await sessions.deliver(id, { inputId: i1, text: "a" });
       expect(again.ok && again.value).toBe("started");
       expect(subject.receivedInputs(id)).toEqual([i1]);
