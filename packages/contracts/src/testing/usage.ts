@@ -92,10 +92,11 @@ export function describeUsageContract(
       await usage.record(usageRecord("old", day(1)));
       await usage.record(usageRecord("mid", day(50)));
       await usage.record(usageRecord("new", day(100)));
+      await usage.record(usageRecord("edge", day(8)));
       expect(await usage.deleteBefore(day(8))).toBe(1);
       const remaining = await usage.list({});
       expect(remaining.map((r) => r.id)).toEqual(
-        ["mid", "new"].map((id) => idOf("usage-record", id)),
+        ["edge", "mid", "new"].map((id) => idOf("usage-record", id)),
       );
     });
   });

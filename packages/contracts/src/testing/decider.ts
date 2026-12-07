@@ -175,6 +175,13 @@ export function describeDeciderContract(
       expect(!result.ok && result.error.code).toBe("invalid-answer");
     });
 
+    test("a scoring with effortChangeKeepsCache outside boolean or unknown is invalid", async () => {
+      const { decider, backend } = await setup();
+      backend.answerNext("scoring", scoringAnswer({ effortChangeKeepsCache: "maybe" }));
+      const result = await decider.scoreModel(scoringRequest());
+      expect(!result.ok && result.error.code).toBe("invalid-answer");
+    });
+
     test("a stalled backend times out", async () => {
       const { decider, backend } = await setup();
       backend.stallNext("session");

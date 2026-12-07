@@ -82,6 +82,29 @@ describe("InMemoryGit", () => {
     expect(!result.ok && result.error.code).toBe("unauthorized");
   });
 
+  test("merge on a dirty worktree is dirty", async () => {
+    const git = newGit();
+    await git.clone(URL, "/w/c", AUTH);
+    await git.writeFile("/w/c", "local.txt", "x");
+    const result = await git.merge("/w/c", "origin/main", { message: "M" });
+    expect(!result.ok && result.error.code).toBe("dirty");
+  });
+
+  test("fast-forward on a dirty worktree is dirty", async () => {
+    const git = newGit();
+    await git.clone(URL, "/w/c", AUTH);
+    await git.writeFile("/w/c", "local.txt", "x");
+    const result = await git.fastForward("/w/c", "origin/main");
+    expect(!result.ok && result.error.code).toBe("dirty");
+  });
+
+  test("clone into an existing directory is exists", async () => {
+    const git = newGit();
+    await git.clone(URL, "/w/c", AUTH);
+    const result = await git.clone(URL, "/w/c", AUTH);
+    expect(!result.ok && result.error.code).toBe("exists");
+  });
+
   test("operations on an unknown directory are not found", async () => {
     const git = newGit();
     const result = await git.status("/w/none");

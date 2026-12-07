@@ -73,11 +73,11 @@ export class ScriptedDecider implements DeciderPort {
     validate: (answer: unknown) => Result<T, { code: DeciderErrorCode; message: string }>,
   ): Async<T, DeciderErrorCode> {
     await Promise.resolve();
-    this.#requests.push(request);
+    this.#requests.push(structuredClone(request));
     const next = this.#queues[kind].shift();
     if (next === undefined) return err(domainError("unavailable", "No decider answer arranged"));
     if (next.kind === "stall") return err(domainError("timeout", "Decider did not answer in time"));
     if (next.kind === "fail") return err(domainError(next.code, "Decider failure arranged"));
-    return validate(next.answer);
+    return structuredClone(validate(next.answer));
   }
 }

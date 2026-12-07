@@ -8,7 +8,10 @@ export type GitSubject = {
   /** Remote with branch `main` holding one commit that contains `README.md`. */
   remoteUrl: string;
   auth?: GitAuth;
-  /** Empty directory; the suite creates subdirectories in it. */
+  /**
+   * Empty directory; the suite creates subdirectories in it. Must be a canonical
+   * (realpath) directory because adapters compare worktree paths exactly.
+   */
   workDir: string;
   writeFile(dir: string, path: string, content: string): Promise<void>;
   readFile(dir: string, path: string): Promise<string | null>;

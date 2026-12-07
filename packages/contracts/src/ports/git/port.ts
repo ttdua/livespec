@@ -69,11 +69,15 @@ export interface GitPort {
   resolveRef(dir: string, ref: string): G<string>;
   isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
   /**
-   * Merge commit of `ref` into the current branch. On conflict nothing changes
-   * and the error carries `details: { paths: string[] }`.
+   * Merge commit of `ref` into the current branch. Callers merge in a clean
+   * worktree; a dirty worktree is refused with `dirty`. On conflict nothing
+   * changes and the error carries `details: { paths: string[] }`.
    */
   merge(dir: string, ref: string, opts: { readonly message: string }): G<MergeOutcome>;
-  /** Fast-forward the current branch to `ref`; returns the new head. */
+  /**
+   * Fast-forward the current branch to `ref`; returns the new head. Callers
+   * fast-forward in a clean worktree; a dirty worktree is refused with `dirty`.
+   */
   fastForward(dir: string, ref: string): G<string>;
   push(
     dir: string,

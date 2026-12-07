@@ -35,10 +35,6 @@ function asRecord(value: unknown): Fields | null {
     : null;
 }
 
-function effortIn(offered: readonly string[], value: unknown): boolean {
-  return typeof value === "string" && offered.includes(value);
-}
-
 export function validateSessionDecision(
   req: SessionDecisionRequest,
   answer: unknown,
@@ -54,7 +50,7 @@ export function validateSessionDecision(
   );
   if (candidate === undefined) return invalid("model was not offered");
   const effort = a["effort"];
-  if (!effortIn(req.offeredEfforts, effort) || !isOneOf(req.offeredEfforts, effort)) {
+  if (!isOneOf(req.offeredEfforts, effort)) {
     return invalid("effort was not offered");
   }
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");

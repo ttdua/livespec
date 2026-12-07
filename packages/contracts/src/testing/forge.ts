@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { DomainError } from "../kernel/errors.ts";
 import type { Result } from "../kernel/result.ts";
 import type { RepoRef } from "../kernel/records.ts";
-import type { ForgeErrorCode, ForgePort } from "../ports/forge/port.ts";
-import { withMarker } from "../ports/forge/port.ts";
+import { type ForgeErrorCode, type ForgePort, withMarker } from "../ports/forge/port.ts";
 
 export type ForgeSubject = {
   forge: ForgePort;
@@ -12,7 +11,7 @@ export type ForgeSubject = {
   /** Differs from `baseBranch` and has no pull request yet. */
   headBranch: string;
   baseBranch: string;
-  /** Longest wait for search to see a new issue; at most 4000. */
+  /** Longest wait for search to see a new issue; must be below the search test timeout. */
   settleMs: number;
 };
 
@@ -26,13 +25,15 @@ function codeOf<T>(result: Result<T, DomainError<ForgeErrorCode>>): ForgeErrorCo
 }
 
 const POLL_MS = 100;
-const MAX_SETTLE_MS = 4000;
+const DEFAULT_SEARCH_TIMEOUT_MS = 5000;
 
 /** Behaviour every `ForgePort` must satisfy; run against each adapter and fake. */
 export function describeForgeContract(
   label: string,
   setup: () => ForgeSubject | Promise<ForgeSubject>,
+  options: { readonly searchTimeoutMs?: number } = {},
 ) {
+  const searchTimeoutMs = options.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS;
   describe(`ForgePort contract: ${label}`, () => {
     async function openPull(s: ForgeSubject, body = "P") {
       return must(
@@ -81,7 +82,7 @@ export function describeForgeContract(
         }
         expect(found).toBe(true);
       },
-      { timeout: MAX_SETTLE_MS + 1000 },
+      { timeout: searchTimeoutMs },
     );
 
     test("open issues are listed and pull requests are not", async () => {
