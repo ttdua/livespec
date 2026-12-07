@@ -23,8 +23,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 4.1 `apps/web/src/lib/server/daemon/listen.ts`: bind `127.0.0.1` with an injected `serve`; without a requested port try 4317..4326 then 0 on `EADDRINUSE`; with a requested port fail with a message naming it; other errors rethrown; tests in `tests/web/daemon/listen.test.ts` with a fake `serve`
-- [ ] 4.2 `apps/web/src/lib/server/daemon/browser.ts`: choose `open`/`xdg-open`/`LIVESPEC_BROWSER`, spawn detached with `stdio: "ignore"` and `unref()`, log `Could not open the browser` with the URL on spawn error or non-zero exit; tests in `tests/web/daemon/browser.test.ts` with an injected spawner
+- [x] 4.1 `apps/web/src/lib/server/daemon/listen.ts`: bind `127.0.0.1` with an injected `serve`; without a requested port try 4317..4326 then 0 on `EADDRINUSE`; with a requested port fail with a message naming it; other errors rethrown; tests in `tests/web/daemon/listen.test.ts` with a fake `serve`
+- [x] 4.2 `apps/web/src/lib/server/daemon/browser.ts`: choose `open`/`xdg-open`/`LIVESPEC_BROWSER`, spawn detached with `stdio: "ignore"` and `unref()`, log `Could not open the browser` with the URL on spawn error or non-zero exit; tests in `tests/web/daemon/browser.test.ts` with an injected spawner
 
 ## 5. Single instance
 
