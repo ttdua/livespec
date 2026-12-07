@@ -17,9 +17,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Define `OutboxTables` and the `store` module migration creating `store_effects` with the unique idempotency key and the `(state, next_attempt_at)` index (design D-6)
-- [ ] 3.2 Test then implement `transact(db, clock, work)` with `recordEvent` and `enqueueEffect`: commit returns value, events and newly added effects; throw rolls back and rethrows (spec: Transaction helper with event collection; design D-5)
-- [ ] 3.3 Test then implement enqueue: stored with the transaction, absent after rollback, duplicate key ignored and reported as not added (spec: Effects outbox storage, Effect idempotency keys)
+- [x] 3.1 Define `OutboxTables` and the `store` module migration creating `store_effects` with the unique idempotency key and the `(state, next_attempt_at)` index (design D-6)
+- [x] 3.2 Test then implement `transact(db, clock, work)` with `recordEvent` and `enqueueEffect`: commit returns value, events and newly added effects; throw rolls back and rethrows (spec: Transaction helper with event collection; design D-5)
+- [x] 3.3 Test then implement enqueue: stored with the transaction, absent after rollback, duplicate key ignored and reported as not added (spec: Effects outbox storage, Effect idempotency keys)
 
 ## 4. Test helper
 
