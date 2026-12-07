@@ -8,7 +8,7 @@ export default defineConfig({
       adapter: adapter({
         entry: "src/main.ts",
         envPrefix: "LIVESPEC_",
-        buildOptions: { compile: true },
+        buildOptions: { compile: true, bytecode: true },
       }),
       compilerOptions: { runes: true, experimental: { async: true } },
       experimental: { remoteFunctions: true },
