@@ -46,12 +46,12 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 6.1 Add `sentry` (no default features; `backtrace`, `contexts`, `panic`, `ureq`, `rustls`, `tracing`, `logs`), `tracing`, `tracing-subscriber` to the workspace and crate (the `tracing` feature of `sentry` provides the `sentry-tracing` layer)
-- [ ] 6.2 New `telemetry.rs`: parse `PI_ACP_SENTRY_*` (invalid → one stderr line, telemetry off), `init` returning the guard held in `main`, `service: "pi-acp"` tag, `tracing` subscriber with the Sentry layer
-- [ ] 6.3 Rust scrubber in `before_send`/`before_send_transaction`/`before_send_log` passing `packages/telemetry/src/scrub.vectors.json`
-- [ ] 6.4 Remove every `PI_ACP_SENTRY_*` from the pi child environment in `SpawnSpec::env_overrides()`
-- [ ] 6.5 New `turn_trace.rs`: continue the trace from `_meta` `sentry-trace`/`baggage` as an `acp.turn` transaction on a per-turn hub bound to the turn future; `acp.tool` child spans for tool executions
-- [ ] 6.6 Integration tests with the real binary, fake pi and a local fake ingest endpoint: no DSN sends nothing; turn transaction carries trace `T` with tool spans; a test-only panic trigger yields a panic event with trace `T`; pi sees no `PI_ACP_SENTRY_*`; invalid sample rate still answers `initialize`
+- [x] 6.1 Add `sentry` (no default features; `backtrace`, `contexts`, `panic`, `ureq`, `rustls`, `tracing`, `logs`), `tracing`, `tracing-subscriber` to the workspace and crate (the `tracing` feature of `sentry` provides the `sentry-tracing` layer)
+- [x] 6.2 New `telemetry.rs`: parse `PI_ACP_SENTRY_*` (invalid → one stderr line, telemetry off), `init` returning the guard held in `main`, `service: "pi-acp"` tag, `tracing` subscriber with the Sentry layer
+- [x] 6.3 Rust scrubber in `before_send`/`before_send_transaction`/`before_send_log` passing `packages/telemetry/src/scrub.vectors.json`
+- [x] 6.4 Remove every `PI_ACP_SENTRY_*` from the pi child environment in `SpawnSpec::env_overrides()`
+- [x] 6.5 New `turn_trace.rs`: continue the trace from `_meta` `sentry-trace`/`baggage` as an `acp.turn` transaction on a per-turn hub bound to the turn future; `acp.tool` child spans for tool executions
+- [x] 6.6 Integration tests with the real binary, fake pi and a local fake ingest endpoint: no DSN sends nothing; turn transaction carries trace `T` with tool spans; a test-only panic trigger yields a panic event with trace `T`; pi sees no `PI_ACP_SENTRY_*`; invalid sample rate still answers `initialize`
 
 ## 7. Smoke check and docs
 
