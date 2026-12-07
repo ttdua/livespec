@@ -90,10 +90,29 @@ export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => 
     deps.hooks.close();
     await drain(deps.server, deps.drainMs ?? DEFAULT_DRAIN_MS, deps.log);
     await deps.hooks.run(deps.log);
-    (process as NodeJS.EventEmitter).emit("sveltekit:shutdown", reason);
-    await deps.cleanup();
+    emitShutdown(reason, deps.log);
+    try {
+      await deps.cleanup();
+    } catch (error) {
+      deps.log(`Shutdown cleanup failed: ${errorMessage(error)}`);
+    }
     deps.exit(0);
   };
+}
+
+/**
+ * Calls each `sveltekit:shutdown` listener in its own try/catch. Bun reports a throwing
+ * `process` listener as uncaught instead of throwing from `emit`, so `emit` alone cannot guard it.
+ */
+function emitShutdown(reason: ShutdownReason, log: ShutdownDeps["log"]): void {
+  const events = process as NodeJS.EventEmitter;
+  for (const listener of events.rawListeners("sveltekit:shutdown")) {
+    try {
+      listener.call(events, reason);
+    } catch (error) {
+      log(`sveltekit:shutdown listener failed: ${errorMessage(error)}`);
+    }
+  }
 }
 
 /** @internal registry behind `onShutdown`; `runDaemon` runs it on shutdown. */
@@ -101,7 +120,8 @@ export const defaultRegistry = createRegistry();
 
 /**
  * Registers a named hook on the default registry. Hooks run one at a time in registration
- * order during shutdown; a throwing hook is logged and the rest still run. Throws once shutdown
- * has begun.
+ * order during shutdown; a throwing hook is logged and the rest still run. A hook that never
+ * resolves stalls shutdown until a second SIGINT/SIGTERM, which exits 1 at once. Throws once
+ * shutdown has begun.
  */
 export const onShutdown: ShutdownRegistry["add"] = (name, hook) => defaultRegistry.add(name, hook);

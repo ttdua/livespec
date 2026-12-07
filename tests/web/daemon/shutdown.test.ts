@@ -151,6 +151,47 @@ describe("shutdown registry", () => {
     expect(codes).toEqual([0]);
   });
 
+  test("a throwing sveltekit:shutdown listener is logged, cleanup and exit 0 still run", async () => {
+    const { log, codes, shutdown } = setup();
+    const listener = () => {
+      throw new Error("listener broke");
+    };
+    events.on("sveltekit:shutdown", listener);
+
+    try {
+      await shutdown("SIGTERM");
+    } finally {
+      events.off("sveltekit:shutdown", listener);
+    }
+
+    expect(
+      log.some(
+        (entry) =>
+          entry.startsWith("log:") &&
+          entry.includes("sveltekit:shutdown listener failed: listener broke"),
+      ),
+    ).toBe(true);
+    expect(log).toContain("cleanup");
+    expect(codes).toEqual([0]);
+  });
+
+  test("a throwing cleanup is logged and exit 0 still runs", async () => {
+    const { log, codes, shutdown } = setup({
+      cleanup: async () => {
+        throw new Error("disk full");
+      },
+    });
+
+    await shutdown("SIGTERM");
+
+    expect(
+      log.some(
+        (entry) => entry.startsWith("log:") && entry.includes("Shutdown cleanup failed: disk full"),
+      ),
+    ).toBe(true);
+    expect(codes).toEqual([0]);
+  });
+
   test("a server stop that does not drain in time is forced, then hooks run", async () => {
     const stopCalls: (boolean | undefined)[] = [];
     const { hooks, log, codes, shutdown } = setup({
