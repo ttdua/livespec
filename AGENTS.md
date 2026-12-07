@@ -36,5 +36,4 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - TDD: write the failing test first.
 - Pin exact versions; no ranges.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
-- The `adapter_missing` build warning is expected until `adapter-bun-fork` lands.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.

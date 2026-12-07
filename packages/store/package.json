@@ -1,0 +1,19 @@
+{
+  "name": "@livespec/store",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "kysely-bun-sqlite-dialect": "1.0.0"
+  },
+  "devDependencies": {
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0"
+  }
+}

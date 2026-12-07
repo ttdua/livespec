@@ -1,0 +1,176 @@
+## ADDED Requirements
+
+### Requirement: Store connection
+The `@livespec/store` package SHALL open one SQLite database file through `bun:sqlite`, creating the file when it does not exist, and expose it as a Kysely instance built with `kysely-bun-sqlite-dialect`. Before the first query the connection MUST have the journal mode WAL, foreign key enforcement on and a busy timeout of at least 5000 ms. Transactions opened by the store MUST take the write lock when they begin (`BEGIN IMMEDIATE`). Closing the store SHALL close the underlying file handle.
+
+#### Scenario: New file is created with the required settings
+- **WHEN** the store is opened on a path where no file exists
+- **THEN** the file is created and the connection reports journal mode `wal`, `foreign_keys` 1 and a `busy_timeout` of at least 5000
+
+#### Scenario: Foreign keys are enforced
+- **WHEN** a row referencing a missing parent row is inserted into a table with a foreign key
+- **THEN** the insert fails with a foreign key constraint error
+
+#### Scenario: Transaction holds the write lock from its start
+- **WHEN** a store transaction has begun but not yet run any statement, and a second connection to the same file tries to write with no busy timeout
+- **THEN** the second connection's write fails with a busy error until the transaction ends
+
+#### Scenario: Closed store releases the file
+- **WHEN** the store is closed
+- **THEN** further queries through it fail and the file can be deleted
+
+### Requirement: Module migrations
+Each module SHALL contribute its schema as a named set of Kysely migrations defined in code. The store SHALL run the migrations of all given modules through one `kysely/migration` migrator, in one global order given by the migration names, on fresh and on existing databases. The store's own tables SHALL be delivered as a module set named `store`.
+
+#### Scenario: Fresh database is migrated
+- **WHEN** migrations from two modules run on a new empty database
+- **THEN** every migration of both modules is applied in ascending name order and the result lists each one as applied
+
+#### Scenario: Existing database gets only new migrations
+- **WHEN** migrations run on a database where an earlier set of migrations was already applied, and the module sets now contain one additional migration with a later name
+- **THEN** only the additional migration is applied, previously applied migrations are not run again, and existing rows remain
+
+#### Scenario: Re-running on an up-to-date database changes nothing
+- **WHEN** migrations run twice with the same module sets
+- **THEN** the second run applies no migration and succeeds
+
+#### Scenario: Failing migration stops the run
+- **WHEN** a migration throws while being applied
+- **THEN** the run fails with that error and the failing migration is not recorded as applied
+
+### Requirement: Migration names
+Every migration name MUST have the form `<YYYYMMDDHHmm>_<module>_<description>`, where `<module>` is the name of the set that contains it, and MUST be unique across sets. Module names MUST consist of lowercase letters and digits, starting with a letter, and descriptions of lowercase letters, digits and underscores. Before running any migration the store MUST reject a name that breaks either rule, with an error naming that migration.
+
+#### Scenario: Malformed migration name is rejected
+- **WHEN** a module set contains a migration whose name does not match `<YYYYMMDDHHmm>_<module>_<description>` or whose module part differs from the set's name
+- **THEN** migration fails with an error naming that migration and no migration of any set is applied
+
+#### Scenario: Duplicate migration name is rejected
+- **WHEN** two module sets contain a migration with the same name
+- **THEN** migration fails with an error naming that migration and no migration of any set is applied
+
+### Requirement: Composed database type
+The store SHALL export the TypeScript table interfaces of its own module, and its functions SHALL accept a Kysely instance whose database type is any intersection of module table interfaces that includes the tables they use, so that the application composes one `Database` type from all modules and each module's code can be given that instance.
+
+#### Scenario: Composed database type is accepted
+- **WHEN** a program type-checks code that composes the store's table interfaces with another module's table interfaces into one database type and passes that Kysely instance to the store's transaction helper and to a function typed with only the other module's tables
+- **THEN** type checking succeeds
+
+### Requirement: Transaction helper with event collection
+The store SHALL provide a transaction helper that runs a unit of work in one database transaction, in which the caller can run queries, record domain events and enqueue effects. On completion the transaction SHALL commit and the helper SHALL return the unit's result, the recorded events in recording order, and the effects the unit newly added to the outbox. When the unit throws, the transaction SHALL roll back, the error rethrown and the recorded events MUST NOT be exposed.
+
+#### Scenario: Committed work returns events
+- **WHEN** a unit of work inserts a row, records two events and returns a value
+- **THEN** the row is stored and the helper returns that value and both events in recording order
+
+#### Scenario: Committed work lists its new effects
+- **WHEN** a unit of work enqueues one new effect and one effect whose idempotency key is already reserved, and commits
+- **THEN** the helper's result lists only the newly added effect
+
+#### Scenario: Rolled-back work discards writes and events
+- **WHEN** a unit of work inserts a row, records an event and then throws
+- **THEN** the helper rethrows the same error, the row is not stored, and nothing recorded in the unit (events or effects) is observable afterwards
+
+### Requirement: Effects outbox storage
+The store SHALL keep an outbox of effects: work decided inside a transaction and performed after it commits. Enqueuing an effect SHALL write it to the outbox inside the caller's transaction, with a kind, a JSON payload and a caller-supplied idempotency key, in the pending state and due immediately.
+
+#### Scenario: Effect is stored with the transaction
+- **WHEN** a unit of work enqueues an effect and commits
+- **THEN** the outbox contains one pending effect with that kind, payload and idempotency key
+
+#### Scenario: Effect in a rolled-back transaction never runs
+- **WHEN** a unit of work enqueues an effect and then throws, and the dispatcher then processes due effects
+- **THEN** the outbox contains no such effect and its handler is never called
+
+### Requirement: Effect idempotency keys
+An idempotency key SHALL stay reserved for as long as its effect is in the outbox, whatever its state. Enqueuing an effect whose key is reserved MUST NOT create a second effect and MUST NOT fail; the enqueue operation SHALL report that the effect was not added.
+
+#### Scenario: Duplicate idempotency key is ignored
+- **WHEN** an effect is enqueued with an idempotency key that an existing effect already has
+- **THEN** the outbox still holds exactly one effect with that key and the enqueue reports that nothing was added
+
+### Requirement: Effect dispatch after commit
+The store SHALL provide an effect dispatcher that performs due pending effects one at a time, outside any transaction, calling the handler for the effect's kind with its payload and idempotency key. An effect SHALL be marked running before its handler runs and done after it succeeds; a done effect MUST NOT run again. Delivery SHALL be at least once: recovery at start MUST return effects left running to pending. Time SHALL come from an injected clock.
+
+#### Scenario: Committed effect is performed once
+- **WHEN** an effect is committed and the dispatcher processes due effects twice
+- **THEN** the handler for its kind is called exactly once with its payload and idempotency key, and the effect is done
+
+#### Scenario: Due effects run one at a time in order
+- **WHEN** two effects are due and the dispatcher processes due effects with handlers that record when they start and finish
+- **THEN** the older effect's handler finishes before the newer effect's handler starts
+
+#### Scenario: Interrupted effect is resumed
+- **WHEN** the dispatcher recovers on a database that holds an effect in the running state
+- **THEN** that effect becomes pending and is performed by the next processing of due effects
+
+#### Scenario: Effect not yet due is left alone
+- **WHEN** the dispatcher processes due effects while an effect's next attempt time is later than the clock's current time
+- **THEN** that effect's handler is not called
+
+### Requirement: Dispatcher scheduling
+Once started, the dispatcher SHALL process due effects without a manual call: when woken after a commit that enqueued effects, and again when the earliest pending effect becomes due. A stopped dispatcher MUST NOT process effects.
+
+#### Scenario: Started dispatcher performs effects without a manual call
+- **WHEN** the dispatcher is started, an effect is committed and the dispatcher is woken
+- **THEN** the effect's handler is called and the effect becomes done without any explicit call to process due effects
+
+#### Scenario: Start recovers and performs interrupted effects
+- **WHEN** the dispatcher is started on a database holding an effect in the running state
+- **THEN** that effect's handler is called and the effect becomes done
+
+#### Scenario: Retry is performed when it becomes due
+- **WHEN** a started dispatcher's handler fails once and time advances past the effect's next attempt time, with no wake call
+- **THEN** the handler is called again
+
+#### Scenario: Stopped dispatcher performs nothing
+- **WHEN** the dispatcher is stopped and an effect is then committed
+- **THEN** its handler is not called
+
+### Requirement: Effect retries and failure reporting
+A throwing or missing handler SHALL count as a consecutive failure, with its error message stored. After the first and second consecutive failure the effect SHALL return to pending, due after an exponential backoff delay (base delay doubled per further failure, capped). After the third it SHALL be marked failed, MUST NOT be attempted again automatically, and SHALL be reported to the failure listener.
+
+#### Scenario: Failing effect is retried with backoff
+- **WHEN** a handler throws on its first two attempts and succeeds on the third, and the clock advances past each next attempt time
+- **THEN** the second attempt is not due before the base delay has passed, the third attempt is not due before twice the base delay has passed after the second failure, and the effect is done after the third attempt
+
+#### Scenario: Backoff delay is capped
+- **WHEN** the backoff delay is computed for a failure count whose doubled delay exceeds the maximum delay
+- **THEN** the delay equals the maximum delay
+
+#### Scenario: Effect is reported after three failures in a row
+- **WHEN** a handler throws on three consecutive attempts
+- **THEN** the effect is failed with the last error message, the failure listener is called once with its kind, idempotency key and last error, and further processing of due effects does not call the handler again
+
+#### Scenario: Effect without a handler is surfaced
+- **WHEN** a committed effect has a kind with no registered handler and is processed three times, with the clock advanced past each next attempt time
+- **THEN** the effect is failed with an error naming the missing kind and the failure listener is called
+
+### Requirement: Retry of failed effects
+A failed effect SHALL be retryable on request, which returns it to pending with its failure count reset. A retry request for an effect that does not exist or is not failed SHALL change nothing and report that no effect was retried.
+
+#### Scenario: Failed effect is retried on request
+- **WHEN** a failed effect is retried on request and the dispatcher processes due effects with a handler that now succeeds
+- **THEN** the handler is called and the effect is done
+
+#### Scenario: Retry of an effect that is not failed changes nothing
+- **WHEN** a retry is requested for a pending effect or for an unknown effect id
+- **THEN** no effect changes and the request reports that nothing was retried
+
+### Requirement: Shared file with pi-durable
+The store's database file SHALL be usable by pi-durable at the same time: pi-durable opens the same path through `node:sqlite` with table prefix `pi_`, and application tables and pi-durable tables MUST coexist in the file without either side failing to open, migrate or write.
+
+#### Scenario: Both table sets coexist and persist
+- **WHEN** the store is opened and migrated, pi-durable storage is opened on the same file with prefix `pi_`, both write data, both are closed and both are reopened
+- **THEN** the file contains the application tables and the `pi_` tables, the data written by each side is readable, and every table created by pi-durable starts with `pi_`
+
+### Requirement: Temporary test database
+The store SHALL provide a test helper that creates a new database file in a new temporary directory, runs the given module migrations on it and returns the opened store. Disposing the helper's result SHALL close the store and remove the temporary directory. Two databases created by the helper MUST NOT share any data.
+
+#### Scenario: Each test gets an isolated database
+- **WHEN** two test databases are created and a row is inserted into one
+- **THEN** the other does not contain that row
+
+#### Scenario: Disposal removes the database
+- **WHEN** a test database is disposed
+- **THEN** its temporary directory no longer exists
