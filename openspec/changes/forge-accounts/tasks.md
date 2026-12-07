@@ -22,19 +22,19 @@ Blocked by: none
 
 Blocked by: 2
 
-- [ ] 3.1 `gh` CLI adapter (`Bun.spawn`): `listAccounts` parses `gh auth status --json hosts` (`unavailable` on spawn failure or non-zero exit, `invalid` naming `gh auth status` on bad shape); `readToken` runs `gh auth token -h <host> -u <user>` (`unauthorized` on non-zero or empty), stderr first line redacted with `KnownTokens`
-- [ ] 3.2 Tea config reader: first readable path of the given list, `Bun.YAML.parse`, returns every login with a non-empty `name` and `url` (user and token may be empty); malformed YAML or no file gives none; never spawns `tea` (port of pi-livespec `src/forge/tea-config.ts`)
-- [ ] 3.3 GitHub scope reader (`fetch`): API base per host (`api.github.com` / `<host>/api/v3`), `GET /user` with bearer token, parses `X-OAuth-Scopes` (absent → unknown), 401 → `unauthorized`, 429 or 403 with `X-RateLimit-Remaining: 0` → `rate-limited`, 5xx or network → `unavailable`, other → `invalid`; `redirect: "error"`
-- [ ] 3.4 Gitea prober (`fetch`): the four probe calls in parallel, 403 scope message → missing, 401 → `unauthorized`, other answers below 500 → granted, 5xx or network → `unavailable`; `redirect: "error"`
-- [ ] 3.5 Adapter tests against a local `Bun.serve` and a fake `gh` script passed as the adapter's `command`
+- [x] 3.1 `gh` CLI adapter (`Bun.spawn`): `listAccounts` parses `gh auth status --json hosts` (`unavailable` on spawn failure or non-zero exit, `invalid` naming `gh auth status` on bad shape); `readToken` runs `gh auth token -h <host> -u <user>` (`unauthorized` on non-zero or empty), stderr first line redacted with `KnownTokens`
+- [x] 3.2 Tea config reader: first readable path of the given list, `Bun.YAML.parse`, returns every login with a non-empty `name` and `url` (user and token may be empty); malformed YAML or no file gives none; never spawns `tea` (port of pi-livespec `src/forge/tea-config.ts`)
+- [x] 3.3 GitHub scope reader (`fetch`): API base per host (`api.github.com` / `<host>/api/v3`), `GET /user` with bearer token, parses `X-OAuth-Scopes` (absent → unknown), 401 → `unauthorized`, 429 or 403 with `X-RateLimit-Remaining: 0` → `rate-limited`, 5xx or network → `unavailable`, other → `invalid`; `redirect: "error"`
+- [x] 3.4 Gitea prober (`fetch`): the four probe calls in parallel, 403 scope message → missing, 401 → `unauthorized`, other answers below 500 → granted, 5xx or network → `unavailable`; `redirect: "error"`
+- [x] 3.5 Adapter tests against a local `Bun.serve` and a fake `gh` script passed as the adapter's `command`
 
 ## 4. Connection storage
 
 Blocked by: 2
 
-- [ ] 4.1 `forgeMigrations` (module `forge`, migration `202612070100_forge_create_connections`, sorting after the store migration) and `ForgeTables` type for `forge_connections` (design D3)
-- [ ] 4.2 Kysely `ConnectionRepository`: insert-if-absent by reference, get, list in creation order
-- [ ] 4.3 Repository tests on `createTestStore` with `forgeMigrations`, including migrating a database that already ran only `storeMigrations`; shared repository contract run against both the Kysely repository and `InMemoryConnectionRepository`
+- [x] 4.1 `forgeMigrations` (module `forge`, migration `202612070100_forge_create_connections`, sorting after the store migration) and `ForgeTables` type for `forge_connections` (design D3)
+- [x] 4.2 Kysely `ConnectionRepository`: insert-if-absent by reference, get, list in creation order
+- [x] 4.3 Repository tests on `createTestStore` with `forgeMigrations`, including migrating a database that already ran only `storeMigrations`; shared repository contract run against both the Kysely repository and `InMemoryConnectionRepository`
 
 ## 5. Forge services
 
