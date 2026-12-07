@@ -1,0 +1,9 @@
+{
+  "name": "@livespec/di",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

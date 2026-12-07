@@ -47,6 +47,9 @@
     "packages/contracts": {
       "name": "@livespec/contracts",
     },
+    "packages/di": {
+      "name": "@livespec/di",
+    },
     "packages/sample": {
       "name": "@livespec/sample",
     },
@@ -139,6 +142,8 @@
     "@livespec/config": ["@livespec/config@workspace:packages/config"],
 
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
+
+    "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
