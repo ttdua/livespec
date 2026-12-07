@@ -214,3 +214,86 @@ test("stop waits for the in-flight effect", async () => {
   await dispatcher.stop();
   expect(await stateOf(id)).toBe("done");
 });
+
+test("stop during recovery prevents the start run", async () => {
+  const gate = createDeferred();
+  let runs = 0;
+  const loop = new DispatchLoop({
+    recover: async () => {
+      await gate.promise;
+      return 0;
+    },
+    runDue: async () => {
+      runs++;
+      return 0;
+    },
+    nextDueAt: async () => undefined,
+    clock,
+    scheduler,
+    onError: () => {},
+  });
+  const starting = loop.start();
+  await loop.stop();
+  gate.resolve();
+  await starting;
+  await loop.wake();
+  expect(runs).toBe(0);
+});
+
+test("a stale start does not run after stop then restart", async () => {
+  const gates = [createDeferred(), createDeferred()];
+  let recovers = 0;
+  let runs = 0;
+  const loop = new DispatchLoop({
+    recover: async () => {
+      await gates[recovers++]?.promise;
+      return 0;
+    },
+    runDue: async () => {
+      runs++;
+      return 0;
+    },
+    nextDueAt: async () => undefined,
+    clock,
+    scheduler,
+    onError: () => {},
+  });
+  const first = loop.start();
+  await loop.stop();
+  const second = loop.start();
+  gates[0]?.resolve();
+  await first;
+  expect(runs).toBe(0);
+  gates[1]?.resolve();
+  await second;
+  expect(runs).toBe(1);
+  await loop.stop();
+});
+
+test("a wake landing right after a run finishes is served", async () => {
+  for (let depth = 0; depth < 8; depth++) {
+    let runs = 0;
+    let armed = false;
+    const loop: DispatchLoop = new DispatchLoop({
+      recover: async () => 0,
+      runDue: async () => ++runs,
+      nextDueAt: async () => {
+        if (!armed) return undefined;
+        armed = false;
+        let p: Promise<void> = Promise.resolve();
+        for (let i = 0; i < depth; i++) p = p.then(() => {});
+        void p.then(() => loop.wake());
+        return undefined;
+      },
+      clock,
+      scheduler,
+      onError: () => {},
+    });
+    await loop.start();
+    armed = true;
+    await loop.wake();
+    await Bun.sleep(1);
+    expect(runs).toBe(3);
+    await loop.stop();
+  }
+});

@@ -43,6 +43,10 @@ export interface EffectRunnerOptions {
 
 export interface EffectRunner {
   recover(): Promise<number>;
+  /**
+   * Runs every due effect. A database error after the handler returns leaves the
+   * effect `running` until the next `recover` (at-least-once delivery).
+   */
   runDue(): Promise<number>;
   retryFailed(id: number): Promise<boolean>;
 }

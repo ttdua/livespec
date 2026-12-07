@@ -31,6 +31,8 @@ export class DispatchLoop {
   #started = false;
   #inFlight: Promise<void> | undefined;
   #rerun = false;
+  /** Bumped by start/stop so a `start()` that outlived a `stop()` does nothing. */
+  #generation = 0;
   #cancelTimer: (() => void) | undefined;
   readonly #options: DispatchLoopOptions;
 
@@ -41,12 +43,14 @@ export class DispatchLoop {
   async start(): Promise<void> {
     if (this.#started) return;
     this.#started = true;
+    const generation = ++this.#generation;
     try {
       await this.#options.recover();
     } catch (error) {
-      this.#started = false;
+      if (generation === this.#generation) this.#started = false;
       throw error;
     }
+    if (generation !== this.#generation) return;
     await this.#run("start");
   }
 
@@ -56,6 +60,7 @@ export class DispatchLoop {
 
   async stop(): Promise<void> {
     this.#started = false;
+    this.#generation++;
     this.#clearTimer();
     await this.#inFlight;
   }
@@ -66,15 +71,14 @@ export class DispatchLoop {
       return this.#inFlight;
     }
     this.#options.onRun?.(trigger);
-    const run = this.#execute().finally(() => {
-      this.#inFlight = undefined;
-    });
+    const run = this.#execute();
     this.#inFlight = run;
     return run;
   }
 
   async #execute(): Promise<void> {
-    do {
+    let again = true;
+    while (again) {
       this.#rerun = false;
       try {
         await this.#options.runDue();
@@ -82,7 +86,10 @@ export class DispatchLoop {
         this.#options.onError(error);
       }
       await this.#scheduleNext();
-    } while (this.#rerun && this.#started);
+      again = this.#rerun && this.#started;
+      // Cleared in the same synchronous step as the final rerun check: no wake can slip in between.
+      if (!again) this.#inFlight = undefined;
+    }
   }
 
   async #scheduleNext(): Promise<void> {
