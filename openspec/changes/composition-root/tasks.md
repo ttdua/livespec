@@ -23,11 +23,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 Scaffold `packages/logging` (`@livespec/logging`, depends on `@livespec/contracts` `workspace:*`), run `bun install`
-- [ ] 3.2 `createFileLogger({ dir, level, clock, maxBytes?, maxFiles?, onError? })`: creates `dir` (0700) and `livespec.log` (0600) at creation (spec: Log files are created private)
-- [ ] 3.3 JSON-line entries with `time` from `Clock`, level filtering, child fields, `Error` serialization, unserializable values (spec: Local file logger)
-- [ ] 3.4 Size-based rotation with shifting, deletion beyond `maxFiles`, oversized entries, 0600 on rotated files (spec: Log rotation by size)
-- [ ] 3.5 Failures go to `onError` and never throw; `close()`; run `describeLoggerContract` against the file logger
+- [x] 3.1 Scaffold `packages/logging` (`@livespec/logging`, depends on `@livespec/contracts` `workspace:*`), run `bun install`
+- [x] 3.2 `createFileLogger({ dir, level, clock, maxBytes?, maxFiles?, onError? })`: creates `dir` (0700) and `livespec.log` (0600) at creation (spec: Log files are created private)
+- [x] 3.3 JSON-line entries with `time` from `Clock`, level filtering, child fields, `Error` serialization, unserializable values (spec: Local file logger)
+- [x] 3.4 Size-based rotation with shifting, deletion beyond `maxFiles`, oversized entries, 0600 on rotated files (spec: Log rotation by size)
+- [x] 3.5 Failures go to `onError` and never throw; `close()`; run `describeLoggerContract` against the file logger
 
 ## 4. Configurable store busy timeout
 
