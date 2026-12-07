@@ -36,11 +36,11 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Add `test/support/http-git-server.ts`:
+- [x] 3.1 Add `test/support/http-git-server.ts`:
   - `Bun.serve` on `127.0.0.1:0`, with Basic auth that answers 401 when the credentials are missing or wrong;
   - `git http-backend` as CGI over bare repositories in a temporary directory, passing `HTTP_CONTENT_ENCODING` and `HTTP_GIT_PROTOCOL`, streaming the request body, and mapping the CGI `Status:` header;
   - helpers to seed a repository and to read its branches.
-- [ ] 3.2 Add the adapter tests against the server: an authenticated clone stores the URL without a token, and no file under `.git` contains it; a wrong token gives `unauthorized` with a redacted message; a fetch without credentials gives `unauthorized` and does not hang.
+- [x] 3.2 Add the adapter tests against the server: an authenticated clone stores the URL without a token, and no file under `.git` contains it; a wrong token gives `unauthorized` with a redacted message; a fetch without credentials gives `unauthorized` and does not hang.
 
 ## 4. RepoWorkspace service on InMemoryGit
 
