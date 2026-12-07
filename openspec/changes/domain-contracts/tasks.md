@@ -32,9 +32,9 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 4.1 `ports/forge/port.ts`: forge types, `ForgePort`, `withMarker`
-- [ ] 4.2 `testing/forge.ts` contract suite (issues, labels, search with settle retry, comments, pull requests, checks, squash merge, marker, not-found)
-- [ ] 4.3 `InMemoryForge` fake composed of an issue store and a pull request store, with hooks (`addRepository`, `setBranchHead`, `setChecks`, `failNext`), passing the suite plus hook tests
+- [x] 4.1 `ports/forge/port.ts`: forge types, `ForgePort`, `withMarker`
+- [x] 4.2 `testing/forge.ts` contract suite (issues, labels, search with settle retry, comments, pull requests, checks, squash merge, marker, not-found)
+- [x] 4.3 `InMemoryForge` fake composed of an issue store and a pull request store, with hooks (`addRepository`, `setBranchHead`, `setChecks`, `failNext`), passing the suite plus hook tests
 
 ## 5. GitPort
 
