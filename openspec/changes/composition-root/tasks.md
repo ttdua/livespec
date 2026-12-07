@@ -39,12 +39,12 @@ Blocked by: none
 
 Blocked by: 1, 2, 3, 4
 
-- [ ] 5.1 Add workspace dependencies `@livespec/di`, `@livespec/contracts`, `@livespec/store`, `@livespec/logging` to `apps/web/package.json` and the test-side ones to the root `package.json`; run `bun install`
-- [ ] 5.2 `apps/web/src/lib/server/composition/tokens.ts`: app tokens and `AppDatabase`
-- [ ] 5.3 `wire.ts`: `wireApp(adapters)` binding store (first, disposer `destroy`), clock, id generator, logger (disposer `close`), tracer; tests in `tests/web/composition/wire.test.ts` with fakes and `createTestStore` (spec: Composition root › Container from fakes, Store is closed last)
-- [ ] 5.4 `compose.ts`: `composeApp(config)` opens and migrates the store with `busyTimeoutMs`, creates the file logger at `<dataDir>/logs` with `log.level` and a first-failure stderr reporter, closes created adapters on failure; tests in `tests/web/composition/compose.test.ts` (spec: Container from AppConfig, Settings reach the adapters, Composition failure cleanup)
-- [ ] 5.5 `app-holder.ts`: `installApp(scope)` and `currentApp()` on a `globalThis` symbol slot
-- [ ] 5.6 Bundling spike: import `composeApp` from `main.ts` and confirm `bun run build` succeeds with `bun:sqlite` left as an external import of the compiled server (the `hooks.server.ts` dynamic-import path is first built in group 8)
+- [x] 5.1 Add workspace dependencies `@livespec/di`, `@livespec/contracts`, `@livespec/store`, `@livespec/logging` to `apps/web/package.json` and the test-side ones to the root `package.json`; run `bun install`
+- [x] 5.2 `apps/web/src/lib/server/composition/tokens.ts`: app tokens and `AppDatabase`
+- [x] 5.3 `wire.ts`: `wireApp(adapters)` binding store (first, disposer `destroy`), clock, id generator, logger (disposer `close`), tracer; tests in `tests/web/composition/wire.test.ts` with fakes and `createTestStore` (spec: Composition root › Container from fakes, Store is closed last)
+- [x] 5.4 `compose.ts`: `composeApp(config)` opens and migrates the store with `busyTimeoutMs`, creates the file logger at `<dataDir>/logs` with `log.level` and a first-failure stderr reporter, closes created adapters on failure; tests in `tests/web/composition/compose.test.ts` (spec: Container from AppConfig, Settings reach the adapters, Composition failure cleanup)
+- [x] 5.5 `app-holder.ts`: `installApp(scope)` and `currentApp()` on a `globalThis` symbol slot
+- [x] 5.6 Bundling spike: import `composeApp` from `main.ts` and confirm `bun run build` succeeds with `bun:sqlite` left as an external import of the compiled server (the `hooks.server.ts` dynamic-import path is first built in group 8)
 
 ## 6. Daemon owns the container
 
