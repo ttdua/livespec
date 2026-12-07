@@ -63,6 +63,14 @@
         "@livespec/contracts": "workspace:*",
       },
     },
+    "packages/projects": {
+      "name": "@livespec/projects",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/sample": {
       "name": "@livespec/sample",
     },
@@ -159,6 +167,8 @@
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
+
+    "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 

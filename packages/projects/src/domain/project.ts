@@ -1,0 +1,47 @@
+import type { EventOf, ProjectId } from "@livespec/contracts";
+import type { DecideContext } from "./decide.ts";
+import {
+  DEFAULT_PROJECT_SETTINGS,
+  type HistoryEntry,
+  type NewProjectInput,
+  type Project,
+  type ProjectSettings,
+} from "./values.ts";
+
+/** Clone location under the projects root; a trailing `/` on the root is ignored. */
+export function clonePathFor(root: string, owner: string, name: string): string {
+  return `${root.replace(/\/+$/, "")}/${owner}/${name}`;
+}
+
+export function createProject(
+  input: NewProjectInput,
+  projectsRoot: string,
+  projectId: ProjectId,
+  ctx: DecideContext,
+): { project: Project; history: HistoryEntry<ProjectSettings>; event: EventOf<"project.added"> } {
+  const settings: ProjectSettings = {
+    ...DEFAULT_PROJECT_SETTINGS,
+    connection: input.connection,
+    orchestratorModel: input.orchestratorModel,
+  };
+  const { host, owner, name } = input.repo;
+  const project: Project = {
+    id: projectId,
+    repo: input.repo,
+    integrationBranch: input.integrationBranch,
+    clonePath: clonePathFor(projectsRoot, owner, name),
+    createdAt: ctx.now,
+    settings: { version: 1, value: settings },
+  };
+  return {
+    project,
+    history: { version: 1, settings, changed: [], changedAt: ctx.now },
+    event: {
+      id: ctx.eventId,
+      type: "project.added",
+      occurredAt: ctx.now,
+      projectId,
+      payload: { repo: { host, owner, name } },
+    },
+  };
+}
