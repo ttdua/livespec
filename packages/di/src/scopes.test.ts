@@ -1,0 +1,109 @@
+import { describe, expect, test } from "bun:test";
+import {
+  createRegistry,
+  CycleError,
+  MissingBindingError,
+  ScopeDisposedError,
+  ScopeLevelError,
+  ScopeMismatchError,
+  scoped,
+  singleton,
+  token,
+  value,
+} from "./index";
+
+describe("scopes", () => {
+  test("request directly under the app resolves app singletons", () => {
+    const Clock = token<number>("Clock");
+    const app = createRegistry().bind(Clock, value(7)).build();
+    expect(app.createScope("request").resolve(Clock)).toBe(7);
+  });
+
+  test("invalid child level is rejected", () => {
+    const app = createRegistry().build();
+    let error: unknown;
+    try {
+      app.createScope("change").createScope("project");
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ScopeLevelError);
+    expect((error as Error).message).toContain("change");
+    expect((error as Error).message).toContain("project");
+  });
+
+  test("scoped service outside its level fails", () => {
+    const Change = token<object>("Change");
+    const app = createRegistry()
+      .bind(
+        Change,
+        scoped("change", () => ({})),
+      )
+      .build();
+    let error: unknown;
+    try {
+      app.createScope("request").resolve(Change);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ScopeMismatchError);
+    expect((error as ScopeMismatchError).level).toBe("change");
+    expect((error as ScopeMismatchError).path).toContain("Change");
+  });
+
+  test("unbound token deep in the graph", () => {
+    const Store = token<object>("Store");
+    const Repo = token<object>("Repo");
+    const Service = token<object>("Service");
+    const app = createRegistry()
+      .bind(
+        Service,
+        singleton<object>((r) => ({ repo: r.resolve(Repo) })),
+      )
+      .bind(
+        Repo,
+        singleton<object>((r) => ({ store: r.resolve(Store) })),
+      )
+      .build();
+    let error: unknown;
+    try {
+      app.resolve(Service);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(MissingBindingError);
+    expect((error as MissingBindingError).path).toEqual(["Service", "Repo", "Store"]);
+    expect((error as Error).message).toContain(`"Service" → "Repo" → "Store"`);
+  });
+
+  test("cycle is reported with its path", () => {
+    const A = token<object>("A");
+    const B = token<object>("B");
+    const app = createRegistry()
+      .bind(
+        A,
+        singleton<object>((r) => ({ b: r.resolve(B) })),
+      )
+      .bind(
+        B,
+        singleton<object>((r) => ({ a: r.resolve(A) })),
+      )
+      .build();
+    let error: unknown;
+    try {
+      app.resolve(A);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(CycleError);
+    expect((error as CycleError).path).toEqual(["A", "B", "A"]);
+  });
+
+  test("disposed scope refuses to resolve", async () => {
+    const Clock = token<number>("Clock");
+    const app = createRegistry().bind(Clock, value(1)).build();
+    const request = app.createScope("request");
+    await request.dispose();
+    expect(() => request.resolve(Clock)).toThrow(ScopeDisposedError);
+  });
+});
