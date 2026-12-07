@@ -263,28 +263,20 @@ fn thinking_change_during_turn_applies_without_restart() {
     // The fixture pauses the turn until `set_thinking_level` arrives, so
     // the change is applied while the turn is still streaming.
     set_thinking(&mut p, 4, &session, "high");
-    let mut order = Vec::new();
+    // The config response and the prompt response race (the refresh's
+    // `get_state` reply also releases the fixture's settle), and the spec
+    // fixes no order between them, so collect both in either order.
+    // "While the turn is still running" is proven below from pi's stdin.
     let mut config = Value::Null;
     let mut prompt = Value::Null;
-    while prompt.is_null() {
+    while config.is_null() || prompt.is_null() {
         let frame = p.next_frame();
         match frame.get("id") {
-            Some(id) if *id == json!(4) => {
-                order.push(4);
-                config = frame;
-            }
-            Some(id) if *id == json!(3) => {
-                order.push(3);
-                prompt = frame;
-            }
+            Some(id) if *id == json!(4) => config = frame,
+            Some(id) if *id == json!(3) => prompt = frame,
             _ => {}
         }
     }
-    assert_eq!(
-        order,
-        [4, 3],
-        "config response precedes the prompt response"
-    );
     assert_eq!(
         thinking_current(&config["result"]["configOptions"]),
         &json!("high"),

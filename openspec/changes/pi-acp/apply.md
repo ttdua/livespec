@@ -84,6 +84,7 @@
   - Merged `origin/main` to resolve the PR #66 conflicts (`9d0572c`). The `.gitignore` and `README.md` add/add conflicts were resolved by keeping both sides.
   - Applied oxfmt to `Cargo.toml` and the crate README for the repo-wide check gate (`90af919`).
   - Shipped `LICENSE.md` in the release archive.
+  - Removed a racy order assertion in `thinking_change_during_turn_applies_without_restart`: the config and prompt responses may arrive in either order (the refresh `get_state` releases the fixture settle). The CI flake was seen on run 47727873355. "While the turn is running" is still asserted from pi stdin order (`set_thinking_level` before `get_session_stats`).
 
 ## Next step
 
