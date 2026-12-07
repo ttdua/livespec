@@ -5,6 +5,8 @@ export function createToken(): string {
 }
 
 export function tokenMatches(expected: string, given: string | null | undefined): boolean {
-  if (!given || given.length !== expected.length) return false;
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+  if (!given) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given);
+  return a.byteLength === b.byteLength && timingSafeEqual(a, b);
 }

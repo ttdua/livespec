@@ -58,7 +58,7 @@ function redirectWithCookie(url: URL, port: number, token: string): Response {
   return new Response(null, {
     status: 303,
     headers: {
-      location: url.pathname + (search ? `?${search}` : ""),
+      location: url.pathname.replace(/^\/+/, "/") + (search ? `?${search}` : ""),
       "set-cookie": `${cookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`,
     },
   });

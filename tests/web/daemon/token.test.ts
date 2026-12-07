@@ -15,5 +15,6 @@ describe("token", () => {
     expect(tokenMatches(t, null)).toBe(false);
     expect(tokenMatches(t, undefined)).toBe(false);
     expect(tokenMatches(t, "")).toBe(false);
+    expect(tokenMatches(t, "é".repeat(43))).toBe(false);
   });
 });

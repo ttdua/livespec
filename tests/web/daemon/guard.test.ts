@@ -44,6 +44,7 @@ describe("guard", () => {
       expect(c).toContain(s);
     expect((await send("/?t=T")).headers.get("location")).toBe("/");
     expect((await send("/?t=T", {}, "HEAD")).status).toBe(303);
+    expect((await send("//evil.com/?t=T")).headers.get("location")).toBe("/evil.com/");
     expect(calls()).toBe(0);
   });
   test("cookie", async () => {
@@ -60,7 +61,12 @@ describe("guard", () => {
     const { send } = setup();
     expect((await send("/?t=T", {}, "POST")).headers.get("set-cookie")).toBeNull();
     expect((await send("/?t=T", {}, "POST")).status).toBe(401);
-    for (const p of ["/?t=WRONG", "/?t=", "/?t=T&t=T"]) {
+    for (const p of [
+      "/?t=WRONG",
+      "/?t=",
+      "/?t=T&t=T",
+      `/?t=${encodeURIComponent("é".repeat(43))}`,
+    ]) {
       const r = await send(p);
       expect(r.status).toBe(401);
       expect(r.headers.get("set-cookie")).toBeNull();
