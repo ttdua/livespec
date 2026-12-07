@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { parseDaemonArgs, UsageError } from "../../../apps/web/src/lib/server/daemon/args.ts";
 
+function exitCodeOf(run: () => unknown): number | undefined {
+  try {
+    run();
+  } catch (error) {
+    return (error as UsageError).exitCode;
+  }
+  return undefined;
+}
+
 describe("parseDaemonArgs", () => {
   test("defaults to opening the browser on an OS-assigned port", () => {
     expect(parseDaemonArgs([])).toEqual({ open: true, port: undefined });
@@ -18,11 +27,7 @@ describe("parseDaemonArgs", () => {
     const run = () => parseDaemonArgs(["--port", value]);
     expect(run).toThrow(UsageError);
     expect(run).toThrow(/--port/);
-    try {
-      run();
-    } catch (error) {
-      expect((error as UsageError).exitCode).toBe(2);
-    }
+    expect(exitCodeOf(run)).toBe(2);
   });
 
   test("rejects an unknown option naming it", () => {

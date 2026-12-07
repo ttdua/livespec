@@ -11,6 +11,18 @@ describe("resolveDataDir", () => {
     );
   });
 
+  test("a relative LIVESPEC_DATA_DIR is rejected naming the variable", () => {
+    expect(() => resolveDataDir({ LIVESPEC_DATA_DIR: "relative/dir" }, "linux", "/home/u")).toThrow(
+      /LIVESPEC_DATA_DIR/,
+    );
+  });
+
+  test("an empty LIVESPEC_DATA_DIR is treated as unset", () => {
+    expect(resolveDataDir({ LIVESPEC_DATA_DIR: "" }, "linux", "/home/u")).toBe(
+      "/home/u/.local/share/livespec",
+    );
+  });
+
   test("macOS uses Application Support", () => {
     expect(resolveDataDir({}, "darwin", "/Users/u")).toBe(
       "/Users/u/Library/Application Support/livespec",

@@ -1,5 +1,5 @@
 import { chmod, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 const DIR_MODE = 0o700;
 
@@ -10,7 +10,12 @@ export function resolveDataDir(
   home: string,
 ): string {
   const override = env.LIVESPEC_DATA_DIR;
-  if (override) return override;
+  if (override) {
+    if (!isAbsolute(override)) {
+      throw new Error(`LIVESPEC_DATA_DIR must be an absolute path: ${JSON.stringify(override)}`);
+    }
+    return override;
+  }
   if (platform === "darwin") return join(home, "Library", "Application Support", "livespec");
   const xdg = env.XDG_DATA_HOME;
   return join(xdg || join(home, ".local", "share"), "livespec");
