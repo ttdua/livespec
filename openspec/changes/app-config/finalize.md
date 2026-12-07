@@ -7,7 +7,7 @@
 
 **Change**: `app-config`
 **Finalized at**: `2026-12-07 15:58`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/app-config`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`. The worktree branch `app-config` was fast-forward merged into `change/app-config` at `9e26c4c`. The feature branch is then pushed; see the PR URL.
-- **PR URL**: `N/A (see PR comment)`
+- **Final state**: `pr-open`. The worktree branch `app-config` was fast-forward merged into `change/app-config` at `9e26c4c`, then the feature branch was pushed and the PR opened against `main`.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/75`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/75#issuecomment-7477393358)
 
 ---
 
@@ -57,4 +57,4 @@
 
 ## Next step
 
-Wait for the PR code review; the logic pre-review happened in the chat gates. After approval, run `/opsx-archive` on `change/app-config` and push the archive commits to update the PR. Then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into `main`.
+Wait for the PR review. After approval, run `/opsx-archive` on `change/app-config` (commits land here) and push the archive commits to update the PR. Then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands both the implementation and the archive into `main`.
