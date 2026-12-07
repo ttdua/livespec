@@ -41,8 +41,8 @@ Blocked by: 4
 
 Blocked by: 4
 
-- [ ] 6.1 Add exact-pinned dev dependencies `@earendil-works/pi-durable@1.8.0`, `@earendil-works/chord@1.8.0`, `@earendil-works/pi-ai@1.8.0` to `@livespec/store` (design D-9)
-- [ ] 6.2 Write the proof test: migrate the store, open pi-durable storage on the same file with prefix `pi_`, write through both, close and reopen both, assert tables, data and the `pi_` prefix (spec: Shared file with pi-durable)
+- [x] 6.1 Add exact-pinned dev dependencies `@earendil-works/pi-durable@1.8.0`, `@earendil-works/chord@1.8.0`, `@earendil-works/pi-ai@1.8.0` to `@livespec/store` (design D-9)
+- [x] 6.2 Write the proof test: migrate the store, open pi-durable storage on the same file with prefix `pi_`, write through both, close and reopen both, assert tables, data and the `pi_` prefix (spec: Shared file with pi-durable)
 
 ## 7. Public API and gate
 
