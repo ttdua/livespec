@@ -50,17 +50,17 @@ Blocked by: 1, 2, 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 `shutdown.ts`: `ShutdownDeps.dispose` runs after `hooks.run` and before `sveltekit:shutdown`; failures logged; tests in `tests/web/daemon/shutdown.test.ts` (spec: Shutdown hooks)
-- [ ] 6.2 `daemon.ts`: `DaemonDeps.compose`; compose after acquire and before listen, install the scope, pass its `dispose` to shutdown; on failure release, print, exit 1; never compose for a running instance; tests in `tests/web/daemon/daemon.test.ts` (spec: Application container at start-up)
-- [ ] 6.3 Wire `compose: composeApp` in `apps/web/src/main.ts`
+- [x] 6.1 `shutdown.ts`: `ShutdownDeps.dispose` runs after `hooks.run` and before `sveltekit:shutdown`; failures logged; tests in `tests/web/daemon/shutdown.test.ts` (spec: Shutdown hooks)
+- [x] 6.2 `daemon.ts`: `DaemonDeps.compose`; compose after acquire and before listen, install the scope, pass its `dispose` to shutdown; on failure release, print, exit 1; never compose for a running instance; tests in `tests/web/daemon/daemon.test.ts` (spec: Application container at start-up)
+- [x] 6.3 Wire `compose: composeApp` in `apps/web/src/main.ts`
 
 ## 7. Request scope and container invariant
 
 Blocked by: 5
 
-- [ ] 7.1 `composition/request.ts`: `createHandle(getApp)` opening a `request` scope on `event.locals.scope`, disposing it in `finally`; tests in `tests/web/composition/request.test.ts` (spec: Request scope per HTTP request)
-- [ ] 7.2 `apps/web/src/hooks.server.ts` with the dev fallback (dynamic import, compose once from `loadAppConfig(readProcessInput())` when no app is installed, cached on `globalThis`), `apps/web/src/app.d.ts` declaring `App.Locals { scope }`, and the `dev` script `bun --bun vite dev`
-- [ ] 7.3 `tests/repo/di-guard.test.ts`: no import or declared dependency of `@livespec/di` under `packages/` outside `packages/di`, with violation tests for a source file and a manifest (spec: Domain packages do not import the container)
+- [x] 7.1 `composition/request.ts`: `createHandle(getApp)` opening a `request` scope on `event.locals.scope`, disposing it in `finally`; tests in `tests/web/composition/request.test.ts` (spec: Request scope per HTTP request)
+- [x] 7.2 `apps/web/src/hooks.server.ts` with the dev fallback (dynamic import, compose once from `loadAppConfig(readProcessInput())` when no app is installed, cached on `globalThis`), `apps/web/src/app.d.ts` declaring `App.Locals { scope }`, and the `dev` script `bun --bun vite dev`
+- [x] 7.3 `tests/repo/di-guard.test.ts`: no import or declared dependency of `@livespec/di` under `packages/` outside `packages/di`, with violation tests for a source file and a manifest (spec: Domain packages do not import the container)
 
 ## 8. End-to-end check
 

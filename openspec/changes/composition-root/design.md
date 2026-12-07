@@ -131,7 +131,7 @@ invocation that finds a running instance never composes, so it never opens the d
 creates `app.createScope("request")`, sets `event.locals.scope`, awaits `resolve(event)` and
 disposes the scope in `finally`. `app.d.ts` declares `App.Locals { scope: Scope }`. Remote functions
 call `getRequestEvent().locals.scope.resolve(Token)`. Under `vite dev` the daemon entry does not
-run, so when `dev` (`$app/environment`) is true and no app is installed, `handle` composes once
+run, so when `dev` (`$app/env` in SvelteKit 3.5) is true and no app is installed, `handle` composes once
 from `loadAppConfig({ ...readProcessInput(), argv: [] })` on the first request (the dev server's
 own argv, such as `dev`, is not livespec's) and caches the promise (no instance
 lock, no disposal on exit). The promise is cached on `globalThis` next to the app slot, so a hot
