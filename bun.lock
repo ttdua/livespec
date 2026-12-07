@@ -10,6 +10,7 @@
         "@livespec/di": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/store": "workspace:*",
+        "@livespec/telemetry": "workspace:*",
         "@types/bun": "1.4.5",
         "oxfmt": "0.81.0",
         "oxlint": "1.96.0",
@@ -77,6 +78,9 @@
         "@earendil-works/pi-ai": "1.8.0",
         "@earendil-works/pi-durable": "1.8.0",
       },
+    },
+    "packages/telemetry": {
+      "name": "@livespec/telemetry",
     },
   },
   "packages": {
@@ -163,6 +167,8 @@
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
     "@livespec/store": ["@livespec/store@workspace:packages/store"],
+
+    "@livespec/telemetry": ["@livespec/telemetry@workspace:packages/telemetry"],
 
     "@livespec/web": ["@livespec/web@workspace:apps/web"],
 
