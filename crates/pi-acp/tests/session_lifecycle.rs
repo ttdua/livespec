@@ -4,7 +4,7 @@
 mod common;
 
 use common::{
-    call, json_line, logs_by_pid, sole_log, sole_log_pid, spawn_initialized, temp_dir,
+    call, has_log, json_line, logs_by_pid, sole_log, sole_log_pid, spawn_initialized, temp_dir,
     wait_pid_gone,
 };
 use serde_json::{Value, json};
@@ -192,5 +192,21 @@ fn unknown_session_everywhere_is_not_found() {
         let frame: Value = call(&mut p, id, method, params);
         assert_eq!(frame["error"]["code"], json!(-32002), "{method}: {frame}");
         assert_eq!(frame["error"]["data"], json!({"sessionId": "nope"}));
+    }
+}
+
+#[test]
+fn resume_with_id_pi_would_reject_is_invalid_params() {
+    for id in ["-lead", "trail.", "has space", "a/b", ""] {
+        let dir = temp_dir("resume-bad-id");
+        let mut p = spawn_initialized(&dir, "session-resume-empty.jsonl", &[]);
+        let frame = call(
+            &mut p,
+            2,
+            "session/resume",
+            json!({"sessionId": id, "cwd": dir, "mcpServers": []}),
+        );
+        assert_eq!(frame["error"]["code"], json!(-32602), "{id}: {frame}");
+        assert!(!has_log(&dir, "args-"), "{id}");
     }
 }

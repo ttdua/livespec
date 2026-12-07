@@ -37,7 +37,7 @@ pub enum DiscoveryError {
     )]
     OverrideInvalid { path: PathBuf },
     #[error(
-        "pi {}.{}.{} is not supported; pi-acp needs pi >= {}.{}.{}",
+        "pi {}.{}.{} is not supported; pi-acp needs pi >= {}.{}.{} (update with npm install -g @earendil-works/pi-coding-agent)",
         found.0, found.1, found.2, MIN_PI_VERSION.0, MIN_PI_VERSION.1, MIN_PI_VERSION.2
     )]
     TooOld { found: (u32, u32, u32) },
@@ -217,6 +217,15 @@ fn parse_version(text: &str) -> Option<(u32, u32, u32)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn too_old_message_hints_at_update() {
+        let msg = super::DiscoveryError::TooOld { found: (1, 0, 0) }.to_string();
+        assert!(
+            msg.contains("npm install -g @earendil-works/pi-coding-agent"),
+            "{msg}"
+        );
+    }
+
     use super::*;
     use std::collections::HashMap;
     use std::os::unix::fs::PermissionsExt;

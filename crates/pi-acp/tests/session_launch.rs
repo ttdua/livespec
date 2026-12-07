@@ -322,3 +322,16 @@ fn no_servers_strip_inherited_mcp_env() {
     assert!(env.get("PI_ACP_MCP_SERVERS").is_none(), "{env}");
     assert!(!argv.contains(&"-e".to_string()));
 }
+
+#[test]
+fn empty_or_modifier_allowlist_is_rejected() {
+    for tools in [json!([]), json!(["-bash"])] {
+        let dir = temp_dir("launch-bad-allowlist");
+        let mut p = spawn_initialized(&dir, FIXTURE, &[]);
+        let frame = new_session(&mut p, &dir, json!({"_meta": {"piAcp": {"tools": tools}}}));
+        assert_eq!(error_code(&frame), -32602, "{frame}");
+        let msg = frame["error"]["message"].as_str().unwrap_or_default();
+        assert!(msg.contains("tools"), "{msg}");
+        assert!(!has_log(&dir, "args-"));
+    }
+}

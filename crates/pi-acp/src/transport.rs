@@ -28,8 +28,9 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
-/// Upper bound on a single incoming frame. Guards the unbounded
-/// `read_until` allocation against hostile/broken peers.
+/// Upper bound on a single incoming frame. Larger lines are rejected
+/// without parsing; the line is already buffered by then, so this does
+/// not bound allocation.
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
 /// Run the adapter over `input`/`output` until `input` reaches EOF.

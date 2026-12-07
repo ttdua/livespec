@@ -83,16 +83,24 @@ fn string_array<'a>(value: &'a Value, key: &'static str) -> Result<Vec<&'a str>,
         .collect()
 }
 
-/// Tool names are joined with `,` on the pi command line, so they cannot contain one.
+/// Tool names are joined with `,` on the pi command line, so they cannot
+/// contain one. An allowlist must name tools: pi treats an empty list as
+/// "no tools" and `+x`/`-x` entries as modifiers of its defaults.
 fn tool_list(value: &Value, key: &'static str) -> Result<Vec<String>, MetaError> {
-    string_array(value, key)?
+    let names = string_array(value, key)?;
+    if key == "tools" && names.is_empty() {
+        return Err(invalid(key, "must list at least one tool"));
+    }
+    names
         .into_iter()
         .map(|name| {
-            if name.is_empty() || name.contains(',') {
+            if name.trim().is_empty() || name.contains(',') {
                 Err(invalid(
                     key,
-                    "entries must be non-empty and contain no comma",
+                    "entries must be non-blank and contain no comma",
                 ))
+            } else if key == "tools" && name.starts_with(['+', '-']) {
+                Err(invalid(key, "entries must not start with `+` or `-`"))
             } else {
                 Ok(name.to_string())
             }
@@ -176,6 +184,31 @@ mod tests {
             SessionMeta::parse(Some(&m)).unwrap_err().key,
             "excludeTools"
         );
+    }
+
+    #[test]
+    fn empty_or_modifier_allowlist_is_rejected() {
+        for tools in [
+            json!([]),
+            json!(["-bash"]),
+            json!(["+bash"]),
+            json!(["read", "  "]),
+            json!([""]),
+        ] {
+            let m = meta(json!({"piAcp": {"tools": tools}}));
+            assert_eq!(
+                SessionMeta::parse(Some(&m)).unwrap_err().key,
+                "tools",
+                "{tools}"
+            );
+        }
+        let m = meta(json!({"piAcp": {"excludeTools": ["write", " "]}}));
+        assert_eq!(
+            SessionMeta::parse(Some(&m)).unwrap_err().key,
+            "excludeTools"
+        );
+        let m = meta(json!({"piAcp": {"excludeTools": []}}));
+        assert!(SessionMeta::parse(Some(&m)).is_ok());
     }
 
     #[test]

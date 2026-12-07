@@ -64,7 +64,7 @@ fn to_entry(server: &McpServer) -> Result<BridgeEntry, BridgeError> {
                 env: s
                     .env
                     .iter()
-                    .map(|v| (v.name.clone(), v.value.clone()))
+                    .map(|v| (v.name.clone(), escape_config_value(&v.value)))
                     .collect(),
                 exposure: EXPOSURE,
             },
@@ -76,7 +76,7 @@ fn to_entry(server: &McpServer) -> Result<BridgeEntry, BridgeError> {
                 headers: s
                     .headers
                     .iter()
-                    .map(|h| (h.name.clone(), h.value.clone()))
+                    .map(|h| (h.name.clone(), escape_config_value(&h.value)))
                     .collect(),
                 exposure: EXPOSURE,
             },
@@ -88,6 +88,19 @@ fn to_entry(server: &McpServer) -> Result<BridgeEntry, BridgeError> {
         _ => Err(BridgeError::UnsupportedTransport {
             name: String::from("<unknown>"),
         }),
+    }
+}
+
+/// pi resolves MCP env/header values as config values: a leading `!` runs
+/// a shell command and `$VAR` interpolates. In non-command values `$$` is a
+/// literal `$` and `$!` a literal `!` (pi `resolve-config-value.js`,
+/// `parseConfigValueTemplate`), so escape to keep the client's value verbatim.
+fn escape_config_value(value: &str) -> String {
+    let escaped = value.replace('$', "$$");
+    if escaped.starts_with('!') {
+        format!("${escaped}")
+    } else {
+        escaped
     }
 }
 
@@ -170,6 +183,39 @@ mod tests {
                 "exposure": "direct"
             }}])
         );
+    }
+
+    #[test]
+    fn values_are_escaped_for_pi_config_resolution() {
+        for (raw, escaped) in [
+            ("$TOKEN", "$$TOKEN"),
+            ("a$b", "a$$b"),
+            ("!cmd", "$!cmd"),
+            ("$", "$$"),
+            ("$!x", "$$!x"),
+            ("plain", "plain"),
+            ("a!b", "a!b"),
+        ] {
+            assert_eq!(escape_config_value(raw), escaped, "{raw}");
+        }
+        let server = McpServer::Stdio(
+            McpServerStdio::new("fs", "/bin/mcp").env(vec![EnvVariable::new("K", "!x$Y")]),
+        );
+        let json = serde_json::to_value(to_bridge_entries(&[server]).unwrap()).unwrap();
+        assert_eq!(json[0]["config"]["env"]["K"], "$!x$$Y");
+        let server = McpServer::Http(
+            McpServerHttp::new("web", "https://x").headers(vec![HttpHeader::new("A", "$T")]),
+        );
+        let json = serde_json::to_value(to_bridge_entries(&[server]).unwrap()).unwrap();
+        assert_eq!(json[0]["config"]["headers"]["A"], "$$T");
+    }
+
+    #[test]
+    fn bridge_removes_secrets_from_env_before_registering() {
+        let src = EXTENSION_SOURCE;
+        let del = src.find("delete process.env.PI_ACP_MCP_SERVERS").unwrap();
+        assert!(del < src.find("registerMcpServer").unwrap());
+        assert!(src.find("process.env.PI_ACP_MCP_SERVERS ??").unwrap() < del);
     }
 
     #[test]

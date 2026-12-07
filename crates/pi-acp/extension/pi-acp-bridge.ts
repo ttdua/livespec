@@ -2,8 +2,11 @@
 // Input: PI_ACP_MCP_SERVERS = JSON [{ name, config }]. No imports on purpose.
 export default function (pi) {
   let entries = [];
+  const raw = process.env.PI_ACP_MCP_SERVERS ?? "[]";
+  // Keep MCP secrets out of the environment pi's tools (e.g. bash) inherit.
+  delete process.env.PI_ACP_MCP_SERVERS;
   try {
-    entries = JSON.parse(process.env.PI_ACP_MCP_SERVERS ?? "[]");
+    entries = JSON.parse(raw);
   } catch (error) {
     console.error("pi-acp-bridge: invalid PI_ACP_MCP_SERVERS:", error);
     return;

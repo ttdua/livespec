@@ -1,6 +1,5 @@
-# Release (issue 07): cross-compiled binaries for macOS (arm64, x64) and
-# Linux (x64, arm64), attached to the GitHub release for the pushed tag.
-# Distribution is a download, not a build (PRD story 20).
+# Release: cross-compiled binaries for macOS (arm64, x64) and Linux (x64,
+# arm64), attached to the GitHub release for the pushed tag.
 #
 # Linux targets are musl and fully static ("static enough to run on stock
 # OS images"): each is verified inside a `scratch` container — an image
@@ -41,6 +40,16 @@ jobs:
             use-cross: true
     steps:
       - uses: actions/checkout@v4
+
+      - name: tag matches crate version
+        run: |
+          tag="${GITHUB_REF_NAME#pi-acp-v}"
+          crate=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "pi-acp") | .version')
+          if [ "$tag" != "$crate" ]; then
+            echo "tag version $tag differs from crate version $crate" >&2
+            exit 1
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
         with:

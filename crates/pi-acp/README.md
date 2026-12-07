@@ -69,6 +69,10 @@ ignored; a non-object `piAcp` is `-32602`):
 
 `ask_user_question` is always excluded, even when named in `tools`.
 
+`tools` must be a non-empty list of tool names: an empty array, blank entries
+and `+x` / `-x` modifier entries are rejected with `-32602`. Blank
+`excludeTools` entries are rejected too.
+
 ```json
 {"method": "session/new", "params": {
   "cwd": "/abs/project",
@@ -82,9 +86,12 @@ ignored; a non-object `piAcp` is `-32602`):
 }}
 ```
 
-`cwd` must be absolute. `session/resume` respawns pi with the same session id.
-If the previous conversation cannot be restored, the adapter reports the
-context loss to the client.
+`cwd` must be absolute. `session/resume` respawns pi with the same session id
+(it must be a valid pi id: letters, numbers, `.`, `_`, `-`, starting and ending
+with a letter or number; otherwise `-32602`). Resuming a session with no
+persisted conversation answers `-32002`. The context-loss notice is only sent
+when the adapter respawns pi after a crash and the conversation cannot be
+restored.
 
 ## MCP servers
 
@@ -92,6 +99,10 @@ stdio and HTTP servers from `mcpServers` are exposed to pi through an embedded
 bridge extension (exposure `direct`), written to
 `${XDG_CACHE_HOME:-~/.cache}/pi-acp/<version>/pi-acp-bridge.ts`. SSE servers
 are rejected with `-32602`.
+
+MCP servers from the user's own pi configuration (`~/.pi/agent/mcp.json`,
+trusted project `.pi/mcp.json`) are still loaded by pi; pi-acp only guarantees
+it passes none from its own environment.
 
 **Allowlist rule:** when `_meta.piAcp.tools` is set, MCP tools are only
 offered if the list contains matching `mcp__<server>__*` (or exact

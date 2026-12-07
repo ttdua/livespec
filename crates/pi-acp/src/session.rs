@@ -141,9 +141,6 @@ fn restore_bridge(spec: &SpawnSpec) -> Result<(), AcpError> {
     let Some(path) = &spec.bridge_path else {
         return Ok(());
     };
-    if path.is_file() {
-        return Ok(());
-    }
     let root = path.parent().ok_or_else(|| {
         AcpError::new(
             codes::RUNTIME_FAILURE,
@@ -203,6 +200,7 @@ pub fn validate_open(
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Result<ValidatedOpen, AcpError> {
     ensure_absolute_cwd(request.cwd)?;
+    ensure_pi_session_id(&request.session_id)?;
     let meta = SessionMeta::parse(request.meta)?;
     let mcp = to_bridge_entries(request.mcp_servers)?;
     let bridge_path = if mcp.is_empty() {
@@ -217,6 +215,22 @@ pub fn validate_open(
         mcp,
         bridge_path,
     })
+}
+
+/// `-32602` unless pi would accept the id (`assertValidSessionId` in pi's
+/// session-manager: alphanumerics, `.`, `_`, `-`; alphanumeric at both ends).
+fn ensure_pi_session_id(id: &str) -> Result<(), AcpError> {
+    let edge = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
+    let body = id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    if body && edge(id.chars().next()) && edge(id.chars().next_back()) {
+        return Ok(());
+    }
+    Err(AcpError::new(
+        codes::INVALID_PARAMS,
+        format!("sessionId `{id}` is not a valid pi session id"),
+    ))
 }
 
 /// `-32602` unless `cwd` is absolute.
@@ -278,6 +292,24 @@ mod tests {
         get_env: impl Fn(&str) -> Option<String>,
     ) -> Result<SpawnSpec, AcpError> {
         validate_open(request, get_env).map(|v| v.into_spec(program))
+    }
+
+    #[test]
+    fn session_id_pi_would_reject_is_invalid_params() {
+        for id in ["", "-a", "a.", "a b", "a/b", "é"] {
+            let mut req = request(Path::new("/w"), &[]);
+            req.session_id = id.into();
+            let err = build_spawn_spec("/pi".into(), req, |_| None).unwrap_err();
+            assert_eq!(code(&err), -32602, "{id}");
+        }
+        for id in ["S", "a.b_c-d", "11111111-2222-4333-8444-555555555555"] {
+            let mut req = request(Path::new("/w"), &[]);
+            req.session_id = id.into();
+            assert!(
+                build_spawn_spec("/pi".into(), req, |_| None).is_ok(),
+                "{id}"
+            );
+        }
     }
 
     #[test]
