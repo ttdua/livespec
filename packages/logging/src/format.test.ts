@@ -29,6 +29,14 @@ describe("formatLogLine", () => {
     expect(parsed.err).toEqual({ name: "Error", message: "boom", stack: error.stack });
   });
 
+  test("core keys win over field keys of the same name", () => {
+    const parsed = JSON.parse(
+      formatLogLine({ time, level: "info", msg: "real", fields: { msg: "fake", level: "x" } }),
+    );
+    expect(parsed.msg).toBe("real");
+    expect(parsed.level).toBe("info");
+  });
+
   test("circular field written as [unserializable]", () => {
     const self: { self?: unknown } = {};
     self.self = self;

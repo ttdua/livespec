@@ -1,30 +1,26 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFileLogger } from "./file-logger.ts";
-import { ManualClock } from "@livespec/contracts/fakes";
+import { fixedClock, modeOf, tempDir } from "./test-support.ts";
 
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "logging-rotation-"));
+  dir = await tempDir("logging-rotation-");
 });
 
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const clock = () => new ManualClock(new Date("2026-01-01T00:00:00Z"));
-const mode = async (path: string) => (await stat(path)).mode & 0o777;
-
 describe("size-based rotation", () => {
   test("rotates to livespec.1.log and livespec.2.log and drops the rest", async () => {
     const logger = createFileLogger({
       dir,
       level: "info",
-      clock: clock(),
+      clock: fixedClock(),
       maxBytes: 1024,
       maxFiles: 2,
     });
@@ -47,13 +43,12 @@ describe("oversized entry", () => {
     const logger = createFileLogger({
       dir,
       level: "info",
-      clock: clock(),
+      clock: fixedClock(),
       maxBytes: 1024,
       maxFiles: 5,
     });
     logger.info("small", { k: "v" });
-    const big = "y".repeat(2048);
-    logger.info("big", { big });
+    logger.info("big", { big: "y".repeat(2048) });
     logger.close();
 
     const rotated = await readFile(join(dir, "livespec.1.log"), "utf8");
@@ -61,15 +56,15 @@ describe("oversized entry", () => {
     expect(rotated).toContain('"msg":"small"');
     expect(active.trim().split("\n")).toHaveLength(1);
     expect(active).toContain('"msg":"big"');
-    expect(await mode(join(dir, "livespec.1.log"))).toBe(0o600);
-    expect(await mode(join(dir, "livespec.log"))).toBe(0o600);
+    expect(await modeOf(join(dir, "livespec.1.log"))).toBe(0o600);
+    expect(await modeOf(join(dir, "livespec.log"))).toBe(0o600);
   });
 
   test("empty file is not rotated for an oversized entry", async () => {
     const logger = createFileLogger({
       dir,
       level: "info",
-      clock: clock(),
+      clock: fixedClock(),
       maxBytes: 1024,
       maxFiles: 5,
     });

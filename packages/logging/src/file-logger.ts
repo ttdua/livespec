@@ -22,8 +22,8 @@ export interface FileLogger extends Logger {
 }
 
 const RANK: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
-const DEFAULT_MAX_FILES = 5;
+export const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_MAX_FILES = 5;
 const FILE_MODE = 0o600;
 
 /** Shared mutable state behind a logger and its children. */
@@ -36,6 +36,8 @@ export function createFileLogger(options: FileLoggerOptions): FileLogger {
   const { dir, clock, onError } = options;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES;
+  if (!(maxBytes >= 1)) throw new RangeError(`maxBytes must be >= 1, got ${maxBytes}`);
+  if (!(maxFiles >= 1)) throw new RangeError(`maxFiles must be >= 1, got ${maxFiles}`);
   const path = join(dir, logFileName());
 
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -45,6 +47,15 @@ export function createFileLogger(options: FileLoggerOptions): FileLogger {
 
   const sink: Sink = { closed: false, size: statSync(path).size };
   const minRank = RANK[options.level];
+
+  /** A throwing reporter must not escape into the caller either. */
+  function reportError(error: unknown): void {
+    try {
+      onError?.(error);
+    } catch {
+      // Reporter failed; logging stays silent by contract.
+    }
+  }
 
   function write(level: LogLevel, msg: string, context: LogFields, fields?: LogFields): void {
     if (sink.closed || RANK[level] < minRank) return;
@@ -63,7 +74,7 @@ export function createFileLogger(options: FileLoggerOptions): FileLogger {
       appendFileSync(path, line, { mode: FILE_MODE });
       sink.size += bytes;
     } catch (error) {
-      onError?.(error);
+      reportError(error);
     }
   }
 
