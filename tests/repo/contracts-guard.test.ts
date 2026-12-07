@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, readJson, type PackageJson } from "./helpers.ts";
+import { ROOT, readJson, stripComments, type PackageJson } from "./helpers.ts";
 
 const SRC = "packages/contracts/src/";
 
@@ -21,10 +21,6 @@ const AMBIENT_PATTERNS = [
   /crypto\.randomUUID\(/,
   /\bBun\./,
 ];
-
-function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
-}
 
 function specifiers(text: string): string[] {
   return IMPORT_PATTERNS.flatMap((re) => [...text.matchAll(re)].map((m) => m[1] ?? ""));
