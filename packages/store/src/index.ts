@@ -19,3 +19,16 @@ export {
   type StoreEffectsTable,
 } from "./outbox/schema";
 export { transact, type TransactResult, type UnitOfWork } from "./transaction";
+export {
+  backoffDelayMs,
+  DEFAULT_BACKOFF,
+  MAX_CONSECUTIVE_FAILURES,
+  type BackoffPolicy,
+} from "./outbox/backoff";
+export { type Scheduler } from "./outbox/dispatch-loop";
+export {
+  createEffectDispatcher,
+  type EffectDispatcher,
+  type EffectDispatcherOptions,
+} from "./outbox/effect-dispatcher";
+export { type EffectHandler, type EffectToRun, type FailedEffect } from "./outbox/effect-runner";
