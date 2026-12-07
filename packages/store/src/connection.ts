@@ -8,9 +8,14 @@ import { BunSqliteDialect } from "kysely-bun-sqlite-dialect";
  */
 export function openStore<DB>(path: string): Kysely<DB> {
   const database = new Database(path, { create: true });
-  database.run("pragma journal_mode = wal");
-  database.run("pragma foreign_keys = on");
-  database.run("pragma busy_timeout = 5000");
+  try {
+    database.run("pragma journal_mode = wal");
+    database.run("pragma foreign_keys = on");
+    database.run("pragma busy_timeout = 5000");
+  } catch (error) {
+    database.close();
+    throw error;
+  }
   return new Kysely<DB>({
     dialect: new BunSqliteDialect({ database, transactionBehavior: "immediate" }),
   });

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql, type Kysely } from "kysely";
+import { sql } from "kysely";
 import { openStore } from "./connection";
 
 interface Schema {
@@ -75,10 +75,27 @@ describe("openStore", () => {
   });
 
   test("closed store fails queries and releases the file", async () => {
-    const db: Kysely<Schema> = openStore<Schema>(path);
-    await sql`create table t (id integer primary key)`.execute(db);
-    await db.destroy();
-    await expect(db.selectFrom("t").selectAll().execute()).rejects.toThrow();
+    // openStore hides the bun:sqlite handle, so spy on its close() to observe
+    // that destroy() reaches the real file handle.
+    const original = Database.prototype.close;
+    let closed = 0;
+    Database.prototype.close = function (this: Database, ...args: []) {
+      closed++;
+      return original.apply(this, args);
+    };
+    try {
+      const db = openStore<Schema>(path);
+      try {
+        await sql`create table t (id integer primary key)`.execute(db);
+        expect(closed).toBe(0);
+      } finally {
+        await db.destroy();
+      }
+      expect(closed).toBe(1);
+      await expect(db.selectFrom("t").selectAll().execute()).rejects.toThrow();
+    } finally {
+      Database.prototype.close = original;
+    }
     await rm(dir, { recursive: true });
     expect(existsSync(dir)).toBe(false);
   });
