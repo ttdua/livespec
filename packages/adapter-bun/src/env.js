@@ -1,34 +1,6 @@
 import process from 'node:process';
 import { env_prefix } from '#@sveltejs/adapter-bun';
 
-const expected = new Set([
-	'SOCKET_PATH',
-	'HOST',
-	'PORT',
-	'ORIGIN',
-	'REUSE_PORT',
-	'IPV6_ONLY',
-	'CONNECTION_IDLE_TIMEOUT',
-	'BODY_SIZE_LIMIT',
-	'SHUTDOWN_TIMEOUT',
-	'DEVELOPMENT',
-	'XFF_DEPTH',
-	'ADDRESS_HEADER',
-	'PROTOCOL_HEADER',
-	'HOST_HEADER',
-	'PORT_HEADER'
-]);
-
-if (env_prefix) {
-	for (const name in process.env) {
-		if (name.startsWith(env_prefix) && !expected.has(name.slice(env_prefix.length))) {
-			throw new Error(
-				`You should change envPrefix (${env_prefix}) to avoid conflicts with existing environment variables — unexpectedly saw ${name}`
-			);
-		}
-	}
-}
-
 /**
  * @param {string} name
  * @param {string} value
