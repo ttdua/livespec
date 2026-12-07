@@ -61,9 +61,48 @@ describe("createHandle", () => {
         throw boom;
       },
     });
-    expect(promise).rejects.toBe(boom);
-    await promise.catch(() => undefined);
+    await expect(promise).rejects.toBe(boom);
     expect(disposed.length).toBe(1);
+  });
+
+  test("keeps the handler error when disposal also fails", async () => {
+    const boom = new Error("boom");
+    const app = createRegistry()
+      .bind(
+        SvcToken,
+        scoped("request", () => ({ id: 1 }), {
+          dispose: () => {
+            throw new Error("dispose failed");
+          },
+        }),
+      )
+      .build();
+    const promise = createHandle(() => app)({
+      event: newEvent(),
+      resolve: (e) => {
+        (e.locals.scope as Scope).resolve(SvcToken);
+        throw boom;
+      },
+    });
+    await expect(promise).rejects.toBe(boom);
+  });
+
+  test("rejects with the disposal error when the handler succeeded", async () => {
+    const app = createRegistry()
+      .bind(
+        SvcToken,
+        scoped("request", () => ({ id: 1 }), {
+          dispose: () => {
+            throw new Error("dispose failed");
+          },
+        }),
+      )
+      .build();
+    const promise = createHandle(() => app)({
+      event: newEvent(),
+      resolve: (e) => (e.locals.scope as Scope).resolve(SvcToken),
+    });
+    await expect(promise).rejects.toBeInstanceOf(AggregateError);
   });
 
   test("scopes are not shared between requests", async () => {

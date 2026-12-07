@@ -13,10 +13,15 @@ export function createHandle(getApp: () => Scope | Promise<Scope>) {
   }): Promise<R> => {
     const scope = (await getApp()).createScope("request");
     input.event.locals.scope = scope;
+    let result: R;
     try {
-      return await input.resolve(input.event);
-    } finally {
-      await scope.dispose();
+      result = await input.resolve(input.event);
+    } catch (error) {
+      // The handler error wins; a disposal failure here has no logger to go to and must not mask it.
+      await scope.dispose().catch(() => undefined);
+      throw error;
     }
+    await scope.dispose();
+    return result;
   };
 }
