@@ -30,6 +30,9 @@ function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] }
     order: [] as string[],
   };
   const signals: Record<string, () => void> = {};
+  let onExit: (code: number) => void = () => {};
+  // Resolves on the first exit call; shutdown runs asynchronously after a signal.
+  const exited = new Promise<number>((resolve) => (onExit = resolve));
   let fetchFn: DaemonDeps["handler"] | undefined;
   const busy = over.busy ?? [];
   const deps: DaemonDeps = {
@@ -56,7 +59,10 @@ function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] }
     },
     isAlive: () => true,
     probe: async () => true,
-    exit: (c) => void calls.exit.push(c),
+    exit: (c) => {
+      calls.exit.push(c);
+      onExit(c);
+    },
     out: (m) => void calls.out.push(m),
     err: (m) => void calls.err.push(m),
     onSignal: (s, cb) => {
@@ -66,7 +72,7 @@ function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] }
     registry: createRegistry(),
     ...over,
   };
-  return { deps, calls, signals, fetchFn: () => fetchFn! };
+  return { deps, calls, signals, exited, fetchFn: () => fetchFn! };
 }
 
 const URL_RE = /^http:\/\/127\.0\.0\.1:4317\/\?t=[A-Za-z0-9_-]{43}$/;
@@ -177,7 +183,7 @@ describe("runDaemon", () => {
     const t = setup({ registry });
     await runDaemon(t.deps);
     t.signals.SIGTERM!();
-    await Bun.sleep(50);
+    await t.exited;
     expect(ran).toEqual(["h"]);
     expect(await exists(instanceFile())).toBe(false);
     expect(t.calls.exit).toEqual([0]);
@@ -206,7 +212,7 @@ describe("runDaemon", () => {
       return base(port, fetch);
     };
     await runDaemon(t.deps);
-    await Bun.sleep(50);
+    await t.exited;
     expect(t.calls.exit[0]).toBe(0);
     expect(t.calls.stops).toContain(true);
     expect(t.calls.out).toHaveLength(0);
@@ -227,7 +233,7 @@ describe("runDaemon", () => {
         stop: async (force?: boolean) => void t.calls.stops.push(force),
       }) as unknown as Bun.Server<undefined>;
     await runDaemon(t.deps);
-    await Bun.sleep(50);
+    await t.exited;
     expect(t.calls.out).toHaveLength(0);
     expect(t.calls.spawn).toHaveLength(0);
     expect(t.calls.exit[0]).toBe(0);
