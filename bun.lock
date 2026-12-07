@@ -59,6 +59,14 @@
     "packages/di": {
       "name": "@livespec/di",
     },
+    "packages/durable-docs": {
+      "name": "@livespec/durable-docs",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/forge": {
       "name": "@livespec/forge",
       "dependencies": {
@@ -167,6 +175,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/durable-docs": ["@livespec/durable-docs@workspace:packages/durable-docs"],
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 
