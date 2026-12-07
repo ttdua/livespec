@@ -19,7 +19,11 @@
   "devDependencies": {
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
+    "@livespec/di": "workspace:*",
+    "@livespec/logging": "workspace:*",
+    "@livespec/store": "workspace:*",
     "@types/bun": "1.4.5",
+    "kysely": "0.29.9",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "typescript": "6.0.3"
