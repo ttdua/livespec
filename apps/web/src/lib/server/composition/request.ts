@@ -1,5 +1,5 @@
 import type { Scope } from "@livespec/di";
-import { WebTelemetryToken } from "./tokens.ts";
+import { LoggerToken, WebTelemetryToken } from "./tokens.ts";
 
 /** The slice of kit's RequestEvent the handle needs; keeps this file free of `App.Locals`. */
 export interface RequestEventLike {
@@ -52,4 +52,37 @@ export function createHandle(getApp: () => Scope | Promise<Scope>) {
     await scope.dispose();
     return result;
   };
+}
+
+/** The slice of kit's `HandleServerError` input `reportServerError` reads. */
+export interface ServerErrorLike {
+  kind: "app" | "framework" | "unknown" | "validation";
+  error: unknown;
+  event: { locals: { scope?: Scope }; route: { id: string | null } };
+}
+
+/**
+ * Reports an unexpected error on the active request span: captures it and logs it at `error` level
+ * (status, route id, message; no stack or URL). App errors (`error()`), validation errors and framework errors below
+ * 500 are deliberate responses and are skipped. Never throws.
+ */
+export function reportServerError(caught: ServerErrorLike): void {
+  if (caught.kind === "app" || caught.kind === "validation") return;
+  try {
+    const scope = caught.event.locals.scope;
+    if (scope === undefined) return; // before the handle created the request scope
+    const status =
+      caught.kind === "unknown" ? undefined : (caught.error as { status?: number }).status;
+    if (status !== undefined && status < 500) return;
+    scope.resolve(WebTelemetryToken).captureError(caught.error, status);
+    const message =
+      caught.error instanceof Error
+        ? caught.error.message
+        : String((caught.error as { message?: unknown } | null)?.message ?? caught.error);
+    scope
+      .resolve(LoggerToken)
+      .error("unexpected server error", { status, route: caught.event.route.id, message });
+  } catch {
+    // Reporting is best effort; kit's error response must not depend on it.
+  }
 }

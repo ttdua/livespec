@@ -27,7 +27,7 @@
         "@livespec/logging": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
-        "@opentelemetry/api": "1.10.0",
+        "@sentry/sveltekit": "11.23.0",
         "@sveltejs/kit": "3.5.0",
         "@sveltejs/vite-plugin-svelte": "7.3.3",
         "svelte": "5.60.2",

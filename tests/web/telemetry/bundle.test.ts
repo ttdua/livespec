@@ -92,3 +92,13 @@ test("DSN never bundled: the server renders it, no client asset contains it", as
     expect(await readFile(file, "utf8").catch(() => ""), file).not.toContain(SECRET);
   }
 }, 120_000);
+
+test("browser tracing uses the Svelte 5 variant: no client asset bundles the removed $app/stores", async () => {
+  // Kit 3's `$app/stores` stub throws `app_stores_removed`; the svelte4 tracing variant imports it,
+  // so the string is in a client asset exactly when the wrong variant was bundled.
+  const files = (await Promise.all(CLIENT_DIRS.map((d) => filesUnder(resolve(ROOT, d))))).flat();
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    expect(await readFile(file, "utf8").catch(() => ""), file).not.toContain("app_stores_removed");
+  }
+});

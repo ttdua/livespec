@@ -3,10 +3,15 @@ import { createRegistry, scoped, token, value, type Scope } from "@livespec/di";
 import { noopWebTelemetry, type WebTelemetry } from "@livespec/telemetry";
 import {
   createHandle,
+  reportServerError,
   type RequestEventLike,
   type ResolveOptions,
 } from "../../../apps/web/src/lib/server/composition/request.ts";
-import { WebTelemetryToken } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import type { Logger } from "@livespec/contracts";
+import {
+  LoggerToken,
+  WebTelemetryToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 type Svc = { id: number };
 const SvcToken = token<Svc>("svc");
@@ -168,5 +173,65 @@ describe("createHandle", () => {
     const a = await handle({ event: newEvent(), resolve: resolveSvc });
     const b = await handle({ event: newEvent(), resolve: resolveSvc });
     expect(a).not.toBe(b);
+  });
+});
+
+describe("reportServerError", () => {
+  function reporter() {
+    const captured: { error: unknown; status: number | undefined }[] = [];
+    const logged: { msg: string; fields: unknown }[] = [];
+    const web: WebTelemetry = {
+      ...noopWebTelemetry,
+      captureError: (error, status) => void captured.push({ error, status }),
+    };
+    const logger = { error: (msg: string, fields: unknown) => void logged.push({ msg, fields }) };
+    const app = createRegistry()
+      .bind(WebTelemetryToken, value(web))
+      .bind(LoggerToken, value(logger as unknown as Logger))
+      .build();
+    const event = (scope?: Scope) => ({ locals: { scope }, route: { id: "/x" } });
+    return { app, captured, logged, event };
+  }
+
+  test("unknown errors are captured and logged without stack or query", () => {
+    const { app, captured, logged, event } = reporter();
+    const boom = new Error("boom");
+    reportServerError({ kind: "unknown", error: boom, event: event(app.createScope("request")) });
+    expect(captured).toEqual([{ error: boom, status: undefined }]);
+    expect(logged).toEqual([
+      {
+        msg: "unexpected server error",
+        fields: { status: undefined, route: "/x", message: "boom" },
+      },
+    ]);
+  });
+
+  test("framework errors below 500 and app errors are neither captured nor logged", () => {
+    const { app, captured, logged, event } = reporter();
+    const scope = app.createScope("request");
+    reportServerError({
+      kind: "framework",
+      error: { status: 404, message: "nf" },
+      event: event(scope),
+    });
+    reportServerError({ kind: "app", error: { status: 500, message: "x" }, event: event(scope) });
+    expect(captured).toEqual([]);
+    expect(logged).toEqual([]);
+  });
+
+  test("framework errors at 500 or above are captured and logged", () => {
+    const { app, captured, logged, event } = reporter();
+    reportServerError({
+      kind: "framework",
+      error: { status: 502, message: "bad" },
+      event: event(app.createScope("request")),
+    });
+    expect(captured).toHaveLength(1);
+    expect(logged[0]?.fields).toEqual({ status: 502, route: "/x", message: "bad" });
+  });
+
+  test("never throws, also without a request scope", () => {
+    const { event } = reporter();
+    expect(() => reportServerError({ kind: "unknown", error: 1, event: event() })).not.toThrow();
   });
 });

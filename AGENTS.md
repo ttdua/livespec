@@ -43,8 +43,10 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 Telemetry is off unless `LIVESPEC_TELEMETRY_DSN` is set. To check the whole path against the local Rustrak (`http://127.0.0.1:18080`, container `vr-rustrak`):
 
 1. In Rustrak, create a project and copy its DSN. Never commit it.
-2. Start the dev server (not the compiled binary; remote commands from it get 403, see #77): `LIVESPEC_TELEMETRY_DSN=<dsn> bun run --filter @livespec/web dev`.
+2. Start the dev server (not the compiled binary; remote commands from it get 403, see #77): `LIVESPEC_DATA_DIR=<existing dir> LIVESPEC_TELEMETRY_DSN=<dsn> bun run --filter @livespec/web dev`.
 3. Open the page so the browser SDK sends a pageload transaction, then call `raiseTestError` from the page (dev console: `await (await import('/src/routes/telemetry.remote.ts')).raiseTestError()`).
-4. In Rustrak, expect: the error event, an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and a log line.
+4. In Rustrak, expect: the error event, an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line (written by `raiseTestError`'s failure) with the same trace id.
+
+The dev server needs an existing data dir (it does not create one). On Bun < 1.4.6 it logs `No diagnostics-channel injection detected`; harmless here, and traces still work.
 
 The same DSN also reaches pi-acp through `PI_ACP_SENTRY_*` when the session pool spawns it.
