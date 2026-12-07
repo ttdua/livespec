@@ -27,7 +27,7 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Write the failing e2e test `tests/web/executable.test.ts`. It builds `apps/web` (`bun run --filter @livespec/web build`) and copies `apps/web/build/server` alone into a fresh temp dir. From there it runs the binary with `LIVESPEC_PORT=<free port>` and `LIVESPEC_UNKNOWN_SETTING=1`, and asserts:
+- [x] 4.1 Write the failing e2e test `tests/web/executable.test.ts`. It builds `apps/web` (`bun run --filter @livespec/web build`) and copies `apps/web/build/server` alone into a fresh temp dir. From there it runs the binary with `LIVESPEC_PORT=<free port>` and `LIVESPEC_UNKNOWN_SETTING=1`, and asserts:
   - exactly one `Listening on http://127.0.0.1:<port>/` line;
   - `/` contains the greeting;
   - one `/_app/immutable/` asset returns 200;
@@ -35,6 +35,6 @@ Blocked by: 2
   - SIGTERM exits 0.
 
   A second run without `LIVESPEC_PORT` prints a non-zero port. Unit tests for the entry helpers are in `tests/web/entry-units.test.ts` (4.2).
-- [ ] 4.2 Unit-test and add `#lib/server/port.ts` (`parsePort`) and `#lib/server/shutdown.ts` (`createShutdown`). Then add `apps/web/src/main.ts`, the placeholder entry: `127.0.0.1`; `LIVESPEC_PORT` or an OS-assigned port; adapter routes plus `/_livespec/health`; `handler` as fallback; the `Listening on` line; SIGINT/SIGTERM stop the server, emit `sveltekit:shutdown` and exit 0.
-- [ ] 4.3 Wire the adapter. In `apps/web/vite.config.ts`, add `adapter({ entry: 'src/main.ts', envPrefix: 'LIVESPEC_', buildOptions: { compile: true } })`. In `apps/web/package.json`, add the `@livespec/adapter-bun` `workspace:*` devDependency and set `build` to `bun --bun vite build`. Then `bun install`.
-- [ ] 4.4 Drop the `adapter_missing` note from `AGENTS.md`, then run `bun run check` green.
+- [x] 4.2 Unit-test and add `#lib/server/port.ts` (`parsePort`) and `#lib/server/shutdown.ts` (`createShutdown`). Then add `apps/web/src/main.ts`, the placeholder entry: `127.0.0.1`; `LIVESPEC_PORT` or an OS-assigned port; adapter routes plus `/_livespec/health`; `handler` as fallback; the `Listening on` line; SIGINT/SIGTERM stop the server, emit `sveltekit:shutdown` and exit 0.
+- [x] 4.3 Wire the adapter. In `apps/web/vite.config.ts`, add `adapter({ entry: 'src/main.ts', envPrefix: 'LIVESPEC_', buildOptions: { compile: true } })`. In `apps/web/package.json`, add the `@livespec/adapter-bun` `workspace:*` devDependency and set `build` to `bun --bun vite build`. Then `bun install`.
+- [x] 4.4 Drop the `adapter_missing` note from `AGENTS.md`, then run `bun run check` green.
