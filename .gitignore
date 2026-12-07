@@ -9,3 +9,4 @@ dist/
 .codegraph/
 .superpowers/
 *.log
+/target

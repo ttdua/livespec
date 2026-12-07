@@ -1,0 +1,290 @@
+# pi-acp Specification
+
+## Purpose
+
+Defines `pi-acp`, the Rust ACP v1 adapter that lets the livespec worker pool drive pi: one `pi --mode rpc` process per session, per-session tools, skills and MCP servers, model and thinking-level options, usage reporting, headless handling of extension UI, crash recovery, and release binaries.
+
+## Requirements
+
+### Requirement: Adapter binary and stdio transport
+The system SHALL ship a `pi-acp` executable that speaks ACP protocol version 1 as JSON-RPC 2.0 over stdio, one JSON object per LF-terminated line. It MUST tolerate CRLF input, MUST write only protocol frames to stdout, MUST answer `--version` and `--help` without starting the transport, and MUST exit cleanly when stdin reaches EOF.
+
+#### Scenario: Version flag
+- **WHEN** `pi-acp --version` is run
+- **THEN** it prints `pi-acp <version>` to stdout and exits with code 0 without reading stdin
+
+#### Scenario: Malformed frame
+- **WHEN** the client sends a line that is not valid JSON
+- **THEN** the adapter answers with a JSON-RPC error with code `-32700` and `id: null` and keeps reading
+
+#### Scenario: Clean exit on EOF
+- **WHEN** stdin closes with no session open
+- **THEN** the adapter exits with code 0
+
+### Requirement: Initialize and pi discovery
+On `initialize`, the adapter SHALL locate pi through `PI_ACP_PI_BIN`, then `PATH`, then well-known install directories, and SHALL check that its version is at least 1.0.4. On success, it MUST answer protocol version 1 with `loadSession: false`, `sessionCapabilities.resume` and `sessionCapabilities.close` advertised, and `mcpCapabilities.http: true`.
+
+#### Scenario: Supported pi
+- **WHEN** the client sends `initialize` with `protocolVersion: 1` and pi 1.8.0 is found
+- **THEN** the response carries `protocolVersion: 1`, `agentCapabilities.sessionCapabilities.resume`, `agentCapabilities.sessionCapabilities.close`, `agentCapabilities.mcpCapabilities.http: true` and `agentInfo.name: "pi-acp"`
+
+#### Scenario: pi missing
+- **WHEN** no pi executable can be found
+- **THEN** `initialize` fails with error code `-32001` and a message naming `PI_ACP_PI_BIN` and the install command
+
+#### Scenario: pi too old
+- **WHEN** the located pi reports version 1.0.3
+- **THEN** `initialize` fails with error code `-32004` and a message stating that pi 1.0.4 or newer is required and the version found
+
+#### Scenario: pi version unreadable
+- **WHEN** the located pi prints a version that is not `major.minor.patch`
+- **THEN** `initialize` fails with error code `-32004` and a message that includes the raw output
+
+### Requirement: One pi process per session
+Each `session/new` SHALL spawn one dedicated `pi --mode rpc` process in the session's absolute `cwd`, with `--session-id` set to the ACP session id. It MUST answer with that session id and the session's config options. A relative `cwd` MUST be rejected with `-32602`.
+
+#### Scenario: New session spawns pi
+- **WHEN** the client sends `session/new` with an absolute `cwd`
+- **THEN** exactly one pi process starts in that directory with `--mode rpc` and `--session-id <sessionId>`, and the response returns `sessionId` and `configOptions`
+
+#### Scenario: Concurrent sessions are isolated
+- **WHEN** the client opens two sessions
+- **THEN** two separate pi processes run, and the updates of each session carry only that session's `sessionId`
+
+#### Scenario: Relative cwd
+- **WHEN** `session/new` carries `cwd: "relative/dir"`
+- **THEN** the adapter answers `-32602` and spawns no process
+
+### Requirement: Session resume
+`session/resume` SHALL restart pi for an existing session id in the given `cwd`, so pi continues the persisted conversation, and SHALL apply the request's `mcpServers` and `_meta`. It MUST work after the adapter itself was restarted. A session with no persisted conversation MUST be answered with `-32002`, and no process may be left running.
+
+#### Scenario: Resume after adapter restart
+- **WHEN** a session was prompted, the adapter process exited, and a new adapter receives `session/resume` with the same `sessionId` and `cwd`
+- **THEN** pi is spawned with `--session-id <sessionId>` in that `cwd`, and the response returns the session's `configOptions`
+
+#### Scenario: Unknown session
+- **WHEN** `session/resume` names a session id with no persisted conversation
+- **THEN** the adapter answers `-32002` and the spawned pi process is terminated
+
+### Requirement: Session close
+`session/close` SHALL terminate the session's pi process, reap it, and forget the session. Later requests for that session MUST fail with `-32002`.
+
+#### Scenario: Close terminates pi
+- **WHEN** the client sends `session/close` for an open session
+- **THEN** the session's pi process exits, the response is empty, and a later `session/prompt` for that id fails with `-32002`
+
+#### Scenario: Close during a turn
+- **WHEN** the client sends `session/close` while a turn of that session is streaming
+- **THEN** the turn's prompt response arrives with `stopReason: end_turn` and no crash notice, and no further frame for that session follows
+
+### Requirement: Crash recovery
+When the pi process of a session exits unexpectedly, the session SHALL survive. A turn in flight MUST end with `stopReason: end_turn` after an `agent_message_chunk` explaining the crash. The next `session/prompt` MUST respawn pi with the same session id, the same spawn flags and the same MCP servers, so that the conversation continues.
+
+#### Scenario: Crash mid-turn then continue
+- **WHEN** pi exits while a turn is streaming and the client then sends another `session/prompt`
+- **THEN** the first turn ends with `end_turn` after a crash notice, and the second prompt runs on a new pi process spawned with the same `--session-id` and the same tool, skill and extension flags
+
+#### Scenario: Context could not be restored
+- **WHEN** the respawned pi reports an empty conversation for a session that had messages
+- **THEN** the turn proceeds, and an `agent_message_chunk` first states that earlier context was lost
+
+### Requirement: Turn streaming
+For `session/prompt`, the adapter SHALL forward the text blocks to pi (other block types are ignored) and stream pi's events as `session/update` notifications until `agent_settled`. Then it SHALL answer the prompt with a stop reason. All updates of a turn MUST precede its response. Text deltas MUST become `agent_message_chunk`, thinking deltas `agent_thought_chunk`, and tool executions `tool_call` and `tool_call_update` with a status of `pending`, `in_progress`, `completed` or `failed`.
+
+#### Scenario: Text and thoughts stream
+- **WHEN** pi emits a thinking delta, then a text delta, then `agent_settled`
+- **THEN** the client receives an `agent_thought_chunk` and an `agent_message_chunk` in that order, followed by the prompt response with `stopReason: end_turn`
+
+#### Scenario: Tool call lifecycle
+- **WHEN** pi runs a `bash` tool that succeeds
+- **THEN** the client receives a `tool_call` with kind `execute`, then `tool_call_update` with status `in_progress`, then `tool_call_update` with status `completed` and the tool's text output
+
+#### Scenario: Prompt while a turn runs
+- **WHEN** the client sends `session/prompt` while a turn of the same session is still streaming
+- **THEN** the adapter answers `-32003` and the running turn is unaffected
+
+### Requirement: Structured diffs for file edits
+When a `write` or `edit` tool completes, its final `tool_call_update` SHALL carry `diff` content, with the absolute path resolved against the session `cwd`:
+- `write` produces one diff with no `oldText`;
+- `edit` produces one diff per edit, with its `oldText` and `newText`.
+
+#### Scenario: Edit produces diffs
+- **WHEN** pi completes an `edit` call on `src/lib.rs` with two edits in a session whose cwd is `/w`
+- **THEN** the completing `tool_call_update` carries two `diff` entries for `/w/src/lib.rs`, each with the edit's `oldText` and `newText`
+
+#### Scenario: Write produces a new-file diff
+- **WHEN** pi completes a `write` call for `src/new.rs`
+- **THEN** the completing `tool_call_update` carries one `diff` entry with `newText` equal to the written content and no `oldText`
+
+### Requirement: Cancellation
+`session/cancel` SHALL send `abort` to the session's pi, and the turn in flight MUST end with `stopReason: cancelled`. A cancel with no turn running MUST still send `abort`, and it produces no error, since it is a notification.
+
+#### Scenario: Cancel a running turn
+- **WHEN** the client sends `session/cancel` during a turn
+- **THEN** pi receives `abort`, and the prompt response carries `stopReason: cancelled`
+
+#### Scenario: Cancel with no turn
+- **WHEN** the client sends `session/cancel` while the session is idle
+- **THEN** pi receives `abort`, the adapter writes no frame to the client, and the next prompt runs normally
+
+### Requirement: MCP servers from the client
+MCP servers given in `session/new` or `session/resume` SHALL be registered in the session's pi with no manual installation step:
+- stdio servers keep their command, arguments and environment;
+- HTTP servers keep their URL and headers;
+- their tools are declared to the model directly.
+
+pi MUST NOT receive an MCP server list from the adapter's own environment. SSE servers MUST be rejected with `-32602`. When delivery fails, the request MUST fail with `-32005`.
+
+#### Scenario: Stdio MCP server is callable
+- **WHEN** `session/new` declares a stdio MCP server `docs`
+- **THEN** the session's pi registers `docs` with the given command, arguments and environment, and declares its tools to the model directly
+
+#### Scenario: HTTP MCP server is callable
+- **WHEN** `session/new` declares an HTTP MCP server `livespec` with an `Authorization` header
+- **THEN** the session's pi registers `livespec` with that URL and that header, and declares its tools to the model directly
+
+#### Scenario: End-to-end MCP call with real pi
+- **WHEN** the real-pi test, which is ignored by default and runs only with `PI_ACP_REAL_PI=1`, opens a session with a stub stdio MCP server and asks the model to call its tool
+- **THEN** the stub receives the `tools/call`, and the turn shows a `tool_call` for `mcp__<server>__<tool>`
+
+#### Scenario: No servers declared
+- **WHEN** `session/new` declares no MCP servers and the adapter's own environment carries an MCP server list
+- **THEN** the session's pi receives no MCP server list and loads no MCP bridge
+
+#### Scenario: SSE server rejected
+- **WHEN** `session/new` declares an SSE MCP server
+- **THEN** the adapter answers `-32602` naming the server and spawns no process
+
+#### Scenario: Servers cannot be delivered
+- **WHEN** the adapter cannot write the MCP bridge to its cache directory
+- **THEN** `session/new` fails with `-32005` naming the path, and no session is opened
+
+### Requirement: Per-session tools and skills
+The adapter SHALL map `_meta.piAcp` of `session/new` and `session/resume` to pi flags:
+- `tools` maps to `--tools`;
+- `excludeTools` maps to `--exclude-tools`;
+- each `skills` entry maps to one `--skill`;
+- `title` maps to `--name`.
+
+Every key is optional. pi's known interactive tools MUST always be excluded.
+
+#### Scenario: Tool outside the allowlist is not offered
+- **WHEN** `session/new` carries `_meta.piAcp.tools: ["read", "bash"]`
+- **THEN** pi is spawned with `--tools read,bash`, so `edit` and `write` are not offered to the model
+
+#### Scenario: Exclude list
+- **WHEN** `session/new` carries `_meta.piAcp.excludeTools: ["write"]` and no allowlist
+- **THEN** pi is spawned with `--exclude-tools` listing `write` and `ask_user_question`, and with no `--tools` flag
+
+#### Scenario: Interactive tools always excluded
+- **WHEN** `session/new` carries no `_meta`
+- **THEN** pi is spawned with `--exclude-tools ask_user_question`
+
+#### Scenario: Skills are passed
+- **WHEN** `session/new` carries `_meta.piAcp.skills: ["/s/a", "/s/b"]`
+- **THEN** pi is spawned with `--skill /s/a --skill /s/b`
+
+#### Scenario: Allowlist with an MCP pattern
+- **WHEN** `session/new` carries `_meta.piAcp.tools: ["read", "mcp__livespec__*"]`
+- **THEN** pi is spawned with `--tools read,mcp__livespec__*`, so only the `livespec` server's MCP tools stay offered
+
+#### Scenario: Exclusion wins over the allowlist
+- **WHEN** `session/new` carries `_meta.piAcp.tools: ["read", "write"]` and `excludeTools: ["write"]`
+- **THEN** pi is spawned with `--tools read,write` and an `--exclude-tools` list containing `write`, so `write` is not offered
+
+#### Scenario: Interactive tool named in the allowlist
+- **WHEN** `session/new` carries `_meta.piAcp.tools: ["read", "ask_user_question"]`
+- **THEN** `ask_user_question` is still in the `--exclude-tools` list, so it is not offered
+
+### Requirement: Session metadata validation
+The adapter SHALL reject an invalid `_meta.piAcp` value with `-32602` naming the key, and MUST spawn no process. Invalid values are:
+- `tools` or `excludeTools` that are not an array of non-empty strings without commas;
+- a `tools` array that is empty, or that has an entry which is blank after trimming or starts with `+` or `-`;
+- a `skills` entry that is not an absolute path;
+- a `title` that is not a non-empty string.
+
+#### Scenario: Empty or modifier allowlist
+- **WHEN** `_meta.piAcp.tools` is `[]` or `["-bash"]`
+- **THEN** the adapter answers `-32602` with a message naming `tools` and spawns no process
+
+#### Scenario: Invalid metadata
+- **WHEN** `_meta.piAcp.skills` contains a relative path
+- **THEN** the adapter answers `-32602` with a message naming `skills` and spawns no process
+
+### Requirement: Model and thinking-level options
+Every `session/new` and `session/resume` response SHALL advertise:
+- a `model` option (category `model`), with values `provider/id` built from pi's available models;
+- a `thinkingLevel` option (category `thought_level`), with pi's available thinking levels.
+
+`session/set_config_option` MUST apply the value to the running pi without restarting it and MUST return the refreshed options. An unknown `configId` or an unadvertised value MUST be rejected with `-32602`.
+
+#### Scenario: Options advertised
+- **WHEN** pi reports models `anthropic/sonnet` and `openai/gpt-6` and levels `off`, `low` and `high`
+- **THEN** `session/new` returns a `model` option with those two values and a `thinkingLevel` option with those three values, each with its current value
+
+#### Scenario: Switch model
+- **WHEN** the client sets `model` to `openai/gpt-6`
+- **THEN** pi receives `set_model` with provider `openai` and modelId `gpt-6`, and the response returns the refreshed options
+
+#### Scenario: Unknown value
+- **WHEN** the client sets `thinkingLevel` to `turbo`, which pi did not advertise
+- **THEN** the adapter answers `-32602` and pi receives no command
+
+### Requirement: Thinking-level change timing
+A `thinkingLevel` change SHALL NOT alter an assistant message already being generated; it MUST apply from pi's next LLM request. A client that wants a level applied before its next Input sends the change before that `session/prompt`.
+
+#### Scenario: Thought level change takes effect on the next step
+- **WHEN** a turn is streaming and the client sets `thinkingLevel` to `high`
+- **THEN** pi receives `set_thinking_level` with level `high` before the turn settles, without the message being generated being interrupted; the response returns `thinkingLevel` with current value `high`, and the next prompt of the session runs on the same pi process, whose state reports level `high`
+
+#### Scenario: Thought level change between turns
+- **WHEN** no turn is running and the client sets `thinkingLevel` to `low`, then sends a prompt
+- **THEN** pi receives `set_thinking_level` with level `low` before that prompt, and the same pi process serves the prompt
+
+### Requirement: Usage per turn
+When a turn settles, the adapter SHALL report the turn's token usage (input, output, cache read, cache write, total) in the prompt response under `_meta.piAcp.usage`, summed over the assistant messages of the turn. When pi reports a context window, it SHALL also send a `usage_update` session update with the tokens used, the window size and the cumulative cost.
+
+#### Scenario: Usage reported
+- **WHEN** a turn produces two assistant messages with input 100 and 50, output 20 and 10, cache read 80 and 40, and cache write 5 and 0
+- **THEN** the prompt response carries `_meta.piAcp.usage` with `inputTokens: 150`, `outputTokens: 30`, `cachedReadTokens: 120`, `cachedWriteTokens: 5` and `totalTokens: 305`
+
+#### Scenario: Context window update
+- **WHEN** `get_session_stats` reports a context usage of 60000 tokens in a window of 200000 and a cost of 0.45
+- **THEN** the client receives a `usage_update` with `used: 60000`, `size: 200000` and cost amount `0.45` in `USD` before the prompt response
+
+### Requirement: Extension UI requests are cancelled and reported
+Every dialog-class `extension_ui_request` (`select`, `confirm`, `input`, `editor`) SHALL be answered at once with `cancelled: true`, in or out of a turn. Each one MUST be reported as a warning for that session:
+- a `notice` update with severity `warning` when the client advertised `session.notices`;
+- otherwise an `agent_message_chunk` with `_meta.piAcp.warning: "extension_ui_cancelled"`.
+
+Fire-and-forget UI methods MUST be ignored.
+
+#### Scenario: Dialog cancelled with notice support
+- **WHEN** pi sends a `select` request with id `ui-1` and title `Which flavor?` during a turn, and the client advertised `session.notices`
+- **THEN** pi receives `{"type":"extension_ui_response","id":"ui-1","cancelled":true}`, the client receives a `notice` with severity `warning` naming `select` and `Which flavor?`, and the turn continues to `end_turn`
+
+#### Scenario: Dialog cancelled without notice support
+- **WHEN** pi sends a `confirm` request and the client did not advertise `session.notices`
+- **THEN** pi receives the cancellation, and the client receives an `agent_message_chunk` with `_meta.piAcp.warning: "extension_ui_cancelled"`
+
+#### Scenario: Dialog outside a turn
+- **WHEN** pi sends an `input` request while no turn is running
+- **THEN** pi receives the cancellation, and the client receives the warning as a `session/update` notification for that session
+
+#### Scenario: Fire-and-forget ignored
+- **WHEN** pi sends a `setStatus` request
+- **THEN** nothing is written to pi, and no update reaches the client
+
+### Requirement: Release binaries
+The project SHALL publish `pi-acp` release archives, each with a SHA-256 checksum, for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`. The Linux binaries MUST be statically linked and MUST run on a system with no libc.
+
+#### Scenario: Tagged release
+- **WHEN** a tag `pi-acp-v<version>` is pushed
+- **THEN** the GitHub release for that tag carries four `.tar.gz` archives and their `.sha256` files, and each Linux binary answers `--version` on an image with no libc
+
+### Requirement: Hermetic tests
+The adapter's test suite SHALL run without network access and without a real pi. It drives the real `pi-acp` binary over stdio against a fake pi executable that replays JSONL fixtures and records the arguments, environment and stdin it received.
+
+#### Scenario: Test suite without pi
+- **WHEN** `cargo test --workspace` runs on a machine with no pi installed and no network
+- **THEN** all tests pass

@@ -1,0 +1,3 @@
+{"on":"get_available_models","data":{"models":[{"id":"claude-x","name":"Claude X","provider":"anthropic","reasoning":true},{"id":"gpt-6","name":"","provider":"openai","reasoning":true}]}}
+{"on":"get_available_thinking_levels","data":{"levels":["off","low","high"]}}
+{"on":"get_state","data":{"model":{"id":"claude-x","provider":"anthropic"},"thinkingLevel":"low","sessionId":"x","messageCount":0}}
