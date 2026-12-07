@@ -87,12 +87,17 @@ attention" principle from DeepSeek's dsh-superagent.
 | D26 | One worktree per change and one per implemented unit, merged back and removed when done. | Isolation without lanes. |
 | D27 | Sessions keep the prompt cache: stable prefix, appended Inputs, resume over recreate, effort changes only on models that keep cache. | Cache misses dominate cost. |
 | D28 | Initialising or regenerating durable docs is a `spec-init` change; fixes that change no durable doc have no size limit. | One flow for everything. |
+| D29 | **Bootstrap config** is one typed `AppConfig`, read once at start from argv > env > `<data dir>/config.toml` > defaults; the user edits it in app settings, changes apply after a restart. Only the composition root reads it; domain settings stay in SQLite. | No runtime config scattered across modules; it is needed before the database opens. |
+| D30 | A small in-house typed **DI container** (`@livespec/di`, no decorators) with app, project, change and request scopes; one composition root binds ports to adapters. | Works with `bun build --compile` and svelte-check; domain code never sees the container. |
+| D31 | **Observability** through the official Sentry SDKs (daemon, browser, pi-acp) sent to a Sentry-protocol server such as self-hosted Rustrak; on only when a DSN is set in `config.toml`; payloads scrubbed; local file logs always on. | Errors, traces, performance and logs in one place, no vendor lock, nothing leaves the machine by default. |
 
 ## Architecture
 
 ```text
 livespec (one binary)
 ├─ daemon        background; opens http://127.0.0.1:<port>/?t=<token>; single instance
+├─ composition   AppConfig (argv, env, config.toml) → DI container → adapters
+├─ telemetry     Sentry SDKs → Rustrak when a DSN is set; local file logs
 ├─ web (SvelteKit, forked adapter-bun)
 │   Shapings · Changes · Chat · Specs · review screens · notifications
 ├─ domain (DDD)  Project · Shaping · Change · Request · Unit · Input · Doc records ...

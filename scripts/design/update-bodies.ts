@@ -130,8 +130,9 @@ function body([module, id, , depIds]: Row): string {
     "",
     list([
       "Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.",
+      `Runtime config comes from \`AppConfig\` only, adapters are registered in the composition root, logs and spans go through the \`Logger\`/\`Tracer\` ports (D29–D31, [30-platform.md › 6](${WEB}/30-platform.md#6-config-composition-and-observability)).`,
       "Bun only (`bun`, `bunx`); code, docs and commits in English.",
-      `Design overview: [00-overview.md](${WEB}/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](${WEB}/03-change-breakdown.md).`,
+      `Design overview: [00-overview.md](${WEB}/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](${WEB}/03-change-breakdown.md).`,
     ]),
   ].join("\n");
 }

@@ -72,8 +72,9 @@ Unblocks: `adapter-bun-fork` #15, `sqlite-store` #17, `domain-contracts` #18.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `adapter-bun-fork` (#15)
 
@@ -140,8 +141,9 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `app-daemon` (#16)
 
@@ -192,7 +194,7 @@ The `livespec` binary's entry: background app, browser launch, single instance, 
 
 - `adapter-bun-fork` #15 (must be merged first)
 
-Unblocks: `ui-shell-dialogs` #49, `notifications` #60.
+Unblocks: `app-config` #71, `ui-shell-dialogs` #49, `notifications` #60.
 
 ### Design references
 
@@ -203,8 +205,9 @@ Unblocks: `ui-shell-dialogs` #49, `notifications` #60.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `sqlite-store` (#17)
 
@@ -259,7 +262,7 @@ The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and
 
 - `repo-scaffold` #2 (must be merged first)
 
-Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `model-pools` #34, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+Unblocks: `composition-root` #72, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `model-pools` #34, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
 
 ### Design references
 
@@ -269,8 +272,230 @@ Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `app-config` (#71)
+
+**Change name:** `app-config` · **Module:** `app-shell` · **Wave:** 3
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/app-config --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff app-config
+
+Context: change `app-config` of the livespec workbench, GitHub issue ttdua/livespec#71.
+Goal: One typed bootstrap config, read once at start from argv, env, `config.toml` and defaults.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there.
+Merged dependencies to build on: app-daemon (#16).
+Capability (new spec): app-config.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+One typed bootstrap config, read once at start from argv, env, `config.toml` and defaults.
+
+### In scope (approved)
+
+- `AppConfig` value with sections `server` (port, open), `storage` (database path, busy timeout), `telemetry` (dsn, environment, release, traces sample rate, logs on/off) and `log` (level); frozen after parse.
+- Precedence: argv > env (`LIVESPEC_*`) > `<data dir>/config.toml` > defaults; the data dir itself comes from `LIVESPEC_DATA_DIR` or the OS default, before the file is read.
+- Validation with Valibot; an invalid value fails the start naming its source and field path.
+- A config file store for the settings page: read, validated write that is atomic (temp file + rename), mode `0600`, unknown keys and comments preserved where the TOML library allows.
+- `app-daemon` reads ports, data dir and flags from `AppConfig` instead of `argv`/`env` directly.
+
+### Out of scope
+
+- The settings page UI (`ui-settings-library`).
+- Domain settings stored in SQLite (`project-settings`).
+- Hot reload: a saved file applies after a restart.
+
+### Acceptance criteria
+
+- The same key set in argv, env and file resolves to the argv value; missing everywhere gives the default.
+- `telemetry.traces_sample_rate = 2` fails the start with `config.toml: telemetry.traces_sample_rate`.
+- A write leaves the file at mode `0600`, and a crash mid-write never leaves a truncated file.
+- No module outside the config package reads `process.env` or `Bun.env` (repo invariant test, adapter-bun's `envPrefix` guard excepted).
+
+### Provides to later changes
+
+`AppConfig`, its loader and the config file store used by the settings page.
+
+### Open questions for the brainstorm
+
+- TOML library: `Bun.TOML.parse` for reading plus a small writer, or a dependency that round-trips comments.
+
+### Dependencies
+
+- `app-daemon` #16 (must be merged first)
+
+Unblocks: `composition-root` #72, `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 6. Config, composition and observability](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)
+- [01-workflow.md › 13. Settings](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#13-settings)
+- [00-overview.md › Decisions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#decisions)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `composition-root` (#72)
+
+**Change name:** `composition-root` · **Module:** `app-shell` · **Wave:** 4
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/composition-root --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff composition-root
+
+Context: change `composition-root` of the livespec workbench, GitHub issue ttdua/livespec#72.
+Goal: A typed DI container and one composition root that wires every port to its adapter from `AppConfig`.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: app-config (#71), sqlite-store (#17), domain-contracts (#18).
+Capability (new spec): composition-root.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+A typed DI container and one composition root that wires every port to its adapter from `AppConfig`.
+
+### In scope (approved)
+
+- `packages/di` (`@livespec/di`): typed tokens, `singleton` / `scoped` / `transient` lifetimes, child scopes `app` → `project` → `change` → `request`, cycle and missing-binding errors naming the token path, async disposal in reverse creation order.
+- No decorators and no `reflect-metadata`; works in `bun build --compile` and under svelte-check.
+- Composition root in `apps/web/src/lib/server/composition/`: builds the app container from `AppConfig`, registers the store, clock, id generator and logger, and hooks disposal into the shutdown registry.
+- `Logger` and `Tracer` ports added to `domain-contracts` with no-op fakes and contract tests.
+- Local logger adapter: JSON lines under `<data dir>/logs/`, level from `AppConfig`, size-based rotation.
+- Request scope per HTTP request via `handle`/`event.locals`, so remote functions resolve services without importing adapters.
+
+### Out of scope
+
+- Sentry and any remote telemetry (`observability`).
+- A DI container in pi-acp (Rust uses constructor injection).
+
+### Acceptance criteria
+
+- A scoped service resolves to one instance per scope and is disposed when the scope ends.
+- Resolving an unbound token or a cycle fails with the token path.
+- Shutdown disposes the container after the registered hooks, closing the store last.
+- Domain packages do not import `@livespec/di` (repo invariant test).
+
+### Provides to later changes
+
+The container, the composition root and the `Logger`/`Tracer` ports every later change registers into.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `app-config` #71 (must be merged first)
+- `sqlite-store` #17 (must be merged first)
+- `domain-contracts` #18 (must be merged first)
+
+Unblocks: `observability` #73, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `usage-metrics` #45, `ui-shell-dialogs` #49, `workflow-packs` #61, `skill-library` #62.
+
+### Design references
+
+- [30-platform.md › 6. Config, composition and observability](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)
+- [00-overview.md › Architecture](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#architecture)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `observability` (#73)
+
+**Change name:** `observability` · **Module:** `app-shell` · **Wave:** 5
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/observability --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff observability
+
+Context: change `observability` of the livespec workbench, GitHub issue ttdua/livespec#73.
+Goal: Errors, traces, performance and logs sent to a Sentry-protocol server such as Rustrak, on only when a DSN is configured.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: composition-root (#72), pi-acp (#37).
+Capability (new spec): observability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Errors, traces, performance and logs sent to a Sentry-protocol server such as Rustrak, on only when a DSN is configured.
+
+### In scope (approved)
+
+- Daemon: `@sentry/bun` initialised by the composition root when `telemetry.dsn` is set; `Logger` and `Tracer` adapters forwarding to Sentry alongside the local file sink.
+- Browser: `@sentry/sveltekit` client init, DSN passed from the server at page load, never bundled.
+- pi-acp: the `sentry` crate with `sentry-tracing`, DSN and sample rate passed by the daemon at spawn; trace context through ACP `_meta` (`sentry-trace`, `baggage`).
+- Spans for HTTP requests, outbox effects and (later) session turns and tool calls; release and environment tags.
+- Scrubbing in `beforeSend` / `before_send`: URL token `?t=`, cookies, forge tokens, env values, prompt and file contents; `sendDefaultPii` off.
+- Smoke check against a local Rustrak server (`docker compose`) documented in `AGENTS.md`.
+
+### Out of scope
+
+- The settings form for the DSN (`ui-settings-library`).
+- Hosting a Rustrak server.
+
+### Acceptance criteria
+
+- Without a DSN no Sentry client is created and no network call is made.
+- With a DSN, an error thrown in a remote function appears in Rustrak with a trace linking the browser and the daemon.
+- A pi-acp panic during a turn appears under the same trace as the daemon span that started the turn.
+- A captured event never contains the URL token or a forge token (test on the scrubber).
+- The compiled binary stays within 10% of its previous size and start time.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `composition-root` #72 (must be merged first)
+- `pi-acp` #37 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [30-platform.md › 6. Config, composition and observability](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)
+- [00-overview.md › Decisions](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md#decisions)
+
+Other references:
+
+- Rustrak: https://rustrak.dev (Sentry protocol, self-hosted).
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `domain-contracts` (#18)
 
@@ -322,7 +547,7 @@ The port interfaces and fakes that most later changes depend on: get the shapes 
 
 - `repo-scaffold` #2 (must be merged first)
 
-Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `role-prompts` #41, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+Unblocks: `composition-root` #72, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `role-prompts` #41, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
 
 ### Design references
 
@@ -334,12 +559,13 @@ Unblocks: `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `project-settings` (#19)
 
-**Change name:** `project-settings` · **Module:** `workflow-core` · **Wave:** 2
+**Change name:** `project-settings` · **Module:** `workflow-core` · **Wave:** 5
 
 ### Start
 
@@ -353,7 +579,7 @@ Goal: The Project aggregate and the app and project settings.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): project-settings.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -383,6 +609,7 @@ The Project aggregate and the app and project settings.
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `change-lifecycle` #21, `ui-connections-projects` #50, `mcp-library` #63.
 
@@ -395,12 +622,13 @@ Unblocks: `change-lifecycle` #21, `ui-connections-projects` #50, `mcp-library` #
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `durable-docs` (#20)
 
-**Change name:** `durable-docs` · **Module:** `workflow-core` · **Wave:** 2
+**Change name:** `durable-docs` · **Module:** `workflow-core` · **Wave:** 5
 
 ### Start
 
@@ -414,7 +642,7 @@ Goal: Durable docs as versioned records in SQLite, with draft deltas, validation
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): durable-docs.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -447,6 +675,7 @@ Durable docs as versioned records in SQLite, with draft deltas, validation, dete
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57.
 
@@ -462,12 +691,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `change-lifecycle` (#21)
 
-**Change name:** `change-lifecycle` · **Module:** `workflow-core` · **Wave:** 3
+**Change name:** `change-lifecycle` · **Module:** `workflow-core` · **Wave:** 6
 
 ### Start
 
@@ -531,12 +761,13 @@ Unblocks: `shaping` #22, `requests` #23, `units-and-evidence` #24, `orchestrator
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `shaping` (#22)
 
-**Change name:** `shaping` · **Module:** `workflow-core` · **Wave:** 4
+**Change name:** `shaping` · **Module:** `workflow-core` · **Wave:** 7
 
 ### Start
 
@@ -592,12 +823,13 @@ Unblocks: `mcp-tools-shaping` #39, `orchestrator` #44, `ui-board` #51, `ui-revie
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `requests` (#23)
 
-**Change name:** `requests` · **Module:** `workflow-core` · **Wave:** 4
+**Change name:** `requests` · **Module:** `workflow-core` · **Wave:** 7
 
 ### Start
 
@@ -653,12 +885,13 @@ Unblocks: `units-and-evidence` #24, `ui-review-shaping-define` #53, `ui-review-p
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `units-and-evidence` (#24)
 
-**Change name:** `units-and-evidence` · **Module:** `workflow-core` · **Wave:** 5
+**Change name:** `units-and-evidence` · **Module:** `workflow-core` · **Wave:** 8
 
 ### Start
 
@@ -718,12 +951,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `review-findings` (#25)
 
-**Change name:** `review-findings` · **Module:** `workflow-core` · **Wave:** 6
+**Change name:** `review-findings` · **Module:** `workflow-core` · **Wave:** 9
 
 ### Start
 
@@ -779,12 +1013,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `inputs` (#26)
 
-**Change name:** `inputs` · **Module:** `workflow-core` · **Wave:** 2
+**Change name:** `inputs` · **Module:** `workflow-core` · **Wave:** 5
 
 ### Start
 
@@ -798,7 +1033,7 @@ Goal: The per-session Input queue that makes the workflow non-blocking.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): inputs.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -829,6 +1064,7 @@ The per-session Input queue that makes the workflow non-blocking.
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `session-pool` #42, `orchestrator` #44.
 
@@ -840,12 +1076,13 @@ Unblocks: `session-pool` #42, `orchestrator` #44.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `references-search` (#27)
 
-**Change name:** `references-search` · **Module:** `workflow-core` · **Wave:** 2
+**Change name:** `references-search` · **Module:** `workflow-core` · **Wave:** 5
 
 ### Start
 
@@ -859,7 +1096,7 @@ Goal: References to any project item and a fuzzy search over all of them.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): references-search.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -888,6 +1125,7 @@ References to any project item and a fuzzy search over all of them.
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `mcp-tools-shaping` #39, `ui-chat` #52.
 
@@ -899,12 +1137,13 @@ Unblocks: `mcp-tools-shaping` #39, `ui-chat` #52.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `repo-workspace` (#28)
 
-**Change name:** `repo-workspace` · **Module:** `repo-git` · **Wave:** 2
+**Change name:** `repo-workspace` · **Module:** `repo-git` · **Wave:** 5
 
 ### Start
 
@@ -918,7 +1157,7 @@ Goal: Clones, worktrees and the guarded push.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: domain-contracts (#18).
+Merged dependencies to build on: domain-contracts (#18), composition-root (#72).
 Capability (new spec): repo-workspace.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -949,6 +1188,7 @@ Clones, worktrees and the guarded push.
 ### Dependencies
 
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `verify-runner` #29, `specs-export` #30, `ship-and-merge` #46, `ui-connections-projects` #50.
 
@@ -962,12 +1202,13 @@ Unblocks: `verify-runner` #29, `specs-export` #30, `ship-and-merge` #46, `ui-con
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `verify-runner` (#29)
 
-**Change name:** `verify-runner` · **Module:** `repo-git` · **Wave:** 3
+**Change name:** `verify-runner` · **Module:** `repo-git` · **Wave:** 6
 
 ### Start
 
@@ -1025,12 +1266,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `specs-export` (#30)
 
-**Change name:** `specs-export` · **Module:** `repo-git` · **Wave:** 3
+**Change name:** `specs-export` · **Module:** `repo-git` · **Wave:** 6
 
 ### Start
 
@@ -1083,12 +1325,13 @@ Unblocks: `ship-and-merge` #46.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `forge-accounts` (#31)
 
-**Change name:** `forge-accounts` · **Module:** `forge` · **Wave:** 2
+**Change name:** `forge-accounts` · **Module:** `forge` · **Wave:** 5
 
 ### Start
 
@@ -1102,7 +1345,7 @@ Goal: Forge accounts taken from `gh` and `tea`, with tokens read on demand and s
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: domain-contracts (#18).
+Merged dependencies to build on: domain-contracts (#18), composition-root (#72).
 Capability (new spec): forge-accounts.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -1131,6 +1374,7 @@ Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes 
 ### Dependencies
 
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `forge-github` #32, `forge-gitea` #33, `ui-connections-projects` #50.
 
@@ -1147,12 +1391,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `forge-github` (#32)
 
-**Change name:** `forge-github` · **Module:** `forge` · **Wave:** 3
+**Change name:** `forge-github` · **Module:** `forge` · **Wave:** 6
 
 ### Start
 
@@ -1205,12 +1450,13 @@ Unblocks: `ship-and-merge` #46.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `forge-gitea` (#33)
 
-**Change name:** `forge-gitea` · **Module:** `forge` · **Wave:** 3
+**Change name:** `forge-gitea` · **Module:** `forge` · **Wave:** 6
 
 ### Start
 
@@ -1262,12 +1508,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `model-pools` (#34)
 
-**Change name:** `model-pools` · **Module:** `decider` · **Wave:** 2
+**Change name:** `model-pools` · **Module:** `decider` · **Wave:** 5
 
 ### Start
 
@@ -1281,7 +1528,7 @@ Goal: The orchestrator pool and the worker pool of agents and models.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): model-pools.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -1311,6 +1558,7 @@ The orchestrator pool and the worker pool of agents and models.
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `decider-rules` #35, `session-pool` #42, `orchestrator` #44.
 
@@ -1324,12 +1572,13 @@ Unblocks: `decider-rules` #35, `session-pool` #42, `orchestrator` #44.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `decider-rules` (#35)
 
-**Change name:** `decider-rules` · **Module:** `decider` · **Wave:** 3
+**Change name:** `decider-rules` · **Module:** `decider` · **Wave:** 6
 
 ### Start
 
@@ -1386,12 +1635,13 @@ Unblocks: `decider-system-one` #36.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `decider-system-one` (#36)
 
-**Change name:** `decider-system-one` · **Module:** `decider` · **Wave:** 4
+**Change name:** `decider-system-one` · **Module:** `decider` · **Wave:** 7
 
 ### Start
 
@@ -1451,8 +1701,9 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `pi-acp` (#37)
 
@@ -1511,7 +1762,7 @@ Rust ACP adapter for pi, rewritten from naicoi92/buzz-pi-acp, shipped as its own
 
 - None: can start now.
 
-Unblocks: nothing.
+Unblocks: `observability` #73.
 
 ### Design references
 
@@ -1528,12 +1779,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `mcp-server` (#38)
 
-**Change name:** `mcp-server` · **Module:** `agents` · **Wave:** 2
+**Change name:** `mcp-server` · **Module:** `agents` · **Wave:** 5
 
 ### Start
 
@@ -1547,7 +1799,7 @@ Goal: The livespec MCP server and the role-scoped tool registry.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: domain-contracts (#18).
+Merged dependencies to build on: domain-contracts (#18), composition-root (#72).
 Capability (new spec): mcp-server.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -1582,6 +1834,7 @@ The registry API that `mcp-tools-*`, `orchestrator` and `session-pool` use.
 ### Dependencies
 
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `mcp-tools-shaping` #39, `mcp-tools-change` #40, `session-pool` #42.
 
@@ -1593,12 +1846,13 @@ Unblocks: `mcp-tools-shaping` #39, `mcp-tools-change` #40, `session-pool` #42.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `mcp-tools-shaping` (#39)
 
-**Change name:** `mcp-tools-shaping` · **Module:** `agents` · **Wave:** 5
+**Change name:** `mcp-tools-shaping` · **Module:** `agents` · **Wave:** 8
 
 ### Start
 
@@ -1649,12 +1903,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `mcp-tools-change` (#40)
 
-**Change name:** `mcp-tools-change` · **Module:** `agents` · **Wave:** 7
+**Change name:** `mcp-tools-change` · **Module:** `agents` · **Wave:** 10
 
 ### Start
 
@@ -1710,12 +1965,13 @@ Unblocks: `spec-init` #48.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `role-prompts` (#41)
 
-**Change name:** `role-prompts` · **Module:** `agents` · **Wave:** 3
+**Change name:** `role-prompts` · **Module:** `agents` · **Wave:** 6
 
 ### Start
 
@@ -1771,12 +2027,13 @@ Unblocks: `orchestrator` #44.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `session-pool` (#42)
 
-**Change name:** `session-pool` · **Module:** `session-pool` · **Wave:** 4
+**Change name:** `session-pool` · **Module:** `session-pool` · **Wave:** 7
 
 ### Start
 
@@ -1839,12 +2096,13 @@ Unblocks: `fix-loop` #43, `ui-timelines` #56.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `fix-loop` (#43)
 
-**Change name:** `fix-loop` · **Module:** `session-pool` · **Wave:** 7
+**Change name:** `fix-loop` · **Module:** `session-pool` · **Wave:** 10
 
 ### Start
 
@@ -1903,12 +2161,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `orchestrator` (#44)
 
-**Change name:** `orchestrator` · **Module:** `orchestrator` · **Wave:** 5
+**Change name:** `orchestrator` · **Module:** `orchestrator` · **Wave:** 8
 
 ### Start
 
@@ -1969,12 +2228,13 @@ Unblocks: `ui-chat` #52.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `usage-metrics` (#45)
 
-**Change name:** `usage-metrics` · **Module:** `usage` · **Wave:** 2
+**Change name:** `usage-metrics` · **Module:** `usage` · **Wave:** 5
 
 ### Start
 
@@ -1988,7 +2248,7 @@ Goal: Usage records, prices and workflow metrics.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): usage-metrics.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2023,6 +2283,7 @@ Usage records, prices and workflow metrics.
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `ui-usage` #59.
 
@@ -2037,12 +2298,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ship-and-merge` (#46)
 
-**Change name:** `ship-and-merge` · **Module:** `flows` · **Wave:** 7
+**Change name:** `ship-and-merge` · **Module:** `flows` · **Wave:** 10
 
 ### Start
 
@@ -2099,12 +2361,13 @@ Unblocks: `fix-without-spec-change` #47, `ui-review-ship` #55.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `fix-without-spec-change` (#47)
 
-**Change name:** `fix-without-spec-change` · **Module:** `flows` · **Wave:** 8
+**Change name:** `fix-without-spec-change` · **Module:** `flows` · **Wave:** 11
 
 ### Start
 
@@ -2155,12 +2418,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `spec-init` (#48)
 
-**Change name:** `spec-init` · **Module:** `flows` · **Wave:** 8
+**Change name:** `spec-init` · **Module:** `flows` · **Wave:** 11
 
 ### Start
 
@@ -2219,12 +2483,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-shell-dialogs` (#49)
 
-**Change name:** `ui-shell-dialogs` · **Module:** `web-ui` · **Wave:** 3
+**Change name:** `ui-shell-dialogs` · **Module:** `web-ui` · **Wave:** 5
 
 ### Start
 
@@ -2238,7 +2503,7 @@ Goal: The UI shell and the two-panel dialog system.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: app-daemon (#16).
+Merged dependencies to build on: app-daemon (#16), composition-root (#72).
 Capability (new spec): ui-shell-dialogs.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2267,6 +2532,7 @@ The UI shell and the two-panel dialog system.
 ### Dependencies
 
 - `app-daemon` #16 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-ship` #55, `ui-timelines` #56, `ui-specs-view` #57, `ui-settings-pools` #58, `ui-usage` #59, `ui-settings-library` #64.
 
@@ -2279,12 +2545,13 @@ Unblocks: `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-revi
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-connections-projects` (#50)
 
-**Change name:** `ui-connections-projects` · **Module:** `web-ui` · **Wave:** 4
+**Change name:** `ui-connections-projects` · **Module:** `web-ui` · **Wave:** 6
 
 ### Start
 
@@ -2340,12 +2607,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-board` (#51)
 
-**Change name:** `ui-board` · **Module:** `web-ui` · **Wave:** 5
+**Change name:** `ui-board` · **Module:** `web-ui` · **Wave:** 8
 
 ### Start
 
@@ -2399,12 +2667,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-chat` (#52)
 
-**Change name:** `ui-chat` · **Module:** `web-ui` · **Wave:** 6
+**Change name:** `ui-chat` · **Module:** `web-ui` · **Wave:** 9
 
 ### Start
 
@@ -2458,12 +2727,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-review-shaping-define` (#53)
 
-**Change name:** `ui-review-shaping-define` · **Module:** `web-ui` · **Wave:** 5
+**Change name:** `ui-review-shaping-define` · **Module:** `web-ui` · **Wave:** 8
 
 ### Start
 
@@ -2519,12 +2789,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-review-plan-build` (#54)
 
-**Change name:** `ui-review-plan-build` · **Module:** `web-ui` · **Wave:** 6
+**Change name:** `ui-review-plan-build` · **Module:** `web-ui` · **Wave:** 9
 
 ### Start
 
@@ -2578,12 +2849,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-review-ship` (#55)
 
-**Change name:** `ui-review-ship` · **Module:** `web-ui` · **Wave:** 8
+**Change name:** `ui-review-ship` · **Module:** `web-ui` · **Wave:** 11
 
 ### Start
 
@@ -2637,12 +2909,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-timelines` (#56)
 
-**Change name:** `ui-timelines` · **Module:** `web-ui` · **Wave:** 5
+**Change name:** `ui-timelines` · **Module:** `web-ui` · **Wave:** 8
 
 ### Start
 
@@ -2697,12 +2970,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-specs-view` (#57)
 
-**Change name:** `ui-specs-view` · **Module:** `web-ui` · **Wave:** 4
+**Change name:** `ui-specs-view` · **Module:** `web-ui` · **Wave:** 6
 
 ### Start
 
@@ -2753,12 +3027,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-settings-pools` (#58)
 
-**Change name:** `ui-settings-pools` · **Module:** `web-ui` · **Wave:** 5
+**Change name:** `ui-settings-pools` · **Module:** `web-ui` · **Wave:** 8
 
 ### Start
 
@@ -2810,12 +3085,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-usage` (#59)
 
-**Change name:** `ui-usage` · **Module:** `web-ui` · **Wave:** 4
+**Change name:** `ui-usage` · **Module:** `web-ui` · **Wave:** 6
 
 ### Start
 
@@ -2866,12 +3142,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `notifications` (#60)
 
-**Change name:** `notifications` · **Module:** `web-ui` · **Wave:** 5
+**Change name:** `notifications` · **Module:** `web-ui` · **Wave:** 8
 
 ### Start
 
@@ -2923,12 +3200,13 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `workflow-packs` (#61)
 
-**Change name:** `workflow-packs` · **Module:** `platform` · **Wave:** 2
+**Change name:** `workflow-packs` · **Module:** `platform` · **Wave:** 5
 
 ### Start
 
@@ -2942,7 +3220,7 @@ Goal: Workflow packs on top of the livespec core, with `agent-skills` as the bun
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): workflow-packs.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2978,6 +3256,7 @@ Workflow packs on top of the livespec core, with `agent-skills` as the bundled d
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `change-lifecycle` #21, `role-prompts` #41, `ui-settings-library` #64.
 
@@ -2995,12 +3274,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `skill-library` (#62)
 
-**Change name:** `skill-library` · **Module:** `platform` · **Wave:** 2
+**Change name:** `skill-library` · **Module:** `platform` · **Wave:** 5
 
 ### Start
 
@@ -3014,7 +3294,7 @@ Goal: livespec ships skills and delivers them to every agent runtime without man
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18).
+Merged dependencies to build on: sqlite-store (#17), domain-contracts (#18), composition-root (#72).
 Capability (new spec): skill-library.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -3045,6 +3325,7 @@ livespec ships skills and delivers them to every agent runtime without manual in
 
 - `sqlite-store` #17 (must be merged first)
 - `domain-contracts` #18 (must be merged first)
+- `composition-root` #72 (must be merged first)
 
 Unblocks: `session-pool` #42, `ui-settings-library` #64.
 
@@ -3061,12 +3342,13 @@ Other references:
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `mcp-library` (#63)
 
-**Change name:** `mcp-library` · **Module:** `platform` · **Wave:** 3
+**Change name:** `mcp-library` · **Module:** `platform` · **Wave:** 6
 
 ### Start
 
@@ -3119,12 +3401,13 @@ Unblocks: `session-pool` #42, `ui-settings-library` #64.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-settings-library` (#64)
 
-**Change name:** `ui-settings-library` · **Module:** `web-ui` · **Wave:** 4
+**Change name:** `ui-settings-library` · **Module:** `web-ui` · **Wave:** 7
 
 ### Start
 
@@ -3138,7 +3421,7 @@ Goal: Settings for workflow packs, skills and MCP servers.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), workflow-packs (#61), skill-library (#62), mcp-library (#63).
+Merged dependencies to build on: ui-shell-dialogs (#49), workflow-packs (#61), skill-library (#62), mcp-library (#63), app-config (#71).
 Capability (new spec): ui-settings-library.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -3152,11 +3435,13 @@ Settings for workflow packs, skills and MCP servers.
 - Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.
 - Skill library: import, update, versions, per-project disable.
 - MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.
+- App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.
 
 ### Acceptance criteria
 
 - The pack switch shows why it is disabled.
 - A skill update creates a new version.
+- An invalid sample rate is refused with its field path; a saved DSN is never shown in full again.
 
 ### Open questions for the brainstorm
 
@@ -3168,11 +3453,13 @@ Settings for workflow packs, skills and MCP servers.
 - `workflow-packs` #61 (must be merged first)
 - `skill-library` #62 (must be merged first)
 - `mcp-library` #63 (must be merged first)
+- `app-config` #71 (must be merged first)
 
 Unblocks: nothing.
 
 ### Design references
 
+- [30-platform.md › 6. Config, composition and observability](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)
 - [30-platform.md › 4. Workflow packs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#4-workflow-packs)
 - [30-platform.md › 5. Skills shipped by livespec](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#5-skills-shipped-by-livespec)
 - [30-platform.md › 2b. Tools and MCP servers the runtime brings (proposal)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#2b-tools-and-mcp-servers-the-runtime-brings-proposal)
@@ -3180,5 +3467,6 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D28); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).

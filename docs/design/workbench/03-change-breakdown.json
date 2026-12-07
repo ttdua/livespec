@@ -30,6 +30,33 @@
   ]
  ],
  [
+  "app-shell",
+  "app-config",
+  "Typed AppConfig from argv, env, config.toml and defaults; validation with field paths; atomic 0600 writes for the settings page",
+  [
+   "app-daemon"
+  ]
+ ],
+ [
+  "app-shell",
+  "composition-root",
+  "In-house typed DI container with app, project, change and request scopes; one composition root; Logger and Tracer ports with local file logs",
+  [
+   "app-config",
+   "sqlite-store",
+   "domain-contracts"
+  ]
+ ],
+ [
+  "app-shell",
+  "observability",
+  "Sentry SDKs in daemon, browser and pi-acp, on when a DSN is set (Rustrak); traces across ACP, scrubbing",
+  [
+   "composition-root",
+   "pi-acp"
+  ]
+ ],
+ [
   "foundation",
   "domain-contracts",
   "Shared ids and value types, ports (forge, git, verify, decider, agent session, usage, clock, events), domain event catalog, in-memory fakes",
@@ -43,7 +70,8 @@
   "Project aggregate, connection binding, project and app settings",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -52,7 +80,8 @@
   "Versioned doc records, draft deltas, validator, deterministic renderer, spec locks",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -103,7 +132,8 @@
   "Per-session Input queue: classes, order, delivered/read, idempotency; routing records",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -112,7 +142,8 @@
   "Reference format with versions; FTS5 trigram index fed by domain events; fuzzy search",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -120,7 +151,8 @@
   "repo-workspace",
   "Clone to ~/ls_projects, pushurl guard, change and unit worktrees, unit merge, main fast-forward, cleanup, guarded push",
   [
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -145,7 +177,8 @@
   "forge-accounts",
   "gh/tea accounts, token on demand, scope check with fix commands, marker line",
   [
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -170,7 +203,8 @@
   "Orchestrator and worker pools, ACP agent registry and model discovery, concurrency limits, tier/tags/traits, pi registry traits",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -200,7 +234,8 @@
   "mcp-server",
   "MCP over HTTP on localhost, session token binding, role tool-set registry, state validation",
   [
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -273,7 +308,8 @@
   "Per-step usage records, prices with overrides and aliases, aggregates, workflow metrics, retention",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -310,7 +346,8 @@
   "ui-shell-dialogs",
   "Layout, two-panel dialog stack, breadcrumb, deep links, SSE, design system",
   [
-   "app-daemon"
+   "app-daemon",
+   "composition-root"
   ]
  ],
  [
@@ -428,7 +465,8 @@
   "Pack format and loader: phases with phase kinds, gates, checks, loops, skills per role and phase, subagent policy; immutable pack versions; bundled agent-skills pack; project pack setting; pack pinned at Start",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -437,7 +475,8 @@
   "App-level skill library: import from git, URL or folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records",
   [
    "sqlite-store",
-   "domain-contracts"
+   "domain-contracts",
+   "composition-root"
   ]
  ],
  [
@@ -451,12 +490,13 @@
  [
   "web-ui",
   "ui-settings-library",
-  "Settings for workflow packs, skills and MCP servers, app and project level",
+  "Settings for workflow packs, skills and MCP servers, app and project level; app settings page editing config.toml (telemetry DSN, log level)",
   [
    "ui-shell-dialogs",
    "workflow-packs",
    "skill-library",
-   "mcp-library"
+   "mcp-library",
+   "app-config"
   ]
  ]
 ]
