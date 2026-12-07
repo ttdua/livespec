@@ -127,7 +127,7 @@ MCP servers given in `session/new` or `session/resume` SHALL be registered in th
 - HTTP servers keep their URL and headers;
 - their tools are declared to the model directly.
 
-pi MUST NOT receive an MCP server list from the adapter's own environment. The runtime's own MCP configuration is kept. SSE servers MUST be rejected with `-32602`. When delivery fails, the request MUST fail with `-32005`.
+pi MUST NOT receive an MCP server list from the adapter's own environment. SSE servers MUST be rejected with `-32602`. When delivery fails, the request MUST fail with `-32005`.
 
 #### Scenario: Stdio MCP server is callable
 - **WHEN** `session/new` declares a stdio MCP server `docs`
