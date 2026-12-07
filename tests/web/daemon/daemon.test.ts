@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,14 +132,12 @@ describe("runDaemon", () => {
 
   test("acquire failure → exit 1 with message", async () => {
     await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: null, token: "" }));
-    const t = setup();
-    // Alive and starting forever: waits out the budget (5 s) — shortcut via faked clock not
-    // available through DaemonDeps, so use a short real wait.
+    const t = setup({ instanceWaitMs: 50 });
     await runDaemon(t.deps);
     expect(t.calls.err.join("\n")).toContain("Another livespec instance");
     expect(t.calls.exit).toEqual([1]);
     expect(t.calls.serve).toHaveLength(0);
-  }, 10_000);
+  });
 
   test("signal handlers registered before first serve", async () => {
     const t = setup();
@@ -182,5 +181,33 @@ describe("runDaemon", () => {
     expect(ran).toEqual(["h"]);
     expect(await exists(instanceFile())).toBe(false);
     expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("record failure stops the server, releases, exit 1", async () => {
+    const t = setup();
+    const base = t.deps.serve;
+    t.deps.serve = (port, fetch) => {
+      // Make the final rename fail: instance.json becomes a directory.
+      rmSync(instanceFile());
+      mkdirSync(instanceFile());
+      return base(port, fetch);
+    };
+    await runDaemon(t.deps);
+    expect(t.calls.stops).toContain(true);
+    expect(t.calls.exit).toEqual([1]);
+    expect(t.calls.out).toHaveLength(0);
+  });
+
+  test("signal during start-up releases the instance and exits 0", async () => {
+    const t = setup();
+    const base = t.deps.serve;
+    t.deps.serve = (port, fetch) => {
+      t.signals.SIGTERM!();
+      return base(port, fetch);
+    };
+    await runDaemon(t.deps);
+    await Bun.sleep(50);
+    expect(t.calls.exit[0]).toBe(0);
+    expect(await exists(instanceFile())).toBe(false);
   });
 });

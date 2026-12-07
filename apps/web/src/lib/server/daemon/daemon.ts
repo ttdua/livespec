@@ -29,6 +29,8 @@ export interface DaemonDeps {
   onSignal: (signal: "SIGINT" | "SIGTERM", cb: () => void) => void;
   /** Hook registry run on shutdown; defaults to the one behind `onShutdown`. */
   registry?: ShutdownRegistry;
+  /** Test-only: budget for waiting on another starting instance (ms). */
+  instanceWaitMs?: number;
 }
 
 type Acquired = Extract<InstanceResult, { kind: "acquired" }>;
@@ -61,6 +63,7 @@ async function serveFresh(
   const token = createToken();
   let bound = 0;
   let server: Bun.Server<undefined> | undefined;
+  let stopping = false;
   const handler = guard({ port: () => bound, token, handler: deps.handler });
 
   const shutdown = createShutdown({
@@ -70,19 +73,26 @@ async function serveFresh(
     exit: deps.exit,
     log: deps.err,
   });
-  const onSignal = (signal: ShutdownReason) => () => void shutdown(signal);
+  const onSignal = (signal: ShutdownReason) => () => {
+    stopping = true;
+    void shutdown(signal);
+  };
   deps.onSignal("SIGINT", onSignal("SIGINT"));
   deps.onSignal("SIGTERM", onSignal("SIGTERM"));
 
   try {
     server = listen({ port: args.port, serve: (port) => deps.serve(port, handler) });
     if (server.port === undefined) {
-      await server.stop(true);
       throw new Error("Server started without a port");
+    }
+    if (stopping) {
+      await server.stop(true);
+      return;
     }
     bound = server.port;
     await instance.record(bound, token);
   } catch (error) {
+    await server?.stop(true).catch(() => undefined);
     await instance.release();
     throw error;
   }
@@ -93,7 +103,13 @@ async function serveFresh(
 async function acquire(deps: DaemonDeps): Promise<InstanceResult> {
   const dir = resolveDataDir(deps.env, deps.platform, deps.home);
   await ensureDataDir(dir);
-  return acquireInstance({ dir, pid: deps.pid, isAlive: deps.isAlive, probe: deps.probe });
+  return acquireInstance({
+    dir,
+    pid: deps.pid,
+    isAlive: deps.isAlive,
+    probe: deps.probe,
+    waitMs: deps.instanceWaitMs,
+  });
 }
 
 export async function runDaemon(deps: DaemonDeps): Promise<void> {
