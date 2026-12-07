@@ -6,8 +6,8 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `project-settings`
-**Verified at**: `2026-12-07 22:20`
-**Iteration**: `1`
+**Verified at**: `2026-12-07 22:45` (re-verified after post-PR iteration 2, merge of `origin/main`)
+**Iteration**: `1` (+ post-PR iteration 2)
 **Verifier**: parent session (fresh commands) + independent `superspec.verifier` agent (read-only evidence)
 
 ---
@@ -73,9 +73,9 @@ Change 'project-settings' is valid     (exit 0)
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun test` (cwd: worktree) → exit 0, **752 pass, 0 fail**, 101 files. Gate: `bun run check` → exit 0 (svelte-check 0 errors / 0 warnings, oxlint `--deny-warnings`, oxfmt check, 752 pass / 0 fail, web build).
+**Test command**: `bun test` (cwd: main checkout on `change/project-settings` after merging `origin/main`) → exit 0, **894 pass, 0 fail**. Gate: `bun run check` → exit 0 (svelte-check 0 errors / 0 warnings, oxlint `--deny-warnings`, oxfmt check, 894 pass / 0 fail, web build). Before the merge: 752 pass / 0 fail.
 
-43 scenarios (31 project-settings, 7 domain-contracts, 5 composition-root); each test was confirmed to exist by the verifier. Mapping as in `plan.md` › Scenario → test, with these resolved locations:
+44 scenarios (31 project-settings, 7 domain-contracts, 6 composition-root incl. main's "Tea config path reaches the forge services"); each test was confirmed to exist by the verifier. Mapping as in `plan.md` › Scenario → test, with these resolved locations:
 
 | Scenario | Test |
 |---|---|
@@ -90,7 +90,7 @@ Change 'project-settings' is valid     (exit 0)
 | Fake and SQLite repositories behave alike | `describeRepositoryContract` in `fakes/repositories.test.ts` and `store/repositories.test.ts` |
 | Catalog is closed and complete / Payloads carry their subjects / Handlers switch exhaustively | `packages/contracts/src/events/catalog.test.ts` |
 | Delivery follows order / Type filter and wildcard / Unsubscribed handler / System bus passes the contract suite | `describeEventBusContract` in `events/fake.test.ts` and `system/event-bus.test.ts` |
-| Container from AppConfig / App settings default from home / Settings reach the adapters | `tests/web/composition/compose.test.ts` |
+| Container from AppConfig / App settings default from home / Settings reach the adapters / Tea config path reaches the forge services | `tests/web/composition/compose.test.ts` |
 | Store is closed last / Container from fakes | `tests/web/composition/wire.test.ts` |
 
 ---
@@ -111,7 +111,7 @@ Change 'project-settings' is valid     (exit 0)
 
 - [x] Working tree is clean (`git status --porcelain` empty before this receipt)
 
-**Commit range**: `ce04059..bc46781` (15 commits; this verify commit follows)
+**Commit range**: `ce04059..263cb68` (implementation, receipts and merge of `origin/main`); working tree clean before this receipt
 
 ---
 

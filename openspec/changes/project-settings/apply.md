@@ -61,6 +61,16 @@ Rulings made during apply (no contract change):
 
 ---
 
+## Post-PR iterations
+
+### post-PR iteration 2 — merge `origin/main` (2026-12-07 22:45)
+
+- **Trigger**: PR #79 was `CONFLICTING` with `main` after `forge-accounts` (`6f6ae81`) merged; CI could not run.
+- **Commit**: `263cb68` (merge of `origin/main` into `change/project-settings`; range `284c45c..263cb68` plus this receipt commit)
+- **Resolution**: kept both sides in `apps/web/src/lib/server/composition/{tokens,compose,wire}.ts` (forge services + projects services, `AppDatabase = OutboxTables & ForgeTables & ProjectsTables`, migrations store → forge → projects, `composeApp(config, { home, err?, forge? })`); compose tests go through the forge-fake helper with home `/home/u`; `forge-tokens.test.ts` passes `bus`. Delta spec `composition-root` rebased on main's current "Composition root" requirement (forge text and "Tea config path reaches the forge services" scenario kept).
+- **Review**: merge resolution reviewed by `superspec.task-reviewer` — approve (no Critical/Important).
+- **Gate**: `bun run check` exit 0 (svelte-check 0 errors / 0 warnings, 894 pass / 0 fail, build).
+
 ## Next step
 
 Run `/opsx-verify`.
