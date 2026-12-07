@@ -86,7 +86,7 @@ Blocked by: 3, 4
 
 Blocked by: 4
 
-- [ ] 6.1 Add `GitToken` and `RepoWorkspaceToken` to `apps/web/src/lib/server/composition/tokens.ts`. Add `git` to `AppAdapters` and bind it in `wireApp`, with `RepoWorkspace` as a singleton.
-- [ ] 6.2 Create `new GitCli()` in `composeApp`. Add `@livespec/repo-git` to the devDependencies of `apps/web/package.json` and the root `package.json`, then run `bun install`.
-- [ ] 6.3 Extend `tests/web/composition/wire.test.ts`: `RepoWorkspaceToken` resolves to one instance built from the bound `InMemoryGit`. Update the existing `wireApp` calls.
-- [ ] 6.4 Run `bun run check` and fix any failures.
+- [x] 6.1 Add `GitToken` and `RepoWorkspaceToken` to `apps/web/src/lib/server/composition/tokens.ts`. Add `git` to `AppAdapters` and bind it in `wireApp`, with `RepoWorkspace` as a singleton.
+- [x] 6.2 Create `new GitCli()` in `composeApp`. Add `@livespec/repo-git` to the devDependencies of `apps/web/package.json` and the root `package.json`, then run `bun install`.
+- [x] 6.3 Extend `tests/web/composition/wire.test.ts`: `RepoWorkspaceToken` resolves to one instance built from the bound `InMemoryGit`. Update the existing `wireApp` calls.
+- [x] 6.4 Run `bun run check` and fix any failures.
