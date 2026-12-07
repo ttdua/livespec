@@ -96,7 +96,8 @@ export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => 
   };
 }
 
-const defaultRegistry = createRegistry();
+/** @internal registry behind `onShutdown`; `runDaemon` runs it on shutdown. */
+export const defaultRegistry = createRegistry();
 
 /**
  * Registers a named hook on the default registry. Hooks run one at a time in registration

@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runDaemon, type DaemonDeps } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
+import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "livespec-daemon-"));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+const instanceFile = () => join(dir, "instance.json");
+const exists = (p: string) =>
+  stat(p).then(
+    () => true,
+    () => false,
+  );
+
+function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] } = {}) {
+  const calls = {
+    serve: [] as number[],
+    spawn: [] as string[][],
+    out: [] as string[],
+    err: [] as string[],
+    exit: [] as number[],
+    stops: [] as (boolean | undefined)[],
+    order: [] as string[],
+  };
+  const signals: Record<string, () => void> = {};
+  let fetchFn: DaemonDeps["handler"] | undefined;
+  const busy = over.busy ?? [];
+  const deps: DaemonDeps = {
+    argv: [],
+    env: { LIVESPEC_DATA_DIR: dir },
+    platform: "linux",
+    home: "/home/x",
+    pid: process.pid,
+    handler: () => new Response("app"),
+    serve: (port, fetch) => {
+      calls.order.push("serve");
+      calls.serve.push(port);
+      if (busy.includes(port)) throw Object.assign(new Error("in use"), { code: "EADDRINUSE" });
+      fetchFn = fetch;
+      const bound = port === 0 ? 5555 : port;
+      return {
+        port: bound,
+        stop: async (force?: boolean) => void calls.stops.push(force),
+      } as unknown as Bun.Server<undefined>;
+    },
+    spawn: (cmd, args) => {
+      calls.spawn.push([cmd, ...args]);
+      return { on() {}, unref() {} };
+    },
+    isAlive: () => true,
+    probe: async () => true,
+    exit: (c) => void calls.exit.push(c),
+    out: (m) => void calls.out.push(m),
+    err: (m) => void calls.err.push(m),
+    onSignal: (s, cb) => {
+      calls.order.push("signal");
+      signals[s] = cb;
+    },
+    registry: createRegistry(),
+    ...over,
+  };
+  return { deps, calls, signals, fetchFn: () => fetchFn! };
+}
+
+const URL_RE = /^http:\/\/127\.0\.0\.1:4317\/\?t=[A-Za-z0-9_-]{43}$/;
+
+describe("runDaemon", () => {
+  test("fresh start listens, records, opens browser", async () => {
+    const t = setup();
+    await runDaemon(t.deps);
+    expect(t.calls.out[0]).toBe("Listening on http://127.0.0.1:4317/");
+    expect(t.calls.spawn).toHaveLength(1);
+    const url = t.calls.spawn[0]![1]!;
+    expect(url).toMatch(URL_RE);
+    const rec = JSON.parse(await readFile(instanceFile(), "utf8"));
+    expect(rec.port).toBe(4317);
+    expect(url.endsWith(`?t=${rec.token}`)).toBe(true);
+    const res = await t.fetchFn()(
+      new Request("http://127.0.0.1:4317/", { headers: { host: "127.0.0.1:4317" } }),
+      {} as never,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  test("--no-open prints the tokened URL, no spawn", async () => {
+    const t = setup({ argv: ["--no-open"] });
+    await runDaemon(t.deps);
+    expect(t.calls.spawn).toHaveLength(0);
+    expect(t.calls.out.some((m) => URL_RE.test(m))).toBe(true);
+  });
+
+  test("running instance: no serve, open its URL, exit 0", async () => {
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    const t = setup();
+    await runDaemon(t.deps);
+    expect(t.calls.serve).toHaveLength(0);
+    expect(t.calls.spawn[0]![1]).toBe("http://127.0.0.1:4400/?t=tok");
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("running instance with --no-open --port 9 prints URL", async () => {
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    const t = setup({ argv: ["--no-open", "--port", "9"] });
+    await runDaemon(t.deps);
+    expect(t.calls.spawn).toHaveLength(0);
+    expect(t.calls.out).toContain("http://127.0.0.1:4400/?t=tok");
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("bad flag → usage error exit 2", async () => {
+    const t = setup({ argv: ["--bogus"] });
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("--bogus");
+    expect(t.calls.exit).toEqual([2]);
+    expect(t.calls.serve).toHaveLength(0);
+  });
+
+  test("serve failure for requested port → exit 1, instance released", async () => {
+    const t = setup({ argv: ["--port", "4400"], busy: [4400] });
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("4400");
+    expect(t.calls.exit).toEqual([1]);
+    expect(await exists(instanceFile())).toBe(false);
+  });
+
+  test("acquire failure → exit 1 with message", async () => {
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: null, token: "" }));
+    const t = setup();
+    // Alive and starting forever: waits out the budget (5 s) — shortcut via faked clock not
+    // available through DaemonDeps, so use a short real wait.
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("Another livespec instance");
+    expect(t.calls.exit).toEqual([1]);
+    expect(t.calls.serve).toHaveLength(0);
+  }, 10_000);
+
+  test("signal handlers registered before first serve", async () => {
+    const t = setup();
+    await runDaemon(t.deps);
+    expect(t.calls.order.indexOf("signal")).toBeLessThan(t.calls.order.indexOf("serve"));
+  });
+
+  test("server without port → stop(true), release, exit 1", async () => {
+    const t = setup({
+      serve: () =>
+        ({
+          port: undefined,
+          stop: async (f?: boolean) => void t.calls.stops.push(f),
+        }) as unknown as Bun.Server<undefined>,
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.stops).toContain(true);
+    expect(t.calls.exit).toEqual([1]);
+    expect(await exists(instanceFile())).toBe(false);
+  });
+
+  test("guard uses the port returned by serve", async () => {
+    const t = setup({ busy: [4317, 4318, 4319, 4320, 4321, 4322, 4323, 4324, 4325, 4326] });
+    await runDaemon(t.deps);
+    const token = JSON.parse(await readFile(instanceFile(), "utf8")).token;
+    const res = await t.fetchFn()(
+      new Request(`http://127.0.0.1:5555/x?t=${token}`, { headers: { host: "127.0.0.1:5555" } }),
+      {} as never,
+    );
+    expect(res.status).toBe(303);
+  });
+
+  test("SIGTERM runs hooks, removes instance file, exit 0", async () => {
+    const registry = createRegistry();
+    const ran: string[] = [];
+    registry.add("h", () => void ran.push("h"));
+    const t = setup({ registry });
+    await runDaemon(t.deps);
+    t.signals.SIGTERM!();
+    await Bun.sleep(50);
+    expect(ran).toEqual(["h"]);
+    expect(await exists(instanceFile())).toBe(false);
+    expect(t.calls.exit).toEqual([0]);
+  });
+});

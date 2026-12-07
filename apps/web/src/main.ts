@@ -1,23 +1,26 @@
 import type { Entry } from "@livespec/adapter-bun";
-import { parsePort } from "#lib/server/port.ts";
-import { createShutdown } from "#lib/server/shutdown.ts";
+import { homedir } from "node:os";
+import { spawnDetached } from "#lib/server/daemon/browser.ts";
+import { runDaemon } from "#lib/server/daemon/daemon.ts";
+import { isAlive, probe } from "#lib/server/daemon/process.ts";
 
-/** Placeholder entry, replaced by `app-daemon`: serves the app on 127.0.0.1. */
-const start: Entry = ({ handler, routes }) => {
-  const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: parsePort(process.env.LIVESPEC_PORT),
-    routes: {
-      ...routes,
-      "/_livespec/health": new Response("ok", { headers: { "content-type": "text/plain" } }),
-    },
-    fetch: handler,
+/** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
+const start: Entry = ({ handler }) =>
+  runDaemon({
+    argv: process.argv.slice(2),
+    env: process.env,
+    platform: process.platform,
+    home: homedir(),
+    pid: process.pid,
+    handler,
+    serve: (port, fetch) => Bun.serve({ hostname: "127.0.0.1", port, fetch }),
+    spawn: spawnDetached,
+    isAlive,
+    probe,
+    exit: (code) => process.exit(code),
+    out: console.log,
+    err: console.error,
+    onSignal: (signal, cb) => process.on(signal, cb),
   });
-  console.log(`Listening on ${server.url}`);
-
-  const shutdown = createShutdown(server, (code) => process.exit(code));
-  process.on("SIGINT", () => void shutdown("SIGINT"));
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
-};
 
 export default start;
