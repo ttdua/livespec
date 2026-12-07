@@ -59,8 +59,8 @@
 | Log line format | new | one JSON object per line in `<dir>/livespec.log`: `{"time": ISO-8601, "level": LogLevel, "msg": string, ...childFields, ...fields}`; `Error` → `{ name, message, stack }`; unserializable value → `"[unserializable]"`; rotated files `livespec.<n>.log`, n = 1..maxFiles | public (file format) |
 | `openStore` | modified | `function openStore<DB>(path: string, options?: { busyTimeoutMs?: number }): Kysely<DB>`; default 5000, `< 5000` → `RangeError` | public (`@livespec/store`) |
 | `AppDatabase` | new | `type AppDatabase = OutboxTables` (`composition/tokens.ts`) | internal |
-| App tokens | new | `StoreToken: Token<Kysely<AppDatabase>>`, `ClockToken: Token<Clock>`, `IdGeneratorToken: Token<IdGenerator>`, `LoggerToken: Token<Logger>`, `TracerToken: Token<Tracer>` | internal (apps/web) |
-| `AppAdapters`, `wireApp` | new | `interface AppAdapters { store: Kysely<AppDatabase>; clock: Clock; ids: IdGenerator; logger: Logger & { close?(): void }; tracer: Tracer }`; `function wireApp(a: AppAdapters): Scope` | internal |
+| App tokens | new | `Store = ReturnType<typeof openStore<AppDatabase>>` (structurally `Kysely<AppDatabase>`; alias keeps `apps/web` free of a direct `kysely` dependency, see apply.md Contract deviations); `StoreToken: Token<Store>`, `ClockToken: Token<Clock>`, `IdGeneratorToken: Token<IdGenerator>`, `LoggerToken: Token<Logger>`, `TracerToken: Token<Tracer>` | internal (apps/web) |
+| `AppAdapters`, `wireApp` | new | `interface AppAdapters { store: Store; clock: Clock; ids: IdGenerator; logger: Logger & { close?(): void }; tracer: Tracer }`; `function wireApp(a: AppAdapters): Scope` | internal |
 | `composeApp` | new | `function composeApp(config: AppConfig, deps?: { err?: (m: string) => void }): Promise<Scope>` | internal |
 | `RequestEventLike` | new | `interface RequestEventLike { locals: { scope?: Scope } }` (`composition/request.ts`; keeps the file independent of `App.Locals` under root `tsc`) | internal |
 | app holder | new | `installApp(scope: Scope): void`; `currentApp(): Scope \| undefined`; stored at `globalThis[Symbol.for("livespec.app")]` | internal |
