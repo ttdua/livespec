@@ -15,8 +15,8 @@
 
 - **Branch**: `change/composition-root`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; see PR URL)
-- **PR URL**: `N/A` (filled in after the push and PR step)
+- **Final state**: `pr-updated` (feature branch pushed; PR opened at finalize)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/76` (title `feat(composition-root): typed DI container and composition root`; body closes #72)
 
 Merge: `git merge --ff-only composition-root` on `change/composition-root` (`4235f29..ceda5f4`, fast-forward). No `git pull`: the feature branch had no remote tracking branch before this push.
 
@@ -31,7 +31,7 @@ Merge: `git merge --ff-only composition-root` on `change/composition-root` (`423
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated after the PR step)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/76#issuecomment-7480504136)
 
 ---
 
