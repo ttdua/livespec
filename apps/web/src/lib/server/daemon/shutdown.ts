@@ -11,6 +11,8 @@ export interface ShutdownRegistry {
 export interface ShutdownDeps {
   server: { stop(force?: boolean): Promise<void> };
   hooks: ShutdownRegistry;
+  /** Disposes the app container; runs after the hooks. A failure is logged. */
+  dispose?: () => Promise<void>;
   cleanup: () => Promise<void>;
   exit: (code: number) => void;
   log: (message: string) => void;
@@ -75,7 +77,7 @@ async function drain(
 
 /**
  * Builds the signal handler. The first call closes the registry, drains the server, runs the
- * hooks, emits `sveltekit:shutdown`, awaits cleanup and exits 0. A call while stopping exits 1
+ * hooks, disposes the container, emits `sveltekit:shutdown`, awaits cleanup and exits 0. A call while stopping exits 1
  * at once without awaiting anything.
  */
 export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => Promise<void> {
@@ -90,6 +92,11 @@ export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => 
     deps.hooks.close();
     await drain(deps.server, deps.drainMs ?? DEFAULT_DRAIN_MS, deps.log);
     await deps.hooks.run(deps.log);
+    try {
+      await deps.dispose?.();
+    } catch (error) {
+      deps.log(`Container disposal failed: ${errorMessage(error)}`);
+    }
     emitShutdown(reason, deps.log);
     try {
       await deps.cleanup();

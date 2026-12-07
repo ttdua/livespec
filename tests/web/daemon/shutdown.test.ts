@@ -99,6 +99,48 @@ describe("shutdown registry", () => {
     expect(log.indexOf("cleanup")).toBeGreaterThan(log.indexOf("emit:SIGINT"));
   });
 
+  test("container is disposed after the hooks", async () => {
+    const { hooks, log, shutdown } = setup({
+      dispose: async () => {
+        log.push("dispose");
+      },
+    });
+    addTimedHooks(hooks, log);
+    const listener = () => log.push("emit");
+    events.on("sveltekit:shutdown", listener);
+
+    try {
+      await shutdown("SIGTERM");
+    } finally {
+      events.off("sveltekit:shutdown", listener);
+    }
+
+    expect(log.slice(-4)).toEqual(["end:c", "dispose", "emit", "cleanup"]);
+  });
+
+  test("a failing disposal does not stop shutdown", async () => {
+    const { log, codes, shutdown } = setup({
+      dispose: async () => {
+        throw new Error("dispose boom");
+      },
+    });
+    const listener = () => log.push("emit");
+    events.on("sveltekit:shutdown", listener);
+
+    try {
+      await shutdown("SIGTERM");
+    } finally {
+      events.off("sveltekit:shutdown", listener);
+    }
+
+    expect(log.some((entry) => entry.startsWith("log:") && entry.includes("dispose boom"))).toBe(
+      true,
+    );
+    expect(log).toContain("emit");
+    expect(log).toContain("cleanup");
+    expect(codes).toEqual([0]);
+  });
+
   test("a second call while a hook never resolves exits 1 at once", async () => {
     const { hooks, codes, shutdown } = setup();
     hooks.add("a", () => new Promise<void>(() => {}));
