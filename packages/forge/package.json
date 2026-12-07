@@ -1,0 +1,15 @@
+{
+  "name": "@livespec/forge",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "kysely": "0.29.9"
+  }
+}

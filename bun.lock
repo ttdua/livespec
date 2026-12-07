@@ -57,6 +57,14 @@
     "packages/di": {
       "name": "@livespec/di",
     },
+    "packages/forge": {
+      "name": "@livespec/forge",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/logging": {
       "name": "@livespec/logging",
       "dependencies": {
@@ -157,6 +165,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
