@@ -16,21 +16,21 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Create `packages/repo-git` (`@livespec/repo-git`) from `packages/sample`:
+- [x] 2.1 Create `packages/repo-git` (`@livespec/repo-git`) from `packages/sample`:
   - the exports `.` and `./testing`, and a README;
   - the dependency `@livespec/contracts: workspace:*`;
   - run `bun install`.
-- [ ] 2.2 Add `CommandRunner` (`src/git-cli/runner.ts`):
+- [x] 2.2 Add `CommandRunner` (`src/git-cli/runner.ts`):
   - the Bun.spawn runner with timeout and kill, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`, an extra `env` option;
   - a recording runner in `./testing`.
-- [ ] 2.3 Add the credential environment builder (`src/git-cli/credentials.ts`): a one-shot helper through `GIT_CONFIG_COUNT`, and token redaction in messages. Unit tests first.
-- [ ] 2.4 Add the stderr → `GitErrorCode` mapper (`src/git-cli/errors.ts`), with a test table for each pattern in design D3. Add the porcelain parsers (`src/git-cli/parse.ts`) and exclude-file I/O (`src/git-cli/exclude-file.ts`), each with unit tests.
-- [ ] 2.5 Implement `GitCli` (`src/git-cli/git-cli.ts`) to pass `describeGitContract` with `file://` bare remotes in a temporary directory (`test/git-cli.contract.test.ts`). Isolate it with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`.
+- [x] 2.3 Add the credential environment builder (`src/git-cli/credentials.ts`): a one-shot helper through `GIT_CONFIG_COUNT`, and token redaction in messages. Unit tests first.
+- [x] 2.4 Add the stderr → `GitErrorCode` mapper (`src/git-cli/errors.ts`), with a test table for each pattern in design D3. Add the porcelain parsers (`src/git-cli/parse.ts`) and exclude-file I/O (`src/git-cli/exclude-file.ts`), each with unit tests.
+- [x] 2.5 Implement `GitCli` (`src/git-cli/git-cli.ts`) to pass `describeGitContract` with `file://` bare remotes in a temporary directory (`test/git-cli.contract.test.ts`). Isolate it with `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`.
   - `deleteBranch` pre-checks refs and the worktree list instead of reading stderr.
   - Paths are normalised with `realpath` on the nearest existing ancestor.
   - The base environment empties `GIT_ASKPASS` and `SSH_ASKPASS`.
   - A memoised `git --version` check refuses anything below 2.32.
-- [ ] 2.6 Test that no argument recorded during a clone with a token contains the token. Also test that a failed clone leaves no directory, and that a merge after a conflict still works.
+- [x] 2.6 Test that no argument recorded during a clone with a token contains the token. Also test that a failed clone leaves no directory, and that a merge after a conflict still works.
 
 ## 3. Authenticated smart-HTTP test server
 
