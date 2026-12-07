@@ -25,7 +25,7 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Test then implement `createTestStore({ modules })` in `src/testing.ts`: temporary directory, migrated file database, isolation between two stores, `dispose()` and `Symbol.asyncDispose` removing the directory (spec: Temporary test database; design D-10)
+- [x] 4.1 Test then implement `createTestStore({ modules })` in `src/testing.ts`: temporary directory, migrated file database, isolation between two stores, `dispose()` and `Symbol.asyncDispose` removing the directory (spec: Temporary test database; design D-10)
 
 ## 5. Effect dispatcher
 
