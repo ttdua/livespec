@@ -1,3 +1,4 @@
+// oxlint-disable unicorn/no-thenable -- Scenario.then is part of the contract
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { pathOf } from "./paths.ts";
@@ -68,11 +69,27 @@ describe("validate: requirements", () => {
     const req = requirement({
       id: id("req"),
       capabilityId: cap.id,
-      // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
       scenarios: [{ name: "Over cap", when: [], then: ["it is refused"] }],
     });
     const issue = one([cap, req], "scenario-missing-when");
     expect(issue.itemId).toBe(req.id);
+  });
+
+  test("each broken scenario is reported once", () => {
+    const cap = capability({ id: id("cap") });
+    const req = requirement({
+      id: id("req"),
+      capabilityId: cap.id,
+      scenarios: [
+        { name: "A", when: [], then: ["ok"] },
+        { name: "B", when: ["x"], then: [] },
+        { name: "C", when: [], then: [] },
+      ],
+    });
+    const issues = validate([cap, req]);
+    expect(codesOf(issues).filter((c) => c === "scenario-missing-when")).toHaveLength(2);
+    expect(codesOf(issues).filter((c) => c === "scenario-missing-then")).toHaveLength(2);
+    expect(issues.every((i) => i.itemId === req.id)).toBe(true);
   });
 
   test("scenario without a THEN line fails", () => {
@@ -80,7 +97,6 @@ describe("validate: requirements", () => {
     const req = requirement({
       id: id("req"),
       capabilityId: cap.id,
-      // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
       scenarios: [{ name: "Over cap", when: ["a client exceeds"], then: [] }],
     });
     const issue = one([cap, req], "scenario-missing-then");
@@ -189,16 +205,31 @@ describe("validate: output", () => {
 
   test("issues are sorted by path, then code, then item id", () => {
     const cap = capability({ id: id("cap") });
-    const bad = requirement({
-      id: id("b-req"),
+    // Two requirements of one capability share a path, so code and item id break ties.
+    const reqB = requirement({
+      id: id("r-b"),
       capabilityId: cap.id,
+      name: "B",
+      text: "No keyword.",
+      scenarios: [],
+    });
+    const reqA = requirement({
+      id: id("r-a"),
+      capabilityId: cap.id,
+      name: "A",
       text: "No keyword.",
       scenarios: [],
     });
     const badTerm = term({ id: id("a-term"), definition: "" });
-    const issues = validate([cap, bad, badTerm]);
-    const keys = issues.map((i) => `${i.path}|${i.code}|${i.itemId}`);
-    expect(keys).toEqual([...keys].sort());
+    const issues = validate([cap, reqB, reqA, badTerm]);
+    const order = issues.map((i) => [i.path, i.code, i.itemId]);
+    expect(order).toEqual([
+      ["specs/glossary.md", "empty-definition", id("a-term")],
+      ["specs/rate-limit/spec.md", "missing-normative-word", id("r-a")],
+      ["specs/rate-limit/spec.md", "missing-normative-word", id("r-b")],
+      ["specs/rate-limit/spec.md", "no-scenario", id("r-a")],
+      ["specs/rate-limit/spec.md", "no-scenario", id("r-b")],
+    ]);
     expect(issues.every((i) => i.severity === "error")).toBe(true);
   });
 });
