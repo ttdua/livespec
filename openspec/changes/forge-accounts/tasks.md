@@ -50,9 +50,9 @@ Blocked by: 2
 
 Blocked by: 1, 3, 4, 5
 
-- [ ] 6.1 Add `AccountDirectoryToken`, `ForgeConnectionsToken`, `TokenSourceToken`, `ScopeCheckToken` and extend `AppDatabase` with `ForgeTables` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/forge` to `apps/web/package.json`
-- [ ] 6.2 `wireApp` takes the forge adapters and binds the four services as app singletons (token cache and `KnownTokens` cleared on dispose); add the barrel exports of adapters, store and services to `packages/forge/src/index.ts`
-- [ ] 6.3 `composeApp` migrates `[storeMigrations, forgeMigrations]` and creates one `KnownTokens` and the real forge adapters from `config.forge.teaConfigPaths`, with an optional `deps.forge` override for tests
-- [ ] 6.4 Update `tests/web/composition/wire.test.ts` and `compose.test.ts` for the composition-root delta scenarios (forge migration applied, forge tokens resolve, tea config path reaches the services, fakes wiring)
-- [ ] 6.5 End-to-end test "Database holds no token": connect, read token, check scopes through the wired services on a real store, then scan every table for the token
-- [ ] 6.6 Run `bun run check` and fix every failure
+- [x] 6.1 Add `AccountDirectoryToken`, `ForgeConnectionsToken`, `TokenSourceToken`, `ScopeCheckToken` and extend `AppDatabase` with `ForgeTables` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/forge` to `apps/web/package.json`
+- [x] 6.2 `wireApp` takes the forge adapters and binds the four services as app singletons (token cache and `KnownTokens` cleared on dispose); add the barrel exports of adapters, store and services to `packages/forge/src/index.ts`
+- [x] 6.3 `composeApp` migrates `[storeMigrations, forgeMigrations]` and creates one `KnownTokens` and the real forge adapters from `config.forge.teaConfigPaths`, with an optional `deps.forge` override for tests
+- [x] 6.4 Update `tests/web/composition/wire.test.ts` and `compose.test.ts` for the composition-root delta scenarios (forge migration applied, forge tokens resolve, tea config path reaches the services, fakes wiring)
+- [x] 6.5 End-to-end test "Database holds no token": connect, read token, check scopes through the wired services on a real store, then scan every table for the token
+- [x] 6.6 Run `bun run check` and fix every failure
