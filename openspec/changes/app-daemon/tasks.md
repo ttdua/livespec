@@ -44,6 +44,6 @@ Blocked by: 1, 2, 3, 4, 5
 
 Blocked by: 6
 
-- [ ] 7.1 Update `tests/web/executable.test.ts`: start with `--no-open`, `LIVESPEC_DATA_DIR` in a temp dir and `LIVESPEC_BROWSER` pointing at a recording script; keep the four *Web application served through the fork* scenarios (`--port`, default port, health with `Host`, SIGTERM exit 0) and fetch pages with the token cookie
-- [ ] 7.2 Add executable scenarios: 401 without token, `?t=` → 303 + cookie → 200 page and asset, foreign `Origin`/`Host` 403, second launch exits 0 and prints the running URL with no second listener, stale instance file replaced, busy 4317 skipped, `--port` in use fatal, failed browser command logged and server still answers, instance file removed after SIGTERM
-- [ ] 7.3 Run `bun run check` and fix every failure
+- [x] 7.1 Update `tests/web/executable.test.ts`: start with `--no-open`, `LIVESPEC_DATA_DIR` in a temp dir and `LIVESPEC_BROWSER` pointing at a recording script; keep the four *Web application served through the fork* scenarios (`--port`, default port, health with `Host`, SIGTERM exit 0) and fetch pages with the token cookie
+- [x] 7.2 Add executable scenarios: 401 without token, `?t=` → 303 + cookie → 200 page and asset, foreign `Origin`/`Host` 403, second launch exits 0 and prints the running URL with no second listener, stale instance file replaced, busy 4317 skipped, `--port` in use fatal, failed browser command logged and server still answers, instance file removed after SIGTERM
+- [x] 7.3 Run `bun run check` and fix every failure
