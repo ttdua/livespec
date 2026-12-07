@@ -55,15 +55,15 @@
 | `TracePropagator` / `noopPropagator` | new | `{ inject(): { "sentry-trace"?: string; baggage?: string } }`; noop returns `{}` | no |
 | `DaemonTelemetry` | new | `{ api: SentryApi; tracer: Tracer; web: WebTelemetry; propagator: TracePropagator; close(): Promise<void> }` | no |
 | `startDaemonTelemetry(s: TelemetrySettings, deps?: { load?: () => Promise<SentryBunModule> }): Promise<DaemonTelemetry>` | new | default `load = () => import("@sentry/bun")` | no |
-| `daemonInitOptions(s, scrubber)` / `browserInitOptions(s, scrubber)` | new | pure builders of the SDK init object (tags, release, environment, hooks) | no |
+| `daemonInitOptions(s, scrubber)` / `browserInitOptions(s, scrubber)` | new; modified (internal, Task 3) | pure builders of the SDK init object (tags, release, environment, hooks) plus `traceLifecycle: "static"`. Reason: `@sentry/core` 11 defaults to `"stream"`, which sends spans as `span` v2 items, sends no transaction and ignores `beforeSendTransaction`, so spans would leave unscrubbed | no |
 | `startBrowserTelemetry(doc: Document, deps?: { load?: () => Promise<SentrySvelteKitModule> }): Promise<boolean>` | new | reads `#livespec-telemetry` JSON; false when absent | no |
 | `AppAdapters` | modified | adds `telemetry?: DaemonTelemetry` (absent → noop web/propagator, no flush); when present its `tracer` is the bound `Tracer` and `AppAdapters.tracer` is ignored | no |
 | `composeApp(config, deps?)` | modified | `deps` adds `loadSentry?: () => Promise<SentryBunModule>` | no |
 | `WebTelemetryToken`, `TracePropagatorToken` | new | `token<WebTelemetry>("WebTelemetry")`, `token<TracePropagator>("TracePropagator")` | no |
-| `createHandle(getApp)` | modified | resolves `WebTelemetryToken` from the request scope; wraps `resolve` in `traceRequest`; `transformPageChunk` replaces `%livespec.telemetry%` with the `pageHead` passed by `traceRequest` | no |
+| `createHandle(getApp)` | modified | resolves `WebTelemetryToken` from the request scope; wraps `resolve` in `traceRequest`; `transformPageChunk` replaces `%livespec.telemetry%` with the `pageHead` passed by `traceRequest`. Internal additions (Task 3): exports `ResolveOptions`; the span status is `Response.status` (a non-`Response` result counts as 200) | no |
 | `app.html` placeholder `%livespec.telemetry%` | new | inside `<head>` | no |
 | `EffectDispatcherOptions.tracer?`, `EffectRunnerOptions.tracer?` | modified | `Tracer` from `@livespec/contracts`; span `outbox.effect`, attrs `effect.id`, `effect.kind` | no |
-| `raiseTestError` remote command | new | `command(async () => boolean)`; throws `Error("livespec telemetry test")` when telemetry is on | no |
+| `raiseTestError` remote command | new | `command(async () => boolean)`; throws `Error("livespec telemetry test")` when telemetry is on. Internal addition (Task 3): `hooks.server.ts` imports `routes/telemetry.remote.ts` for side effect, because SvelteKit 3 only emits a remote endpoint for `.remote` files in the server module graph and no page imports it (D12) | no |
 | `scripts/measure-binary.ts` | new | `bun scripts/measure-binary.ts [--out <json>]` → `{ sizeBytes, startMs }` (median of 5 starts) | no |
 | pi-acp `telemetry::parse(env: impl Fn(&str) -> Option<String>) -> Result<Option<Settings>, InvalidVar>` and `telemetry::init(settings: Settings) -> sentry::ClientInitGuard` | new | `InvalidVar` names the variable | no |
 | pi-acp `scrub::scrub_value(&mut serde_json::Value)`, `scrub::scrub_log(&mut sentry::protocol::Log)` | new | same rules as TypeScript | no |

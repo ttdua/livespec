@@ -1,17 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { createRegistry, scoped, token, type Scope } from "@livespec/di";
+import { createRegistry, scoped, token, value, type Scope } from "@livespec/di";
+import { noopWebTelemetry, type WebTelemetry } from "@livespec/telemetry";
 import {
   createHandle,
   type RequestEventLike,
+  type ResolveOptions,
 } from "../../../apps/web/src/lib/server/composition/request.ts";
+import { WebTelemetryToken } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 type Svc = { id: number };
 const SvcToken = token<Svc>("svc");
 
+/** A registry with the request-time app bindings the handle needs. */
+const appRegistry = (web: WebTelemetry = noopWebTelemetry) =>
+  createRegistry().bind(WebTelemetryToken, value(web));
+
 function setup() {
   const disposed: Svc[] = [];
   let n = 0;
-  const app = createRegistry()
+  const app = appRegistry()
     .bind(
       SvcToken,
       scoped("request", () => ({ id: ++n }), {
@@ -24,7 +31,57 @@ function setup() {
   return { app, disposed, handle: createHandle(() => app) };
 }
 
-const newEvent = (): RequestEventLike => ({ locals: {} });
+const newEvent = (routeId: string | null = "/"): RequestEventLike => ({
+  locals: {},
+  request: new Request("http://127.0.0.1/"),
+  route: { id: routeId },
+});
+
+const PAGE = "<head>%livespec.telemetry%</head><body></body>";
+
+/** A web telemetry that records `traceRequest` calls and hands out `pageHead`. */
+function recordingWeb(pageHead: string) {
+  const calls: { routeId: string | null; status: number }[] = [];
+  const web: WebTelemetry = {
+    enabled: true,
+    async traceRequest(_req, routeId, fn, status) {
+      const result = await fn(pageHead);
+      calls.push({ routeId, status: status(result) });
+      return result;
+    },
+    captureError: () => {},
+  };
+  return { web, calls };
+}
+
+/** A `resolve` that renders `PAGE` through the given `transformPageChunk`, like kit does. */
+const renderPage = (_e: RequestEventLike, opts?: ResolveOptions) =>
+  new Response(opts?.transformPageChunk?.({ html: PAGE, done: true }) ?? PAGE, { status: 201 });
+
+describe("createHandle telemetry", () => {
+  test("traces the request with the route id and the response status", async () => {
+    const { web, calls } = recordingWeb("");
+    const handle = createHandle(() => appRegistry(web).build());
+    await handle({ event: newEvent("/changes/[id]"), resolve: renderPage });
+    expect(calls).toEqual([{ routeId: "/changes/[id]", status: 201 }]);
+  });
+
+  test("the placeholder becomes the page head, inserted literally", async () => {
+    const head = '<meta name="sentry-trace" content="$&$1">';
+    const { web } = recordingWeb(head);
+    const handle = createHandle(() => appRegistry(web).build());
+    const response = await handle({ event: newEvent(), resolve: renderPage });
+    expect(await response.text()).toBe(`<head>${head}</head><body></body>`);
+  });
+
+  test("Page without a DSN", async () => {
+    const handle = createHandle(() => appRegistry().build());
+    const html = await (await handle({ event: newEvent(), resolve: renderPage })).text();
+    expect(html).toBe("<head></head><body></body>");
+    expect(html).not.toContain("sentry-trace");
+    expect(html).not.toContain("livespec-telemetry");
+  });
+});
 
 describe("createHandle", () => {
   test("request service resolves through locals", async () => {
@@ -67,7 +124,7 @@ describe("createHandle", () => {
 
   test("keeps the handler error when disposal also fails", async () => {
     const boom = new Error("boom");
-    const app = createRegistry()
+    const app = appRegistry()
       .bind(
         SvcToken,
         scoped("request", () => ({ id: 1 }), {
@@ -88,7 +145,7 @@ describe("createHandle", () => {
   });
 
   test("rejects with the disposal error when the handler succeeded", async () => {
-    const app = createRegistry()
+    const app = appRegistry()
       .bind(
         SvcToken,
         scoped("request", () => ({ id: 1 }), {

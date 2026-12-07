@@ -7,6 +7,8 @@ export type InitOptions = {
   environment: string;
   release?: string;
   tracesSampleRate: number;
+  /** `static`: spans go out as transactions through `beforeSendTransaction` (SDK 11 default `stream` skips it). */
+  traceLifecycle: "static";
   enableLogs: boolean;
   sendDefaultPii: false;
   initialScope: { tags: { service: string } };
@@ -23,6 +25,7 @@ function initOptions(s: TelemetrySettings, x: Scrubber, service: string): InitOp
     environment: s.environment,
     ...(s.release === undefined ? {} : { release: s.release }),
     tracesSampleRate: s.tracesSampleRate,
+    traceLifecycle: "static",
     enableLogs: s.logs,
     sendDefaultPii: false,
     initialScope: { tags: { service } },

@@ -30,6 +30,11 @@ describe.each([
     expect(build({ ...base, release: "1.2.3" }, scrubber).release).toBe("1.2.3");
   });
 
+  // SDK 11 defaults to span streaming, which ignores `beforeSendTransaction` (the scrubber).
+  test("sends spans as transactions so the scrubber runs", () => {
+    expect(build(base, scrubber).traceLifecycle).toBe("static");
+  });
+
   test("hooks scrub", () => {
     const o = build(base, scrubber);
     const input = { extra: { prompt: "p" } };
