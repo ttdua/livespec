@@ -20,8 +20,8 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Write a failing test `packages/adapter-bun/test/readme.test.ts`. The README names upstream 1.0.3, the tarball integrity and the MIT `LICENSE`, lists `index.js`, `index.d.ts`, `src/entry.js`, `src/env.js` and `package.json` as changed, documents `entry`, and has a `## Rebasing onto upstream` section with numbered steps.
-- [ ] 3.2 Rewrite `packages/adapter-bun/README.md`: what the fork is, usage with `entry`, the entry contract, the diff table (file → change → reason), how to reproduce the diff against the npm tarball (integrity hash), and the rebase steps.
+- [x] 3.1 Write a failing test `packages/adapter-bun/test/readme.test.ts`. The README names upstream 1.0.3, the tarball integrity and the MIT `LICENSE`, lists `index.js`, `index.d.ts`, `src/entry.js`, `src/env.js` and `package.json` as changed, documents `entry`, and has a `## Rebasing onto upstream` section with numbered steps.
+- [x] 3.2 Rewrite `packages/adapter-bun/README.md`: what the fork is, usage with `entry`, the entry contract, the diff table (file → change → reason), how to reproduce the diff against the npm tarball (integrity hash), and the rebase steps.
 
 ## 4. Web application served through the fork
 
