@@ -114,6 +114,7 @@ jobs:
           mkdir "$dist"
           cp "target/${{ matrix.target }}/release/pi-acp" "$dist/"
           cp crates/pi-acp/README.md "$dist/README.md"
+          cp LICENSE.md "$dist/LICENSE.md"
           tar czf "$dist.tar.gz" "$dist"
           shasum -a 256 "$dist.tar.gz" > "$dist.tar.gz.sha256"
 

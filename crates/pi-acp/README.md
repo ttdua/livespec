@@ -11,7 +11,8 @@ Supported: pi >= 1.0.4, macOS and Linux.
 Download `pi-acp-v<semver>-<target>.tar.gz` from the GitHub release for tag
 `pi-acp-v<semver>` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`,
 `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`; each has a
-`.sha256`). The archive contains `pi-acp` and this README.
+`.sha256`). The archive contains `pi-acp`, this README and the repository's
+`LICENSE.md` (PolyForm Strict License 1.0.0).
 
 Or build from source:
 

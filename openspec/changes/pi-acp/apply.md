@@ -42,6 +42,7 @@
 - `PI_ACP_MCP_SERVERS` (internal, final review I2/I3): env and header values are escaped for pi's config-value resolver (`$` → `$$`, then a leading `!` → `$!`) so they reach the MCP server literally. The bridge extension deletes the variable from `process.env` right after reading it.
 - MCP requirement wording (spec, user decision Q3): "pi MUST NOT receive an MCP server list from the adapter's own environment". The user's own pi MCP configuration still loads, as design §2b keeps the runtime's own MCP servers. Documented in the crate README.
 - Test-only knob `PI_ACP_TEST_NO_SYSTEM_DIRS` (internal, undocumented): disables the absolute system directories in pi discovery so black-box tests stay hermetic.
+- Release artifacts (public, post-PR iteration 1, owner decision): archives also contain `LICENSE.md`. It became available after `main` (repo-scaffold #65) was merged into `change/pi-acp`. Recorded in plan.md Contracts.
 
 ---
 
@@ -76,6 +77,13 @@
 - Deferred minors are listed in the SDD ledger, and the final review triaged them as acceptable debt: frame cap after buffering; `id: null` on an invalid request; test sleeps; sequential `close_all`; and the bridge env being deleted on first load, so an in-process `/reload` would drop ACP MCP servers.
 
 ---
+
+## Post-PR iterations
+
+- **post-PR iteration 1** (`16d2097..HEAD` on `change/pi-acp`):
+  - Merged `origin/main` to resolve the PR #66 conflicts (`9d0572c`). The `.gitignore` and `README.md` add/add conflicts were resolved by keeping both sides.
+  - Applied oxfmt to `Cargo.toml` and the crate README for the repo-wide check gate (`90af919`).
+  - Shipped `LICENSE.md` in the release archive.
 
 ## Next step
 

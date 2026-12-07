@@ -60,7 +60,7 @@ The embedded pi extension is TypeScript and uses only pi's extension API.
 | `SessionMeta` | new | `struct SessionMeta { tools: Option<Vec<String>>, exclude_tools: Vec<String>, skills: Vec<PathBuf>, title: Option<String> }`; `fn parse(meta: Option<&serde_json::Map<String, Value>>) -> Result<SessionMeta, MetaError>`; `MetaError { key: &'static str, reason: String }` | no |
 | `BridgeEntry` | new | `#[derive(Serialize)] struct BridgeEntry { name: String, config: BridgeConfig }`; `enum BridgeConfig { Stdio { command: String, args: Vec<String>, env: BTreeMap<String,String>, exposure: &'static str }, Http { url: String, headers: BTreeMap<String,String>, exposure: &'static str } }` (serde untagged); `fn to_bridge_entries(&[McpServer]) -> Result<Vec<BridgeEntry>, BridgeError>`; `BridgeError::UnsupportedTransport { name: String }` → `-32602` | no |
 | `TurnUsage` | new | `#[derive(Default)] struct TurnUsage { input: u64, output: u64, cache_read: u64, cache_write: u64 }`; `fn add_message_end(&mut self, event: &Value)`; `fn to_meta(&self) -> Value` | no |
-| Release artifacts | new | tag `pi-acp-v<semver>`; `pi-acp-v<semver>-<target>.tar.gz` (+ `.sha256`) containing `pi-acp` and `README.md` (the repository has no LICENSE file; adding one is the owner's decision, outside this change) | yes |
+| Release artifacts | new | tag `pi-acp-v<semver>`; `pi-acp-v<semver>-<target>.tar.gz` (+ `.sha256`) containing `pi-acp`, `README.md` and `LICENSE.md` (deviation, after merging main: repo-scaffold added `LICENSE.md`; owner decided to ship it in the archive) | yes |
 | fake-pi env contract | new | test-only; see "Fake pi fixture format" below | no |
 
 ### Fake pi fixture format
