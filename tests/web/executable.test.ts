@@ -339,6 +339,25 @@ test("second launch reuses the running instance", async () => {
   });
 });
 
+test("a second launch ignores LIVESPEC_PORT", async () => {
+  const first = await start({ args: ["--no-open"] });
+  const firstUrl = await first.tokenUrl();
+  const other = freePort();
+  const second = await spawnServer({
+    dataDir: first.data,
+    env: { LIVESPEC_PORT: String(other), LIVESPEC_OPEN: "false" },
+  });
+  const code = await Promise.race([
+    second.proc.exited,
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ]);
+  expect(code).toBe(0);
+  await Bun.sleep(50);
+  expect(second.capture.stdout.trim()).toBe(firstUrl);
+  expect(new URL(second.capture.stdout.trim()).port).toBe(String(first.port));
+  await expect(fetch(`http://127.0.0.1:${other}/_livespec/health`)).rejects.toThrow();
+});
+
 test("replaces a stale instance file", async () => {
   const data = await tempDir();
   await writeFile(
