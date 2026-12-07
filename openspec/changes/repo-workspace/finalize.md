@@ -7,7 +7,7 @@
 
 **Change**: `repo-workspace`
 **Finalized at**: `2026-12-08 00:05` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`. No spec pre-review PR existed, so finalize opened PR #81.
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/repo-workspace`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`. The feature branch was fast-forwarded to `repo-workspace` (`beaac43`) and pushed to `origin`.
-- **PR URL**: see the PR comment section below.
+- **Final state**: `pr-open`. The feature branch was fast-forwarded to `repo-workspace` (`beaac43`) and pushed to `origin`.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/81`
 
 ---
 
@@ -35,7 +35,7 @@ Deviation (project `AGENTS.md` overrides the schema steps):
 
 ## PR comment
 
-- **PR comment status**: see the update below.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/81#issuecomment-4362915124)
 
 ---
 
@@ -55,7 +55,7 @@ Deviation (project `AGENTS.md` overrides the schema steps):
 
 ## Next step
 
-Wait for the PR code review; the logic pre-review has already happened. After approval:
+Wait for the PR review. After approval:
 1. Run `/opsx-archive` on this feature branch, so the commits land here.
 2. Push the archive commits to update the PR.
 3. Merge the PR with `gh pr merge --squash --delete-branch` or the GitHub UI. That one merge lands the implementation and the archive into `main`.
