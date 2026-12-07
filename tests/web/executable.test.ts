@@ -421,7 +421,7 @@ test("container failure stops start-up", async () => {
   const code = await Promise.race([proc.exited, Bun.sleep(5_000).then(() => "timeout" as const)]);
   expect(code).toBe(1);
   await drained();
-  expect(capture.stderr).toContain(dbPath);
+  expect(capture.stderr).toContain("unable to open database file");
   expect(capture.stdout).not.toContain("Listening on");
   expect(await Bun.file(join(data, "instance.json")).exists()).toBe(false);
   await expect(fetch(`http://127.0.0.1:${chosen}/_livespec/health`)).rejects.toThrow();
