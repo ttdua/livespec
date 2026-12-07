@@ -9,12 +9,14 @@ use agent_client_protocol::v1::schema::{
     CancelNotification, CloseSessionRequest, Error as AcpError, PromptRequest,
     SetSessionConfigOptionRequest,
 };
+use sentry::SentryFutureExt;
 use serde_json::{Value, json};
 
 use crate::config_options;
-use crate::rpc::{codes, parse_params};
+use crate::rpc::{self, codes, parse_params};
 use crate::session::{Session, session_not_found};
 use crate::turn::{Turn, prompt_text};
+use crate::turn_trace::TurnTrace;
 
 #[derive(Default)]
 pub struct Sessions {
@@ -129,16 +131,31 @@ impl Sessions {
             session.respawn().await?;
         }
         session.turn.cancel_requested.store(false, Ordering::SeqCst);
+        let trace = TurnTrace::continue_from(request.meta.as_ref());
+        let hub = trace.hub();
+        let sink = session.sink.clone();
         let turn = Turn {
-            request_id: id,
+            request_id: id.clone(),
             message: prompt_text(&request.prompt),
             runtime: session.runtime.clone(),
             lease,
             state: Arc::clone(&session.turn),
             cwd: session.spec.cwd.clone(),
             sink: session.sink.clone(),
+            trace,
         };
-        tokio::spawn(turn.run());
+        // Polled on the turn's hub, so a panic is reported under the
+        // turn's trace. A panicked turn has released its lease while
+        // unwinding; the request is still answered.
+        let task = tokio::spawn(turn.run().bind_hub(hub));
+        tokio::spawn(async move {
+            if let Err(e) = task.await
+                && e.is_panic()
+            {
+                eprintln!("pi-acp: turn panicked; answering with an internal error");
+                sink.respond(rpc::error_response(id, AcpError::internal_error()));
+            }
+        });
         Ok(())
     }
 

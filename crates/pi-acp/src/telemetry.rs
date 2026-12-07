@@ -1,0 +1,411 @@
+//! Sentry telemetry configured only by the `PI_ACP_SENTRY_*` variables
+//! the daemon sets at spawn (design D9). No DSN means no client.
+
+use std::borrow::Cow;
+use std::sync::Arc;
+use std::time::Duration;
+
+use sentry::protocol::{EnvelopeItem, Event, Log, LogAttribute};
+use sentry::types::Dsn;
+use sentry::{Client, ClientOptions, Envelope, Transport, TransportFactory, TransportOptions};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::scrub;
+
+pub const DSN_VAR: &str = "PI_ACP_SENTRY_DSN";
+pub const ENVIRONMENT_VAR: &str = "PI_ACP_SENTRY_ENVIRONMENT";
+pub const RELEASE_VAR: &str = "PI_ACP_SENTRY_RELEASE";
+pub const TRACES_SAMPLE_RATE_VAR: &str = "PI_ACP_SENTRY_TRACES_SAMPLE_RATE";
+pub const LOGS_VAR: &str = "PI_ACP_SENTRY_LOGS";
+
+/// Every telemetry variable; all are kept out of pi's environment.
+pub const ENV_VARS: [&str; 5] = [
+    DSN_VAR,
+    ENVIRONMENT_VAR,
+    RELEASE_VAR,
+    TRACES_SAMPLE_RATE_VAR,
+    LOGS_VAR,
+];
+
+/// Value of the `service` tag on every event, transaction and log.
+pub const SERVICE: &str = "pi-acp";
+
+/// Bound for draining queued envelopes at exit and after a panic.
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(2000);
+
+/// Telemetry settings read from the `PI_ACP_SENTRY_*` variables.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub dsn: Dsn,
+    pub environment: String,
+    pub release: Option<String>,
+    pub traces_sample_rate: f32,
+    pub logs: bool,
+}
+
+/// A telemetry variable holds a value that does not parse.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid {var}")]
+pub struct InvalidVar {
+    pub var: &'static str,
+}
+
+/// Read the settings; `Ok(None)` without a DSN.
+///
+/// # Errors
+///
+/// [`InvalidVar`] names the first variable whose value does not parse.
+pub fn parse(env: impl Fn(&str) -> Option<String>) -> Result<Option<Settings>, InvalidVar> {
+    let Some(dsn) = env(DSN_VAR).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    let invalid = |var| InvalidVar { var };
+    let dsn: Dsn = dsn.parse().map_err(|_| invalid(DSN_VAR))?;
+    let traces_sample_rate = match env(TRACES_SAMPLE_RATE_VAR) {
+        None => 1.0,
+        Some(raw) => raw
+            .parse::<f32>()
+            .ok()
+            .filter(|rate| (0.0..=1.0).contains(rate))
+            .ok_or(invalid(TRACES_SAMPLE_RATE_VAR))?,
+    };
+    let logs = match env(LOGS_VAR).as_deref() {
+        None | Some("true") => true,
+        Some("false") => false,
+        Some(_) => return Err(invalid(LOGS_VAR)),
+    };
+    Ok(Some(Settings {
+        dsn,
+        environment: env(ENVIRONMENT_VAR).unwrap_or_else(|| "production".to_owned()),
+        release: env(RELEASE_VAR),
+        traces_sample_rate,
+        logs,
+    }))
+}
+
+/// Keeps the client bound for the process lifetime; dropping it drains
+/// the queued envelopes (bounded by the shutdown timeout).
+#[must_use = "dropping the guard shuts telemetry down"]
+pub struct Guard {
+    client: Arc<Client>,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.client.close(Some(SHUTDOWN_TIMEOUT));
+    }
+}
+
+/// Start the client on the current hub and the tracing subscriber.
+pub fn init(settings: Settings) -> Guard {
+    use sentry::integrations::tracing::{BreadcrumbLayer, LogLayer};
+    use tracing_subscriber::layer::SubscriberExt;
+    use tracing_subscriber::util::SubscriberInitExt;
+
+    let mut options = sentry::apply_defaults(client_options(&settings));
+    let inner = options.transport.take();
+    options.transport = inner
+        .map(|inner| Arc::new(ScrubbingTransportFactory { inner }) as Arc<dyn TransportFactory>);
+    let client = Arc::new(Client::from(options));
+    sentry::Hub::main().bind_client(Some(Arc::clone(&client)));
+    // `tracing` events go to Sentry only (breadcrumbs and logs), never to
+    // stdout; stderr diagnostics stay plain `eprintln!`.
+    let _ = tracing_subscriber::registry()
+        .with(BreadcrumbLayer::new())
+        .with(LogLayer::new())
+        .try_init();
+    Guard { client }
+}
+
+/// The client options for `settings`: no default PII, the `service`
+/// tag, and every send hook scrubs (transactions are scrubbed by
+/// [`ScrubbingTransport`], the SDK has no transaction hook).
+fn client_options(settings: &Settings) -> ClientOptions {
+    let logs = settings.logs;
+    let mut options = ClientOptions::new()
+        .environment(settings.environment.clone())
+        .traces_sample_rate(settings.traces_sample_rate)
+        .send_default_pii(false)
+        .shutdown_timeout(SHUTDOWN_TIMEOUT)
+        .before_send(scrub_event)
+        .before_send_log(move |log| logs.then(|| prepare_log(log)));
+    options.dsn = Some(settings.dsn.clone());
+    options.release = settings.release.clone().map(Cow::Owned);
+    options
+}
+
+fn scrub_event(mut event: Event<'static>) -> Option<Event<'static>> {
+    event.tags.insert("service".to_owned(), SERVICE.to_owned());
+    scrubbed(event)
+}
+
+fn prepare_log(mut log: Log) -> Log {
+    scrub::scrub_log(&mut log);
+    log.attributes
+        .insert("service".to_owned(), LogAttribute(SERVICE.into()));
+    log
+}
+
+fn scrub_transaction(
+    mut transaction: sentry::protocol::Transaction<'static>,
+) -> Option<sentry::protocol::Transaction<'static>> {
+    transaction
+        .tags
+        .insert("service".to_owned(), SERVICE.to_owned());
+    scrubbed(transaction)
+}
+
+/// Scrub `item` through its JSON form; `None` (the item is dropped,
+/// never sent unscrubbed) if it does not round-trip.
+fn scrubbed<T: Serialize + DeserializeOwned>(item: T) -> Option<T> {
+    let mut value = serde_json::to_value(&item).ok()?;
+    scrub::scrub_value(&mut value);
+    serde_json::from_value(value).ok()
+}
+
+/// Wraps the HTTP transport to scrub transactions before they leave.
+struct ScrubbingTransportFactory {
+    inner: Arc<dyn TransportFactory>,
+}
+
+impl TransportFactory for ScrubbingTransportFactory {
+    fn create_transport_with_options(&self, options: TransportOptions) -> Arc<dyn Transport> {
+        Arc::new(ScrubbingTransport {
+            inner: self.inner.create_transport_with_options(options),
+        })
+    }
+}
+
+struct ScrubbingTransport<T: ?Sized = dyn Transport> {
+    inner: Arc<T>,
+}
+
+impl<T: Transport + ?Sized> Transport for ScrubbingTransport<T> {
+    fn send_envelope(&self, envelope: Envelope) {
+        let mut out = Envelope::new().with_headers(envelope.headers().clone());
+        for item in envelope.into_items() {
+            match item {
+                EnvelopeItem::Transaction(transaction) => {
+                    if let Some(transaction) = scrub_transaction(*transaction) {
+                        out.add_item(transaction);
+                    }
+                }
+                other => out.add_item(other),
+            }
+        }
+        self.inner.send_envelope(out);
+    }
+
+    fn flush(&self, timeout: Duration) -> bool {
+        self.inner.flush(timeout)
+    }
+
+    fn shutdown(&self, timeout: Duration) -> bool {
+        self.inner.shutdown(timeout)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sentry::protocol::LogLevel;
+    use std::collections::HashMap;
+    use std::time::SystemTime;
+
+    const DSN: &str = "http://k@127.0.0.1:18080/1";
+
+    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        move |k| map.get(k).cloned()
+    }
+
+    fn settings(pairs: &[(&str, &str)]) -> Settings {
+        let mut all = vec![(DSN_VAR, DSN)];
+        all.extend_from_slice(pairs);
+        parse(env(&all)).expect("valid settings").expect("DSN set")
+    }
+
+    #[test]
+    fn no_dsn_is_off() {
+        assert_eq!(parse(env(&[])), Ok(None));
+        assert_eq!(
+            parse(env(&[(TRACES_SAMPLE_RATE_VAR, "2"), (DSN_VAR, "")])),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn full_settings_parse() {
+        let s = settings(&[
+            (ENVIRONMENT_VAR, "dev"),
+            (RELEASE_VAR, "0.3.0"),
+            (TRACES_SAMPLE_RATE_VAR, "0.5"),
+            (LOGS_VAR, "false"),
+        ]);
+        assert_eq!(s.dsn.public_key(), "k");
+        assert_eq!(s.dsn.host(), "127.0.0.1");
+        assert_eq!(s.dsn.project_id().to_string(), "1");
+        assert_eq!(s.environment, "dev");
+        assert_eq!(s.release.as_deref(), Some("0.3.0"));
+        assert_eq!(s.traces_sample_rate, 0.5);
+        assert!(!s.logs);
+    }
+
+    #[test]
+    fn defaults_match_the_app_config() {
+        let s = settings(&[]);
+        assert_eq!(s.environment, "production");
+        assert_eq!(s.release, None);
+        assert_eq!(s.traces_sample_rate, 1.0);
+        assert!(s.logs);
+    }
+
+    #[test]
+    fn invalid_values_name_the_variable() {
+        let cases = [
+            (DSN_VAR, "not a dsn"),
+            (TRACES_SAMPLE_RATE_VAR, "2"),
+            (TRACES_SAMPLE_RATE_VAR, "-0.1"),
+            (TRACES_SAMPLE_RATE_VAR, "NaN"),
+            (TRACES_SAMPLE_RATE_VAR, "half"),
+            (LOGS_VAR, "maybe"),
+        ];
+        for (var, value) in cases {
+            let mut pairs = vec![(DSN_VAR, DSN), (var, value)];
+            pairs.dedup_by_key(|(k, _)| *k);
+            if var == DSN_VAR {
+                pairs = vec![(DSN_VAR, value)];
+            }
+            assert_eq!(parse(env(&pairs)), Err(InvalidVar { var }), "{var}={value}");
+        }
+        assert_eq!(
+            InvalidVar { var: LOGS_VAR }.to_string(),
+            "invalid PI_ACP_SENTRY_LOGS"
+        );
+    }
+
+    fn capture(settings: &Settings, f: impl FnOnce()) -> Vec<Envelope> {
+        sentry::test::with_captured_envelopes_options(
+            || {
+                f();
+                if let Some(client) = sentry::Hub::current().client() {
+                    client.flush(None);
+                }
+            },
+            client_options(settings),
+        )
+    }
+
+    fn events(envelopes: &[Envelope]) -> Vec<Event<'static>> {
+        envelopes
+            .iter()
+            .filter_map(|e| e.event().cloned())
+            .collect()
+    }
+
+    fn logs(envelopes: &[Envelope]) -> Vec<Log> {
+        envelopes
+            .iter()
+            .flat_map(|e| e.items())
+            .filter_map(|item| match item {
+                EnvelopeItem::ItemContainer(sentry::protocol::ItemContainer::Logs(logs)) => {
+                    Some(logs.clone())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn log(body: &str) -> Log {
+        Log {
+            level: LogLevel::Info,
+            body: body.to_owned(),
+            trace_id: None,
+            timestamp: SystemTime::now(),
+            severity_number: None,
+            attributes: [("prompt".to_owned(), LogAttribute("secret".into()))]
+                .into_iter()
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn options_carry_service_environment_and_release_only_when_set() {
+        let with_release = settings(&[(ENVIRONMENT_VAR, "dev"), (RELEASE_VAR, "0.3.0")]);
+        let options = client_options(&with_release);
+        assert!(!options.send_default_pii);
+        assert_eq!(options.environment.as_deref(), Some("dev"));
+        assert_eq!(options.release.as_deref(), Some("0.3.0"));
+        assert_eq!(client_options(&settings(&[])).release, None);
+
+        let sent = events(&capture(&with_release, || {
+            sentry::capture_message("boom", sentry::Level::Error);
+        }));
+        assert_eq!(sent.len(), 1);
+        assert_eq!(
+            sent[0].tags.get("service").map(String::as_str),
+            Some(SERVICE)
+        );
+        assert_eq!(sent[0].environment.as_deref(), Some("dev"));
+        assert_eq!(sent[0].release.as_deref(), Some("0.3.0"));
+    }
+
+    #[test]
+    fn before_send_scrubs_events() {
+        let sent = events(&capture(&settings(&[]), || {
+            sentry::capture_message("push with token abc123", sentry::Level::Error);
+        }));
+        assert_eq!(sent[0].message.as_deref(), Some("push with [Filtered]"));
+    }
+
+    #[test]
+    fn logs_are_scrubbed_and_tagged_when_on() {
+        let sent = logs(&capture(&settings(&[]), || {
+            sentry::Hub::current()
+                .capture_log(log("sent ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"));
+        }));
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].body, "sent [Filtered]");
+        assert_eq!(sent[0].attributes["prompt"].0, "[Filtered]");
+        assert_eq!(sent[0].attributes["service"].0, SERVICE);
+    }
+
+    #[test]
+    fn logs_off_drops_logs() {
+        let off = settings(&[(LOGS_VAR, "false")]);
+        let sent = logs(&capture(&off, || {
+            sentry::Hub::current().capture_log(log("hello"));
+        }));
+        assert!(sent.is_empty(), "{sent:?}");
+    }
+
+    #[test]
+    fn transport_scrubs_and_tags_transactions() {
+        let inner = sentry::test::TestTransport::new();
+        let transport = ScrubbingTransport {
+            inner: inner.clone(),
+        };
+        let mut transaction = sentry::protocol::Transaction {
+            name: Some("turn".into()),
+            ..Default::default()
+        };
+        transaction
+            .extra
+            .insert("url".into(), "http://h/?t=SECRET".into());
+        let mut envelope = Envelope::new();
+        envelope.add_item(transaction);
+        transport.send_envelope(envelope);
+
+        let sent = inner.fetch_and_clear_envelopes();
+        let Some(EnvelopeItem::Transaction(sent)) = sent[0].items().next() else {
+            panic!("no transaction in {sent:?}");
+        };
+        assert_eq!(sent.extra["url"], "http://h/?t=[Filtered]");
+        assert_eq!(sent.tags.get("service").map(String::as_str), Some(SERVICE));
+    }
+}

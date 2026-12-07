@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use agent_client_protocol::v1::schema::{ContentBlock, Error as AcpError, StopReason};
+use sentry::protocol::SpanStatus;
 use serde_json::{Value, json};
 
 use crate::event_tap::TurnLease;
@@ -16,10 +17,16 @@ use crate::rpc;
 use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
 use crate::translator::Translator;
+use crate::turn_trace::TurnTrace;
 use crate::usage::{self, TurnUsage};
 
 /// Best-effort limit for the end-of-turn `get_session_stats`.
 const STATS_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Test-only: with this variable set to `1`, a prompt whose text is
+/// [`TEST_PANIC_PROMPT`] panics inside the turn (telemetry tests).
+pub const TEST_PANIC_ENV: &str = "PI_ACP_TEST_PANIC_ON_PROMPT";
+pub const TEST_PANIC_PROMPT: &str = "__panic__";
 
 /// Sent when pi exits mid-turn (design D10); the next prompt respawns it.
 pub const CRASH_NOTICE: &str = "⚠️ The pi runtime exited unexpectedly during this turn; ending the turn. The next message restarts pi and resumes this session.";
@@ -41,6 +48,7 @@ pub struct Turn {
     pub state: Arc<TurnState>,
     pub cwd: PathBuf,
     pub sink: SessionSink,
+    pub trace: TurnTrace,
 }
 
 /// How the event stream of a turn ended.
@@ -61,8 +69,14 @@ impl Turn {
             request_id,
             lease,
             sink,
+            mut trace,
             ..
         } = self;
+        trace.finish(match &result {
+            Ok(outcome) => outcome.status,
+            Err(_) => SpanStatus::InternalError,
+        });
+        let result = result.map(|outcome| outcome.response);
         // Free the session before answering, so a prompt sent right after
         // the response is never refused as "turn in flight".
         drop(lease);
@@ -72,8 +86,9 @@ impl Turn {
         });
     }
 
-    async fn drive(&mut self) -> Result<Value, AcpError> {
+    async fn drive(&mut self) -> Result<Ended, AcpError> {
         self.lease.acquire().await;
+        panic_if_test_trigger(&self.message);
         let accepted = self
             .runtime
             .call("prompt", json!({"message": self.message}))
@@ -97,15 +112,18 @@ impl Turn {
             self.send_usage_update().await;
         }
         let cancelled = outcome.aborted || self.state.cancel_requested.load(Ordering::SeqCst);
-        let stop_reason = if cancelled {
-            StopReason::Cancelled
-        } else {
-            StopReason::EndTurn
+        let (stop_reason, status) = match (cancelled, outcome.pi_exited) {
+            (true, _) => (StopReason::Cancelled, SpanStatus::Cancelled),
+            (false, true) => (StopReason::EndTurn, SpanStatus::InternalError),
+            (false, false) => (StopReason::EndTurn, SpanStatus::Ok),
         };
-        Ok(json!({
-            "stopReason": stop_reason,
-            "_meta": {"piAcp": {"usage": outcome.usage.to_meta()}},
-        }))
+        Ok(Ended {
+            response: json!({
+                "stopReason": stop_reason,
+                "_meta": {"piAcp": {"usage": outcome.usage.to_meta()}},
+            }),
+            status,
+        })
     }
 
     /// Stream events until `agent_settled` or the end of pi's stdout.
@@ -125,6 +143,7 @@ impl Turn {
                 }
                 UiKind::Ignored => {}
                 UiKind::NotUi => {
+                    trace_tool(&mut self.trace, &event);
                     if usage::is_assistant_message_end(&event) {
                         outcome.replied = true;
                         outcome.usage.add_message_end(&event);
@@ -162,6 +181,35 @@ impl Turn {
             }
             Err(e) => eprintln!("pi-acp: no usage update: {e}"),
         }
+    }
+}
+
+/// A settled turn: the `session/prompt` result and the trace status.
+struct Ended {
+    response: Value,
+    status: SpanStatus,
+}
+
+/// Open or close the `acp.tool` span of a tool execution event.
+fn trace_tool(trace: &mut TurnTrace, event: &Value) {
+    let field = |key| event.get(key).and_then(Value::as_str);
+    let Some(id) = field("toolCallId") else {
+        return;
+    };
+    match field("type") {
+        Some("tool_execution_start") => trace.tool_started(id, field("toolName").unwrap_or("tool")),
+        Some("tool_execution_end") => {
+            let failed = event.get("isError").and_then(Value::as_bool) == Some(true);
+            trace.tool_ended(id, failed);
+        }
+        _ => {}
+    }
+}
+
+/// Test-only panic trigger (see [`TEST_PANIC_ENV`]); inert unless set.
+fn panic_if_test_trigger(message: &str) {
+    if message == TEST_PANIC_PROMPT && std::env::var(TEST_PANIC_ENV).as_deref() == Ok("1") {
+        panic!("pi-acp test panic ({TEST_PANIC_ENV})");
     }
 }
 
