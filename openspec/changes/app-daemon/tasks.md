@@ -9,8 +9,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `apps/web/src/lib/server/daemon/token.ts`: 32-byte base64url token, constant-time `matches`; tests in `tests/web/daemon/token.test.ts`
-- [ ] 2.2 `apps/web/src/lib/server/daemon/guard.ts`: wrap a fetch handler with Host → Origin → token checks, health route, 303 cookie redirect (GET/HEAD only) with relative `Location` and cookie `livespec_token_<port>`, 401/403 answers; tests in `tests/web/daemon/guard.test.ts` covering every scenario of *Access token* and *Host and Origin checks*
+- [x] 2.1 `apps/web/src/lib/server/daemon/token.ts`: 32-byte base64url token, constant-time `matches`; tests in `tests/web/daemon/token.test.ts`
+- [x] 2.2 `apps/web/src/lib/server/daemon/guard.ts`: wrap a fetch handler with Host → Origin → token checks, health route, 303 cookie redirect (GET/HEAD only) with relative `Location` and cookie `livespec_token_<port>`, 401/403 answers; tests in `tests/web/daemon/guard.test.ts` covering every scenario of *Access token* and *Host and Origin checks*
 
 ## 3. Shutdown hook registry
 
