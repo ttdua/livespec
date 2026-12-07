@@ -11,6 +11,7 @@ import {
 } from "./effect-queue";
 import type { OutboxTables } from "./schema";
 
+/** An effect handed to its handler. */
 export interface EffectToRun {
   readonly id: number;
   readonly kind: string;
@@ -24,6 +25,7 @@ export interface EffectToRun {
  */
 export type EffectHandler = (effect: EffectToRun) => Promise<void>;
 
+/** An effect that reached `failed` after `MAX_CONSECUTIVE_FAILURES` attempts in a row. */
 export interface FailedEffect {
   readonly id: number;
   readonly kind: string;

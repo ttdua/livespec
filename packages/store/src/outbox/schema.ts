@@ -1,8 +1,10 @@
 import { sql, type Generated } from "kysely";
 import type { ModuleMigrations } from "../migrations";
 
+/** Lifecycle of an effect; `done` and `failed` are terminal until `retryFailed`. */
 export type EffectState = "pending" | "running" | "done" | "failed";
 
+/** Row of `store_effects`, the transactional outbox. */
 export interface StoreEffectsTable {
   id: Generated<number>;
   kind: string;
@@ -20,6 +22,7 @@ export interface StoreEffectsTable {
   updated_at: number;
 }
 
+/** Database tables used by the outbox; compose them into a module's `Database` type. */
 export interface OutboxTables {
   store_effects: StoreEffectsTable;
 }

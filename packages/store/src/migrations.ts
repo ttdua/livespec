@@ -1,11 +1,13 @@
 import type { Kysely } from "kysely";
 import { Migrator, type Migration, type MigrationProvider } from "kysely/migration";
 
+/** A module's migrations, keyed by name `<12-digit timestamp>_<module>_<snake_case>`. */
 export interface ModuleMigrations {
   readonly module: string;
   readonly migrations: Readonly<Record<string, Migration>>;
 }
 
+/** Thrown when a migration name is malformed, belongs to another module, or is duplicated. */
 export class MigrationNameError extends Error {
   readonly migrationName: string;
   readonly reason: "malformed" | "module-mismatch" | "duplicate";
@@ -20,6 +22,7 @@ export class MigrationNameError extends Error {
 
 const MIGRATION_NAME = /^(\d{12})_([a-z][a-z0-9]*)_([a-z0-9_]+)$/;
 
+/** Throws `MigrationNameError` for the first invalid or duplicate migration name. */
 export function validateMigrationNames(modules: readonly ModuleMigrations[]): void {
   const seen = new Set<string>();
   for (const { module, migrations } of modules) {
@@ -33,6 +36,10 @@ export function validateMigrationNames(modules: readonly ModuleMigrations[]): vo
   }
 }
 
+/**
+ * Validates names, then applies every pending migration in one global name order.
+ * Returns the names applied in this run; rethrows the migrator's error.
+ */
 export async function migrateToLatest<DB>(
   db: Kysely<DB>,
   modules: readonly ModuleMigrations[],

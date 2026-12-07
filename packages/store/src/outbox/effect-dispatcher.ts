@@ -6,10 +6,12 @@ import { earliestPendingDueAt } from "./effect-queue";
 import { createEffectRunner, type EffectHandler, type FailedEffect } from "./effect-runner";
 import type { OutboxTables } from "./schema";
 
+/** Wiring for an effect dispatcher; `handlers` maps an effect `kind` to its handler. */
 export interface EffectDispatcherOptions {
   db: Kysely<OutboxTables>;
   handlers: Readonly<Record<string, EffectHandler>>;
   clock: Clock;
+  /** Called once when an effect reaches `failed`. */
   onFailed: (effect: FailedEffect) => void;
   /** Receives infrastructure errors (e.g. database failures) from runs; handler failures never reach it. */
   onError: (error: unknown) => void;
@@ -17,6 +19,7 @@ export interface EffectDispatcherOptions {
   scheduler?: Scheduler;
 }
 
+/** Runs stored effects in order, with retries, recovery and a timer-driven loop. */
 export interface EffectDispatcher {
   recover(): Promise<number>;
   /** Returns the number of attempts made, successful or failed. */
@@ -30,6 +33,7 @@ export interface EffectDispatcher {
   stop(): Promise<void>;
 }
 
+/** Creates a dispatcher; call `start()` to run it and `wake()` after commits that enqueued effects. */
 export function createEffectDispatcher(options: EffectDispatcherOptions): EffectDispatcher {
   const { db, handlers, clock, onFailed, onError } = options;
   const runner = createEffectRunner({

@@ -19,6 +19,7 @@ export interface UnitOfWork<DB, E> {
   enqueueEffect(effect: NewEffect): Promise<EnqueueResult>;
 }
 
+/** Value, events and newly added effects of a committed unit. */
 export interface TransactResult<T, E> {
   readonly value: T;
   readonly events: readonly E[];

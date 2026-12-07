@@ -1,5 +1,6 @@
 import type { Clock } from "../clock";
 
+/** Runs `callback` after `delayMs`; returns a function that cancels it. */
 export interface Scheduler {
   /** Runs `callback` after `delayMs`; returns a function that cancels it. */
   schedule(callback: () => void, delayMs: number): () => void;

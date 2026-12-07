@@ -2,6 +2,7 @@ import type { Transaction } from "kysely";
 import type { Clock } from "../clock";
 import type { OutboxTables } from "./schema";
 
+/** An effect to store in the caller's transaction. */
 export interface NewEffect {
   readonly kind: string;
   readonly idempotencyKey: string;
@@ -9,16 +10,22 @@ export interface NewEffect {
   readonly payload: unknown;
 }
 
+/** Identity of a newly stored effect. */
 export interface EnqueuedEffect {
   readonly id: number;
   readonly kind: string;
   readonly idempotencyKey: string;
 }
 
+/** `added: false` when the idempotency key already exists in any state. */
 export type EnqueueResult =
   | { readonly added: true; readonly effect: EnqueuedEffect }
   | { readonly added: false };
 
+/**
+ * Stores a pending effect due now inside `trx`. Commit or roll back with the caller's writes.
+ * Throws if the payload is not JSON-serialisable.
+ */
 export async function enqueueEffect(
   trx: Transaction<OutboxTables>,
   clock: Clock,
