@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD
+Defines `pi-acp`, the Rust ACP v1 adapter that lets the livespec worker pool drive pi: one `pi --mode rpc` process per session, per-session tools, skills and MCP servers, model and thinking-level options, usage reporting, headless handling of extension UI, crash recovery, and release binaries.
 
 ## Requirements
 
