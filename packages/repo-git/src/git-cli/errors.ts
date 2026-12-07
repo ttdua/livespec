@@ -4,6 +4,7 @@ const PATTERNS: readonly (readonly [RegExp, GitErrorCode])[] = [
   [/already exists|not an empty directory/i, "exists"],
   [/authentication failed|returned error: 40[13]|terminal prompts disabled/i, "unauthorized"],
   [/not possible to fast-forward|diverging branches/i, "not-fast-forward"],
+  [/repository .*not found|returned error: 404/i, "not-found"],
   [/\[rejected\]|non-fast-forward/i, "rejected"],
   [
     /not a git repository|invalid reference|unknown revision|not a valid (object|commit) name|not something we can merge/i,

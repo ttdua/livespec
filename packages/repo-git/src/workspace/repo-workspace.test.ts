@@ -300,6 +300,18 @@ describe("RepoWorkspace", () => {
     expect(code(await ws.fastForwardMain(REPO, { branch: "develop", auth: AUTH }))).toBe("failed");
   });
 
+  test("failed outcomes of interest log at warn without auth", async () => {
+    const logger = recordingLogger();
+    const git = new InMemoryGit();
+    git.createRemote(URL_, { "README.md": "x" }, AUTH);
+    const ws = new RepoWorkspace({ git, logger, tracer: noopTracer, schemes: ["https:"] });
+    const bad = await ws.openProject(REPO, { url: URL_, auth: { username: "u", token: "nope" } });
+    expect(code(bad)).toBe("unauthorized");
+    const warn = logger.entries.find((e) => e.level === "warn");
+    expect(warn?.fields).toMatchObject({ code: "unauthorized" });
+    expect(JSON.stringify(logger.entries)).not.toContain("nope");
+  });
+
   test("a rewritten origin is refused before any credentialed call", async () => {
     const { git, ws } = await opened();
     must(await ws.openChange(change(), { from: "main" }));

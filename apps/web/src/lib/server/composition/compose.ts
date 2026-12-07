@@ -8,6 +8,14 @@ import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import type { AppDatabase, Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
 
+/** Identity of merge commits the app creates itself; agents commit with their own. */
+const APP_GIT_IDENTITY = {
+  GIT_AUTHOR_NAME: "livespec",
+  GIT_AUTHOR_EMAIL: "livespec@localhost",
+  GIT_COMMITTER_NAME: "livespec",
+  GIT_COMMITTER_EMAIL: "livespec@localhost",
+};
+
 /** Opens the real adapters from `config` and wires them; closes what was opened on failure. */
 export async function composeApp(
   config: AppConfig,
@@ -39,7 +47,7 @@ export async function composeApp(
       ids: systemIdGenerator,
       logger,
       tracer: noopTracer,
-      git: new GitCli(),
+      git: new GitCli({ env: APP_GIT_IDENTITY }),
     });
   } catch (error) {
     // Closing is best effort: the original error is what the caller needs.

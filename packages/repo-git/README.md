@@ -27,6 +27,11 @@ A token reaches git only through the environment of the one command that needs i
 credential helper. It never appears in arguments, URLs or config files, prompts are disabled, and
 every returned error message has the token replaced by `***`.
 
+## Known limitations
+
+`removeChange` does not delete unit branches that no longer have a worktree (needs a branch-listing
+port method).
+
 ## Testing
 
 `@livespec/repo-git/testing` exports `recordingCommandRunner`, which records the arguments and

@@ -281,10 +281,7 @@ describe("GitCli credentialed commands", () => {
     const hooks = join(s.workDir, "hooks");
     const marker = join(s.workDir, "marker");
     const monitor = join(s.workDir, "monitor.sh");
-    await Bun.write(
-      join(hooks, "pre-push"),
-      `#!/bin/sh\nenv > "${marker}"\n`,
-    );
+    await Bun.write(join(hooks, "pre-push"), `#!/bin/sh\nenv > "${marker}"\n`);
     await Bun.write(monitor, `#!/bin/sh\nenv > "${marker}"\n`);
     Bun.spawnSync(["chmod", "+x", join(hooks, "pre-push"), monitor]);
     must(await s.git.setConfig(clone, "core.hooksPath", hooks));

@@ -16,12 +16,23 @@ export type CommandRunner = (
 ) => Promise<CommandResult>;
 
 const KILL_GRACE_MS = 500;
+const INHERITED_ENV = ["PATH", "HOME", "TMPDIR", "LANG"] as const;
 
-/** Spawns the system `git`; `opts.env` is merged over the process environment. */
+/** Only the variables git needs; everything else in the parent stays out of hooks and helpers. */
+function childEnv(extra: Readonly<Record<string, string>>): Record<string, string> {
+  const base: Record<string, string> = {};
+  for (const name of INHERITED_ENV) {
+    const value = process.env[name];
+    if (value !== undefined) base[name] = value;
+  }
+  return { ...base, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
+}
+
+/** Spawns the system `git` with an allow-listed environment plus `opts.env`. */
 export const bunCommandRunner: CommandRunner = async (args, opts) => {
   const proc = Bun.spawn(["git", ...args], {
     cwd: opts.cwd,
-    env: { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...opts.env },
+    env: childEnv(opts.env),
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",

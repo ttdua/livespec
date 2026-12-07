@@ -1,4 +1,5 @@
 import { err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { join } from "node:path";
 import { invalidName } from "./errors.ts";
 import type { ChangeRef, RepoRef, UnitRef } from "./refs.ts";
 
@@ -56,7 +57,7 @@ export const changeBranch = (change: string): string => `${BRANCH_PREFIX}${chang
 export const unitBranch = (change: string, unit: string): string =>
   `${BRANCH_PREFIX}${change}--${unit}`;
 
-export const clonePath = (ref: RepoRef): string => `${ref.root}/${ref.owner}/${ref.repo}`;
+export const clonePath = (ref: RepoRef): string => join(ref.root, ref.owner, ref.repo);
 export const changePath = (ref: ChangeRef): string => `${clonePath(ref)}/.worktrees/${ref.change}`;
 export const unitPath = (ref: UnitRef): string =>
   `${clonePath(ref)}/.worktrees/${ref.change}--${ref.unit}`;

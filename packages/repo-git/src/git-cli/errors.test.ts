@@ -11,6 +11,8 @@ const table: [string, string][] = [
   ["The requested URL returned error: 403", "unauthorized"],
   ["could not read Username for 'http://h': terminal prompts disabled", "unauthorized"],
   [" ! [rejected] x -> x (non-fast-forward)", "rejected"],
+  ["remote: Repository not found.", "not-found"],
+  ["The requested URL returned error: 404", "not-found"],
   ["fatal: something odd", "failed"],
 ];
 

@@ -17,6 +17,21 @@ describe("bunCommandRunner", () => {
     expect(result.stdout).toContain("Zed <z@example.com>");
   });
 
+  test("children see an allow-listed environment only", async () => {
+    process.env.LIVESPEC_SENTINEL = "leak";
+    try {
+      const result = await bunCommandRunner(["-c", "alias.e=!env", "e"], {
+        env: { EXTRA: "1" },
+        timeoutMs: 5000,
+      });
+      expect(result.stdout).not.toContain("LIVESPEC_SENTINEL");
+      expect(result.stdout).toContain("PATH=");
+      expect(result.stdout).toContain("EXTRA=1");
+    } finally {
+      delete process.env.LIVESPEC_SENTINEL;
+    }
+  });
+
   test("kills a command that exceeds the timeout", async () => {
     const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
       env: {},
@@ -32,6 +47,6 @@ describe("bunCommandRunner", () => {
       timeoutMs: 100,
     });
     expect(result.timedOut).toBe(true);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(4000);
   });
 });

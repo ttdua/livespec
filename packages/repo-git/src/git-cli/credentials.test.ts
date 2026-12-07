@@ -6,12 +6,16 @@ const auth = { username: "u", token: "t0k" };
 describe("credentialEnv", () => {
   test("installs a one-shot helper that reads the environment", () => {
     expect(credentialEnv(auth)).toEqual({
-      GIT_CONFIG_COUNT: "2",
+      GIT_CONFIG_COUNT: "4",
       GIT_CONFIG_KEY_0: "credential.helper",
       GIT_CONFIG_VALUE_0: "",
       GIT_CONFIG_KEY_1: "credential.helper",
       GIT_CONFIG_VALUE_1:
         '!f() { echo "username=$LIVESPEC_GIT_USERNAME"; echo "password=$LIVESPEC_GIT_TOKEN"; }; f',
+      GIT_CONFIG_KEY_2: "core.hooksPath",
+      GIT_CONFIG_VALUE_2: "/dev/null",
+      GIT_CONFIG_KEY_3: "core.fsmonitor",
+      GIT_CONFIG_VALUE_3: "",
       LIVESPEC_GIT_USERNAME: "u",
       LIVESPEC_GIT_TOKEN: "t0k",
     });

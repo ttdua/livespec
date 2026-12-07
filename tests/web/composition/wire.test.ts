@@ -3,9 +3,9 @@ import {
   ManualClock,
   noopLogger,
   noopTracer,
+  InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { InMemoryGit } from "@livespec/contracts/fakes";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { createTestStore } from "@livespec/store/testing";
 import {

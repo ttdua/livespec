@@ -76,6 +76,7 @@ describe("paths", () => {
   const ref = { root: "/p", owner: "acme", repo: "app" };
   test("clone, change and unit paths", () => {
     expect(clonePath(ref)).toBe("/p/acme/app");
+    expect(clonePath({ ...ref, root: "/p/" })).toBe("/p/acme/app");
     expect(changePath({ ...ref, change: "c" })).toBe("/p/acme/app/.worktrees/c");
     expect(unitPath({ ...ref, change: "c", unit: "u" })).toBe("/p/acme/app/.worktrees/c--u");
   });
