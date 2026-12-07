@@ -48,9 +48,9 @@ Blocked by: 1, 2
 
 Blocked by: 1
 
-- [ ] 6.1 `ports/verify/port.ts`: `VerifyRequest`, `VerifyOutcome`, `VerifyPort`, `OUTPUT_TAIL_BYTES`, `redactAndTail` with tests (redaction before truncation, empty secret ignored, multi-byte boundary)
-- [ ] 6.2 `testing/verify.ts` contract suite (green, red, not-found, timeout, cancelled, no-directory, redaction, tail)
-- [ ] 6.3 `ScriptedVerify` fake with `addDirectory` and `define` passing the suite
+- [x] 6.1 `ports/verify/port.ts`: `VerifyRequest`, `VerifyOutcome`, `VerifyPort`, `OUTPUT_TAIL_BYTES`, `redactAndTail` with tests (redaction before truncation, empty secret ignored, multi-byte boundary)
+- [x] 6.2 `testing/verify.ts` contract suite (green, red, not-found, timeout, cancelled, no-directory, redaction, tail)
+- [x] 6.3 `ScriptedVerify` fake with `addDirectory` and `define` passing the suite
 
 ## 7. DeciderPort
 
