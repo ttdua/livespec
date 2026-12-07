@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `app-config`
-**Verified at**: `2026-12-07 15:36`
-**Iteration**: `1`
-**Verifier**: parent session (fresh `bun run check`, validate, git) plus `superspec.verifier` (read-only independent evidence, fresh `bun test`)
+**Verified at**: `2026-12-07 15:50`
+**Iteration**: `2`
+**Verifier**: parent session (fresh `bun run check`, validate, git, an end-to-end run of the built binary and the store). For iteration 1, `superspec.verifier` provided the evidence for checks 3–5. Iteration 2 re-checks the lines that changed.
 
 ---
 
@@ -62,8 +62,14 @@ Change 'app-config' is valid
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run check` (typecheck, lint, format:check, `bun test`, build), cwd worktree, run by the parent in this step. The verifier made a separate fresh `bun test` run, which also exited 0 with 517/0.
-**Result**: exit 0; `bun test` 517 pass, 0 fail across 73 files
+**Test command**: `bun run check` (typecheck, lint, format:check, `bun test`, build). The parent ran it fresh in the worktree at `05fb7da`.
+**Result**: exit 0; `bun test` 533 pass, 0 fail across 73 files
+
+**End-to-end** (built binary `apps/web/build/server`, temporary data dir):
+- With `[telemetry] traces_sample_rate = 2`, it printed `config.toml: telemetry.traces_sample_rate must be between 0 and 1` and exited with 2.
+- With `[server] port = 45123, open = false`, it printed `Listening on http://127.0.0.1:45123/` and the tokened URL, and the health route answered `ok`.
+- `LIVESPEC_LOG_LEVEL=verbose` printed `LIVESPEC_LOG_LEVEL: log.level must be one of debug, info, warn, error` and exited with 2.
+- A store write over a `0644` file left mode `600`, the new DSN, `# keep me`, `[future] x = 1` and the added `[log]`, with no temp file. An invalid write was refused with `config.toml: telemetry.traces_sample_rate …`.
 
 | Scenario | Test |
 |---|---|
@@ -100,6 +106,7 @@ Change 'app-config' is valid
 | app-daemon: Port from config.toml | `executable.test.ts:258` |
 | app-daemon: Port from the environment in use is fatal | `executable.test.ts:276` |
 | app-daemon: Invalid config.toml stops start-up | `executable.test.ts:268` |
+| (design D6) a second launch ignores a port from the environment | `executable.test.ts:342` (added in iteration 2) |
 
 ---
 
@@ -120,7 +127,9 @@ Change 'app-config' is valid
   - `DaemonDeps` (`daemon.ts:15-27`) and `OpenBrowserDeps` (`browser.ts:11-15`): matched.
   - Env variables (`fields.ts:78-146`, `data-dir.ts:10`) and `config.toml` keys: matched.
   - CLI `--port` and `--no-open`: matched (unchanged).
-  - apply.md "Contract deviations" (`DeepPartial`): matched.
+  - apply.md "Contract deviations":
+    - `DeepPartial`: matched.
+    - `AtomicFs.syncDir?` (iteration 2): matched at `packages/config/src/file-store.ts:19, 42, 74`, and the plan.md row is updated.
 
 **Drift warnings** (non-blocking): none. The two warnings below are not drift against design or contracts.
 
@@ -130,7 +139,7 @@ Change 'app-config' is valid
 
 - [x] Working tree is clean. `git status --porcelain` printed nothing before this receipt was written.
 
-**Commit range**: `220dd2a..d3290d8` (5 implementation commits + the apply receipt)
+**Commit range**: `220dd2a..05fb7da` (14 implementation commits plus receipt commits)
 
 ---
 
@@ -138,22 +147,29 @@ Change 'app-config' is valid
 
 **CRITICAL**: none.
 
-**WARNING**
-- **W1** `tests/repo/config-env.test.ts:10-17`: the invariant scan is a text regex. It misses destructured or indirect reads such as `const { env } = process`, `process["env"]` and `import { env } from "node:process"`. The repository has none today, but the test would not catch them. Recommendation: add patterns `/\bprocess\s*\[\s*["'](env|argv)["']\s*\]/`, `/\}\s*=\s*process\b/` and `/from\s*["']node:process["']/`, each with a synthetic violating case in `findEnvReads` tests.
-- **W2** `packages/config/src/fields.ts:36` (`DECIMAL = /^\d+(\.\d+)?$/`): `LIVESPEC_TELEMETRY_TRACES_SAMPLE_RATE=.5` and `5e-1` are rejected, while the spec says "a number 0..1". The rejection is intentional (plan Review Focus 6, strict coercion), but it is stricter than the spec text. Recommendation: allow a leading-dot decimal (`/^(\d+(\.\d+)?|\.\d+)$/`) with a test, or state "decimal notation" in the spec rule at archive.
+**WARNING**: none.
 
-**SUGGESTION**
-- `packages/config/src/load.ts:27` (`as Record<string, never>`) and `merge.ts:57` (`as AppConfig`): type the argv settings and the section accumulators from `AppConfig` so the casts go away.
-- `packages/config/src/file-store.ts:36-37`: fsync the parent directory after `rename` for durability across power loss, or add a comment noting the limit.
-- `packages/config/src/file-text.ts` `patchConfigText`: wrap `patch(text, next)` so a library error cannot quote the source text.
-- Design D6 "port from env or file is ignored on a second launch" has no executable test. The unit test `tests/web/daemon/daemon.test.ts:123` covers it, because the daemon only sees `AppConfig`, so the source does not matter. An executable case with `LIVESPEC_PORT` on a second launch would make this explicit.
+The iteration 1 items are resolved in iteration 2 (see apply.md "Iteration 2: fix wave"):
+- **W1:** `tests/repo/config-env.test.ts:14-22` now also catches bracket access, destructuring from `process` and `node:process`. Each pattern has a synthetic case, and `process.exit(`/`process.on(` are not reported.
+- **W2:** `packages/config/src/fields.ts:36` accepts `.5`, and still rejects `5e-1`, `0x10`, `1.` and `.`.
+- **Suggestions done:**
+  - the casts are removed (`load.ts`, `merge.ts`);
+  - the parent dir is fsynced after the rename (`file-store.ts:74`);
+  - `safePatch` hides library errors (`file-text.ts:58`);
+  - an executable test covers a second launch ignoring `LIVESPEC_PORT` (`executable.test.ts:342`).
+
+**SUGGESTION**: none open in this change.
+
+Tracked elsewhere, with an owner:
+- `storage.busy_timeout_ms` is not applied to `openStore`. Owner: `composition-root` #72; see the comment on that issue.
+- Whitespace-only free-form strings are accepted, as the user approved. Revisit in `ui-settings-library` #64.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting the two non-blocking warnings (W1 invariant scan gap; W2 strict decimal format for the sample rate). There are no CRITICAL items. Fresh `bun run check` is green.
+- [x] PASS: all six checks pass, the fresh `bun run check` is green (533/0), the end-to-end run matches the spec, and no issues are open in this change
+- [ ] PASS_WITH_WARNINGS
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
