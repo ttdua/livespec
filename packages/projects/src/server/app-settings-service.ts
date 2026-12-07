@@ -69,9 +69,21 @@ async function changeSettings(
   return value;
 }
 
+/** Defects throw, so this wraps the span directly instead of using `traced`. */
+function tracedEnsure(deps: AppSettingsDeps, home: string): Promise<Versioned<AppSettings>> {
+  return deps.tracer.span("projects.ensure-app-settings", async (span) => {
+    try {
+      return await ensureSettings(deps, home);
+    } catch (error) {
+      span.recordError(error);
+      throw error;
+    }
+  });
+}
+
 export function createAppSettingsService(deps: AppSettingsDeps): AppSettingsService {
   return {
-    ensure: (home) => ensureSettings(deps, home),
+    ensure: (home) => tracedEnsure(deps, home),
     get: () => getSettings(deps),
     change: (expectedVersion, patch) =>
       traced(deps.tracer, "projects.change-app-settings", {}, () =>

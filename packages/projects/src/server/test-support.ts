@@ -4,7 +4,14 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import type { LogFields, Logger, Span, SpanAttributes, Tracer } from "@livespec/contracts";
+import type {
+  IdGenerator,
+  LogFields,
+  Logger,
+  Span,
+  SpanAttributes,
+  Tracer,
+} from "@livespec/contracts";
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import { projectsMigrations, sqliteRepositories, type ProjectsTables } from "../index.ts";
@@ -58,12 +65,12 @@ export const apiRepo = (name = "api") => ({
 });
 
 /** A migrated store, both services and recording collaborators; app settings are ensured. */
-export async function setupServices(options: { ensure?: boolean } = {}) {
+export async function setupServices(options: { ensure?: boolean; ids?: IdGenerator } = {}) {
   const store = await createTestStore<OutboxTables & ProjectsTables>({
     modules: [projectsMigrations],
   });
   const clock = new ManualClock(new Date("2026-12-08T00:00:00Z"));
-  const ids = new SequentialIdGenerator();
+  const ids = options.ids ?? new SequentialIdGenerator();
   const bus = new InMemoryEventBus();
   const logger = recordingLogger();
   const tracer = recordingTracer();

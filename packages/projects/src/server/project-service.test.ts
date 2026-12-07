@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type IdGenerator } from "@livespec/contracts";
 import { apiRepo, setupServices } from "./test-support.ts";
 
 let current: Awaited<ReturnType<typeof setupServices>> | undefined;
-const setup = async (options?: { ensure?: boolean }) => (current = await setupServices(options));
+const setup = async (options?: Parameters<typeof setupServices>[0]) =>
+  (current = await setupServices(options));
 afterEach(() => current?.dispose());
 
 const must = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
@@ -132,11 +133,18 @@ describe("unknown project", () => {
 });
 
 describe("list", () => {
-  test("projects are listed in creation order", async () => {
-    const s = await setup();
+  test("projects are listed in creation order, not id order", async () => {
+    const projectIds = ["project-z", "project-a"];
+    let n = 0;
+    let e = 0;
+    const ids = {
+      next: (kind: string) => (kind === "project" ? projectIds[n++] : `${kind}-${++e}`),
+    } as IdGenerator;
+    const s = await setup({ ids });
     const a = must(await s.projects.add(apiRepo()));
     s.clock.advance(1);
     const b = must(await s.projects.add(apiRepo("web")));
+    expect([a.id, b.id]).toEqual(["project-z", "project-a"]);
     expect((await s.projects.list()).map((p) => p.id)).toEqual([a.id, b.id]);
   });
 

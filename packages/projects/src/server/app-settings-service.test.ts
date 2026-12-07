@@ -26,7 +26,9 @@ test("stored settings survive a restart", async () => {
 
 test("relative home is refused", async () => {
   const s = await setup({ ensure: false });
-  await expect(s.appSettings.ensure("home/u")).rejects.toThrow(/home/);
+  await expect(s.appSettings.ensure("home/u")).rejects.toThrow(
+    "invalid home: invalid settings: home: must be an absolute path",
+  );
   await expect(s.appSettings.get()).rejects.toThrow("app settings missing");
 });
 
@@ -60,4 +62,15 @@ test("publishes no event", async () => {
   const s = await setup();
   await s.appSettings.change(1, { limits: { totalSessions: 12 } });
   expect(s.bus.published).toEqual([]);
+});
+
+test("ensure is traced", async () => {
+  const s = await setup();
+  expect(s.tracer.spans.map((x) => x.name)).toContain("projects.ensure-app-settings");
+});
+
+test("a failing ensure records the error on the span and rethrows it", async () => {
+  const s = await setup({ ensure: false });
+  await expect(s.appSettings.ensure("home/u")).rejects.toThrow("invalid home");
+  expect(s.tracer.spans.map((x) => x.name)).toEqual(["projects.ensure-app-settings"]);
 });

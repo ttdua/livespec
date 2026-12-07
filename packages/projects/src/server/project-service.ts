@@ -1,11 +1,4 @@
-import {
-  err,
-  ok,
-  type Async,
-  type ProjectId,
-  type Span,
-  type DomainEvent,
-} from "@livespec/contracts";
+import { err, ok, type Async, type ProjectId, type Span, domainError } from "@livespec/contracts";
 import { transact } from "@livespec/store";
 import { createProject } from "../domain/project.ts";
 import { changeProjectSettings } from "../domain/project-settings.ts";
@@ -20,7 +13,6 @@ import {
 import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
 import { publishAfterCommit } from "./publish.ts";
 import { traced } from "./traced.ts";
-import { domainError } from "@livespec/contracts";
 
 export type ProjectService = {
   add(input: unknown): Async<Project, ProjectErrorCode>;
@@ -58,7 +50,7 @@ async function addProject(
     return ok(created.project);
   });
   if (value.ok) span.setAttribute("project.id", value.value.id);
-  await publishAfterCommit(deps.bus, events as readonly DomainEvent[], deps.logger);
+  await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
 
@@ -86,7 +78,7 @@ async function changeSettings(
     if (event !== undefined) uow.recordEvent(event);
     return ok({ ...project, settings: change.next });
   });
-  await publishAfterCommit(deps.bus, events as readonly DomainEvent[], deps.logger);
+  await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
 
