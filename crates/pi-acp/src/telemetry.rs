@@ -103,11 +103,7 @@ pub fn init(settings: Settings) -> Guard {
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
 
-    let mut options = sentry::apply_defaults(client_options(&settings));
-    let inner = options.transport.take();
-    options.transport = inner
-        .map(|inner| Arc::new(ScrubbingTransportFactory { inner }) as Arc<dyn TransportFactory>);
-    let client = Arc::new(Client::from(options));
+    let client = Arc::new(Client::from(build_options(&settings)));
     sentry::Hub::main().bind_client(Some(Arc::clone(&client)));
     // `tracing` events go to Sentry only (breadcrumbs and logs), never to
     // stdout; stderr diagnostics stay plain `eprintln!`.
@@ -116,6 +112,33 @@ pub fn init(settings: Settings) -> Guard {
         .with(LogLayer::new())
         .try_init();
     Guard { client }
+}
+
+/// The final client options: SDK defaults (integrations, HTTP
+/// transport), the settings re-applied over anything the SDK read from
+/// the environment, and the scrubbing transport.
+fn build_options(settings: &Settings) -> ClientOptions {
+    let mut options = enforce_settings(sentry::apply_defaults(client_options(settings)), settings);
+    let inner = options.transport.take();
+    options.transport = inner
+        .map(|inner| Arc::new(ScrubbingTransportFactory { inner }) as Arc<dyn TransportFactory>);
+    options
+}
+
+/// Re-apply `settings` over `sentry::apply_defaults`, which reads
+/// `SENTRY_RELEASE`, `SENTRY_ENVIRONMENT`, `SENTRY_DSN` and `SSL_VERIFY`
+/// from the environment: pi-acp has no telemetry settings of its own.
+///
+/// The standard proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`) that
+/// `apply_defaults` also reads are kept on purpose: they describe the
+/// host network, not telemetry settings.
+fn enforce_settings(mut options: ClientOptions, settings: &Settings) -> ClientOptions {
+    options.dsn = Some(settings.dsn.clone());
+    options.environment = Some(Cow::Owned(settings.environment.clone()));
+    options.release = settings.release.clone().map(Cow::Owned);
+    options.accept_invalid_certs = false;
+    options.send_default_pii = false;
+    options
 }
 
 /// The client options for `settings`: no default PII, the `service`
@@ -184,17 +207,24 @@ struct ScrubbingTransport<T: ?Sized = dyn Transport> {
 impl<T: Transport + ?Sized> Transport for ScrubbingTransport<T> {
     fn send_envelope(&self, envelope: Envelope) {
         let mut out = Envelope::new().with_headers(envelope.headers().clone());
+        let mut empty = true;
         for item in envelope.into_items() {
             match item {
                 EnvelopeItem::Transaction(transaction) => {
                     if let Some(transaction) = scrub_transaction(*transaction) {
                         out.add_item(transaction);
+                        empty = false;
                     }
                 }
-                other => out.add_item(other),
+                other => {
+                    out.add_item(other);
+                    empty = false;
+                }
             }
         }
-        self.inner.send_envelope(out);
+        if !empty {
+            self.inner.send_envelope(out);
+        }
     }
 
     fn flush(&self, timeout: Duration) -> bool {
@@ -353,6 +383,52 @@ mod tests {
         );
         assert_eq!(sent[0].environment.as_deref(), Some("dev"));
         assert_eq!(sent[0].release.as_deref(), Some("0.3.0"));
+    }
+
+    #[test]
+    fn settings_override_the_sdk_environment_defaults() {
+        // What `apply_defaults` yields with SENTRY_RELEASE, SENTRY_DSN,
+        // SENTRY_ENVIRONMENT and SSL_VERIFY=false in the environment.
+        let mut from_env = ClientOptions::new()
+            .release("9.9.9")
+            .environment("other")
+            .accept_invalid_certs(true);
+        from_env.dsn = Some("http://x@other/2".parse().expect("dsn"));
+
+        let unset = settings(&[(ENVIRONMENT_VAR, "dev")]);
+        let options = enforce_settings(from_env.clone(), &unset);
+        assert_eq!(options.release, None);
+        assert_eq!(options.environment.as_deref(), Some("dev"));
+        assert_eq!(options.dsn, Some(unset.dsn.clone()));
+        assert!(!options.accept_invalid_certs);
+        assert!(!options.send_default_pii);
+
+        let set = settings(&[(RELEASE_VAR, "0.3.0")]);
+        assert_eq!(
+            enforce_settings(from_env, &set).release.as_deref(),
+            Some("0.3.0")
+        );
+    }
+
+    #[test]
+    fn built_options_keep_settings_and_wrap_the_transport() {
+        let s = settings(&[(ENVIRONMENT_VAR, "dev")]);
+        let options = build_options(&s);
+        assert_eq!(options.release, None);
+        assert_eq!(options.environment.as_deref(), Some("dev"));
+        assert!(!options.accept_invalid_certs);
+        assert!(options.transport.is_some());
+        assert!(options.before_send.is_some() && options.before_send_log.is_some());
+    }
+
+    #[test]
+    fn emptied_envelopes_are_not_sent() {
+        let inner = sentry::test::TestTransport::new();
+        let transport = ScrubbingTransport {
+            inner: inner.clone(),
+        };
+        transport.send_envelope(Envelope::new());
+        assert!(inner.fetch_and_clear_envelopes().is_empty());
     }
 
     #[test]
