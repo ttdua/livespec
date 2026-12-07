@@ -133,6 +133,87 @@ export const briefs: Record<string, Brief> = {
     ],
     provides: "`Database`, migrations API, transaction helper, outbox API.",
   },
+  "app-config": {
+    goal: "One typed bootstrap config, read once at start from argv, env, `config.toml` and defaults.",
+    scope: [
+      "`AppConfig` value with sections `server` (port, open), `storage` (database path, busy timeout), `telemetry` (dsn, environment, release, traces sample rate, logs on/off) and `log` (level); frozen after parse.",
+      "Precedence: argv > env (`LIVESPEC_*`) > `<data dir>/config.toml` > defaults; the data dir itself comes from `LIVESPEC_DATA_DIR` or the OS default, before the file is read.",
+      "Validation with Valibot; an invalid value fails the start naming its source and field path.",
+      "A config file store for the settings page: read, validated write that is atomic (temp file + rename), mode `0600`, unknown keys and comments preserved where the TOML library allows.",
+      "`app-daemon` reads ports, data dir and flags from `AppConfig` instead of `argv`/`env` directly.",
+    ],
+    out: [
+      "The settings page UI (`ui-settings-library`).",
+      "Domain settings stored in SQLite (`project-settings`).",
+      "Hot reload: a saved file applies after a restart.",
+    ],
+    accept: [
+      "The same key set in argv, env and file resolves to the argv value; missing everywhere gives the default.",
+      "`telemetry.traces_sample_rate = 2` fails the start with `config.toml: telemetry.traces_sample_rate`.",
+      "A write leaves the file at mode `0600`, and a crash mid-write never leaves a truncated file.",
+      "No module outside the config package reads `process.env` or `Bun.env` (repo invariant test, adapter-bun's `envPrefix` guard excepted).",
+    ],
+    refs: [
+      ["P", "6. Config, composition and observability"],
+      ["W", "13. Settings"],
+      ["O", "Decisions"],
+    ],
+    provides: "`AppConfig`, its loader and the config file store used by the settings page.",
+    open: [
+      "TOML library: `Bun.TOML.parse` for reading plus a small writer, or a dependency that round-trips comments.",
+    ],
+  },
+  "composition-root": {
+    goal: "A typed DI container and one composition root that wires every port to its adapter from `AppConfig`.",
+    scope: [
+      "`packages/di` (`@livespec/di`): typed tokens, `singleton` / `scoped` / `transient` lifetimes, child scopes `app` \u2192 `project` \u2192 `change` \u2192 `request`, cycle and missing-binding errors naming the token path, async disposal in reverse creation order.",
+      "No decorators and no `reflect-metadata`; works in `bun build --compile` and under svelte-check.",
+      "Composition root in `apps/web/src/lib/server/composition/`: builds the app container from `AppConfig`, registers the store, clock, id generator and logger, and hooks disposal into the shutdown registry.",
+      "`Logger` and `Tracer` ports added to `domain-contracts` with no-op fakes and contract tests.",
+      "Local logger adapter: JSON lines under `<data dir>/logs/`, level from `AppConfig`, size-based rotation.",
+      "Request scope per HTTP request via `handle`/`event.locals`, so remote functions resolve services without importing adapters.",
+    ],
+    out: [
+      "Sentry and any remote telemetry (`observability`).",
+      "A DI container in pi-acp (Rust uses constructor injection).",
+    ],
+    accept: [
+      "A scoped service resolves to one instance per scope and is disposed when the scope ends.",
+      "Resolving an unbound token or a cycle fails with the token path.",
+      "Shutdown disposes the container after the registered hooks, closing the store last.",
+      "Domain packages do not import `@livespec/di` (repo invariant test).",
+    ],
+    refs: [
+      ["P", "6. Config, composition and observability"],
+      ["O", "Architecture"],
+    ],
+    provides:
+      "The container, the composition root and the `Logger`/`Tracer` ports every later change registers into.",
+  },
+  observability: {
+    goal: "Errors, traces, performance and logs sent to a Sentry-protocol server such as Rustrak, on only when a DSN is configured.",
+    scope: [
+      "Daemon: `@sentry/bun` initialised by the composition root when `telemetry.dsn` is set; `Logger` and `Tracer` adapters forwarding to Sentry alongside the local file sink.",
+      "Browser: `@sentry/sveltekit` client init, DSN passed from the server at page load, never bundled.",
+      "pi-acp: the `sentry` crate with `sentry-tracing`, DSN and sample rate passed by the daemon at spawn; trace context through ACP `_meta` (`sentry-trace`, `baggage`).",
+      "Spans for HTTP requests, outbox effects and (later) session turns and tool calls; release and environment tags.",
+      "Scrubbing in `beforeSend` / `before_send`: URL token `?t=`, cookies, forge tokens, env values, prompt and file contents; `sendDefaultPii` off.",
+      "Smoke check against a local Rustrak server (`docker compose`) documented in `AGENTS.md`.",
+    ],
+    out: ["The settings form for the DSN (`ui-settings-library`).", "Hosting a Rustrak server."],
+    accept: [
+      "Without a DSN no Sentry client is created and no network call is made.",
+      "With a DSN, an error thrown in a remote function appears in Rustrak with a trace linking the browser and the daemon.",
+      "A pi-acp panic during a turn appears under the same trace as the daemon span that started the turn.",
+      "A captured event never contains the URL token or a forge token (test on the scrubber).",
+      "The compiled binary stays within 10% of its previous size and start time.",
+    ],
+    refs: [
+      ["P", "6. Config, composition and observability"],
+      ["O", "Decisions"],
+    ],
+    external: ["Rustrak: https://rustrak.dev (Sentry protocol, self-hosted)."],
+  },
   "domain-contracts": {
     goal: "Shared types, ports and in-memory fakes, so every module can build and test without waiting for real adapters.",
     scope: [
@@ -917,9 +998,15 @@ export const briefs: Record<string, Brief> = {
       "Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.",
       "Skill library: import, update, versions, per-project disable.",
       "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
+      'App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.',
     ],
-    accept: ["The pack switch shows why it is disabled.", "A skill update creates a new version."],
+    accept: [
+      "The pack switch shows why it is disabled.",
+      "A skill update creates a new version.",
+      "An invalid sample rate is refused with its field path; a saved DSN is never shown in full again.",
+    ],
     refs: [
+      ["P", "6. Config, composition and observability"],
       ["P", "4. Workflow packs"],
       ["P", "5. Skills shipped by livespec"],
       ["P", "2b. Tools and MCP servers the runtime brings (proposal)"],

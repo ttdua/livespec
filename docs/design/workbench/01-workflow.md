@@ -381,6 +381,8 @@ others, other people's PR reviews.
 | app | orchestrator pool, worker pool (agents, models, tiers, scores, concurrency) | — |
 | app | decider list and strategy | rules only |
 | app | total sessions, concurrent Shapings | to settle in the session pool |
+| app (`config.toml`) | telemetry: DSN, environment, traces sample rate, logs on/off | no DSN (off) |
+| app (`config.toml`) | log level | `info` |
 | project | connection, orchestrator model | chosen when added |
 | project | mode | `standard` |
 | project | frontier switch | off |

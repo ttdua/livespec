@@ -258,3 +258,47 @@ under the app data dir, and delivers it by the agent's **delivery method**:
 - A name collision between a livespec skill and an agent skill is warned about
   once per session; the role prompt names the livespec skill explicitly.
 - Delivery is recorded per session ("context received"), as Multica does.
+
+## 6. Config, composition and observability
+
+### Bootstrap config (`AppConfig`)
+
+- One typed, validated `AppConfig` value with sections `server`, `storage`,
+  `telemetry` and `log`; parsed once at start, frozen, never re-read.
+- Sources, highest first: argv (`--port`, `--no-open`) > env (`LIVESPEC_*`) >
+  `<data dir>/config.toml` > defaults. `LIVESPEC_DATA_DIR` and the OS default
+  locate the data dir, so they are resolved before the file is read.
+- Invalid values fail the start with the source and field path
+  (`config.toml: telemetry.traces_sample_rate must be 0..1`).
+- The app settings page edits `config.toml`: atomic write (temp file + rename),
+  mode `0600` (the DSN is a secret), unknown keys preserved, "restart to apply"
+  shown after a save. No hot reload.
+- Only bootstrap values live here: what is needed before the database opens.
+  Domain settings (projects root, pools, deciders, project settings) stay in
+  SQLite (`project-settings`).
+
+### Composition root and DI container
+
+- `@livespec/di`: typed tokens, `singleton` / `scoped` / `transient`
+  lifetimes, scopes `app` → `project` → `change` → `request`, disposal in
+  reverse creation order wired to the shutdown registry. No decorators, no
+  `reflect-metadata`.
+- One composition root (`apps/web/src/lib/server/composition/`) binds every
+  port to its adapter from `AppConfig`; no module reads `process.env` or argv
+  itself. Tests build a container with fakes.
+- pi-acp (Rust) uses constructor injection; the daemon passes its config when
+  it spawns the adapter.
+
+### Observability (Sentry protocol, Rustrak)
+
+- `Logger` and `Tracer` ports in `domain-contracts`, with no-op fakes; the
+  domain never imports a Sentry package.
+- Local sink always on: JSON lines under `<data dir>/logs/`, rotated.
+- When `telemetry.dsn` is set: `@sentry/bun` in the daemon, `@sentry/sveltekit`
+  in the browser, the `sentry` crate with `sentry-tracing` in pi-acp; errors,
+  traces (session turns, tool calls, outbox effects, HTTP), logs and release
+  health go to the DSN, e.g. a self-hosted Rustrak server.
+- Trace context crosses process lines: daemon → pi-acp through ACP `_meta`
+  (`sentry-trace`, `baggage`).
+- Scrubbing in `beforeSend`: URL token `?t=`, cookies, forge tokens, env values
+  and prompt or file contents; `sendDefaultPii` off.
