@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/store` from `packages/sample` as `@livespec/store` (exports `.` and `./testing`), add exact-pinned `kysely@0.29.9` and `kysely-bun-sqlite-dialect@1.0.0` with `bun add -E`, run `bun install` (design D-1)
-- [ ] 1.2 Test then implement `openStore(path)` in `src/connection.ts`: file creation, WAL, `foreign_keys`, `busy_timeout >= 5000`, immediate transactions, closing through Kysely's `destroy()` (spec: Store connection; design D-2)
+- [x] 1.1 Create `packages/store` from `packages/sample` as `@livespec/store` (exports `.` and `./testing`), add exact-pinned `kysely@0.29.9` and `kysely-bun-sqlite-dialect@1.0.0` with `bun add -E`, run `bun install` (design D-1)
+- [x] 1.2 Test then implement `openStore(path)` in `src/connection.ts`: file creation, WAL, `foreign_keys`, `busy_timeout >= 5000`, immediate transactions, closing through Kysely's `destroy()` (spec: Store connection; design D-2)
 
 ## 2. Migrations and composed database type
 
