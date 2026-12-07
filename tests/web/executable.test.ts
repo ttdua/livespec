@@ -403,3 +403,37 @@ test.skipIf(nonLoopbackIPv4() === undefined)("listens on loopback only", async (
   const address = nonLoopbackIPv4() ?? "";
   await expect(Bun.connect({ hostname: address, port, socket: { data() {} } })).rejects.toThrow();
 });
+
+test("first start creates the database and log", async () => {
+  const { data } = await start({ args: ["--no-open"] });
+  expect(await Bun.file(join(data, "livespec.db")).exists()).toBe(true);
+  expect(await Bun.file(join(data, "logs", "livespec.log")).exists()).toBe(true);
+});
+
+test("container failure stops start-up", async () => {
+  const data = await tempDir();
+  const { code, stderr } = await expectStartupFailure({
+    args: ["--no-open"],
+    dataDir: data,
+    env: { LIVESPEC_STORAGE_DATABASE_PATH: join(data, "missing", "dir", "x.db") },
+  });
+  expect(code).toBe(1);
+  expect(stderr.trim()).not.toBe("");
+  expect(await Bun.file(join(data, "instance.json")).exists()).toBe(false);
+});
+
+test("second launch does not open the database", async () => {
+  const first = await start({ args: ["--no-open"] });
+  const second = await spawnServer({
+    args: ["--no-open"],
+    dataDir: first.data,
+    env: { LIVESPEC_STORAGE_DATABASE_PATH: join(first.data, "missing", "x.db") },
+  });
+  const code = await Promise.race([
+    second.proc.exited,
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ]);
+  expect(code).toBe(0);
+  await Bun.sleep(50);
+  expect(second.capture.stderr).toBe("");
+});
