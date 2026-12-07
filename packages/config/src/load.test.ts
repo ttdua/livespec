@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError } from "./errors.ts";
+import { createConfigFileStore } from "./file-store.ts";
 import { loadAppConfig } from "./load.ts";
 
 let dir: string;
@@ -182,5 +183,15 @@ describe("Validation names the source and field", () => {
       home: "/h",
     });
     expect((await failure(run)).message).toBe("LIVESPEC_DATA_DIR: must be an absolute path");
+  });
+});
+
+describe("Removing a key", () => {
+  test("Removing a key → default", async () => {
+    const store = createConfigFileStore(join(dir, "config.toml"));
+    await store.write({ log: { level: "warn" } });
+    expect((await load()).log.level).toBe("warn");
+    await store.write({ log: { level: null } });
+    expect((await load()).log.level).toBe("info");
   });
 });
