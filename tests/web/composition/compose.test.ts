@@ -6,10 +6,16 @@ import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
+import { createTeaLogins, type ForgeAdapters, type KnownTokens } from "@livespec/forge";
+import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
+  AccountDirectoryToken,
   ClockToken,
+  ForgeConnectionsToken,
   IdGeneratorToken,
+  ScopeCheckToken,
+  TokenSourceToken,
   LoggerToken,
   StoreToken,
   TracerToken,
@@ -34,6 +40,16 @@ const exists = (p: string) =>
     () => true,
     () => false,
   );
+// Real tea reader, fake gh: the machine's gh never runs.
+const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
+  gh: new FakeGhCli(),
+  tea: createTeaLogins(c.forge.teaConfigPaths),
+  githubScopes: new FakeGithubScopes(),
+  giteaProbe: new FakeGiteaProbe(),
+  knownTokens,
+});
+const compose = (c: AppConfig, deps: Parameters<typeof composeApp>[1] = {}) =>
+  composeApp(c, { forge: forgeDeps, ...deps });
 const config = (overrides: DeepPartial<AppConfig> = {}) =>
   testAppConfig({
     ...overrides,
@@ -43,9 +59,16 @@ const config = (overrides: DeepPartial<AppConfig> = {}) =>
 
 describe("composeApp", () => {
   test("container from AppConfig", async () => {
-    app = await composeApp(config());
+    app = await compose(config());
     const tables = await app.resolve(StoreToken).selectFrom("store_effects").selectAll().execute();
     expect(tables).toEqual([]);
+    expect(
+      await app.resolve(StoreToken).selectFrom("forge_connections").selectAll().execute(),
+    ).toEqual([]);
+    app.resolve(AccountDirectoryToken);
+    app.resolve(ForgeConnectionsToken);
+    app.resolve(TokenSourceToken);
+    app.resolve(ScopeCheckToken);
     app.resolve(ClockToken);
     app.resolve(IdGeneratorToken);
     app.resolve(TracerToken);
@@ -55,7 +78,7 @@ describe("composeApp", () => {
   });
 
   test("settings reach the adapters", async () => {
-    app = await composeApp(config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }));
+    app = await compose(config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }));
     const res = await app.resolve(StoreToken).executeQuery(rawQuery("pragma busy_timeout"));
     expect(res.rows).toEqual([{ timeout: 7000 }]);
     const logger = app.resolve(LoggerToken);
@@ -111,7 +134,7 @@ describe("composeApp", () => {
 
   test("first log failure is printed once", async () => {
     const messages: string[] = [];
-    app = await composeApp(config(), { err: (m) => messages.push(m) });
+    app = await compose(config(), { err: (m) => messages.push(m) });
     await rm(join(dir, "logs"), { recursive: true });
     await writeFile(join(dir, "logs"), "blocked");
     const logger = app.resolve(LoggerToken);
@@ -119,5 +142,32 @@ describe("composeApp", () => {
     logger.error("two");
     expect(messages).toHaveLength(1);
     await app.dispose();
+  });
+
+  test("Tea config path reaches the forge services", async () => {
+    const tea = join(dir, "tea.yml");
+    await writeFile(
+      tea,
+      "logins:\n  - name: work\n    url: https://git.example\n    user: dana\n    token: t0k\n",
+    );
+    app = await compose(config({ forge: { teaConfigPaths: [tea] } }));
+    const list = await app.resolve(AccountDirectoryToken).list();
+    expect(list.accounts.map((a) => a.ref)).toContain("gitea:git.example:work");
+  });
+
+  test("Connection survives a restart", async () => {
+    const tea = join(dir, "tea.yml");
+    await writeFile(
+      tea,
+      "logins:\n  - name: work\n    url: https://git.example\n    user: dana\n    token: t0k\n",
+    );
+    const cfg = config({ forge: { teaConfigPaths: [tea] } });
+    app = await compose(cfg);
+    const connected = await app.resolve(ForgeConnectionsToken).connect("gitea:git.example:work");
+    expect(connected.ok).toBe(true);
+    await app.dispose();
+    app = await compose(cfg);
+    const got = await app.resolve(ForgeConnectionsToken).get("gitea:git.example:work");
+    expect(got.ok && got.value.user).toBe("dana");
   });
 });
