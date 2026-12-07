@@ -1,0 +1,100 @@
+import {
+  domainError,
+  err,
+  ok,
+  type GitAuth,
+  type GitErrorCode,
+  type Result,
+} from "@livespec/contracts";
+import type { DomainError } from "@livespec/contracts";
+import { credentialEnv, redact } from "./credentials.ts";
+import { mapGitError } from "./errors.ts";
+import { bunCommandRunner, type CommandResult, type CommandRunner } from "./runner.ts";
+
+export type GitFailure = DomainError<GitErrorCode>;
+export type GitResult<T> = Result<T, GitFailure>;
+
+export type ExecOptions = {
+  readonly cwd?: string;
+  readonly auth?: GitAuth;
+  readonly network?: boolean;
+  /** Code for a non-zero exit that matches no known stderr pattern. */
+  readonly fallback?: GitErrorCode;
+};
+
+export type ExecConfig = {
+  readonly runner?: CommandRunner;
+  readonly env?: Readonly<Record<string, string>>;
+  readonly localTimeoutMs?: number;
+  readonly networkTimeoutMs?: number;
+};
+
+const MIN_VERSION = [2, 32] as const;
+const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };
+
+function versionTooOld(output: string): boolean {
+  const match = /(\d+)\.(\d+)/.exec(output);
+  if (match === null) return true;
+  const [major, minor] = [Number(match[1]), Number(match[2])];
+  return major < MIN_VERSION[0] || (major === MIN_VERSION[0] && minor < MIN_VERSION[1]);
+}
+
+/** Runs git commands with a stable environment, timeouts, redaction and a one-time version check. */
+export class GitExec {
+  readonly #runner: CommandRunner;
+  readonly #env: Readonly<Record<string, string>>;
+  readonly #localTimeoutMs: number;
+  readonly #networkTimeoutMs: number;
+  #version: Promise<GitFailure | null> | undefined;
+
+  constructor(config: ExecConfig = {}) {
+    this.#runner = config.runner ?? bunCommandRunner;
+    this.#env = { ...BASE_ENV, ...config.env };
+    this.#localTimeoutMs = config.localTimeoutMs ?? 60_000;
+    this.#networkTimeoutMs = config.networkTimeoutMs ?? 600_000;
+  }
+
+  /** Run a command; only spawn problems, timeouts and an old git are errors. */
+  async raw(args: readonly string[], opts: ExecOptions = {}): Promise<GitResult<CommandResult>> {
+    this.#version ??= this.#checkVersion();
+    const tooOld = await this.#version;
+    if (tooOld !== null) return err(tooOld);
+    const env = opts.auth === undefined ? this.#env : { ...this.#env, ...credentialEnv(opts.auth) };
+    const timeoutMs = opts.network === true ? this.#networkTimeoutMs : this.#localTimeoutMs;
+    try {
+      const result = await this.#runner(args, { cwd: opts.cwd, env, timeoutMs });
+      if (result.timedOut) return err(domainError("failed", `git ${args[0]} timed out`));
+      return ok(result);
+    } catch (error) {
+      const message = redact(error instanceof Error ? error.message : String(error), opts.auth);
+      return err(domainError("failed", message));
+    }
+  }
+
+  /** Run a command; a non-zero exit becomes a mapped, redacted error. */
+  async run(args: readonly string[], opts: ExecOptions = {}): Promise<GitResult<CommandResult>> {
+    const result = await this.raw(args, opts);
+    if (!result.ok || result.value.code === 0) return result;
+    return err(this.failure(args, result.value, opts));
+  }
+
+  failure(args: readonly string[], result: CommandResult, opts: ExecOptions = {}): GitFailure {
+    const stderr = result.stderr.trim();
+    const text = stderr === "" ? `git ${args[0]} exited with ${result.code}` : stderr;
+    return domainError(mapGitError(stderr, opts.fallback), redact(text, opts.auth));
+  }
+
+  async #checkVersion(): Promise<GitFailure | null> {
+    try {
+      const result = await this.#runner(["--version"], {
+        env: this.#env,
+        timeoutMs: this.#localTimeoutMs,
+      });
+      if (result.code === 0 && !versionTooOld(result.stdout)) return null;
+      return domainError("failed", "git 2.32 or later is required");
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return domainError("failed", `git is not available: ${reason}`);
+    }
+  }
+}

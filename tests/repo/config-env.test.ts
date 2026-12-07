@@ -5,7 +5,11 @@ import { ROOT, stripComments } from "./helpers.ts";
 
 type SourceFile = { path: string; text: string };
 
-const EXEMPT = ["packages/config/src/", "packages/adapter-bun/"];
+const EXEMPT = [
+  "packages/config/src/",
+  "packages/adapter-bun/",
+  "packages/repo-git/src/git-cli/runner.ts",
+];
 
 type Pattern = { re: RegExp; label: string };
 

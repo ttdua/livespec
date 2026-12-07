@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test";
+import { bunCommandRunner } from "./runner.ts";
+
+describe("bunCommandRunner", () => {
+  test("runs git and captures output", async () => {
+    const result = await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000 });
+    expect(result.code).toBe(0);
+    expect(result.stdout.startsWith("git version")).toBe(true);
+    expect(result.timedOut).toBe(false);
+  });
+
+  test("passes the given environment to git", async () => {
+    const result = await bunCommandRunner(["var", "GIT_AUTHOR_IDENT"], {
+      env: { GIT_AUTHOR_NAME: "Zed", GIT_AUTHOR_EMAIL: "z@example.com" },
+      timeoutMs: 5000,
+    });
+    expect(result.stdout).toContain("Zed <z@example.com>");
+  });
+
+  test("kills a command that exceeds the timeout", async () => {
+    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 100,
+    });
+    expect(result.timedOut).toBe(true);
+  });
+});

@@ -1,0 +1,301 @@
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
+import {
+  domainError,
+  err,
+  ok,
+  type CommitInfo,
+  type GitAuth,
+  type GitErrorCode,
+  type GitPort,
+  type GitStatus,
+  type MergeOutcome,
+  type Trailer,
+  type WorktreeInfo,
+} from "@livespec/contracts";
+import type { Async } from "@livespec/contracts";
+import { appendExcludes } from "./exclude-file.ts";
+import { GitExec, type GitResult } from "./exec.ts";
+import { canonicalPath, pathExists } from "./paths.ts";
+import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
+import { repositoryRoot } from "./repo.ts";
+import type { CommandRunner } from "./runner.ts";
+
+export type GitCliOptions = {
+  readonly runner?: CommandRunner;
+  readonly env?: Readonly<Record<string, string>>;
+  /** Timeout of local commands; default 60 000. */
+  readonly localTimeoutMs?: number;
+  /** Timeout of `clone`, `fetch` and `push`; default 600 000. */
+  readonly networkTimeoutMs?: number;
+};
+
+type G<T> = Async<T, GitErrorCode>;
+
+/** `GitPort` over the system `git` binary. */
+export class GitCli implements GitPort {
+  readonly #exec: GitExec;
+
+  constructor(opts: GitCliOptions = {}) {
+    this.#exec = new GitExec(opts);
+  }
+
+  async clone(url: string, dir: string, auth?: GitAuth): G<void> {
+    const target = await canonicalPath(dir);
+    const existed = await pathExists(target);
+    const result = await this.#exec.run(["clone", "--origin", "origin", "--", url, target], {
+      auth,
+      network: true,
+    });
+    if (result.ok) return ok(undefined);
+    if (!existed) await rm(target, { recursive: true, force: true });
+    return result;
+  }
+
+  async getConfig(repoDir: string, key: string): G<string | null> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const result = await this.#exec.raw(["config", "--local", "--get", key], { cwd: cwd.value });
+    if (!result.ok) return result;
+    const { code, stdout, stderr } = result.value;
+    if (code === 0) return ok(stdout.replace(/\n$/, ""));
+    if (code === 1 && stderr.trim() === "") return ok(null);
+    return err(this.#exec.failure(["config"], result.value));
+  }
+
+  async setConfig(repoDir: string, key: string, value: string): G<void> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    return this.#discard(
+      await this.#exec.run(["config", "--local", key, value], { cwd: cwd.value }),
+    );
+  }
+
+  async addExcludes(repoDir: string, patterns: readonly string[]): G<void> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const common = await this.#exec.run(["rev-parse", "--git-common-dir"], { cwd: cwd.value });
+    if (!common.ok) return common;
+    try {
+      await appendExcludes(resolve(cwd.value, common.value.stdout.trim()), patterns);
+      return ok(undefined);
+    } catch (error) {
+      return err(domainError("failed", `cannot write exclude file: ${String(error)}`));
+    }
+  }
+
+  async fetch(repoDir: string, auth?: GitAuth): G<void> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    return this.#discard(
+      await this.#exec.run(["fetch", "--prune", "origin"], { cwd: cwd.value, auth, network: true }),
+    );
+  }
+
+  async addWorktree(
+    repoDir: string,
+    opts: { readonly path: string; readonly branch: string; readonly from: string },
+  ): G<WorktreeInfo> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const path = await canonicalPath(opts.path);
+    const added = await this.#exec.run(["worktree", "add", "-b", opts.branch, path, opts.from], {
+      cwd: cwd.value,
+    });
+    if (!added.ok) return added;
+    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: path });
+    if (!head.ok) return head;
+    return ok({ path, branch: opts.branch, head: head.value.stdout.trim() });
+  }
+
+  async listWorktrees(repoDir: string): G<readonly WorktreeInfo[]> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const listed = await this.#exec.run(["worktree", "list", "--porcelain"], { cwd: cwd.value });
+    if (!listed.ok) return listed;
+    const entries = parseWorktrees(listed.value.stdout);
+    return ok(
+      await Promise.all(
+        entries.map(async (entry) => ({ ...entry, path: await canonicalPath(entry.path) })),
+      ),
+    );
+  }
+
+  async removeWorktree(
+    repoDir: string,
+    path: string,
+    opts?: { readonly force?: boolean },
+  ): G<void> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const listed = await this.listWorktrees(repoDir);
+    if (!listed.ok) return listed;
+    const target = await canonicalPath(path);
+    const index = listed.value.findIndex((entry) => entry.path === target);
+    if (index < 0) return err(domainError("not-found", `no worktree at ${path}`));
+    if (index === 0) return err(domainError("failed", "the main worktree cannot be removed"));
+    const force = opts?.force === true;
+    if (!force) {
+      const changed = await this.#changedPaths(target);
+      if (!changed.ok) return changed;
+      if (changed.value.length > 0)
+        return err(domainError("dirty", `worktree has changes: ${path}`));
+    }
+    const args = force ? ["worktree", "remove", "--force", target] : ["worktree", "remove", target];
+    return this.#discard(await this.#exec.run(args, { cwd: cwd.value }));
+  }
+
+  async deleteBranch(repoDir: string, branch: string): G<void> {
+    const cwd = await repositoryRoot(this.#exec, repoDir);
+    if (!cwd.ok) return cwd;
+    const known = await this.#exec.raw(
+      ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`],
+      {
+        cwd: cwd.value,
+      },
+    );
+    if (!known.ok) return known;
+    if (known.value.code !== 0) return err(domainError("not-found", `no such branch: ${branch}`));
+    const listed = await this.listWorktrees(repoDir);
+    if (!listed.ok) return listed;
+    if (listed.value.some((entry) => entry.branch === branch)) {
+      return err(domainError("failed", `branch is checked out in a worktree: ${branch}`));
+    }
+    return this.#discard(await this.#exec.run(["branch", "-D", "--", branch], { cwd: cwd.value }));
+  }
+
+  async status(dir: string): G<GitStatus> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
+    if (!head.ok) return head;
+    const state = await this.#exec.run(STATUS_ARGS, { cwd: cwd.value });
+    if (!state.ok) return state;
+    const { branch, changed } = parseStatus(state.value.stdout);
+    return ok({ branch, head: head.value.stdout.trim(), clean: changed.length === 0, changed });
+  }
+
+  async commitAll(
+    dir: string,
+    opts: { readonly message: string; readonly trailers?: readonly Trailer[] },
+  ): G<CommitInfo> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const staged = await this.#exec.run(["add", "-A"], { cwd: cwd.value });
+    if (!staged.ok) return staged;
+    const pending = await this.#exec.raw(["diff", "--cached", "--quiet"], { cwd: cwd.value });
+    if (!pending.ok) return pending;
+    if (pending.value.code === 0) return err(domainError("nothing-to-commit", "nothing to commit"));
+    const trailers = (opts.trailers ?? []).flatMap((t) => ["--trailer", `${t.key}: ${t.value}`]);
+    const made = await this.#exec.run(["commit", "-m", opts.message, ...trailers], {
+      cwd: cwd.value,
+    });
+    if (!made.ok) return made;
+    return this.readCommit(dir, "HEAD");
+  }
+
+  async readCommit(dir: string, ref: string): G<CommitInfo> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const format = "--format=%H%x00%P%x00%B%x00%(trailers:only,unfold)";
+    const log = await this.#exec.run(["log", "-1", format, ref, "--"], { cwd: cwd.value });
+    if (!log.ok) return log;
+    const commit = parseCommit(log.value.stdout);
+    return commit === null ? err(domainError("failed", "unreadable commit")) : ok(commit);
+  }
+
+  async resolveRef(dir: string, ref: string): G<string> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const result = await this.#exec.raw(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
+      cwd: cwd.value,
+    });
+    if (!result.ok) return result;
+    if (result.value.code === 0) return ok(result.value.stdout.trim());
+    return err(domainError("not-found", `unknown ref: ${ref}`));
+  }
+
+  async isAncestor(dir: string, ancestor: string, descendant: string): G<boolean> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const result = await this.#exec.raw(["merge-base", "--is-ancestor", ancestor, descendant], {
+      cwd: cwd.value,
+    });
+    if (!result.ok) return result;
+    if (result.value.code === 0) return ok(true);
+    if (result.value.code === 1) return ok(false);
+    return err(this.#exec.failure(["merge-base"], result.value, { fallback: "not-found" }));
+  }
+
+  async merge(dir: string, ref: string, opts: { readonly message: string }): G<MergeOutcome> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const clean = await this.#requireClean(cwd.value);
+    if (!clean.ok) return clean;
+    const args = ["merge", "--no-ff", "-m", opts.message, ref];
+    const merged = await this.#exec.raw(args, { cwd: cwd.value });
+    if (!merged.ok) return merged;
+    if (merged.value.code !== 0) return this.#mergeFailure(cwd.value, args, merged.value);
+    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
+    return head.ok ? ok({ sha: head.value.stdout.trim() }) : head;
+  }
+
+  async fastForward(dir: string, ref: string): G<string> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const clean = await this.#requireClean(cwd.value);
+    if (!clean.ok) return clean;
+    const merged = await this.#exec.run(["merge", "--ff-only", ref], { cwd: cwd.value });
+    if (!merged.ok) return merged;
+    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
+    return head.ok ? ok(head.value.stdout.trim()) : head;
+  }
+
+  async push(
+    dir: string,
+    opts: { readonly url: string; readonly branch: string; readonly auth?: GitAuth },
+  ): G<void> {
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const refspec = `refs/heads/${opts.branch}:refs/heads/${opts.branch}`;
+    return this.#discard(
+      await this.#exec.run(["push", opts.url, refspec], {
+        cwd: cwd.value,
+        auth: opts.auth,
+        network: true,
+      }),
+    );
+  }
+
+  #discard(result: GitResult<unknown>): GitResult<void> {
+    return result.ok ? ok(undefined) : result;
+  }
+
+  async #changedPaths(cwd: string): Promise<GitResult<readonly string[]>> {
+    const state = await this.#exec.run(STATUS_ARGS, { cwd });
+    return state.ok ? ok(parseStatus(state.value.stdout).changed) : state;
+  }
+
+  async #requireClean(cwd: string): Promise<GitResult<void>> {
+    const changed = await this.#changedPaths(cwd);
+    if (!changed.ok) return changed;
+    if (changed.value.length === 0) return ok(undefined);
+    return err(domainError("dirty", "worktree has uncommitted changes"));
+  }
+
+  /** Abort a failed merge, reporting conflicts with their paths. */
+  async #mergeFailure(
+    cwd: string,
+    args: readonly string[],
+    merged: Parameters<GitExec["failure"]>[1],
+  ): Promise<GitResult<never>> {
+    const unmerged = await this.#exec.run(["diff", "--name-only", "--diff-filter=U"], { cwd });
+    const paths = unmerged.ok ? unmerged.value.stdout.split("\n").filter((p) => p !== "") : [];
+    if (paths.length === 0) return err(this.#exec.failure(args, merged));
+    const aborted = await this.#exec.run(["merge", "--abort"], { cwd });
+    if (!aborted.ok) return aborted;
+    return err(domainError("conflict", `merge conflict in ${paths.join(", ")}`, { paths }));
+  }
+}
+
+const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];

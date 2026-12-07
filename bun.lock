@@ -63,6 +63,12 @@
         "@livespec/contracts": "workspace:*",
       },
     },
+    "packages/repo-git": {
+      "name": "@livespec/repo-git",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+      },
+    },
     "packages/sample": {
       "name": "@livespec/sample",
     },
@@ -159,6 +165,8 @@
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
+
+    "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
