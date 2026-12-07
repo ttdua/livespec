@@ -27,7 +27,8 @@ export function sqliteProjectRepository(db: Kysely<ProjectsTables>): ProjectRepo
       try {
         await db.insertInto("projects").values(projectToRow(project)).execute();
       } catch (error) {
-        if (isRepoUniqueViolation(error)) {
+        // A duplicate id is a defect even when the repository also collides.
+        if (isRepoUniqueViolation(error) && !(await idTaken(db, project.id))) {
           const { host, owner, name } = project.repo;
           return err(
             domainError("project-exists", `project ${host}/${owner}/${name} already exists`),
@@ -81,4 +82,9 @@ export function sqliteProjectRepository(db: Kysely<ProjectsTables>): ProjectRepo
       return rows.map(rowToProject);
     },
   };
+}
+
+async function idTaken(db: Kysely<ProjectsTables>, id: string): Promise<boolean> {
+  const row = await db.selectFrom("projects").select("id").where("id", "=", id).executeTakeFirst();
+  return row !== undefined;
 }

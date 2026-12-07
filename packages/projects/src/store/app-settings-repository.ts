@@ -23,7 +23,7 @@ export function sqliteAppSettingsRepository(db: Kysely<ProjectsTables>): AppSett
         .values({ id: 1, version: value.version, settings: JSON.stringify(value.value) })
         .onConflict((oc) => oc.doNothing())
         .executeTakeFirst();
-      if (inserted.numInsertedOrUpdatedRows === 0n) return false;
+      if (!inserted.numInsertedOrUpdatedRows) return false; // undefined or 0n
       await db.insertInto("app_settings_versions").values(appHistoryToRow(history)).execute();
       return true;
     },

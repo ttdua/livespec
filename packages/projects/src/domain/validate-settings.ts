@@ -7,6 +7,7 @@ import {
   SPEC_CONCURRENCIES,
   type AppSettings,
   type AppSettingsPatch,
+  type ProjectSettings,
   type ProjectSettingsPatch,
 } from "./values.ts";
 
@@ -120,4 +121,44 @@ export function validateAppSettingsPatch(
     } else c.at(`settings.${key}`, "unknown setting");
   }
   return c.finish(out);
+}
+
+function requireKeys(c: IssueCollector, prefix: string, raw: object, keys: Iterable<string>): void {
+  for (const key of keys) {
+    if (!Object.hasOwn(raw, key)) c.at(`${prefix}.${key}`, "required");
+  }
+}
+
+/** Validates a complete stored value: the patch checks plus every key present. */
+export function validateProjectSettings(value: unknown): Result<ProjectSettings, InvalidSettings> {
+  if (!isObject(value)) return notObject();
+  const c = new IssueCollector();
+  const checked = checkEntries(c, "settings", value, PROJECT_CHECKS);
+  requireKeys(c, "settings", value, PROJECT_CHECKS.keys());
+  return c.finish(checked as ProjectSettings);
+}
+
+export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
+  if (!isObject(value)) return notObject();
+  const c = new IssueCollector();
+  const root = value["projectsRoot"];
+  if (!Object.hasOwn(value, "projectsRoot")) c.at("settings.projectsRoot", "required");
+  else if (!isAbsolutePath(root)) c.at("settings.projectsRoot", "must be an absolute path");
+  const rawLimits = value["limits"];
+  let limits: Record<string, unknown> = {};
+  if (!Object.hasOwn(value, "limits")) c.at("settings.limits", "required");
+  else if (!isObject(rawLimits)) c.at("settings.limits", "must be an object");
+  else {
+    limits = checkEntries(c, "settings.limits", rawLimits, LIMIT_CHECKS);
+    requireKeys(c, "settings.limits", rawLimits, LIMIT_CHECKS.keys());
+    const { totalSessions, shapingSessions } = limits;
+    if (
+      typeof totalSessions === "number" &&
+      typeof shapingSessions === "number" &&
+      shapingSessions > totalSessions
+    ) {
+      c.at("settings.limits.shapingSessions", "must not exceed totalSessions");
+    }
+  }
+  return c.finish({ projectsRoot: root, limits } as AppSettings);
 }

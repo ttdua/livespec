@@ -81,6 +81,12 @@ export function describeRepositoryContract(label: string, setup: Setup): void {
       if (!second.ok) expect(second.error.code).toBe("project-exists");
     });
 
+    test("duplicate id rejects even with the same repository", async () => {
+      const project = projectOf("p1", "api", 1000);
+      await repos.projects.insert(project, historyOf(1, SETTINGS));
+      await expect(repos.projects.insert(project, historyOf(1, SETTINGS))).rejects.toThrow();
+    });
+
     test("saveSettings succeeds once for a version, then conflicts", async () => {
       const project = projectOf("p1", "api", 1000);
       await repos.projects.insert(project, historyOf(1, SETTINGS));

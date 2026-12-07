@@ -28,6 +28,7 @@ export class InMemoryRepositories {
         return project === undefined ? undefined : copy(project);
       },
       insert: async (project, history) => {
+        if (this.projects.has(project.id)) throw new Error(`duplicate project id ${project.id}`);
         const { host, owner, name } = project.repo;
         const taken = [...this.projects.values()].some(
           (p) => p.repo.host === host && p.repo.owner === owner && p.repo.name === name,
@@ -36,7 +37,6 @@ export class InMemoryRepositories {
           return err(
             domainError("project-exists", `project ${host}/${owner}/${name} already exists`),
           );
-        if (this.projects.has(project.id)) throw new Error(`duplicate project id ${project.id}`);
         this.projects.set(project.id, copy(project));
         this.projectHistory.set(project.id, [copy(history)]);
         return ok(undefined);

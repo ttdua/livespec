@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { AppSettings } from "./values.ts";
-import { validateAppSettingsPatch, validateProjectSettingsPatch } from "./validate-settings.ts";
+import {
+  validateAppSettings,
+  validateAppSettingsPatch,
+  validateProjectSettings,
+  validateProjectSettingsPatch,
+} from "./validate-settings.ts";
 
 function projectPaths(patch: unknown): string[] {
   const r = validateProjectSettingsPatch(patch);
@@ -90,5 +95,70 @@ describe("validateAppSettingsPatch", () => {
   });
   test("null limits", () => {
     expect(appPaths({ limits: null })).toEqual(["settings.limits"]);
+  });
+});
+
+describe("validateProjectSettings", () => {
+  const full = {
+    connection: "main",
+    orchestratorModel: { agentId: "claude", modelId: "opus" },
+    mode: "budget",
+    frontier: true,
+    planGate: "on-escalation",
+    dependencyBlock: "build",
+    specConcurrency: "detect",
+    workflowPack: "superpowers",
+  };
+  const paths = (v: unknown): string[] => {
+    const r = validateProjectSettings(v);
+    if (r.ok) throw new Error("expected failure");
+    return r.error.details.issues.map((i) => i.path);
+  };
+  test("complete value is returned", () => {
+    const r = validateProjectSettings(full);
+    expect(r.ok && (r.value as unknown)).toEqual(full);
+  });
+  test("missing key is required", () => {
+    const { workflowPack: _omit, ...partial } = full;
+    const r = validateProjectSettings(partial);
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.workflowPack", message: "required" },
+    ]);
+  });
+  test("bad value and unknown key are reported", () => {
+    expect(paths({ ...full, mode: "turbo", colour: "red" })).toEqual([
+      "settings.mode",
+      "settings.colour",
+    ]);
+  });
+  test("non-object", () => {
+    expect(paths(null)).toEqual(["settings"]);
+  });
+});
+
+describe("validateAppSettings", () => {
+  const full = { projectsRoot: "/data", limits: { totalSessions: 8, shapingSessions: 2 } };
+  const paths = (v: unknown): string[] => {
+    const r = validateAppSettings(v);
+    if (r.ok) throw new Error("expected failure");
+    return r.error.details.issues.map((i) => i.path);
+  };
+  test("complete value is returned", () => {
+    const r = validateAppSettings(full);
+    expect(r.ok && r.value).toEqual(full);
+  });
+  test("missing keys are required", () => {
+    expect(paths({})).toEqual(["settings.projectsRoot", "settings.limits"]);
+    expect(paths({ projectsRoot: "/d", limits: { totalSessions: 8 } })).toEqual([
+      "settings.limits.shapingSessions",
+    ]);
+  });
+  test("shaping above total and relative root", () => {
+    expect(
+      paths({ projectsRoot: "rel", limits: { totalSessions: 2, shapingSessions: 5 } }),
+    ).toEqual(["settings.projectsRoot", "settings.limits.shapingSessions"]);
+  });
+  test("non-object", () => {
+    expect(paths("x")).toEqual(["settings"]);
   });
 });

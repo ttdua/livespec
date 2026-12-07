@@ -1,9 +1,5 @@
 import type { ProjectId } from "@livespec/contracts";
-import { isObject } from "../domain/fields.ts";
-import {
-  validateAppSettingsPatch,
-  validateProjectSettingsPatch,
-} from "../domain/validate-settings.ts";
+import { validateAppSettings, validateProjectSettings } from "../domain/validate-settings.ts";
 import type {
   AppSettings,
   ForgeKind,
@@ -16,23 +12,6 @@ import type {
   ProjectSettingsVersionsTable,
   ProjectsTable,
 } from "./schema.ts";
-
-const PROJECT_KEYS = [
-  "connection",
-  "orchestratorModel",
-  "mode",
-  "frontier",
-  "planGate",
-  "dependencyBlock",
-  "specConcurrency",
-  "workflowPack",
-] as const;
-
-// Placeholder only used to bound `shapingSessions`; completeness is checked separately.
-const LIMITS_CONTEXT: AppSettings = {
-  projectsRoot: "/",
-  limits: { totalSessions: 2 ** 31, shapingSessions: 1 },
-};
 
 function parseJson(text: string): unknown {
   try {
@@ -48,45 +27,22 @@ function describe(issues: readonly { path: string; message: string }[]): string 
 
 /** Parses stored project settings; throws `corrupt settings for project <id>: …` on any defect. */
 export function parseProjectSettings(id: string, text: string): ProjectSettings {
-  const raw = parseJson(text);
-  const checked = validateProjectSettingsPatch(
-    isObject(raw) ? Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v])) : raw,
-  );
-  const fail = (why: string): never => {
-    throw new Error(`corrupt settings for project ${id}: ${why}`);
-  };
-  if (!checked.ok) return fail(describe(checked.error.details.issues));
-  const missing = PROJECT_KEYS.filter((k) => !(k in checked.value));
-  if (missing.length > 0) return fail(`missing ${missing.join(", ")}`);
-  return checked.value as ProjectSettings;
+  const checked = validateProjectSettings(parseJson(text));
+  if (checked.ok) return checked.value;
+  throw new Error(`corrupt settings for project ${id}: ${describe(checked.error.details.issues)}`);
 }
 
 /** Parses stored app settings; throws `corrupt app settings: …` on any defect. */
 export function parseAppSettings(text: string): AppSettings {
-  const raw = parseJson(text);
-  const checked = validateAppSettingsPatch(raw, LIMITS_CONTEXT);
-  const fail = (why: string): never => {
-    throw new Error(`corrupt app settings: ${why}`);
-  };
-  if (!checked.ok) return fail(describe(checked.error.details.issues));
-  const { projectsRoot, limits } = checked.value;
-  if (
-    projectsRoot === undefined ||
-    limits?.totalSessions === undefined ||
-    limits.shapingSessions === undefined
-  ) {
-    return fail("missing keys");
-  }
-  return {
-    projectsRoot,
-    limits: { totalSessions: limits.totalSessions, shapingSessions: limits.shapingSessions },
-  };
+  const checked = validateAppSettings(parseJson(text));
+  if (checked.ok) return checked.value;
+  throw new Error(`corrupt app settings: ${describe(checked.error.details.issues)}`);
 }
 
-function parseChanged(text: string): readonly string[] {
+function parseChanged(text: string, owner: string): readonly string[] {
   const raw = parseJson(text);
   if (!Array.isArray(raw) || !raw.every((x) => typeof x === "string")) {
-    throw new Error(`corrupt settings history: changed is not a string list`);
+    throw new Error(`corrupt settings history for ${owner}: changed is not a string list`);
   }
   return raw;
 }
@@ -136,7 +92,7 @@ export function rowToProjectHistory(
   return {
     version: row.version,
     settings: parseProjectSettings(row.project_id, row.settings),
-    changed: parseChanged(row.changed),
+    changed: parseChanged(row.changed, `project ${row.project_id}`),
     changedAt: new Date(row.changed_at),
   };
 }
@@ -154,7 +110,7 @@ export function rowToAppHistory(row: AppSettingsVersionsTable): HistoryEntry<App
   return {
     version: row.version,
     settings: parseAppSettings(row.settings),
-    changed: parseChanged(row.changed),
+    changed: parseChanged(row.changed, "app settings"),
     changedAt: new Date(row.changed_at),
   };
 }
