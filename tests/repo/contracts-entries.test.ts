@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { CAPABILITY_TAGS } from "@livespec/contracts";
 import { ManualClock } from "@livespec/contracts/fakes";
-import { describeClockContract } from "@livespec/contracts/testing";
-import { systemClock } from "@livespec/contracts/system";
+import {
+  describeClockContract,
+  describeLoggerContract,
+  describeTracerContract,
+} from "@livespec/contracts/testing";
+import { noopLogger, noopTracer, systemClock } from "@livespec/contracts/system";
 
 describe("contracts entries", () => {
   test("resolve and expose their members", () => {
@@ -12,3 +16,5 @@ describe("contracts entries", () => {
 });
 
 describeClockContract("entries", () => ({ clock: systemClock }));
+describeLoggerContract("entries", () => ({ logger: noopLogger }));
+describeTracerContract("entries", () => ({ tracer: noopTracer }));

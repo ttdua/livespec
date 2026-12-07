@@ -5,5 +5,7 @@ export * from "../ports/decider/fake.ts";
 export * from "../ports/forge/fake.ts";
 export * from "../ports/git/fake.ts";
 export * from "../ports/id-generator/fake.ts";
+export * from "../ports/logger/fake.ts";
+export * from "../ports/tracer/fake.ts";
 export * from "../ports/usage/fake.ts";
 export * from "../ports/verify/fake.ts";
