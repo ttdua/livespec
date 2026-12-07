@@ -54,9 +54,11 @@
 | `ShutdownRegistry` | new | `{ add(name, hook): void; run(log): Promise<void>; close(): void }`; `createRegistry(): ShutdownRegistry`; module default instance backs `onShutdown` | no |
 | `listen` | new | `<S extends { port?: number \| undefined }>(options: { port: number \| undefined; serve: (port: number) => S }) => S` (the caller closes over `fetch`; generic so tests pass plain fakes); `PREFERRED_PORTS = [4317..4326]` | no |
 | `openBrowser` | new | `(url: string, deps: { platform: NodeJS.Platform; env: Record<string, string \| undefined>; spawn: Spawner; log: (m: string) => void }) => void`; `Spawner = (cmd: string, args: string[]) => { on(event: "error", cb: (e: Error) => void): void; on(event: "exit", cb: (code: number \| null) => void): void; unref(): void }` | no |
-| `InstanceLock` | new | `acquireInstance(deps: { dir: string; pid: number; isAlive: (pid: number) => boolean; probe: (port: number) => Promise<boolean>; waitMs?: number; sleep?: (ms: number) => Promise<void> }) => Promise<{ kind: "acquired"; record(port: number, token: string): Promise<void>; release(): Promise<void> } \| { kind: "running"; port: number; token: string }>` | no |
+| `InstanceLock` | new | `acquireInstance(deps: { dir: string; pid: number; isAlive: (pid: number) => boolean; probe: (port: number) => Promise<boolean>; waitMs?: number; sleep?: (ms: number) => Promise<void>; now?: () => number }) => Promise<{ kind: "acquired"; record(port: number, token: string): Promise<void>; release(): Promise<void> } \| { kind: "running"; port: number; token: string }>` | no |
 | `runDaemon` | new | `(deps: DaemonDeps) => Promise<void>` where `DaemonDeps = { argv; env; platform; home; pid; handler: FetchHandler; serve: (port: number, fetch: FetchHandler) => Bun.Server<undefined>; spawn: Spawner; isAlive; probe; exit; out: (m: string) => void; err: (m: string) => void; onSignal: (sig: "SIGINT" \| "SIGTERM", cb: () => void) => void }` | no |
 | `apps/web/src/main.ts` default export | modified | `Entry` that calls `runDaemon` with real effects | no |
+
+Deviation (internal): `now` dep added for an elapsed-time budget — review finding M1. `removeStaleLock` and `releaseTakeoverLock` are also exported from `instance.ts`, `@internal` for tests.
 
 ---
 

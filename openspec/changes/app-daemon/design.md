@@ -27,6 +27,7 @@
 
 - [Two launches racing on a stale file: one removes the other's fresh file] → takeover runs under `takeover.lock` and re-checks content before removing (decision 5).
 - [Cookies are not port-scoped: the token cookie is also sent to other local servers on `127.0.0.1`] → accepted: those run as the same user; the port-suffixed cookie name keeps two livespec instances (other data dirs) from overwriting each other's session.
+- [A stale `takeover.lock` can be removed by one launcher after another replaced it, in the µs window between its re-stat and unlink; the same holds for the holder's own release] → accepted: needs two launchers racing on a lock older than 5 s; POSIX has no compare-and-unlink; the worst case is a second instance, detected on the next launch.
 - [Pid reuse makes a stale file look alive] → liveness also requires the health route on the recorded port.
 - [Module singleton for the registry is not shared if the bundler duplicates the module] → the entry and server code are one bundle; an executable test registers nothing, so a unit test of `daemon` with the real registry module covers ordering, and later modules get a contract test when they first register.
 - [Dropping native `routes` costs some asset throughput] → local single-user app; negligible.

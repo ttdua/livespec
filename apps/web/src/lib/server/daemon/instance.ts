@@ -84,7 +84,12 @@ const classify = async (file: string, deps: InstanceDeps): Promise<Verdict> => {
   return { kind: "stale", raw };
 };
 
-/** Removes `lock` only if it is still the exact file that was judged stale. */
+/**
+ * Removes `lock` only if it is still the exact file that was judged stale.
+ * Accepted residual: POSIX has no compare-and-unlink, so a replacement landing
+ * between the re-stat and the unlink can still be removed (see design Risks).
+ * @internal exported for tests
+ */
 export const removeStaleLock = async (lock: string, judged: Stats): Promise<void> => {
   try {
     const current = await stat(lock);
@@ -105,6 +110,16 @@ const reapStaleLock = async (lock: string, nowMs: number): Promise<void> => {
   }
 };
 
+/**
+ * Releases our takeover lock only while it still holds our content (same
+ * accepted read-then-rm window as `removeStaleLock`).
+ * @internal exported for tests
+ */
+export const releaseTakeoverLock = async (lock: string, owner: string): Promise<void> => {
+  const held = await readFile(lock, "utf8").catch(() => null);
+  if (held === owner) await rm(lock, { force: true });
+};
+
 /** Replaces the stale instance file; false when the attempt must restart. */
 const takeOver = async (
   dir: string,
@@ -115,7 +130,8 @@ const takeOver = async (
 ): Promise<boolean> => {
   const file = join(dir, "instance.json");
   const lock = join(dir, "takeover.lock");
-  if (!(await createExclusive(lock, `${pid}:${randomBytes(8).toString("hex")}`))) {
+  const owner = `${pid}:${randomBytes(8).toString("hex")}`;
+  if (!(await createExclusive(lock, owner))) {
     await reapStaleLock(lock, nowMs);
     return false;
   }
@@ -131,7 +147,7 @@ const takeOver = async (
     await rm(file, { force: true });
     return await createExclusive(file, content);
   } finally {
-    await rm(lock, { force: true });
+    await releaseTakeoverLock(lock, owner);
   }
 };
 

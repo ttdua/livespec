@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   acquireInstance,
+  releaseTakeoverLock,
   removeStaleLock,
 } from "../../../apps/web/src/lib/server/daemon/instance.ts";
 
@@ -135,6 +136,32 @@ describe("acquireInstance", () => {
     expect(await Bun.file(lock).exists()).toBe(false);
   });
 
+  test("removeStaleLock keeps a replaced lock even when its mtime is forced equal", async () => {
+    const lock = join(dir, "takeover.lock");
+    const when = new Date(Date.now() - 10_000);
+    await writeFile(lock, "old");
+    await utimes(lock, when, when);
+    const judged = await stat(lock);
+    // Keep the old inode alive so the new file cannot reuse it.
+    const keep = join(dir, "keep");
+    await rename(lock, keep);
+    await writeFile(lock, "new");
+    await utimes(lock, when, when);
+    expect((await stat(lock)).ino).not.toBe(judged.ino);
+    await removeStaleLock(lock, judged);
+    expect(await readFile(lock, "utf8")).toBe("new");
+  });
+
+  test("releaseTakeoverLock removes only a lock that still holds our content", async () => {
+    const lock = join(dir, "takeover.lock");
+    await writeFile(lock, "1:abc");
+    await releaseTakeoverLock(lock, "9:zzz");
+    expect(await readFile(lock, "utf8")).toBe("1:abc");
+    await releaseTakeoverLock(lock, "1:abc");
+    expect(await Bun.file(lock).exists()).toBe(false);
+    await releaseTakeoverLock(lock, "1:abc");
+  });
+
   test("fresh takeover.lock makes acquisition wait", async () => {
     await writeFile(file(), "");
     await writeFile(join(dir, "takeover.lock"), "x");
@@ -178,7 +205,7 @@ describe("acquireInstance", () => {
     expect(await Bun.file(lock).exists()).toBe(false);
   });
 
-  test("two contenders on a stale lock and stale file: one acquires, one runs", async () => {
+  test("regression guard: two contenders on a stale lock and stale file, one acquires and one runs", async () => {
     await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
     const lock = join(dir, "takeover.lock");
     await writeFile(lock, "x");
@@ -197,5 +224,6 @@ describe("acquireInstance", () => {
     if (winLock.kind !== "acquired") throw new Error("expected acquired");
     await winLock.record(5000, "W");
     expect(await (winner === 1 ? b : a)).toEqual({ kind: "running", port: 5000, token: "W" });
+    expect((await read()).pid).toBe(winner);
   });
 });
