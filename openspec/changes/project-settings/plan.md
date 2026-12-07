@@ -75,6 +75,8 @@
 | `AppAdapters` | modified (web) | adds `bus: EventBus` | no |
 | `composeApp` | modified (web) | `(config: AppConfig, deps: { home: string; err?: (m: string) => void }) => Promise<Scope>` | no |
 
+Apply deviations (internal, recorded in apply.md): added domain full-value validators `validateProjectSettings(value: unknown)` and `validateAppSettings(value: unknown)` (stored rows are validated by the domain, not by `store/rows.ts`); added internal modules `domain/fields.ts`, `domain/decide.ts` (`DecideContext`, `SettingsChange`, `decideChange`), `server/deps.ts` (`ProjectServiceDeps`, `reposFor`), `server/traced.ts`; `AppSettingsDeps` exported from the root entry.
+
 Notes: `NewProjectInput` validation of `orchestratorModel.agentId` uses `parseId("agent", …)`. The repository's `insert` maps the error to `project-exists` only when its `code` is `SQLITE_CONSTRAINT_UNIQUE` and its message names `projects.host`, `projects.owner` and `projects.name`; any other error (duplicate id included) rethrows. Read paths re-validate stored JSON with the same validators and throw `Error("corrupt settings for project <id>: …")` / `"corrupt app settings: …"`.
 
 ---
