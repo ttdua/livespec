@@ -42,7 +42,7 @@ export async function startGitServer(opts: GitServerOptions): Promise<GitServer>
         });
       }
       try {
-        return await runHttpBackend(req, { projectRoot: root, user: username });
+        return await runHttpBackend(req, { projectRoot: root, user: username, gitEnv: env });
       } catch (cause) {
         return new Response(String(cause), { status: 500 });
       }
