@@ -175,15 +175,11 @@ The service SHALL fetch `origin` with per-call credentials and fast-forward the 
 - **THEN** the result is an error with code `failed` and `tmp` and `main` are unchanged
 
 ### Requirement: Guarded application push
-The service SHALL push a change or unit branch to the clone's `remote.origin.url` with credentials passed for that call, ignoring `remote.origin.pushurl`. Before any credentialed fetch or push, the service MUST check `remote.origin.url` again with the clone URL rules and refuse a URL that fails them with `invalid-name`, sending no credentials. The branch MUST be `livespec/<change>` or `livespec/<change>--<unit>` with names valid for a change and a unit; any other value, including refspecs, `..` or whitespace, MUST be refused with `push-refused` before any git call. A non-fast-forward update MUST be refused with `rejected` leaving the remote branch unchanged.
+The service SHALL push a change or unit branch to the clone's `remote.origin.url` with credentials passed for that call, ignoring `remote.origin.pushurl`. The branch MUST be `livespec/<change>` or `livespec/<change>--<unit>` with names valid for a change and a unit; any other value, including refspecs, `..` or whitespace, MUST be refused with `push-refused` before any git call. A non-fast-forward update MUST be refused with `rejected` leaving the remote branch unchanged.
 
 #### Scenario: Application push succeeds despite the guard
 - **WHEN** a commit is made on change `add-login` and the application pushes `livespec/add-login` with the token to the authenticated test server
 - **THEN** the push succeeds, the remote branch `livespec/add-login` is at that commit, and the clone's `pushurl` is still `disabled://agents-cannot-push`
-
-#### Scenario: Rewritten origin is refused
-- **WHEN** `remote.origin.url` of a clone is changed to `http://evil.example/x.git` and the application pushes a change branch with the default allowed schemes
-- **THEN** the result is an error with code `invalid-name` and no git push runs
 
 #### Scenario: Integration branch cannot be pushed
 - **WHEN** the application is asked to push `main`, then `livespec/x:main`
@@ -192,6 +188,13 @@ The service SHALL push a change or unit branch to the clone's `remote.origin.url
 #### Scenario: Diverged push is rejected
 - **WHEN** on the authenticated test server, the remote branch `livespec/add-login` has a commit the change branch does not have and the application pushes the change branch
 - **THEN** the result is an error with code `rejected` and the remote branch is unchanged
+
+### Requirement: Origin re-check before credentialed calls
+Before any credentialed fetch or push, the service SHALL check `remote.origin.url` again with the clone URL rules and MUST refuse a URL that fails them with `invalid-name`, sending no credentials.
+
+#### Scenario: Rewritten origin is refused
+- **WHEN** `remote.origin.url` of a clone is changed to `ssh://evil.example/x.git` and the application pushes a change branch with the default allowed schemes
+- **THEN** the result is an error with code `invalid-name` and no git push runs
 
 ### Requirement: Skill link excludes
 The service SHALL add the given path patterns for delivered skill links to the clone's shared `.git/info/exclude`, without adding a pattern that is already listed, so files under them never show as changes in the clone or any of its worktrees.
