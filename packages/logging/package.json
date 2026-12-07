@@ -1,0 +1,12 @@
+{
+  "name": "@livespec/logging",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*"
+  }
+}

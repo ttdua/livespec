@@ -50,6 +50,12 @@
     "packages/di": {
       "name": "@livespec/di",
     },
+    "packages/logging": {
+      "name": "@livespec/logging",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+      },
+    },
     "packages/sample": {
       "name": "@livespec/sample",
     },
@@ -144,6 +150,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
