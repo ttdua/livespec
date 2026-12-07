@@ -245,6 +245,21 @@ describe("RepoWorkspace", () => {
     expect((await git.resolveRef(CLONE, "livespec/add-login")).ok).toBe(true);
   });
 
+  test("unit cleanup deletes a leftover branch", async () => {
+    const { git, ws } = await withUnit();
+    must(await git.removeWorktree(CLONE, `${CLONE}/.worktrees/add-login--form`));
+    must(await ws.removeUnit(unit()));
+    expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(false);
+  });
+
+  test("change cleanup deletes a leftover branch", async () => {
+    const { git, ws } = await withUnit();
+    must(await git.removeWorktree(CLONE, `${CLONE}/.worktrees/add-login`, { force: true }));
+    must(await ws.removeChange(change(), { force: true }));
+    expect((await git.resolveRef(CLONE, "livespec/add-login")).ok).toBe(false);
+    expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(false);
+  });
+
   test("cleanup is repeatable", async () => {
     const { ws } = await withUnit();
     must(await ws.removeUnit(unit()));
@@ -304,12 +319,10 @@ describe("RepoWorkspace", () => {
     const { git, ws } = setup(logger);
     must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
     must(await ws.openChange(change(), { from: "main" }));
-    const dirs = [] as string[];
     for (const n of ["a", "b"]) {
       const u = must(await ws.openUnit(unit(n)));
       await git.writeFile(u.path, "x.ts", n);
       must(await git.commitAll(u.path, { message: n }));
-      dirs.push(u.path);
     }
     must(await ws.mergeUnit(unit("a")));
     await ws.mergeUnit(unit("b"));

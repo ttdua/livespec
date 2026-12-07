@@ -6,11 +6,10 @@ import {
   type GitPort,
   type Logger,
 } from "@livespec/contracts";
-import { type RepoWorkspaceErrorCode } from "./errors.ts";
+import { invalidName, type RepoWorkspaceErrorCode } from "./errors.ts";
 import { clonePath, isOwnerOrRepo, isPushBranch } from "./names.ts";
 import type { Operation } from "./operation.ts";
 import type { RepoRef } from "./refs.ts";
-import { invalidName } from "./errors.ts";
 
 type Out<T> = Async<T, RepoWorkspaceErrorCode>;
 

@@ -85,7 +85,12 @@ export class WorktreeLifecycle {
     return this.#op.run("removeUnit", clonePath(ref), attrs(ref), async () => {
       const found = await this.#find(clonePath(ref), target);
       if (!found.ok) return found;
-      return this.#remove(clonePath(ref), found.value === null ? [] : [found.value], opts);
+      return this.#remove(
+        clonePath(ref),
+        found.value === null ? [] : [found.value],
+        [target.branch],
+        opts,
+      );
     });
   }
 
@@ -104,7 +109,7 @@ export class WorktreeLifecycle {
       const change = inFolder.filter(
         (w) => w.branch === own && w.path.endsWith(`${WORKTREES}${ref.change}`),
       );
-      return this.#remove(clone, [...units, ...change], opts);
+      return this.#remove(clone, [...units, ...change], [own], opts);
     });
   }
 
@@ -119,15 +124,19 @@ export class WorktreeLifecycle {
   async #find(clone: string, target: Target): Out<WorktreeInfo | null> {
     const listed = await this.#git.listWorktrees(clone);
     if (!listed.ok) return listed;
-    const suffix = target.path.slice(target.path.indexOf(WORKTREES));
+    const suffix = target.path.slice(target.path.lastIndexOf(WORKTREES));
     const hit = listed.value.find((w) => w.branch === target.branch && w.path.endsWith(suffix));
     return ok(hit ?? null);
   }
 
-  /** All-or-nothing dirty check, then remove each worktree and its branch. */
+  /**
+   * All-or-nothing dirty check, then remove each worktree and delete its branch and
+   * every branch in `extraBranches` (leftovers of a partial cleanup); a missing branch is fine.
+   */
   async #remove(
     clone: string,
     targets: readonly (WorktreeInfo & { branch: string | null })[],
+    extraBranches: readonly string[],
     opts?: { readonly force?: boolean },
   ): Out<void> {
     if (opts?.force !== true) {
@@ -141,8 +150,13 @@ export class WorktreeLifecycle {
     for (const t of targets) {
       const removed = await this.#git.removeWorktree(clone, t.path, { force: true });
       if (!removed.ok && removed.error.code !== "not-found") return removed;
-      if (t.branch === null) continue;
-      const deleted = await this.#git.deleteBranch(clone, t.branch);
+    }
+    const branches = new Set([
+      ...targets.flatMap((t) => (t.branch === null ? [] : [t.branch])),
+      ...extraBranches,
+    ]);
+    for (const branch of branches) {
+      const deleted = await this.#git.deleteBranch(clone, branch);
       if (!deleted.ok && deleted.error.code !== "not-found") return deleted;
     }
     return ok(undefined);
