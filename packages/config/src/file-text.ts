@@ -6,6 +6,7 @@ import { FIELDS } from "./fields.ts";
 import { parseConfigToml } from "./sources/toml.ts";
 
 const SOURCE = "config.toml";
+const SECTIONS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.section));
 
 /** Reads the known, validated values of a `config.toml` text. */
 export function readConfigText(text: string): Result<ConfigFileValues, ConfigIssue[]> {
@@ -16,6 +17,10 @@ export function readConfigText(text: string): Result<ConfigFileValues, ConfigIss
 function unknownKeyIssues(patchValues: ConfigPatch): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [section, table] of Object.entries(patchValues)) {
+    if (!SECTIONS.has(section)) {
+      issues.push({ source: SOURCE, path: section, message: "is not a known setting" });
+      continue;
+    }
     for (const key of Object.keys(table ?? {})) {
       const known = FIELDS.some((f) => f.section === section && f.fileKey === key);
       if (!known)

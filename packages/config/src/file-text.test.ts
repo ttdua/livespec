@@ -24,7 +24,9 @@ describe("patchConfigText", () => {
   test("Removing a key", () => {
     const out = okText(patchConfigText('[log]\nlevel = "warn"\n', { log: { level: null } }));
     const read = readConfigText(out);
-    expect(read.ok && read.value.log?.level).toBeFalsy();
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.value.log?.level).toBeUndefined();
+    expect(out).not.toContain("level");
   });
 
   test("Malformed file is not overwritten", () => {
@@ -44,6 +46,17 @@ describe("patchConfigText", () => {
       const result = patchConfigText("", patch as never);
       expect(result.ok).toBe(false);
     }
+  });
+});
+
+describe("empty unknown section", () => {
+  test("is refused naming the section", () => {
+    const result = patchConfigText("", { future: {} } as never);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.error).toEqual([
+        { source: "config.toml", path: "future", message: "is not a known setting" },
+      ]);
   });
 });
 
