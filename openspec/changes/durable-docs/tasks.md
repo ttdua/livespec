@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `validate(docs)` in `domain/validate.ts`: requirement rules (whole upper-case SHALL/MUST, ≥1 scenario, WHEN and THEN lines, unique names per capability) with codes, path and item id, sorted output
-- [ ] 2.2 Name and reference rules: empty names, duplicate capability names, case-insensitive duplicate glossary terms, empty definitions, duplicate decision numbers, missing successor, more than one product or constraints, orphan requirement
-- [ ] 2.3 Tests covering the "Requirement validation", "Name and reference validation" scenarios
+- [x] 2.1 `validate(docs)` in `domain/validate.ts`: requirement rules (whole upper-case SHALL/MUST, ≥1 scenario, WHEN and THEN lines, unique names per capability) with codes, path and item id, sorted output
+- [x] 2.2 Name and reference rules: empty names, duplicate capability names, case-insensitive duplicate glossary terms, empty definitions, duplicate decision numbers, missing successor, more than one product or constraints, orphan requirement
+- [x] 2.3 Tests covering the "Requirement validation", "Name and reference validation" scenarios
 
 ## 3. Deterministic renderer
 
