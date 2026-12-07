@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 `apps/web/src/lib/server/daemon/args.ts`: parse `--no-open` and `--port` with `parseArgs` (strict); usage errors carry exit code 2; tests in `tests/web/daemon/args.test.ts` (valid, unknown flag, port 0/70000/abc)
-- [ ] 1.2 `apps/web/src/lib/server/daemon/data-dir.ts`: resolve the dir from env, platform and home (`LIVESPEC_DATA_DIR`, macOS path, `XDG_DATA_HOME`, Linux default) and create it with mode 0700; tests in `tests/web/daemon/data-dir.test.ts`
+- [x] 1.1 `apps/web/src/lib/server/daemon/args.ts`: parse `--no-open` and `--port` with `parseArgs` (strict); usage errors carry exit code 2; tests in `tests/web/daemon/args.test.ts` (valid, unknown flag, port 0/70000/abc)
+- [x] 1.2 `apps/web/src/lib/server/daemon/data-dir.ts`: resolve the dir from env, platform and home (`LIVESPEC_DATA_DIR`, macOS path, `XDG_DATA_HOME`, Linux default) and create it with mode 0700; tests in `tests/web/daemon/data-dir.test.ts`
 
 ## 2. Token and request guard
 
