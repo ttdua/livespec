@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
+import { sql } from "kysely";
+import type { Scope } from "@livespec/di";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   ClockToken,
@@ -15,10 +17,15 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir: string;
+let app: Scope | undefined;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "livespec-compose-"));
 });
-afterEach(() => rm(dir, { recursive: true, force: true }));
+afterEach(async () => {
+  await app?.dispose();
+  app = undefined;
+  await rm(dir, { recursive: true, force: true });
+});
 
 const exists = (p: string) =>
   stat(p).then(
@@ -34,7 +41,7 @@ const config = (overrides: DeepPartial<AppConfig> = {}) =>
 
 describe("composeApp", () => {
   test("container from AppConfig", async () => {
-    const app = await composeApp(config());
+    app = await composeApp(config());
     const tables = await app.resolve(StoreToken).selectFrom("store_effects").selectAll().execute();
     expect(tables).toEqual([]);
     app.resolve(ClockToken);
@@ -43,14 +50,10 @@ describe("composeApp", () => {
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
-    await app.dispose();
   });
 
   test("settings reach the adapters", async () => {
-    const app = await composeApp(
-      config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }),
-    );
-    const { sql } = await import("kysely");
+    app = await composeApp(config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }));
     const res = await sql<{ timeout: number }>`pragma busy_timeout`.execute(
       app.resolve(StoreToken),
     );
@@ -74,6 +77,21 @@ describe("composeApp", () => {
     probe.close();
   });
 
+  test("failed migration rejects with the original error and closes the store", async () => {
+    const path = join(dir, "livespec.db");
+    const seed = new Database(path);
+    seed.run("pragma journal_mode = wal");
+    seed.run(
+      "create table kysely_migration (name varchar(255) primary key, timestamp varchar(255) not null)",
+    );
+    seed.run("insert into kysely_migration values ('unknown-migration', '2020-01-01')");
+    seed.close();
+    await expect(composeApp(config())).rejects.toThrow(/unknown-migration/);
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
+    probe.close();
+  });
+
   test("compose rejects when databasePath directory is missing", async () => {
     await expect(
       composeApp(config({ storage: { databasePath: join(dir, "missing", "livespec.db") } })),
@@ -82,10 +100,9 @@ describe("composeApp", () => {
 
   test("first log failure is printed once", async () => {
     const messages: string[] = [];
-    const app = await composeApp(config(), { err: (m) => messages.push(m) });
-    const { rm: rmFs, writeFile: wf } = await import("node:fs/promises");
-    await rmFs(join(dir, "logs"), { recursive: true });
-    await wf(join(dir, "logs"), "blocked");
+    app = await composeApp(config(), { err: (m) => messages.push(m) });
+    await rm(join(dir, "logs"), { recursive: true });
+    await writeFile(join(dir, "logs"), "blocked");
     const logger = app.resolve(LoggerToken);
     logger.error("one");
     logger.error("two");

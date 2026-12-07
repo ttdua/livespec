@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Kysely } from "kysely";
 import type { AppConfig } from "@livespec/config";
 import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
@@ -13,7 +14,7 @@ export async function composeApp(
   deps: { err?: (m: string) => void } = {},
 ): Promise<Scope> {
   const err = deps.err ?? console.error;
-  let store: ReturnType<typeof openStore<AppDatabase>> | undefined;
+  let store: Kysely<AppDatabase> | undefined;
   try {
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
@@ -40,7 +41,8 @@ export async function composeApp(
       tracer: noopTracer,
     });
   } catch (error) {
-    await store?.destroy();
+    // Closing is best effort: the original error is what the caller needs.
+    await store?.destroy().catch(() => undefined);
     throw error;
   }
 }
