@@ -81,7 +81,7 @@ Blocked by: 1
 
 Blocked by: 2, 3, 4, 5, 6, 7, 8, 9
 
-- [ ] 10.1 Root `src/index.ts` re-exports every port, event and helper; add `fakes`, `testing` and `system` entries and their `exports` in `package.json`
-- [ ] 10.2 Add `"@livespec/contracts": "workspace:*"` to the root `devDependencies` (Bun's isolated linker links a workspace only when declared), `bun install`, and add `tests/repo/contracts-entries.test.ts` importing all four entries by package name
-- [ ] 10.3 `tests/repo/contracts-broken-fake.test.ts`: a deliberately broken clock run through its suite fails with the named test
-- [ ] 10.4 Run `bun run check` green
+- [x] 10.1 Root `src/index.ts` re-exports every port, event and helper; add `fakes`, `testing` and `system` entries and their `exports` in `package.json`
+- [x] 10.2 Add `"@livespec/contracts": "workspace:*"` to the root `devDependencies` (Bun's isolated linker links a workspace only when declared), `bun install`, and add `tests/repo/contracts-entries.test.ts` importing all four entries by package name
+- [x] 10.3 `tests/repo/contracts-broken-fake.test.ts`: a deliberately broken clock run through its suite fails with the named test
+- [x] 10.4 Run `bun run check` green
