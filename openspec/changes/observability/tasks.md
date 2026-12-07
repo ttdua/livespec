@@ -11,11 +11,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Define the narrow `SentryApi` interface and a recording fake for tests
-- [ ] 2.2 Implement the Sentry `Tracer` adapter (nesting, attributes, `recordError`, error status, pass-through of results and errors)
-- [ ] 2.3 Implement `createForwardingLogger(file, api, { logs })` (file always, Sentry when logs on, scrubbed fields, failures swallowed, children)
-- [ ] 2.4 Implement `renderPageHead` (settings JSON and trace meta), `WebTelemetry` (`traceRequest` with `continueTrace` and the page head computed inside the span, `captureError`) and the `TracePropagator`, plus `noopWebTelemetry` and `noopPropagator`
-- [ ] 2.5 Implement `startDaemonTelemetry(settings, { load })` (dynamic import of `@sentry/bun`, init options with scrubber hooks, `service: "daemon"` tag, no `BunServer` integration, `close()` flush)
+- [x] 2.1 Define the narrow `SentryApi` interface and a recording fake for tests
+- [x] 2.2 Implement the Sentry `Tracer` adapter (nesting, attributes, `recordError`, error status, pass-through of results and errors)
+- [x] 2.3 Implement `createForwardingLogger(file, api, { logs })` (file always, Sentry when logs on, scrubbed fields, failures swallowed, children)
+- [x] 2.4 Implement `renderPageHead` (settings JSON and trace meta), `WebTelemetry` (`traceRequest` with `continueTrace` and the page head computed inside the span, `captureError`) and the `TracePropagator`, plus `noopWebTelemetry` and `noopPropagator`
+- [x] 2.5 Implement `startDaemonTelemetry(settings, { load })` (dynamic import of `@sentry/bun`, init options with scrubber hooks, `service: "daemon"` tag, no `BunServer` integration, `close()` flush)
 
 ## 3. Composition root and web server wiring
 
