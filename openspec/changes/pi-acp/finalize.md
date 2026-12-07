@@ -7,7 +7,7 @@
 
 **Change**: `pi-acp`
 **Finalized at**: `2026-12-07 09:00`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/pi-acp`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`. `pi-acp` was fast-forwarded into `change/pi-acp` at `3635b6c`, and `change/pi-acp` was pushed to `origin`.
-- **PR URL**: `N/A` (no PR existed at finalize; see PR comment)
+- **Final state**: `pr-open`. `pi-acp` was fast-forwarded into `change/pi-acp` at `3635b6c`, `change/pi-acp` was pushed to `origin`, and the PR was opened during finalize step 11.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/66`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened in this finalize run)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/66#issuecomment-7468123059)
 
 ---
 
@@ -50,7 +50,7 @@
 
 ## Next step
 
-Wait for PR code review; the logic pre-review has already happened. After approval:
+Wait for code review on PR #66. After approval:
 1. Run `/opsx-archive` on `change/pi-acp`, so the archive commits land on this branch.
 2. Push the archive commits to update the PR.
 3. Merge the PR with `gh pr merge --squash --delete-branch` or the GitHub UI. That single merge lands both the implementation and the archive into `main`.
