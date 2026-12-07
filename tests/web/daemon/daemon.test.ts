@@ -220,8 +220,8 @@ describe("runDaemon", () => {
       ({
         get port() {
           reads += 1;
-          // Third read is the one that binds the guard port, just before `record`.
-          if (reads === 3) t.signals.SIGTERM!();
+          // Second read binds the port, after the early `stopping` check and before `record`.
+          if (reads === 2) t.signals.SIGTERM!();
           return 5555;
         },
         stop: async (force?: boolean) => void t.calls.stops.push(force),
