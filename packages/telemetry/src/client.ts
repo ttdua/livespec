@@ -1,2 +1,86 @@
+import type * as SentrySvelteKit from "@sentry/sveltekit";
+import { browserInitOptions } from "./init-options.ts";
+import { scrub, scrubLog } from "./scrub.ts";
+import type { TelemetrySettings } from "./settings.ts";
+
 export { FILTERED, scrub, scrubLog } from "./scrub.ts";
 export type { TelemetrySettings } from "./settings.ts";
+
+/** The subset of `@sentry/sveltekit` the browser uses. */
+export type SentrySvelteKitModule = Pick<
+  typeof SentrySvelteKit,
+  "init" | "browserTracingIntegration" | "captureException"
+>;
+
+export type PageConfig = TelemetrySettings & { sentryTrace?: string; baggage?: string };
+
+const CONFIG_ID = "livespec-telemetry";
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function metaContent(doc: Document, name: string): string | undefined {
+  return doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? undefined;
+}
+
+function parseSettings(raw: unknown): TelemetrySettings | undefined {
+  if (!isRecord(raw)) return undefined;
+  const { dsn, environment, release, tracesSampleRate, logs } = raw;
+  if (typeof dsn !== "string" || dsn === "" || typeof environment !== "string") return undefined;
+  if (typeof tracesSampleRate !== "number" || !Number.isFinite(tracesSampleRate)) return undefined;
+  if (typeof logs !== "boolean") return undefined;
+  if (release !== undefined && typeof release !== "string") return undefined;
+  return { dsn, environment, release, tracesSampleRate, logs };
+}
+
+/** Page settings plus trace meta; `undefined` when absent or malformed (never throws). */
+export function readPageConfig(doc: Document): PageConfig | undefined {
+  const text = doc.getElementById(CONFIG_ID)?.textContent;
+  if (!text) return undefined;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const settings = parseSettings(raw);
+  if (settings === undefined) return undefined;
+  const sentryTrace = metaContent(doc, "sentry-trace");
+  const baggage = metaContent(doc, "baggage");
+  return {
+    ...settings,
+    ...(sentryTrace === undefined ? {} : { sentryTrace }),
+    ...(baggage === undefined ? {} : { baggage }),
+  };
+}
+
+let started: SentrySvelteKitModule | undefined;
+
+/**
+ * Starts the browser SDK from the page settings; `false` (and the SDK never loaded) without them.
+ * The SDK's pageload span reads the page's `sentry-trace`/`baggage` meta tags itself.
+ */
+export async function startBrowserTelemetry(
+  doc: Document,
+  deps: { load?: () => Promise<SentrySvelteKitModule> } = {},
+): Promise<boolean> {
+  const config = readPageConfig(doc);
+  if (config === undefined) return false;
+  const sentry = await (deps.load ?? (() => import("@sentry/sveltekit")))();
+  const { sentryTrace: _t, baggage: _b, ...settings } = config;
+  sentry.init({
+    ...browserInitOptions(settings, { scrub, scrubLog }),
+    integrations: [sentry.browserTracingIntegration()],
+  });
+  started = sentry;
+  return true;
+}
+
+/** Forwards to `captureException` once started; never throws. */
+export function browserHandleError(error: unknown): void {
+  try {
+    started?.captureException(error);
+  } catch {
+    // Reporting is best effort.
+  }
+}
