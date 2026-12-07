@@ -8,6 +8,7 @@ import { isAlive, probe } from "#lib/server/daemon/process.ts";
 /** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
 const start: Entry = ({ handler }) =>
   runDaemon({
+    compose: composeApp,
     loadConfig: () => loadAppConfig(readProcessInput()),
     pid: process.pid,
     handler,
@@ -20,8 +21,5 @@ const start: Entry = ({ handler }) =>
     err: console.error,
     onSignal: (signal, cb) => process.on(signal, cb),
   });
-
-// Spike (Task 5): proves the composition root bundles; replaced in Task 6.
-void composeApp;
 
 export default start;

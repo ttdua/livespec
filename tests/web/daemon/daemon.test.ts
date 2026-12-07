@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { ConfigError, type AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { runDaemon, type DaemonDeps } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
+import type { Scope } from "@livespec/di";
 import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
 
 let dir: string;
@@ -20,6 +21,11 @@ const exists = (p: string) =>
     () => true,
     () => false,
   );
+
+const fakeScope = (onDispose: () => void): Scope =>
+  ({
+    dispose: async () => onDispose(),
+  }) as unknown as Scope;
 
 function setup(
   over: Partial<DaemonDeps> & {
@@ -36,6 +42,8 @@ function setup(
     exit: [] as number[],
     stops: [] as (boolean | undefined)[],
     order: [] as string[],
+    compose: 0,
+    dispose: 0,
   };
   const signals: Record<string, () => void> = {};
   let onExit: (code: number) => void = () => {};
@@ -77,6 +85,11 @@ function setup(
     onSignal: (s, cb) => {
       calls.order.push("signal");
       signals[s] = cb;
+    },
+    compose: async () => {
+      calls.order.push("compose");
+      calls.compose += 1;
+      return fakeScope(() => void (calls.dispose += 1));
     },
     registry: createRegistry(),
     ...depOver,
@@ -262,5 +275,80 @@ describe("runDaemon", () => {
     expect(t.calls.out).toHaveLength(0);
     expect(t.calls.spawn).toHaveLength(0);
     expect(t.calls.exit[0]).toBe(0);
+  });
+
+  test("composes after acquire and before serve", async () => {
+    const t = setup();
+    let fileExisted = false;
+    const base = t.deps.compose;
+    t.deps.compose = async (c) => {
+      fileExisted = await exists(instanceFile());
+      return base(c);
+    };
+    await runDaemon(t.deps);
+    expect(t.calls.order.indexOf("compose")).toBeGreaterThanOrEqual(0);
+    expect(t.calls.order.indexOf("compose")).toBeLessThan(t.calls.order.indexOf("serve"));
+    expect(fileExisted).toBe(true);
+  });
+
+  test("second launch does not compose", async () => {
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    const t = setup();
+    await runDaemon(t.deps);
+    expect(t.calls.compose).toBe(0);
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("compose failure → exit 1, instance released, no serve", async () => {
+    const t = setup({
+      compose: async () => {
+        throw new Error("compose boom");
+      },
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("compose boom");
+    expect(t.calls.exit).toEqual([1]);
+    expect(await exists(instanceFile())).toBe(false);
+    expect(t.calls.serve).toHaveLength(0);
+  });
+
+  test("SIGTERM disposes the container after hooks", async () => {
+    const registry = createRegistry();
+    const t = setup({ registry });
+    registry.add("h", () => void t.calls.order.push("hook"));
+    t.deps.compose = async () =>
+      fakeScope(() => {
+        t.calls.order.push("dispose");
+        t.calls.dispose += 1;
+      });
+    await runDaemon(t.deps);
+    t.signals.SIGTERM!();
+    await t.exited;
+    expect(t.calls.order.indexOf("hook")).toBeLessThan(t.calls.order.indexOf("dispose"));
+    expect(t.calls.dispose).toBe(1);
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("signal during compose disposes the new container", async () => {
+    const t = setup();
+    t.deps.compose = async () => {
+      t.signals.SIGTERM!();
+      await Bun.sleep(5);
+      return fakeScope(() => void (t.calls.dispose += 1));
+    };
+    await runDaemon(t.deps);
+    await t.exited;
+    expect(t.calls.dispose).toBe(1);
+    expect(t.calls.serve).toHaveLength(0);
+    expect(await exists(instanceFile())).toBe(false);
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test("listen failure after compose disposes the container", async () => {
+    const t = setup({ config: { server: { port: 4400 } }, busy: [4400] });
+    await runDaemon(t.deps);
+    expect(t.calls.dispose).toBe(1);
+    expect(await exists(instanceFile())).toBe(false);
+    expect(t.calls.exit).toEqual([1]);
   });
 });
