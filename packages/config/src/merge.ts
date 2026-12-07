@@ -32,6 +32,23 @@ function pick(
   return undefined;
 }
 
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+type Draft = { [S in Section]: Mutable<AppConfig[S]> };
+
+function draftOf(base: AppConfig): Draft {
+  return {
+    server: { ...base.server },
+    storage: { ...base.storage },
+    telemetry: { ...base.telemetry },
+    log: { ...base.log },
+  };
+}
+
+function setField(draft: Draft, section: Section, prop: string, value: Scalar): void {
+  // `prop` comes from the FIELDS table, which names real keys of `AppConfig[section]`.
+  (draft[section] as Record<string, Scalar>)[prop] = value;
+}
+
 /** Per field: argv, then env, then file, then default. A relative database path resolves against the data dir. */
 export function merge(
   base: AppConfig,
@@ -40,19 +57,13 @@ export function merge(
   argv: PartialSettings,
 ): AppConfig {
   const layers = [argv, env, file];
-  const result: Record<string, Record<string, unknown>> = {
-    server: { ...base.server },
-    storage: { ...base.storage },
-    telemetry: { ...base.telemetry },
-    log: { ...base.log },
-  };
+  const draft = draftOf(base);
   for (const field of FIELDS) {
     const value = pick(field.prop, field.section, layers);
-    if (value !== undefined) result[field.section]![field.prop] = value;
+    if (value !== undefined) setField(draft, field.section, field.prop, value);
   }
-  const storage = result.storage as { databasePath: string };
-  if (!isAbsolute(storage.databasePath)) {
-    storage.databasePath = resolve(base.dataDir, storage.databasePath);
+  if (!isAbsolute(draft.storage.databasePath)) {
+    draft.storage.databasePath = resolve(base.dataDir, draft.storage.databasePath);
   }
-  return { dataDir: base.dataDir, ...result } as AppConfig;
+  return { dataDir: base.dataDir, ...draft };
 }

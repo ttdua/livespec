@@ -24,7 +24,7 @@ export async function loadAppConfig(input: ProcessInput): Promise<AppConfig> {
   if (!argv.ok) issues.push(...argv.error);
   if (!file.ok || !env.ok || !argv.ok) throw new ConfigError(issues);
 
-  const argvSettings: PartialSettings = { server: { ...argv.value } as Record<string, never> };
+  const argvSettings: PartialSettings = { server: { ...argv.value } };
   const merged = merge(
     defaults(input.platform, dataDir),
     fileToSettings(file.value.values),

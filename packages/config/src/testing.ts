@@ -1,8 +1,8 @@
-import { ConfigError } from "./errors.ts";
-import { type ConfigFileStore } from "./file-store.ts";
-import { patchConfigText, readConfigText } from "./file-text.ts";
 import type { AppConfig } from "./app-config.ts";
 import { defaults } from "./defaults.ts";
+import { ConfigError } from "./errors.ts";
+import type { ConfigFileStore } from "./file-store.ts";
+import { patchConfigText, readConfigText } from "./file-text.ts";
 import { deepFreeze } from "./freeze.ts";
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
