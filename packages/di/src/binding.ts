@@ -1,4 +1,4 @@
-import type { Token } from "./token";
+import type { Token } from "./token.ts";
 
 export type ScopeLevel = "app" | "project" | "change" | "request";
 

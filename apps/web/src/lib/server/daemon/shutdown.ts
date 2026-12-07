@@ -77,8 +77,8 @@ async function drain(
 
 /**
  * Builds the signal handler. The first call closes the registry, drains the server, runs the
- * hooks, disposes the container, emits `sveltekit:shutdown`, awaits cleanup and exits 0. A call while stopping exits 1
- * at once without awaiting anything.
+ * hooks, disposes the container, emits `sveltekit:shutdown`, awaits cleanup and exits 0. A call
+ * while stopping exits 1 at once without awaiting anything.
  */
 export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => Promise<void> {
   let stopping = false;

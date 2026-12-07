@@ -10,7 +10,7 @@ import {
   singleton,
   token,
   value,
-} from "./index";
+} from "./index.ts";
 
 describe("scopes", () => {
   test("request directly under the app resolves app singletons", () => {
@@ -30,6 +30,12 @@ describe("scopes", () => {
     expect(error).toBeInstanceOf(ScopeLevelError);
     expect((error as Error).message).toContain("change");
     expect((error as Error).message).toContain("project");
+  });
+
+  test("a scope at the same level as its parent is rejected", () => {
+    const app = createRegistry().build();
+    const request = app.createScope("request");
+    expect(() => request.createScope("request")).toThrow(ScopeLevelError);
   });
 
   test("scoped service outside its level fails", () => {

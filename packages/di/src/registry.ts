@@ -1,8 +1,8 @@
-import type { Binding } from "./binding";
-import { DuplicateBindingError, RegistryFrozenError } from "./errors";
-import type { Scope } from "./scope";
-import { createRootScope } from "./scope";
-import type { Token } from "./token";
+import type { Binding } from "./binding.ts";
+import { DuplicateBindingError, RegistryFrozenError } from "./errors.ts";
+import type { Scope } from "./scope.ts";
+import { createRootScope } from "./scope.ts";
+import type { Token } from "./token.ts";
 
 export interface Registry {
   bind<T>(token: Token<T>, binding: Binding<T>): Registry;

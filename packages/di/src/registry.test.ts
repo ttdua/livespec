@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { createRegistry, DuplicateBindingError, RegistryFrozenError, token, value } from "./index";
+import {
+  createRegistry,
+  DuplicateBindingError,
+  RegistryFrozenError,
+  token,
+  value,
+} from "./index.ts";
 
 describe("registry", () => {
   test("resolve returns the bound value with its type", () => {

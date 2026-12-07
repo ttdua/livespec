@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createRegistry, scoped, singleton, token, transient, value } from "./index";
+import { createRegistry, scoped, singleton, token, transient, value } from "./index.ts";
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 

@@ -16,10 +16,6 @@ function renameIfPresent(from: string, to: string): void {
 
 /** Shifts `livespec.<n>.log` up by one, drops files beyond `maxFiles`, and moves the active file to `.1`. */
 export function rotateLogFiles(dir: string, maxFiles: number): void {
-  if (maxFiles < 1) {
-    rmSync(join(dir, logFileName()), { force: true });
-    return;
-  }
   rmSync(join(dir, logFileName(maxFiles)), { force: true });
   for (let n = maxFiles - 1; n >= 1; n--) {
     renameIfPresent(join(dir, logFileName(n)), join(dir, logFileName(n + 1)));

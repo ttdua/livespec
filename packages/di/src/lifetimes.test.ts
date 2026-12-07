@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createRegistry, scoped, singleton, ScopeMismatchError, token, transient } from "./index";
+import {
+  createRegistry,
+  scoped,
+  singleton,
+  ScopeMismatchError,
+  token,
+  transient,
+} from "./index.ts";
 
 describe("lifetimes", () => {
   test("singleton is shared", () => {

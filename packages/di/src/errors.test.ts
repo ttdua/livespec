@@ -8,7 +8,7 @@ import {
   ScopeDisposedError,
   ScopeLevelError,
   ScopeMismatchError,
-} from "./index";
+} from "./index.ts";
 
 describe("errors", () => {
   test("every DI error extends DiError", () => {

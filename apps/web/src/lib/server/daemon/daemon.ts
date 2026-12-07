@@ -56,6 +56,11 @@ function reportRunning(running: Running, config: AppConfig, deps: DaemonDeps): v
   deps.exit(0);
 }
 
+/** Disposes the container once composition settles; a failed composition has nothing to dispose. */
+async function disposeComposed(composing: Promise<Scope> | undefined): Promise<void> {
+  await (await composing?.catch(() => undefined))?.dispose();
+}
+
 async function serveFresh(
   instance: Acquired,
   config: AppConfig,
@@ -72,9 +77,7 @@ async function serveFresh(
   const shutdown = createShutdown({
     server: { stop: async (force) => void (await server?.stop(force)) },
     hooks: registry,
-    dispose: async () => {
-      await (await composing?.catch(() => undefined))?.dispose();
-    },
+    dispose: () => disposeComposed(composing),
     cleanup: () => instance.release(),
     exit: deps.exit,
     log: deps.err,
@@ -103,7 +106,7 @@ async function serveFresh(
     await instance.record(bound, token);
   } catch (error) {
     await server?.stop(true).catch(() => undefined);
-    await (await composing?.catch(() => undefined))?.dispose().catch(() => undefined);
+    await disposeComposed(composing).catch(() => undefined);
     await instance.release();
     throw error;
   }

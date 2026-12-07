@@ -1,13 +1,13 @@
-import type { Binding, Disposer, Resolver, ScopeLevel } from "./binding";
-import { DisposalLedger } from "./disposal";
+import type { Binding, Disposer, Resolver, ScopeLevel } from "./binding.ts";
+import { DisposalLedger } from "./disposal.ts";
 import {
   CycleError,
   MissingBindingError,
   ScopeDisposedError,
   ScopeLevelError,
   ScopeMismatchError,
-} from "./errors";
-import type { Token } from "./token";
+} from "./errors.ts";
+import type { Token } from "./token.ts";
 
 export interface Scope extends Resolver, AsyncDisposable {
   readonly level: ScopeLevel;
