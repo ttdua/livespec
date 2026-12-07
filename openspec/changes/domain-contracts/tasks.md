@@ -56,10 +56,10 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 7.1 `ports/decider/port.ts`: request and decision types, `DeciderPort`
-- [ ] 7.2 `ports/decider/validate.ts`: pure answer validators for the four decisions with tests
-- [ ] 7.3 `testing/decider.ts` contract suite driven through a scripted backend
-- [ ] 7.4 `ScriptedDecider` fake (`answerNext`, `stallNext`, `failNext`, recorded requests) passing the suite
+- [x] 7.1 `ports/decider/port.ts`: request and decision types, `DeciderPort`
+- [x] 7.2 `ports/decider/validate.ts`: pure answer validators for the four decisions with tests
+- [x] 7.3 `testing/decider.ts` contract suite driven through a scripted backend
+- [x] 7.4 `ScriptedDecider` fake (`answerNext`, `stallNext`, `failNext`, recorded requests) passing the suite
 
 ## 8. AgentSessionPort
 
