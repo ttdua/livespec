@@ -5,10 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./testing": "./src/testing.ts"
   },
   "dependencies": {
     "@livespec/config": "workspace:*",
-    "@livespec/contracts": "workspace:*"
+    "@livespec/contracts": "workspace:*",
+    "@livespec/logging": "workspace:*",
+    "@sentry/bun": "11.23.0"
   }
 }
