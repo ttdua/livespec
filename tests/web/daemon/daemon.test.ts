@@ -208,6 +208,28 @@ describe("runDaemon", () => {
     await runDaemon(t.deps);
     await Bun.sleep(50);
     expect(t.calls.exit[0]).toBe(0);
+    expect(t.calls.stops).toContain(true);
+    expect(t.calls.out).toHaveLength(0);
     expect(await exists(instanceFile())).toBe(false);
+  });
+
+  test("signal while recording prints nothing and opens no browser", async () => {
+    const t = setup();
+    let reads = 0;
+    t.deps.serve = () =>
+      ({
+        get port() {
+          reads += 1;
+          // Third read is the one that binds the guard port, just before `record`.
+          if (reads === 3) t.signals.SIGTERM!();
+          return 5555;
+        },
+        stop: async (force?: boolean) => void t.calls.stops.push(force),
+      }) as unknown as Bun.Server<undefined>;
+    await runDaemon(t.deps);
+    await Bun.sleep(50);
+    expect(t.calls.out).toHaveLength(0);
+    expect(t.calls.spawn).toHaveLength(0);
+    expect(t.calls.exit[0]).toBe(0);
   });
 });

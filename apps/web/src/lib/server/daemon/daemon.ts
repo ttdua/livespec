@@ -96,6 +96,7 @@ async function serveFresh(
     await instance.release();
     throw error;
   }
+  if (stopping) return;
   deps.out(`Listening on http://127.0.0.1:${bound}/`);
   present(tokenedUrl(bound, token), args, deps);
 }
