@@ -27,6 +27,10 @@ For every networked call (`clone`, `fetch`, `push`) that has `GitAuth`, the adap
 
 It passes the values in `LIVESPEC_GIT_USERNAME` and `LIVESPEC_GIT_TOKEN` and sets `GIT_TERMINAL_PROMPT=0` always.
 
+Worktrees share `.git/config` and `.git/hooks` with the main clone, so an agent could plant a hook or a filesystem monitor that would run during the application's credentialed command and read the token from its environment. Credentialed commands therefore add `core.hooksPath=/dev/null` and `core.fsmonitor=` through the same `GIT_CONFIG_*` entries, and push passes `--no-verify`. The service also re-checks `remote.origin.url` against the clone URL rules before any credentialed fetch or push, so a rewritten origin never receives the token.
+
+The child environment is an allow-list (`PATH`, `HOME`, `TMPDIR`, `LANG`, plus the explicit `env` option), not the whole parent environment. Merges get a fixed committer identity from the composition root, so hosts without `user.name` still work. A failed merge is always aborted, conflict or not.
+
 Why: the token never appears in argv (visible in `ps`), in the stored URL or in any config file, and git only answers the server's 401 challenge. Alternatives were a URL with `user:token@`, which git stores on clone and shows in errors, and `http.extraHeader` in `-c`, which is visible in argv.
 
 Every error message the adapter returns has the token replaced by `***`.

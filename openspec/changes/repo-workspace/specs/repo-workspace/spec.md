@@ -175,11 +175,15 @@ The service SHALL fetch `origin` with per-call credentials and fast-forward the 
 - **THEN** the result is an error with code `failed` and `tmp` and `main` are unchanged
 
 ### Requirement: Guarded application push
-The service SHALL push a change or unit branch to the clone's `remote.origin.url` with credentials passed for that call, ignoring `remote.origin.pushurl`. The branch MUST be `livespec/<change>` or `livespec/<change>--<unit>` with names valid for a change and a unit; any other value, including refspecs, `..` or whitespace, MUST be refused with `push-refused` before any git call. A non-fast-forward update MUST be refused with `rejected` leaving the remote branch unchanged.
+The service SHALL push a change or unit branch to the clone's `remote.origin.url` with credentials passed for that call, ignoring `remote.origin.pushurl`. Before any credentialed fetch or push, the service MUST check `remote.origin.url` again with the clone URL rules and refuse a URL that fails them with `invalid-name`, sending no credentials. The branch MUST be `livespec/<change>` or `livespec/<change>--<unit>` with names valid for a change and a unit; any other value, including refspecs, `..` or whitespace, MUST be refused with `push-refused` before any git call. A non-fast-forward update MUST be refused with `rejected` leaving the remote branch unchanged.
 
 #### Scenario: Application push succeeds despite the guard
 - **WHEN** a commit is made on change `add-login` and the application pushes `livespec/add-login` with the token to the authenticated test server
 - **THEN** the push succeeds, the remote branch `livespec/add-login` is at that commit, and the clone's `pushurl` is still `disabled://agents-cannot-push`
+
+#### Scenario: Rewritten origin is refused
+- **WHEN** `remote.origin.url` of a clone is changed to `http://evil.example/x.git` and the application pushes a change branch with the default allowed schemes
+- **THEN** the result is an error with code `invalid-name` and no git push runs
 
 #### Scenario: Integration branch cannot be pushed
 - **WHEN** the application is asked to push `main`, then `livespec/x:main`
@@ -201,7 +205,7 @@ The service SHALL add the given path patterns for delivered skill links to the c
 - **THEN** the clone's excludes list it once
 
 ### Requirement: Git CLI adapter
-The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts.
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository.
 
 #### Scenario: Adapter passes the contract suite
 - **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote
@@ -210,6 +214,10 @@ The package SHALL provide a `GitPort` adapter that runs the system `git` binary 
 #### Scenario: Token is not in the process arguments
 - **WHEN** the adapter clones with a token through a recording command runner
 - **THEN** no recorded argument of any git command contains the token
+
+#### Scenario: Planted hook does not see the token
+- **WHEN** a `pre-push` hook and a `core.hooksPath` pointing to it that write their environment to a file are added to a clone, and the adapter pushes with a token
+- **THEN** the push succeeds and the hook did not run
 
 #### Scenario: No prompt without credentials
 - **WHEN** the adapter fetches from the authenticated test server without credentials
