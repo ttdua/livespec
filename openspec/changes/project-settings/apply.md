@@ -22,14 +22,14 @@
 
 ## Commits
 
-- **Range**: `ce04059..5acdb3e` (this receipt commit follows)
+- **Range**: `ce04059..5acdb3e` (receipt commit `bc46781` follows)
 - **Count**: `14`
 
 ---
 
 ## Tasks
 
-- **Completed**: `21 of 21` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `20 of 20` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 Gate evidence: `bun run check` in the worktree at `5acdb3e` exits 0 (svelte-check 0 errors / 0 warnings, oxlint `--deny-warnings`, oxfmt check, 752 pass / 0 fail, web build).
