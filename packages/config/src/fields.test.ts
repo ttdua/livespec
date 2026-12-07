@@ -26,6 +26,7 @@ describe("env names", () => {
       "LIVESPEC_TELEMETRY_TRACES_SAMPLE_RATE",
       "LIVESPEC_TELEMETRY_LOGS",
       "LIVESPEC_LOG_LEVEL",
+      "LIVESPEC_FORGE_TEA_CONFIG",
     ]);
   });
 
@@ -63,6 +64,11 @@ describe("fromString", () => {
     });
     for (const raw of ["2", "-0.1", " ", "0x10", "1e3", "5e-1", "1.", "."])
       expect(accepts("telemetry.traces_sample_rate", raw)).toBe(false);
+  });
+
+  test("forge.tea_config is a non-empty string", () => {
+    expect(accepts("forge.tea_config", "")).toBe(false);
+    expect(accepts("forge.tea_config", "/etc/tea.yml")).toBe(true);
   });
 
   test("log level", () => {

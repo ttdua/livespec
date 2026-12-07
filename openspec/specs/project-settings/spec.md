@@ -1,0 +1,202 @@
+# project-settings Specification
+
+## Purpose
+
+Defines `@livespec/projects`, the Project aggregate of the livespec workbench: a project per forge repository with its integration branch and clone path under the projects root; project settings (connection, orchestrator model, mode, frontier switch, `planGate`, `dependencyBlock`, `specConcurrency`, workflow pack) with defaults from the workflow settings table; app settings (projects root, session limits); whole-input validation that reports every problem by field path; optimistic versions with a history per settings value; the `project.settings-changed` event, which never touches running sessions; SQLite persistence with in-memory fakes; and traced commands.
+
+## Requirements
+
+### Requirement: Projects package
+The repository SHALL contain the workspace package `@livespec/projects` at `packages/projects`, following the workspace package conventions, with a root entry (domain types, validation, services, migrations, SQLite repositories) and a `@livespec/projects/fakes` entry (in-memory repositories).
+
+#### Scenario: Entries are importable
+- **WHEN** a test file in another workspace imports from `@livespec/projects` and `@livespec/projects/fakes` and the repository is type-checked and tested
+- **THEN** type checking and the tests succeed
+
+### Requirement: Pure domain modules
+Modules under `packages/projects/src/domain/` MUST import only `@livespec/contracts` and other domain modules, and MUST NOT read the clock, generate ids or random values, or read the process environment; time and ids reach them as values. A repository test MUST enforce this.
+
+#### Scenario: Domain modules stay pure
+- **WHEN** the repository tests scan the non-test modules under `packages/projects/src/domain/` for other imports and for `Date.now()`, `new Date()` without arguments, `Math.random()`, `crypto.randomUUID()`, `Bun.` and `process.` uses
+- **THEN** none is found
+
+#### Scenario: A violation is reported
+- **WHEN** the check is given a domain module that imports `kysely` or calls `Date.now()`
+- **THEN** it reports that module's path
+
+### Requirement: Project
+A Project SHALL hold its id (`ProjectId`), its repository (forge `github` or `gitea`, host, owner, name), its integration branch, its clone path, its creation time and its project settings with their version. Host, owner, name and integration branch MUST be non-empty strings without control characters; owner and name MUST each be one path segment: no `/` or `\`, and no leading `.` (so `.` and `..` are refused).
+
+#### Scenario: Repository with a path separator is refused
+- **WHEN** a project is added with repository owner `acme/../../etc`
+- **THEN** it is refused with an `invalid-settings` error whose issues include the path `repo.owner`, and no project is stored
+
+#### Scenario: Unsafe repository segments are refused
+- **WHEN** a project is added with owner `.hidden`, name `a\b` and integration branch `""`
+- **THEN** it is refused with issues at the paths `repo.owner`, `repo.name` and `integrationBranch`
+
+#### Scenario: Control character in the name is refused
+- **WHEN** a project is added with repository name `api\u0007`
+- **THEN** it is refused with an issue at the path `repo.name`
+
+### Requirement: Adding a project
+Adding a project SHALL take the repository, integration branch, connection and orchestrator model, and store the project with clone path `<projects root>/<owner>/<name>` (projects root from the current app settings) and settings version 1: the given connection and model plus the defaults. The project and its version 1 history entry MUST be written in one transaction; a `project.added` event SHALL be published after commit.
+
+#### Scenario: Project is added with defaults and a clone path
+- **WHEN** a project for `github.com/acme/api` with integration branch `main` is added while the projects root is `/home/u/ls_projects`
+- **THEN** the stored project has clone path `/home/u/ls_projects/acme/api`, settings version 1 with the defaults, one history entry for version 1, and one `project.added` event is published for it
+
+#### Scenario: Projects root change affects only later projects
+- **WHEN** a project is added, then the projects root is changed to `/data/projects`, then a second project is added
+- **THEN** the first project keeps its clone path and the second's clone path starts with `/data/projects/`
+
+### Requirement: One project per repository
+At most one project MUST exist per repository (host, owner and name). Adding a repository that already has a project SHALL be refused with a `project-exists` error and change nothing.
+
+#### Scenario: Same repository twice is refused
+- **WHEN** a project for `github.com/acme/api` is added twice
+- **THEN** the second attempt fails with `project-exists`, one project exists and one `project.added` event was published
+
+### Requirement: Listing projects
+Listing projects SHALL return every stored project with its current settings, ordered by creation time and then by id, and an empty list when none exist.
+
+#### Scenario: Projects are listed in creation order
+- **WHEN** projects for `github.com/acme/api` and then `github.com/acme/web` are added
+- **THEN** listing returns both, `acme/api` first, each with its current settings version
+
+#### Scenario: Empty list
+- **WHEN** projects are listed on an empty database
+- **THEN** the result is an empty list
+
+### Requirement: Project settings defaults
+Project settings SHALL consist of `connection`, `orchestratorModel` (a `ModelRef`), `mode` (`budget`, `standard` or `premium`), `frontier` (boolean), `planGate` (`always` or `on-escalation`), `dependencyBlock` (`start` or `build`), `specConcurrency` (`lock` or `detect`) and `workflowPack`. Connection and orchestrator model have no default; the other settings MUST default to the workflow settings table.
+
+#### Scenario: Defaults match the workflow settings table
+- **WHEN** the settings of a newly added project are read
+- **THEN** mode is `standard`, frontier is `false`, `planGate` is `always`, `dependencyBlock` is `start`, `specConcurrency` is `lock` and `workflowPack` is `agent-skills`
+
+### Requirement: Project references
+`connection` and `workflowPack` SHALL be opaque references owned by other changes: non-empty strings whose targets are not checked here. `orchestratorModel` MUST have an agent id that `parseId("agent", …)` accepts and a non-empty model id. Connection and orchestrator model MUST be given when a project is added.
+
+#### Scenario: Missing connection is refused
+- **WHEN** a project is added without a `connection`
+- **THEN** it is refused with an issue at the path `connection`
+
+### Requirement: Settings validation with field paths
+Every input to adding a project, changing project settings and changing app settings SHALL be validated as a whole before anything is stored. Invalid input MUST be refused with one `invalid-settings` error whose `details.issues` lists every problem, each as a dotted field path from the input root and a message; unknown setting names are problems too. A refused input MUST NOT change stored data, append history or publish an event.
+
+#### Scenario: Every invalid field is reported
+- **WHEN** project settings are changed with `planGate` `sometimes` and `mode` `turbo`
+- **THEN** the change is refused with `invalid-settings`, the issues name the paths `settings.planGate` and `settings.mode`, and the stored settings and history are unchanged
+
+#### Scenario: Unknown setting is refused
+- **WHEN** project settings are changed with a setting named `colour`
+- **THEN** the change is refused with an issue at path `settings.colour`
+
+#### Scenario: Invalid settings at add time are refused
+- **WHEN** a project is added with an empty `connection` and an `orchestratorModel` with agent id `""` and an empty model id
+- **THEN** it is refused with issues at the paths `connection`, `orchestratorModel.agentId` and `orchestratorModel.modelId`, and no project is stored
+
+#### Scenario: Invalid app limit is refused
+- **WHEN** app settings are changed with total sessions `0`
+- **THEN** the change is refused with an issue at path `settings.limits.totalSessions`
+
+### Requirement: Changing project settings
+Changing project settings SHALL take the project id, the expected current settings version and a partial set of settings. When a value changes, it SHALL store the merged settings as the next version with a history entry and, after commit, publish one `project.settings-changed` event with the new version and changed names. A change that alters no value (an empty one included) SHALL succeed, storing and publishing nothing. An unknown project MUST be refused with `project-not-found`.
+
+#### Scenario: Mode change emits an event
+- **WHEN** the mode of a project at settings version 1 is changed from `standard` to `premium` with expected version 1
+- **THEN** its settings are at version 2 with mode `premium`, and one `project.settings-changed` event is published with version 2 and changed names `["mode"]`
+
+#### Scenario: Unchanged values store nothing
+- **WHEN** a project's settings are changed with values equal to the current ones
+- **THEN** the call succeeds, the settings version is unchanged, no history entry is added and no event is published
+
+#### Scenario: Unknown project is refused
+- **WHEN** the settings of a project id that does not exist are changed
+- **THEN** the change fails with `project-not-found`
+
+### Requirement: Settings version conflicts
+A change of project or app settings whose expected version differs from the stored version MUST be refused with `settings-conflict` and change nothing. The version is checked before the values are compared, so a stale change is refused even when it alters no value.
+
+#### Scenario: Stale version is refused
+- **WHEN** two changes are made to a project at version 1, each with expected version 1
+- **THEN** the first succeeds and the second fails with `settings-conflict` and leaves version 2 unchanged
+
+#### Scenario: Stale app settings version is refused
+- **WHEN** app settings at version 2 are changed with expected version 1, with values equal to the current ones
+- **THEN** the change fails with `settings-conflict`
+
+### Requirement: Mode change does not touch running sessions
+Changing project settings SHALL only write the project's rows and publish the `project.settings-changed` event; it MUST NOT create, end, steer or send input to any agent session, and the `@livespec/projects` package MUST NOT depend on `AgentSessionPort`. A setting change applies to sessions created after it, which read the project's current settings at creation. A repository test MUST enforce the missing dependency.
+
+#### Scenario: The package cannot reach sessions
+- **WHEN** the repository tests scan the non-test modules of `packages/projects/src` for `AgentSessionPort`
+- **THEN** none references it
+
+#### Scenario: Only the event leaves the change
+- **WHEN** a project's mode is changed with a wildcard handler subscribed to the event bus
+- **THEN** the handler receives exactly one event, of type `project.settings-changed`
+
+### Requirement: App settings defaults
+App settings SHALL consist of `projectsRoot` (an absolute path) and `limits` with `totalSessions` and `shapingSessions`, integers of at least 1, `shapingSessions` at most `totalSessions`. Defaults MUST be `projectsRoot` `<home>/ls_projects` (`<home>` an absolute path given by the caller; a relative one is refused), `totalSessions` 8 and `shapingSessions` 2. Ensuring app settings SHALL store the defaults as version 1 only when none are stored.
+
+#### Scenario: Defaults on first start
+- **WHEN** app settings are ensured with home `/home/u` on an empty database
+- **THEN** the app settings are version 1 with `projectsRoot` `/home/u/ls_projects`, `totalSessions` 8 and `shapingSessions` 2
+
+#### Scenario: Stored settings survive a restart
+- **WHEN** the projects root is changed to `/data/projects` and app settings are then ensured again with home `/home/u`
+- **THEN** `projectsRoot` is still `/data/projects`
+
+#### Scenario: Relative home is refused
+- **WHEN** app settings are ensured with home `home/u` on an empty database
+- **THEN** ensuring fails with an error naming `home` and no app settings are stored
+
+### Requirement: Changing app settings
+Changing app settings SHALL take the expected current version and a partial set of settings, and follow the rules of changing project settings: whole validation, no-op on equal values, and the next version with a history entry. It SHALL publish no domain event.
+
+#### Scenario: Relative projects root is refused
+- **WHEN** app settings are changed with `projectsRoot` `projects`
+- **THEN** the change is refused with an issue at path `settings.projectsRoot`
+
+#### Scenario: Shaping limit above the total is refused
+- **WHEN** app settings are changed with `shapingSessions` 9 while `totalSessions` is 8
+- **THEN** the change is refused with an issue at path `settings.limits.shapingSessions`
+
+#### Scenario: Limit change stores a new version
+- **WHEN** app settings at version 1 are changed with `totalSessions` 12 and expected version 1
+- **THEN** app settings are version 2 with `totalSessions` 12 and the history entry for version 2 names `limits.totalSessions` as changed
+
+### Requirement: Settings history
+Project settings and app settings SHALL each keep a history: one entry per stored version with the version number, the full settings, the dotted paths of the changed settings (for example `mode`, `limits.totalSessions`; empty for version 1) and the time it was stored. Listing a history SHALL return the entries newest first.
+
+#### Scenario: History lists every version newest first
+- **WHEN** a project is added and its mode is then changed twice
+- **THEN** its history lists versions 3, 2 and 1 in that order, each with the full settings of that version, and version 1 has no changed names
+
+### Requirement: Traced commands
+Each command of the project and app settings services (adding a project, changing project settings, ensuring and changing app settings) SHALL run inside a span of the injected `Tracer` named `projects.<command>`, with the project id as attribute `project.id` when known. A refused command SHALL record its error code as attribute `error.code`; a thrown error reaches the caller unchanged.
+
+#### Scenario: Mode change is traced
+- **WHEN** a project's mode is changed with a recording tracer
+- **THEN** the tracer recorded one span `projects.change-settings` with attribute `project.id` equal to the project's id
+
+#### Scenario: Refusal is visible on the span
+- **WHEN** a project's settings are changed with a stale version and a recording tracer
+- **THEN** the recorded span has attribute `error.code` `settings-conflict`
+
+### Requirement: Persistence and fakes
+Projects and settings SHALL be stored in the shared SQLite database through the module migration set `projects`. A stored settings value that no longer passes validation MUST make the read throw an error whose message contains the project id (or `app settings`), instead of returning the value; corrupt storage is a defect, not a domain outcome. The `fakes` entry SHALL provide in-memory repositories, and they and the SQLite repositories SHALL pass the same repository contract tests.
+
+#### Scenario: Settings round-trip through SQLite
+- **WHEN** a project is added and every project setting is changed to a non-default value on a test store, and the project is read back through a new repository instance
+- **THEN** the read settings equal the written ones
+
+#### Scenario: Corrupt stored settings fail the read
+- **WHEN** the stored settings JSON of a project is overwritten with `{"mode":"turbo"}` and the project is read
+- **THEN** the read throws an error whose message contains the project id
+
+#### Scenario: Fake and SQLite repositories behave alike
+- **WHEN** the repository contract tests run against the in-memory and the SQLite repositories
+- **THEN** both pass

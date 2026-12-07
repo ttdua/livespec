@@ -11,7 +11,8 @@ type DevHolder = { [DEV_KEY]?: Promise<Scope> };
 async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
-  return composeApp(await loadAppConfig({ ...readProcessInput(), argv: [] }));
+  const input = readProcessInput();
+  return composeApp(await loadAppConfig({ ...input, argv: [] }), { home: input.home });
 }
 
 function appOrDev(): Scope | Promise<Scope> {

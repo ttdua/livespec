@@ -8,7 +8,9 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
+        "@livespec/projects": "workspace:*",
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "@types/bun": "1.4.5",
@@ -24,7 +26,9 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
+        "@livespec/projects": "workspace:*",
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "@sveltejs/kit": "3.5.0",
@@ -59,10 +63,26 @@
     "packages/di": {
       "name": "@livespec/di",
     },
+    "packages/forge": {
+      "name": "@livespec/forge",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/logging": {
       "name": "@livespec/logging",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+      },
+    },
+    "packages/projects": {
+      "name": "@livespec/projects",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/repo-git": {
@@ -166,7 +186,11 @@
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
+    "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
+
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
+
+    "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
 
     "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
 

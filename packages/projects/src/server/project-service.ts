@@ -1,0 +1,114 @@
+import { err, ok, type Async, type ProjectId, type Span, domainError } from "@livespec/contracts";
+import { transact } from "@livespec/store";
+import { createProject } from "../domain/project.ts";
+import { changeProjectSettings } from "../domain/project-settings.ts";
+import { validateNewProject } from "../domain/validate-project.ts";
+import { validateProjectSettingsPatch } from "../domain/validate-settings.ts";
+import {
+  type HistoryEntry,
+  type Project,
+  type ProjectErrorCode,
+  type ProjectSettings,
+} from "../domain/values.ts";
+import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
+import { publishAfterCommit } from "./publish.ts";
+import { traced } from "./traced.ts";
+
+export type ProjectService = {
+  add(input: unknown): Async<Project, ProjectErrorCode>;
+  get(id: ProjectId): Async<Project, "project-not-found">;
+  list(): Promise<readonly Project[]>;
+  changeSettings(
+    id: ProjectId,
+    expectedVersion: number,
+    patch: unknown,
+  ): Async<Project, ProjectErrorCode>;
+  history(id: ProjectId): Async<readonly HistoryEntry<ProjectSettings>[], "project-not-found">;
+};
+
+const notFound = (id: ProjectId) =>
+  err(domainError("project-not-found", `project ${id} not found`, { projectId: id }));
+
+async function addProject(
+  deps: ProjectServiceDeps,
+  span: Span,
+  input: unknown,
+): Async<Project, ProjectErrorCode> {
+  const valid = validateNewProject(input);
+  if (!valid.ok) return err(valid.error);
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+    const repos = reposFor(deps.repos, uow);
+    const app = await repos.appSettings.get();
+    if (app === undefined) throw new Error("app settings missing");
+    const created = createProject(valid.value, app.value.projectsRoot, deps.ids.next("project"), {
+      now: deps.clock.now(),
+      eventId: deps.ids.next("event"),
+    });
+    const inserted = await repos.projects.insert(created.project, created.history);
+    if (!inserted.ok) return err(inserted.error);
+    uow.recordEvent(created.event);
+    return ok(created.project);
+  });
+  if (value.ok) span.setAttribute("project.id", value.value.id);
+  await publishAfterCommit(deps.bus, events, deps.logger);
+  return value;
+}
+
+async function changeSettings(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+  expectedVersion: number,
+  patchInput: unknown,
+): Async<Project, ProjectErrorCode> {
+  const patch = validateProjectSettingsPatch(patchInput);
+  if (!patch.ok) return err(patch.error);
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+    const { projects } = reposFor(deps.repos, uow);
+    const project = await projects.findById(id);
+    if (project === undefined) return notFound(id);
+    const decided = changeProjectSettings(project, expectedVersion, patch.value, {
+      now: deps.clock.now(),
+      eventId: deps.ids.next("event"),
+    });
+    if (!decided.ok) return err(decided.error);
+    const { change, event } = decided.value;
+    if (change.kind === "unchanged") return ok(project);
+    const saved = await projects.saveSettings(id, expectedVersion, change.next, change.history);
+    if (!saved.ok) return err(saved.error);
+    if (event !== undefined) uow.recordEvent(event);
+    return ok({ ...project, settings: change.next });
+  });
+  await publishAfterCommit(deps.bus, events, deps.logger);
+  return value;
+}
+
+async function getProject(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+): Async<Project, "project-not-found"> {
+  const project = await deps.repos(deps.db).projects.findById(id);
+  return project === undefined ? notFound(id) : ok(project);
+}
+
+async function projectHistory(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+): Async<readonly HistoryEntry<ProjectSettings>[], "project-not-found"> {
+  const { projects } = deps.repos(deps.db);
+  if ((await projects.findById(id)) === undefined) return notFound(id);
+  return ok(await projects.history(id));
+}
+
+export function createProjectService(deps: ProjectServiceDeps): ProjectService {
+  return {
+    add: (input) =>
+      traced(deps.tracer, "projects.add-project", {}, (span) => addProject(deps, span, input)),
+    get: (id) => getProject(deps, id),
+    list: () => deps.repos(deps.db).projects.list(),
+    changeSettings: (id, expectedVersion, patch) =>
+      traced(deps.tracer, "projects.change-settings", { "project.id": id }, () =>
+        changeSettings(deps, id, expectedVersion, patch),
+      ),
+    history: (id) => projectHistory(deps, id),
+  };
+}

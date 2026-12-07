@@ -15,5 +15,6 @@ export function defaults(platform: NodeJS.Platform, dataDir: string): AppConfig 
       logs: true,
     },
     log: { level: "info" },
+    forge: { teaConfig: undefined, teaConfigPaths: [] },
   };
 }
