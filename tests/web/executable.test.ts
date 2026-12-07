@@ -75,14 +75,13 @@ async function spawnServer({ args = [], env = {}, dataDir }: Launch = {}) {
   });
   running.push(proc);
   const capture = { stdout: "", stderr: "" };
-  for (const name of ["stdout", "stderr"] as const) {
-    void (async () => {
-      const decoder = new TextDecoder();
-      for await (const chunk of proc[name])
-        capture[name] += decoder.decode(chunk, { stream: true });
-    })();
-  }
-  return { proc, data, capture };
+  const drains = (["stdout", "stderr"] as const).map(async (name) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of proc[name]) capture[name] += decoder.decode(chunk, { stream: true });
+  });
+  /** Resolves once both output streams have ended (after process exit). */
+  const drained = async () => void (await Promise.all(drains));
+  return { proc, data, capture, drained };
 }
 
 async function start(launch: Launch = {}) {
@@ -402,4 +401,44 @@ test.skipIf(nonLoopbackIPv4() === undefined)("listens on loopback only", async (
   expect(new URL(url).hostname).toBe("127.0.0.1");
   const address = nonLoopbackIPv4() ?? "";
   await expect(Bun.connect({ hostname: address, port, socket: { data() {} } })).rejects.toThrow();
+});
+
+test("first start creates the database and log", async () => {
+  const { data } = await start({ args: ["--no-open"] });
+  expect(await Bun.file(join(data, "livespec.db")).exists()).toBe(true);
+  expect(await Bun.file(join(data, "logs", "livespec.log")).exists()).toBe(true);
+});
+
+test("container failure stops start-up", async () => {
+  const data = await tempDir();
+  const dbPath = join(data, "missing", "dir", "x.db");
+  const chosen = freePort();
+  const { proc, capture, drained } = await spawnServer({
+    args: ["--no-open", "--port", String(chosen)],
+    dataDir: data,
+    env: { LIVESPEC_STORAGE_DATABASE_PATH: dbPath },
+  });
+  const code = await Promise.race([proc.exited, Bun.sleep(5_000).then(() => "timeout" as const)]);
+  expect(code).toBe(1);
+  await drained();
+  expect(capture.stderr).toContain("unable to open database file");
+  expect(capture.stdout).not.toContain("Listening on");
+  expect(await Bun.file(join(data, "instance.json")).exists()).toBe(false);
+  await expect(fetch(`http://127.0.0.1:${chosen}/_livespec/health`)).rejects.toThrow();
+});
+
+test("second launch does not open the database", async () => {
+  const first = await start({ args: ["--no-open"] });
+  const second = await spawnServer({
+    args: ["--no-open"],
+    dataDir: first.data,
+    env: { LIVESPEC_STORAGE_DATABASE_PATH: join(first.data, "missing", "x.db") },
+  });
+  const code = await Promise.race([
+    second.proc.exited,
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ]);
+  expect(code).toBe(0);
+  await second.drained();
+  expect(second.capture.stderr).toBe("");
 });

@@ -43,6 +43,31 @@ describe("openStore", () => {
     }
   });
 
+  test("busy timeout from options", async () => {
+    const db = openStore<Schema>(path, { busyTimeoutMs: 7000 });
+    try {
+      const busy = await sql<{ timeout: number }>`pragma busy_timeout`.execute(db);
+      expect(busy.rows[0]?.timeout).toBe(7000);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  test("busy timeout defaults to 5000", async () => {
+    const db = openStore<Schema>(path);
+    try {
+      const busy = await sql<{ timeout: number }>`pragma busy_timeout`.execute(db);
+      expect(busy.rows[0]?.timeout).toBe(5000);
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  test("busy timeout below 5000 is rejected", () => {
+    expect(() => openStore<Schema>(path, { busyTimeoutMs: 4999 })).toThrow(RangeError);
+    expect(existsSync(path)).toBe(false);
+  });
+
   test("enforces foreign keys", async () => {
     const db = openStore<Schema>(path);
     try {

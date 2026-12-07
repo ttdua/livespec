@@ -1,4 +1,6 @@
-export type LogLevel = "debug" | "info" | "warn" | "error";
+import type { LogLevel } from "@livespec/contracts";
+
+export type { LogLevel };
 
 export type AppConfig = Readonly<{
   dataDir: string;

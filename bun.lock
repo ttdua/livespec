@@ -7,6 +7,9 @@
       "devDependencies": {
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
+        "@livespec/di": "workspace:*",
+        "@livespec/logging": "workspace:*",
+        "@livespec/store": "workspace:*",
         "@types/bun": "1.4.5",
         "oxfmt": "0.81.0",
         "oxlint": "1.96.0",
@@ -18,6 +21,10 @@
       "devDependencies": {
         "@livespec/adapter-bun": "workspace:*",
         "@livespec/config": "workspace:*",
+        "@livespec/contracts": "workspace:*",
+        "@livespec/di": "workspace:*",
+        "@livespec/logging": "workspace:*",
+        "@livespec/store": "workspace:*",
         "@sveltejs/kit": "3.5.0",
         "@sveltejs/vite-plugin-svelte": "7.3.3",
         "svelte": "5.60.2",
@@ -46,6 +53,15 @@
     },
     "packages/contracts": {
       "name": "@livespec/contracts",
+    },
+    "packages/di": {
+      "name": "@livespec/di",
+    },
+    "packages/logging": {
+      "name": "@livespec/logging",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+      },
     },
     "packages/sample": {
       "name": "@livespec/sample",
@@ -139,6 +155,10 @@
     "@livespec/config": ["@livespec/config@workspace:packages/config"],
 
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
+
+    "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 

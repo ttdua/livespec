@@ -1,4 +1,6 @@
 import { ConfigError, type AppConfig } from "@livespec/config";
+import type { Scope } from "@livespec/di";
+import { installApp } from "../composition/app-holder.ts";
 import { openBrowser, type Spawner } from "./browser";
 import { ensureDataDir } from "./data-dir";
 import { guard, type FetchHandler } from "./guard";
@@ -15,6 +17,8 @@ import { createToken } from "./token";
 export interface DaemonDeps {
   /** Resolves the start-up settings; rejects with `ConfigError` when they are invalid. */
   loadConfig: () => Promise<AppConfig>;
+  /** Builds the app container once this process owns the instance; its failure aborts start-up. */
+  compose: (config: AppConfig) => Promise<Scope>;
   pid: number;
   handler: FetchHandler;
   serve: (port: number, fetch: FetchHandler) => Bun.Server<undefined>;
@@ -52,6 +56,11 @@ function reportRunning(running: Running, config: AppConfig, deps: DaemonDeps): v
   deps.exit(0);
 }
 
+/** Disposes the container once composition settles; a failed composition has nothing to dispose. */
+async function disposeComposed(composing: Promise<Scope> | undefined): Promise<void> {
+  await (await composing?.catch(() => undefined))?.dispose();
+}
+
 async function serveFresh(
   instance: Acquired,
   config: AppConfig,
@@ -62,11 +71,13 @@ async function serveFresh(
   let bound = 0;
   let server: Bun.Server<undefined> | undefined;
   let stopping = false;
+  let composing: Promise<Scope> | undefined;
   const handler = guard({ port: () => bound, token, handler: deps.handler });
 
   const shutdown = createShutdown({
     server: { stop: async (force) => void (await server?.stop(force)) },
     hooks: registry,
+    dispose: () => disposeComposed(composing),
     cleanup: () => instance.release(),
     exit: deps.exit,
     log: deps.err,
@@ -79,6 +90,10 @@ async function serveFresh(
   deps.onSignal("SIGTERM", onSignal("SIGTERM"));
 
   try {
+    composing = deps.compose(config);
+    const app = await composing;
+    if (stopping) return;
+    installApp(app);
     server = listen({ port: config.server.port, serve: (port) => deps.serve(port, handler) });
     if (server.port === undefined) {
       throw new Error("Server started without a port");
@@ -91,6 +106,7 @@ async function serveFresh(
     await instance.record(bound, token);
   } catch (error) {
     await server?.stop(true).catch(() => undefined);
+    await disposeComposed(composing).catch(() => undefined);
     await instance.release();
     throw error;
   }

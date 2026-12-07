@@ -1,5 +1,6 @@
 import type { Entry } from "@livespec/adapter-bun";
 import { loadAppConfig, readProcessInput } from "@livespec/config";
+import { composeApp } from "#lib/server/composition/compose.ts";
 import { spawnDetached } from "#lib/server/daemon/browser.ts";
 import { runDaemon } from "#lib/server/daemon/daemon.ts";
 import { isAlive, probe } from "#lib/server/daemon/process.ts";
@@ -7,6 +8,7 @@ import { isAlive, probe } from "#lib/server/daemon/process.ts";
 /** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
 const start: Entry = ({ handler }) =>
   runDaemon({
+    compose: composeApp,
     loadConfig: () => loadAppConfig(readProcessInput()),
     pid: process.pid,
     handler,

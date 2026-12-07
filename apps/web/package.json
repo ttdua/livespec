@@ -8,7 +8,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "vite dev",
+    "dev": "bun --bun vite dev",
     "build": "bun --bun vite build",
     "preview": "vite preview",
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
@@ -16,6 +16,10 @@
   "devDependencies": {
     "@livespec/adapter-bun": "workspace:*",
     "@livespec/config": "workspace:*",
+    "@livespec/contracts": "workspace:*",
+    "@livespec/di": "workspace:*",
+    "@livespec/logging": "workspace:*",
+    "@livespec/store": "workspace:*",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "svelte": "5.60.2",

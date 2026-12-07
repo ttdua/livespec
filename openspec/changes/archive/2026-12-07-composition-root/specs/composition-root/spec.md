@@ -1,0 +1,202 @@
+## ADDED Requirements
+
+### Requirement: DI package
+The repository SHALL contain the workspace package `@livespec/di` at `packages/di`, following the workspace package conventions, with no `dependencies`. It MUST NOT use decorators or `reflect-metadata`, and it MUST work in the `bun build --compile` executable and pass `svelte-check` when imported from the web application.
+
+#### Scenario: Package has no dependencies
+- **WHEN** `packages/di/package.json` is read
+- **THEN** its name is `@livespec/di` and it declares no `dependencies` entries
+
+#### Scenario: Container runs in the compiled executable
+- **WHEN** the web application is built into the executable and started
+- **THEN** the composition root builds its container and the executable serves requests
+
+### Requirement: Typed tokens and bindings
+`@livespec/di` SHALL provide `token<T>(name)`, which returns a token whose resolved value is typed `T`; tokens are compared by identity and the name is used only in messages. A registry SHALL accept one binding per token and then build the container; binding a token twice MUST fail with an error naming the token, and the built container MUST NOT accept new bindings.
+
+#### Scenario: Resolve returns the bound value with its type
+- **WHEN** a token `Greeting` of type `string` is bound to the value `"hi"` and resolved
+- **THEN** the result is `"hi"` and type-checks as `string` without a cast
+
+#### Scenario: Built container accepts no bindings
+- **WHEN** the registry is built and `bind` is then called on it
+- **THEN** the call throws and the container is unchanged
+
+#### Scenario: Duplicate binding is rejected
+- **WHEN** the token `Clock` is bound twice in one registry
+- **THEN** the second bind throws an error whose message names `Clock`
+
+### Requirement: Lifetimes
+A binding SHALL have one of the lifetimes `singleton`, `scoped` with a scope level, or `transient`, or SHALL be a pre-built value. A `singleton` or a value MUST resolve to one instance for the whole container; a `scoped` binding MUST resolve to one instance per scope of its level, shared by every descendant scope of that scope; a `transient` binding MUST resolve to a new instance on every resolve.
+
+#### Scenario: Singleton is shared
+- **WHEN** a singleton is resolved from the app scope and from two request scopes
+- **THEN** all three results are the same instance and its factory ran once
+
+#### Scenario: Scoped service is one instance per scope
+- **WHEN** a service scoped to `request` is resolved twice in request scope A and once in request scope B
+- **THEN** both resolves in A return the same instance and B returns a different one
+
+#### Scenario: Scoped service is shared by descendants
+- **WHEN** a service scoped to `project` is resolved from two `request` scopes created under the same `project` scope
+- **THEN** both return the project scope's instance
+
+#### Scenario: Transient is new every time
+- **WHEN** a transient service is resolved twice from the same scope
+- **THEN** the two results are different instances
+
+### Requirement: Creation order
+Factories MUST be called lazily, on the first resolve that needs them. Values count as created when the container is built, in bind order, before any factory runs.
+
+#### Scenario: Factories are lazy
+- **WHEN** a singleton is bound and the container is built but the token is never resolved
+- **THEN** its factory has not run
+
+### Requirement: Scope hierarchy
+The container SHALL be an `app` scope, and each scope SHALL create child scopes of a deeper level in the order `app` → `project` → `change` → `request`; skipping levels is allowed. Creating a child of the same or a shallower level MUST fail. Resolving a `scoped` binding from a scope that has no scope of the binding's level among itself and its ancestors MUST fail with an error naming the token path and the level.
+
+#### Scenario: Request directly under the app
+- **WHEN** a `request` scope is created from the app scope
+- **THEN** it is created and resolves app singletons
+
+#### Scenario: Invalid child level is rejected
+- **WHEN** a `change` scope tries to create a `project` scope
+- **THEN** it throws an error naming both levels
+
+#### Scenario: Scoped service outside its level fails
+- **WHEN** a service scoped to `change` is resolved from a `request` scope created directly under the app scope
+- **THEN** the resolve throws an error naming the token and the level `change`
+
+### Requirement: Resolution errors name the token path
+Resolving a token with no binding MUST fail with an error that lists the path of tokens being resolved, from the first requested token to the unbound one. A dependency cycle MUST fail with an error that lists the cycle's path, ending with the repeated token, instead of overflowing the stack. Resolving from a disposed scope MUST fail.
+
+#### Scenario: Unbound token deep in the graph
+- **WHEN** `Service` depends on `Repo`, `Repo` depends on `Store`, `Store` has no binding, and `Service` is resolved
+- **THEN** the resolve throws a missing-binding error whose path is `Service`, `Repo`, `Store` and whose message shows that path
+
+#### Scenario: Cycle is reported with its path
+- **WHEN** `A` depends on `B`, `B` depends on `A`, and `A` is resolved
+- **THEN** the resolve throws a cycle error whose path is `A`, `B`, `A`
+
+#### Scenario: Disposed scope refuses to resolve
+- **WHEN** a request scope is disposed and then asked to resolve a token
+- **THEN** the resolve throws
+
+### Requirement: Disposal in reverse creation order
+A binding, value bindings included, MAY declare a disposer. Disposing a scope SHALL first dispose its live child scopes, then call the disposers of the instances the scope owns in reverse creation order, awaiting each. A failing disposer MUST NOT stop the remaining disposers; after all ran, disposal MUST reject with every failure. Disposing a scope twice MUST run each disposer once.
+
+#### Scenario: Reverse order
+- **WHEN** instances `a`, `b` and `c` with disposers are created in that order in one scope and the scope is disposed
+- **THEN** the disposers run `c`, `b`, `a`, each awaited before the next starts
+
+#### Scenario: Values are disposed after lazily created instances
+- **WHEN** a value with a disposer is bound, the container is built, then a singleton with a disposer is resolved, and the app scope is disposed
+- **THEN** the singleton is disposed before the value
+
+#### Scenario: Children before parent
+- **WHEN** the app scope is disposed while a request scope with a disposable instance is still open
+- **THEN** the request instance is disposed before any app instance
+
+#### Scenario: A failing disposer does not stop the others
+- **WHEN** the disposer of `b` throws while disposing `a`, `b`, `c`
+- **THEN** `a`'s disposer still runs and disposal rejects with an error that contains `b`'s failure
+
+#### Scenario: Idempotent disposal
+- **WHEN** a scope is disposed twice
+- **THEN** each disposer ran exactly once
+
+### Requirement: Instance ownership
+Each instance MUST be disposed by the scope that owns it: values and singletons by the app scope, a `scoped` instance by the scope of its level, a transient by the scope that resolved it.
+
+#### Scenario: Owner scope disposes a scoped instance
+- **WHEN** a service scoped to `project` is resolved from a `request` scope under a `project` scope, and the request scope is disposed
+- **THEN** the service is not disposed until the `project` scope is disposed
+
+### Requirement: Composition root
+The web application SHALL build its app container from an `AppConfig` in one composition root under `apps/web/src/lib/server/composition/`. It SHALL open and migrate the store at `storage.databasePath` with `storage.busyTimeoutMs`, and bind the store, the system `Clock` and `IdGenerator`, the local file `Logger` and the no-op `Tracer`. The store MUST be created first, so that it is disposed last. Tests SHALL run the same wiring with fakes.
+
+#### Scenario: Container from AppConfig
+- **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
+- **THEN** `<data dir>/livespec.db` exists with the outbox migration applied, and the store, `Clock`, `IdGenerator`, `Logger` and `Tracer` tokens resolve
+
+#### Scenario: Settings reach the adapters
+- **WHEN** the container is built from an `AppConfig` with `storage.busyTimeoutMs` 7000 and `log.level` `warn`
+- **THEN** the store connection reports a `busy_timeout` of 7000, and an `info` entry logged through the resolved `Logger` is not written while a `warn` entry is
+
+#### Scenario: Store is closed last
+- **WHEN** the built container is disposed
+- **THEN** the store is closed after every other disposable app instance and further queries through it fail
+
+#### Scenario: Container from fakes
+- **WHEN** a test wires the container with a test store, `ManualClock`, `SequentialIdGenerator`, the no-op logger and the no-op tracer
+- **THEN** resolving `Clock` returns the `ManualClock` and resolving `IdGenerator` yields `change-1` for the first change id
+
+### Requirement: Composition failure cleanup
+If building the app container fails, the composition root MUST close the adapters it already created and reject with the original error.
+
+#### Scenario: Failed build closes what was opened
+- **WHEN** building the container fails after the store was opened, because `<data dir>/logs` exists as a regular file
+- **THEN** the store is closed and the build rejects with the original error
+
+### Requirement: Request scope per HTTP request
+The web application's server `handle` hook SHALL create a `request` scope from the app container for every request, expose it as `event.locals.scope`, and dispose it after the response is produced, also when the handler throws. Remote functions and other request handlers SHALL obtain services through `event.locals.scope`.
+
+#### Scenario: Request service resolves in a remote function
+- **WHEN** a request reaches a route whose server code resolves a request-scoped service from `event.locals.scope`
+- **THEN** it receives an instance created for that request
+
+#### Scenario: Request scope disposed after the response
+- **WHEN** a request that created a disposable request-scoped instance completes, normally or with an error
+- **THEN** that instance has been disposed
+
+#### Scenario: Scopes are not shared between requests
+- **WHEN** two requests each resolve the same request-scoped token
+- **THEN** they receive different instances
+
+### Requirement: Local file logger
+A logger adapter SHALL write log entries as JSON lines to `<data dir>/logs/livespec.log`, each with `time` (ISO 8601 from the injected `Clock`), `level`, `msg` and the entry's fields merged with its child fields; `Error` values MUST be written with their name, message and stack. Entries below `AppConfig.log.level` MUST be dropped. A write or rotation failure MUST NOT throw to the caller; it SHALL be passed to the logger's error callback.
+
+#### Scenario: JSON line with fields
+- **WHEN** the logger at level `info` with child fields `{ module: "store" }` logs `info("opened", { path: "/x" })` at `2026-01-01T00:00:00Z`
+- **THEN** the log file ends with one line parsing to `{ "time": "2026-01-01T00:00:00.000Z", "level": "info", "msg": "opened", "module": "store", "path": "/x" }`
+
+#### Scenario: Level filtering
+- **WHEN** the configured level is `warn` and `info` and `error` entries are logged
+- **THEN** only the `error` entry is written
+
+#### Scenario: Write failure does not throw
+- **WHEN** the logs directory becomes unwritable and an entry is logged
+- **THEN** the call returns normally and the error callback receives the failure
+
+### Requirement: Log files are created private
+Creating the logger SHALL create the logs directory with mode `0700` and `livespec.log` when they are missing; every log file the logger creates, on start or by rotation, MUST have mode `0600`.
+
+#### Scenario: Files created on start with private modes
+- **WHEN** the logger is created for a data directory without `logs/` and nothing is logged
+- **THEN** `<data dir>/logs` exists with mode `0700` and `<data dir>/logs/livespec.log` exists, empty, with mode `0600`
+
+### Requirement: Log rotation by size
+Before a write would make `livespec.log` exceed its size limit (10 MiB by default), the logger SHALL rotate it to `livespec.1.log`, shift older files up by one and delete the files beyond the file limit (5 rotated files by default). An entry larger than the limit SHALL be written alone: a non-empty `livespec.log` is rotated first, an empty one is written to directly.
+
+#### Scenario: Size-based rotation
+- **WHEN** the size limit is 1 KiB, the file limit is 2, and entries totalling more than 3 KiB are logged
+- **THEN** `livespec.log`, `livespec.1.log` and `livespec.2.log` exist, no `livespec.3.log` exists, and no file exceeds 1 KiB
+
+#### Scenario: Oversized entry
+- **WHEN** the size limit is 1 KiB, `livespec.log` holds one small entry, and an entry of 2 KiB is logged
+- **THEN** `livespec.1.log` holds the small entry, `livespec.log` holds only the 2 KiB entry, and both files have mode `0600`
+
+### Requirement: Domain packages do not import the container
+Outside `packages/di`, no workspace package under `packages/` SHALL import `@livespec/di` or declare it as a dependency; only the web application MAY. A repository test MUST enforce this and name each offending file.
+
+#### Scenario: Invariant holds on the repository
+- **WHEN** the repository tests run
+- **THEN** the invariant test finds no import or dependency of `@livespec/di` under `packages/` outside `packages/di`
+
+#### Scenario: A violation is reported
+- **WHEN** the invariant check is given a module under `packages/store/src` that imports `@livespec/di`
+- **THEN** it reports that module's path
+
+#### Scenario: A declared dependency is reported
+- **WHEN** the invariant check is given `packages/store/package.json` declaring `@livespec/di`
+- **THEN** it reports that manifest's path
