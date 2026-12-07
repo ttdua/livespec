@@ -39,8 +39,8 @@ Blocked by: 3
 
 Blocked by: 1
 
-- [ ] 5.1 Add optional `tracer` to `EffectDispatcherOptions`/`EffectRunnerOptions` and run each attempt in an `outbox.effect` span with `effect.id` and `effect.kind` only
-- [ ] 5.2 Tests: spans recorded per attempt with the error on the failed one; no tracer keeps existing behaviour
+- [x] 5.1 Add optional `tracer` to `EffectDispatcherOptions`/`EffectRunnerOptions` and run each attempt in an `outbox.effect` span with `effect.id` and `effect.kind` only
+- [x] 5.2 Tests: spans recorded per attempt with the error on the failed one; no tracer keeps existing behaviour
 
 ## 6. pi-acp telemetry
 
