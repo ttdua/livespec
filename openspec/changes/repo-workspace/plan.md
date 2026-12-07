@@ -38,9 +38,9 @@
 | `GitSubject.readExcludes` | modified (`packages/contracts/src/testing/git.ts`) | `readExcludes(repoDir: string): Promise<readonly string[]>`. Required; returns the non-empty, non-comment lines of the exclude file. | yes |
 | `InMemoryGit.readExcludes` | new (control hook) | `readExcludes(repoDir: string): Promise<readonly string[]>` | yes |
 | `CommandRunner` | new (`packages/repo-git/src/git-cli/runner.ts`) | `type CommandResult = { readonly code: number \| null; readonly stdout: string; readonly stderr: string; readonly timedOut: boolean }` and `type CommandRunner = (args: readonly string[], opts: { readonly cwd?: string; readonly env: Readonly<Record<string, string>>; readonly timeoutMs: number }) => Promise<CommandResult>`. `args` excludes the leading `git`. | yes |
-| `bunCommandRunner` | new | `const bunCommandRunner: CommandRunner`. It spawns `git` through `Bun.spawn`, kills it on timeout and merges `opts.env` over `process.env`. | yes |
+| `bunCommandRunner` | new | `const bunCommandRunner: CommandRunner`. It spawns `git` through `Bun.spawn` and kills it on timeout. The child env is `PATH`, `HOME`, `TMPDIR` and `LANG` from `process.env`, plus `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0` and `opts.env` (allow-list, final review fix I3). | yes |
 | `GitCliOptions` / `GitCli` | new (`packages/repo-git/src/git-cli/git-cli.ts`) | `type GitCliOptions = { readonly runner?: CommandRunner; readonly env?: Readonly<Record<string, string>>; readonly localTimeoutMs?: number /* 60_000 */; readonly networkTimeoutMs?: number /* 600_000 */ }` and `class GitCli implements GitPort { constructor(opts?: GitCliOptions) }` | yes |
-| `credentialEnv` | new (`packages/repo-git/src/git-cli/credentials.ts`) | `credentialEnv(auth: GitAuth): Record<string, string>` returns the `GIT_CONFIG_COUNT=2` entries of design D2 plus `LIVESPEC_GIT_USERNAME` and `LIVESPEC_GIT_TOKEN`. Also `redact(text: string, auth?: GitAuth): string`. | internal |
+| `credentialEnv` | new (`packages/repo-git/src/git-cli/credentials.ts`) | `credentialEnv(auth: GitAuth): Record<string, string>` returns the `GIT_CONFIG_COUNT=4` entries of design D2 (the helper reset, the helper, `core.hooksPath=/dev/null`, and an empty `core.fsmonitor`, the last two from final review fix I1) plus `LIVESPEC_GIT_USERNAME` and `LIVESPEC_GIT_TOKEN`. Also `redact(text: string, auth?: GitAuth): string`. | internal |
 | `git-cli` helper modules | new, internal (deviation recorded in Task 2) | `args.ts` (`plainArgs`: refuses caller values starting with `-`), `exec.ts` (base env, memoised version check, redacted failures), `paths.ts` (`canonicalPath`), `repo.ts` (`repositoryRoot`). Reason: they keep `git-cli.ts` to one responsibility. `readCommit` reads trailers with `%(trailers:only,unfold)` instead of `interpret-trailers`, using one process per call. | internal |
 | `mapGitError` | new (`packages/repo-git/src/git-cli/errors.ts`) | `mapGitError(stderr: string, fallback?: GitErrorCode): GitErrorCode`. Patterns as in design D3, matched case-insensitively. | internal |
 | `RepoWorkspaceErrorCode` | new (`packages/repo-git/src/workspace/errors.ts`) | `GitErrorCode \| "invalid-name" \| "origin-mismatch" \| "push-refused"` | yes |
@@ -359,6 +359,8 @@
 - Adapter passes the contract suite → `git-cli.contract.test.ts` › `describeGitContract("GitCli")`
 - Token is not in the process arguments → `git-cli.test.ts` › same name
 - No prompt without credentials → `git-cli.http.test.ts` › same name
+- Planted hook does not see the token → `git-cli.test.ts` › "planted hooks and fsmonitor do not run with a token"
+- Rewritten origin is refused → `repo-workspace.test.ts` › "a rewritten origin is refused before any credentialed call"
 - Concurrent unit opens succeed → `acceptance.e2e.test.ts` › same name; `serial.test.ts` for the queue
 - Conflict is logged → `repo-workspace.test.ts` › "conflict is logged"
 - Failed fast-forward is logged → `repo-workspace.test.ts` › same name
