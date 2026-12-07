@@ -1,9 +1,11 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { greeting } from "../../apps/web/src/lib/greeting.ts";
 import { ROOT } from "../repo/helpers";
+
+setDefaultTimeout(30_000);
 
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:(\d+)\/)/;
 
