@@ -66,6 +66,6 @@ Blocked by: 5
 
 Blocked by: 6, 7
 
-- [ ] 8.1 Extend `tests/web/executable.test.ts`: a started executable creates `<data dir>/livespec.db` and `<data dir>/logs/livespec.log`; SIGTERM still exits 0 and removes the instance file; a second launch opens no container (spec: Application container at start-up, DI package › Container runs in the compiled executable)
-- [ ] 8.2 Dev smoke: `bun run --filter @livespec/web dev` serves `/` and creates the database
-- [ ] 8.3 Run `bun run check` and fix every failure
+- [x] 8.1 Extend `tests/web/executable.test.ts`: a started executable creates `<data dir>/livespec.db` and `<data dir>/logs/livespec.log`; SIGTERM still exits 0 and removes the instance file; a second launch opens no container (spec: Application container at start-up, DI package › Container runs in the compiled executable)
+- [x] 8.2 Dev smoke: `bun run --filter @livespec/web dev` serves `/` and creates the database
+- [x] 8.3 Run `bun run check` and fix every failure
