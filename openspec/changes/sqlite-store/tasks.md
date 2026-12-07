@@ -31,11 +31,11 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Test then implement the pure backoff function, including the cap (spec: Effect retries and failure reporting; design D-7)
-- [ ] 5.2 Test then implement `runDue` and `recover`: claim, run outside a transaction, mark done, one at a time in order, not-yet-due skipped, interrupted effect resumed (spec: Effect dispatch after commit)
-- [ ] 5.3 Test then implement failure handling: retry with backoff, failed after three consecutive failures with `onFailed`, missing handler counted as failure (spec: Effect retries and failure reporting)
-- [ ] 5.4 Test then implement `retryFailed(id)` returning whether an effect was retried (spec: Retry of failed effects)
-- [ ] 5.5 Test then implement `start`, `wake` and `stop` over the scheduler seam: started dispatcher runs effects after wake, start recovers, timer-driven retry, stopped dispatcher runs nothing (spec: Dispatcher scheduling)
+- [x] 5.1 Test then implement the pure backoff function, including the cap (spec: Effect retries and failure reporting; design D-7)
+- [x] 5.2 Test then implement `runDue` and `recover`: claim, run outside a transaction, mark done, one at a time in order, not-yet-due skipped, interrupted effect resumed (spec: Effect dispatch after commit)
+- [x] 5.3 Test then implement failure handling: retry with backoff, failed after three consecutive failures with `onFailed`, missing handler counted as failure (spec: Effect retries and failure reporting)
+- [x] 5.4 Test then implement `retryFailed(id)` returning whether an effect was retried (spec: Retry of failed effects)
+- [x] 5.5 Test then implement `start`, `wake` and `stop` over the scheduler seam: started dispatcher runs effects after wake, start recovers, timer-driven retry, stopped dispatcher runs nothing (spec: Dispatcher scheduling)
 
 ## 6. pi-durable coexistence proof
 
