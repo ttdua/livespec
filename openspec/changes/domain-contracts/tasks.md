@@ -65,9 +65,9 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 8.1 `ports/agent-session/port.ts`: session types, `SessionUpdate`, `AgentSessionPort`
-- [ ] 8.2 `testing/agent-session.ts` contract suite (start, steer, idempotent delivery, interrupt, close, resume, effort, not-found, closed, turn usage)
-- [ ] 8.3 `ScriptedAgentSession` fake (`finishTurn`, `emit`, `delivered`) passing the suite
+- [x] 8.1 `ports/agent-session/port.ts`: session types, `SessionUpdate`, `AgentSessionPort`
+- [x] 8.2 `testing/agent-session.ts` contract suite (start, steer, idempotent delivery, interrupt, close, resume, effort, not-found, closed, turn usage)
+- [x] 8.3 `ScriptedAgentSession` fake (`finishTurn`, `emit`, `delivered`) passing the suite
 
 ## 9. UsagePort
 
