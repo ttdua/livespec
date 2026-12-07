@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Write the failing test `packages/adapter-bun/test/upstream.test.ts`. It pins the sha256 of the upstream files the fork leaves unchanged: `LICENSE`, `ambient.d.ts`, `src/index.js`, `src/handler.js`, `src/assets.js`. It also checks that the manifest has `name` `@livespec/adapter-bun`, `license` `SEE LICENSE IN LICENSE.md`, and exact dependency and peer dependency versions. Hashes and the tarball integrity live in `test/upstream-data.ts`.
-- [ ] 1.2 Copy the upstream 1.0.3 tarball source files byte for byte into `packages/adapter-bun/` (`LICENSE`, `index.js`, `index.d.ts`, `ambient.d.ts`, `src/*.js`), with a stub `README.md`. Write `package.json` with the renamed identity, `"private": true`, the exact dependencies `@sveltejs/adapter-server` 0.2.0 and `bun-types` 1.4.5, and the upstream `exports`.
-- [ ] 1.3 Add the per-package `.oxfmtrc.json` (upstream style) and `.oxlintrc.json` (`_`-prefixed args allowed), add `packages/*/test` to the root `tsconfig.json` `include`, then run `bun install`. `bun run lint`, `bun run format:check`, `bun run typecheck` and the tests pass.
-- [ ] 1.4 Commit the pristine baseline as its own commit (`chore(adapter-bun): vendor @sveltejs/adapter-bun 1.0.3`).
+- [x] 1.1 Write the failing test `packages/adapter-bun/test/upstream.test.ts`. It pins the sha256 of the upstream files the fork leaves unchanged: `LICENSE`, `ambient.d.ts`, `src/index.js`, `src/handler.js`, `src/assets.js`. It also checks that the manifest has `name` `@livespec/adapter-bun`, `license` `SEE LICENSE IN LICENSE.md`, and exact dependency and peer dependency versions. Hashes and the tarball integrity live in `test/upstream-data.ts`.
+- [x] 1.2 Copy the upstream 1.0.3 tarball source files byte for byte into `packages/adapter-bun/` (`LICENSE`, `index.js`, `index.d.ts`, `ambient.d.ts`, `src/*.js`), with a stub `README.md`. Write `package.json` with the renamed identity, `"private": true`, the exact dependencies `@sveltejs/adapter-server` 0.2.0 and `bun-types` 1.4.5, and the upstream `exports`.
+- [x] 1.3 Add the per-package `.oxfmtrc.json` (upstream style) and `.oxlintrc.json` (`_`-prefixed args allowed), add `packages/*/test` to the root `tsconfig.json` `include`, then run `bun install`. `bun run lint`, `bun run format:check`, `bun run typecheck` and the tests pass.
+- [x] 1.4 Commit the pristine baseline as its own commit (`chore(adapter-bun): vendor @sveltejs/adapter-bun 1.0.3`).
 
 ## 2. Application entry and env tolerance
 
