@@ -5,17 +5,14 @@ import { join } from "node:path";
 import { sql, type Generated, type Kysely } from "kysely";
 import { openStore } from "./connection";
 import { migrateToLatest } from "./migrations";
-
-// Stand-in until OutboxTables lands.
-interface StoreTables {
-  store_effects: { id: Generated<number> };
-}
+import { storeMigrations, type OutboxTables } from "./outbox/schema";
+import { transact, type UnitOfWork } from "./transaction";
 
 interface ItemTables {
   items: { id: Generated<number>; name: string };
 }
 
-type Database = StoreTables & ItemTables;
+type Database = OutboxTables & ItemTables;
 
 async function countItems(db: Kysely<ItemTables>): Promise<number> {
   const row = await db
@@ -53,6 +50,33 @@ test("composed database is accepted by module-typed functions", async () => {
       },
     ]);
     expect(await countItems(db)).toBe(0);
+  } finally {
+    await db.destroy();
+  }
+});
+
+test("transact accepts the composed database", async () => {
+  const db: Kysely<Database> = openStore<Database>(join(dir, "store.sqlite"));
+  try {
+    await migrateToLatest(db, [
+      storeMigrations,
+      {
+        module: "items",
+        migrations: {
+          "202601010000_items_create_items": {
+            up: async (trx) => {
+              await sql`create table items (id integer primary key autoincrement, name text not null)`.execute(
+                trx,
+              );
+            },
+          },
+        },
+      },
+    ]);
+    await transact(db, { now: () => new Date() }, async (uow: UnitOfWork<Database, never>) => {
+      await uow.trx.insertInto("items").values({ name: "a" }).execute();
+    });
+    expect(await countItems(db)).toBe(1);
   } finally {
     await db.destroy();
   }
