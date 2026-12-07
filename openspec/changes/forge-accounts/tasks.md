@@ -2,21 +2,21 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the `forge` section (`teaConfig`, `teaConfigPaths`) to `AppConfig`, `Section`/`SECTIONS` and `defaults` in `packages/config/src/` (design D8)
-- [ ] 1.2 Add the `forge.tea_config` field (`LIVESPEC_FORGE_TEA_CONFIG`, non-empty string) to `packages/config/src/fields.ts` and the merge draft
-- [ ] 1.3 Resolve `forge.teaConfigPaths` in `loadAppConfig` from the setting, `XDG_CONFIG_HOME`, platform and home (tea's lookup order)
-- [ ] 1.4 Tests in `packages/config/src/load.test.ts`, `fields.test.ts` (env list includes `LIVESPEC_FORGE_TEA_CONFIG`) and `testing.ts` (`DeepPartial` keeps arrays whole) for the app-config delta scenarios (defaults incl. `forge.teaConfig` unset, default tea lookup paths on Linux/XDG/macOS, configured tea config path from env and file)
+- [x] 1.1 Add the `forge` section (`teaConfig`, `teaConfigPaths`) to `AppConfig`, `Section`/`SECTIONS` and `defaults` in `packages/config/src/` (design D8)
+- [x] 1.2 Add the `forge.tea_config` field (`LIVESPEC_FORGE_TEA_CONFIG`, non-empty string) to `packages/config/src/fields.ts` and the merge draft
+- [x] 1.3 Resolve `forge.teaConfigPaths` in `loadAppConfig` from the setting, `XDG_CONFIG_HOME`, platform and home (tea's lookup order)
+- [x] 1.4 Tests in `packages/config/src/load.test.ts`, `fields.test.ts` (env list includes `LIVESPEC_FORGE_TEA_CONFIG`) and `testing.ts` (`DeepPartial` keeps arrays whole) for the app-config delta scenarios (defaults incl. `forge.teaConfig` unset, default tea lookup paths on Linux/XDG/macOS, configured tea config path from env and file)
 
 ## 2. Forge package: domain, ports and fakes
 
 Blocked by: none
 
-- [ ] 2.1 Scaffold `packages/forge` (`@livespec/forge`, exports `.` and `./testing`, depends on `@livespec/contracts` and `@livespec/store`) from `packages/sample`; run `bun install`
-- [ ] 2.2 Domain types and connection references: `ForgeAccount`, `Connection`, account reference derivation (`github:<host>:<user>`, `gitea:<host>:<login>`; never parsed back), host authority and base URL from a tea URL
-- [ ] 2.3 Scope rules: required GitHub scopes (with optional `workflow`), `read:org` implied by `write:org`/`admin:org`, missing-scope ordering, required Gitea scopes
-- [ ] 2.4 Fix instructions: `gh auth refresh -h <host> -u <user> -s <scopes>` builder and the Gitea new-token instructions (settings URL, scopes, `tea login delete`/`tea login add` commands)
-- [ ] 2.5 `markerLine(connection)` and `redactTokens(text, tokens)`
-- [ ] 2.6 Ports in `packages/forge/src/ports.ts` (`GhCli`, `TeaLogins`, `GithubScopes`, `GiteaProbe`, `ConnectionRepository`), the `KnownTokens` holder and fakes in `packages/forge/src/testing.ts` (`FakeGhCli` with active account and call log, `FakeTeaLogins`, `FakeGithubScopes`, `FakeGiteaProbe`, `InMemoryConnectionRepository`)
+- [x] 2.1 Scaffold `packages/forge` (`@livespec/forge`, exports `.` and `./testing`, depends on `@livespec/contracts` and `@livespec/store`) from `packages/sample`; run `bun install`
+- [x] 2.2 Domain types and connection references: `ForgeAccount`, `Connection`, account reference derivation (`github:<host>:<user>`, `gitea:<host>:<login>`; never parsed back), host authority and base URL from a tea URL
+- [x] 2.3 Scope rules: required GitHub scopes (with optional `workflow`), `read:org` implied by `write:org`/`admin:org`, missing-scope ordering, required Gitea scopes
+- [x] 2.4 Fix instructions: `gh auth refresh -h <host> -u <user> -s <scopes>` builder and the Gitea new-token instructions (settings URL, scopes, `tea login delete`/`tea login add` commands)
+- [x] 2.5 `markerLine(connection)` and `redactTokens(text, tokens)`
+- [x] 2.6 Ports in `packages/forge/src/ports.ts` (`GhCli`, `TeaLogins`, `GithubScopes`, `GiteaProbe`, `ConnectionRepository`), the `KnownTokens` holder and fakes in `packages/forge/src/testing.ts` (`FakeGhCli` with active account and call log, `FakeTeaLogins`, `FakeGithubScopes`, `FakeGiteaProbe`, `InMemoryConnectionRepository`)
 
 ## 3. Forge adapters: gh, tea config, GitHub and Gitea HTTP
 
