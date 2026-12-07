@@ -114,8 +114,14 @@ export class InMemoryGit implements GitPort {
   async addExcludes(repoDir: string, patterns: readonly string[]): Promise<R<void>> {
     const at = this.#locate(repoDir);
     if (!at.ok) return at;
-    at.value.repo.excludes.push(...patterns);
+    const { excludes } = at.value.repo;
+    excludes.push(...patterns.filter((p) => !excludes.includes(p)));
     return ok(undefined);
+  }
+
+  /** Control hook: the exclude patterns of the repository at `repoDir`. */
+  async readExcludes(repoDir: string): Promise<readonly string[]> {
+    return [...this.#mustLocate(repoDir).repo.excludes];
   }
 
   async fetch(repoDir: string, auth?: GitAuth): Promise<R<void>> {
@@ -169,6 +175,18 @@ export class InMemoryGit implements GitPort {
     }
     repo.worktrees.delete(path);
     this.#dirs.delete(path);
+    return ok(undefined);
+  }
+
+  async deleteBranch(repoDir: string, branch: string): Promise<R<void>> {
+    const at = this.#locate(repoDir);
+    if (!at.ok) return at;
+    const { repo } = at.value;
+    if (!repo.branches.has(branch)) return fail("not-found", `no branch ${branch}`);
+    if ([...repo.worktrees.values()].some((wt) => wt.branch === branch)) {
+      return fail("failed", `branch ${branch} is checked out in a worktree`);
+    }
+    repo.branches.delete(branch);
     return ok(undefined);
   }
 

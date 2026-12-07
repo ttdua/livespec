@@ -15,6 +15,8 @@ export type GitSubject = {
   workDir: string;
   writeFile(dir: string, path: string, content: string): Promise<void>;
   readFile(dir: string, path: string): Promise<string | null>;
+  /** Non-empty, non-comment lines of the exclude file of the repository at `repoDir`. */
+  readExcludes(repoDir: string): Promise<readonly string[]>;
 };
 
 type R<T> = Result<T, DomainError<GitErrorCode>>;
@@ -84,6 +86,15 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(must(await s.git.status(clone)).clean).toBe(true);
     });
 
+    test("exclude patterns are not repeated", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      must(await s.git.addExcludes(clone, [".pi/skills/"]));
+      must(await s.git.addExcludes(clone, [".pi/skills/"]));
+      const listed = (await s.readExcludes(clone)).filter((p) => p === ".pi/skills/");
+      expect(listed).toHaveLength(1);
+    });
+
     test("fetch sees new remote commits", async () => {
       const s = await setup();
       const first = await cloneFresh(s, "first");
@@ -135,6 +146,25 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       must(await s.git.removeWorktree(clone, path, { force: true }));
       const paths = must(await s.git.listWorktrees(clone)).map((w) => w.path);
       expect(paths).not.toContain(path);
+    });
+
+    test("unmerged branch is deleted", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await commitFile(s, wt, "a.txt", "a");
+      must(await s.git.removeWorktree(clone, wt));
+      must(await s.git.deleteBranch(clone, "livespec/x"));
+      expect(codeOf(await s.git.resolveRef(clone, "livespec/x"))).toBe("not-found");
+    });
+
+    test("checked-out or unknown branch is not deleted", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      await branchOff(s, clone, "x", "livespec/x");
+      expect(codeOf(await s.git.deleteBranch(clone, "livespec/x"))).toBe("failed");
+      expect(codeOf(await s.git.resolveRef(clone, "livespec/x"))).toBe("ok");
+      expect(codeOf(await s.git.deleteBranch(clone, "nope"))).toBe("not-found");
     });
 
     test("commit records message and trailers", async () => {
