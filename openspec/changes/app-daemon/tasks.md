@@ -36,9 +36,9 @@ Blocked by: none
 
 Blocked by: 1, 2, 3, 4, 5
 
-- [ ] 6.1 `apps/web/src/lib/server/daemon/daemon.ts`: `runDaemon` composes args → data dir → instance → listen (guarded `handler`, no `routes`) → record → print `Listening on` → open or print the URL → register signal handlers whose cleanup releases the instance file; second-launch path opens or prints the running URL and exits 0; usage error exits 2. Unit tests in `tests/web/daemon/daemon.test.ts` with fakes for every effect
-- [ ] 6.2 Replace `apps/web/src/main.ts` with a thin `Entry` calling `runDaemon` with the real effects (`Bun.serve`, `process.argv`, `process.env`, `process.platform`, `os.homedir()`)
-- [ ] 6.3 Delete the placeholder helpers `apps/web/src/lib/server/port.ts`, `apps/web/src/lib/server/shutdown.ts` and `tests/web/entry-units.test.ts`, which only test them
+- [x] 6.1 `apps/web/src/lib/server/daemon/daemon.ts`: `runDaemon` composes args → data dir → instance → listen (guarded `handler`, no `routes`) → record → print `Listening on` → open or print the URL → register signal handlers whose cleanup releases the instance file; second-launch path opens or prints the running URL and exits 0; usage error exits 2. Unit tests in `tests/web/daemon/daemon.test.ts` with fakes for every effect
+- [x] 6.2 Replace `apps/web/src/main.ts` with a thin `Entry` calling `runDaemon` with the real effects (`Bun.serve`, `process.argv`, `process.env`, `process.platform`, `os.homedir()`)
+- [x] 6.3 Delete the placeholder helpers `apps/web/src/lib/server/port.ts`, `apps/web/src/lib/server/shutdown.ts` and `tests/web/entry-units.test.ts`, which only test them
 
 ## 7. Executable end-to-end tests
 
