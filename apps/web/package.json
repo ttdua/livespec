@@ -20,6 +20,7 @@
     "@livespec/di": "workspace:*",
     "@livespec/forge": "workspace:*",
     "@livespec/logging": "workspace:*",
+    "@livespec/projects": "workspace:*",
     "@livespec/store": "workspace:*",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",

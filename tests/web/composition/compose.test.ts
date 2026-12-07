@@ -11,12 +11,15 @@ import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/tes
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
+  AppSettingsToken,
   ClockToken,
+  EventBusToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
+  ProjectsToken,
   StoreToken,
   TracerToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -48,8 +51,8 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   giteaProbe: new FakeGiteaProbe(),
   knownTokens,
 });
-const compose = (c: AppConfig, deps: Parameters<typeof composeApp>[1] = {}) =>
-  composeApp(c, { forge: forgeDeps, ...deps });
+const compose = (c: AppConfig, deps: Partial<Parameters<typeof composeApp>[1]> = {}) =>
+  composeApp(c, { home: "/home/u", forge: forgeDeps, ...deps });
 const config = (overrides: DeepPartial<AppConfig> = {}) =>
   testAppConfig({
     ...overrides,
@@ -72,9 +75,35 @@ describe("composeApp", () => {
     app.resolve(ClockToken);
     app.resolve(IdGeneratorToken);
     app.resolve(TracerToken);
+    app.resolve(EventBusToken);
+    expect(await app.resolve(ProjectsToken).list()).toEqual([]);
+    expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
+    app.resolve(AppSettingsToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
+  });
+
+  test("app settings default from the home directory", async () => {
+    app = await compose(config());
+    expect(await app.resolve(AppSettingsToken).get()).toEqual({
+      version: 1,
+      value: {
+        projectsRoot: "/home/u/ls_projects",
+        limits: { totalSessions: 8, shapingSessions: 2 },
+      },
+    });
+  });
+
+  test("failed app settings closes the store once", async () => {
+    await expect(compose(config(), { home: "home/u" })).rejects.toThrow(/home/);
+    const path = join(dir, "livespec.db");
+    const reader = new Database(path);
+    expect(reader.query("select count(*) as n from app_settings").get()).toEqual({ n: 0 });
+    reader.close();
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
+    probe.close();
   });
 
   test("settings reach the adapters", async () => {
@@ -92,7 +121,7 @@ describe("composeApp", () => {
 
   test("failed build closes what was opened", async () => {
     await writeFile(join(dir, "logs"), "not a directory");
-    await expect(composeApp(config())).rejects.toThrow();
+    await expect(compose(config())).rejects.toThrow();
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     // Leaving WAL mode needs exclusive access, so it only succeeds when no connection is left open.
     const probe = new Database(join(dir, "livespec.db"));
@@ -120,7 +149,7 @@ describe("composeApp", () => {
     );
     seed.run("insert into kysely_migration values ('unknown-migration', '2020-01-01')");
     seed.close();
-    await expect(composeApp(config())).rejects.toThrow(/unknown-migration/);
+    await expect(compose(config())).rejects.toThrow(/unknown-migration/);
     const probe = new Database(path);
     expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
     probe.close();
@@ -128,7 +157,7 @@ describe("composeApp", () => {
 
   test("compose rejects when databasePath directory is missing", async () => {
     await expect(
-      composeApp(config({ storage: { databasePath: join(dir, "missing", "livespec.db") } })),
+      compose(config({ storage: { databasePath: join(dir, "missing", "livespec.db") } })),
     ).rejects.toThrow();
   });
 
