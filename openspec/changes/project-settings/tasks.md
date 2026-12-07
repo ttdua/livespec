@@ -10,11 +10,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Scaffold `packages/projects` (`@livespec/projects`, entries `.` and `./fakes`, dependencies `@livespec/contracts`, `@livespec/store`, `kysely` pinned to the store's version) and run `bun install`
-- [ ] 2.2 Domain values: forge kinds, `ProjectSettings`, `AppSettings`, setting names, defaults, `SettingsIssue` and the `invalid-settings` error
-- [ ] 2.3 Validators: new project input, project settings patch, app settings patch, all issues with dotted paths, unknown keys reported
-- [ ] 2.4 Decide functions: `createProject`, `changeProjectSettings`, `changeAppSettings`, `defaultAppSettings(home)`, with version check before comparison, no-op detection and changed paths
-- [ ] 2.5 Repository test guard: domain purity and no `AgentSessionPort` in `packages/projects/src` (`tests/repo/projects-guard.test.ts`)
+- [x] 2.1 Scaffold `packages/projects` (`@livespec/projects`, entries `.` and `./fakes`, dependencies `@livespec/contracts`, `@livespec/store`, `kysely` pinned to the store's version) and run `bun install`
+- [x] 2.2 Domain values: forge kinds, `ProjectSettings`, `AppSettings`, setting names, defaults, `SettingsIssue` and the `invalid-settings` error
+- [x] 2.3 Validators: new project input, project settings patch, app settings patch, all issues with dotted paths, unknown keys reported
+- [x] 2.4 Decide functions: `createProject`, `changeProjectSettings`, `changeAppSettings`, `defaultAppSettings(home)`, with version check before comparison, no-op detection and changed paths
+- [x] 2.5 Repository test guard: domain purity and no `AgentSessionPort` in `packages/projects/src` (`tests/repo/projects-guard.test.ts`)
 
 ## 3. Persistence: migrations, SQLite and in-memory repositories
 
