@@ -30,8 +30,8 @@ function names(path: Path): string[] {
 
 class ScopeNode implements Scope {
   readonly level: ScopeLevel;
-  readonly ledger = new DisposalLedger();
-  readonly cache = new Map<Token<unknown>, unknown>();
+  readonly #ledger = new DisposalLedger();
+  readonly #cache = new Map<Token<unknown>, unknown>();
   readonly #bindings: Bindings;
   readonly #parent: ScopeNode | undefined;
   readonly #root: ScopeNode;
@@ -60,7 +60,11 @@ class ScopeNode implements Scope {
   dispose(): Promise<void> {
     this.#disposed = true;
     if (this.#parent) this.#parent.#children.delete(this);
-    return this.ledger.close(() => this.#disposeChildren());
+    return this.#ledger.close(() => this.#disposeChildren());
+  }
+
+  record(dispose: () => void | Promise<void>): void {
+    this.#ledger.record(dispose);
   }
 
   [Symbol.asyncDispose](): Promise<void> {
@@ -99,9 +103,9 @@ class ScopeNode implements Scope {
     dispose: Disposer<unknown> | undefined,
     path: Path,
   ): unknown {
-    if (owner.cache.has(token)) return owner.cache.get(token);
+    if (owner.#cache.has(token)) return owner.#cache.get(token);
     const instance = this.#instantiate(owner, factory, dispose, path);
-    owner.cache.set(token, instance);
+    owner.#cache.set(token, instance);
     return instance;
   }
 
@@ -112,7 +116,7 @@ class ScopeNode implements Scope {
     path: Path,
   ): unknown {
     const instance = factory(owner.#resolverFor(path));
-    if (dispose) owner.ledger.record(() => dispose(instance));
+    if (dispose) owner.record(() => dispose(instance));
     return instance;
   }
 
@@ -148,7 +152,7 @@ export function createRootScope(bindings: Bindings): Scope {
     if (binding.kind !== "value" || !binding.dispose) continue;
     const dispose = binding.dispose;
     const instance = binding.value;
-    root.ledger.record(() => dispose(instance));
+    root.record(() => dispose(instance));
   }
   return root;
 }

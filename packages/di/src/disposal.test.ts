@@ -132,16 +132,30 @@ describe("disposal", () => {
 
   test("await using works through Symbol.asyncDispose", async () => {
     const log: string[] = [];
-    const A = token<string>("A");
+    const R = token<string>("R");
     const app = createRegistry()
-      .bind(A, value("a", { dispose: () => void log.push("a") }))
+      .bind(
+        R,
+        scoped("request", () => "r", { dispose: () => void log.push("r") }),
+      )
       .build();
     {
       await using scope = app.createScope("request");
-      scope.resolve(A);
+      scope.resolve(R);
+      expect(log).toEqual([]);
     }
-    expect(log).toEqual([]);
-    await using inner = app.createScope("request");
-    expect(inner.level).toBe("request");
+    expect(log).toEqual(["r"]);
+  });
+
+  test("values are created at build in bind order", async () => {
+    const log: string[] = [];
+    const A = token<string>("A");
+    const B = token<string>("B");
+    const app = createRegistry()
+      .bind(A, value("a", { dispose: () => void log.push("A") }))
+      .bind(B, value("b", { dispose: () => void log.push("B") }))
+      .build();
+    await app.dispose();
+    expect(log).toEqual(["B", "A"]);
   });
 });

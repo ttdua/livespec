@@ -24,4 +24,16 @@ describe("errors", () => {
   test("errors carry the name of their class", () => {
     expect(new CycleError(["X", "X"]).name).toBe("CycleError");
   });
+
+  test("MissingBindingError exposes path and formats it", () => {
+    const error = new MissingBindingError(["Service", "Repo", "Store"]);
+    expect(error.path).toEqual(["Service", "Repo", "Store"]);
+    expect(error.message).toBe(`no binding for "Service" → "Repo" → "Store"`);
+  });
+
+  test("CycleError exposes path and formats it", () => {
+    const error = new CycleError(["A", "B", "A"]);
+    expect(error.path).toEqual(["A", "B", "A"]);
+    expect(error.message).toBe(`dependency cycle: "A" → "B" → "A"`);
+  });
 });
