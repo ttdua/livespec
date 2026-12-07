@@ -1,0 +1,49 @@
+import type { Kysely } from "kysely";
+import { Migrator, type Migration, type MigrationProvider } from "kysely/migration";
+
+export interface ModuleMigrations {
+  readonly module: string;
+  readonly migrations: Readonly<Record<string, Migration>>;
+}
+
+export class MigrationNameError extends Error {
+  readonly migrationName: string;
+  readonly reason: "malformed" | "module-mismatch" | "duplicate";
+
+  constructor(migrationName: string, reason: "malformed" | "module-mismatch" | "duplicate") {
+    super(`Migration "${migrationName}" is ${reason}`);
+    this.name = "MigrationNameError";
+    this.migrationName = migrationName;
+    this.reason = reason;
+  }
+}
+
+const MIGRATION_NAME = /^(\d{12})_([a-z][a-z0-9]*)_([a-z0-9_]+)$/;
+
+export function validateMigrationNames(modules: readonly ModuleMigrations[]): void {
+  const seen = new Set<string>();
+  for (const { module, migrations } of modules) {
+    for (const name of Object.keys(migrations)) {
+      const match = MIGRATION_NAME.exec(name);
+      if (match === null) throw new MigrationNameError(name, "malformed");
+      if (match[2] !== module) throw new MigrationNameError(name, "module-mismatch");
+      if (seen.has(name)) throw new MigrationNameError(name, "duplicate");
+      seen.add(name);
+    }
+  }
+}
+
+export async function migrateToLatest<DB>(
+  db: Kysely<DB>,
+  modules: readonly ModuleMigrations[],
+): Promise<readonly string[]> {
+  validateMigrationNames(modules);
+  const provider: MigrationProvider = {
+    getMigrations: async () => Object.assign({}, ...modules.map((m) => m.migrations)),
+  };
+  // Migrator is typed over Kysely<any>; migrations never see the typed schema.
+  const migrator = new Migrator({ db: db as Kysely<any>, provider });
+  const { error, results } = await migrator.migrateToLatest();
+  if (error) throw error;
+  return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);
+}
