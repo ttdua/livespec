@@ -21,11 +21,11 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Add `WebTelemetryToken` and `TracePropagatorToken`; extend `AppAdapters`/`wireApp` with telemetry bound right after the store and disposed with a flush
-- [ ] 3.2 Gate in `composeApp`: no DSN → today's adapters and no loader call; DSN → Sentry adapters (with injectable loader for tests)
-- [ ] 3.3 Wrap `createHandle` in `traceRequest`, add the `%livespec.telemetry%` placeholder to `app.html` and replace it in `transformPageChunk`; add `handleError` in `hooks.server.ts`
-- [ ] 3.4 Add the `raiseTestError` remote command (`apps/web/src/routes/telemetry.remote.ts`) and a test against the compiled binary and a fake ingest that a remote-function error and the request transaction share the incoming trace id and carry no URL token
-- [ ] 3.5 Early budget spike: measure binary size and start time against the baseline; over budget or a binary that cannot load `@sentry/bun` stops the change
+- [x] 3.1 Add `WebTelemetryToken` and `TracePropagatorToken`; extend `AppAdapters`/`wireApp` with telemetry bound right after the store and disposed with a flush
+- [x] 3.2 Gate in `composeApp`: no DSN → today's adapters and no loader call; DSN → Sentry adapters (with injectable loader for tests)
+- [x] 3.3 Wrap `createHandle` in `traceRequest`, add the `%livespec.telemetry%` placeholder to `app.html` and replace it in `transformPageChunk`; add `handleError` in `hooks.server.ts`
+- [x] 3.4 Add the `raiseTestError` remote command (`apps/web/src/routes/telemetry.remote.ts`) and a test against the compiled binary and a fake ingest that a remote-function error and the request transaction share the incoming trace id and carry no URL token
+- [x] 3.5 Early budget spike: measure binary size and start time against the baseline; over budget or a binary that cannot load `@sentry/bun` stops the change
 
 ## 4. Browser telemetry
 
