@@ -1,0 +1,157 @@
+import { domainError } from "../../kernel/errors.ts";
+import type { InputId, SessionId } from "../../kernel/ids.ts";
+import { ZERO_USAGE, type TokenUsage } from "../../kernel/records.ts";
+import { err, ok, type Async } from "../../kernel/result.ts";
+import type { Effort } from "../../kernel/values.ts";
+import type {
+  AgentSessionErrorCode,
+  AgentSessionPort,
+  CreateSessionRequest,
+  DeliverResult,
+  InputDelivery,
+  SessionHandle,
+  SessionState,
+  SessionUpdate,
+} from "./port.ts";
+
+type Entry = {
+  state: SessionState;
+  effort: Effort;
+  readonly agentSessionId: string;
+  readonly results: Map<InputId, DeliverResult>;
+  readonly delivered: InputDelivery[];
+  readonly listeners: Set<(u: SessionUpdate) => void>;
+};
+
+const notFound = (id: SessionId) =>
+  err(domainError<AgentSessionErrorCode>("not-found", `Unknown session ${id}`));
+const closedError = (id: SessionId) =>
+  err(domainError<AgentSessionErrorCode>("closed", `Session ${id} is closed`));
+
+/** Deterministic `AgentSessionPort`: turns end only through `finishTurn`; updates are synchronous. */
+export class ScriptedAgentSession implements AgentSessionPort {
+  readonly #sessions = new Map<SessionId, Entry>();
+
+  async create(req: CreateSessionRequest): Async<SessionHandle, AgentSessionErrorCode> {
+    return this.#open(req, `agent-${req.sessionId}`);
+  }
+
+  async resume(
+    req: CreateSessionRequest & { readonly agentSessionId: string },
+  ): Async<SessionHandle, AgentSessionErrorCode> {
+    const existing = this.#sessions.get(req.sessionId);
+    if (existing?.state === "closed") {
+      existing.state = "idle";
+      existing.effort = req.effort;
+      return ok({ sessionId: req.sessionId, agentSessionId: existing.agentSessionId });
+    }
+    return this.#open(req, req.agentSessionId);
+  }
+
+  async deliver(id: SessionId, input: InputDelivery): Async<DeliverResult, AgentSessionErrorCode> {
+    const entry = this.#sessions.get(id);
+    if (!entry) return notFound(id);
+    if (entry.state === "closed") return closedError(id);
+    const first = entry.results.get(input.inputId);
+    if (first !== undefined) return ok(first);
+    const result: DeliverResult = entry.state === "idle" ? "started" : "steered";
+    entry.results.set(input.inputId, result); // stored before any update is emitted
+    entry.delivered.push({ ...input });
+    if (result === "started") {
+      entry.state = "running";
+      this.#emit(entry, { kind: "turn-started", inputIds: [input.inputId] });
+    }
+    return ok(result);
+  }
+
+  async setEffort(id: SessionId, effort: Effort): Async<void, AgentSessionErrorCode> {
+    const entry = this.#sessions.get(id);
+    if (!entry) return notFound(id);
+    if (entry.state === "closed") return closedError(id);
+    entry.effort = effort;
+    return ok(undefined);
+  }
+
+  async interrupt(id: SessionId): Async<void, AgentSessionErrorCode> {
+    const entry = this.#sessions.get(id);
+    if (!entry) return notFound(id);
+    if (entry.state === "closed") return closedError(id);
+    if (entry.state === "running") this.#endTurn(entry, "interrupted", ZERO_USAGE);
+    return ok(undefined);
+  }
+
+  async close(id: SessionId): Async<void, AgentSessionErrorCode> {
+    const entry = this.#sessions.get(id);
+    if (!entry) return notFound(id);
+    if (entry.state === "closed") return ok(undefined);
+    if (entry.state === "running") this.#endTurn(entry, "interrupted", ZERO_USAGE);
+    entry.state = "closed";
+    this.#emit(entry, { kind: "exited", code: 0 });
+    return ok(undefined);
+  }
+
+  async state(id: SessionId): Async<SessionState, AgentSessionErrorCode> {
+    const entry = this.#sessions.get(id);
+    return entry ? ok(entry.state) : notFound(id);
+  }
+
+  subscribe(id: SessionId, listener: (u: SessionUpdate) => void): () => void {
+    const entry = this.#sessions.get(id);
+    entry?.listeners.add(listener);
+    return () => {
+      entry?.listeners.delete(listener);
+    };
+  }
+
+  /** Completes the running turn; no-op on an idle or closed session. */
+  finishTurn(id: SessionId, usage: TokenUsage = ZERO_USAGE): void {
+    const entry = this.#require(id);
+    if (entry.state === "running") this.#endTurn(entry, "completed", usage);
+  }
+
+  /** Forwards a scripted update to the session's subscribers. */
+  emit(id: SessionId, update: SessionUpdate): void {
+    this.#emit(this.#require(id), update);
+  }
+
+  delivered(id: SessionId): readonly InputDelivery[] {
+    return (this.#sessions.get(id)?.delivered ?? []).map((d) => ({ ...d }));
+  }
+
+  #open(
+    req: CreateSessionRequest,
+    agentSessionId: string,
+  ): Async<SessionHandle, AgentSessionErrorCode> {
+    if (this.#sessions.has(req.sessionId)) {
+      return Promise.resolve(
+        err(
+          domainError<AgentSessionErrorCode>("failed", `Session ${req.sessionId} already exists`),
+        ),
+      );
+    }
+    this.#sessions.set(req.sessionId, {
+      state: "idle",
+      effort: req.effort,
+      agentSessionId,
+      results: new Map(),
+      delivered: [],
+      listeners: new Set(),
+    });
+    return Promise.resolve(ok({ sessionId: req.sessionId, agentSessionId }));
+  }
+
+  #endTurn(entry: Entry, reason: "completed" | "interrupted", usage: TokenUsage): void {
+    entry.state = "idle";
+    this.#emit(entry, { kind: "turn-ended", reason, usage });
+  }
+
+  #emit(entry: Entry, update: SessionUpdate): void {
+    for (const listener of entry.listeners) listener(update);
+  }
+
+  #require(id: SessionId): Entry {
+    const entry = this.#sessions.get(id);
+    if (!entry) throw new Error(`Unknown session ${id}`);
+    return entry;
+  }
+}

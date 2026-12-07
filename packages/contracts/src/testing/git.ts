@@ -1,0 +1,262 @@
+import { describe, expect, test } from "bun:test";
+import type { DomainError } from "../kernel/errors.ts";
+import type { Result } from "../kernel/result.ts";
+import type { GitAuth, GitErrorCode, GitPort } from "../ports/git/port.ts";
+
+export type GitSubject = {
+  git: GitPort;
+  /** Remote with branch `main` holding one commit that contains `README.md`. */
+  remoteUrl: string;
+  auth?: GitAuth;
+  /**
+   * Empty directory; the suite creates subdirectories in it. Must be a canonical
+   * (realpath) directory because adapters compare worktree paths exactly.
+   */
+  workDir: string;
+  writeFile(dir: string, path: string, content: string): Promise<void>;
+  readFile(dir: string, path: string): Promise<string | null>;
+};
+
+type R<T> = Result<T, DomainError<GitErrorCode>>;
+
+function must<T>(result: R<T>): T {
+  if (!result.ok) throw new Error(`expected ok, got ${result.error.code}`);
+  return result.value;
+}
+
+function codeOf<T>(result: R<T>): GitErrorCode | "ok" {
+  return result.ok ? "ok" : result.error.code;
+}
+
+async function cloneFresh(s: GitSubject, name: string): Promise<string> {
+  const dir = `${s.workDir}/${name}`;
+  must(await s.git.clone(s.remoteUrl, dir, s.auth));
+  return dir;
+}
+
+/** Worktree `${workDir}/wt-<name>` on new branch `branch` cut from `from`. */
+async function branchOff(
+  s: GitSubject,
+  repo: string,
+  name: string,
+  branch: string,
+  from = "main",
+): Promise<string> {
+  const path = `${s.workDir}/wt-${name}`;
+  must(await s.git.addWorktree(repo, { path, branch, from }));
+  return path;
+}
+
+async function commitFile(s: GitSubject, dir: string, path: string, content: string) {
+  await s.writeFile(dir, path, content);
+  return must(await s.git.commitAll(dir, { message: `write ${path}` }));
+}
+
+/** Behaviour every `GitPort` must satisfy; run against each adapter and fake. */
+export function describeGitContract(label: string, setup: () => GitSubject | Promise<GitSubject>) {
+  describe(`GitPort contract: ${label}`, () => {
+    test("clone checks out the default branch", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const status = must(await s.git.status(clone));
+      expect(status.branch).toBe("main");
+      expect(status.clean).toBe(true);
+      expect(status.head).toBe(must(await s.git.resolveRef(clone, "origin/main")));
+      const url = must(await s.git.getConfig(clone, "remote.origin.url"));
+      expect(url).not.toBeNull();
+      // Credentials embed in a URL as `user:token@`; a short token may occur elsewhere.
+      if (s.auth !== undefined) expect(url).not.toContain(`${s.auth.token}@`);
+    });
+
+    test("config value round-trips", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const value = "disabled://agents-cannot-push";
+      must(await s.git.setConfig(clone, "remote.origin.pushurl", value));
+      expect(must(await s.git.getConfig(clone, "remote.origin.pushurl"))).toBe(value);
+    });
+
+    test("exclude patterns are kept", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      must(await s.git.addExcludes(clone, [".pi/skills/"]));
+      await s.writeFile(clone, ".pi/skills/x/SKILL.md", "x");
+      expect(must(await s.git.status(clone)).clean).toBe(true);
+    });
+
+    test("fetch sees new remote commits", async () => {
+      const s = await setup();
+      const first = await cloneFresh(s, "first");
+      const second = await cloneFresh(s, "second");
+      const wt = await branchOff(s, second, "f", "f");
+      const pushed = await commitFile(s, wt, "f.txt", "f");
+      must(await s.git.push(wt, { url: s.remoteUrl, branch: "f", auth: s.auth }));
+      must(await s.git.fetch(first, s.auth));
+      expect(must(await s.git.resolveRef(first, "origin/f"))).toBe(pushed.sha);
+    });
+
+    test("worktree on a new branch", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const path = `${s.workDir}/wt-x`;
+      const info = must(
+        await s.git.addWorktree(clone, { path, branch: "livespec/x", from: "main" }),
+      );
+      const mainHead = must(await s.git.resolveRef(clone, "main"));
+      expect(info).toEqual({ path, branch: "livespec/x", head: mainHead });
+      const listed = must(await s.git.listWorktrees(clone));
+      expect(listed).toContainEqual({ path, branch: "livespec/x", head: mainHead });
+      const status = must(await s.git.status(path));
+      expect(status.branch).toBe("livespec/x");
+      expect(status.clean).toBe(true);
+      expect(status.head).toBe(mainHead);
+    });
+
+    test("existing branch or path is refused", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const path = await branchOff(s, clone, "x", "livespec/x");
+      const sameBranch = await s.git.addWorktree(clone, {
+        path: `${s.workDir}/wt-other`,
+        branch: "livespec/x",
+        from: "main",
+      });
+      expect(codeOf(sameBranch)).toBe("exists");
+      const samePath = await s.git.addWorktree(clone, { path, branch: "livespec/y", from: "main" });
+      expect(codeOf(samePath)).toBe("exists");
+    });
+
+    test("removing a dirty worktree needs force", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const path = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(path, "a.txt", "a");
+      expect(codeOf(await s.git.removeWorktree(clone, path))).toBe("dirty");
+      must(await s.git.removeWorktree(clone, path, { force: true }));
+      const paths = must(await s.git.listWorktrees(clone)).map((w) => w.path);
+      expect(paths).not.toContain(path);
+    });
+
+    test("commit records message and trailers", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const previous = must(await s.git.status(wt)).head;
+      await s.writeFile(wt, "a.txt", "a");
+      const trailers = [{ key: "Livespec-Unit", value: "c/u" }];
+      const made = must(await s.git.commitAll(wt, { message: "M", trailers }));
+      expect(must(await s.git.status(wt)).clean).toBe(true);
+      const head = must(await s.git.readCommit(wt, "HEAD"));
+      expect(head).toEqual(made);
+      expect(head.message).toBe("M");
+      expect(head.trailers).toEqual(trailers);
+      expect(head.parents).toEqual([previous]);
+    });
+
+    test("nothing to commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      expect(codeOf(await s.git.commitAll(wt, { message: "M" }))).toBe("nothing-to-commit");
+    });
+
+    test("dirty status lists changed paths", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "a.txt", "a");
+      const status = must(await s.git.status(wt));
+      expect(status.clean).toBe(false);
+      expect(status.changed).toContain("a.txt");
+    });
+
+    test("ancestry is reported", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const previous = must(await s.git.status(wt)).head;
+      const next = (await commitFile(s, wt, "a.txt", "a")).sha;
+      expect(must(await s.git.isAncestor(wt, previous, next))).toBe(true);
+      expect(must(await s.git.isAncestor(wt, next, previous))).toBe(false);
+    });
+
+    test("clean merge creates a merge commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const a = await branchOff(s, clone, "a", "a");
+      const b = await branchOff(s, clone, "b", "b");
+      const headA = (await commitFile(s, a, "a.txt", "A")).sha;
+      const headB = (await commitFile(s, b, "b.txt", "B")).sha;
+      const merged = must(await s.git.merge(b, "a", { message: "merge a" }));
+      const commit = must(await s.git.readCommit(b, "HEAD"));
+      expect(commit.sha).toBe(merged.sha);
+      expect(commit.parents).toEqual([headB, headA]);
+      expect(await s.readFile(b, "a.txt")).toBe("A");
+      expect(await s.readFile(b, "b.txt")).toBe("B");
+    });
+
+    test("conflicting merge is reported", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const a = await branchOff(s, clone, "a", "a");
+      const b = await branchOff(s, clone, "b", "b");
+      await commitFile(s, a, "same.txt", "from a");
+      const headB = (await commitFile(s, b, "same.txt", "from b")).sha;
+      const result = await s.git.merge(b, "a", { message: "merge a" });
+      expect(codeOf(result)).toBe("conflict");
+      expect(!result.ok && result.error.details?.paths).toEqual(["same.txt"]);
+      const status = must(await s.git.status(b));
+      expect(status.head).toBe(headB);
+      expect(status.clean).toBe(true);
+      expect(await s.readFile(b, "same.txt")).toBe("from b");
+    });
+
+    test("fast-forward succeeds or refuses", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const ahead = await branchOff(s, clone, "ahead", "ahead");
+      const side = await branchOff(s, clone, "side", "side");
+      const aheadHead = (await commitFile(s, ahead, "a.txt", "a")).sha;
+      await commitFile(s, side, "s.txt", "s");
+      expect(must(await s.git.fastForward(clone, "ahead"))).toBe(aheadHead);
+      expect(must(await s.git.resolveRef(clone, "main"))).toBe(aheadHead);
+      expect(codeOf(await s.git.fastForward(clone, "side"))).toBe("not-fast-forward");
+      expect(must(await s.git.resolveRef(clone, "main"))).toBe(aheadHead);
+    });
+
+    test("push publishes a branch", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const pushed = (await commitFile(s, wt, "a.txt", "a")).sha;
+      must(await s.git.push(wt, { url: s.remoteUrl, branch: "livespec/x", auth: s.auth }));
+      const again = await cloneFresh(s, "again");
+      expect(must(await s.git.resolveRef(again, "origin/livespec/x"))).toBe(pushed);
+    });
+
+    test("non-fast-forward push is rejected", async () => {
+      const s = await setup();
+      const one = await cloneFresh(s, "one");
+      const two = await cloneFresh(s, "two");
+      const first = await branchOff(s, one, "one", "livespec/d");
+      const second = await branchOff(s, two, "two", "livespec/d");
+      const published = (await commitFile(s, first, "d.txt", "one")).sha;
+      must(await s.git.push(first, { url: s.remoteUrl, branch: "livespec/d", auth: s.auth }));
+      await commitFile(s, second, "d.txt", "two");
+      const result = await s.git.push(second, {
+        url: s.remoteUrl,
+        branch: "livespec/d",
+        auth: s.auth,
+      });
+      expect(codeOf(result)).toBe("rejected");
+      const check = await cloneFresh(s, "check");
+      expect(must(await s.git.resolveRef(check, "origin/livespec/d"))).toBe(published);
+    });
+
+    test("unknown ref is not found", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.resolveRef(clone, "refs/heads/nope"))).toBe("not-found");
+    });
+  });
+}

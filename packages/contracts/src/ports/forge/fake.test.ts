@@ -1,0 +1,97 @@
+import { describe, expect, test } from "bun:test";
+import type { RepoRef } from "../../kernel/records.ts";
+import { describeForgeContract } from "../../testing/forge.ts";
+import { ManualClock } from "../clock/fake.ts";
+import { InMemoryForge } from "./fake.ts";
+import { withMarker } from "./port.ts";
+
+const MARKER = "<!-- livespec -->";
+const REPO: RepoRef = { host: "forge.test", owner: "acme", name: "app" };
+
+function newForge(): InMemoryForge {
+  const forge = new InMemoryForge({
+    marker: MARKER,
+    clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
+  });
+  forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
+  forge.setBranchHead(REPO, "livespec/x", "sha-1");
+  forge.setBranchHead(REPO, "main", "sha-0");
+  return forge;
+}
+
+describeForgeContract("InMemoryForge", () => ({
+  forge: newForge(),
+  repo: REPO,
+  marker: MARKER,
+  headBranch: "livespec/x",
+  baseBranch: "main",
+  settleMs: 0,
+}));
+
+const PR = { title: "T", body: "B", head: "livespec/x", base: "main" };
+
+async function scenario(forge: InMemoryForge) {
+  const issue = await forge.createIssue(REPO, { title: "I", body: "B" });
+  const comment = await forge.comment(REPO, issue.ok ? issue.value.number : 0, "C");
+  const pr = await forge.createPullRequest(REPO, PR);
+  const number = pr.ok ? pr.value.number : 0;
+  const merged = await forge.squashMerge(REPO, number, {
+    expectedHeadSha: "sha-1",
+    title: "T",
+    message: "M",
+  });
+  const after = await forge.getPullRequest(REPO, number);
+  return { issue, comment, pr, merged, after };
+}
+
+describe("InMemoryForge", () => {
+  test("withMarker puts the marker, a blank line and the body", () => {
+    expect(withMarker("M", "B")).toBe("M\n\nB");
+  });
+
+  test("same calls give same results", async () => {
+    expect(await scenario(newForge())).toEqual(await scenario(newForge()));
+  });
+
+  test("setChecks with one failing check gives state failure listing it", async () => {
+    const forge = newForge();
+    const pr = await forge.createPullRequest(REPO, PR);
+    const number = pr.ok ? pr.value.number : 0;
+    const check = { name: "ci", state: "failure" as const };
+    forge.setChecks(REPO, number, [check]);
+    const checks = await forge.getChecks(REPO, number);
+    expect(checks.ok && checks.value).toEqual({ state: "failure", checks: [check] });
+  });
+
+  test("failNext fails one call with the given code", async () => {
+    const forge = newForge();
+    forge.failNext("createIssue", "rate-limited");
+    const first = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(!first.ok && first.error.code).toBe("rate-limited");
+    const second = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(second.ok).toBe(true);
+  });
+
+  test("returned values are copies", async () => {
+    const forge = newForge();
+    const created = await forge.createIssue(REPO, { title: "T", body: "B", labels: ["a"] });
+    if (!created.ok) throw new Error("create failed");
+    (created.value.labels as string[]).push("tampered");
+    const read = await forge.getIssue(REPO, created.value.number);
+    expect(read.ok && read.value.labels).toEqual(["a"]);
+  });
+
+  test("operations on a repository that was not added are not found", async () => {
+    const forge = newForge();
+    const other = { host: "forge.test", owner: "acme", name: "other" };
+    const result = await forge.getIssue(other, 1);
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
+  test("issues and pull requests share one number space", async () => {
+    const forge = newForge();
+    const issue = await forge.createIssue(REPO, { title: "T", body: "B" });
+    const pr = await forge.createPullRequest(REPO, PR);
+    expect(issue.ok && pr.ok && issue.value.number !== pr.value.number).toBe(true);
+  });
+});

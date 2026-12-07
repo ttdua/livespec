@@ -1,0 +1,68 @@
+import type { AgentId, InputId, SessionId } from "../../kernel/ids.ts";
+import type { ModelRef, TokenUsage } from "../../kernel/records.ts";
+import type { Async } from "../../kernel/result.ts";
+import type { Effort, SessionRole } from "../../kernel/values.ts";
+
+export type AgentSessionErrorCode = "not-found" | "closed" | "unavailable" | "failed";
+
+export type McpServerSpec = {
+  readonly name: string;
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+};
+
+export type CreateSessionRequest = {
+  readonly sessionId: SessionId;
+  readonly agentId: AgentId;
+  readonly model: ModelRef;
+  readonly effort: Effort;
+  readonly cwd: string;
+  readonly role: SessionRole;
+  readonly tools: readonly string[];
+  readonly skillPaths: readonly string[];
+  readonly mcpServers: readonly McpServerSpec[];
+};
+
+export type SessionHandle = {
+  readonly sessionId: SessionId;
+  readonly agentSessionId: string;
+};
+
+export type SessionState = "idle" | "running" | "closed";
+
+export type InputDelivery = {
+  readonly inputId: InputId;
+  readonly text: string;
+};
+
+export type DeliverResult = "started" | "steered";
+
+export type SessionUpdate =
+  | { readonly kind: "turn-started"; readonly inputIds: readonly InputId[] }
+  | { readonly kind: "message"; readonly text: string }
+  | {
+      readonly kind: "tool-call";
+      readonly name: string;
+      readonly status: "started" | "completed" | "failed";
+    }
+  | {
+      readonly kind: "turn-ended";
+      readonly reason: "completed" | "interrupted" | "failed";
+      readonly usage: TokenUsage;
+    }
+  | { readonly kind: "warning"; readonly message: string }
+  | { readonly kind: "exited"; readonly code: number | null };
+
+type C = AgentSessionErrorCode;
+
+export interface AgentSessionPort {
+  create(req: CreateSessionRequest): Async<SessionHandle, C>;
+  resume(req: CreateSessionRequest & { readonly agentSessionId: string }): Async<SessionHandle, C>;
+  /** Idempotent per input id: a repeated id returns the first result and delivers nothing. */
+  deliver(id: SessionId, input: InputDelivery): Async<DeliverResult, C>;
+  setEffort(id: SessionId, effort: Effort): Async<void, C>;
+  interrupt(id: SessionId): Async<void, C>;
+  close(id: SessionId): Async<void, C>;
+  state(id: SessionId): Async<SessionState, C>;
+  subscribe(id: SessionId, listener: (u: SessionUpdate) => void): () => void;
+}

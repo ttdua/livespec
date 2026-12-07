@@ -1,0 +1,105 @@
+import type {
+  ChangeId,
+  DocId,
+  EventId,
+  InputId,
+  ProjectId,
+  RequestId,
+  SessionId,
+  ShapingId,
+  UnitId,
+  VerifyRunId,
+} from "../kernel/ids.ts";
+import type { ModelRef, RepoRef } from "../kernel/records.ts";
+import type { Effort, PhaseKind, RequestKind, SessionRole } from "../kernel/values.ts";
+
+type ChangeSubject = { readonly changeId: ChangeId };
+
+export type EventPayloads = {
+  "project.added": { readonly repo: RepoRef };
+  "shaping.opened": { readonly shapingId: ShapingId };
+  "shaping.approved": { readonly shapingId: ShapingId; readonly changeIds: readonly ChangeId[] };
+  "change.created": {
+    readonly changeId: ChangeId;
+    readonly name: string;
+    readonly shapingId?: ShapingId;
+  };
+  "change.started": ChangeSubject;
+  "change.paused": ChangeSubject;
+  "change.resumed": ChangeSubject;
+  "change.interrupted": ChangeSubject;
+  "change.phase-entered": {
+    readonly changeId: ChangeId;
+    readonly phaseId: string;
+    readonly phaseKind: PhaseKind;
+  };
+  "change.abandoned": ChangeSubject;
+  "change.merged": { readonly changeId: ChangeId; readonly sha: string };
+  "request.opened": {
+    readonly requestId: RequestId;
+    readonly kind: RequestKind;
+    readonly changeId?: ChangeId;
+    readonly shapingId?: ShapingId;
+  };
+  "request.answered": { readonly requestId: RequestId; readonly optionId: string };
+  "verify.finished": {
+    readonly runId: VerifyRunId;
+    readonly changeId: ChangeId;
+    readonly unitId?: UnitId;
+    readonly outcome: "green" | "red" | "cannot-run";
+  };
+  "input.queued": { readonly inputId: InputId; readonly sessionId: SessionId };
+  "session.created": {
+    readonly sessionId: SessionId;
+    readonly role: SessionRole;
+    readonly model: ModelRef;
+    readonly effort: Effort;
+  };
+  "session.ended": {
+    readonly sessionId: SessionId;
+    readonly reason: "closed" | "exited" | "failed";
+  };
+  "pull-request.checks-changed": {
+    readonly changeId: ChangeId;
+    readonly number: number;
+    readonly state: "pending" | "success" | "failure";
+  };
+  "doc.version-created": { readonly docId: DocId; readonly version: number };
+};
+
+export type EventType = keyof EventPayloads;
+
+export type EventOf<T extends EventType> = {
+  readonly id: EventId;
+  readonly type: T;
+  readonly occurredAt: Date;
+  readonly projectId: ProjectId;
+  readonly payload: EventPayloads[T];
+};
+
+export type DomainEvent = { [T in EventType]: EventOf<T> }[EventType];
+
+const EVENT_TYPE_KEYS = {
+  "project.added": true,
+  "shaping.opened": true,
+  "shaping.approved": true,
+  "change.created": true,
+  "change.started": true,
+  "change.paused": true,
+  "change.resumed": true,
+  "change.interrupted": true,
+  "change.phase-entered": true,
+  "change.abandoned": true,
+  "change.merged": true,
+  "request.opened": true,
+  "request.answered": true,
+  "verify.finished": true,
+  "input.queued": true,
+  "session.created": true,
+  "session.ended": true,
+  "pull-request.checks-changed": true,
+  "doc.version-created": true,
+} as const satisfies Record<EventType, true>;
+
+/** Every domain event type, in catalog order. */
+export const EVENT_TYPES: readonly EventType[] = Object.keys(EVENT_TYPE_KEYS) as EventType[];
