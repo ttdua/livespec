@@ -23,10 +23,10 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 `events/catalog.ts`: payload map, `DomainEvent`, `EventOf`, `EVENT_TYPES` with tests (19 types, exhaustive switch via `@ts-expect-error`)
-- [ ] 3.2 `events/port.ts`: `EventBus`, `EventHandler`, `PublishReport`
-- [ ] 3.3 `testing/event-bus.ts` contract suite (order, filter, wildcard, unsubscribe, failure isolation)
-- [ ] 3.4 `InMemoryEventBus` fake passing the suite, recording published events
+- [x] 3.1 `events/catalog.ts`: payload map, `DomainEvent`, `EventOf`, `EVENT_TYPES` with tests (19 types, exhaustive switch via `@ts-expect-error`)
+- [x] 3.2 `events/port.ts`: `EventBus`, `EventHandler`, `PublishReport`
+- [x] 3.3 `testing/event-bus.ts` contract suite (order, filter, wildcard, unsubscribe, failure isolation)
+- [x] 3.4 `InMemoryEventBus` fake passing the suite, recording published events
 
 ## 4. ForgePort
 
