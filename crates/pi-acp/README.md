@@ -32,9 +32,9 @@ carries protocol frames only; diagnostics go to stderr.
 Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
 `PI_ACP_PI_CANDIDATES`.
 
-| Variable | Meaning |
-|---|---|
-| `PI_ACP_PI_BIN` | Absolute path of the pi executable. Highest priority. |
+| Variable               | Meaning                                                            |
+| ---------------------- | ------------------------------------------------------------------ |
+| `PI_ACP_PI_BIN`        | Absolute path of the pi executable. Highest priority.              |
 | `PI_ACP_PI_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
 
 `initialize` runs `pi --version`; a missing or too-old pi fails there.
@@ -47,10 +47,10 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
   "agentCapabilities": {
     "loadSession": false,
     "promptCapabilities": {},
-    "mcpCapabilities": {"http": true, "sse": false},
-    "sessionCapabilities": {"resume": {}, "close": {}}
+    "mcpCapabilities": { "http": true, "sse": false },
+    "sessionCapabilities": { "resume": {}, "close": {} }
   },
-  "agentInfo": {"name": "pi-acp", "version": "<version>"},
+  "agentInfo": { "name": "pi-acp", "version": "<version>" },
   "authMethods": []
 }
 ```
@@ -60,12 +60,12 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
 `session/new` and `session/resume` accept `_meta.piAcp` (unknown keys are
 ignored; a non-object `piAcp` is `-32602`):
 
-| Key | Type | Effect |
-|---|---|---|
-| `tools` | `string[]` | Allowlist, passed to pi as `--tools`. |
+| Key            | Type       | Effect                                                    |
+| -------------- | ---------- | --------------------------------------------------------- |
+| `tools`        | `string[]` | Allowlist, passed to pi as `--tools`.                     |
 | `excludeTools` | `string[]` | Denylist, passed as `--exclude-tools`. Wins over `tools`. |
-| `skills` | `string[]` | Absolute skill paths, one `--skill` each. |
-| `title` | `string` | Session name, passed as `--name`. |
+| `skills`       | `string[]` | Absolute skill paths, one `--skill` each.                 |
+| `title`        | `string`   | Session name, passed as `--name`.                         |
 
 `ask_user_question` is always excluded, even when named in `tools`.
 
@@ -74,16 +74,21 @@ and `+x` / `-x` modifier entries are rejected with `-32602`. Blank
 `excludeTools` entries are rejected too.
 
 ```json
-{"method": "session/new", "params": {
-  "cwd": "/abs/project",
-  "mcpServers": [],
-  "_meta": {"piAcp": {
-    "tools": ["read", "bash", "mcp__docs__*"],
-    "excludeTools": ["write"],
-    "skills": ["/abs/skills/review"],
-    "title": "Review"
-  }}
-}}
+{
+  "method": "session/new",
+  "params": {
+    "cwd": "/abs/project",
+    "mcpServers": [],
+    "_meta": {
+      "piAcp": {
+        "tools": ["read", "bash", "mcp__docs__*"],
+        "excludeTools": ["write"],
+        "skills": ["/abs/skills/review"],
+        "title": "Review"
+      }
+    }
+  }
+}
 ```
 
 `cwd` must be absolute. `session/resume` respawns pi with the same session id
@@ -110,9 +115,9 @@ offered if the list contains matching `mcp__<server>__*` (or exact
 
 ## Config options
 
-| `configId` | Category | Values |
-|---|---|---|
-| `model` | `model` | `<provider>/<id>` |
+| `configId`      | Category        | Values              |
+| --------------- | --------------- | ------------------- |
+| `model`         | `model`         | `<provider>/<id>`   |
 | `thinkingLevel` | `thought_level` | pi levels, verbatim |
 
 Changing `thinkingLevel` mid-turn takes effect on the next step. An unknown
@@ -133,15 +138,15 @@ value is rejected without touching pi.
 
 ## Errors
 
-| Code | Meaning |
-|---|---|
-| `-32001` | pi not found |
-| `-32002` | session not found (`data.sessionId`) |
-| `-32003` | a turn is already in flight |
-| `-32004` | unsupported pi version (minimum 1.0.4) |
-| `-32005` | pi runtime failure |
-| `-32602` | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server) |
-| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors |
+| Code                         | Meaning                                                        |
+| ---------------------------- | -------------------------------------------------------------- |
+| `-32001`                     | pi not found                                                   |
+| `-32002`                     | session not found (`data.sessionId`)                           |
+| `-32003`                     | a turn is already in flight                                    |
+| `-32004`                     | unsupported pi version (minimum 1.0.4)                         |
+| `-32005`                     | pi runtime failure                                             |
+| `-32602`                     | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server) |
+| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors                                       |
 
 ## Testing
 
