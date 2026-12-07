@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acquireInstance } from "../../../apps/web/src/lib/server/daemon/instance.ts";
+import {
+  acquireInstance,
+  removeStaleLock,
+} from "../../../apps/web/src/lib/server/daemon/instance.ts";
 
 let dir: string;
 beforeEach(async () => {
@@ -34,10 +37,20 @@ describe("acquireInstance", () => {
     expect(await Bun.file(file()).exists()).toBe(false);
   });
 
+  test("record replaces the file atomically (new inode, no temp files left)", async () => {
+    const r = await acquireInstance(base());
+    if (r.kind !== "acquired") throw new Error("expected acquired");
+    const before = (await stat(file())).ino;
+    await r.record(4317, "T");
+    expect((await stat(file())).ino).not.toBe(before);
+    expect(await readdir(dir)).toEqual(["instance.json"]);
+  });
+
   test("release leaves a file owned by another pid", async () => {
     const r = await acquireInstance(base());
+    if (r.kind !== "acquired") throw new Error("expected acquired");
     await writeFile(file(), JSON.stringify({ pid: 9, port: 1, token: "x" }));
-    if (r.kind === "acquired") await r.release();
+    await r.release();
     expect((await read()).pid).toBe(9);
   });
 
@@ -60,6 +73,7 @@ describe("acquireInstance", () => {
     await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
     const r = await acquireInstance(base({ isAlive: () => true }));
     expect(r.kind).toBe("acquired");
+    expect((await read()).pid).toBe(1);
   });
 
   test.each(["", "{", '{"pid":"x"}'])("unparsable file %j is stale", async (raw) => {
@@ -125,9 +139,63 @@ describe("acquireInstance", () => {
     await writeFile(file(), "");
     await writeFile(join(dir, "takeover.lock"), "x");
     let sleeps = 0;
+    const r = await acquireInstance(
+      base({
+        sleep: async () => {
+          if (++sleeps === 2) await rm(join(dir, "takeover.lock"));
+        },
+      }),
+    );
+    expect(sleeps).toBeGreaterThanOrEqual(2);
+    expect(r.kind).toBe("acquired");
+    expect((await read()).pid).toBe(1);
+  });
+
+  test("budget is elapsed time from the injected clock", async () => {
+    await writeFile(file(), JSON.stringify({ pid: 42, port: null, token: "" }));
+    let t = 0;
     await expect(
-      acquireInstance(base({ waitMs: 100, sleep: async () => void sleeps++ })),
+      acquireInstance(
+        base({ isAlive: () => true, waitMs: 100, now: () => t, sleep: async () => void (t += 60) }),
+      ),
     ).rejects.toThrow(/Another livespec instance/);
-    expect(sleeps).toBeGreaterThan(0);
+    expect(t).toBeGreaterThanOrEqual(100);
+    expect(t).toBeLessThan(200);
+  });
+
+  test("removeStaleLock keeps a lock replaced after it was judged stale", async () => {
+    const lock = join(dir, "takeover.lock");
+    await writeFile(lock, "old");
+    const old = new Date(Date.now() - 10_000);
+    await utimes(lock, old, old);
+    const judged = await stat(lock);
+    await rm(lock);
+    await writeFile(lock, "new");
+    await removeStaleLock(lock, judged);
+    expect(await readFile(lock, "utf8")).toBe("new");
+    const again = await stat(lock);
+    await removeStaleLock(lock, again);
+    expect(await Bun.file(lock).exists()).toBe(false);
+  });
+
+  test("two contenders on a stale lock and stale file: one acquires, one runs", async () => {
+    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+    const lock = join(dir, "takeover.lock");
+    await writeFile(lock, "x");
+    const old = new Date(Date.now() - 10_000);
+    await utimes(lock, old, old);
+    const alive = (pid: number) => pid === 1 || pid === 2;
+    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 3)));
+    const shared = { isAlive: alive, probe: async () => true, sleep, waitMs: 3000 };
+    const a = acquireInstance({ dir, pid: 1, ...shared });
+    const b = acquireInstance({ dir, pid: 2, ...shared });
+    const winner = await Promise.race([
+      a.then((r) => (r.kind === "acquired" ? 1 : 0)),
+      b.then((r) => (r.kind === "acquired" ? 2 : 0)),
+    ]);
+    const winLock = await (winner === 1 ? a : b);
+    if (winLock.kind !== "acquired") throw new Error("expected acquired");
+    await winLock.record(5000, "W");
+    expect(await (winner === 1 ? b : a)).toEqual({ kind: "running", port: 5000, token: "W" });
   });
 });

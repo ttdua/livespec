@@ -1,4 +1,6 @@
-import { open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import type { Stats } from "node:fs";
 import { join } from "node:path";
 
 const POLL_MS = 25;
@@ -20,6 +22,7 @@ export type InstanceDeps = {
   probe: (port: number) => Promise<boolean>;
   waitMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 };
 
 type InstanceRecord = { pid: number; port: number | null; token: string };
@@ -51,9 +54,12 @@ const createExclusive = async (path: string, content: string): Promise<boolean> 
     const handle = await open(path, "wx", 0o600);
     try {
       await handle.writeFile(content);
-    } finally {
+    } catch (error) {
       await handle.close();
+      await rm(path, { force: true });
+      throw error;
     }
+    await handle.close();
     return true;
   } catch (error) {
     if (isCode(error, "EEXIST")) return false;
@@ -78,20 +84,39 @@ const classify = async (file: string, deps: InstanceDeps): Promise<Verdict> => {
   return { kind: "stale", raw };
 };
 
-const lockIsOld = async (lock: string): Promise<boolean> => {
+/** Removes `lock` only if it is still the exact file that was judged stale. */
+export const removeStaleLock = async (lock: string, judged: Stats): Promise<void> => {
   try {
-    return Date.now() - (await stat(lock)).mtimeMs > STALE_LOCK_MS;
-  } catch {
-    return false;
+    const current = await stat(lock);
+    if (current.ino === judged.ino && current.mtimeMs === judged.mtimeMs) {
+      await rm(lock, { force: true });
+    }
+  } catch (error) {
+    if (!isCode(error, "ENOENT")) throw error;
+  }
+};
+
+const reapStaleLock = async (lock: string, nowMs: number): Promise<void> => {
+  try {
+    const judged = await stat(lock);
+    if (nowMs - judged.mtimeMs > STALE_LOCK_MS) await removeStaleLock(lock, judged);
+  } catch (error) {
+    if (!isCode(error, "ENOENT")) throw error;
   }
 };
 
 /** Replaces the stale instance file; false when the attempt must restart. */
-const takeOver = async (dir: string, staleRaw: string, content: string): Promise<boolean> => {
+const takeOver = async (
+  dir: string,
+  staleRaw: string,
+  content: string,
+  pid: number,
+  nowMs: number,
+): Promise<boolean> => {
   const file = join(dir, "instance.json");
   const lock = join(dir, "takeover.lock");
-  if (!(await createExclusive(lock, String(process.pid)))) {
-    if (await lockIsOld(lock)) await rm(lock, { force: true });
+  if (!(await createExclusive(lock, `${pid}:${randomBytes(8).toString("hex")}`))) {
+    await reapStaleLock(lock, nowMs);
     return false;
   }
   try {
@@ -112,7 +137,16 @@ const takeOver = async (dir: string, staleRaw: string, content: string): Promise
 
 const makeLock = (file: string, pid: number): InstanceResult => ({
   kind: "acquired",
-  record: (port, token) => writeFile(file, JSON.stringify({ pid, port, token }), { mode: 0o600 }),
+  async record(port, token) {
+    const temp = `${file}.${pid}.${randomBytes(6).toString("hex")}.tmp`;
+    try {
+      await writeFile(temp, JSON.stringify({ pid, port, token }), { mode: 0o600, flag: "wx" });
+      await rename(temp, file);
+    } catch (error) {
+      await rm(temp, { force: true });
+      throw error;
+    }
+  },
   async release() {
     const record = parseRecord(await readFile(file, "utf8").catch(() => ""));
     if (record?.pid === pid) await rm(file, { force: true });
@@ -124,10 +158,10 @@ export const acquireInstance = async (deps: InstanceDeps): Promise<InstanceResul
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const file = join(deps.dir, "instance.json");
   const fresh = JSON.stringify({ pid: deps.pid, port: null, token: "" });
-  let waited = 0;
+  const now = deps.now ?? Date.now;
+  const started = now();
   const wait = async (): Promise<boolean> => {
-    if (waited >= budget) return false;
-    waited += POLL_MS;
+    if (now() - started >= budget) return false;
     await sleep(POLL_MS);
     return true;
   };
@@ -137,9 +171,10 @@ export const acquireInstance = async (deps: InstanceDeps): Promise<InstanceResul
     const verdict = await classify(file, deps);
     if (verdict.kind === "running") return verdict;
     if (verdict.kind === "stale") {
-      if (await takeOver(deps.dir, verdict.raw, fresh)) return makeLock(file, deps.pid);
+      if (await takeOver(deps.dir, verdict.raw, fresh, deps.pid, now()))
+        return makeLock(file, deps.pid);
     }
-    if (verdict.kind !== "gone" && !(await wait())) {
+    if (!(await wait())) {
       throw new Error(`Another livespec instance is starting or holds the lock in ${deps.dir}`);
     }
   }
