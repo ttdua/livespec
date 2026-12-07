@@ -53,6 +53,14 @@ describe("startDaemonTelemetry", () => {
     await expect(t.close()).resolves.toBeUndefined();
   });
 
+  test("close() resolves when the SDK close rejects", async () => {
+    const { mod } = stubModule(true);
+    (mod as unknown as { close: () => Promise<boolean> }).close = () =>
+      Promise.reject(new Error("flush failed"));
+    const t = await startDaemonTelemetry(settings, { load: async () => mod });
+    await expect(t.close()).resolves.toBeUndefined();
+  });
+
   test("exposes tracer, web and propagator over the module", async () => {
     const { mod } = stubModule(true);
     const t = await startDaemonTelemetry(settings, { load: async () => mod });

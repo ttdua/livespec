@@ -163,6 +163,21 @@ describe("composeApp telemetry gate", () => {
     expect(calls.load).toBe(0);
   });
 
+  test("SDK start failure degrades to no telemetry", async () => {
+    const messages: string[] = [];
+    const loadSentry = async (): Promise<SentryBunModule> => {
+      throw new Error("sdk import failed");
+    };
+    app = await composeApp(config({ telemetry: { dsn: DSN } }), {
+      loadSentry,
+      err: (m) => messages.push(m),
+    });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    expect(messages).toEqual(["livespec: telemetry disabled: sdk import failed"]);
+  });
+
   test("DSN binds the Sentry adapters", async () => {
     let storeOpenAtClose: boolean | undefined;
     let store: Store | undefined;

@@ -28,7 +28,13 @@ export async function composeApp(
   let store: Store | undefined;
   try {
     if (settings !== undefined) {
-      telemetry = await startDaemonTelemetry(settings, { load: deps.loadSentry });
+      try {
+        telemetry = await startDaemonTelemetry(settings, { load: deps.loadSentry });
+      } catch (error) {
+        err(
+          `livespec: telemetry disabled: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,

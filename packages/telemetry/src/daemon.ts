@@ -60,7 +60,7 @@ export async function startDaemonTelemetry(
     web: createWebTelemetry(api, settings),
     propagator: createPropagator(api),
     close: async () => {
-      await api.close(FLUSH_TIMEOUT_MS);
+      await api.close(FLUSH_TIMEOUT_MS).catch(() => undefined);
     },
   };
 }

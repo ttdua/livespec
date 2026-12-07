@@ -49,4 +49,4 @@ Telemetry is off unless `LIVESPEC_TELEMETRY_DSN` is set. To check the whole path
 
 The dev server needs an existing data dir (it does not create one). On Bun < 1.4.6 it logs `No diagnostics-channel injection detected`; harmless here, and traces still work.
 
-The same DSN also reaches pi-acp through `PI_ACP_SENTRY_*` when the session pool spawns it.
+The shared DSN reaches pi-acp once the session pool spawns it with `piAcpEnv(...)` and puts `propagator.inject()` into `session/prompt` `_meta`; until then pi-acp telemetry is verified by `cargo test -p pi-acp` (fake ingest).

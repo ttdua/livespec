@@ -100,6 +100,14 @@ describe("startBrowserTelemetry", () => {
     expect(JSON.stringify(options)).not.toContain(TRACE);
   });
 
+  test("SDK load failure resolves false without throwing", async () => {
+    const doc = stubDoc({ json: JSON.stringify(page) });
+    const load = async (): Promise<never> => {
+      throw new Error("chunk failed");
+    };
+    expect(await startBrowserTelemetry(doc, { load })).toBe(false);
+  });
+
   test("errors are forwarded once started", async () => {
     const { sentry, module } = stubSentry();
     await startBrowserTelemetry(stubDoc({ json: JSON.stringify(page) }), {

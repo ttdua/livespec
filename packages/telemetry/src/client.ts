@@ -57,7 +57,7 @@ export function readPageConfig(doc: Document): PageConfig | undefined {
 let started: SentrySvelteKitModule | undefined;
 
 /**
- * Starts the browser SDK from the page settings; `false` (and the SDK never loaded) without them.
+ * Starts the browser SDK from the page settings; `false` without them or when the SDK fails to load or init.
  * The SDK's pageload span reads the page's `sentry-trace`/`baggage` meta tags itself.
  */
 export async function startBrowserTelemetry(
@@ -66,14 +66,18 @@ export async function startBrowserTelemetry(
 ): Promise<boolean> {
   const config = readPageConfig(doc);
   if (config === undefined) return false;
-  const sentry = await (deps.load ?? (() => import("@sentry/sveltekit")))();
-  const { sentryTrace: _t, baggage: _b, ...settings } = config;
-  sentry.init({
-    ...browserInitOptions(settings, { scrub, scrubLog }),
-    integrations: [sentry.browserTracingIntegration()],
-  });
-  started = sentry;
-  return true;
+  try {
+    const sentry = await (deps.load ?? (() => import("@sentry/sveltekit")))();
+    sentry.init({
+      ...browserInitOptions(config, { scrub, scrubLog }),
+      integrations: [sentry.browserTracingIntegration()],
+    });
+    started = sentry;
+    return true;
+  } catch {
+    // Telemetry must never break hydration.
+    return false;
+  }
 }
 
 /** Forwards to `captureException` once started; never throws. */
