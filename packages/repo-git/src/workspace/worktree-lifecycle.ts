@@ -1,0 +1,161 @@
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type GitPort,
+  type Logger,
+  type MergeOutcome,
+  type SpanAttributes,
+  type WorktreeInfo,
+} from "@livespec/contracts";
+import { invalidName, type RepoWorkspaceErrorCode } from "./errors.ts";
+import { changeBranch, changePath, clonePath, isName, unitBranch, unitPath } from "./names.ts";
+import type { Operation } from "./operation.ts";
+import type { ChangeRef, UnitRef } from "./refs.ts";
+
+type Out<T> = Async<T, RepoWorkspaceErrorCode>;
+type Target = { readonly path: string; readonly branch: string };
+
+const WORKTREES = "/.worktrees/";
+
+/** Open, merge and remove change and unit worktrees. */
+export class WorktreeLifecycle {
+  readonly #git: GitPort;
+  readonly #op: Operation;
+  readonly #logger: Logger;
+
+  constructor(git: GitPort, op: Operation, logger: Logger) {
+    this.#git = git;
+    this.#op = op;
+    this.#logger = logger;
+  }
+
+  async openChange(ref: ChangeRef, opts: { readonly from: string }): Out<WorktreeInfo> {
+    if (!isName(ref.change)) return err(invalidName("invalid change name"));
+    const target = { path: changePath(ref), branch: changeBranch(ref.change) };
+    return this.#op.run("openChange", clonePath(ref), attrs(ref), () =>
+      this.#open(clonePath(ref), target, opts.from),
+    );
+  }
+
+  async openUnit(ref: UnitRef): Out<WorktreeInfo> {
+    const invalid = checkUnit(ref);
+    if (invalid !== null) return invalid;
+    const target = { path: unitPath(ref), branch: unitBranch(ref.change, ref.unit) };
+    return this.#op.run("openUnit", clonePath(ref), attrs(ref), async () => {
+      const parent = await this.#find(clonePath(ref), {
+        path: changePath(ref),
+        branch: changeBranch(ref.change),
+      });
+      if (!parent.ok) return parent;
+      if (parent.value === null)
+        return err(domainError("not-found", "change worktree is not open"));
+      return this.#open(clonePath(ref), target, changeBranch(ref.change));
+    });
+  }
+
+  async mergeUnit(ref: UnitRef): Out<MergeOutcome> {
+    const invalid = checkUnit(ref);
+    if (invalid !== null) return invalid;
+    return this.#op.run("mergeUnit", clonePath(ref), attrs(ref), async () => {
+      for (const dir of [unitPath(ref), changePath(ref)]) {
+        const status = await this.#git.status(dir);
+        if (!status.ok) return status;
+        if (!status.value.clean)
+          return err(domainError("dirty", "worktree has uncommitted changes"));
+      }
+      const merged = await this.#git.merge(changePath(ref), unitBranch(ref.change, ref.unit), {
+        message: `Merge unit ${ref.change}--${ref.unit}`,
+      });
+      if (!merged.ok && merged.error.code === "conflict") {
+        this.#logger.warn("repo.mergeUnit conflict", {
+          ...attrs(ref),
+          paths: merged.error.details?.["paths"] ?? [],
+        });
+      }
+      return merged;
+    });
+  }
+
+  async removeUnit(ref: UnitRef, opts?: { readonly force?: boolean }): Out<void> {
+    const invalid = checkUnit(ref);
+    if (invalid !== null) return invalid;
+    const target = { path: unitPath(ref), branch: unitBranch(ref.change, ref.unit) };
+    return this.#op.run("removeUnit", clonePath(ref), attrs(ref), async () => {
+      const found = await this.#find(clonePath(ref), target);
+      if (!found.ok) return found;
+      return this.#remove(clonePath(ref), found.value === null ? [] : [found.value], opts);
+    });
+  }
+
+  async removeChange(ref: ChangeRef, opts?: { readonly force?: boolean }): Out<void> {
+    if (!isName(ref.change)) return err(invalidName("invalid change name"));
+    return this.#op.run("removeChange", clonePath(ref), attrs(ref), async () => {
+      const clone = clonePath(ref);
+      const listed = await this.#git.listWorktrees(clone);
+      if (!listed.ok) return listed;
+      const own = changeBranch(ref.change);
+      const inFolder = listed.value.filter(
+        (w): w is WorktreeInfo & { branch: string } =>
+          w.branch !== null && w.path.includes(WORKTREES),
+      );
+      const units = inFolder.filter((w) => w.branch.startsWith(`${own}--`));
+      const change = inFolder.filter(
+        (w) => w.branch === own && w.path.endsWith(`${WORKTREES}${ref.change}`),
+      );
+      return this.#remove(clone, [...units, ...change], opts);
+    });
+  }
+
+  async #open(clone: string, target: Target, from: string): Out<WorktreeInfo> {
+    const existing = await this.#find(clone, target);
+    if (!existing.ok) return existing;
+    if (existing.value !== null) return ok(existing.value);
+    return this.#git.addWorktree(clone, { ...target, from });
+  }
+
+  /** Match by branch and worktree folder suffix, never by absolute path. */
+  async #find(clone: string, target: Target): Out<WorktreeInfo | null> {
+    const listed = await this.#git.listWorktrees(clone);
+    if (!listed.ok) return listed;
+    const suffix = target.path.slice(target.path.indexOf(WORKTREES));
+    const hit = listed.value.find((w) => w.branch === target.branch && w.path.endsWith(suffix));
+    return ok(hit ?? null);
+  }
+
+  /** All-or-nothing dirty check, then remove each worktree and its branch. */
+  async #remove(
+    clone: string,
+    targets: readonly (WorktreeInfo & { branch: string | null })[],
+    opts?: { readonly force?: boolean },
+  ): Out<void> {
+    if (opts?.force !== true) {
+      for (const t of targets) {
+        const status = await this.#git.status(t.path);
+        if (!status.ok) return status;
+        if (!status.value.clean)
+          return err(domainError("dirty", "worktree has uncommitted changes"));
+      }
+    }
+    for (const t of targets) {
+      const removed = await this.#git.removeWorktree(clone, t.path, { force: true });
+      if (!removed.ok && removed.error.code !== "not-found") return removed;
+      if (t.branch === null) continue;
+      const deleted = await this.#git.deleteBranch(clone, t.branch);
+      if (!deleted.ok && deleted.error.code !== "not-found") return deleted;
+    }
+    return ok(undefined);
+  }
+}
+
+function checkUnit(ref: UnitRef) {
+  if (!isName(ref.change)) return err(invalidName("invalid change name"));
+  if (!isName(ref.unit)) return err(invalidName("invalid unit name"));
+  return null;
+}
+
+function attrs(ref: ChangeRef | UnitRef): SpanAttributes {
+  const base = { owner: ref.owner, repo: ref.repo, change: ref.change };
+  return "unit" in ref ? { ...base, unit: ref.unit } : base;
+}

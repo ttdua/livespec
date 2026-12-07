@@ -1,0 +1,68 @@
+import type {
+  Async,
+  GitAuth,
+  GitPort,
+  Logger,
+  MergeOutcome,
+  Tracer,
+  WorktreeInfo,
+} from "@livespec/contracts";
+import type { RepoWorkspaceErrorCode } from "./errors.ts";
+import { Integration } from "./integration.ts";
+import { Operation } from "./operation.ts";
+import { ProjectClones } from "./project-clones.ts";
+import type { ChangeRef, ProjectClone, RepoRef, UnitRef } from "./refs.ts";
+import { createSerialQueue } from "./serial.ts";
+import { WorktreeLifecycle } from "./worktree-lifecycle.ts";
+
+export type RepoWorkspaceDeps = {
+  readonly git: GitPort;
+  readonly logger: Logger;
+  readonly tracer: Tracer;
+  /** Allowed clone URL schemes; default `["https:"]`. */
+  readonly schemes?: readonly string[];
+};
+
+type Out<T> = Async<T, RepoWorkspaceErrorCode>;
+
+/** Main clones, change and unit worktrees, merge, cleanup, fast-forward and guarded push. */
+export class RepoWorkspace {
+  readonly #clones: ProjectClones;
+  readonly #worktrees: WorktreeLifecycle;
+  readonly #integration: Integration;
+
+  constructor(deps: RepoWorkspaceDeps) {
+    const op = new Operation(createSerialQueue(), deps.logger, deps.tracer);
+    this.#clones = new ProjectClones(deps.git, op, deps.schemes ?? ["https:"]);
+    this.#worktrees = new WorktreeLifecycle(deps.git, op, deps.logger);
+    this.#integration = new Integration(deps.git, op, deps.logger);
+  }
+
+  openProject(ref: RepoRef, opts: { url: string; auth?: GitAuth }): Out<ProjectClone> {
+    return this.#clones.open(ref, opts);
+  }
+  openChange(ref: ChangeRef, opts: { from: string }): Out<WorktreeInfo> {
+    return this.#worktrees.openChange(ref, opts);
+  }
+  openUnit(ref: UnitRef): Out<WorktreeInfo> {
+    return this.#worktrees.openUnit(ref);
+  }
+  mergeUnit(ref: UnitRef): Out<MergeOutcome> {
+    return this.#worktrees.mergeUnit(ref);
+  }
+  removeUnit(ref: UnitRef, opts?: { force?: boolean }): Out<void> {
+    return this.#worktrees.removeUnit(ref, opts);
+  }
+  removeChange(ref: ChangeRef, opts?: { force?: boolean }): Out<void> {
+    return this.#worktrees.removeChange(ref, opts);
+  }
+  fastForwardMain(ref: RepoRef, opts: { branch: string; auth?: GitAuth }): Out<string> {
+    return this.#integration.fastForwardMain(ref, opts);
+  }
+  push(ref: RepoRef, opts: { branch: string; auth?: GitAuth }): Out<void> {
+    return this.#integration.push(ref, opts);
+  }
+  excludeSkillLinks(ref: RepoRef, patterns: readonly string[]): Out<void> {
+    return this.#integration.excludeSkillLinks(ref, patterns);
+  }
+}

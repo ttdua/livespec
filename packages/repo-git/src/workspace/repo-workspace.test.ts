@@ -1,0 +1,352 @@
+import { describe, expect, test } from "bun:test";
+import type { GitAuth, Result } from "@livespec/contracts";
+import { InMemoryGit, noopLogger, noopTracer } from "@livespec/contracts/fakes";
+import { recordingLogger, recordingTracer } from "../../test/support/recording.ts";
+import { RepoWorkspace } from "./repo-workspace.ts";
+import type { ChangeRef, RepoRef, UnitRef } from "./refs.ts";
+
+const URL_ = "https://h/acme/app";
+const AUTH: GitAuth = { username: "u", token: "secret-token" };
+const GUARD = "disabled://agents-cannot-push";
+const REPO: RepoRef = { root: "/p", owner: "acme", repo: "app" };
+const CLONE = "/p/acme/app";
+const change = (name = "add-login"): ChangeRef => ({ ...REPO, change: name });
+const unit = (name = "form", c = "add-login"): UnitRef => ({ ...REPO, change: c, unit: name });
+
+function setup(logger = noopLogger, tracer = noopTracer) {
+  const git = new InMemoryGit();
+  git.createRemote(URL_, { "README.md": "x" }, AUTH);
+  const ws = new RepoWorkspace({ git, logger, tracer, schemes: ["https:"] });
+  return { git, ws };
+}
+
+function must<T, E extends { code: string; message: string }>(r: Result<T, E>): T {
+  if (!r.ok) throw new Error(`expected ok, got ${r.error.code}: ${r.error.message}`);
+  return r.value;
+}
+
+function code(r: Result<unknown, { code: string }>): string {
+  return r.ok ? "ok" : r.error.code;
+}
+
+async function opened() {
+  const s = setup();
+  must(await s.ws.openProject(REPO, { url: URL_, auth: AUTH }));
+  return s;
+}
+
+async function withUnit(name = "form") {
+  const s = await opened();
+  must(await s.ws.openChange(change(), { from: "main" }));
+  const u = must(await s.ws.openUnit(unit(name)));
+  return { ...s, unitPath: u.path };
+}
+
+describe("RepoWorkspace", () => {
+  test("service is built from ports", async () => {
+    const { git, ws } = await withUnit();
+    await git.writeFile(`${CLONE}/.worktrees/add-login--form`, "form.ts", "f");
+    must(await git.commitAll(`${CLONE}/.worktrees/add-login--form`, { message: "form" }));
+    must(await ws.mergeUnit(unit()));
+    must(await ws.removeUnit(unit()));
+    must(await ws.removeChange(change(), { force: true }));
+    must(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }));
+    must(await ws.openChange(change("other"), { from: "main" }));
+    must(await ws.push(REPO, { branch: "livespec/other", auth: AUTH }));
+    must(await ws.excludeSkillLinks(REPO, [".agents/skills/"]));
+  });
+
+  test("clone path from owner and repository", async () => {
+    const { git, ws } = setup();
+    const clone = must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    expect(clone.path).toBe(CLONE);
+    expect(clone.reused).toBe(false);
+    expect(must(await git.status(CLONE)).branch).toBe("main");
+  });
+
+  test("path escape is refused", async () => {
+    const { git, ws } = setup();
+    for (const ref of [
+      { ...REPO, owner: ".." },
+      { ...REPO, repo: "a/b" },
+    ]) {
+      expect(code(await ws.openProject(ref, { url: URL_ }))).toBe("invalid-name");
+    }
+    expect((await git.status("/p/../app")).ok).toBe(false);
+  });
+
+  test("url with credentials is refused", async () => {
+    const { git, ws } = setup();
+    const r = await ws.openProject(REPO, { url: "https://user:token@h/acme/app" });
+    expect(code(r)).toBe("invalid-name");
+    expect((await git.status(CLONE)).ok).toBe(false);
+  });
+
+  test("scheme outside the allowed set is refused", async () => {
+    const { git, ws } = setup();
+    for (const url of ["ssh://h/acme/app.git", "file:///srv/acme/app.git"]) {
+      expect(code(await ws.openProject(REPO, { url }))).toBe("invalid-name");
+    }
+    expect((await git.status(CLONE)).ok).toBe(false);
+  });
+
+  test("same origin is reused", async () => {
+    const { ws } = setup();
+    const first = must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    const second = must(await ws.openProject(REPO, { url: `${URL_}.git`, auth: AUTH }));
+    expect(second).toEqual({ path: first.path, head: first.head, reused: true });
+  });
+
+  test("different origin is refused", async () => {
+    const { git, ws } = setup();
+    git.createRemote("https://h/acme/other", { a: "1" });
+    must(await ws.openProject(REPO, { url: "https://h/acme/other" }));
+    const r = await ws.openProject(REPO, { url: URL_, auth: AUTH });
+    expect(code(r)).toBe("origin-mismatch");
+    expect(must(await git.getConfig(CLONE, "remote.origin.url"))).toBe("https://h/acme/other");
+  });
+
+  test("guard is set on clone and reuse", async () => {
+    const { git, ws } = setup();
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    expect(must(await git.getConfig(CLONE, "remote.origin.pushurl"))).toBe(GUARD);
+    must(await git.setConfig(CLONE, "remote.origin.pushurl", "x"));
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    expect(must(await git.getConfig(CLONE, "remote.origin.pushurl"))).toBe(GUARD);
+    expect(await git.readExcludes(CLONE)).toEqual([".worktrees/"]);
+  });
+
+  test("invalid unit name", async () => {
+    const { ws } = await opened();
+    expect(code(await ws.openUnit(unit("Form")))).toBe("invalid-name");
+  });
+
+  test("invalid change name", async () => {
+    const { ws } = await opened();
+    for (const name of ["Add_Login", "add--login", "a".repeat(42)]) {
+      expect(code(await ws.openChange(change(name), { from: "main" }))).toBe("invalid-name");
+    }
+  });
+
+  test("new change worktree", async () => {
+    const { git, ws } = await opened();
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    expect(wt.path).toBe(`${CLONE}/.worktrees/add-login`);
+    expect(wt.branch).toBe("livespec/add-login");
+    expect(wt.head).toBe(must(await git.resolveRef(CLONE, "main")));
+    expect(must(await git.status(wt.path)).clean).toBe(true);
+  });
+
+  test("reopening returns the existing worktree", async () => {
+    const { git, ws } = await opened();
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    await git.writeFile(wt.path, "a.ts", "a");
+    const commit = must(await git.commitAll(wt.path, { message: "a" }));
+    const again = must(await ws.openChange(change(), { from: "main" }));
+    expect(again).toEqual({ path: wt.path, branch: "livespec/add-login", head: commit.sha });
+  });
+
+  test("orphan change branch is refused", async () => {
+    const { git, ws } = await opened();
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    must(await git.removeWorktree(CLONE, wt.path));
+    expect(code(await ws.openChange(change(), { from: "main" }))).toBe("exists");
+    expect(must(await git.listWorktrees(CLONE)).length).toBe(1);
+  });
+
+  test("unit branches from the change", async () => {
+    const { git, ws } = await opened();
+    const c = must(await ws.openChange(change(), { from: "main" }));
+    await git.writeFile(c.path, "a.ts", "a");
+    const commit = must(await git.commitAll(c.path, { message: "a" }));
+    const u = must(await ws.openUnit(unit()));
+    expect(u).toEqual({
+      path: `${CLONE}/.worktrees/add-login--form`,
+      branch: "livespec/add-login--form",
+      head: commit.sha,
+    });
+    expect(must(await ws.openUnit(unit()))).toEqual(u);
+  });
+
+  test("unit of an unknown change", async () => {
+    const { ws } = await opened();
+    expect(code(await ws.openUnit(unit()))).toBe("not-found");
+  });
+
+  test("clean unit merge", async () => {
+    const { git, ws, unitPath } = await withUnit();
+    const changeDir = `${CLONE}/.worktrees/add-login`;
+    const before = must(await git.resolveRef(changeDir, "HEAD"));
+    await git.writeFile(unitPath, "form.ts", "f");
+    const unitHead = must(await git.commitAll(unitPath, { message: "form" })).sha;
+    const { sha } = must(await ws.mergeUnit(unit()));
+    const info = must(await git.readCommit(changeDir, sha));
+    expect(info.message).toBe("Merge unit add-login--form");
+    expect(info.parents).toEqual([before, unitHead]);
+    expect(await git.readFile(changeDir, "form.ts")).toBe("f");
+  });
+
+  test("conflict is reported, not resolved", async () => {
+    const { git, ws } = await withUnit("a");
+    const b = must(await ws.openUnit(unit("b")));
+    const a = `${CLONE}/.worktrees/add-login--a`;
+    await git.writeFile(a, "x.ts", "1");
+    must(await git.commitAll(a, { message: "a" }));
+    await git.writeFile(b.path, "x.ts", "2");
+    must(await git.commitAll(b.path, { message: "b" }));
+    const merged = must(await ws.mergeUnit(unit("a"))).sha;
+    const r = await ws.mergeUnit(unit("b"));
+    expect(code(r)).toBe("conflict");
+    expect(!r.ok && r.error.details?.["paths"]).toContain("x.ts");
+    const changeDir = `${CLONE}/.worktrees/add-login`;
+    expect(must(await git.status(changeDir))).toMatchObject({ head: merged, clean: true });
+  });
+
+  test("dirty unit is refused", async () => {
+    const { git, ws, unitPath } = await withUnit();
+    const changeDir = `${CLONE}/.worktrees/add-login`;
+    const before = must(await git.resolveRef(changeDir, "HEAD"));
+    await git.writeFile(unitPath, "wip.ts", "w");
+    expect(code(await ws.mergeUnit(unit()))).toBe("dirty");
+    expect(must(await git.resolveRef(changeDir, "HEAD"))).toBe(before);
+  });
+
+  test("unit cleanup", async () => {
+    const { git, ws } = await withUnit();
+    must(await ws.removeUnit(unit()));
+    const paths = must(await git.listWorktrees(CLONE)).map((w) => w.path);
+    expect(paths).not.toContain(`${CLONE}/.worktrees/add-login--form`);
+    expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(false);
+  });
+
+  test("change cleanup removes its units", async () => {
+    const { git, ws } = await withUnit();
+    must(await ws.removeChange(change(), { force: true }));
+    expect(must(await git.listWorktrees(CLONE)).length).toBe(1);
+    for (const b of ["livespec/add-login", "livespec/add-login--form"]) {
+      expect((await git.resolveRef(CLONE, b)).ok).toBe(false);
+    }
+  });
+
+  test("dirty cleanup needs force", async () => {
+    const { git, ws, unitPath } = await withUnit();
+    await git.writeFile(unitPath, "wip.ts", "w");
+    expect(code(await ws.removeUnit(unit()))).toBe("dirty");
+    expect(must(await git.listWorktrees(CLONE)).length).toBe(3);
+    expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(true);
+    must(await ws.removeUnit(unit(), { force: true }));
+  });
+
+  test("dirty unit blocks change cleanup", async () => {
+    const { git, ws, unitPath } = await withUnit();
+    await git.writeFile(unitPath, "wip.ts", "w");
+    expect(code(await ws.removeChange(change()))).toBe("dirty");
+    expect(must(await git.listWorktrees(CLONE)).length).toBe(3);
+    expect((await git.resolveRef(CLONE, "livespec/add-login")).ok).toBe(true);
+  });
+
+  test("cleanup is repeatable", async () => {
+    const { ws } = await withUnit();
+    must(await ws.removeUnit(unit()));
+    must(await ws.removeUnit(unit()));
+    must(await ws.removeChange(change()));
+    must(await ws.removeChange(change()));
+  });
+
+  test("main clone follows the remote after a merge", async () => {
+    const { git, ws } = await opened();
+    const scratch = "/scratch";
+    must(await git.clone(URL_, scratch, AUTH));
+    await git.writeFile(scratch, "new.txt", "n");
+    const sha = must(await git.commitAll(scratch, { message: "n" })).sha;
+    must(await git.push(scratch, { url: URL_, branch: "main", auth: AUTH }));
+    expect(must(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }))).toBe(sha);
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    expect(wt.head).toBe(sha);
+  });
+
+  test("diverged main clone is refused", async () => {
+    const { git, ws } = await opened();
+    const scratch = "/scratch";
+    must(await git.clone(URL_, scratch, AUTH));
+    await git.writeFile(scratch, "r.txt", "r");
+    must(await git.commitAll(scratch, { message: "r" }));
+    must(await git.push(scratch, { url: URL_, branch: "main", auth: AUTH }));
+    await git.writeFile(CLONE, "l.txt", "l");
+    const head = must(await git.commitAll(CLONE, { message: "l" })).sha;
+    expect(code(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }))).toBe(
+      "not-fast-forward",
+    );
+    expect(must(await git.resolveRef(CLONE, "HEAD"))).toBe(head);
+  });
+
+  test("main clone on another branch fails", async () => {
+    const { ws } = await opened();
+    expect(code(await ws.fastForwardMain(REPO, { branch: "develop", auth: AUTH }))).toBe("failed");
+  });
+
+  test("integration branch cannot be pushed", async () => {
+    const { ws } = await opened();
+    for (const branch of ["main", "livespec/x:main"]) {
+      expect(code(await ws.push(REPO, { branch, auth: AUTH }))).toBe("push-refused");
+    }
+  });
+
+  test("excludes are not duplicated", async () => {
+    const { git, ws } = await opened();
+    must(await ws.excludeSkillLinks(REPO, [".agents/skills/"]));
+    must(await ws.excludeSkillLinks(REPO, [".agents/skills/"]));
+    expect(await git.readExcludes(CLONE)).toEqual([".worktrees/", ".agents/skills/"]);
+  });
+
+  test("conflict is logged", async () => {
+    const logger = recordingLogger();
+    const { git, ws } = setup(logger);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    must(await ws.openChange(change(), { from: "main" }));
+    const dirs = [] as string[];
+    for (const n of ["a", "b"]) {
+      const u = must(await ws.openUnit(unit(n)));
+      await git.writeFile(u.path, "x.ts", n);
+      must(await git.commitAll(u.path, { message: n }));
+      dirs.push(u.path);
+    }
+    must(await ws.mergeUnit(unit("a")));
+    await ws.mergeUnit(unit("b"));
+    const warns = logger.entries.filter((e) => e.level === "warn");
+    expect(warns).toHaveLength(1);
+    expect(warns[0]?.fields).toMatchObject({ change: "add-login", unit: "b", paths: ["x.ts"] });
+  });
+
+  test("failed fast-forward is logged", async () => {
+    const logger = recordingLogger();
+    const { git, ws } = setup(logger);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    must(await git.clone(URL_, "/scratch", AUTH));
+    await git.writeFile("/scratch", "r.txt", "r");
+    must(await git.commitAll("/scratch", { message: "r" }));
+    must(await git.push("/scratch", { url: URL_, branch: "main", auth: AUTH }));
+    await git.writeFile(CLONE, "l.txt", "l");
+    must(await git.commitAll(CLONE, { message: "l" }));
+    await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH });
+    const errors = logger.entries.filter((e) => e.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields).toMatchObject({
+      owner: "acme",
+      repo: "app",
+      code: "not-fast-forward",
+    });
+  });
+
+  test("token never logged", async () => {
+    const logger = recordingLogger();
+    const tracer = recordingTracer();
+    const { ws } = setup(logger, tracer);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    must(await ws.openChange(change(), { from: "main" }));
+    must(await ws.push(REPO, { branch: "livespec/add-login", auth: AUTH }));
+    await ws.push(REPO, { branch: "main", auth: AUTH });
+    expect(tracer.spans.map((s) => s.name)).toContain("repo.push");
+    expect(JSON.stringify({ l: logger.entries, s: tracer.spans })).not.toContain("secret-token");
+  });
+});
