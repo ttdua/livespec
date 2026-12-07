@@ -1,0 +1,63 @@
+import { afterEach, expect, test } from "bun:test";
+import { setupServices } from "./test-support.ts";
+
+let current: Awaited<ReturnType<typeof setupServices>> | undefined;
+const setup = async (options?: { ensure?: boolean }) => (current = await setupServices(options));
+afterEach(() => current?.dispose());
+
+test("defaults on first start", async () => {
+  const s = await setup();
+  expect(await s.appSettings.get()).toEqual({
+    version: 1,
+    value: {
+      projectsRoot: "/home/u/ls_projects",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+    },
+  });
+});
+
+test("stored settings survive a restart", async () => {
+  const s = await setup();
+  await s.appSettings.change(1, { projectsRoot: "/data/projects" });
+  const again = await s.appSettings.ensure("/home/u");
+  expect(again.value.projectsRoot).toBe("/data/projects");
+  expect(again.version).toBe(2);
+});
+
+test("relative home is refused", async () => {
+  const s = await setup({ ensure: false });
+  await expect(s.appSettings.ensure("home/u")).rejects.toThrow(/home/);
+  await expect(s.appSettings.get()).rejects.toThrow("app settings missing");
+});
+
+test("relative projects root is refused", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { projectsRoot: "rel" });
+  expect(!r.ok && r.error.code).toBe("invalid-settings");
+});
+
+test("shaping limit above the total is refused", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { limits: { shapingSessions: 9 } });
+  expect(!r.ok && r.error.code).toBe("invalid-settings");
+});
+
+test("limit change stores a new version", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { limits: { totalSessions: 12 } });
+  expect(r.ok && r.value.version).toBe(2);
+  expect((await s.appSettings.history())[0]?.changed).toEqual(["limits.totalSessions"]);
+});
+
+test("stale app settings version is refused", async () => {
+  const s = await setup();
+  await s.appSettings.change(1, { limits: { totalSessions: 12 } });
+  const r = await s.appSettings.change(1, { limits: { totalSessions: 14 } });
+  expect(!r.ok && r.error.code).toBe("settings-conflict");
+});
+
+test("publishes no event", async () => {
+  const s = await setup();
+  await s.appSettings.change(1, { limits: { totalSessions: 12 } });
+  expect(s.bus.published).toEqual([]);
+});

@@ -162,3 +162,16 @@ describe("validateAppSettings", () => {
     expect(paths("x")).toEqual(["settings"]);
   });
 });
+
+describe("validateAppSettings unknown keys", () => {
+  test("an unknown top-level key is reported", () => {
+    const r = validateAppSettings({
+      projectsRoot: "/d",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+      extra: 1,
+    });
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.extra", message: "unknown setting" },
+    ]);
+  });
+});

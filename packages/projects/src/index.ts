@@ -12,3 +12,10 @@ export type {
   RepositoryFactory,
 } from "./server/ports.ts";
 export { projectsMigrations, sqliteRepositories, type ProjectsTables } from "./store/index.ts";
+export {
+  createAppSettingsService,
+  type AppSettingsDeps,
+  type AppSettingsService,
+} from "./server/app-settings-service.ts";
+export { createProjectService, type ProjectService } from "./server/project-service.ts";
+export type { ProjectServiceDeps } from "./server/deps.ts";

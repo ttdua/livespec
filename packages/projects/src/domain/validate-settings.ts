@@ -141,6 +141,9 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
 export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
   if (!isObject(value)) return notObject();
   const c = new IssueCollector();
+  for (const key of Object.keys(value)) {
+    if (key !== "projectsRoot" && key !== "limits") c.at(`settings.${key}`, "unknown setting");
+  }
   const root = value["projectsRoot"];
   if (!Object.hasOwn(value, "projectsRoot")) c.at("settings.projectsRoot", "required");
   else if (!isAbsolutePath(root)) c.at("settings.projectsRoot", "must be an absolute path");
