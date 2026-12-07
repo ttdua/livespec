@@ -29,10 +29,10 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 `AppSettingsService`: `ensure(home)`, `get()`, `change(expectedVersion, patch)`, `history()`
-- [ ] 4.2 `ProjectService`: `add(input)`, `get(id)`, `list()`, `changeSettings(id, expectedVersion, patch)`, `history(id)`; one transaction per command, events published after commit, publish failures logged
-- [ ] 4.4 Wrap every command of both services in a `Tracer` span `projects.<command>` with `project.id` and `error.code` attributes
-- [ ] 4.3 Service tests for every `project-settings` scenario not covered by groups 2 and 3, on a test store with fakes
+- [x] 4.1 `AppSettingsService`: `ensure(home)`, `get()`, `change(expectedVersion, patch)`, `history()`
+- [x] 4.2 `ProjectService`: `add(input)`, `get(id)`, `list()`, `changeSettings(id, expectedVersion, patch)`, `history(id)`; one transaction per command, events published after commit, publish failures logged
+- [x] 4.4 Wrap every command of both services in a `Tracer` span `projects.<command>` with `project.id` and `error.code` attributes
+- [x] 4.3 Service tests for every `project-settings` scenario not covered by groups 2 and 3, on a test store with fakes
 
 ## 5. Composition root wiring
 
