@@ -1,0 +1,523 @@
+## ADDED Requirements
+
+### Requirement: Contracts package
+The repository SHALL contain the workspace package `@livespec/contracts` at `packages/contracts`, following the workspace package conventions, with four entry points: the root entry (kernel types, ports, event catalog), `@livespec/contracts/fakes` (in-memory fakes), `@livespec/contracts/testing` (contract suites) and `@livespec/contracts/system` (standard-library `Clock` and `IdGenerator`).
+
+#### Scenario: Entry points resolve
+- **WHEN** a test file in another workspace imports from `@livespec/contracts`, `@livespec/contracts/fakes`, `@livespec/contracts/testing` and `@livespec/contracts/system` and the repository is type-checked and tested
+- **THEN** each import resolves and `bun run check` passes
+
+### Requirement: No runtime dependency
+`@livespec/contracts` MUST NOT declare any `dependencies`; it SHALL use only the Bun runtime and its standard library. Only modules under `testing/` and test files (`*.test.ts`) MAY import `bun:test`; no module reachable from the root, `fakes` or `system` entry MUST import it.
+
+#### Scenario: No dependencies declared
+- **WHEN** `packages/contracts/package.json` is read
+- **THEN** it declares no `dependencies` entries
+
+#### Scenario: Test runner stays out of production entries
+- **WHEN** the modules reachable from the root, `fakes` and `system` entries are scanned
+- **THEN** none imports `bun:test`
+
+### Requirement: Infrastructure-free contracts
+Modules of `@livespec/contracts` outside `system/`, `testing/` and test files (`*.test.ts`) SHALL import only other modules of the package. Non-test modules outside `system/` MUST NOT read the clock, generate random values or ids, or call Bun runtime APIs; time and ids reach them only through `Clock` and `IdGenerator`.
+
+#### Scenario: Foreign import is rejected
+- **WHEN** a module under `packages/contracts/src/ports` imports a package or a Node or Bun built-in and `bun run test` runs
+- **THEN** the repository guard test fails and names the file
+
+#### Scenario: Ambient time or randomness is rejected
+- **WHEN** a non-test module outside `system/` calls `Date.now()`, `new Date()` without arguments, `Math.random()`, `crypto.randomUUID()` or a `Bun.` API and `bun run test` runs
+- **THEN** the repository guard test fails and names the file
+
+### Requirement: Result values
+The package SHALL provide `Result<T, E>`, a union of `{ ok: true, value }` and `{ ok: false, error }`, with constructors `ok` and `err`, and `DomainError<C>`, a plain value `{ code, message, details? }` built with `domainError`. Every port operation whose failure a valid caller can cause MUST resolve to a `Result` with a closed union of error codes instead of throwing.
+
+#### Scenario: Success and failure are distinguishable
+- **WHEN** `ok(5)` and `err(domainError("not-found", "missing"))` are created
+- **THEN** the first has `ok` true and `value` 5, and the second has `ok` false and an error with code `not-found` and message `missing`
+
+#### Scenario: Port failures are values
+- **WHEN** any fake is asked for an item that does not exist
+- **THEN** the returned promise resolves to a `Result` with `ok` false and does not reject
+
+### Requirement: Branded identifiers
+The package SHALL provide a branded identifier type per entity kind (`project`, `shaping`, `change`, `unit`, `request`, `input`, `session`, `event`, `agent`, `doc`, `verify-run`, `usage-record`) that is not assignable to another kind. Identifiers defined by a workflow pack or a request (phase ids, option ids) are plain strings. `parseId(kind, raw)` SHALL brand a string of 1 to 200 characters without whitespace or control characters, and MUST return `invalid-id` for any other string.
+
+#### Scenario: Valid raw id is branded
+- **WHEN** `parseId("change", "chg-42")` is called
+- **THEN** it returns `ok` with the value `chg-42` typed as a change id
+
+#### Scenario: Invalid raw id is rejected
+- **WHEN** `parseId` is called with an empty string, a string containing a space, or a string of 201 characters
+- **THEN** it returns an error with code `invalid-id`
+
+#### Scenario: Kinds do not mix
+- **WHEN** a unit id is passed where a change id is expected and the package is type-checked
+- **THEN** the typecheck fails
+
+### Requirement: Shared value types
+The package SHALL export each shared value set (phase kinds, change statuses, unit statuses, priorities, request kinds, session roles, difficulties, build modes, project modes, model tiers, efforts) as a readonly array in the order below, with a union type derived from it, and a guard `isOneOf(values, input)` that narrows an unknown input to that union.
+
+#### Scenario: Unordered sets hold the approved values
+- **WHEN** the value sets are read
+- **THEN** `PHASE_KINDS` is `specify, plan, build, review, ship`; `UNIT_STATUSES` is `blocked, ready, running, stuck, done, reopened`; `REQUEST_KINDS` is `shaping-review, define-gate, plan-gate, question, stuck, amendment, new-dependency, scope-decision, ship-gate`; `SESSION_ROLES` is `orchestrator, shaping, main, scout, implementer, reviewer, verifier`; `DIFFICULTIES` is `low, medium, high`; `BUILD_MODES` is `inline, subagent`; `PROJECT_MODES` is `budget, standard, premium`
+
+#### Scenario: Ordered sets keep their order
+- **WHEN** `MODEL_TIERS`, `EFFORTS` and `PRIORITIES` are read
+- **THEN** they equal `["basic", "broad", "deep", "frontier"]`, `["low", "medium", "high", "xhigh", "max"]` and `["urgent", "high", "normal", "low"]`
+
+#### Scenario: Change statuses follow the precedence
+- **WHEN** `CHANGE_STATUSES` is read
+- **THEN** it equals `["waiting-for-you", "blocked", "paused", "running", "waiting-external", "queued", "ready", "done", "abandoned"]`: open statuses in precedence order, then the closed ones
+
+#### Scenario: Guard accepts members only
+- **WHEN** `isOneOf(EFFORTS, "xhigh")` and `isOneOf(EFFORTS, "extreme")` are called
+- **THEN** the first returns true and the second returns false
+
+### Requirement: Capability tags and operating traits
+The package SHALL export `CAPABILITY_TAGS` as exactly the 14 approved tags in this order: `investigation`, `specification`, `planning`, `writing`, `verification`, `backend`, `frontend`, `data`, `infrastructure`, `testing`, `debugging`, `code-review`, `security-review`, `ui-design`; and `OPERATING_TRAITS` as exactly `long-context`, `tool-reliability`, `instruction-following`, `speed`. A tag need SHALL pair a tag or trait with a weight `core` (1.0) or `useful` (0.5).
+
+#### Scenario: Tags match the approved list
+- **WHEN** `CAPABILITY_TAGS` is read
+- **THEN** it equals the 14 approved tags in the approved order, with no duplicates
+
+#### Scenario: Traits match the approved list
+- **WHEN** `OPERATING_TRAITS` is read
+- **THEN** it equals `["long-context", "tool-reliability", "instruction-following", "speed"]`
+
+#### Scenario: Superseded tags are absent
+- **WHEN** `CAPABILITY_TAGS` is searched for `routing`, `api-design`, `refactoring` or `technical-writing`
+- **THEN** none is present
+
+#### Scenario: Need weights
+- **WHEN** `NEED_WEIGHTS` is read
+- **THEN** `core` is 1 and `useful` is 0.5
+
+### Requirement: Shared records
+The package SHALL provide `TokenUsage` (non-negative integer counts of `input`, `output`, `cacheRead` and `cacheWrite` tokens) with `addUsage` summing two usages field by field, `RepoRef` (`host`, `owner`, `name`), and `ModelRef` (`agentId`, `modelId`) with `sameModel` comparing both fields.
+
+#### Scenario: Usage adds field by field
+- **WHEN** `addUsage` sums `{ input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }` and `{ input: 10, output: 20, cacheRead: 30, cacheWrite: 40 }`
+- **THEN** the result is `{ input: 11, output: 22, cacheRead: 33, cacheWrite: 44 }`
+
+#### Scenario: Model references compare by value
+- **WHEN** two `ModelRef` values with the same agent id and model id are compared with `sameModel`
+- **THEN** it returns true, and it returns false when either field differs
+
+### Requirement: Port contract suites
+For every port the `testing` entry SHALL export `describe<Port>Contract(label, setup)`, which registers `bun:test` cases for the port's behaviour; `setup` returns a fresh subject for each test: the port plus the fixtures a real adapter must also supply. Every fake SHALL pass its port's suite in `bun run test`, and a suite MUST test only behaviour a real adapter can also reproduce.
+
+#### Scenario: Every port has a suite run against its fake
+- **WHEN** `bun run test` runs
+- **THEN** the contract suites of `ForgePort`, `GitPort`, `VerifyPort`, `DeciderPort`, `AgentSessionPort`, `UsagePort`, `Clock`, `IdGenerator` and `EventBus` each run against the matching fake and pass
+
+#### Scenario: Subjects carry adapter fixtures
+- **WHEN** the subject types of the suites are read
+- **THEN** they require a seeded forge repository with a head branch, a git remote with credentials, commands with known exit codes and durations, a scripted decider backend, and a way to finish a running agent turn
+
+#### Scenario: A broken fake fails its suite
+- **WHEN** a fake is changed so that one contract behaviour no longer holds and `bun run test` runs
+- **THEN** the suite reports a failing test named after that behaviour
+
+### Requirement: Clock port
+`Clock` SHALL expose `now()` returning the current instant as a new `Date`. The `system` entry SHALL provide `systemClock`, and the `fakes` entry SHALL provide `ManualClock`, which starts at a given instant, returns it until moved, and moves only through `set` or `advance(ms)`.
+
+#### Scenario: Time does not go backwards
+- **WHEN** a clock's `now()` is read twice in a row
+- **THEN** the second instant is not earlier than the first
+
+#### Scenario: Returned dates are independent
+- **WHEN** the date returned by `now()` is mutated
+- **THEN** the next call to `now()` is unaffected
+
+#### Scenario: Manual clock moves only when told
+- **WHEN** a `ManualClock` started at `2026-01-01T00:00:00Z` is read, advanced by 1500 ms and read again
+- **THEN** the first read is `2026-01-01T00:00:00.000Z` and the second is `2026-01-01T00:00:01.500Z`
+
+### Requirement: IdGenerator port
+`IdGenerator` SHALL expose `next(kind)` returning a new identifier of that kind that `parseId` accepts and that no earlier call of the same generator returned. The `system` entry SHALL provide a generator based on random UUIDs; the `fakes` entry SHALL provide `SequentialIdGenerator`, which returns `<kind>-1`, `<kind>-2`, … counted per kind.
+
+#### Scenario: Ids are unique and valid
+- **WHEN** 1000 ids of the same kind are generated
+- **THEN** all are distinct and each is accepted by `parseId` for that kind
+
+#### Scenario: Sequential ids are predictable
+- **WHEN** a new `SequentialIdGenerator` generates two change ids and one unit id
+- **THEN** they are `change-1`, `change-2` and `unit-1`
+
+### Requirement: Domain event catalog
+The root entry SHALL define every domain event as `{ id, type, occurredAt, projectId, payload }` discriminated by `type`, export `DomainEvent` as the union of a closed catalog and `EVENT_TYPES` listing its types, and give each type the payload below. A change that needs another event MUST add it to this catalog and this requirement.
+
+#### Scenario: Catalog is closed and complete
+- **WHEN** `EVENT_TYPES` is read
+- **THEN** it lists exactly these 19 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`
+
+#### Scenario: Payloads carry their subjects
+- **WHEN** the payload types are read
+- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`
+
+#### Scenario: Handlers switch exhaustively
+- **WHEN** a function switches over `DomainEvent["type"]` with an exhaustiveness check and one catalog type is not handled
+- **THEN** the typecheck fails
+
+### Requirement: EventBus delivery
+`EventBus` SHALL expose `subscribe(type | "*", handler)`, returning a function that removes the subscription, and `publish(events)`, which delivers the events in array order to every matching handler in subscription order, awaiting each handler before the next. The fake `InMemoryEventBus` SHALL also record every published event in order.
+
+#### Scenario: Delivery follows order
+- **WHEN** handlers A and B subscribe to `change.started` in that order and two `change.started` events are published together
+- **THEN** the calls are A(event 1), B(event 1), A(event 2), B(event 2)
+
+#### Scenario: Type filter and wildcard
+- **WHEN** one handler subscribes to `change.started`, another to `"*"`, and a `change.paused` event is published
+- **THEN** only the wildcard handler receives it
+
+#### Scenario: Unsubscribed handler receives nothing
+- **WHEN** a handler's unsubscribe function is called before an event is published
+- **THEN** the handler is not called
+
+### Requirement: EventBus handler failures
+A handler that throws or rejects MUST NOT stop delivery to other handlers or of later events. `publish` SHALL resolve with the number of handler calls that completed without error and one failure entry (event id and error) per failed call.
+
+#### Scenario: Failing handler is isolated
+- **WHEN** the first of two handlers throws on an event
+- **THEN** the second handler still receives it and `publish` resolves with one failure naming that event id
+
+### Requirement: ForgePort issues
+`ForgePort` SHALL represent one forge account and offer, per `RepoRef`: list reachable repositories; list open issues, search issues by text, and get an issue with its labels and comments; create an issue; ensure a label exists, add labels to and remove a label from an issue; comment on an issue or pull request; and close an issue. Issue lists and searches MUST NOT include pull requests.
+
+#### Scenario: Created issue reads back
+- **WHEN** an issue is created with title `T` and body `B` and then read
+- **THEN** it is open, has title `T`, and its body ends with `B`
+
+#### Scenario: Labels are added and removed
+- **WHEN** label `livespec:x` is ensured, added to an issue, then removed
+- **THEN** the issue lists the label after the add and not after the removal, and ensuring the same label again succeeds
+
+#### Scenario: Search finds an issue by its title
+- **WHEN** an issue titled with a unique word is created and issues are searched for that word, retrying for at most the fixture's settle time
+- **THEN** the result contains that issue
+
+#### Scenario: Open issues are listed
+- **WHEN** two issues and one pull request are created and the open issues are listed
+- **THEN** both issues are in the list and the pull request is not
+
+#### Scenario: Closed issue leaves the open list
+- **WHEN** an issue is closed
+- **THEN** reading it reports `closed` and the open issue list does not contain it
+
+#### Scenario: Reachable repositories include the fixture
+- **WHEN** the reachable repositories are listed
+- **THEN** the fixture repository is among them
+
+### Requirement: ForgePort pull requests
+`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); and squash-merge it only when its head is the expected head sha, returning the merge commit sha.
+
+#### Scenario: Pull request lifecycle
+- **WHEN** a pull request is created from the fixture head branch to the base branch, its title is updated, and it is read
+- **THEN** it is open and shows the new title, its head and base branches and its head commit sha
+
+#### Scenario: Pull request without checks
+- **WHEN** the check summary of a pull request whose head has no checks is read
+- **THEN** its state is `none` and it lists no checks
+
+#### Scenario: Squash merge requires the expected head
+- **WHEN** a pull request is squash-merged with an expected head sha that is not its head
+- **THEN** the result is an error with code `conflict` and the pull request stays open
+
+#### Scenario: Squash merge closes the pull request
+- **WHEN** an open pull request is squash-merged with its current head sha
+- **THEN** the result carries the merge commit sha and reading the pull request reports `merged`
+
+#### Scenario: Merged pull request cannot merge again
+- **WHEN** a merged pull request is squash-merged again
+- **THEN** the result is an error with code `conflict`
+
+#### Scenario: Closed pull request
+- **WHEN** an open pull request is closed and read
+- **THEN** it reports `closed`
+
+### Requirement: Forge marker line
+A `ForgePort` adapter SHALL be constructed with the application's marker line and MUST store every body it writes (issue, comment, pull request) as the marker line, a blank line, then the given body.
+
+#### Scenario: Issue body carries the marker
+- **WHEN** an issue is created with body `B` and read
+- **THEN** its body is the marker line, a blank line and `B`
+
+#### Scenario: Comment carries the marker
+- **WHEN** a comment with body `C` is added to an issue and the issue is read
+- **THEN** its last comment's body is the marker line, a blank line and `C`
+
+#### Scenario: Pull request body carries the marker
+- **WHEN** a pull request is created with body `P`, read, then updated with body `Q` and read again
+- **THEN** its body is first the marker line, a blank line and `P`, then the marker line, a blank line and `Q`
+
+#### Scenario: Pull request comment carries the marker
+- **WHEN** a comment with body `C` is added to a pull request and the pull request is read
+- **THEN** its last comment's body is the marker line, a blank line and `C`
+
+### Requirement: Forge failures
+`ForgePort` failures SHALL use only the codes `not-found`, `unauthorized`, `conflict`, `invalid`, `rate-limited` and `unavailable`.
+
+#### Scenario: Unknown issue is not found
+- **WHEN** an issue number that does not exist is read
+- **THEN** the result is an error with code `not-found`
+
+### Requirement: GitPort repositories and worktrees
+`GitPort` SHALL clone a URL into a directory, read and set a repository config value, append patterns to the local exclude file, fetch from `origin`, add a worktree on a new branch cut from a ref, list worktrees, and remove a worktree, refusing a dirty one unless forced. Credentials SHALL be passed per call and MUST NOT be persisted in the repository config.
+
+#### Scenario: Clone checks out the default branch
+- **WHEN** the fixture remote is cloned into an empty directory
+- **THEN** the clone's status is clean on branch `main` at the remote's head, and its `remote.origin.url` contains no credentials
+
+#### Scenario: Config value round-trips
+- **WHEN** `remote.origin.pushurl` is set to `disabled://agents-cannot-push` and read back
+- **THEN** the read value is `disabled://agents-cannot-push`
+
+#### Scenario: Exclude patterns are kept
+- **WHEN** the pattern `.pi/skills/` is appended to the local exclude file and a file under `.pi/skills/` is written
+- **THEN** the status stays clean
+
+#### Scenario: Fetch sees new remote commits
+- **WHEN** a branch is pushed to the fixture remote from a second clone and the first clone fetches
+- **THEN** the first clone resolves `origin/<branch>` to the pushed commit
+
+#### Scenario: Worktree on a new branch
+- **WHEN** a worktree is added at a new path on branch `livespec/x` from `main`
+- **THEN** it is listed with that path and branch, and its status is clean at the head of `main`
+
+#### Scenario: Existing branch or path is refused
+- **WHEN** a worktree is added on a branch or at a path that already exists
+- **THEN** the result is an error with code `exists`
+
+#### Scenario: Removing a dirty worktree needs force
+- **WHEN** a worktree with uncommitted changes is removed without `force`, then with `force`
+- **THEN** the first is an error with code `dirty` and the second removes it from the worktree list
+
+### Requirement: GitPort commits and history
+`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), resolve a ref to a sha, and test whether one commit is an ancestor of another.
+
+#### Scenario: Commit records message and trailers
+- **WHEN** a file is written in a worktree and committed with message `M` and trailer `Livespec-Unit: c/u`
+- **THEN** the status is clean, and the new head has message `M`, the trailer `Livespec-Unit` with value `c/u`, and the previous head as its only parent
+
+#### Scenario: Nothing to commit
+- **WHEN** a clean worktree is committed
+- **THEN** the result is an error with code `nothing-to-commit`
+
+#### Scenario: Dirty status lists changed paths
+- **WHEN** a file `a.txt` is written in a clean worktree
+- **THEN** the status is not clean and its changed paths contain `a.txt`
+
+#### Scenario: Ancestry is reported
+- **WHEN** a commit is made on a branch
+- **THEN** the previous head is an ancestor of the new head and the new head is not an ancestor of the previous head
+
+### Requirement: GitPort merges and pushes
+`GitPort` SHALL merge a ref into the current branch with a merge commit, leaving the worktree unchanged on conflict; fast-forward the current branch to a ref, refusing when it has diverged; and push a branch to an explicit URL, refusing a non-fast-forward update.
+
+#### Scenario: Clean merge creates a merge commit
+- **WHEN** two branches cut from the same commit change different files and one is merged into the other
+- **THEN** the result carries a commit whose parents are both branch heads and the merged branch contains both files
+
+#### Scenario: Conflicting merge is reported
+- **WHEN** two branches change the same file to different contents and one is merged into the other
+- **THEN** the result is an error with code `conflict` naming that file, and the target worktree's head and files are unchanged and its status is clean
+
+#### Scenario: Fast-forward succeeds or refuses
+- **WHEN** `main` is fast-forwarded to a branch that descends from it, and then to a branch that has diverged
+- **THEN** the first moves `main` to that branch's head and the second is an error with code `not-fast-forward` leaving `main` unchanged
+
+#### Scenario: Push publishes a branch
+- **WHEN** a new commit on branch `livespec/x` is pushed to the fixture remote URL with the fixture credentials, and the remote is cloned again
+- **THEN** the new clone resolves `origin/livespec/x` to that commit
+
+#### Scenario: Non-fast-forward push is rejected
+- **WHEN** a branch whose history diverged from the remote branch of the same name is pushed
+- **THEN** the result is an error with code `rejected` and the remote branch is unchanged
+
+### Requirement: Git failures
+`GitPort` failures SHALL use only the codes `not-found`, `exists`, `dirty`, `conflict`, `not-fast-forward`, `rejected`, `nothing-to-commit`, `unauthorized` and `failed`.
+
+#### Scenario: Unknown ref is not found
+- **WHEN** a ref that does not exist is resolved
+- **THEN** the result is an error with code `not-found`
+
+### Requirement: Verify outcomes
+`VerifyPort.run` SHALL run a shell command line in a directory with a timeout, secrets and an optional abort signal, and MUST resolve, never reject, with one outcome: `green` (exit code 0), `red` (any other exit, including termination by a signal the port did not send), or `cannot-run` with reason `not-found` (the shell's exit code 127), `timeout`, `cancelled`, `no-directory` or `spawn-error`. A command that cannot run MUST never be `red`.
+
+#### Scenario: Exit zero is green
+- **WHEN** the fixture's passing command runs
+- **THEN** the outcome is `green` with exit code 0
+
+#### Scenario: Non-zero exit is red
+- **WHEN** the fixture's command that exits with code 3 runs
+- **THEN** the outcome is `red` with exit code 3
+
+#### Scenario: Missing command cannot run
+- **WHEN** a command that does not exist runs
+- **THEN** the outcome is `cannot-run` with reason `not-found`
+
+#### Scenario: Timeout cannot run
+- **WHEN** the fixture's slow command runs with a timeout shorter than its duration
+- **THEN** the outcome is `cannot-run` with reason `timeout`
+
+#### Scenario: Cancellation cannot run
+- **WHEN** the abort signal fires while the slow command runs
+- **THEN** the outcome is `cannot-run` with reason `cancelled`
+
+#### Scenario: Missing directory cannot run
+- **WHEN** a command runs in a directory that does not exist
+- **THEN** the outcome is `cannot-run` with reason `no-directory`
+
+### Requirement: Verify output tail
+Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of the combined output, in which every occurrence of a non-empty secret MUST be replaced by `[redacted]` before truncation.
+
+#### Scenario: Secrets are redacted
+- **WHEN** a command prints a secret passed in the secrets list
+- **THEN** the output tail contains `[redacted]` and not the secret
+
+#### Scenario: Output is truncated to its tail
+- **WHEN** a command prints more than 8192 bytes ending with a known line
+- **THEN** the output tail is at most 8192 bytes long and ends with that line
+
+### Requirement: Decider decisions
+`DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason; an effort decision for a running session; a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-keeps-cache` trait (true, false or unknown) and a reason.
+
+#### Scenario: Valid session answer is returned
+- **WHEN** the decider's backend answers a session request with an offered candidate and an offered effort
+- **THEN** the result is `ok` with that model, effort and reason
+
+#### Scenario: Build-mode answer is returned
+- **WHEN** the backend answers a build-mode request with `subagent`
+- **THEN** the result is `ok` with build mode `subagent`
+
+#### Scenario: Scoring answer is returned
+- **WHEN** the backend answers a scoring request with a tier and a score for every tag and trait
+- **THEN** the result is `ok` with that tier and those scores
+
+### Requirement: Decider answer validation
+A successful decision MUST name only a candidate and an effort that its request offered, and a scoring MUST score every tag and trait within 0 to 1; any other answer MUST be returned as an error with code `invalid-answer`. `DeciderPort` failures SHALL use only the codes `timeout`, `unavailable` and `invalid-answer`.
+
+#### Scenario: Answer naming an unoffered model is invalid
+- **WHEN** the backend answers a session request with a model that is not among the candidates
+- **THEN** the result is an error with code `invalid-answer`
+
+#### Scenario: Answer naming an unoffered effort is invalid
+- **WHEN** the backend answers a session or effort request with an effort the request did not offer
+- **THEN** the result is an error with code `invalid-answer`
+
+#### Scenario: Out-of-set values are invalid
+- **WHEN** the backend answers a scoring request with a tier that is not a model tier or a cache trait other than true, false or unknown, or a build-mode request with a value that is not a build mode
+- **THEN** the result is an error with code `invalid-answer`
+
+#### Scenario: Incomplete scoring is invalid
+- **WHEN** the backend answers a scoring request without a score for one of the 18 tags and traits, or with a score outside 0 to 1
+- **THEN** the result is an error with code `invalid-answer`
+
+#### Scenario: Timeout is a value
+- **WHEN** the backend does not answer within its timeout
+- **THEN** the result is an error with code `timeout`
+
+### Requirement: Agent session lifecycle
+`AgentSessionPort` SHALL create a session (agent, model, effort, working directory, role, tool allowlist, skill paths, MCP servers) returning the agent's own session id, resume a session from that id, set the effort for the next step, interrupt the running turn, close a session, and report its state (`idle`, `running` or `closed`). Failures SHALL use only `not-found`, `closed`, `unavailable` and `failed`.
+
+#### Scenario: Interrupt ends the turn
+- **WHEN** a running session is interrupted
+- **THEN** subscribers receive `turn-ended` with reason `interrupted` and the state becomes `idle`
+
+#### Scenario: Resume keeps the agent session
+- **WHEN** a session is created, closed and resumed with its agent session id
+- **THEN** the resumed session is `idle` and reports the same agent session id
+
+#### Scenario: Unknown session is not found
+- **WHEN** an Input is delivered to a session id that was never created
+- **THEN** the result is an error with code `not-found`
+
+#### Scenario: Close ends the session
+- **WHEN** an idle session is closed
+- **THEN** its state is `closed` and subscribers receive `exited`
+
+#### Scenario: Effort can be set on an open session
+- **WHEN** the effort of an idle session is set to `high`
+- **THEN** the call succeeds, and it fails with `closed` after the session is closed
+
+### Requirement: Agent session Input delivery
+Delivering an Input (input id and text) to an idle session SHALL start a turn (`started`); delivering to a running session SHALL steer the running turn at its next step without starting another turn (`steered`). Delivery MUST be idempotent per input id: a repeated input id returns the first result and delivers nothing.
+
+#### Scenario: Delivery to an idle session starts a turn
+- **WHEN** an Input is delivered to a new idle session
+- **THEN** the result is `started`, the state becomes `running`, and subscribers receive `turn-started` with that input id
+
+#### Scenario: Delivery to a running session steers
+- **WHEN** a second Input is delivered while the first turn runs, and the turn is then finished
+- **THEN** the result is `steered`, no second `turn-started` is emitted, and one `turn-ended` with reason `completed` follows
+
+#### Scenario: Repeated delivery is idempotent
+- **WHEN** the same input id is delivered twice
+- **THEN** both calls return the same result and the agent receives the Input once
+
+#### Scenario: Closed session refuses delivery
+- **WHEN** an Input is delivered to a closed session
+- **THEN** the result is an error with code `closed`
+
+### Requirement: Agent session updates
+Subscribers of a session SHALL receive its updates in order: `turn-started` (input ids), `message`, `tool-call`, `turn-ended` (reason `completed`, `interrupted` or `failed`, and the turn's `TokenUsage`), `warning` and `exited`.
+
+#### Scenario: Turn end carries usage
+- **WHEN** a turn completes
+- **THEN** its `turn-ended` update has reason `completed` and a `TokenUsage` value
+
+### Requirement: Usage records
+`UsagePort` SHALL store per-step usage records (id, instant, project, optional Shaping, change, unit and session, role or `decider`, optional phase kind, agent, model id, tier and effort, `TokenUsage`, duration, optional decider entry) and list them by project, change, session and time range (start inclusive, end exclusive) in ascending time order.
+
+#### Scenario: Records list in time order
+- **WHEN** three records of one change are recorded out of time order and listed by that change
+- **THEN** they are returned in ascending time order and records of other changes are absent
+
+#### Scenario: Records filter by project
+- **WHEN** records of two projects are listed by one project
+- **THEN** only that project's records are returned
+
+#### Scenario: Records filter by session and time range
+- **WHEN** records of two sessions at day 1, 2 and 3 are listed by one session from day 2 inclusive to day 3 exclusive
+- **THEN** only that session's record at day 2 is returned
+
+### Requirement: Usage recording is idempotent
+Recording the same id again with the same content MUST succeed without a duplicate; recording an id again with different content MUST be an error with code `conflict` and leave the stored record unchanged.
+
+#### Scenario: Recording is idempotent
+- **WHEN** the same record is recorded twice
+- **THEN** listing returns it once
+
+#### Scenario: Conflicting record is refused
+- **WHEN** a record is recorded again with the same id and different tokens
+- **THEN** the result is an error with code `conflict` and the stored record is unchanged
+
+### Requirement: Usage retention
+`UsagePort` SHALL delete every record older than a given cutoff and return the number deleted.
+
+#### Scenario: Retention deletes old records only
+- **WHEN** records at day 1, day 50 and day 100 exist and records before day 8 are deleted
+- **THEN** the call returns 1 and the records at day 50 and day 100 remain
+
+### Requirement: Deterministic fakes
+Every fake SHALL be deterministic: identifiers come from a counter or an injected `IdGenerator`, and time from an injected `Clock`.
+
+#### Scenario: Fakes are repeatable
+- **WHEN** the same sequence of calls runs twice against two new fakes built with the same clock start
+- **THEN** both runs return equal results, ids included
+
+### Requirement: Fake control hooks
+Fakes SHALL offer control hooks for the situations application tests need: seeding repositories and branch heads and setting checks on the forge fake; writing and reading files in the git fake; defining command outcomes in the Verify fake; arranging answers and failures per decision in the decider fake; holding turns and recording delivered Inputs in the agent session fake.
+
+#### Scenario: Forge checks can be arranged
+- **WHEN** a test sets the checks of a pull request on the forge fake to one failing check
+- **THEN** reading the check summary returns state `failure` with that check
+
+#### Scenario: Decider failures can be arranged
+- **WHEN** a test arranges the session decision of the decider fake to fail with `unavailable`
+- **THEN** the next session decision returns an error with code `unavailable`
+
+#### Scenario: Delivered Inputs are recorded
+- **WHEN** two Inputs are delivered to a session of the agent session fake
+- **THEN** the fake's record of delivered Inputs lists both, in order, once each
