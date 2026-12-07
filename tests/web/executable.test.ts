@@ -1,16 +1,20 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { greeting } from "../../apps/web/src/lib/greeting.ts";
 import { ROOT } from "../repo/helpers";
 
 setDefaultTimeout(30_000);
 
+const FIXTURES = resolve(import.meta.dir, "fixtures");
+const RECORD_BROWSER = join(FIXTURES, "record-browser.sh");
+const FAIL_BROWSER = join(FIXTURES, "fail-browser.sh");
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:(\d+)\/)/;
 
 let dir = "";
 const running: Bun.Subprocess[] = [];
+const scratch: string[] = [];
 
 beforeAll(async () => {
   const build = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {
@@ -39,52 +43,92 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  for (const path of scratch.splice(0)) await rm(path, { recursive: true, force: true });
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 
-function spawnServer(env: Record<string, string>) {
-  const proc = Bun.spawn(["./server"], {
+async function tempDir(): Promise<string> {
+  const path = await mkdtemp(join(tmpdir(), "livespec-data-"));
+  scratch.push(path);
+  return path;
+}
+
+interface Launch {
+  args?: string[];
+  env?: Record<string, string>;
+  dataDir?: string;
+}
+
+async function spawnServer({ args = [], env = {}, dataDir }: Launch = {}) {
+  const data = dataDir ?? (await tempDir());
+  const proc = Bun.spawn(["./server", ...args], {
     cwd: dir,
-    env: { PATH: process.env.PATH ?? "", ...env },
+    env: {
+      PATH: process.env.PATH ?? "",
+      LIVESPEC_DATA_DIR: data,
+      LIVESPEC_BROWSER: RECORD_BROWSER,
+      LIVESPEC_BROWSER_LOG: join(data, "browser.log"),
+      ...env,
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
   running.push(proc);
-  return proc;
+  const capture = { stdout: "", stderr: "" };
+  for (const name of ["stdout", "stderr"] as const) {
+    void (async () => {
+      const decoder = new TextDecoder();
+      for await (const chunk of proc[name])
+        capture[name] += decoder.decode(chunk, { stream: true });
+    })();
+  }
+  return { proc, data, capture };
 }
 
-async function start(env: Record<string, string> = {}) {
-  const proc = spawnServer(env);
-  let stdout = "";
-  void (async () => {
-    const decoder = new TextDecoder();
-    for await (const chunk of proc.stdout) stdout += decoder.decode(chunk, { stream: true });
-  })();
-
+async function start(launch: Launch = {}) {
+  const { proc, data, capture } = await spawnServer(launch);
   const deadline = Date.now() + 10_000;
-  let match = LISTENING.exec(stdout);
+  let match = LISTENING.exec(capture.stdout);
   while (!match) {
     if (Date.now() > deadline || proc.exitCode !== null) {
-      const stderr = await new Response(proc.stderr).text();
-      throw new Error(`server did not start:\n${stdout}\n${stderr}`);
+      throw new Error(`server did not start:\n${capture.stdout}\n${capture.stderr}`);
     }
     await Bun.sleep(20);
-    match = LISTENING.exec(stdout);
+    match = LISTENING.exec(capture.stdout);
   }
-
+  const base = match[1] ?? "";
+  const port = Number(match[2]);
+  const tokenUrl = async () => {
+    for (let i = 0; i < 100; i++) {
+      const found = /http:\/\/127\.0\.0\.1:\d+\/\?t=[\w-]+/.exec(capture.stdout)?.[0];
+      if (found) return found;
+      await Bun.sleep(20);
+    }
+    throw new Error(`no tokened URL in output:\n${capture.stdout}`);
+  };
   const output = async () => {
     await Bun.sleep(200);
-    return stdout;
+    return capture.stdout;
   };
-  return { proc, url: match[1] ?? "", port: Number(match[2]), output };
+  return { proc, data, capture, url: base, port, output, tokenUrl };
 }
 
-async function expectStartupFailure(env: Record<string, string>) {
-  const proc = spawnServer(env);
+/** Redeems the tokened URL and returns a fetch that sends the resulting cookie. */
+async function authed(tokenUrl: string) {
+  const response = await fetch(tokenUrl, { redirect: "manual" });
+  expect(response.status).toBe(303);
+  const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+  return (url: string | URL, init: RequestInit = {}) =>
+    fetch(url, { ...init, headers: { ...init.headers, cookie } });
+}
+
+async function expectStartupFailure(launch: Launch) {
+  const { proc, capture } = await spawnServer(launch);
   const code = await Promise.race([proc.exited, Bun.sleep(5_000).then(() => "timeout" as const)]);
   expect(code).not.toBe("timeout");
   expect(code).not.toBe(0);
-  return new Response(proc.stderr).text();
+  await Bun.sleep(50);
+  return capture.stderr;
 }
 
 function freePort(): number {
@@ -95,61 +139,209 @@ function freePort(): number {
   return port;
 }
 
-test("serves from an empty directory on the chosen port", async () => {
+function canHold4317(): boolean {
+  try {
+    Bun.serve({ hostname: "127.0.0.1", port: 4317, fetch: () => new Response() }).stop(true);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function nonLoopbackIPv4(): string | undefined {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const info of list ?? [])
+      if (info.family === "IPv4" && !info.internal) return info.address;
+  }
+  return undefined;
+}
+
+async function rawStatusLine(port: number, host: string): Promise<string> {
+  let received = "";
+  const done = Promise.withResolvers<void>();
+  const socket = await Bun.connect({
+    hostname: "127.0.0.1",
+    port,
+    socket: {
+      open(s) {
+        s.write(`GET /_livespec/health HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+      },
+      data(_s, chunk) {
+        received += chunk.toString();
+      },
+      close: () => done.resolve(),
+      error: () => done.resolve(),
+    },
+  });
+  await Promise.race([done.promise, Bun.sleep(5_000)]);
+  socket.end();
+  return received.split("\r\n")[0] ?? "";
+}
+
+test("serves on the requested port", async () => {
   const chosen = freePort();
-  const { url, port, output } = await start({
-    LIVESPEC_PORT: String(chosen),
-    LIVESPEC_UNKNOWN_SETTING: "1",
+  const { port, output, tokenUrl } = await start({
+    args: ["--no-open", "--port", String(chosen)],
+    env: { LIVESPEC_UNKNOWN_SETTING: "1" },
   });
 
   expect(port).toBe(chosen);
   expect((await output()).match(/Listening on/g)).toHaveLength(1);
 
-  const response = await fetch(url);
+  const get = await authed(await tokenUrl());
+  const response = await get(`http://127.0.0.1:${port}/`);
   expect(response.status).toBe(200);
   expect(await response.text()).toContain(greeting("livespec"));
 });
 
 test("serves embedded immutable assets", async () => {
-  const { url } = await start();
-  const html = await (await fetch(url)).text();
+  const { url, tokenUrl } = await start({ args: ["--no-open"] });
+  const get = await authed(await tokenUrl());
+  const html = await (await get(url)).text();
   const asset = /\/_app\/immutable\/[^"'\s)]+/.exec(html)?.[0];
   expect(asset).toBeDefined();
 
-  const response = await fetch(new URL(asset ?? "", url));
+  const response = await get(new URL(asset ?? "", url));
   expect(response.status).toBe(200);
   expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
 });
 
-test("entry adds its own route", async () => {
-  const { url } = await start();
+test("health route is open", async () => {
+  const { url } = await start({ args: ["--no-open"] });
   const response = await fetch(new URL("/_livespec/health", url));
   expect(response.status).toBe(200);
   expect(await response.text()).toBe("ok");
 });
 
-test("SIGTERM stops the server", async () => {
-  const { proc, url } = await start();
+test("SIGTERM stops the server and removes the instance file", async () => {
+  const { proc, url, data } = await start({ args: ["--no-open"] });
+  expect(await Bun.file(join(data, "instance.json")).exists()).toBe(true);
   proc.kill("SIGTERM");
   expect(await proc.exited).toBe(0);
   await expect(fetch(url)).rejects.toThrow();
+  expect(await Bun.file(join(data, "instance.json")).exists()).toBe(false);
 });
 
-test("picks a free port when LIVESPEC_PORT is unset", async () => {
-  const { port } = await start();
+test("listens on some port by default", async () => {
+  const { port } = await start({ args: ["--no-open"] });
   expect(port).toBeGreaterThan(0);
 });
 
-test("fails when the port is taken", async () => {
+test.skipIf(!canHold4317())("skips a busy 4317", async () => {
+  const holder = Bun.serve({ hostname: "127.0.0.1", port: 4317, fetch: () => new Response() });
+  try {
+    const { port } = await start({ args: ["--no-open"] });
+    expect(port).not.toBe(4317);
+    expect(port).toBeGreaterThan(0);
+  } finally {
+    await holder.stop(true);
+  }
+});
+
+test("fails when the requested port is taken", async () => {
   const holder = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   try {
-    await expectStartupFailure({ LIVESPEC_PORT: String(holder.port) });
+    const stderr = await expectStartupFailure({
+      args: ["--no-open", "--port", String(holder.port)],
+    });
+    expect(stderr).toContain(String(holder.port));
   } finally {
     await holder.stop(true);
   }
 });
 
 test("invalid known variable aborts start-up", async () => {
-  const stderr = await expectStartupFailure({ LIVESPEC_XFF_DEPTH: "0" });
+  const stderr = await expectStartupFailure({ env: { LIVESPEC_XFF_DEPTH: "0" } });
   expect(stderr).toMatch(/LIVESPEC_XFF_DEPTH/);
+});
+
+test("refuses a request without the token", async () => {
+  const { url } = await start({ args: ["--no-open"] });
+  expect((await fetch(url)).status).toBe(401);
+});
+
+test("token in the URL becomes a cookie", async () => {
+  const { url, port, tokenUrl } = await start({ args: ["--no-open"] });
+  const redirect = await fetch(await tokenUrl(), { redirect: "manual" });
+  expect(redirect.status).toBe(303);
+  const cookie = redirect.headers.get("set-cookie") ?? "";
+  expect(cookie).toContain(`livespec_token_${port}=`);
+  const next = await fetch(url, { headers: { cookie: cookie.split(";")[0] ?? "" } });
+  expect(next.status).toBe(200);
+});
+
+test("refuses a foreign Origin", async () => {
+  const { url, tokenUrl } = await start({ args: ["--no-open"] });
+  const get = await authed(await tokenUrl());
+  const response = await get(url, { headers: { origin: "http://evil.example" } });
+  expect(response.status).toBe(403);
+});
+
+test("refuses a rebound Host", async () => {
+  const { port } = await start({ args: ["--no-open"] });
+  expect(await rawStatusLine(port, `evil.example:${port}`)).toMatch(/^HTTP\/1\.1 403/);
+  expect(await rawStatusLine(port, `127.0.0.1:${port}`)).toMatch(/^HTTP\/1\.1 200/);
+});
+
+test("second launch reuses the running instance", async () => {
+  const first = await start({ args: ["--no-open"] });
+  const firstUrl = await first.tokenUrl();
+  const second = await spawnServer({ args: ["--no-open"], dataDir: first.data });
+  const code = await Promise.race([
+    second.proc.exited,
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ]);
+  expect(code).toBe(0);
+  await Bun.sleep(50);
+  expect(second.capture.stdout.trim()).toBe(firstUrl);
+  expect(second.capture.stdout).not.toContain("Listening on");
+  expect(await Bun.file(join(first.data, "instance.json")).json()).toMatchObject({
+    port: first.port,
+  });
+});
+
+test("replaces a stale instance file", async () => {
+  const data = await tempDir();
+  await writeFile(
+    join(data, "instance.json"),
+    JSON.stringify({ pid: 999999, port: freePort(), token: "stale" }),
+  );
+  const { proc } = await start({ args: ["--no-open"], dataDir: data });
+  const record = JSON.parse(await readFile(join(data, "instance.json"), "utf8"));
+  expect(record.pid).toBe(proc.pid);
+});
+
+test("opens the browser with the tokened URL", async () => {
+  const { data } = await start();
+  const url = await (async () => {
+    const log = join(data, "browser.log");
+    for (let i = 0; i < 100; i++) {
+      if (await Bun.file(log).exists()) return (await Bun.file(log).text()).trim();
+      await Bun.sleep(50);
+    }
+    throw new Error("browser was not launched");
+  })();
+  expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?t=[\w-]+$/);
+  expect(await authedStatus(url)).toBe(200);
+});
+
+async function authedStatus(tokenUrl: string): Promise<number> {
+  const get = await authed(tokenUrl);
+  return (await get(new URL("/", tokenUrl))).status;
+}
+
+test("a failed browser launch is not fatal", async () => {
+  const { url, capture } = await start({ env: { LIVESPEC_BROWSER: FAIL_BROWSER } });
+  for (let i = 0; i < 100 && !capture.stderr.includes("Could not open the browser"); i++) {
+    await Bun.sleep(50);
+  }
+  expect(capture.stderr).toContain("Could not open the browser");
+  expect((await fetch(new URL("/_livespec/health", url))).status).toBe(200);
+});
+
+test.skipIf(nonLoopbackIPv4() === undefined)("listens on loopback only", async () => {
+  const { url, port } = await start({ args: ["--no-open"] });
+  expect(new URL(url).hostname).toBe("127.0.0.1");
+  const address = nonLoopbackIPv4() ?? "";
+  await expect(Bun.connect({ hostname: address, port, socket: { data() {} } })).rejects.toThrow();
 });
