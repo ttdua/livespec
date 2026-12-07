@@ -81,6 +81,10 @@
     },
     "packages/telemetry": {
       "name": "@livespec/telemetry",
+      "dependencies": {
+        "@livespec/config": "workspace:*",
+        "@livespec/contracts": "workspace:*",
+      },
     },
   },
   "packages": {

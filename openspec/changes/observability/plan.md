@@ -12,7 +12,7 @@
 ## Global Constraints
 
 - Bun only (`bun add -E`, exact versions); English code, docs and commits; TDD (failing test first).
-- No module outside `@livespec/config` reads `process.env`/`Bun.env`/argv (`tests/repo/config-env.test.ts`).
+- No shipped module outside `@livespec/config` reads `process.env`/`Bun.env`/argv (`tests/repo/config-env.test.ts`); test files and `scripts/` are not shipped (app-config spec).
 - Domain packages and `@livespec/contracts` never import a Sentry package.
 - Without a DSN: no Sentry module evaluated, no network call, page has no telemetry element.
 - `sendDefaultPii: false` everywhere; every send hook calls the scrubber.
