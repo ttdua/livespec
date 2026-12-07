@@ -20,6 +20,7 @@
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/di": "workspace:*",
+    "@livespec/forge": "workspace:*",
     "@livespec/logging": "workspace:*",
     "@livespec/projects": "workspace:*",
     "@livespec/store": "workspace:*",

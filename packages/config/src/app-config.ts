@@ -14,12 +14,13 @@ export type AppConfig = Readonly<{
     logs: boolean;
   }>;
   log: Readonly<{ level: LogLevel }>;
+  forge: Readonly<{ teaConfig: string | undefined; teaConfigPaths: readonly string[] }>;
 }>;
 
 export type Scalar = string | number | boolean;
-export type Section = "server" | "storage" | "telemetry" | "log";
+export type Section = "server" | "storage" | "telemetry" | "log" | "forge";
 /** Every known section, in file order. */
-export const SECTIONS: readonly Section[] = ["server", "storage", "telemetry", "log"];
+export const SECTIONS: readonly Section[] = ["server", "storage", "telemetry", "log", "forge"];
 
 /** Known keys only, file key names (snake_case). */
 export type ConfigFileValues = { [S in Section]?: Record<string, Scalar> };

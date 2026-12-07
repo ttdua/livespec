@@ -1,10 +1,17 @@
 import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { token } from "@livespec/di";
+import type {
+  AccountDirectory,
+  ForgeConnections,
+  ForgeTables,
+  ScopeCheck,
+  TokenSource,
+} from "@livespec/forge";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { openStore, OutboxTables } from "@livespec/store";
 
 /** Tables of the app database; modules extend it with their own tables. */
-export type AppDatabase = OutboxTables & ProjectsTables;
+export type AppDatabase = OutboxTables & ForgeTables & ProjectsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -17,3 +24,7 @@ export const TracerToken = token<Tracer>("Tracer");
 export const EventBusToken = token<EventBus>("EventBus");
 export const ProjectsToken = token<ProjectService>("Projects");
 export const AppSettingsToken = token<AppSettingsService>("AppSettings");
+export const AccountDirectoryToken = token<AccountDirectory>("AccountDirectory");
+export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections");
+export const TokenSourceToken = token<TokenSource>("TokenSource");
+export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");

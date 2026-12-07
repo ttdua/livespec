@@ -1,18 +1,30 @@
 import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Scope } from "@livespec/di";
 import {
+  createAccountDirectory,
+  createConnectionRepository,
+  createForgeConnections,
+  createScopeCheck,
+  createTokenSource,
+  type ForgeAdapters,
+} from "@livespec/forge";
+import {
   createAppSettingsService,
   createProjectService,
   sqliteRepositories,
 } from "@livespec/projects";
 import {
+  AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
   EventBusToken,
+  ForgeConnectionsToken,
   IdGeneratorToken,
   LoggerToken,
   ProjectsToken,
+  ScopeCheckToken,
   StoreToken,
+  TokenSourceToken,
   TracerToken,
   type Store,
 } from "./tokens.ts";
@@ -24,10 +36,12 @@ export interface AppAdapters {
   bus: EventBus;
   logger: Logger & { close?(): void };
   tracer: Tracer;
+  forge: ForgeAdapters;
 }
 
 /** Binds the adapters and services; the store is bound first so it is disposed last. */
 export function wireApp(a: AppAdapters): Scope {
+  const repo = createConnectionRepository(a.store);
   return createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(ClockToken, value(a.clock))
@@ -58,6 +72,46 @@ export function wireApp(a: AppAdapters): Scope {
           clock: r.resolve(ClockToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
+    .bind(
+      AccountDirectoryToken,
+      singleton(() => createAccountDirectory({ gh: a.forge.gh, tea: a.forge.tea })),
+    )
+    .bind(
+      ForgeConnectionsToken,
+      singleton((r) =>
+        createForgeConnections({
+          directory: r.resolve(AccountDirectoryToken),
+          repo,
+          clock: a.clock,
+          logger: a.logger,
+        }),
+      ),
+    )
+    .bind(
+      TokenSourceToken,
+      singleton(
+        () =>
+          createTokenSource({
+            gh: a.forge.gh,
+            tea: a.forge.tea,
+            clock: a.clock,
+            logger: a.logger,
+            knownTokens: a.forge.knownTokens,
+          }),
+        { dispose: (t) => t.clear() },
+      ),
+    )
+    .bind(
+      ScopeCheckToken,
+      singleton((r) =>
+        createScopeCheck({
+          tokens: r.resolve(TokenSourceToken),
+          githubScopes: a.forge.githubScopes,
+          giteaProbe: a.forge.giteaProbe,
+          logger: a.logger,
         }),
       ),
     )
