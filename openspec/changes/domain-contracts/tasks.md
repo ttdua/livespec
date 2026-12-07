@@ -40,9 +40,9 @@ Blocked by: 1, 2
 
 Blocked by: 1, 2
 
-- [ ] 5.1 `ports/git/port.ts`: git types and `GitPort`
-- [ ] 5.2 `testing/git.ts` contract suite (clone, config, excludes, fetch, worktrees, status, commit, ancestry, merge, conflict, fast-forward, push, rejected push, dirty removal, unknown ref)
-- [ ] 5.3 `InMemoryGit` snapshot fake composed of a commit graph, a pure tree merge, a working tree and a remote registry, with hooks (`createRemote`, `writeFile`, `readFile`), passing the suite
+- [x] 5.1 `ports/git/port.ts`: git types and `GitPort`
+- [x] 5.2 `testing/git.ts` contract suite (clone, config, excludes, fetch, worktrees, status, commit, ancestry, merge, conflict, fast-forward, push, rejected push, dirty removal, unknown ref)
+- [x] 5.3 `InMemoryGit` snapshot fake composed of a commit graph, a pure tree merge, a working tree and a remote registry, with hooks (`createRemote`, `writeFile`, `readFile`), passing the suite
 
 ## 6. VerifyPort
 
