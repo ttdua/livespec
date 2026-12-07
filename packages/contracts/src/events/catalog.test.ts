@@ -1,0 +1,114 @@
+import { describe, expect, test } from "bun:test";
+import { idOf } from "../kernel/ids.ts";
+import { EVENT_TYPES } from "./catalog.ts";
+import type { DomainEvent, EventOf, EventPayloads, EventType } from "./catalog.ts";
+
+const changeId = idOf("change", "change-1");
+const shapingId = idOf("shaping", "shaping-1");
+const model = { agentId: idOf("agent", "agent-1"), modelId: "m" };
+
+const samples: { [T in EventType]: EventPayloads[T] } = {
+  "project.added": { repo: { host: "h", owner: "o", name: "n" } },
+  "shaping.opened": { shapingId },
+  "shaping.approved": { shapingId, changeIds: [changeId] },
+  "change.created": { changeId, name: "x", shapingId },
+  "change.started": { changeId },
+  "change.paused": { changeId },
+  "change.resumed": { changeId },
+  "change.interrupted": { changeId },
+  "change.phase-entered": { changeId, phaseId: "p1", phaseKind: "build" },
+  "change.abandoned": { changeId },
+  "change.merged": { changeId, sha: "abc" },
+  "request.opened": { requestId: idOf("request", "request-1"), kind: "question" },
+  "request.answered": { requestId: idOf("request", "request-1"), optionId: "o1" },
+  "verify.finished": { runId: idOf("verify-run", "run-1"), changeId, outcome: "green" },
+  "input.queued": { inputId: idOf("input", "input-1"), sessionId: idOf("session", "session-1") },
+  "session.created": {
+    sessionId: idOf("session", "session-1"),
+    role: "main",
+    model,
+    effort: "high",
+  },
+  "session.ended": { sessionId: idOf("session", "session-1"), reason: "closed" },
+  "pull-request.checks-changed": { changeId, number: 1, state: "success" },
+  "doc.version-created": { docId: idOf("doc", "doc-1"), version: 1 },
+};
+
+function build<T extends EventType>(type: T): EventOf<T> {
+  return {
+    id: idOf("event", `event-${type}`),
+    type,
+    occurredAt: new Date("2026-01-01T00:00:00Z"),
+    projectId: idOf("project", "project-1"),
+    payload: samples[type],
+  };
+}
+
+function assertNever(x: never): never {
+  throw new Error(`unhandled ${String(x)}`);
+}
+
+// Handles every type except "doc.version-created"; the error below proves exhaustiveness is checked.
+function describeType(e: DomainEvent): string {
+  switch (e.type) {
+    case "project.added":
+    case "shaping.opened":
+    case "shaping.approved":
+    case "change.created":
+    case "change.started":
+    case "change.paused":
+    case "change.resumed":
+    case "change.interrupted":
+    case "change.phase-entered":
+    case "change.abandoned":
+    case "change.merged":
+    case "request.opened":
+    case "request.answered":
+    case "verify.finished":
+    case "input.queued":
+    case "session.created":
+    case "session.ended":
+    case "pull-request.checks-changed":
+      return e.type;
+    default:
+      // @ts-expect-error "doc.version-created" is not handled
+      return assertNever(e.type);
+  }
+}
+
+describe("event catalog", () => {
+  test("lists the 19 types in catalog order without duplicates", () => {
+    expect(EVENT_TYPES).toEqual([
+      "project.added",
+      "shaping.opened",
+      "shaping.approved",
+      "change.created",
+      "change.started",
+      "change.paused",
+      "change.resumed",
+      "change.interrupted",
+      "change.phase-entered",
+      "change.abandoned",
+      "change.merged",
+      "request.opened",
+      "request.answered",
+      "verify.finished",
+      "input.queued",
+      "session.created",
+      "session.ended",
+      "pull-request.checks-changed",
+      "doc.version-created",
+    ]);
+    expect(new Set(EVENT_TYPES).size).toBe(19);
+  });
+
+  test("one payload sample per type builds an event of that type", () => {
+    const keys = Object.keys(samples) as EventType[];
+    const events: DomainEvent[] = keys.map((t) => build(t) as DomainEvent);
+    expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
+  });
+
+  test("switch handles listed types", () => {
+    expect(describeType(build("change.started"))).toBe("change.started");
+  });
+});
