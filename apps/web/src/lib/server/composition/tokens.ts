@@ -1,12 +1,14 @@
 import type { Clock, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { token } from "@livespec/di";
-import type { OutboxTables } from "@livespec/store";
-import type { Kysely } from "kysely";
+import type { openStore, OutboxTables } from "@livespec/store";
 
 /** Tables of the app database; modules extend it with their own tables. */
 export type AppDatabase = OutboxTables;
 
-export const StoreToken = token<Kysely<AppDatabase>>("Store");
+/** The app database handle, as returned by `openStore`. */
+export type Store = ReturnType<typeof openStore<AppDatabase>>;
+
+export const StoreToken = token<Store>("Store");
 export const ClockToken = token<Clock>("Clock");
 export const IdGeneratorToken = token<IdGenerator>("IdGenerator");
 export const LoggerToken = token<Logger>("Logger");

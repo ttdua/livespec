@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
-import { sql } from "kysely";
 import type { Scope } from "@livespec/di";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
@@ -27,6 +26,9 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+// Runs raw SQL through the store without importing kysely: its compiled-query shape is stable.
+const rawQuery = (sql: string) =>
+  ({ sql, parameters: [], query: { kind: "RawNode" }, queryId: { queryId: "raw" } }) as never;
 const exists = (p: string) =>
   stat(p).then(
     () => true,
@@ -54,10 +56,8 @@ describe("composeApp", () => {
 
   test("settings reach the adapters", async () => {
     app = await composeApp(config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }));
-    const res = await sql<{ timeout: number }>`pragma busy_timeout`.execute(
-      app.resolve(StoreToken),
-    );
-    expect(res.rows[0]?.timeout).toBe(7000);
+    const res = await app.resolve(StoreToken).executeQuery(rawQuery("pragma busy_timeout"));
+    expect(res.rows).toEqual([{ timeout: 7000 }]);
     const logger = app.resolve(LoggerToken);
     logger.info("quiet-info");
     logger.warn("loud-warn");
@@ -75,6 +75,17 @@ describe("composeApp", () => {
     const probe = new Database(join(dir, "livespec.db"));
     expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
     probe.close();
+  });
+
+  test("the journal-mode probe detects a connection left open", async () => {
+    const path = join(dir, "livespec.db");
+    const open = new Database(path, { create: true });
+    open.run("pragma journal_mode = wal");
+    open.run("create table held (x)");
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).toThrow(/database is locked/);
+    probe.close();
+    open.close();
   });
 
   test("failed migration rejects with the original error and closes the store", async () => {

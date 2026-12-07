@@ -22,7 +22,6 @@
     "@livespec/store": "workspace:*",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
-    "kysely": "0.29.9",
     "svelte": "5.60.2",
     "svelte-check": "4.7.9",
     "vite": "8.4.1"

@@ -1,17 +1,16 @@
 import type { Clock, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, value, type Scope } from "@livespec/di";
-import type { Kysely } from "kysely";
 import {
   ClockToken,
   IdGeneratorToken,
   LoggerToken,
   StoreToken,
   TracerToken,
-  type AppDatabase,
+  type Store,
 } from "./tokens.ts";
 
 export interface AppAdapters {
-  store: Kysely<AppDatabase>;
+  store: Store;
   clock: Clock;
   ids: IdGenerator;
   logger: Logger & { close?(): void };
