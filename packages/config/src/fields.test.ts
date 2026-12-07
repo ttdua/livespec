@@ -55,9 +55,10 @@ describe("fromString", () => {
   });
 
   test("traces sample rate", () => {
-    for (const raw of ["0", "0.25", "1"])
+    for (const raw of ["0", "0.25", "1", "0.5", ".5"])
       expect(accepts("telemetry.traces_sample_rate", raw)).toBe(true);
-    for (const raw of ["2", "-0.1"])
+    expect(field("telemetry.traces_sample_rate").fromString(".5")).toEqual({ ok: true, value: 0.5 });
+    for (const raw of ["2", "-0.1", " ", "0x10", "1e3", "5e-1", "1.", "."])
       expect(accepts("telemetry.traces_sample_rate", raw)).toBe(false);
   });
 

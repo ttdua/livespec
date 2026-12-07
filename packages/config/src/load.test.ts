@@ -80,6 +80,11 @@ describe("Setting names and rules", () => {
     expect(config.telemetry.tracesSampleRate).toBe(0.25);
   });
 
+  test("Leading-dot decimal", async () => {
+    const config = await load({ env: { LIVESPEC_TELEMETRY_TRACES_SAMPLE_RATE: ".5" } });
+    expect(config.telemetry.tracesSampleRate).toBe(0.5);
+  });
+
   test("Boolean forms", async () => {
     expect((await load({ env: { LIVESPEC_TELEMETRY_LOGS: "1" } })).telemetry.logs).toBe(true);
     await writeToml('[telemetry]\nlogs = "yes"\n');

@@ -33,7 +33,7 @@ type Spec = {
 };
 
 const INTEGER = /^\d+$/;
-const DECIMAL = /^\d+(\.\d+)?$/;
+const DECIMAL = /^(\d+(\.\d+)?|\.\d+)$/;
 
 const asString = (raw: string): unknown => raw;
 const asInteger = (raw: string): unknown => (INTEGER.test(raw) ? Number(raw) : undefined);
