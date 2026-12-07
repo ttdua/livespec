@@ -46,23 +46,23 @@ Blocked by: 2
 
 Blocked by: 1, 2
 
-- [ ] 4.1 Add the naming rules (`src/workspace/names.ts`):
+- [x] 4.1 Add the naming rules (`src/workspace/names.ts`):
   - owner and repository, change and unit names, allowed URL schemes, URLs with credentials;
   - the `livespec/` push branch rule;
   - clone, worktree and branch paths;
   - origin URL equivalence.
 
   Write table tests first.
-- [ ] 4.2 Add the per-clone serial queue (`src/workspace/serial.ts`), with a concurrency test. Add the `Operation` runner (`src/workspace/operation.ts`): queue, span and outcome log, keyed by the clone path for every operation. Add the `RepoWorkspace` facade over `ProjectClones`, `WorktreeLifecycle` and `Integration` (design D5).
-- [ ] 4.3 Add `ProjectClones` (`openProject`): clone or reuse, `origin-mismatch`, a non-empty folder gives `exists`, the push guard and the `.worktrees/` exclude. Spans and logs as in design D8.
-- [ ] 4.4 Add `WorktreeLifecycle.openChange` and `openUnit`: the reopen and orphan-branch rules, and a missing change gives `not-found`.
-- [ ] 4.5 Add `WorktreeLifecycle.mergeUnit`: the fixed message, `conflict` with paths logged at `warn`, a dirty unit or change gives `dirty`.
-- [ ] 4.6 Add `WorktreeLifecycle.removeUnit` and `removeChange`: all-or-nothing dirty check, `force`, repeatable, branches deleted.
-- [ ] 4.7 Add `Integration.fastForwardMain` and `push`, and `ProjectClones.excludeSkillLinks`:
+- [x] 4.2 Add the per-clone serial queue (`src/workspace/serial.ts`), with a concurrency test. Add the `Operation` runner (`src/workspace/operation.ts`): queue, span and outcome log, keyed by the clone path for every operation. Add the `RepoWorkspace` facade over `ProjectClones`, `WorktreeLifecycle` and `Integration` (design D5).
+- [x] 4.3 Add `ProjectClones` (`openProject`): clone or reuse, `origin-mismatch`, a non-empty folder gives `exists`, the push guard and the `.worktrees/` exclude. Spans and logs as in design D8.
+- [x] 4.4 Add `WorktreeLifecycle.openChange` and `openUnit`: the reopen and orphan-branch rules, and a missing change gives `not-found`.
+- [x] 4.5 Add `WorktreeLifecycle.mergeUnit`: the fixed message, `conflict` with paths logged at `warn`, a dirty unit or change gives `dirty`.
+- [x] 4.6 Add `WorktreeLifecycle.removeUnit` and `removeChange`: all-or-nothing dirty check, `force`, repeatable, branches deleted.
+- [x] 4.7 Add `Integration.fastForwardMain` and `push`, and `ProjectClones.excludeSkillLinks`:
   - `fastForwardMain`: fetch then fast-forward; another branch gives `failed`; failures logged at `error`;
   - `push`: `push-refused` for any branch outside the push rule; the URL is `remote.origin.url`;
   - `excludeSkillLinks`: patterns are not repeated.
-- [ ] 4.8 Add the import-boundary test (`src/workspace` must not import `src/git-cli`) and the "token never logged" test with recording logger and tracer fakes.
+- [x] 4.8 Add the import-boundary test (`src/workspace` must not import `src/git-cli`) and the "token never logged" test with recording logger and tracer fakes.
 
 ## 5. End-to-end acceptance with real git
 
