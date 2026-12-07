@@ -36,16 +36,21 @@ export function createRegistry(): ShutdownRegistry {
         try {
           await hook();
         } catch (error) {
-          log(
-            `Shutdown hook "${name}" failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          log(`Shutdown hook "${name}" failed: ${errorMessage(error)}`);
         }
       }
     },
   };
 }
 
-/** Stops the server gracefully; force-closes it if it has not drained within `drainMs`. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Stops the server gracefully; force-closes it if it has not drained within `drainMs`.
+ * A failing stop is logged and never thrown, so the remaining shutdown steps still run.
+ */
 async function drain(
   server: ShutdownDeps["server"],
   drainMs: number,
@@ -61,6 +66,8 @@ async function drain(
       log(`Server did not drain within ${drainMs} ms; forcing stop`);
       await server.stop(true);
     }
+  } catch (error) {
+    log(`Server failed to stop: ${errorMessage(error)}`);
   } finally {
     clearTimeout(timer);
   }

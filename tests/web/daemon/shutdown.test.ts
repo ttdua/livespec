@@ -11,11 +11,9 @@ function setup(overrides: Partial<ShutdownDeps> = {}) {
   const log: string[] = [];
   const codes: number[] = [];
   const hooks = createRegistry();
-  const stops: (boolean | undefined)[] = [];
   const deps: ShutdownDeps = {
     server: {
-      stop: async (force) => {
-        stops.push(force);
+      stop: async () => {
         log.push("server.stop");
       },
     },
@@ -27,7 +25,7 @@ function setup(overrides: Partial<ShutdownDeps> = {}) {
     log: (message) => log.push(`log:${message}`),
     ...overrides,
   };
-  return { deps, hooks, log, codes, stops, shutdown: createShutdown(deps) };
+  return { deps, hooks, log, codes, shutdown: createShutdown(deps) };
 }
 
 function addTimedHooks(hooks: ReturnType<typeof createRegistry>, log: string[]) {
@@ -128,6 +126,28 @@ describe("shutdown registry", () => {
 
     expect(thrown).toBeInstanceOf(Error);
     expect(log).not.toContain("ran:late");
+    expect(codes).toEqual([0]);
+  });
+
+  test("a server stop that rejects is logged, and hooks, cleanup and exit 0 still run", async () => {
+    const { hooks, log, codes, shutdown } = setup({
+      server: {
+        stop: async () => {
+          throw new Error("socket busy");
+        },
+      },
+    });
+    hooks.add("store", () => {
+      log.push("ran:store");
+    });
+
+    await shutdown("SIGTERM");
+
+    expect(log.some((entry) => entry.startsWith("log:") && entry.includes("socket busy"))).toBe(
+      true,
+    );
+    expect(log).toContain("ran:store");
+    expect(log).toContain("cleanup");
     expect(codes).toEqual([0]);
   });
 
