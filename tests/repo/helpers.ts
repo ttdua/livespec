@@ -30,3 +30,7 @@ export async function workspaceManifests(): Promise<{ path: string; json: Packag
     paths.map(async (path) => ({ path, json: await readJson<PackageJson>(path) })),
   );
 }
+
+export function stripComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
+}

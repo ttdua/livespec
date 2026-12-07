@@ -1,0 +1,15 @@
+{
+  "name": "@livespec/config",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@decimalturn/toml-patch": "3.3.5",
+    "@livespec/contracts": "workspace:*",
+    "valibot": "1.6.0"
+  }
+}

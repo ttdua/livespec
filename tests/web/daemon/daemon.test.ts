@@ -3,6 +3,8 @@ import { mkdirSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ConfigError, type AppConfig } from "@livespec/config";
+import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { runDaemon, type DaemonDeps } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
 import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
 
@@ -19,7 +21,13 @@ const exists = (p: string) =>
     () => false,
   );
 
-function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] } = {}) {
+function setup(
+  over: Partial<DaemonDeps> & {
+    busy?: number[];
+    config?: DeepPartial<AppConfig>;
+  } = {},
+) {
+  const { config, busy = [], ...depOver } = over;
   const calls = {
     serve: [] as number[],
     spawn: [] as string[][],
@@ -34,12 +42,13 @@ function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] }
   // Resolves on the first exit call; shutdown runs asynchronously after a signal.
   const exited = new Promise<number>((resolve) => (onExit = resolve));
   let fetchFn: DaemonDeps["handler"] | undefined;
-  const busy = over.busy ?? [];
   const deps: DaemonDeps = {
-    argv: [],
-    env: { LIVESPEC_DATA_DIR: dir },
-    platform: "linux",
-    home: "/home/x",
+    loadConfig: async () =>
+      testAppConfig({
+        ...config,
+        dataDir: dir,
+        server: { browser: "xdg-open", ...config?.server },
+      }),
     pid: process.pid,
     handler: () => new Response("app"),
     serve: (port, fetch) => {
@@ -70,7 +79,7 @@ function setup(over: Partial<DaemonDeps> & { ports?: number[]; busy?: number[] }
       signals[s] = cb;
     },
     registry: createRegistry(),
-    ...over,
+    ...depOver,
   };
   return { deps, calls, signals, exited, fetchFn: () => fetchFn! };
 }
@@ -95,8 +104,8 @@ describe("runDaemon", () => {
     expect(res.status).toBe(401);
   });
 
-  test("--no-open prints the tokened URL, no spawn", async () => {
-    const t = setup({ argv: ["--no-open"] });
+  test("open=false prints the tokened URL, no spawn", async () => {
+    const t = setup({ config: { server: { open: false } } });
     await runDaemon(t.deps);
     expect(t.calls.spawn).toHaveLength(0);
     expect(t.calls.out.some((m) => URL_RE.test(m))).toBe(true);
@@ -111,25 +120,41 @@ describe("runDaemon", () => {
     expect(t.calls.exit).toEqual([0]);
   });
 
-  test("running instance with --no-open --port 9 prints URL", async () => {
+  test("running instance with open=false port=9 prints URL", async () => {
     await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
-    const t = setup({ argv: ["--no-open", "--port", "9"] });
+    const t = setup({ config: { server: { open: false, port: 9 } } });
     await runDaemon(t.deps);
     expect(t.calls.spawn).toHaveLength(0);
     expect(t.calls.out).toContain("http://127.0.0.1:4400/?t=tok");
     expect(t.calls.exit).toEqual([0]);
   });
 
-  test("bad flag → usage error exit 2", async () => {
-    const t = setup({ argv: ["--bogus"] });
+  test("config error → exit 2", async () => {
+    const t = setup({
+      loadConfig: async () => {
+        throw new ConfigError([{ source: "argv", path: "", message: "Unknown option '--bogus'" }]);
+      },
+    });
     await runDaemon(t.deps);
     expect(t.calls.err.join("\n")).toContain("--bogus");
     expect(t.calls.exit).toEqual([2]);
     expect(t.calls.serve).toHaveLength(0);
   });
 
+  test("loadConfig other error → exit 1", async () => {
+    const t = setup({
+      loadConfig: async () => {
+        throw new Error("disk on fire");
+      },
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("disk on fire");
+    expect(t.calls.exit).toEqual([1]);
+    expect(t.calls.serve).toHaveLength(0);
+  });
+
   test("serve failure for requested port → exit 1, instance released", async () => {
-    const t = setup({ argv: ["--port", "4400"], busy: [4400] });
+    const t = setup({ config: { server: { port: 4400 } }, busy: [4400] });
     await runDaemon(t.deps);
     expect(t.calls.err.join("\n")).toContain("4400");
     expect(t.calls.exit).toEqual([1]);

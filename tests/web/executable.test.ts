@@ -128,7 +128,7 @@ async function expectStartupFailure(launch: Launch) {
   expect(code).not.toBe("timeout");
   expect(code).not.toBe(0);
   await Bun.sleep(50);
-  return capture.stderr;
+  return { code, stderr: capture.stderr };
 }
 
 function freePort(): number {
@@ -241,7 +241,7 @@ test.skipIf(!canHold4317())("skips a busy 4317", async () => {
 test("fails when the requested port is taken", async () => {
   const holder = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   try {
-    const stderr = await expectStartupFailure({
+    const { stderr } = await expectStartupFailure({
       args: ["--no-open", "--port", String(holder.port)],
     });
     expect(stderr).toContain(String(holder.port));
@@ -251,8 +251,47 @@ test("fails when the requested port is taken", async () => {
 });
 
 test("invalid known variable aborts start-up", async () => {
-  const stderr = await expectStartupFailure({ env: { LIVESPEC_XFF_DEPTH: "0" } });
+  const { stderr } = await expectStartupFailure({ env: { LIVESPEC_XFF_DEPTH: "0" } });
   expect(stderr).toMatch(/LIVESPEC_XFF_DEPTH/);
+});
+
+test("takes the port from config.toml", async () => {
+  const chosen = freePort();
+  const data = await tempDir();
+  await writeFile(join(data, "config.toml"), `[server]\nport = ${chosen}\nopen = false\n`);
+  const { port, output, data: used } = await start({ dataDir: data });
+  expect(port).toBe(chosen);
+  expect(await output()).toMatch(/http:\/\/127\.0\.0\.1:\d+\/\?t=[\w-]+/);
+  expect(await Bun.file(join(used, "browser.log")).exists()).toBe(false);
+});
+
+test("an invalid config.toml stops start-up", async () => {
+  const data = await tempDir();
+  await writeFile(join(data, "config.toml"), "[telemetry]\ntraces_sample_rate = 2\n");
+  const { code, stderr } = await expectStartupFailure({ dataDir: data });
+  expect(code).toBe(2);
+  expect(stderr).toContain("config.toml: telemetry.traces_sample_rate");
+});
+
+test("a port from the environment that is in use is fatal", async () => {
+  const holder = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+  try {
+    const { code, stderr } = await expectStartupFailure({
+      env: { LIVESPEC_PORT: String(holder.port) },
+    });
+    expect(code).not.toBe(0);
+    expect(stderr).toContain(String(holder.port));
+  } finally {
+    await holder.stop(true);
+  }
+});
+
+test.each([
+  ["--port 70000", ["--port", "70000"]],
+  ["--bogus", ["--bogus"]],
+])("invalid arguments (%s) exit with 2", async (_label, args) => {
+  const { code } = await expectStartupFailure({ args });
+  expect(code).toBe(2);
 });
 
 test("refuses a request without the token", async () => {
@@ -298,6 +337,25 @@ test("second launch reuses the running instance", async () => {
   expect(await Bun.file(join(first.data, "instance.json")).json()).toMatchObject({
     port: first.port,
   });
+});
+
+test("a second launch ignores LIVESPEC_PORT", async () => {
+  const first = await start({ args: ["--no-open"] });
+  const firstUrl = await first.tokenUrl();
+  const other = freePort();
+  const second = await spawnServer({
+    dataDir: first.data,
+    env: { LIVESPEC_PORT: String(other), LIVESPEC_OPEN: "false" },
+  });
+  const code = await Promise.race([
+    second.proc.exited,
+    Bun.sleep(5_000).then(() => "timeout" as const),
+  ]);
+  expect(code).toBe(0);
+  await Bun.sleep(50);
+  expect(second.capture.stdout.trim()).toBe(firstUrl);
+  expect(new URL(second.capture.stdout.trim()).port).toBe(String(first.port));
+  await expect(fetch(`http://127.0.0.1:${other}/_livespec/health`)).rejects.toThrow();
 });
 
 test("replaces a stale instance file", async () => {
