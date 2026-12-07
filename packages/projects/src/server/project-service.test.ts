@@ -144,7 +144,7 @@ describe("list", () => {
     const a = must(await s.projects.add(apiRepo()));
     s.clock.advance(1);
     const b = must(await s.projects.add(apiRepo("web")));
-    expect([a.id, b.id]).toEqual(["project-z", "project-a"]);
+    expect([a.id as string, b.id as string]).toEqual(["project-z", "project-a"]);
     expect((await s.projects.list()).map((p) => p.id)).toEqual([a.id, b.id]);
   });
 
