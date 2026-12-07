@@ -15,6 +15,18 @@ test('readme documents the fork', () => {
 
 	expect(readme).toContain('entry');
 
+	for (const field of [
+		'devDependencies',
+		'scripts',
+		'peerDependencies',
+		'description',
+		'keywords',
+		'repository',
+		'homepage'
+	]) {
+		expect(readme).toContain(field);
+	}
+
 	const heading = '## Rebasing onto upstream';
 	expect(readme).toContain(heading);
 	const steps = readme.slice(readme.indexOf(heading) + heading.length);

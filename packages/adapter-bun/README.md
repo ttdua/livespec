@@ -58,19 +58,19 @@ export default start;
 
 ## Differences from upstream
 
-| File           | Change                                                                                                                                            | Reason                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `index.js`     | Adds the `entry` option and the `adapter-bun-entry` Vite plugin, which resolves the virtual module `virtual:adapter-bun/entry` to the entry path. | The application owns server start-up.                                                                  |
-| `index.d.ts`   | Adds `entry`, `EntryContext` and `Entry`.                                                                                                         | Types for the entry contract.                                                                          |
-| `src/entry.js` | New. Checks the Bun version, then calls the entry with `handler` and `routes`.                                                                    | Bundled runtime when `entry` is set; replaces `src/index.js`.                                          |
-| `src/env.js`   | Removes the throw on unknown `${envPrefix}*` variables. The `env` and `*_env` parsers are unchanged.                                              | Application-specific `${envPrefix}*` names (not upstream names) were rejected at start-up.             |
-| `package.json` | Renamed to `@livespec/adapter-bun`, `private: true`, licence pointer to `LICENSE.md`, exact dependency versions, `engines.bun` dropped.           | Fork identity; the runtime guard in `src/entry.js` and `src/index.js` still enforces Bun 1.4 or newer. |
+| File           | Change                                                                                                                                                                                                                                                                        | Reason                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `index.js`     | Adds the `entry` option and the `adapter-bun-entry` Vite plugin, which resolves the virtual module `virtual:adapter-bun/entry` to the entry path.                                                                                                                             | The application owns server start-up.                                                                  |
+| `index.d.ts`   | Adds `entry`, `EntryContext` and `Entry`.                                                                                                                                                                                                                                     | Types for the entry contract.                                                                          |
+| `src/entry.js` | New. Checks the Bun version, then calls the entry with `handler` and `routes`. It is the bundled start-up input in place of `src/index.js`; `src/index.js` stays unchanged on disk.                                                                                           | Bundled runtime when `entry` is set; replaces `src/index.js`.                                          |
+| `src/env.js`   | Removes the throw on unknown `${envPrefix}*` variables. The `env` and `*_env` parsers are unchanged.                                                                                                                                                                          | Application-specific `${envPrefix}*` names (not upstream names) were rejected at start-up.             |
+| `package.json` | Renamed to `@livespec/adapter-bun`, `private: true`, licence pointer to `LICENSE.md`, `engines.bun` dropped. Also removes `devDependencies`, `scripts`, `description`, `keywords`, `repository` and `homepage`. Pins `dependencies` and `peerDependencies` to exact versions. | Fork identity; the runtime guard in `src/entry.js` and `src/index.js` still enforces Bun 1.4 or newer. |
 
 `README.md`, `test/`, `.oxfmtrc.json` and `.oxlintrc.json` are fork-only and not part of the upstream diff.
 
 ## Reproducing the diff
 
-Use a new empty directory for the download:
+Use a new empty directory for the download. Run the two snippets below in the same shell, because they share `$dir`:
 
 ```sh
 dir=$(mktemp -d)
