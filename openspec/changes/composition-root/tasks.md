@@ -2,22 +2,22 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `Logger`, `LogLevel`, `LogFields` in `packages/contracts/src/ports/logger/port.ts` and `Tracer`, `Span` in `packages/contracts/src/ports/tracer/port.ts`; export both from `packages/contracts/src/index.ts`
-- [ ] 1.2 Add `describeLoggerContract` and `describeTracerContract` in `packages/contracts/src/testing/{logger,tracer}.ts` and export them from `testing/index.ts` (spec: Logger port, Tracer port)
-- [ ] 1.3 Add `noopLogger` and `noopTracer` in `ports/{logger,tracer}/fake.ts` with `fake.test.ts` running the suites; export from `fakes/index.ts` and re-export from `system/index.ts`
-- [ ] 1.4 Extend `tests/repo/contracts-entries.test.ts` to import the no-ops from `system` and run both suites through the package entries; `contracts-guard.test.ts` passes unchanged; `@livespec/config` re-exports `LogLevel` from contracts instead of declaring its own
+- [x] 1.1 Add `Logger`, `LogLevel`, `LogFields` in `packages/contracts/src/ports/logger/port.ts` and `Tracer`, `Span` in `packages/contracts/src/ports/tracer/port.ts`; export both from `packages/contracts/src/index.ts`
+- [x] 1.2 Add `describeLoggerContract` and `describeTracerContract` in `packages/contracts/src/testing/{logger,tracer}.ts` and export them from `testing/index.ts` (spec: Logger port, Tracer port)
+- [x] 1.3 Add `noopLogger` and `noopTracer` in `ports/{logger,tracer}/fake.ts` with `fake.test.ts` running the suites; export from `fakes/index.ts` and re-export from `system/index.ts`
+- [x] 1.4 Extend `tests/repo/contracts-entries.test.ts` to import the no-ops from `system` and run both suites through the package entries; `contracts-guard.test.ts` passes unchanged; `@livespec/config` re-exports `LogLevel` from contracts instead of declaring its own
 
 ## 2. `@livespec/di` container
 
 Blocked by: none
 
-- [ ] 2.1 Scaffold `packages/di` from `packages/sample` (`@livespec/di`, no dependencies, `src/index.ts`), run `bun install`
-- [ ] 2.2 Tokens and registry: `token<T>(name)`, `createRegistry()`, `bind`, `build()`, `DuplicateBindingError`, frozen after build (spec: Typed tokens and bindings)
-- [ ] 2.3 Lifetimes `singleton`, `scoped(level)`, `transient`, `value`; lazy factories; values created at build in bind order (spec: Lifetimes, Creation order)
-- [ ] 2.4 Scope levels and `createScope(level)` with `ScopeLevelError`; scoped resolution walks to the nearest ancestor of its level, else `ScopeMismatchError` (spec: Scope hierarchy)
-- [ ] 2.5 Resolution path tracking with `MissingBindingError`, `CycleError`, `ScopeDisposedError` exposing `path` (spec: Resolution errors name the token path)
-- [ ] 2.6 Disposal: owner scope records instances, children first, reverse order, awaited, `AggregateError`, idempotent, `Symbol.asyncDispose` (spec: Disposal in reverse creation order, Instance ownership)
-- [ ] 2.7 `packages/di/README.md` with the API and a minimal example
+- [x] 2.1 Scaffold `packages/di` from `packages/sample` (`@livespec/di`, no dependencies, `src/index.ts`), run `bun install`
+- [x] 2.2 Tokens and registry: `token<T>(name)`, `createRegistry()`, `bind`, `build()`, `DuplicateBindingError`, frozen after build (spec: Typed tokens and bindings)
+- [x] 2.3 Lifetimes `singleton`, `scoped(level)`, `transient`, `value`; lazy factories; values created at build in bind order (spec: Lifetimes, Creation order)
+- [x] 2.4 Scope levels and `createScope(level)` with `ScopeLevelError`; scoped resolution walks to the nearest ancestor of its level, else `ScopeMismatchError` (spec: Scope hierarchy)
+- [x] 2.5 Resolution path tracking with `MissingBindingError`, `CycleError`, `ScopeDisposedError` exposing `path` (spec: Resolution errors name the token path)
+- [x] 2.6 Disposal: owner scope records instances, children first, reverse order, awaited, `AggregateError`, idempotent, `Symbol.asyncDispose` (spec: Disposal in reverse creation order, Instance ownership)
+- [x] 2.7 `packages/di/README.md` with the API and a minimal example
 
 ## 3. `@livespec/logging` file logger
 
@@ -33,7 +33,7 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 4.1 `openStore(path, { busyTimeoutMs })` in `packages/store/src/connection.ts`: default 5000, `RangeError` below 5000; tests in `connection.test.ts` read `pragma busy_timeout`
+- [x] 4.1 `openStore(path, { busyTimeoutMs })` in `packages/store/src/connection.ts`: default 5000, `RangeError` below 5000; tests in `connection.test.ts` read `pragma busy_timeout`
 
 ## 5. Composition root
 
