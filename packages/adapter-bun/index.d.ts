@@ -1,7 +1,24 @@
 import type { Adapter } from '@sveltejs/kit';
 import './ambient.js';
 
+export interface EntryContext {
+	/** The SvelteKit request handler. */
+	handler: (request: Request, server: import('bun').Server<undefined>) => Promise<Response>;
+	/** The static asset routes generated at build time. */
+	routes: import('bun').Serve.Routes<undefined, string>;
+}
+
+/** The required default export of the `entry` module. */
+export type Entry = (context: EntryContext) => void | Promise<void>;
+
 interface AdapterOptions {
+	/**
+	 * A module, resolved against the Vite `root` (absolute paths are kept), that owns server
+	 * start-up. Its default export is an `Entry`. When set, the adapter does not call
+	 * `Bun.serve`, and the start-up variables of the upstream adapter (`HOST`, `PORT`,
+	 * `SOCKET_PATH`, ...) are not read.
+	 */
+	entry?: string;
 	/**
 	 * The directory to build the server to.
 	 * @default 'build'

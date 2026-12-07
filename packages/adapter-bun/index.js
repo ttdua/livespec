@@ -60,6 +60,7 @@ export default function (opts = {}) {
 		out = 'build',
 		envPrefix = '',
 		precompress = false,
+		entry,
 		serverOptions = {},
 		buildOptions = {}
 	} = opts;
@@ -162,10 +163,35 @@ export default function (opts = {}) {
 					bundleRuntime({
 						name: '@sveltejs/adapter-bun',
 						src: new URL('./src', import.meta.url),
-						input: { 'adapter-index': 'index.js' }
-					})
+						input: { 'adapter-index': entry ? 'entry.js' : 'index.js' }
+					}),
+					...(entry ? [entry_plugin(entry)] : [])
 				]
 			}
+		}
+	};
+}
+
+/**
+ * Resolves the virtual module the bundled `src/entry.js` imports to the application's entry.
+ * @param {string} entry
+ * @returns {import('vite').Plugin}
+ */
+function entry_plugin(entry) {
+	const id = 'virtual:adapter-bun/entry';
+	let file = '';
+
+	return {
+		name: 'adapter-bun-entry',
+		enforce: 'pre',
+		configResolved(config) {
+			file = path.resolve(config.root, entry);
+			if (!fs.existsSync(file)) {
+				throw new Error(`adapter-bun: entry module not found: ${file}`);
+			}
+		},
+		resolveId(source) {
+			if (source === id) return file;
 		}
 	};
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { UNCHANGED_SHA256, UPSTREAM_ORIGINAL } from './upstream-data.ts';
+import { UNCHANGED_SHA256 } from './upstream-data.ts';
 
 const root = new URL('..', import.meta.url);
 
@@ -17,11 +17,6 @@ async function hashAll(expected: Record<string, string>): Promise<Record<string,
 
 test('unchanged upstream files match 1.0.3', async () => {
 	expect(await hashAll(UNCHANGED_SHA256)).toEqual(UNCHANGED_SHA256);
-});
-
-// Temporary: removed in Task 2, when index.js, index.d.ts and src/env.js are patched.
-test('baseline is pristine', async () => {
-	expect(await hashAll(UPSTREAM_ORIGINAL)).toEqual(UPSTREAM_ORIGINAL);
 });
 
 test('manifest is the livespec fork', async () => {
