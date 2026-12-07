@@ -16,8 +16,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 `apps/web/src/lib/server/daemon/shutdown.ts`: `onShutdown(name, hook)` registry and `createShutdown` that stops the server (drain, force after 10 s), runs hooks sequentially in order, logs and continues on failure, emits `sveltekit:shutdown`, runs a final cleanup, exits 0; second call exits 1; late registration throws. Tests in `tests/web/daemon/shutdown.test.ts`
-- [ ] 3.2 Export `onShutdown` for later modules from `#lib/server/daemon/shutdown.ts` and document the hook contract in its doc comment
+- [x] 3.1 `apps/web/src/lib/server/daemon/shutdown.ts`: `onShutdown(name, hook)` registry and `createShutdown` that stops the server (drain, force after 10 s), runs hooks sequentially in order, logs and continues on failure, emits `sveltekit:shutdown`, runs a final cleanup, exits 0; second call exits 1; late registration throws. Tests in `tests/web/daemon/shutdown.test.ts`
+- [x] 3.2 Export `onShutdown` for later modules from `#lib/server/daemon/shutdown.ts` and document the hook contract in its doc comment
 
 ## 4. Listener and browser launch
 
