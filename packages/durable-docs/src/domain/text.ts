@@ -12,7 +12,7 @@ export function compareCodePoints(a: string, b: string): number {
   }
 }
 
-/** CRLF → LF and trailing whitespace trimmed. */
+/** CRLF and lone CR → LF and trailing whitespace trimmed. */
 export function normaliseText(text: string): string {
-  return text.replaceAll("\r\n", "\n").trimEnd();
+  return text.replaceAll(/\r\n?/g, "\n").trimEnd();
 }

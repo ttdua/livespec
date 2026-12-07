@@ -131,6 +131,25 @@ describe("applyDelta", () => {
     expect(added?.kind === "decision" && added.content.number).toBe(3);
   });
 
+  test("change or remove of an item absent from living is a defect", () => {
+    const t = term({ id: id("t1") });
+    for (const op of ["change", "remove"] as const) {
+      expect(() =>
+        applyDelta(
+          [],
+          [
+            deltaOp({
+              itemId: t.id,
+              kind: "glossary-term",
+              op,
+              content: op === "change" ? t.content : null,
+            }),
+          ],
+        ),
+      ).toThrow();
+    }
+  });
+
   test("decision change without a stored number is a defect", () => {
     const d = decision({ id: id("d1"), number: 2 });
     expect(() =>

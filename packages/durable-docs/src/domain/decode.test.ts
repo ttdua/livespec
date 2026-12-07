@@ -57,7 +57,12 @@ describe("decodeWrite", () => {
     expect(p.ok && p.value.text).toBe("x\ny");
   });
 
-  test("write content rejects position and number as unknown extras by ignoring them", () => {
+  test("lone CR is normalised to LF", () => {
+    const p = decodeWrite("product", { text: "a\rb\r\nc" });
+    expect(p.ok && p.value.text).toBe("a\nb\nc");
+  });
+
+  test("write content ignores position as an unknown extra", () => {
     const r = decodeWrite("requirement", { ...req, position: 9 });
     expect(r.ok && "position" in r.value).toBe(false);
   });

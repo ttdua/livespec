@@ -47,15 +47,17 @@ export function applyDelta(
   const removedCapabilities = new Set<DocId>();
 
   for (const op of [...ops].sort(bySeq)) {
+    const prior = items.get(op.itemId);
+    if (op.op !== "add" && prior === undefined) {
+      throw new Error(`${op.op} op for ${op.itemId} targets an item that does not exist`);
+    }
     if (op.op === "remove") {
       items.delete(op.itemId);
       if (op.kind === "capability") removedCapabilities.add(op.itemId);
     } else if (op.kind === "decision") {
-      const prior = items.get(op.itemId);
       const content = op.op === "add" ? withNumber(op, (nextNumber += 1)) : changedDecision(op);
       items.set(op.itemId, item(op.itemId, "decision", prior?.version ?? 0, content));
     } else {
-      const prior = items.get(op.itemId);
       items.set(op.itemId, item(op.itemId, op.kind, prior?.version ?? 0, op.content));
     }
   }
