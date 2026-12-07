@@ -41,6 +41,7 @@ function draftOf(base: AppConfig): Draft {
     storage: { ...base.storage },
     telemetry: { ...base.telemetry },
     log: { ...base.log },
+    forge: { ...base.forge },
   };
 }
 

@@ -8,6 +8,7 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/store": "workspace:*",
         "@types/bun": "1.4.5",
@@ -23,6 +24,7 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/store": "workspace:*",
         "@sveltejs/kit": "3.5.0",
@@ -56,6 +58,14 @@
     },
     "packages/di": {
       "name": "@livespec/di",
+    },
+    "packages/forge": {
+      "name": "@livespec/forge",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
     },
     "packages/logging": {
       "name": "@livespec/logging",
@@ -157,6 +167,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 

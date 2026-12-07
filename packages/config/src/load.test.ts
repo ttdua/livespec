@@ -16,13 +16,18 @@ afterEach(async () => {
 });
 
 function load(
-  opts: { argv?: string[]; env?: Record<string, string>; platform?: NodeJS.Platform } = {},
+  opts: {
+    argv?: string[];
+    env?: Record<string, string>;
+    platform?: NodeJS.Platform;
+    home?: string;
+  } = {},
 ) {
   return loadAppConfig({
     argv: opts.argv ?? [],
     env: { LIVESPEC_DATA_DIR: dir, ...opts.env },
     platform: opts.platform ?? "linux",
-    home: "/home/u",
+    home: opts.home ?? "/home/u",
   });
 }
 
@@ -53,6 +58,10 @@ describe("AppConfig value", () => {
         logs: true,
       },
       log: { level: "info" },
+      forge: {
+        teaConfig: undefined,
+        teaConfigPaths: ["/home/u/.config/tea/config.yml", "/home/u/.tea/tea.yml"],
+      },
     });
   });
 
@@ -188,6 +197,55 @@ describe("Validation names the source and field", () => {
       home: "/h",
     });
     expect((await failure(run)).message).toBe("LIVESPEC_DATA_DIR: must be an absolute path");
+  });
+});
+
+describe("forge section", () => {
+  test("Default tea lookup paths", async () => {
+    const linux = await load({ home: "/h" });
+    expect(linux.forge.teaConfigPaths).toEqual(["/h/.config/tea/config.yml", "/h/.tea/tea.yml"]);
+    const xdg = await load({ home: "/h", env: { XDG_CONFIG_HOME: "/x" } });
+    expect(xdg.forge.teaConfigPaths).toEqual(["/x/tea/config.yml", "/h/.tea/tea.yml"]);
+    const mac = await load({ home: "/h", platform: "darwin" });
+    expect(mac.forge.teaConfigPaths).toEqual([
+      "/h/Library/Application Support/tea/config.yml",
+      "/h/.tea/tea.yml",
+    ]);
+  });
+
+  test("Configured tea config path from the environment", async () => {
+    const config = await load({ env: { LIVESPEC_FORGE_TEA_CONFIG: "/etc/tea.yml" } });
+    expect(config.forge.teaConfig).toBe("/etc/tea.yml");
+    expect(config.forge.teaConfigPaths).toEqual(["/etc/tea.yml"]);
+  });
+
+  test("Configured tea config path from config.toml", async () => {
+    await writeToml('[forge]\ntea_config = "/etc/tea.yml"\n');
+    const config = await load();
+    expect(config.forge.teaConfig).toBe("/etc/tea.yml");
+    expect(config.forge.teaConfigPaths).toEqual(["/etc/tea.yml"]);
+  });
+
+  test("Relative tea config path", async () => {
+    await writeToml('[forge]\ntea_config = "tea.yml"\n');
+    expect((await load()).forge.teaConfigPaths).toEqual([join(dir, "tea.yml")]);
+  });
+
+  test("Empty LIVESPEC_FORGE_TEA_CONFIG counts as unset", async () => {
+    const config = await load({ env: { LIVESPEC_FORGE_TEA_CONFIG: "" } });
+    expect(config.forge.teaConfig).toBeUndefined();
+    expect(config.forge.teaConfigPaths).toEqual([
+      "/home/u/.config/tea/config.yml",
+      "/home/u/.tea/tea.yml",
+    ]);
+  });
+
+  test("teaConfigPaths is frozen", async () => {
+    const config = (await load({ env: { LIVESPEC_FORGE_TEA_CONFIG: "/etc/tea.yml" } })) as any;
+    expect(config.forge.teaConfigPaths).toEqual(["/etc/tea.yml"]);
+    expect(() => {
+      config.forge.teaConfigPaths.push("/other");
+    }).toThrow();
   });
 });
 
