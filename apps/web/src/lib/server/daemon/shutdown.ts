@@ -1,0 +1,99 @@
+export type ShutdownReason = "SIGINT" | "SIGTERM";
+
+export type ShutdownHook = () => void | Promise<void>;
+
+export interface ShutdownRegistry {
+  add(name: string, hook: ShutdownHook): void;
+  run(log: (message: string) => void): Promise<void>;
+  close(): void;
+}
+
+export interface ShutdownDeps {
+  server: { stop(force?: boolean): Promise<void> };
+  hooks: ShutdownRegistry;
+  cleanup: () => Promise<void>;
+  exit: (code: number) => void;
+  log: (message: string) => void;
+  drainMs?: number;
+}
+
+const DEFAULT_DRAIN_MS = 10_000;
+
+export function createRegistry(): ShutdownRegistry {
+  const entries: { name: string; hook: ShutdownHook }[] = [];
+  let closed = false;
+
+  return {
+    add(name, hook) {
+      if (closed) throw new Error(`Cannot register shutdown hook "${name}": shutdown has begun`);
+      entries.push({ name, hook });
+    },
+    close() {
+      closed = true;
+    },
+    async run(log) {
+      for (const { name, hook } of entries) {
+        try {
+          await hook();
+        } catch (error) {
+          log(
+            `Shutdown hook "${name}" failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+    },
+  };
+}
+
+/** Stops the server gracefully; force-closes it if it has not drained within `drainMs`. */
+async function drain(
+  server: ShutdownDeps["server"],
+  drainMs: number,
+  log: ShutdownDeps["log"],
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), drainMs);
+  });
+  try {
+    const outcome = await Promise.race([server.stop().then(() => "stopped" as const), timeout]);
+    if (outcome === "timeout") {
+      log(`Server did not drain within ${drainMs} ms; forcing stop`);
+      await server.stop(true);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Builds the signal handler. The first call closes the registry, drains the server, runs the
+ * hooks, emits `sveltekit:shutdown`, awaits cleanup and exits 0. A call while stopping exits 1
+ * at once without awaiting anything.
+ */
+export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => Promise<void> {
+  let stopping = false;
+
+  return async (reason) => {
+    if (stopping) {
+      deps.exit(1);
+      return;
+    }
+    stopping = true;
+    deps.hooks.close();
+    await drain(deps.server, deps.drainMs ?? DEFAULT_DRAIN_MS, deps.log);
+    await deps.hooks.run(deps.log);
+    (process as NodeJS.EventEmitter).emit("sveltekit:shutdown", reason);
+    await deps.cleanup();
+    deps.exit(0);
+  };
+}
+
+const defaultRegistry = createRegistry();
+
+/**
+ * Registers a named hook on the default registry. Hooks run one at a time in registration
+ * order during shutdown; a throwing hook is logged and the rest still run. Throws once shutdown
+ * has begun.
+ */
+export const onShutdown: ShutdownRegistry["add"] = (name, hook) => defaultRegistry.add(name, hook);
