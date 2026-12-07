@@ -7,13 +7,13 @@ Only `apps/web` imports this package; features receive dependencies through the 
 
 ## API
 
-| Name | Kind |
-|---|---|
-| `token`, `Token` | typed key |
-| `singleton`, `scoped`, `transient`, `value` | binding helpers |
-| `createRegistry`, `Registry` | collect bindings, then `build()` |
-| `Scope`, `Resolver`, `ScopeLevel`, `Disposer`, `Binding` | runtime types |
-| `DiError` and subclasses | `DuplicateBindingError`, `RegistryFrozenError`, `MissingBindingError`, `CycleError`, `ScopeMismatchError`, `ScopeLevelError`, `ScopeDisposedError` |
+| Name                                                     | Kind                                                                                                                                               |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`, `Token`                                         | typed key                                                                                                                                          |
+| `singleton`, `scoped`, `transient`, `value`              | binding helpers                                                                                                                                    |
+| `createRegistry`, `Registry`                             | collect bindings, then `build()`                                                                                                                   |
+| `Scope`, `Resolver`, `ScopeLevel`, `Disposer`, `Binding` | runtime types                                                                                                                                      |
+| `DiError` and subclasses                                 | `DuplicateBindingError`, `RegistryFrozenError`, `MissingBindingError`, `CycleError`, `ScopeMismatchError`, `ScopeLevelError`, `ScopeDisposedError` |
 
 ## Example
 
@@ -25,9 +25,15 @@ const Session = token<{ user: string }>("Session");
 const Store = token<{ close(): void }>("Store");
 
 const app = createRegistry()
-  .bind(Clock, singleton(() => ({ now: () => Date.now() })))
+  .bind(
+    Clock,
+    singleton(() => ({ now: () => Date.now() })),
+  )
   .bind(Store, value({ close: () => {} }, { dispose: (s) => s.close() }))
-  .bind(Session, scoped("request", () => ({ user: "anon" })))
+  .bind(
+    Session,
+    scoped("request", () => ({ user: "anon" })),
+  )
   .build();
 
 const request = app.createScope("request");
