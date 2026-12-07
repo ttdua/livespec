@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Test then implement migration name validation (form, module match, uniqueness across sets) as a pure function in `src/migrations.ts` (spec: Migration names; design D-3)
-- [ ] 2.2 Test then implement `migrateToLatest(db, modules)` over one composed `MigrationProvider`: fresh database, existing database with one new migration, re-run with no changes, failing migration (spec: Module migrations)
-- [ ] 2.3 Add a type-level test that composes the store's tables with another module's tables and passes the instance to a function typed with the other module's tables only (spec: Composed database type; design D-4)
+- [x] 2.1 Test then implement migration name validation (form, module match, uniqueness across sets) as a pure function in `src/migrations.ts` (spec: Migration names; design D-3)
+- [x] 2.2 Test then implement `migrateToLatest(db, modules)` over one composed `MigrationProvider`: fresh database, existing database with one new migration, re-run with no changes, failing migration (spec: Module migrations)
+- [x] 2.3 Add a type-level test that composes the store's tables with another module's tables and passes the instance to a function typed with the other module's tables only (spec: Composed database type; design D-4)
 
 ## 3. Outbox schema, transaction helper and enqueue
 
