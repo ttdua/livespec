@@ -5,7 +5,7 @@ import type { AppConfig } from "./app-config.ts";
 import { defaults } from "./defaults.ts";
 import { deepFreeze } from "./freeze.ts";
 
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
 
 /** A frozen `AppConfig` of defaults (data dir `/tmp/livespec-test`, Linux) with overrides applied. */
 export function testAppConfig(overrides: DeepPartial<AppConfig> = {}): AppConfig {

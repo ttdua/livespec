@@ -5,6 +5,7 @@
     "": {
       "name": "livespec",
       "devDependencies": {
+        "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@types/bun": "1.4.5",
         "oxfmt": "0.81.0",

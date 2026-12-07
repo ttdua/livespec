@@ -3,8 +3,8 @@ import { mkdirSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, type AppConfig } from "../../../packages/config/src/index.ts";
-import { testAppConfig } from "../../../packages/config/src/testing.ts";
+import { ConfigError, type AppConfig } from "@livespec/config";
+import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { runDaemon, type DaemonDeps } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
 import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
 
@@ -21,15 +21,13 @@ const exists = (p: string) =>
     () => false,
   );
 
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
-
 function setup(
   over: Partial<DaemonDeps> & {
     busy?: number[];
     config?: DeepPartial<AppConfig>;
   } = {},
 ) {
-  const { config, busy: _busy, ...depOver } = over;
+  const { config, busy = [], ...depOver } = over;
   const calls = {
     serve: [] as number[],
     spawn: [] as string[][],
@@ -44,7 +42,6 @@ function setup(
   // Resolves on the first exit call; shutdown runs asynchronously after a signal.
   const exited = new Promise<number>((resolve) => (onExit = resolve));
   let fetchFn: DaemonDeps["handler"] | undefined;
-  const busy = over.busy ?? [];
   const deps: DaemonDeps = {
     loadConfig: async () =>
       testAppConfig({
