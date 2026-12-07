@@ -35,7 +35,7 @@ Deviation (project `AGENTS.md` overrides the schema steps):
 
 ## PR comment
 
-- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/81#issuecomment-4362915124)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/81#issuecomment-7499989235)
 
 ---
 
