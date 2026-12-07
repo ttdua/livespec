@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { chmod, open, readFile, rename, rm } from "node:fs/promises";
 import type { ConfigFileValues, ConfigPatch } from "./app-config.ts";
 import { ConfigError } from "./errors.ts";
@@ -14,6 +15,8 @@ export type AtomicFs = {
   writeTemp(path: string, text: string, mode: number): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Flushes a directory entry so a completed rename survives a crash. */
+  syncDir?(dir: string): Promise<void>;
 };
 
 export const nodeAtomicFs: AtomicFs = {
@@ -36,6 +39,14 @@ export const nodeAtomicFs: AtomicFs = {
     await chmod(path, mode);
   },
   rename,
+  async syncDir(dir) {
+    const handle = await open(dir, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  },
   remove: (path) => rm(path, { force: true }),
 };
 
@@ -54,6 +65,8 @@ export function createConfigFileStore(path: string, fs: AtomicFs = nodeAtomicFs)
       try {
         await fs.writeTemp(tmp, patched.value, 0o600);
         await fs.rename(tmp, path);
+        // The rename already happened; a directory fsync failure must not fail the write.
+        await fs.syncDir?.(dirname(path)).catch(() => undefined);
       } catch (error) {
         await fs.remove(tmp).catch(() => undefined);
         throw error;

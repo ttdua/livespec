@@ -38,6 +38,31 @@ describe("createConfigFileStore", () => {
     expect((await readdir(dir)).filter((f) => f.endsWith(".tmp"))).toEqual([]);
   });
 
+  test("The parent directory is synced after the rename", async () => {
+    const calls: string[] = [];
+    const store = createConfigFileStore(path, {
+      ...nodeAtomicFs,
+      rename: async (from, to) => {
+        calls.push("rename");
+        await nodeAtomicFs.rename(from, to);
+      },
+      syncDir: async (target) => {
+        calls.push(`syncDir:${target}`);
+      },
+    });
+    await store.write({ log: { level: "warn" } });
+    expect(calls).toEqual(["rename", `syncDir:${dir}`]);
+  });
+
+  test("A failing directory sync does not fail the write", async () => {
+    const store = createConfigFileStore(path, {
+      ...nodeAtomicFs,
+      syncDir: () => Promise.reject(new Error("EINVAL")),
+    });
+    await store.write({ log: { level: "warn" } });
+    expect(await store.read()).toEqual({ log: { level: "warn" } });
+  });
+
   test("Invalid write is refused", async () => {
     const before = '[log]\nlevel = "warn"\n';
     await writeFile(path, before);
