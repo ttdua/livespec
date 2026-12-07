@@ -1,9 +1,14 @@
+import { sameModel, type ModelRef } from "@livespec/contracts";
 const LEAF_KEYS: ReadonlySet<string> = new Set(["orchestratorModel"]);
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-const sameLeaf = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const isModel = (v: unknown): v is ModelRef =>
+  isRecord(v) && typeof v.agentId === "string" && typeof v.modelId === "string";
+
+const sameLeaf = (a: unknown, b: unknown): boolean =>
+  isModel(a) && isModel(b) ? sameModel(a, b) : JSON.stringify(a) === JSON.stringify(b);
 
 function collect(before: unknown, after: unknown, prefix: string, out: string[]): void {
   const a = isRecord(before) ? before : {};

@@ -18,5 +18,7 @@ describe("changedPaths", () => {
     const c = { orchestratorModel: { agentId: idOf("agent", "x"), modelId: "n" } };
     expect(changedPaths(a, c)).toEqual(["orchestratorModel"]);
     expect(changedPaths(a, a)).toEqual([]);
+    const reordered = { orchestratorModel: { modelId: "m", agentId: idOf("agent", "x") } };
+    expect(changedPaths(a, reordered)).toEqual([]);
   });
 });

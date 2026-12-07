@@ -24,6 +24,9 @@ export function checkModel(c: IssueCollector, path: string, value: unknown): Mod
     c.at(path, "must be an object");
     return undefined;
   }
+  for (const key of Object.keys(value)) {
+    if (key !== "agentId" && key !== "modelId") c.at(`${path}.${key}`, "unknown setting");
+  }
   const agent = typeof value.agentId === "string" ? parseId("agent", value.agentId) : undefined;
   const agentOk = agent?.ok === true;
   if (!agentOk) c.at(`${path}.agentId`, "must be a valid agent id");
