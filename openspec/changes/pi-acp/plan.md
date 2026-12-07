@@ -12,7 +12,7 @@
 
 **Tech Stack:**
 - Rust (edition 2024) and `tokio`;
-- `agent-client-protocol` 5.x (`schema::v1` types only, default features);
+- `agent-client-protocol` 5.x (`v1::schema` types only, default features);
 - `serde`, `serde_json`, `thiserror`, `uuid` (v4).
 
 The embedded pi extension is TypeScript and uses only pi's extension API.
@@ -42,7 +42,7 @@ The embedded pi extension is TypeScript and uses only pi's extension API.
 |---|---|---|---|
 | `pi-acp` CLI | new | `pi-acp` (speaks ACP on stdio); `pi-acp --version` → `pi-acp <CARGO_PKG_VERSION>\n`, exit 0; `pi-acp --help` → usage, exit 0; any other argument → usage on stderr, exit 2 | yes |
 | `initialize` result | new | `{protocolVersion: 1, agentCapabilities: {loadSession: false, promptCapabilities: {}, mcpCapabilities: {http: true, sse: false}, sessionCapabilities: {resume: {}, close: {}}}, agentInfo: {name: "pi-acp", version}, authMethods: []}` | yes |
-| `_meta.piAcp` (request) | new | on `session/new` and `session/resume`: `{tools?: string[], excludeTools?: string[], skills?: string[] /* absolute */, title?: string}`; unknown keys ignored | yes |
+| `_meta.piAcp` (request) | new | on `session/new` and `session/resume`: `{tools?: string[] /* non-empty; no blank, +x or -x entries (user decision at apply, final review I1/Q1/Q2) */, excludeTools?: string[], skills?: string[] /* absolute */, title?: string}`; unknown keys ignored | yes |
 | `_meta.piAcp.usage` (prompt response) | new | `{inputTokens: u64, outputTokens: u64, cachedReadTokens: u64, cachedWriteTokens: u64, totalTokens: u64}`; `totalTokens` = sum of the four | yes |
 | `_meta.piAcp.warning` (message chunk) | new | on an `agent_message_chunk`: `{"piAcp": {"warning": "extension_ui_cancelled", "method": "select"\|"confirm"\|"input"\|"editor"}}` | yes |
 | Notice update | new | `SessionUpdate::Notice {severity: "warning", title: "Extension dialog cancelled", description: "<method>: <title>"}`, only when `clientCapabilities.session.notices` is present | yes |
@@ -115,7 +115,7 @@ A resume fixture scripts `get_state` with `messageCount: 3` for an existing sess
   - The crate has bins `pi-acp` (`src/main.rs`) and `fake-pi` (`src/bin/fake_pi.rs`).
   - Dependencies: `agent-client-protocol = "5"`, `tokio` (rt-multi-thread, macros, io-std, io-util, process, sync, time), `serde`, `serde_json`, `thiserror`, `uuid` (`v4`).
   - Run `cargo build`; expect success.
-  - Add `src/acp_surface.rs` with a `#[cfg(test)]` test `acp_schema_exposes_required_types`. It constructs `SessionUpdate::Notice(Notice::new(NoticeSeverity::Warning, "t"))`, `SessionUpdate::UsageUpdate(UsageUpdate::new(1, 2).cost(Cost::new(0.1, "USD")))`, `SessionCapabilities::new()` with `resume` and `close` set, and `McpCapabilities` with `http: true`, all from `agent_client_protocol::schema::v1`. Run it; expect PASS. It guards the crate version against missing stable types.
+  - Add `src/acp_surface.rs` with a `#[cfg(test)]` test `acp_schema_exposes_required_types`. It constructs `SessionUpdate::Notice(Notice::new(NoticeSeverity::Warning, "t"))`, `SessionUpdate::UsageUpdate(UsageUpdate::new(1, 2).cost(Cost::new(0.1, "USD")))`, `SessionCapabilities::new()` with `resume` and `close` set, and `McpCapabilities` with `http: true`, all from `agent_client_protocol::v1::schema`. Run it; expect PASS. It guards the crate version against missing stable types.
 - [ ] **Step 2:** Write the failing tests in `tests/stdio_transport.rs`:
   - `version_flag_prints_version_without_stdin`: the output equals `format!("pi-acp {}\n", env!("CARGO_PKG_VERSION"))` and the exit code is 0;
   - `malformed_frame_gets_parse_error_and_loop_continues`: send `not json`, then a valid request; the first frame has `error.code == -32700` and `id == null`, and the second frame answers id 2;
@@ -484,6 +484,7 @@ A resume fixture scripts `get_state` with `messageCount: 3` for an existing sess
 - Allowlist with an MCP pattern → `tests/session_launch.rs::allowlist_with_mcp_pattern_is_verbatim`
 - Exclusion wins over the allowlist → `tests/session_launch.rs::exclusion_wins_over_allowlist`
 - Interactive tool named in the allowlist → `tests/session_launch.rs::interactive_tool_in_allowlist_stays_excluded`
+- Empty or modifier allowlist → `tests/session_launch.rs::empty_or_modifier_allowlist_is_rejected`
 - Invalid metadata → `tests/session_launch.rs::invalid_meta_is_rejected_without_spawn`
 - Options advertised → `tests/config_options.rs::options_advertised_with_current_values`
 - Switch model → `tests/config_options.rs::model_switch_sends_set_model_and_returns_options`

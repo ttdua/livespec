@@ -127,7 +127,7 @@ MCP servers given in `session/new` or `session/resume` SHALL be registered in th
 - HTTP servers keep their URL and headers;
 - their tools are declared to the model directly.
 
-pi MUST NOT receive MCP servers that the session did not declare. SSE servers MUST be rejected with `-32602`. When delivery fails, the request MUST fail with `-32005`.
+pi MUST NOT receive an MCP server list from the adapter's own environment. The runtime's own MCP configuration is kept. SSE servers MUST be rejected with `-32602`. When delivery fails, the request MUST fail with `-32005`.
 
 #### Scenario: Stdio MCP server is callable
 - **WHEN** `session/new` declares a stdio MCP server `docs`
@@ -193,8 +193,13 @@ Every key is optional. pi's known interactive tools MUST always be excluded.
 ### Requirement: Session metadata validation
 The adapter SHALL reject an invalid `_meta.piAcp` value with `-32602` naming the key, and MUST spawn no process. Invalid values are:
 - `tools` or `excludeTools` that are not an array of non-empty strings without commas;
+- a `tools` array that is empty, or that has an entry which is blank after trimming or starts with `+` or `-`;
 - a `skills` entry that is not an absolute path;
 - a `title` that is not a non-empty string.
+
+#### Scenario: Empty or modifier allowlist
+- **WHEN** `_meta.piAcp.tools` is `[]` or `["-bash"]`
+- **THEN** the adapter answers `-32602` with a message naming `tools` and spawns no process
 
 #### Scenario: Invalid metadata
 - **WHEN** `_meta.piAcp.skills` contains a relative path
