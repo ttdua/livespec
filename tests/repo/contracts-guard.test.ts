@@ -122,3 +122,36 @@ describe("findViolations", () => {
     ).toEqual([]);
   });
 });
+
+const ENTRIES = ["index.ts", "fakes/index.ts", "system/index.ts"];
+
+function reachable(files: SourceFile[], entry: string): SourceFile[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const seen = new Set<string>();
+  const queue = [`${SRC}${entry}`];
+  while (queue.length > 0) {
+    const path = queue.pop() as string;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const text = byPath.get(path)?.text;
+    if (text === undefined) continue;
+    for (const spec of specifiers(stripComments(text))) {
+      if (spec.startsWith(".")) queue.push(resolve("/", path, "..", spec).slice(1));
+    }
+  }
+  return [...seen].flatMap((path) => byPath.get(path) ?? []);
+}
+
+describe("entries", () => {
+  test("entries never reach bun:test", async () => {
+    const files = await loadSources();
+    for (const entry of ENTRIES) {
+      const modules = reachable(files, entry);
+      expect(modules.length).toBeGreaterThan(1);
+      const offenders = modules.filter((m) =>
+        specifiers(stripComments(m.text)).includes("bun:test"),
+      );
+      expect(offenders.map((m) => m.path)).toEqual([]);
+    }
+  });
+});

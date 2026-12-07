@@ -4,6 +4,9 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fakes": "./src/fakes/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./system": "./src/system/index.ts"
   }
 }
