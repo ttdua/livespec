@@ -16,7 +16,7 @@
 - **Branch**: `change/project-settings`
 - **Base branch**: `main`
 - **Final state**: `pr-updated` (worktree branch `project-settings` fast-forwarded into the feature branch at `0cef4f9`; feature branch pushed to `origin`)
-- **PR URL**: N/A (no PR yet; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/79`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` — updated if a PR is opened in this finalize run
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/79#issuecomment-7487215741)
 
 ---
 
