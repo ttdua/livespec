@@ -14,6 +14,7 @@ import {
   type WorktreeInfo,
 } from "@livespec/contracts";
 import type { Async } from "@livespec/contracts";
+import { plainArgs } from "./args.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath, pathExists } from "./paths.ts";
@@ -41,6 +42,8 @@ export class GitCli implements GitPort {
   }
 
   async clone(url: string, dir: string, auth?: GitAuth): G<void> {
+    const plain = plainArgs(url, dir);
+    if (!plain.ok) return plain;
     const target = await canonicalPath(dir);
     const existed = await pathExists(target);
     const result = await this.#exec.run(["clone", "--origin", "origin", "--", url, target], {
@@ -53,6 +56,8 @@ export class GitCli implements GitPort {
   }
 
   async getConfig(repoDir: string, key: string): G<string | null> {
+    const plain = plainArgs(key);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     const result = await this.#exec.raw(["config", "--local", "--get", key], { cwd: cwd.value });
@@ -64,6 +69,8 @@ export class GitCli implements GitPort {
   }
 
   async setConfig(repoDir: string, key: string, value: string): G<void> {
+    const plain = plainArgs(key);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     return this.#discard(
@@ -96,6 +103,8 @@ export class GitCli implements GitPort {
     repoDir: string,
     opts: { readonly path: string; readonly branch: string; readonly from: string },
   ): G<WorktreeInfo> {
+    const plain = plainArgs(opts.branch, opts.from);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     const path = await canonicalPath(opts.path);
@@ -146,6 +155,8 @@ export class GitCli implements GitPort {
   }
 
   async deleteBranch(repoDir: string, branch: string): G<void> {
+    const plain = plainArgs(branch);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     const known = await this.#exec.raw(
@@ -195,6 +206,8 @@ export class GitCli implements GitPort {
   }
 
   async readCommit(dir: string, ref: string): G<CommitInfo> {
+    const plain = plainArgs(ref);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const format = "--format=%H%x00%P%x00%B%x00%(trailers:only,unfold)";
@@ -205,6 +218,8 @@ export class GitCli implements GitPort {
   }
 
   async resolveRef(dir: string, ref: string): G<string> {
+    const plain = plainArgs(ref);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const result = await this.#exec.raw(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
@@ -216,6 +231,8 @@ export class GitCli implements GitPort {
   }
 
   async isAncestor(dir: string, ancestor: string, descendant: string): G<boolean> {
+    const plain = plainArgs(ancestor, descendant);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const result = await this.#exec.raw(["merge-base", "--is-ancestor", ancestor, descendant], {
@@ -228,6 +245,8 @@ export class GitCli implements GitPort {
   }
 
   async merge(dir: string, ref: string, opts: { readonly message: string }): G<MergeOutcome> {
+    const plain = plainArgs(ref);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const clean = await this.#requireClean(cwd.value);
@@ -241,6 +260,8 @@ export class GitCli implements GitPort {
   }
 
   async fastForward(dir: string, ref: string): G<string> {
+    const plain = plainArgs(ref);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const clean = await this.#requireClean(cwd.value);
@@ -255,6 +276,8 @@ export class GitCli implements GitPort {
     dir: string,
     opts: { readonly url: string; readonly branch: string; readonly auth?: GitAuth },
   ): G<void> {
+    const plain = plainArgs(opts.url, opts.branch);
+    if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
     const refspec = `refs/heads/${opts.branch}:refs/heads/${opts.branch}`;

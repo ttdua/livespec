@@ -30,6 +30,7 @@ export type ExecConfig = {
 };
 
 const MIN_VERSION = [2, 32] as const;
+const TOO_OLD: GitFailure = domainError("failed", "git 2.32 or later is required");
 const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };
 
 function versionTooOld(output: string): boolean {
@@ -85,13 +86,25 @@ export class GitExec {
   }
 
   async #checkVersion(): Promise<GitFailure | null> {
+    const version = await this.#probeVersion();
+    // Only a definite answer is cached; transient failures are retried.
+    if (version !== null && version !== TOO_OLD) this.#version = undefined;
+    return version;
+  }
+
+  async #probeVersion(): Promise<GitFailure | null> {
     try {
       const result = await this.#runner(["--version"], {
         env: this.#env,
         timeoutMs: this.#localTimeoutMs,
       });
-      if (result.code === 0 && !versionTooOld(result.stdout)) return null;
-      return domainError("failed", "git 2.32 or later is required");
+      if (result.timedOut) return domainError("failed", "git --version timed out");
+      if (result.code !== 0) {
+        const detail = result.stderr.trim() || `exit code ${result.code}`;
+        return domainError("failed", `git --version failed: ${detail}`);
+      }
+      if (versionTooOld(result.stdout)) return TOO_OLD;
+      return null;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return domainError("failed", `git is not available: ${reason}`);

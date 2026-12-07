@@ -1,4 +1,3 @@
-import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { domainError, err, ok } from "@livespec/contracts";
 import type { GitExec, GitResult } from "./exec.ts";
@@ -22,7 +21,7 @@ export async function repositoryRoot(exec: GitExec, dir: string): Promise<GitRes
     return err(domainError("not-found", `no such directory: ${dir}`));
   const top = await exec.raw(["rev-parse", "--show-toplevel"], { cwd: canonical });
   if (!top.ok) return top;
-  if (top.value.code !== 0 || realpathSync(top.value.stdout.trim()) !== canonical) {
+  if (top.value.code !== 0 || (await canonicalPath(top.value.stdout.trim())) !== canonical) {
     return err(domainError("not-found", `not a git repository: ${dir}`));
   }
   return ok(canonical);

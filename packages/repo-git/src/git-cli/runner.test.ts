@@ -24,4 +24,14 @@ describe("bunCommandRunner", () => {
     });
     expect(result.timedOut).toBe(true);
   });
+
+  test("returns promptly although a child keeps the pipes open", async () => {
+    const started = performance.now();
+    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 100,
+    });
+    expect(result.timedOut).toBe(true);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });

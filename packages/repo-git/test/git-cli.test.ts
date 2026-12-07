@@ -178,3 +178,97 @@ describe("environment and version", () => {
     expect(result).toEqual(err(domainError("failed", "git is not available: spawn exploded")));
   });
 });
+
+describe("hardening", () => {
+  const stub =
+    (
+      reply: (args: readonly string[]) => {
+        code: number | null;
+        stdout?: string;
+        stderr?: string;
+        timedOut?: boolean;
+      },
+    ): CommandRunner =>
+    async (args) => {
+      const r = reply(args);
+      return {
+        code: r.code,
+        stdout: r.stdout ?? "",
+        stderr: r.stderr ?? "",
+        timedOut: r.timedOut ?? false,
+      };
+    };
+
+  test("values that look like options are refused before git runs", async () => {
+    const runner = recordingCommandRunner(
+      stub(() => ({ code: 0, stdout: "git version 2.40.0\n" })),
+    );
+    const git = new GitCli({ runner });
+    const dir = makeTemp();
+    const bad = "--upload-pack=x";
+    const results = await Promise.all([
+      git.clone(bad, join(dir, "c")),
+      git.resolveRef(dir, bad),
+      git.isAncestor(dir, bad, "main"),
+      git.isAncestor(dir, "main", bad),
+      git.merge(dir, bad, { message: "m" }),
+      git.fastForward(dir, bad),
+      git.readCommit(dir, bad),
+      git.addWorktree(dir, { path: join(dir, "w"), branch: bad, from: "main" }),
+      git.addWorktree(dir, { path: join(dir, "w"), branch: "b", from: bad }),
+      git.deleteBranch(dir, bad),
+      git.push(dir, { url: bad, branch: "b" }),
+      git.push(dir, { url: "file:///x", branch: bad }),
+      git.getConfig(dir, bad),
+      git.setConfig(dir, bad, "v"),
+    ]);
+    for (const r of results) expect(!r.ok && r.error.code).toBe("failed");
+    expect(runner.calls).toHaveLength(0);
+  });
+
+  test("a top level that cannot be resolved is not-found, not a throw", async () => {
+    const dir = makeTemp();
+    const runner = stub((args) =>
+      args[0] === "--version"
+        ? { code: 0, stdout: "git version 2.40.0\n" }
+        : { code: 0, stdout: "/definitely/missing/top\n" },
+    );
+    const result = await new GitCli({ runner }).status(dir);
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
+  test("a timed-out version check reports the cause and is retried", async () => {
+    let calls = 0;
+    const runner = stub((args) => {
+      if (args[0] !== "--version") return { code: 1 };
+      calls++;
+      return calls === 1
+        ? { code: null, timedOut: true }
+        : { code: 0, stdout: "git version 2.40.0\n" };
+    });
+    const git = new GitCli({ runner });
+    const first = await git.getConfig(makeTemp(), "a.b");
+    expect(!first.ok && first.error.message).toContain("timed out");
+    expect(!first.ok && first.error.message).not.toContain("2.32 or later");
+    await git.getConfig(makeTemp(), "a.b");
+    expect(calls).toBe(2);
+  });
+
+  test("a failing version check reports its stderr", async () => {
+    const runner = stub(() => ({ code: 127, stderr: "git: command not found" }));
+    const result = await new GitCli({ runner }).getConfig(makeTemp(), "a.b");
+    expect(!result.ok && result.error.message).toContain("command not found");
+  });
+
+  test("a too-old version stays cached", async () => {
+    let calls = 0;
+    const runner = stub(() => {
+      calls++;
+      return { code: 0, stdout: "git version 2.31.0\n" };
+    });
+    const git = new GitCli({ runner });
+    await git.getConfig(makeTemp(), "a.b");
+    await git.getConfig(makeTemp(), "a.b");
+    expect(calls).toBe(1);
+  });
+});
