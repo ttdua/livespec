@@ -1,5 +1,5 @@
 import type { Entry } from "@livespec/adapter-bun";
-import { homedir } from "node:os";
+import { loadAppConfig, readProcessInput } from "@livespec/config";
 import { spawnDetached } from "#lib/server/daemon/browser.ts";
 import { runDaemon } from "#lib/server/daemon/daemon.ts";
 import { isAlive, probe } from "#lib/server/daemon/process.ts";
@@ -7,10 +7,7 @@ import { isAlive, probe } from "#lib/server/daemon/process.ts";
 /** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
 const start: Entry = ({ handler }) =>
   runDaemon({
-    argv: process.argv.slice(2),
-    env: process.env,
-    platform: process.platform,
-    home: homedir(),
+    loadConfig: () => loadAppConfig(readProcessInput()),
     pid: process.pid,
     handler,
     serve: (port, fetch) => Bun.serve({ hostname: "127.0.0.1", port, fetch }),

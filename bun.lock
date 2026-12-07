@@ -16,6 +16,7 @@
       "name": "@livespec/web",
       "devDependencies": {
         "@livespec/adapter-bun": "workspace:*",
+        "@livespec/config": "workspace:*",
         "@sveltejs/kit": "3.5.0",
         "@sveltejs/vite-plugin-svelte": "7.3.3",
         "svelte": "5.60.2",

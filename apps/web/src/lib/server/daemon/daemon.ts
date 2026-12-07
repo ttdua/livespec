@@ -1,6 +1,6 @@
-import { parseDaemonArgs, UsageError, type DaemonArgs } from "./args";
+import { ConfigError, type AppConfig } from "@livespec/config";
 import { openBrowser, type Spawner } from "./browser";
-import { ensureDataDir, resolveDataDir } from "./data-dir";
+import { ensureDataDir } from "./data-dir";
 import { guard, type FetchHandler } from "./guard";
 import { acquireInstance, type InstanceResult } from "./instance";
 import { listen } from "./listen";
@@ -13,10 +13,8 @@ import {
 import { createToken } from "./token";
 
 export interface DaemonDeps {
-  argv: readonly string[];
-  env: Record<string, string | undefined>;
-  platform: NodeJS.Platform;
-  home: string;
+  /** Resolves the start-up settings; rejects with `ConfigError` when they are invalid. */
+  loadConfig: () => Promise<AppConfig>;
   pid: number;
   handler: FetchHandler;
   serve: (port: number, fetch: FetchHandler) => Bun.Server<undefined>;
@@ -41,22 +39,22 @@ const message = (error: unknown): string =>
 
 const tokenedUrl = (port: number, token: string): string => `http://127.0.0.1:${port}/?t=${token}`;
 
-function present(url: string, args: DaemonArgs, deps: DaemonDeps): void {
-  if (args.open) {
-    openBrowser(url, { platform: deps.platform, env: deps.env, spawn: deps.spawn, log: deps.err });
+function present(url: string, config: AppConfig, deps: DaemonDeps): void {
+  if (config.server.open) {
+    openBrowser(url, { command: config.server.browser, spawn: deps.spawn, log: deps.err });
   } else {
     deps.out(url);
   }
 }
 
-function reportRunning(running: Running, args: DaemonArgs, deps: DaemonDeps): void {
-  present(tokenedUrl(running.port, running.token), args, deps);
+function reportRunning(running: Running, config: AppConfig, deps: DaemonDeps): void {
+  present(tokenedUrl(running.port, running.token), config, deps);
   deps.exit(0);
 }
 
 async function serveFresh(
   instance: Acquired,
-  args: DaemonArgs,
+  config: AppConfig,
   deps: DaemonDeps,
   registry: ShutdownRegistry,
 ): Promise<void> {
@@ -81,7 +79,7 @@ async function serveFresh(
   deps.onSignal("SIGTERM", onSignal("SIGTERM"));
 
   try {
-    server = listen({ port: args.port, serve: (port) => deps.serve(port, handler) });
+    server = listen({ port: config.server.port, serve: (port) => deps.serve(port, handler) });
     if (server.port === undefined) {
       throw new Error("Server started without a port");
     }
@@ -98,14 +96,13 @@ async function serveFresh(
   }
   if (stopping) return;
   deps.out(`Listening on http://127.0.0.1:${bound}/`);
-  present(tokenedUrl(bound, token), args, deps);
+  present(tokenedUrl(bound, token), config, deps);
 }
 
-async function acquire(deps: DaemonDeps): Promise<InstanceResult> {
-  const dir = resolveDataDir(deps.env, deps.platform, deps.home);
-  await ensureDataDir(dir);
+async function acquire(config: AppConfig, deps: DaemonDeps): Promise<InstanceResult> {
+  await ensureDataDir(config.dataDir);
   return acquireInstance({
-    dir,
+    dir: config.dataDir,
     pid: deps.pid,
     isAlive: deps.isAlive,
     probe: deps.probe,
@@ -114,19 +111,19 @@ async function acquire(deps: DaemonDeps): Promise<InstanceResult> {
 }
 
 export async function runDaemon(deps: DaemonDeps): Promise<void> {
-  let args: DaemonArgs;
+  let config: AppConfig;
   try {
-    args = parseDaemonArgs(deps.argv);
+    config = await deps.loadConfig();
   } catch (error) {
     deps.err(message(error));
-    deps.exit(error instanceof UsageError ? error.exitCode : 1);
+    deps.exit(error instanceof ConfigError ? error.exitCode : 1);
     return;
   }
 
   try {
-    const instance = await acquire(deps);
-    if (instance.kind === "running") return reportRunning(instance, args, deps);
-    await serveFresh(instance, args, deps, deps.registry ?? defaultRegistry);
+    const instance = await acquire(config, deps);
+    if (instance.kind === "running") return reportRunning(instance, config, deps);
+    await serveFresh(instance, config, deps, deps.registry ?? defaultRegistry);
   } catch (error) {
     deps.err(message(error));
     deps.exit(1);
