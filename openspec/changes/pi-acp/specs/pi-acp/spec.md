@@ -210,7 +210,7 @@ Every `session/new` and `session/resume` response SHALL advertise:
 - a `model` option (category `model`), with values `provider/id` built from pi's available models;
 - a `thinkingLevel` option (category `thought_level`), with pi's available thinking levels.
 
-`session/set_config_option` MUST apply the value to the running pi without restarting it and MUST return the refreshed options. An unknown `configId` or an unadvertised value MUST be rejected with `-32602`.
+`session/set_config_option` MUST apply the value to the running pi without restarting it and MUST return the refreshed options. A change never alters an assistant message already being generated; it applies from pi's next LLM request. To apply a level before the next Input, a client sends it before that `session/prompt`. An unknown `configId` or an unadvertised value MUST be rejected with `-32602`.
 
 #### Scenario: Options advertised
 - **WHEN** pi reports models `anthropic/sonnet` and `openai/gpt-6` and levels `off`, `low` and `high`
@@ -222,7 +222,7 @@ Every `session/new` and `session/resume` response SHALL advertise:
 
 #### Scenario: Thought level change takes effect on the next step
 - **WHEN** a turn is streaming and the client sets `thinkingLevel` to `high`
-- **THEN** pi receives `set_thinking_level` with level `high` while the turn is still running, the response returns `thinkingLevel` with current value `high`, and the next prompt of the session runs on the same pi process, whose state reports level `high`
+- **THEN** pi receives `set_thinking_level` with level `high` before the turn settles, without the message being generated being interrupted; the response returns `thinkingLevel` with current value `high`, and the next prompt of the session runs on the same pi process, whose state reports level `high`
 
 #### Scenario: Thought level change between turns
 - **WHEN** no turn is running and the client sets `thinkingLevel` to `low`, then sends a prompt

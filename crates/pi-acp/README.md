@@ -121,8 +121,13 @@ offered if the list contains matching `mcp__<server>__*` (or exact
 | `model`         | `model`         | `<provider>/<id>`   |
 | `thinkingLevel` | `thought_level` | pi levels, verbatim |
 
-Changing `thinkingLevel` mid-turn takes effect on the next step. An unknown
-value is rejected without touching pi.
+A `thinkingLevel` change is forwarded to pi at once, but it never alters the
+assistant message being generated: pi reads the level when it prepares its next
+LLM request (after the current message and its tool calls, before queued
+steering messages). To apply a level before the next Input, send
+`session/set_config_option` before that `session/prompt`. Deciding _when_ to
+change effort is the client's job. An unknown value is rejected without
+touching pi.
 
 ## Usage and warnings
 
