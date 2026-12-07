@@ -1,7 +1,7 @@
 import { sql, type Generated } from "kysely";
 import type { ModuleMigrations } from "../migrations";
 
-/** Lifecycle of an effect; `done` and `failed` are terminal until `retryFailed`. */
+/** Lifecycle of an effect. `done` is terminal; `failed` waits for `retryFailed`. */
 export type EffectState = "pending" | "running" | "done" | "failed";
 
 /** Row of `store_effects`, the transactional outbox. */

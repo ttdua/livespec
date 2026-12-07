@@ -33,14 +33,21 @@ export const itemsModule: ModuleMigrations = {
 
 ## Compose the database
 
-The application composes `OutboxTables` with its module tables. Open the store once and run migrations at startup.
+The application composes `OutboxTables` with its module tables, opens the store once and runs migrations at startup.
 
 ```ts
-import { migrateToLatest, openStore, storeMigrations, type OutboxTables } from "@livespec/store";
+import {
+  migrateToLatest,
+  openStore,
+  storeMigrations,
+  type Clock,
+  type OutboxTables,
+} from "@livespec/store";
 
 type Database = OutboxTables & ItemTables;
 
-const db = openStore<Database>(path);
+const clock: Clock = { now: () => new Date() };
+const db = openStore<Database>("data/app.sqlite");
 await migrateToLatest(db, [storeMigrations, itemsModule]);
 ```
 
@@ -53,6 +60,8 @@ await migrateToLatest(db, [storeMigrations, itemsModule]);
 ```ts
 import { transact, type UnitOfWork } from "@livespec/store";
 
+type ItemAdded = { type: "item-added" };
+
 const result = await transact(db, clock, async (uow: UnitOfWork<Database, ItemAdded>) => {
   await uow.trx.insertInto("items").values({ name: "a" }).execute();
   uow.recordEvent({ type: "item-added" });
@@ -63,6 +72,7 @@ const result = await transact(db, clock, async (uow: UnitOfWork<Database, ItemAd
   });
   return 1;
 });
+// result: { value: 1, events: [{ type: "item-added" }], enqueuedEffects: [...] }
 ```
 
 Annotate the unit parameter (or pass `E` explicitly); otherwise the event type infers as `unknown`.
@@ -73,7 +83,7 @@ The store has one connection. Inside a unit, use only `uow.trx`. Never call `tra
 
 ## Run effects
 
-Register a handler per effect `kind`, then create a dispatcher. Call `start()` once at startup; it recovers interrupted effects and runs due ones. After a commit whose `result.enqueuedEffects` is non-empty, call `wake()`.
+Register a handler per effect `kind`, then create a dispatcher. Call `start()` once at startup; it recovers interrupted effects and runs due ones. After a commit whose `enqueuedEffects` is non-empty, call `wake()`.
 
 ```ts
 import { createEffectDispatcher } from "@livespec/store";
@@ -82,14 +92,19 @@ const dispatcher = createEffectDispatcher({
   db,
   clock,
   handlers: {
-    notify: async ({ idempotencyKey, payload }) => notifier.send(idempotencyKey, payload),
+    notify: async ({ idempotencyKey, payload }) => {
+      // Send to the external system with idempotencyKey; validate payload first.
+    },
   },
-  onFailed: (effect) => log.error(effect),
-  onError: (error) => log.error(error),
+  onFailed: (effect) => console.error("effect failed", effect),
+  onError: (error) => console.error("dispatcher error", error),
 });
 
 await dispatcher.start();
-// after a commit:
+
+const result = await transact(db, clock, async (uow) => {
+  /* ... */
+});
 if (result.enqueuedEffects.length > 0) await dispatcher.wake();
 ```
 
