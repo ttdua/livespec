@@ -115,7 +115,7 @@ export class InMemoryGit implements GitPort {
     const at = this.#locate(repoDir);
     if (!at.ok) return at;
     const { excludes } = at.value.repo;
-    excludes.push(...patterns.filter((p) => !excludes.includes(p)));
+    for (const p of patterns) if (!excludes.includes(p)) excludes.push(p);
     return ok(undefined);
   }
 

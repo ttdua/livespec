@@ -95,6 +95,14 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(listed).toHaveLength(1);
     });
 
+    test("exclude patterns are not repeated within one call", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      must(await s.git.addExcludes(clone, [".pi/skills/", ".pi/skills/"]));
+      const listed = (await s.readExcludes(clone)).filter((p) => p === ".pi/skills/");
+      expect(listed).toHaveLength(1);
+    });
+
     test("fetch sees new remote commits", async () => {
       const s = await setup();
       const first = await cloneFresh(s, "first");
