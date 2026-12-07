@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `project.settings-changed` (`version`, `changed`) to `EventPayloads` and `EVENT_TYPE_KEYS` in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` to 20 types and the payload check
-- [ ] 1.2 Extract the delivery loop of `InMemoryEventBus` so a non-recording bus can share it
-- [ ] 1.3 Add `createEventBus()` to `packages/contracts/src/system/` and run `describeEventBusContract` against it
+- [x] 1.1 Add `project.settings-changed` (`version`, `changed`) to `EventPayloads` and `EVENT_TYPE_KEYS` in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` to 20 types and the payload check
+- [x] 1.2 Extract the delivery loop of `InMemoryEventBus` so a non-recording bus can share it
+- [x] 1.3 Add `createEventBus()` to `packages/contracts/src/system/` and run `describeEventBusContract` against it
 
 ## 2. Projects package and domain model
 
