@@ -7,7 +7,13 @@ export async function publishAfterCommit(
   logger: Logger,
 ): Promise<void> {
   if (events.length === 0) return;
-  const report = await bus.publish(events);
+  let report;
+  try {
+    report = await bus.publish(events);
+  } catch (error) {
+    logger.warn("event publish failed", { eventIds: events.map((e) => e.id), error });
+    return;
+  }
   for (const { eventId, error } of report.failures) {
     logger.warn("event handler failed", { eventId, error });
   }

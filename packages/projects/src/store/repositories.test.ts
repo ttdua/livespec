@@ -73,7 +73,7 @@ describe("sqlite specifics", () => {
     ).rejects.toThrow();
   });
 
-  test("the unique index maps a repeated repository across separate transactions", async () => {
+  test("the unique index maps a repeated repository inserted in a later transaction", async () => {
     await seed();
     const result = await store.db
       .transaction()

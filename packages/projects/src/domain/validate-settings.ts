@@ -83,6 +83,20 @@ export function validateProjectSettingsPatch(
   return c.finish(checked as ProjectSettingsPatch);
 }
 
+const SHAPING_PATH = "settings.limits.shapingSessions";
+
+function checkShapingWithinTotal(c: IssueCollector, shaping: unknown, total: unknown): void {
+  if (typeof shaping === "number" && typeof total === "number" && shaping > total) {
+    c.at(SHAPING_PATH, "must not exceed totalSessions");
+  }
+}
+
+function checkRoot(c: IssueCollector, value: unknown): string | undefined {
+  if (isAbsolutePath(value)) return value;
+  c.at("settings.projectsRoot", "must be an absolute path");
+  return undefined;
+}
+
 function checkLimits(
   c: IssueCollector,
   raw: unknown,
@@ -95,11 +109,13 @@ function checkLimits(
   const limits = checkEntries(c, "settings.limits", raw, LIMIT_CHECKS) as NonNullable<
     AppSettingsPatch["limits"]
   >;
-  const total = limits.totalSessions ?? current.limits.totalSessions;
-  const shaping = limits.shapingSessions ?? current.limits.shapingSessions;
   const bothValid = !c.issues.some((i) => i.path.startsWith("settings.limits."));
-  if (bothValid && shaping > total) {
-    c.at("settings.limits.shapingSessions", "must not exceed totalSessions");
+  if (bothValid) {
+    checkShapingWithinTotal(
+      c,
+      limits.shapingSessions ?? current.limits.shapingSessions,
+      limits.totalSessions ?? current.limits.totalSessions,
+    );
   }
   return limits;
 }
@@ -113,8 +129,8 @@ export function validateAppSettingsPatch(
   const out: AppSettingsPatch = {};
   for (const [key, value] of Object.entries(patch)) {
     if (key === "projectsRoot") {
-      if (isAbsolutePath(value)) out.projectsRoot = value;
-      else c.at("settings.projectsRoot", "must be an absolute path");
+      const root = checkRoot(c, value);
+      if (root !== undefined) out.projectsRoot = root;
     } else if (key === "limits") {
       const limits = checkLimits(c, value, current);
       if (limits !== undefined) out.limits = limits;
@@ -146,7 +162,7 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
   }
   const root = value["projectsRoot"];
   if (!Object.hasOwn(value, "projectsRoot")) c.at("settings.projectsRoot", "required");
-  else if (!isAbsolutePath(root)) c.at("settings.projectsRoot", "must be an absolute path");
+  else checkRoot(c, root);
   const rawLimits = value["limits"];
   let limits: Record<string, unknown> = {};
   if (!Object.hasOwn(value, "limits")) c.at("settings.limits", "required");
@@ -154,14 +170,7 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
   else {
     limits = checkEntries(c, "settings.limits", rawLimits, LIMIT_CHECKS);
     requireKeys(c, "settings.limits", rawLimits, LIMIT_CHECKS.keys());
-    const { totalSessions, shapingSessions } = limits;
-    if (
-      typeof totalSessions === "number" &&
-      typeof shapingSessions === "number" &&
-      shapingSessions > totalSessions
-    ) {
-      c.at("settings.limits.shapingSessions", "must not exceed totalSessions");
-    }
+    checkShapingWithinTotal(c, limits["shapingSessions"], limits["totalSessions"]);
   }
   return c.finish({ projectsRoot: root, limits } as AppSettings);
 }

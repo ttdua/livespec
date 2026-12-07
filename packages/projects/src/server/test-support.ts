@@ -21,10 +21,12 @@ import { createProjectService } from "./project-service.ts";
 export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
 export type RecordedLog = { level: string; msg: string; fields?: LogFields };
 
-export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
+export function recordingTracer(): Tracer & { spans: RecordedSpan[]; errors: unknown[] } {
   const spans: RecordedSpan[] = [];
+  const errors: unknown[] = [];
   return {
     spans,
+    errors,
     span<T>(name: string, fn: (span: Span) => T, attributes?: SpanAttributes): T {
       const rec: RecordedSpan = { name, attributes: { ...attributes } };
       spans.push(rec);
@@ -32,7 +34,9 @@ export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
         setAttribute: (k, v) => {
           rec.attributes[k] = v;
         },
-        recordError: () => {},
+        recordError: (e) => {
+          errors.push(e);
+        },
       });
     },
   };
