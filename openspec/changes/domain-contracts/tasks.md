@@ -14,10 +14,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `ports/clock/port.ts`, `ports/id-generator/port.ts` interfaces
-- [ ] 2.2 `testing/clock.ts` and `testing/id-generator.ts` contract suites
-- [ ] 2.3 `ManualClock` and `SequentialIdGenerator` fakes passing their suites plus fake-specific tests
-- [ ] 2.4 `system/clock.ts` (`systemClock`) and `system/id-generator.ts` (`systemIdGenerator`) passing the same suites
+- [x] 2.1 `ports/clock/port.ts`, `ports/id-generator/port.ts` interfaces
+- [x] 2.2 `testing/clock.ts` and `testing/id-generator.ts` contract suites
+- [x] 2.3 `ManualClock` and `SequentialIdGenerator` fakes passing their suites plus fake-specific tests
+- [x] 2.4 `system/clock.ts` (`systemClock`) and `system/id-generator.ts` (`systemIdGenerator`) passing the same suites
 
 ## 3. Domain events and EventBus
 
