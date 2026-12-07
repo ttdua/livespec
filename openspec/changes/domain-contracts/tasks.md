@@ -2,13 +2,13 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/contracts` (`package.json` with root export, no `dependencies`) and run `bun install` so `bun.lock` gains the workspace
-- [ ] 1.2 `kernel/result.ts` and `kernel/errors.ts`: `Result`, `ok`, `err`, `DomainError`, `domainError` with tests
-- [ ] 1.3 `kernel/ids.ts`: id kinds, branded `Id<K>` aliases and `parseId` with tests (valid, empty, whitespace, control character, 201 characters, kind mixing via `@ts-expect-error`)
-- [ ] 1.4 `kernel/values.ts`: every value set, `isOneOf`, `CAPABILITY_TAGS`, `OPERATING_TRAITS`, `NEED_WEIGHTS`, `TagNeed` with tests pinning exact lists and order
-- [ ] 1.5 `kernel/records.ts`: `TokenUsage`, `addUsage`, `RepoRef`, `ModelRef`, `sameModel` with tests
-- [ ] 1.6 `src/index.ts` re-exporting the kernel
-- [ ] 1.7 `tests/repo/contracts-guard.test.ts`: no `dependencies`, foreign imports, `bun:test` outside `testing/` and tests, ambient time, randomness and `Bun.` outside `system/`
+- [x] 1.1 Create `packages/contracts` (`package.json` with root export, no `dependencies`) and run `bun install` so `bun.lock` gains the workspace
+- [x] 1.2 `kernel/result.ts` and `kernel/errors.ts`: `Result`, `ok`, `err`, `DomainError`, `domainError` with tests
+- [x] 1.3 `kernel/ids.ts`: id kinds, branded `Id<K>` aliases and `parseId` with tests (valid, empty, whitespace, control character, 201 characters, kind mixing via `@ts-expect-error`)
+- [x] 1.4 `kernel/values.ts`: every value set, `isOneOf`, `CAPABILITY_TAGS`, `OPERATING_TRAITS`, `NEED_WEIGHTS`, `TagNeed` with tests pinning exact lists and order
+- [x] 1.5 `kernel/records.ts`: `TokenUsage`, `addUsage`, `RepoRef`, `ModelRef`, `sameModel` with tests
+- [x] 1.6 `src/index.ts` re-exporting the kernel
+- [x] 1.7 `tests/repo/contracts-guard.test.ts`: no `dependencies`, foreign imports, `bun:test` outside `testing/` and tests, ambient time, randomness and `Bun.` outside `system/`
 
 ## 2. Clock and IdGenerator
 
