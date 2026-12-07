@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
@@ -272,3 +272,85 @@ describe("hardening", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("GitCli credentialed commands", () => {
+  test("planted hooks and fsmonitor do not run with a token", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const hooks = join(s.workDir, "hooks");
+    const marker = join(s.workDir, "marker");
+    const monitor = join(s.workDir, "monitor.sh");
+    await Bun.write(
+      join(hooks, "pre-push"),
+      `#!/bin/sh\nenv > "${marker}"\n`,
+    );
+    await Bun.write(monitor, `#!/bin/sh\nenv > "${marker}"\n`);
+    Bun.spawnSync(["chmod", "+x", join(hooks, "pre-push"), monitor]);
+    must(await s.git.setConfig(clone, "core.hooksPath", hooks));
+    must(await s.git.setConfig(clone, "core.fsmonitor", monitor));
+    must(await s.git.setConfig(clone, "user.name", "t"));
+    await s.writeFile(clone, "x.txt", "x");
+    must(await s.git.commitAll(clone, { message: "x" }));
+    must(await s.git.setConfig(clone, "core.fsmonitor", monitor));
+    unlinkMarker(marker);
+    must(
+      await s.git.push(clone, {
+        url: s.remoteUrl,
+        branch: "main",
+        auth: { username: "u", token: "tok-123" },
+      }),
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("a failed merge leaves no MERGE_HEAD and needs no identity", async () => {
+    const bare = cliSubject({ runner: undefined });
+    const clone = join(bare.workDir, "clone");
+    must(await bare.git.clone(bare.remoteUrl, clone));
+    const mk = async (name: string, content: string) => {
+      const path = join(bare.workDir, `wt-${name}`);
+      must(await bare.git.addWorktree(clone, { path, branch: name, from: "main" }));
+      await bare.writeFile(path, `${name}.txt`, content);
+      must(await bare.git.commitAll(path, { message: name }));
+      return path;
+    };
+    const a = await mk("a", "a");
+    await mk("b", "b");
+    const noIdentity = new GitCli({
+      env: {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: join(bare.workDir, "h"),
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "user.useConfigOnly",
+        GIT_CONFIG_VALUE_0: "true",
+      },
+    });
+    const failed = await noIdentity.merge(a, "b", { message: "m" });
+    expect(failed.ok).toBe(false);
+    const probe = Bun.spawnSync(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: a });
+    expect(probe.exitCode).not.toBe(0);
+    const status = await noIdentity.status(a);
+    expect(status.ok && status.value.clean).toBe(true);
+    const withId = new GitCli({
+      env: {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: join(bare.workDir, "h"),
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "user.useConfigOnly",
+        GIT_CONFIG_VALUE_0: "true",
+        GIT_AUTHOR_NAME: "livespec",
+        GIT_AUTHOR_EMAIL: "livespec@localhost",
+        GIT_COMMITTER_NAME: "livespec",
+        GIT_COMMITTER_EMAIL: "livespec@localhost",
+      },
+    });
+    must(await withId.merge(a, "b", { message: "m" }));
+  });
+});
+
+function unlinkMarker(path: string): void {
+  rmSync(path, { force: true });
+}

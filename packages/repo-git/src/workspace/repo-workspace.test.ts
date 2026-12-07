@@ -300,6 +300,20 @@ describe("RepoWorkspace", () => {
     expect(code(await ws.fastForwardMain(REPO, { branch: "develop", auth: AUTH }))).toBe("failed");
   });
 
+  test("a rewritten origin is refused before any credentialed call", async () => {
+    const { git, ws } = await opened();
+    must(await ws.openChange(change(), { from: "main" }));
+    must(await git.setConfig(CLONE, "remote.origin.url", "ssh://evil.example/x.git"));
+    expect(code(await ws.push(REPO, { branch: "livespec/add-login", auth: AUTH }))).toBe(
+      "invalid-name",
+    );
+    expect(code(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }))).toBe(
+      "invalid-name",
+    );
+    must(await git.setConfig(CLONE, "remote.origin.url", URL_));
+    must(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }));
+  });
+
   test("integration branch cannot be pushed", async () => {
     const { ws } = await opened();
     for (const branch of ["main", "livespec/x:main"]) {

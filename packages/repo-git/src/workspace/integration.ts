@@ -1,13 +1,14 @@
 import {
   domainError,
   err,
+  ok,
   type Async,
   type GitAuth,
   type GitPort,
   type Logger,
 } from "@livespec/contracts";
 import { invalidName, type RepoWorkspaceErrorCode } from "./errors.ts";
-import { clonePath, isOwnerOrRepo, isPushBranch } from "./names.ts";
+import { checkUrl, clonePath, isOwnerOrRepo, isPushBranch } from "./names.ts";
 import type { Operation } from "./operation.ts";
 import type { RepoRef } from "./refs.ts";
 
@@ -18,8 +19,10 @@ export class Integration {
   readonly #git: GitPort;
   readonly #op: Operation;
   readonly #logger: Logger;
+  readonly #schemes: readonly string[];
 
-  constructor(git: GitPort, op: Operation, logger: Logger) {
+  constructor(git: GitPort, op: Operation, logger: Logger, schemes: readonly string[]) {
+    this.#schemes = schemes;
     this.#git = git;
     this.#op = op;
     this.#logger = logger;
@@ -52,9 +55,8 @@ export class Integration {
     }
     const clone = clonePath(ref);
     return this.#op.run("push", clone, { owner: ref.owner, repo: ref.repo }, async () => {
-      const url = await this.#git.getConfig(clone, "remote.origin.url");
+      const url = await this.#originUrl(clone);
       if (!url.ok) return url;
-      if (url.value === null) return err(domainError("not-found", "clone has no origin url"));
       return this.#git.push(clone, { url: url.value, branch: opts.branch, auth: opts.auth });
     });
   }
@@ -68,10 +70,21 @@ export class Integration {
     );
   }
 
+  /** The stored origin, re-validated before any credentialed call. */
+  async #originUrl(clone: string): Out<string> {
+    const url = await this.#git.getConfig(clone, "remote.origin.url");
+    if (!url.ok) return url;
+    if (url.value === null) return err(domainError("not-found", "clone has no origin url"));
+    const checked = checkUrl(url.value, this.#schemes);
+    return checked.ok ? ok(url.value) : checked;
+  }
+
   async #fastForward(
     clone: string,
     opts: { readonly branch: string; readonly auth?: GitAuth },
   ): Out<string> {
+    const origin = await this.#originUrl(clone);
+    if (!origin.ok) return origin;
     const fetched = await this.#git.fetch(clone, opts.auth);
     if (!fetched.ok) return fetched;
     const status = await this.#git.status(clone);

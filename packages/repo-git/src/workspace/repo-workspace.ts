@@ -35,7 +35,7 @@ export class RepoWorkspace {
     const op = new Operation(createSerialQueue(), deps.logger, deps.tracer);
     this.#clones = new ProjectClones(deps.git, op, deps.schemes ?? ["https:"]);
     this.#worktrees = new WorktreeLifecycle(deps.git, op, deps.logger);
-    this.#integration = new Integration(deps.git, op, deps.logger);
+    this.#integration = new Integration(deps.git, op, deps.logger, deps.schemes ?? ["https:"]);
   }
 
   openProject(ref: RepoRef, opts: { url: string; auth?: GitAuth }): Out<ProjectClone> {

@@ -282,7 +282,7 @@ export class GitCli implements GitPort {
     if (!cwd.ok) return cwd;
     const refspec = `refs/heads/${opts.branch}:refs/heads/${opts.branch}`;
     return this.#discard(
-      await this.#exec.run(["push", opts.url, refspec], {
+      await this.#exec.run(["push", "--no-verify", opts.url, refspec], {
         cwd: cwd.value,
         auth: opts.auth,
         network: true,
@@ -306,7 +306,7 @@ export class GitCli implements GitPort {
     return err(domainError("dirty", "worktree has uncommitted changes"));
   }
 
-  /** Abort a failed merge, reporting conflicts with their paths. */
+  /** Abort a failed merge; conflicts are reported with their paths. */
   async #mergeFailure(
     cwd: string,
     args: readonly string[],
@@ -314,9 +314,9 @@ export class GitCli implements GitPort {
   ): Promise<GitResult<never>> {
     const unmerged = await this.#exec.run(["diff", "--name-only", "--diff-filter=U"], { cwd });
     const paths = unmerged.ok ? unmerged.value.stdout.split("\n").filter((p) => p !== "") : [];
+    // Best effort: no MERGE_HEAD may outlive a failed merge.
+    await this.#exec.raw(["merge", "--abort"], { cwd });
     if (paths.length === 0) return err(this.#exec.failure(args, merged));
-    const aborted = await this.#exec.run(["merge", "--abort"], { cwd });
-    if (!aborted.ok) return aborted;
     return err(domainError("conflict", `merge conflict in ${paths.join(", ")}`, { paths }));
   }
 }
