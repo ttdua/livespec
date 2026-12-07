@@ -31,9 +31,9 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Implement `@livespec/telemetry/client` (`readPageConfig`, `startBrowserTelemetry` with dynamic import of `@sentry/sveltekit`, `browserTracingIntegration`, scrubber hooks, `service: "browser"`)
-- [ ] 4.2 Add `apps/web/src/hooks.client.ts` (`init`, `handleError`) using it
-- [ ] 4.3 Add a repository test that builds the web app and asserts a configured DSN string never appears in the client assets
+- [x] 4.1 Implement `@livespec/telemetry/client` (`readPageConfig`, `startBrowserTelemetry` with dynamic import of `@sentry/sveltekit`, `browserTracingIntegration`, scrubber hooks, `service: "browser"`)
+- [x] 4.2 Add `apps/web/src/hooks.client.ts` (`init`, `handleError`) using it
+- [x] 4.3 Add a repository test that builds the web app and asserts a configured DSN string never appears in the client assets
 
 ## 5. Outbox effect spans
 
