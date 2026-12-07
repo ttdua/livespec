@@ -1,0 +1,82 @@
+import type { Async } from "../../kernel/result.ts";
+
+export type GitErrorCode =
+  | "not-found"
+  | "exists"
+  | "dirty"
+  | "conflict"
+  | "not-fast-forward"
+  | "rejected"
+  | "nothing-to-commit"
+  | "unauthorized"
+  | "failed";
+
+/** Per-call credentials; never persisted in the repository config. */
+export type GitAuth = { readonly username: string; readonly token: string };
+
+export type WorktreeInfo = {
+  readonly path: string;
+  readonly branch: string | null;
+  readonly head: string;
+};
+
+export type GitStatus = {
+  readonly branch: string | null;
+  readonly head: string;
+  readonly clean: boolean;
+  readonly changed: readonly string[];
+};
+
+export type Trailer = { readonly key: string; readonly value: string };
+
+export type CommitInfo = {
+  readonly sha: string;
+  /** Message without the trailer block. */
+  readonly message: string;
+  readonly trailers: readonly Trailer[];
+  readonly parents: readonly string[];
+};
+
+export type MergeOutcome = { readonly sha: string };
+
+type G<T> = Async<T, GitErrorCode>;
+
+/**
+ * Local git repositories and worktrees. `dir` is a clone or one of its
+ * worktrees; remote-tracking refs are `origin/<branch>`.
+ * Adapters: git CLI; fake: `InMemoryGit`.
+ */
+export interface GitPort {
+  clone(url: string, dir: string, auth?: GitAuth): G<void>;
+  getConfig(repoDir: string, key: string): G<string | null>;
+  setConfig(repoDir: string, key: string, value: string): G<void>;
+  /** Append patterns to the local exclude file (`.git/info/exclude`). */
+  addExcludes(repoDir: string, patterns: readonly string[]): G<void>;
+  fetch(repoDir: string, auth?: GitAuth): G<void>;
+  /** Add a worktree at `path` on the new branch `branch` cut from `from`. */
+  addWorktree(
+    repoDir: string,
+    opts: { readonly path: string; readonly branch: string; readonly from: string },
+  ): G<WorktreeInfo>;
+  listWorktrees(repoDir: string): G<readonly WorktreeInfo[]>;
+  removeWorktree(repoDir: string, path: string, opts?: { readonly force?: boolean }): G<void>;
+  status(dir: string): G<GitStatus>;
+  commitAll(
+    dir: string,
+    opts: { readonly message: string; readonly trailers?: readonly Trailer[] },
+  ): G<CommitInfo>;
+  readCommit(dir: string, ref: string): G<CommitInfo>;
+  resolveRef(dir: string, ref: string): G<string>;
+  isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
+  /**
+   * Merge commit of `ref` into the current branch. On conflict nothing changes
+   * and the error carries `details: { paths: string[] }`.
+   */
+  merge(dir: string, ref: string, opts: { readonly message: string }): G<MergeOutcome>;
+  /** Fast-forward the current branch to `ref`; returns the new head. */
+  fastForward(dir: string, ref: string): G<string>;
+  push(
+    dir: string,
+    opts: { readonly url: string; readonly branch: string; readonly auth?: GitAuth },
+  ): G<void>;
+}
