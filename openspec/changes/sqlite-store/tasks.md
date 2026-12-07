@@ -48,5 +48,5 @@ Blocked by: 4
 
 Blocked by: 5, 6
 
-- [ ] 7.1 Export the public API from `src/index.ts` with doc comments (including the at-least-once note on the handler type) and document the package's usage for later modules in `packages/store/README.md`
-- [ ] 7.2 Run `bun run check` and fix every failure
+- [x] 7.1 Export the public API from `src/index.ts` with doc comments (including the at-least-once note on the handler type) and document the package's usage for later modules in `packages/store/README.md`
+- [x] 7.2 Run `bun run check` and fix every failure
