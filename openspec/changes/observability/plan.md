@@ -69,6 +69,8 @@
 | pi-acp `scrub::scrub_value(&mut serde_json::Value)`, `scrub::scrub_log(&mut sentry::protocol::Log)` | new | same rules as TypeScript | no |
 | pi-acp `turn_trace::TurnTrace` | new | `TurnTrace::continue_from(meta: Option<&Map<String, Value>>) -> TurnTrace`; `hub() -> Arc<Hub>`; `tool_started(id, name)`; `tool_ended(id, failed: bool)`; `finish(status)`; `Turn` gains `trace: TurnTrace`. Internal additions (Task 6): `finish(&mut self, SpanStatus)` is idempotent and `Drop` finishes with `internal_error` (a panicking turn still sends its transaction); a panicked turn task is answered with JSON-RPC `-32603` | no |
 | pi-acp `PI_ACP_TEST_PANIC_ON_PROMPT` | new | test-only (ships in the binary, inert unless set; documented in `--help` as test-only): when `1` and the prompt text is `__panic__`, the turn panics | no |
+| `reportServerError(caught: ServerErrorLike): void` (`apps/web/.../composition/request.ts`) | new (Task 7 fix) | `handleError` body: captures and logs `unexpected server error` `{ status, route, message }` at `error` for unknown errors and framework errors ≥ 500, inside the request span, so the forwarding logger sends a log with the trace id; testable without kit | no |
+| `sentrySvelteKit({ autoUploadSourceMaps: false, autoInstrument: false })` (`apps/web/vite.config.ts`, from `@sentry/sveltekit/vite`) | new (Task 7 fix) | official plugin: redirects the browser tracing variant to the Svelte 5/Kit 3 one (the default `$app/stores` variant throws `app_stores_removed`) and the Kit 3 `@opentelemetry/api` re-export; `@sentry/sveltekit` is now an exact apps/web devDependency and `@opentelemetry/api` was removed | no |
 
 ---
 
