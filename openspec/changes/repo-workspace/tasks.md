@@ -68,7 +68,7 @@ Blocked by: 1, 2
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Add `test/acceptance.e2e.test.ts`, running `RepoWorkspace` + `GitCli` against the HTTP server:
+- [x] 5.1 Add `test/acceptance.e2e.test.ts`, running `RepoWorkspace` + `GitCli` against the HTTP server:
   - a plain `git push` from a change worktree fails with `disabled` and the remote is unchanged;
   - the application push succeeds and `pushurl` is kept;
   - a diverged push gives `rejected`;
