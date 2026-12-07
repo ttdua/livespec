@@ -16,7 +16,7 @@
 - **Branch**: `change/sqlite-store`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed at closeout; the push creates the remote tracking branch)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/68` (opened at finalize step 11, after the push created the remote branch)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened at step 11)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/68#issuecomment-7470797704)
 
 ---
 
