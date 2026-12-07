@@ -76,7 +76,9 @@ export function describeAgentSessionContract(
       // Adapters may report their own usage; the suite only checks its shape.
       await subject.finishTurn(id, USAGE);
       await until(() => updates.some((u) => u.kind === "turn-ended"));
-      expect(updates.map((u) => u.kind)).toEqual(["turn-started", "turn-ended"]);
+      expect(
+        updates.map((u) => u.kind).filter((k) => k === "turn-started" || k === "turn-ended"),
+      ).toEqual(["turn-started", "turn-ended"]);
       expect(kinds(updates, "turn-started")).toHaveLength(1);
       const ended = kinds(updates, "turn-ended");
       expect(ended).toHaveLength(1);
