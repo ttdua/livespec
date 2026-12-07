@@ -59,7 +59,9 @@ export function createGiteaProbe(opts: GiteaProbeOptions = {}): GiteaProbe {
       const codes = outcomes.flatMap((o) => (o.kind === "failure" ? [o.code] : []));
       const code = codes.includes("unauthorized") ? "unauthorized" : codes[0];
       if (code !== undefined) {
-        return err(domainError(code, `Gitea at ${baseUrl} could not be probed (${code})`));
+        return err(
+          domainError(code, `Gitea at ${hostLabel(baseUrl)} could not be probed (${code})`),
+        );
       }
       const missing = new Set(
         outcomes.flatMap((o) => (o.kind === "answer" && o.missing ? [o.scope] : [])),
@@ -67,6 +69,14 @@ export function createGiteaProbe(opts: GiteaProbeOptions = {}): GiteaProbe {
       return ok(GITEA_SCOPES.filter((s) => missing.has(s)));
     },
   };
+}
+
+function hostLabel(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return "the configured host";
+  }
 }
 
 async function isScopeMessage(res: Response): Promise<boolean> {

@@ -34,20 +34,30 @@ export function hostOf(url: string): string | undefined {
   }
 }
 
+function parseHttpUrl(url: string): URL | undefined {
+  try {
+    const u = new URL(url);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.host !== "" ? u : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function githubAccount(a: GhAccount): ForgeAccount {
   return { ref: `github:${a.host}:${a.user}`, forge: "github", host: a.host, user: a.user };
 }
 
 /** Never carries the login token. `undefined` when the URL is invalid. */
 export function giteaAccount(l: TeaLogin): ForgeAccount | undefined {
-  const host = hostOf(l.url);
-  if (host === undefined) return undefined;
+  const u = parseHttpUrl(l.url);
+  if (u === undefined) return undefined;
+  const host = u.host;
   return {
     ref: `gitea:${host}:${l.name}`,
     forge: "gitea",
     host,
     user: l.user,
     teaLogin: l.name,
-    baseUrl: l.url.replace(/\/+$/, ""),
+    baseUrl: `${u.origin}${u.pathname}`.replace(/\/+$/, ""),
   };
 }

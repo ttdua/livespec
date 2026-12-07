@@ -88,6 +88,15 @@ describe("gitea probe", () => {
     expect(JSON.stringify(r)).not.toContain(TOKEN);
   });
 
+  test("error message does not embed userinfo", async () => {
+    const failing = (async () => {
+      throw new Error("down");
+    }) as unknown as typeof fetch;
+    const r = await createGiteaProbe({ fetch: failing }).run("https://u:p@git.example/", TOKEN);
+    expect(!r.ok && r.error.message).toContain("git.example");
+    expect(JSON.stringify(r)).not.toContain("u:p");
+  });
+
   test("Server error", async () => {
     const { url } = gitea({ orgs: { status: 500 } });
     const r = await createGiteaProbe().run(url, TOKEN);

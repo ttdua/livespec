@@ -22,6 +22,34 @@ function setup() {
 }
 
 describe("token source", () => {
+  test("a rejected read does not poison the cache", async () => {
+    const gh = new FakeGhCli();
+    gh.setToken("github.com", "bob", "tok");
+    const original = gh.readToken.bind(gh);
+    let first = true;
+    gh.readToken = (h, u) => {
+      if (first) {
+        first = false;
+        return Promise.reject(new Error("boom tok"));
+      }
+      return original(h, u);
+    };
+    const clock = new ManualClock(new Date("2026-12-07T00:00:00Z"));
+    const { logger } = recordingLogger();
+    const tokens = createTokenSource({
+      gh,
+      tea: new FakeTeaLogins(),
+      clock,
+      logger,
+      knownTokens: createKnownTokens(),
+    });
+    const a = await tokens.token(bob);
+    expect(!a.ok && a.error.code).toBe("unavailable");
+    expect(JSON.stringify(a)).not.toContain("boom");
+    const b = await tokens.token(bob);
+    expect(b.ok && b.value).toBe("tok");
+  });
+
   test("TTL is five minutes", () => expect(TOKEN_TTL_MS).toBe(300_000));
 
   test("Active gh account does not matter", async () => {

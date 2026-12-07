@@ -26,6 +26,20 @@ describe("account", () => {
     expect(a?.baseUrl).toBe("https://h/gitea");
     expect(a?.host).toBe("h");
   });
+  test("gitea base url drops userinfo, query and hash", () => {
+    const a = giteaAccount({
+      name: "w",
+      url: "https://u:p@git.example/?x=1#h",
+      user: "d",
+      token: "",
+    });
+    expect(a?.baseUrl).toBe("https://git.example");
+    expect(a?.host).toBe("git.example");
+    expect(JSON.stringify(a)).not.toContain("u:p");
+  });
+  test("non-http scheme gives undefined", () => {
+    expect(giteaAccount({ name: "w", url: "ftp://h", user: "d", token: "" })).toBeUndefined();
+  });
   test("invalid url gives undefined", () => {
     expect(giteaAccount({ name: "w", url: "nope", user: "d", token: "" })).toBeUndefined();
     expect(hostOf("nope")).toBeUndefined();

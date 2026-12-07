@@ -1,3 +1,4 @@
+import { domainError, err } from "@livespec/contracts";
 import type { Async, Clock, ForgeErrorCode, Logger } from "@livespec/contracts";
 import type { AccountRef, Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
@@ -37,7 +38,18 @@ export function createTokenSource(d: {
   function read(c: Connection): Promise<Result> {
     const entry: Entry = { generation: ++generation };
     cache.set(c.ref, entry);
-    const pending = readToken(d, c).then((result) => {
+    const pending = readToken(d, c).then(onResult, onBrokenContract);
+    entry.pending = pending;
+    return pending;
+
+    function onBrokenContract(): Result {
+      // The adapter broke its Result contract; drop the entry so the next call re-reads.
+      if (cache.get(c.ref)?.generation === entry.generation) cache.delete(c.ref);
+      d.logger.debug("forge token read", { ref: c.ref, outcome: "unavailable" });
+      return err(domainError("unavailable", "Token read failed unexpectedly"));
+    }
+
+    function onResult(result: Result): Result {
       // A read that was replaced or cleared meanwhile must not touch the cache.
       const current = cache.get(c.ref)?.generation === entry.generation;
       if (result.ok) {
@@ -55,9 +67,7 @@ export function createTokenSource(d: {
         outcome: result.ok ? "ok" : result.error.code,
       });
       return result;
-    });
-    entry.pending = pending;
-    return pending;
+    }
   }
 
   return {

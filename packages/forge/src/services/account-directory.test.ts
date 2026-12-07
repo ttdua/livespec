@@ -40,6 +40,14 @@ describe("account directory", () => {
     expect(list.failures.map((f) => [f.forge, f.error.code])).toEqual([["github", "unavailable"]]);
   });
 
+  test("Gitea login URL userinfo is not stored", async () => {
+    const { tea, directory } = setup();
+    tea.set([{ name: "work", url: "https://u:p@git.example/", user: "dana", token: "t" }]);
+    const list = await directory.list();
+    expect(list.accounts.map((a) => a.baseUrl)).toEqual(["https://git.example"]);
+    expect(JSON.stringify(list)).not.toContain("u:p");
+  });
+
   test("no account carries a token", async () => {
     const { gh, tea, directory } = setup();
     gh.setAccounts([{ host: "github.com", user: "bob" }]);

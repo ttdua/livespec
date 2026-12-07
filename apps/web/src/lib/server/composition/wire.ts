@@ -65,12 +65,7 @@ export function wireApp(a: AppAdapters): Scope {
             logger: a.logger,
             knownTokens: a.forge.knownTokens,
           }),
-        {
-          dispose: (t) => {
-            t.clear();
-            a.forge.knownTokens.clear();
-          },
-        },
+        { dispose: (t) => t.clear() },
       ),
     )
     .bind(

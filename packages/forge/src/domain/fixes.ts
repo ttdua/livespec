@@ -23,7 +23,7 @@ export function giteaFix(c: ForgeAccount): ScopeFix {
   return {
     kind: "new-token",
     settingsUrl: `${baseUrl}/user/settings/applications`,
-    scopes: GITEA_SCOPES,
+    scopes: [...GITEA_SCOPES],
     commands: [
       `tea login delete ${name}`,
       `tea login add --name ${name} --url ${baseUrl} --token <new token>`,
