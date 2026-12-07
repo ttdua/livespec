@@ -75,14 +75,13 @@ async function spawnServer({ args = [], env = {}, dataDir }: Launch = {}) {
   });
   running.push(proc);
   const capture = { stdout: "", stderr: "" };
-  for (const name of ["stdout", "stderr"] as const) {
-    void (async () => {
-      const decoder = new TextDecoder();
-      for await (const chunk of proc[name])
-        capture[name] += decoder.decode(chunk, { stream: true });
-    })();
-  }
-  return { proc, data, capture };
+  const drains = (["stdout", "stderr"] as const).map(async (name) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of proc[name]) capture[name] += decoder.decode(chunk, { stream: true });
+  });
+  /** Resolves once both output streams have ended (after process exit). */
+  const drained = async () => void (await Promise.all(drains));
+  return { proc, data, capture, drained };
 }
 
 async function start(launch: Launch = {}) {
@@ -412,14 +411,20 @@ test("first start creates the database and log", async () => {
 
 test("container failure stops start-up", async () => {
   const data = await tempDir();
-  const { code, stderr } = await expectStartupFailure({
-    args: ["--no-open"],
+  const dbPath = join(data, "missing", "dir", "x.db");
+  const chosen = freePort();
+  const { proc, capture, drained } = await spawnServer({
+    args: ["--no-open", "--port", String(chosen)],
     dataDir: data,
-    env: { LIVESPEC_STORAGE_DATABASE_PATH: join(data, "missing", "dir", "x.db") },
+    env: { LIVESPEC_STORAGE_DATABASE_PATH: dbPath },
   });
+  const code = await Promise.race([proc.exited, Bun.sleep(5_000).then(() => "timeout" as const)]);
   expect(code).toBe(1);
-  expect(stderr.trim()).not.toBe("");
+  await drained();
+  expect(capture.stderr).toContain(dbPath);
+  expect(capture.stdout).not.toContain("Listening on");
   expect(await Bun.file(join(data, "instance.json")).exists()).toBe(false);
+  await expect(fetch(`http://127.0.0.1:${chosen}/_livespec/health`)).rejects.toThrow();
 });
 
 test("second launch does not open the database", async () => {
@@ -434,6 +439,6 @@ test("second launch does not open the database", async () => {
     Bun.sleep(5_000).then(() => "timeout" as const),
   ]);
   expect(code).toBe(0);
-  await Bun.sleep(50);
+  await second.drained();
   expect(second.capture.stderr).toBe("");
 });
