@@ -16,7 +16,7 @@
 - **Branch**: `change/app-daemon`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: N/A at receipt time (no PR existed before the push; see PR comment)
+- **PR URL**: https://github.com/ttdua/livespec/pull/70 (opened at finalize step 11; no PR existed before the push)
 
 ---
 
@@ -31,7 +31,7 @@ Deviations from the instruction, per project `AGENTS.md`: worktrees are created 
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened at step 11)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/70#issuecomment-7471832027)
 
 ---
 
