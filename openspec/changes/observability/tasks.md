@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `scripts/measure-binary.ts` (build the binary, report size and time to the first `/_livespec/health` 200) and record the `main` baseline (commit `24ad2d0`) for later comparison
-- [ ] 1.2 Scaffold `packages/telemetry` (`@livespec/telemetry`, copied from `packages/sample`) with `@livespec/contracts` and `@livespec/config` dependencies, entries `.` and `./client`
-- [ ] 1.3 Add shared scrub vectors `packages/telemetry/src/scrub.vectors.json` and the TypeScript scrubber `scrub.ts` passing them (URL token, cookies, authorization, secret keys, forge tokens, content keys, removed request fields)
-- [ ] 1.4 Add `TelemetrySettings` (`settings.ts`) from `AppConfig.telemetry` and `piAcpEnv(settings)` returning the `PI_ACP_SENTRY_*` spawn environment, `{}` without a DSN
+- [x] 1.1 Add `scripts/measure-binary.ts` (build the binary, report size and time to the first `/_livespec/health` 200) and record the `main` baseline (commit `24ad2d0`) for later comparison
+- [x] 1.2 Scaffold `packages/telemetry` (`@livespec/telemetry`, copied from `packages/sample`) with `@livespec/contracts` and `@livespec/config` dependencies, entries `.` and `./client`
+- [x] 1.3 Add shared scrub vectors `packages/telemetry/src/scrub.vectors.json` and the TypeScript scrubber `scrub.ts` passing them (URL token, cookies, authorization, secret keys, forge tokens, content keys, removed request fields)
+- [x] 1.4 Add `TelemetrySettings` (`settings.ts`) from `AppConfig.telemetry` and `piAcpEnv(settings)` returning the `PI_ACP_SENTRY_*` spawn environment, `{}` without a DSN
 
 ## 2. Daemon Sentry adapters
 
