@@ -1,8 +1,24 @@
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
-import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
+import {
+  createEventBus,
+  systemClock,
+  systemIdGenerator,
+  noopTracer,
+} from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import {
+  createGhCli,
+  createGiteaProbe,
+  createGithubScopes,
+  createKnownTokens,
+  createTeaLogins,
+  forgeMigrations,
+  type ForgeAdapters,
+  type KnownTokens,
+} from "@livespec/forge";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
+import { projectsMigrations } from "@livespec/projects";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -11,16 +27,22 @@ import {
   type DaemonTelemetry,
   type SentryBunModule,
 } from "@livespec/telemetry";
-import type { AppDatabase, Store } from "./tokens.ts";
+import { AppSettingsToken, type AppDatabase, type Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
 
 /**
- * Opens the real adapters from `config` and wires them; closes what was opened on failure.
- * Telemetry starts only when `telemetry.dsn` is set; otherwise no Sentry module is loaded.
+ * Opens the real adapters from `config`, wires them and ensures app settings for `home`; closes what
+ * was opened on failure. Telemetry starts only when `telemetry.dsn` is set; otherwise no Sentry module
+ * is loaded, and a failing SDK start degrades to no telemetry.
  */
 export async function composeApp(
   config: AppConfig,
-  deps: { err?: (m: string) => void; loadSentry?: () => Promise<SentryBunModule> } = {},
+  deps: {
+    home: string;
+    err?: (m: string) => void;
+    forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
+    loadSentry?: () => Promise<SentryBunModule>;
+  },
 ): Promise<Scope> {
   const err = deps.err ?? console.error;
   const settings = telemetrySettings(config);
@@ -39,7 +61,15 @@ export async function composeApp(
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
     });
-    await migrateToLatest(store, [storeMigrations]);
+    await migrateToLatest(store, [storeMigrations, forgeMigrations, projectsMigrations]);
+    const knownTokens = createKnownTokens();
+    const forge = deps.forge?.(config, knownTokens) ?? {
+      gh: createGhCli({ knownTokens }),
+      tea: createTeaLogins(config.forge.teaConfigPaths),
+      githubScopes: createGithubScopes(),
+      giteaProbe: createGiteaProbe(),
+      knownTokens,
+    };
     const file = openFileLogger(config, err);
     const logger =
       telemetry === undefined
@@ -48,14 +78,26 @@ export async function composeApp(
             logs: config.telemetry.logs,
             level: config.log.level,
           });
-    return wireApp({
+    const scope = wireApp({
       store,
       clock: systemClock,
       ids: systemIdGenerator,
+      bus: createEventBus(),
       logger,
       tracer: noopTracer,
+      forge,
       telemetry,
     });
+    // The scope owns the store and telemetry now and closes them on dispose.
+    store = undefined;
+    telemetry = undefined;
+    try {
+      await scope.resolve(AppSettingsToken).ensure(deps.home);
+    } catch (error) {
+      await scope.dispose().catch(() => undefined);
+      throw error;
+    }
+    return scope;
   } catch (error) {
     // Closing is best effort: the original error is what the caller needs.
     await telemetry?.close().catch(() => undefined);

@@ -12,6 +12,12 @@ test("testAppConfig applies overrides over the defaults and freezes", () => {
   expect(Object.isFrozen(config.server)).toBe(true);
 });
 
+test("testAppConfig overrides forge.teaConfigPaths", () => {
+  expect(testAppConfig({ forge: { teaConfigPaths: ["/t/tea.yml"] } }).forge.teaConfigPaths).toEqual(
+    ["/t/tea.yml"],
+  );
+});
+
 test("createMemoryConfigFileStore reads, writes and refuses invalid writes", async () => {
   const store = createMemoryConfigFileStore('[log]\nlevel = "warn"\n');
   expect(await store.read()).toEqual({ log: { level: "warn" } });

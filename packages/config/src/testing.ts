@@ -5,7 +5,13 @@ import type { ConfigFileStore } from "./file-store.ts";
 import { patchConfigText, readConfigText } from "./file-text.ts";
 import { deepFreeze } from "./freeze.ts";
 
-export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+export type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends readonly unknown[]
+    ? T[K]
+    : T[K] extends object
+      ? DeepPartial<T[K]>
+      : T[K];
+};
 
 /** A frozen `AppConfig` of defaults (data dir `/tmp/livespec-test`, Linux) with overrides applied. */
 export function testAppConfig(overrides: DeepPartial<AppConfig> = {}): AppConfig {
@@ -16,6 +22,7 @@ export function testAppConfig(overrides: DeepPartial<AppConfig> = {}): AppConfig
     storage: { ...base.storage, ...overrides.storage },
     telemetry: { ...base.telemetry, ...overrides.telemetry },
     log: { ...base.log, ...overrides.log },
+    forge: { ...base.forge, ...overrides.forge },
   });
 }
 

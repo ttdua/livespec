@@ -8,7 +8,9 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
+        "@livespec/projects": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
         "@types/bun": "1.4.5",
@@ -24,7 +26,9 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
+        "@livespec/projects": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
         "@sentry/sveltekit": "11.23.0",
@@ -60,10 +64,26 @@
     "packages/di": {
       "name": "@livespec/di",
     },
+    "packages/forge": {
+      "name": "@livespec/forge",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/logging": {
       "name": "@livespec/logging",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+      },
+    },
+    "packages/projects": {
+      "name": "@livespec/projects",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/sample": {
@@ -174,7 +194,11 @@
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
+    "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
+
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
+
+    "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 

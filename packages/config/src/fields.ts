@@ -143,6 +143,7 @@ const SPECS: readonly Spec[] = [
     rule: "must be one of debug, info, warn, error",
     coerce: asString,
   },
+  text("forge", "teaConfig", "tea_config", "LIVESPEC_FORGE_TEA_CONFIG"),
 ];
 
 export const FIELDS: readonly Field[] = SPECS.map(define);

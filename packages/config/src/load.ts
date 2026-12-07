@@ -7,6 +7,7 @@ import { deepFreeze } from "./freeze.ts";
 import { fileToSettings, merge } from "./merge.ts";
 import { readConfigFile } from "./read-file.ts";
 import { readArgv } from "./sources/argv.ts";
+import { resolveTeaConfigPaths } from "./tea-paths.ts";
 import { readEnv } from "./sources/env.ts";
 import { parseConfigToml } from "./sources/toml.ts";
 
@@ -31,5 +32,12 @@ export async function loadAppConfig(input: ProcessInput): Promise<AppConfig> {
     env.value,
     argvSettings,
   );
-  return deepFreeze(merged);
+  const teaConfigPaths = resolveTeaConfigPaths({
+    teaConfig: merged.forge.teaConfig,
+    dataDir,
+    env: input.env,
+    platform: input.platform,
+    home: input.home,
+  });
+  return deepFreeze({ ...merged, forge: { ...merged.forge, teaConfigPaths } });
 }
