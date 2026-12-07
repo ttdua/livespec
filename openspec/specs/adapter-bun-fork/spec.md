@@ -1,0 +1,93 @@
+# adapter-bun-fork Specification
+
+## Purpose
+
+Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.3 that serves the livespec web application. The fork lets the application own server start-up through an entry module, tolerates the application's own prefixed environment variables, and builds one executable with embedded assets. It keeps its divergence from upstream documented and reproducible.
+
+## Requirements
+
+### Requirement: Vendored adapter package
+The repository SHALL contain the workspace package `packages/adapter-bun`, named `@livespec/adapter-bun`, holding the source of `@sveltejs/adapter-bun` 1.0.3 together with the upstream MIT license file. Its `package.json` MUST declare `"license": "SEE LICENSE IN LICENSE.md"` and exact versions for its dependencies and peer dependencies, and the package files MUST pass the repository lint and format checks.
+
+#### Scenario: Package is a workspace
+- **WHEN** `bun install` completes
+- **THEN** `@livespec/adapter-bun` is linked as a workspace and `apps/web` resolves it through a `workspace:` dependency
+
+#### Scenario: Upstream license is kept
+- **WHEN** `packages/adapter-bun` is listed
+- **THEN** it contains the upstream MIT `LICENSE` file, and its README names that file as the license of the vendored code
+
+#### Scenario: Vendored files pass the gate
+- **WHEN** `bun run lint` and `bun run format:check` run
+- **THEN** neither reports a file under `packages/adapter-bun`
+
+### Requirement: Application-owned entry
+The adapter SHALL accept an `entry` option naming a module resolved against the Vite root and bundled with the server code. The generated server module SHALL call its default export once with the adapter's `handler` and static `routes`, and MUST NOT call `Bun.serve`; the entry owns port, host and shutdown. Without `entry`, the server MUST start as upstream 1.0.3 does, apart from env tolerance. A missing entry file MUST fail the build.
+
+#### Scenario: Entry receives handler and routes
+- **WHEN** an application is built with `entry` set and the server starts
+- **THEN** the entry's default export is called once with a `handler` function and a `routes` object, and no server is started by the adapter
+
+#### Scenario: Entry owns the listener and extra routes
+- **WHEN** the entry calls `Bun.serve` with a port and hostname it chose, its own extra routes, the adapter's `routes`, and `handler` as `fetch`
+- **THEN** the server listens on that port and hostname, the extra routes answer, and other requests are served by SvelteKit
+
+#### Scenario: Without an entry the upstream server starts
+- **WHEN** an application is built without `entry`
+- **THEN** the generated server starts through the upstream start-up module
+
+#### Scenario: Missing entry fails the build
+- **WHEN** `entry` names a file that does not exist and the application is built
+- **THEN** the build fails with an error that names the missing path
+
+### Requirement: Unknown prefixed variables are tolerated
+With `envPrefix` set, the generated server SHALL start when the environment holds variables with that prefix that the adapter does not recognize, and SHALL ignore them. Recognized prefixed variables MUST keep their upstream meaning and validation.
+
+#### Scenario: Unknown LIVESPEC variable does not abort start-up
+- **WHEN** the application is built with `envPrefix: 'LIVESPEC_'` and started with `LIVESPEC_UNKNOWN_SETTING=1` in the environment
+- **THEN** the server starts and serves requests
+
+#### Scenario: Known variables are still validated
+- **WHEN** an application built with `envPrefix: 'LIVESPEC_'` and `entry` starts with a recognized request-handling variable holding an invalid value, such as `LIVESPEC_XFF_DEPTH=0`
+- **THEN** start-up fails with the upstream error naming `LIVESPEC_XFF_DEPTH`
+
+### Requirement: Single executable with embedded assets
+With `buildOptions.compile` set, the adapter SHALL produce one executable that embeds the server code and every client and prerendered asset, so that it runs from a directory holding only the executable, with no `node_modules`. This MUST hold with and without `entry`.
+
+#### Scenario: Executable runs from an empty directory
+- **WHEN** the executable is copied alone into an empty directory and run there
+- **THEN** the server starts and `/` returns the rendered page
+
+#### Scenario: Embedded static assets are served
+- **WHEN** the running executable is asked for a client asset under `/_app/immutable/`
+- **THEN** it returns the asset with status 200 and the asset's content
+
+### Requirement: Documented divergence from upstream
+The package README SHALL list every change from upstream `@sveltejs/adapter-bun` 1.0.3, name the files each change touches, document the `entry` option and its contract, and give the steps to rebase the fork onto a newer upstream release. The diff against the pristine upstream files MUST be reproducible from the README alone.
+
+#### Scenario: README documents the fork
+- **WHEN** `packages/adapter-bun/README.md` is read
+- **THEN** it names the upstream version, lists each changed file with its reason, documents the `entry` option, and gives numbered rebase steps
+
+#### Scenario: Upstream diff is reproducible
+- **WHEN** a contributor follows the README to diff `packages/adapter-bun` against the upstream 1.0.3 tarball identified by its integrity hash
+- **THEN** the diff touches only the files the README lists, excluding the fork's tests, README and lint and format configuration
+
+### Requirement: Web application served through the fork
+`bun run build` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_` and `buildOptions.compile`, into one executable. Its placeholder `entry`, which `app-daemon` replaces, SHALL listen on `127.0.0.1` on `LIVESPEC_PORT` or an OS-assigned port, announce its URL, and on SIGINT or SIGTERM stop the server, emit `sveltekit:shutdown` and exit.
+
+#### Scenario: App entry chooses the port
+- **WHEN** the built executable starts with `LIVESPEC_PORT` set to a free port
+- **THEN** it prints `Listening on http://127.0.0.1:<port>/` with that port and answers requests there
+
+#### Scenario: App entry picks a free port by default
+- **WHEN** the built executable starts without `LIVESPEC_PORT`
+- **THEN** it listens on `127.0.0.1` on a non-zero port and prints that URL
+
+#### Scenario: Health route is served by the entry
+- **WHEN** `GET /_livespec/health` is requested from the running executable
+- **THEN** the response has status 200 and body `ok`
+
+#### Scenario: Signal stops the server
+- **WHEN** the running executable receives SIGTERM
+- **THEN** it stops accepting connections and exits with status 0
