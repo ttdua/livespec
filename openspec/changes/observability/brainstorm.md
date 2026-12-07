@@ -48,8 +48,8 @@ Goals: one place for errors, traces, performance and logs; a browser → daemon 
 Non-goals: the DSN settings form (`ui-settings-library`), hosting Rustrak, session turn and tool-call
 spans in the daemon (session pool change).
 Anti-goals: any network call or SDK client without a DSN; a token, secret, prompt or file content in a
-captured event; domain code importing a Sentry package; the binary growing more than 10% in size or
-start time.
+captured event; domain code importing a Sentry package. (A 10% binary size and start-time limit was
+listed here at first; the user dropped it during apply, see design D11.)
 
 ## Alternatives Considered
 

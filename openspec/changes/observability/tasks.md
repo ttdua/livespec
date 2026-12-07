@@ -25,7 +25,7 @@ Blocked by: 2
 - [x] 3.2 Gate in `composeApp`: no DSN → today's adapters and no loader call; DSN → Sentry adapters (with injectable loader for tests)
 - [x] 3.3 Wrap `createHandle` in `traceRequest`, add the `%livespec.telemetry%` placeholder to `app.html` and replace it in `transformPageChunk`; add `handleError` in `hooks.server.ts`
 - [x] 3.4 Add the `raiseTestError` remote command (`apps/web/src/routes/telemetry.remote.ts`) and a test against the compiled binary and a fake ingest that a remote-function error and the request transaction share the incoming trace id and carry no URL token
-- [x] 3.5 Early budget spike: measure binary size and start time against the baseline; over budget or a binary that cannot load `@sentry/bun` stops the change
+- [x] 3.5 Early spike: the compiled binary loads `@sentry/bun` with a DSN; size and start time measured (enabled `bytecode: true`)
 
 ## 4. Browser telemetry
 
@@ -53,11 +53,11 @@ Blocked by: 1
 - [ ] 6.5 New `turn_trace.rs`: continue the trace from `_meta` `sentry-trace`/`baggage` as an `acp.turn` transaction on a per-turn hub bound to the turn future; `acp.tool` child spans for tool executions
 - [ ] 6.6 Integration tests with the real binary, fake pi and a local fake ingest endpoint: no DSN sends nothing; turn transaction carries trace `T` with tool spans; a test-only panic trigger yields a panic event with trace `T`; pi sees no `PI_ACP_SENTRY_*`; invalid sample rate still answers `initialize`
 
-## 7. Smoke check, budget and docs
+## 7. Smoke check and docs
 
 Blocked by: 3, 4, 5, 6
 
 - [ ] 7.1 Document the Rustrak smoke check in `AGENTS.md` (DSN from the local `vr-rustrak` at `http://127.0.0.1:18080`, start with `LIVESPEC_TELEMETRY_DSN`, call `raiseTestError`, verify error, transaction, log and shared trace id) and extend `tests/repo/agents-md.test.ts`
-- [ ] 7.2 Run the measurement script after the change, compare with the baseline (≤ 10% size and start time) and run the compiled binary once with a DSN against the fake ingest
+- [ ] 7.2 Run the measurement script after the change and record size and start time in `apply.md` (information only, no budget)
 - [ ] 7.3 Run the smoke check against `vr-rustrak` and record the result
 - [ ] 7.4 `bun run check` and `cargo test -p pi-acp` / `cargo clippy` pass

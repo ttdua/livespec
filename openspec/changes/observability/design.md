@@ -157,14 +157,12 @@ The top-level `environment` and `release` fields are kept. The rules live in one
 language with the same test vectors (`packages/telemetry/src/scrub.vectors.json`, read by both test
 suites), so they cannot drift.
 
-### D11. Binary size and start time
+### D11. Binary size and start time (no budget)
 
-The SDKs are imported dynamically, so the no-DSN start path evaluates no Sentry code; the compiled
-binary still bundles `@sentry/bun`, so size is measured early (end of task group 3), not only at the
-end. A measurement
-script `scripts/measure-binary.ts` builds the binary and reports size and the time to the first
-`/_livespec/health` 200; the baseline is taken on `main` before the change and recorded in
-`apply.md`; the limit is +10% on both.
+The SDKs are imported dynamically, so the no-DSN start path evaluates no Sentry code, but the
+compiled binary still embeds `@sentry/bun` and the browser chunk. The binary is compiled with
+`bytecode: true`, which cuts start time below the pre-change value. Decision (2026-12-07, user): the 10% binary size/start-time criterion from the issue was never approved by the user and is dropped; `bytecode: true` stays because it improves start time; size and start time are measured and recorded for information only.
+`scripts/measure-binary.ts` reports size and the time to the first `/_livespec/health` 200.
 
 ### D12. Test error for the smoke check
 

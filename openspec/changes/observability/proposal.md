@@ -55,7 +55,8 @@ switch points exist now.
 - Out of scope: the DSN settings form (`ui-settings-library`), hosting Rustrak, daemon spans for
   session turns and tool calls (the session pool change uses the propagator and spawn settings
   shipped here).
-- Constraint: the compiled `livespec` binary stays within 10% of its previous size and start time;
-  the `pi-acp` binary grows by the Sentry crates and has no budget in this change.
+- No binary size or start-time budget: the issue's 10% criterion was dropped by the user. The
+  compiled binary is built with `bytecode: true` (faster start); size and start time are recorded
+  in `apply.md` for information.
 - pi-acp turn and tool spans are specified in `observability`, not as a `pi-acp` delta: they add no
   ACP-visible behaviour.

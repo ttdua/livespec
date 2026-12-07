@@ -153,13 +153,6 @@ Every runtime SHALL scrub events, transactions, logs and breadcrumbs before send
 - **WHEN** the TypeScript and the Rust scrubber tests run over the shared vectors file, which covers the URL token, cookies, authorization, secret keys, forge tokens and content keys
 - **THEN** both produce the expected output for every vector
 
-### Requirement: Binary budget
-The compiled `livespec` binary SHALL stay within 10% of its size and start time before this change. The `pi-acp` binary has no size budget in this change.
-
-#### Scenario: Size and start time
-- **WHEN** the binary is built and measured with the measurement script before and after the change
-- **THEN** both the file size and the time to the first healthy response grow by at most 10%
-
 ### Requirement: Local smoke check
 `AGENTS.md` SHALL document a smoke check against a local Rustrak server: where to get the DSN, how to start livespec with it, the action that raises a test error, and what to verify in Rustrak (error, transaction, log and shared trace id).
 

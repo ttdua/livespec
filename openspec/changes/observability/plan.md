@@ -16,7 +16,7 @@
 - Domain packages and `@livespec/contracts` never import a Sentry package.
 - Without a DSN: no Sentry module evaluated, no network call, page has no telemetry element.
 - `sendDefaultPii: false` everywhere; every send hook calls the scrubber.
-- `livespec` binary within +10% size and start time of baseline commit `24ad2d0`.
+- No binary size/start-time budget (user decision; see design D11). `bytecode: true` stays; record measurements only.
 - pi-acp: stdout carries only protocol frames; the static musl release build must keep working (no native TLS).
 - Imports in `apps/web` use `#lib`, never `$lib`.
 
@@ -137,7 +137,7 @@
 - [ ] **Step 4:** Add `%livespec.telemetry%` in `app.html` `<head>`; add `handleError` in `hooks.server.ts` resolving `WebTelemetryToken` from `event.locals.scope` (guard when absent) and calling `captureError(error, status)`.
 - [ ] **Step 5:** Add `telemetry.remote.ts` `raiseTestError` (reads telemetry state via `getRequestEvent().locals.scope.resolve(WebTelemetryToken) !== noopWebTelemetry`).
 - [ ] **Step 6 (write after Step 3 and before Steps 4–5, run FAIL, then PASS after Step 5; a compiled binary that cannot load `@sentry/bun` is an escalation, not a test fix):** `tests/support/fake-ingest.ts` (`startFakeIngest`) and `remote-error.test.ts`: build and spawn the compiled binary as `tests/web/executable.test.ts` does, with `LIVESPEC_TELEMETRY_DSN` = fake ingest DSN and `--no-open`; authenticate with the printed `?t=` URL (follow the 303 to get the cookie; this first request also checks the token); call `raiseTestError` over HTTP with header `sentry-trace: <T>-<span>-1` at the endpoint SvelteKit generates (resolve the remote id from the build output under `apps/web/.svelte-kit/output/server` and record how in a test comment); close the daemon (SIGTERM, flush). Assert: an error event and an `http.server` transaction both with trace id T and tag `service` `daemon`; no envelope contains the token value.
-- [ ] **Step 7 (early budget spike):** run `bun scripts/measure-binary.ts` and compare with `baseline.json` (size and start ≤ 1.10×; start measured as median of 5, re-run once when over). Over budget, or the compiled binary fails to load `@sentry/bun`, → stop and escalate before Task 4.
+- [ ] **Step 7 (early spike):** run `bun scripts/measure-binary.ts` and record the numbers (no budget, see design D11). A compiled binary that fails to load `@sentry/bun` → stop and escalate.
 - [ ] **Step 8:** `bun run check`; commit `feat(web): DSN-gated telemetry in the composition root and request handle`.
 
 ---
@@ -199,7 +199,7 @@
 
 ---
 
-## Task 7: Smoke check, budget and docs — implements 7
+## Task 7: Smoke check and docs — implements 7
 
 **Covers:** 7.1, 7.2, 7.3, 7.4
 **Difficulty:** Normal
@@ -211,7 +211,7 @@
 
 - [ ] **Step 1:** Extend `agents-md.test.ts` to require a section `## Telemetry smoke check (Rustrak)` containing `LIVESPEC_TELEMETRY_DSN`. FAIL.
 - [ ] **Step 2:** Write the section: create a project in the local Rustrak (`http://127.0.0.1:18080`, container `vr-rustrak`) and copy its DSN; `LIVESPEC_TELEMETRY_DSN=<dsn> bun run --filter @livespec/web dev`; open the page, call `raiseTestError` from the page (dev console: the remote function module), check in Rustrak: the error, an `http.server` transaction, a browser pageload transaction sharing its trace id, and a log line. PASS.
-- [ ] **Step 3:** Run `bun scripts/measure-binary.ts --out openspec/changes/observability/measure-after.json`; compare to `baseline.json`: size and `startMs` each ≤ 1.10× ("Size and start time"). Start the compiled binary once with `LIVESPEC_TELEMETRY_DSN` pointing at a local fake ingest (`startFakeIngest` from `tests/support/fake-ingest.ts`) and confirm an envelope arrives on a forced error. Over budget → stop and escalate.
+- [ ] **Step 3:** Run `bun scripts/measure-binary.ts --out openspec/changes/observability/measure-after.json` and record size and start time (information only, no budget).
 - [ ] **Step 4:** Run the smoke check against `vr-rustrak`; record outcome (trace ids observed) for apply.md.
 - [ ] **Step 5:** `bun run check`, `cargo test -p pi-acp`, `cargo clippy`; commit `docs: Rustrak telemetry smoke check`.
 
@@ -255,5 +255,4 @@
 - Cookies and authorization are removed → `scrub.test.ts` vectors
 - Prompt and file contents are removed → `scrub.test.ts` vectors
 - Shared vectors → `scrub.test.ts` and `crates/pi-acp/src/scrub.rs` tests
-- Size and start time → Task 7 Step 3 (`scripts/measure-binary.ts`)
 - Documented smoke check → `tests/repo/agents-md.test.ts`
