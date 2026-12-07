@@ -73,9 +73,9 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 9.1 `ports/usage/port.ts`: `UsageRecord`, `UsageQuery`, `UsagePort`
-- [ ] 9.2 `testing/usage.ts` contract suite (order, filters, range bounds, idempotent record, conflict, retention)
-- [ ] 9.3 `InMemoryUsage` fake passing the suite
+- [x] 9.1 `ports/usage/port.ts`: `UsageRecord`, `UsageQuery`, `UsagePort`
+- [x] 9.2 `testing/usage.ts` contract suite (order, filters, range bounds, idempotent record, conflict, retention)
+- [x] 9.3 `InMemoryUsage` fake passing the suite
 
 ## 10. Entry points and final gate
 
