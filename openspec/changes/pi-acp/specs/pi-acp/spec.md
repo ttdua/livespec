@@ -210,7 +210,7 @@ Every `session/new` and `session/resume` response SHALL advertise:
 - a `model` option (category `model`), with values `provider/id` built from pi's available models;
 - a `thinkingLevel` option (category `thought_level`), with pi's available thinking levels.
 
-`session/set_config_option` MUST apply the value to the running pi without restarting it and MUST return the refreshed options. A change never alters an assistant message already being generated; it applies from pi's next LLM request. To apply a level before the next Input, a client sends it before that `session/prompt`. An unknown `configId` or an unadvertised value MUST be rejected with `-32602`.
+`session/set_config_option` MUST apply the value to the running pi without restarting it and MUST return the refreshed options. An unknown `configId` or an unadvertised value MUST be rejected with `-32602`.
 
 #### Scenario: Options advertised
 - **WHEN** pi reports models `anthropic/sonnet` and `openai/gpt-6` and levels `off`, `low` and `high`
@@ -220,6 +220,13 @@ Every `session/new` and `session/resume` response SHALL advertise:
 - **WHEN** the client sets `model` to `openai/gpt-6`
 - **THEN** pi receives `set_model` with provider `openai` and modelId `gpt-6`, and the response returns the refreshed options
 
+#### Scenario: Unknown value
+- **WHEN** the client sets `thinkingLevel` to `turbo`, which pi did not advertise
+- **THEN** the adapter answers `-32602` and pi receives no command
+
+### Requirement: Thinking-level change timing
+A `thinkingLevel` change SHALL NOT alter an assistant message already being generated; it MUST apply from pi's next LLM request. A client that wants a level applied before its next Input sends the change before that `session/prompt`.
+
 #### Scenario: Thought level change takes effect on the next step
 - **WHEN** a turn is streaming and the client sets `thinkingLevel` to `high`
 - **THEN** pi receives `set_thinking_level` with level `high` before the turn settles, without the message being generated being interrupted; the response returns `thinkingLevel` with current value `high`, and the next prompt of the session runs on the same pi process, whose state reports level `high`
@@ -227,10 +234,6 @@ Every `session/new` and `session/resume` response SHALL advertise:
 #### Scenario: Thought level change between turns
 - **WHEN** no turn is running and the client sets `thinkingLevel` to `low`, then sends a prompt
 - **THEN** pi receives `set_thinking_level` with level `low` before that prompt, and the same pi process serves the prompt
-
-#### Scenario: Unknown value
-- **WHEN** the client sets `thinkingLevel` to `turbo`, which pi did not advertise
-- **THEN** the adapter answers `-32602` and pi receives no command
 
 ### Requirement: Usage per turn
 When a turn settles, the adapter SHALL report the turn's token usage (input, output, cache read, cache write, total) in the prompt response under `_meta.piAcp.usage`, summed over the assistant messages of the turn. When pi reports a context window, it SHALL also send a `usage_update` session update with the tokens used, the window size and the cumulative cost.
