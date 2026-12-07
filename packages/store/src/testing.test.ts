@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { sql, type Generated, type Kysely } from "kysely";
 import type { ModuleMigrations } from "./migrations";
 import type { OutboxTables } from "./outbox/schema";
+import { createTestStoreIn } from "./test-store";
 import { createTestStore } from "./testing";
 
 interface ItemTables {
@@ -40,8 +42,8 @@ test("creates isolated migrated databases", async () => {
     await first.db.insertInto("items").values({ name: "a" }).execute();
     expect(await itemCount(first)).toBe(1);
     expect(await itemCount(second)).toBe(0);
-    await first.db.selectFrom("store_effects").selectAll().execute();
-    await second.db.selectFrom("store_effects").selectAll().execute();
+    expect(await first.db.selectFrom("store_effects").selectAll().execute()).toEqual([]);
+    expect(await second.db.selectFrom("store_effects").selectAll().execute()).toEqual([]);
     expect(first.path).not.toBe(second.path);
   } finally {
     await first.dispose();
@@ -68,20 +70,21 @@ test("await using disposes the store", async () => {
 });
 
 test("disposes the directory when a migration fails", async () => {
-  const before = new Set(readdirSync(tmpdir()));
-  const bad: ModuleMigrations = {
-    module: "bad",
-    migrations: {
-      "202601010000_bad_boom": {
-        up: async () => {
-          throw new Error("boom");
+  const base = await mkdtemp(join(tmpdir(), "livespec-store-test-"));
+  try {
+    const bad: ModuleMigrations = {
+      module: "bad",
+      migrations: {
+        "202601010000_bad_boom": {
+          up: async () => {
+            throw new Error("boom");
+          },
         },
       },
-    },
-  };
-  await expect(createTestStore({ modules: [bad] })).rejects.toThrow("boom");
-  const leaked = readdirSync(tmpdir()).filter(
-    (n) => n.startsWith("livespec-store-") && !before.has(n),
-  );
-  expect(leaked).toEqual([]);
+    };
+    await expect(createTestStoreIn(base, [bad])).rejects.toThrow("boom");
+    expect(readdirSync(base)).toEqual([]);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 });
