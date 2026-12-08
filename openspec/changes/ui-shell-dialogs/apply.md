@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-shell-dialogs`
-**Iteration**: `1`
-**Applied at**: `2026-12-08T09:40Z`
+**Iteration**: `2`
+**Applied at**: `2026-12-08T12:30Z`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task reviewer and final whole-branch reviewer: `superspec.task-reviewer`)
 
 ---
@@ -18,17 +18,17 @@
 
 ## Commits
 
-- **Range**: `8bb2d65..f1af561` (excluding this receipt commit)
-- **Count**: `36`
+- **Range**: `8bb2d65..e0b5e58` (excluding this receipt commit)
+- **Count**: `41`
 
 ---
 
 ## Tasks
 
-- **Completed**: `44 of 44` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `47 of 47` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
-Fresh validation in the worktree before this receipt: `bun run check` exit 0 (1897 pass, 0 fail); `bun run test:e2e` exit 0 (46 passed: 45 dev, 1 binary).
+Fresh validation in the worktree before this receipt (iteration 2): `bun run check` exit 0 (1898 pass, 0 fail); `bun run test:e2e` exit 0 (46 passed); `apps/web/build/server` contains `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` 0 times each.
 
 ---
 
@@ -43,6 +43,9 @@ Fresh validation in the worktree before this receipt: `bun run check` exit 0 (18
 - `Remote functions` (internal, final review): `watchItem(ref)` → `watchItems(refs)`, one `query.live` stream per chunk of 32 dialogs (`chunkRefs`), `stackVersions` replaces `itemVersions`, `useDialogItem` takes `latest`; per-dialog streams exhausted HTTP/1.1 connections. Chunking (instead of a 32 cap) by user decision, to keep "without limit".
 - `Dialog stack history` (internal, final review): `dialogsPushed` kept in `page.state` per pushed entry instead of a counter with popstate deltas.
 - `draftKeySchema` (internal, final review): key capped at 256 characters.
+
+- `#dev-extensions` / `#dev-adapters` (internal, iteration 2, task 10): development extensions selected at build time by a `vite.config.ts` resolver (D11); split in two because kit's server-only import guard rejects a layout-imported module that reaches `server/` code. Supersedes the `Dev fixture` entry above: `devOnly()` is gone and the binary has no fixture code.
+- Unrecorded at iteration 1, recorded now (internal): `DialogItem.ready`; hooks `use-dialog-title` and `use-hydration-marker`; component `DialogLayer`; domain export `DraftBuffer`; `registerDialogKinds` idempotent for the same kind object; the `draft.remote.ts` import in `hooks.server.ts` (removed in iteration 2: the remote reaches the graph through `useDialogDraft`).
 
 No public contract changed shape.
 
@@ -61,6 +64,7 @@ No public contract changed shape.
 | 7 | sequential | `a178ba5..39b28ce` | approved after 1 fix round | — |
 | 8 | sequential | `ed3a93a..d8df25e` | spec ✅, quality approved | — |
 | 9 | sequential | `7f9053c..527e032` | approved after 1 fix round | — |
+| 10 (iteration 2) | sequential | `535c7e3..64617f3` | spec ✅, quality approved | — |
 | Final review | sequential | `527e032..f1af561` | ready with fixes → fix wave (I1, I2, M1–M3, T7) + chunking fix; scoped re-reviews PASS | — |
 
 ---
@@ -71,6 +75,10 @@ No public contract changed shape.
 - #103 `web-remote-platform`: binary `idleTimeout` / heartbeat for live streams idle over 10 s, `remote:<file>/<name>` spans.
 
 ---
+
+## Iteration 2
+
+Trigger: user decision after verify (iteration 1, PASS_WITH_WARNINGS): remove test-only `if (dev)` branches and dynamic fixture imports from production code and keep fixture code out of the binary. Artifacts updated first (design D11, tasks group 10, plan Task 10 and Contracts), then task 10 implemented and reviewed. Verify warnings 1–2 of iteration 1 (design D1/D3 text, unrecorded additions) are addressed: D1 rewritten via D5/D11, additions recorded above; D3 text drift on kit 3 `goto` options remains as recorded deviation.
 
 ## Next step
 
