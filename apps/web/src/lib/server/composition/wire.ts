@@ -18,7 +18,13 @@ import {
   createProjectService,
   sqliteRepositories,
 } from "@livespec/projects";
+import {
+  createReferenceSearch,
+  createReferencesProjector,
+  type ItemSource,
+} from "@livespec/references/server";
 import { RepoWorkspace } from "@livespec/repo-git";
+import { attachProjectors } from "@livespec/store";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -37,6 +43,7 @@ import {
   IdGeneratorToken,
   LoggerToken,
   ProjectsToken,
+  ReferenceSearchToken,
   RepoWorkspaceToken,
   ScopeCheckToken,
   StoreToken,
@@ -44,6 +51,7 @@ import {
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
+  type AppDatabase,
   type Store,
 } from "./tokens.ts";
 
@@ -56,6 +64,8 @@ export interface AppAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   git: GitPort;
+  /** Sources that feed the reference index; absent → none. */
+  referenceSources?: readonly ItemSource[];
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
 }
@@ -68,6 +78,7 @@ export interface AppAdapters {
 export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
+  attachProjectors(a.store, [createReferencesProjector<AppDatabase>(a.referenceSources ?? [])]);
   return createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
@@ -144,6 +155,12 @@ export function wireApp(a: AppAdapters): Scope {
           giteaProbe: a.forge.giteaProbe,
           logger: a.logger,
         }),
+      ),
+    )
+    .bind(
+      ReferenceSearchToken,
+      singleton((r) =>
+        createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
       ),
     )
     .bind(GitToken, value(a.git))

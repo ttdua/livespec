@@ -18,6 +18,7 @@ export {
   type OutboxTables,
   type StoreEffectsTable,
 } from "./outbox/schema";
+export { attachProjectors, type Projector } from "./projectors";
 export { transact, type TransactResult, type UnitOfWork } from "./transaction";
 export {
   backoffDelayMs,

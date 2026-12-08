@@ -24,6 +24,7 @@ import {
   TokenSourceToken,
   LoggerToken,
   ProjectsToken,
+  ReferenceSearchToken,
   StoreToken,
   TracePropagatorToken,
   TracerToken,
@@ -80,14 +81,6 @@ describe("composeApp", () => {
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
     app.resolve(DurableDocsToken);
-    const migrations = await app
-      .resolve(StoreToken)
-      .selectFrom("kysely_migration" as never)
-      .select("name" as never)
-      .execute();
-    expect(migrations.map((m) => (m as { name: string }).name)).toContain(
-      "202612080100_docs_create_tables",
-    );
     app.resolve(ClockToken);
     app.resolve(IdGeneratorToken);
     app.resolve(TracerToken);
@@ -95,6 +88,15 @@ describe("composeApp", () => {
     expect(await app.resolve(ProjectsToken).list()).toEqual([]);
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
     app.resolve(AppSettingsToken);
+    app.resolve(ReferenceSearchToken);
+    const migrations = await app
+      .resolve(StoreToken)
+      .selectFrom("kysely_migration" as never)
+      .select("name" as never)
+      .execute();
+    const applied = migrations.map((m) => (m as { name: string }).name);
+    expect(applied).toContain("202612080100_docs_create_tables");
+    expect(applied).toContain("202612090000_references_create_tables");
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
