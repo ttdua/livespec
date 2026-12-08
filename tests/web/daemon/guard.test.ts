@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { guard, HEALTH_PATH } from "../../../apps/web/src/lib/server/daemon/guard";
+import { guard, HEALTH_PATH, MCP_PATH } from "../../../apps/web/src/lib/server/daemon/guard";
 
 const T = "T";
 function setup() {
@@ -97,5 +97,25 @@ describe("guard", () => {
     ]) {
       expect((await send("/", { ...COOKIE, host })).status).toBe(403);
     }
+  });
+
+  test("MCP endpoint does not need the browser token", async () => {
+    const { send, calls } = setup();
+    expect(MCP_PATH).toBe("/mcp");
+    const r = await send("/mcp", {}, "POST");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("set-cookie")).toBeNull();
+    expect(calls()).toBe(1);
+  });
+  test("MCP endpoint keeps the Host and Origin checks", async () => {
+    const { send, calls } = setup();
+    expect((await send("/mcp", { origin: "https://evil.example" }, "POST")).status).toBe(403);
+    expect((await send("/mcp", { host: "evil.example" }, "POST")).status).toBe(403);
+    expect(calls()).toBe(0);
+  });
+  test("only the exact MCP path bypasses the cookie", async () => {
+    const { send, calls } = setup();
+    expect((await send("/mcp/x", {}, "POST")).status).toBe(401);
+    expect(calls()).toBe(0);
   });
 });

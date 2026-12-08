@@ -458,3 +458,17 @@ test("second launch does not open the database", async () => {
   await second.drained();
   expect(second.capture.stderr).toBe("");
 });
+
+test("MCP endpoint answers with token auth, not the browser gate", async () => {
+  const { port } = await start({ args: ["--no-open"] });
+  const post = (headers: Record<string, string> = {}) =>
+    fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+  const unauthenticated = await post();
+  expect(unauthenticated.status).toBe(401);
+  expect(unauthenticated.headers.get("www-authenticate")).toBe("Bearer");
+  expect((await post({ origin: "https://evil.example" })).status).toBe(403);
+});

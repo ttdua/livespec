@@ -6,6 +6,8 @@ export type FetchHandler = (
 ) => Response | Promise<Response>;
 
 export const HEALTH_PATH = "/_livespec/health" as const;
+/** The MCP endpoint authenticates with its own bearer token, not the browser cookie. */
+export const MCP_PATH = "/mcp" as const;
 
 interface GuardOptions {
   port: () => number;
@@ -72,6 +74,7 @@ export function guard({ port, token, handler }: GuardOptions): FetchHandler {
     }
     const url = new URL(request.url);
     if (url.pathname === HEALTH_PATH) return plain(200, "ok");
+    if (url.pathname === MCP_PATH) return handler(request, server);
     if (hasValidCookie(request, current, token)) return handler(request, server);
     const safeMethod = request.method === "GET" || request.method === "HEAD";
     if (safeMethod && tokenMatches(token, queryToken(url))) {

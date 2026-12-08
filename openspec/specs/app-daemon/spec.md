@@ -83,7 +83,7 @@ The server SHALL listen only on `127.0.0.1`. Without `--port`, it MUST try port 
 - **THEN** it accepts connections on `127.0.0.1` only
 
 ### Requirement: Access token
-Each run SHALL generate a new random token of at least 128 bits, compared in constant time. A request with a valid token cookie MUST be served. Otherwise a request whose `t` query parameter is the token MUST get, for GET and HEAD, a 303 to a relative URL without `t` that sets the token as an `HttpOnly`, `SameSite=Strict` cookie. Every other request MUST get 401, embedded assets included; only `GET /_livespec/health` is exempt.
+Each run SHALL generate a new random token of at least 128 bits, compared in constant time. A request with a valid token cookie MUST be served. Otherwise a request whose `t` query parameter is the token MUST get, for GET and HEAD, a 303 to a relative URL without `t` that sets the token as an `HttpOnly`, `SameSite=Strict` cookie. Every other request MUST get 401, embedded assets included; only `GET /_livespec/health` and requests whose path is exactly `/mcp` (the MCP endpoint) are exempt. Requests to `/mcp` MUST pass the Host and Origin checks and are authenticated by their session token, as the `mcp-server` capability defines; the browser token cookie is neither required nor set for them.
 
 #### Scenario: Request without the token is refused
 - **WHEN** `GET /` or an embedded asset is requested without the token cookie or query parameter
@@ -108,6 +108,14 @@ Each run SHALL generate a new random token of at least 128 bits, compared in con
 #### Scenario: Health route is open
 - **WHEN** `GET /_livespec/health` is requested without a token
 - **THEN** the response has status 200 and body `ok`
+
+#### Scenario: MCP endpoint does not need the browser token
+- **WHEN** `POST /mcp` is requested with `Host: 127.0.0.1:<port>`, no `Origin` header and no token cookie or query parameter
+- **THEN** the request reaches the MCP handler instead of getting the browser token's 401, and no cookie is set
+
+#### Scenario: MCP endpoint keeps the Host and Origin checks
+- **WHEN** `POST /mcp` is requested with `Origin: https://evil.example`
+- **THEN** the response has status 403
 
 ### Requirement: Host and Origin checks
 Every request, the health route included, SHALL be refused with status 403 unless its `Host` header is exactly `127.0.0.1:<port>` of the running server. A request with an `Origin` header MUST be refused with status 403 unless the header is exactly `http://127.0.0.1:<port>`; `Origin: null` is refused, and a request without `Origin` passes this check. These checks MUST run before the token check. Once the port is bound and before any request reaches the application, the application SHALL see `http://127.0.0.1:<port>` as its public origin, so a request that passes these checks and the token check, whatever its method, MUST NOT be refused as cross-site by the application.

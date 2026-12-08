@@ -24,6 +24,7 @@
     "@livespec/forge": "workspace:*",
     "@livespec/inputs": "workspace:*",
     "@livespec/logging": "workspace:*",
+    "@livespec/mcp": "workspace:*",
     "@livespec/model-pools": "workspace:*",
     "@livespec/projects": "workspace:*",
     "@livespec/references": "workspace:*",
