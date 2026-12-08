@@ -374,3 +374,44 @@ describe("GitCli working files", () => {
     expect(existsSync(join(wt, "README.md"))).toBe(true);
   });
 });
+
+describe("GitCli working files outside the worktree", () => {
+  async function linked(target: string, link: string) {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const wt = join(s.workDir, "wt-out");
+    must(await s.git.addWorktree(clone, { path: wt, branch: "out", from: "main" }));
+    const outside = join(s.workDir, "outside");
+    mkdirSync(outside);
+    await Bun.write(join(outside, "x.md"), "keep");
+    mkdirSync(join(wt, "specs"));
+    symlinkSync(join(outside, target), join(wt, link));
+    return { s, wt, outside };
+  }
+
+  test("removal through a symlinked directory leaves the target", async () => {
+    const { s, wt, outside } = await linked("", "specs/out");
+    const removed = await s.git.removeFiles(wt, ["specs/out/x.md"]);
+    expect(!removed.ok && removed.error.code).toBe("failed");
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+  });
+
+  test("write to a symlinked file is refused", async () => {
+    const { s, wt, outside } = await linked("x.md", "specs/a.md");
+    const written = await s.git.writeFiles(wt, [
+      { path: "specs/b.md", content: "b" },
+      { path: "specs/a.md", content: "changed" },
+    ]);
+    expect(!written.ok && written.error.code).toBe("failed");
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+    expect(existsSync(join(wt, "specs", "b.md"))).toBe(false);
+  });
+
+  test("a symlinked file is removed without its target", async () => {
+    const { s, wt, outside } = await linked("x.md", "specs/a.md");
+    must(await s.git.removeFiles(wt, ["specs/a.md"]));
+    expect(existsSync(join(wt, "specs", "a.md"))).toBe(false);
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+  });
+});

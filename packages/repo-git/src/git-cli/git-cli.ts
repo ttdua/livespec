@@ -4,6 +4,7 @@ import {
   domainError,
   err,
   isWorkingPath,
+  isWorkingPrefix,
   ok,
   type CommitInfo,
   type GitAuth,
@@ -22,12 +23,7 @@ import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath, pathExists } from "./paths.ts";
 import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
 import { repositoryRoot } from "./repo.ts";
-import {
-  hasSymlinkedAncestor,
-  isFileOrLink,
-  isWorkingPrefix,
-  parseLsFiles,
-} from "./working-files.ts";
+import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
 export type GitCliOptions = {
@@ -319,8 +315,11 @@ export class GitCli implements GitPort {
     const root = await repositoryRoot(this.#exec, dir);
     if (!root.ok) return root;
     for (const f of files) {
-      if (await hasSymlinkedAncestor(root.value, f.path)) {
-        return err(domainError("failed", `path is below a symlink: ${f.path}`));
+      if (
+        (await hasSymlinkedAncestor(root.value, f.path)) ||
+        (await isSymlink(root.value, f.path))
+      ) {
+        return err(domainError("failed", `path is or is below a symlink: ${f.path}`));
       }
     }
     try {
@@ -339,6 +338,11 @@ export class GitCli implements GitPort {
     if (bad !== undefined) return err(domainError("failed", `invalid path: ${bad}`));
     const root = await repositoryRoot(this.#exec, dir);
     if (!root.ok) return root;
+    for (const p of paths) {
+      if (await hasSymlinkedAncestor(root.value, p)) {
+        return err(domainError("failed", `path is below a symlink: ${p}`));
+      }
+    }
     try {
       for (const p of paths) await rm(join(root.value, p), { force: true });
       return ok(undefined);

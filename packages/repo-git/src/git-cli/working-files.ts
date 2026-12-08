@@ -1,24 +1,19 @@
 import { lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isWorkingPath } from "@livespec/contracts";
-
-const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+import { compareCodePoints } from "@livespec/contracts";
 
 /** NUL-separated `ls-files -z` output → unique paths sorted by code point. */
 export function parseLsFiles(out: string): string[] {
-  return [...new Set(out.split("\0").filter((p) => p !== ""))].sort(byCodePoint);
-}
-
-/** A listing prefix ends with `/` and names a working path. */
-export function isWorkingPrefix(prefix: string): boolean {
-  return prefix.endsWith("/") && isWorkingPath(prefix.slice(0, -1));
+  return [...new Set(out.split("\0").filter((p) => p !== ""))].sort(compareCodePoints);
 }
 
 async function lstatOrNull(path: string) {
   try {
     return await lstat(path);
-  } catch {
-    return null;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw error;
   }
 }
 
@@ -35,4 +30,9 @@ export async function hasSymlinkedAncestor(root: string, path: string): Promise<
     if (stat?.isSymbolicLink() === true) return true;
   }
   return false;
+}
+
+/** True when the target itself is a symlink. */
+export async function isSymlink(root: string, path: string): Promise<boolean> {
+  return (await lstatOrNull(join(root, path)))?.isSymbolicLink() === true;
 }

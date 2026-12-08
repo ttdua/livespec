@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isWorkingPath } from "./working-paths.ts";
+import { compareCodePoints, isWorkingPath, isWorkingPrefix } from "./working-paths.ts";
 
 describe("isWorkingPath", () => {
   test("accepts relative paths", () => {
@@ -19,5 +19,20 @@ describe("isWorkingPath", () => {
     ]) {
       expect(isWorkingPath(path)).toBe(false);
     }
+  });
+});
+
+describe("isWorkingPrefix", () => {
+  test("needs a trailing slash and a working path", () => {
+    expect(isWorkingPrefix("specs/")).toBe(true);
+    expect(isWorkingPrefix("specs")).toBe(false);
+    expect(isWorkingPrefix("/")).toBe(false);
+    expect(isWorkingPrefix("../")).toBe(false);
+  });
+});
+
+describe("compareCodePoints", () => {
+  test("orders by code point", () => {
+    expect(["b", "a", "B"].sort(compareCodePoints)).toEqual(["B", "a", "b"]);
   });
 });

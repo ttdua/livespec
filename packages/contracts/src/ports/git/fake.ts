@@ -3,7 +3,7 @@ import { err, ok, type Result } from "../../kernel/result.ts";
 import { CommitGraph, type Commit, type Tree } from "./parts/commit-graph.ts";
 import { mergeTrees } from "./parts/merge-trees.ts";
 import { RemoteRegistry } from "./parts/remotes.ts";
-import { isWorkingPath } from "./parts/working-paths.ts";
+import { compareCodePoints, isWorkingPath, isWorkingPrefix } from "./parts/working-paths.ts";
 import { isExcluded, WorkingTree } from "./parts/working-tree.ts";
 import type {
   CommitInfo,
@@ -331,7 +331,7 @@ export class InMemoryGit implements GitPort {
     const paths = [...wt.files.keys()].filter(
       (p) => p.startsWith(prefix) && !isExcluded(p, repo.excludes),
     );
-    return ok(paths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    return ok(paths.sort(compareCodePoints));
   }
 
   async writeFiles(dir: string, files: readonly WorkingFile[]): Promise<R<void>> {
@@ -375,11 +375,6 @@ export class InMemoryGit implements GitPort {
   #changed(repo: Repo, wt: WorkingTree): string[] {
     return wt.status(this.#tree(repo, wt.head), repo.excludes);
   }
-}
-
-/** A listing prefix ends with `/` and names a working path. */
-function isWorkingPrefix(prefix: string): boolean {
-  return prefix.endsWith("/") && isWorkingPath(prefix.slice(0, -1));
 }
 
 /** Copy every remote branch's history and set `origin/<b>`. */
