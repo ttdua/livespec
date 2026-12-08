@@ -17,8 +17,8 @@ import {
   type ForgeAdapters,
   type KnownTokens,
 } from "@livespec/forge";
-import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { inputsMigrations } from "@livespec/inputs";
+import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
 import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";

@@ -1,5 +1,6 @@
 import type { DeliverResult, InputId, SessionId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
+import { TRANSFERABLE_STATES } from "../domain/rules.ts";
 import type { Input, InputState, InputTransition, TransitionKind } from "../domain/values.ts";
 import { rowToInput, rowToTransition } from "./rows.ts";
 import type { InputsTables } from "./schema.ts";
@@ -12,6 +13,8 @@ export interface InputRepository {
   find(id: InputId): Promise<Input | undefined>;
   /** Position order. */
   listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
+  /** True if `s` has a queued Input that wakes (any class but `notice`). */
+  hasQueuedWaking(s: SessionId): Promise<boolean>;
   /** Only if the Input is still `queued` for `s`. */
   markDelivered(id: InputId, s: SessionId, r: DeliverResult, at: Date): Promise<boolean>;
   /** Only `delivered` Inputs of `s`; returns those marked. */
@@ -88,6 +91,18 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
       return rows.map(rowToInput);
     },
 
+    async hasQueuedWaking(s) {
+      const row = await db
+        .selectFrom("inputs")
+        .select("id")
+        .where("session_id", "=", s)
+        .where("state", "=", "queued")
+        .where("class", "!=", "notice")
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
     async markDelivered(id, s, r, at) {
       const updated = await db
         .updateTable("inputs")
@@ -113,7 +128,13 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
         .execute();
       const marked = due.map((r) => r.id as InputId);
       for (const id of marked) {
-        await db.updateTable("inputs").set({ state: "read" }).where("id", "=", id).execute();
+        await db
+          .updateTable("inputs")
+          .set({ state: "read" })
+          .where("id", "=", id)
+          .where("session_id", "=", s)
+          .where("state", "=", "delivered")
+          .execute();
         await appendTransition(db, id, "read", s, at);
       }
       return marked;
@@ -141,7 +162,7 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
         .selectFrom("inputs")
         .select("id")
         .where("session_id", "=", from)
-        .where("state", "in", ["queued", "delivered"])
+        .where("state", "in", [...TRANSFERABLE_STATES])
         .orderBy("position")
         .execute();
       for (const { id } of rows) {

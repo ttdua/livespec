@@ -69,6 +69,19 @@ describe("listBySession", () => {
   });
 });
 
+describe("hasQueuedWaking", () => {
+  test("is true only for a queued non-notice Input of the session", async () => {
+    expect(await repo.hasQueuedWaking(S1)).toBe(false);
+    await put({ class: "notice" });
+    await put({ class: "signal", sessionId: S2 });
+    expect(await repo.hasQueuedWaking(S1)).toBe(false);
+    const w = await put({ class: "answer" });
+    expect(await repo.hasQueuedWaking(S1)).toBe(true);
+    await repo.markDelivered(w.id, S1, "started", at(60));
+    expect(await repo.hasQueuedWaking(S1)).toBe(false);
+  });
+});
+
 describe("markDelivered", () => {
   test("records the delivery result", async () => {
     const a = await put();

@@ -6,7 +6,6 @@ import {
   type InputId,
   type SessionId,
 } from "@livespec/contracts";
-import { wakes } from "../domain/rules.ts";
 import type { Input, InputTransition } from "../domain/values.ts";
 import { acknowledge } from "./acknowledge.ts";
 import type { InputsDeps } from "./deps.ts";
@@ -39,8 +38,7 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
       if ((await repo.find(id)) === undefined) return notFound(id);
       return ok(await repo.history(id));
     },
-    hasWakingInput: async (s) =>
-      (await read().listBySession(s, ["queued"])).some((i) => wakes(i.class)),
+    hasWakingInput: (s) => read().hasQueuedWaking(s),
     acknowledge: (id) =>
       traced(deps.tracer, "inputs.acknowledge", { "input.id": id }, () => acknowledge(deps, id)),
   };

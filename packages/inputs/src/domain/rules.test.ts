@@ -1,6 +1,6 @@
 import { idOf } from "@livespec/contracts";
 import { describe, expect, test } from "bun:test";
-import { acknowledgeDecision, isTransferable, wakes } from "./rules.ts";
+import { acknowledgeDecision, wakes } from "./rules.ts";
 import type { Input, InputClass, InputState } from "./values.ts";
 
 const input = (cls: InputClass, state: InputState): Input => ({
@@ -41,13 +41,4 @@ describe("acknowledgeDecision", () => {
   });
   test("acknowledged is already", () =>
     expect(decide(input("instruction", "acknowledged"))).toBe("already"));
-});
-
-describe("isTransferable", () => {
-  test("queued and delivered only", () => {
-    expect(isTransferable("queued")).toBe(true);
-    expect(isTransferable("delivered")).toBe(true);
-    expect(isTransferable("read")).toBe(false);
-    expect(isTransferable("acknowledged")).toBe(false);
-  });
 });

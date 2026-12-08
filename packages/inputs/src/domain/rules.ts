@@ -4,7 +4,8 @@ import type { Input, InputClass, InputState } from "./values.ts";
 /** A notice is informational: it never starts a turn on its own. */
 export const wakes = (c: InputClass): boolean => c !== "notice";
 
-export const isTransferable = (s: InputState): boolean => s === "queued" || s === "delivered";
+/** States whose Inputs move with their session on transfer. Single source for the store query. */
+export const TRANSFERABLE_STATES: readonly InputState[] = ["queued", "delivered"];
 
 type AckRefusal = "input-not-found" | "not-an-instruction" | "not-delivered";
 
