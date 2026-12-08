@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-shell-dialogs`
-**Iteration**: `2`
-**Applied at**: `2026-12-08T12:30Z`
+**Iteration**: `3`
+**Applied at**: `2026-12-08T13:05Z`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task reviewer and final whole-branch reviewer: `superspec.task-reviewer`)
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `8bb2d65..e0b5e58` (excluding this receipt commit)
-- **Count**: `41`
+- **Range**: `8bb2d65..c91c05e` (excluding this receipt commit)
+- **Count**: `44`
 
 ---
 
@@ -78,8 +78,12 @@ No public contract changed shape.
 
 ## Iteration 2
 
-Trigger: user decision after verify (iteration 1, PASS_WITH_WARNINGS): remove test-only `if (dev)` branches and dynamic fixture imports from production code and keep fixture code out of the binary. Artifacts updated first (design D11, tasks group 10, plan Task 10 and Contracts), then task 10 implemented and reviewed. Verify warnings 1–2 of iteration 1 (design D1/D3 text, unrecorded additions) are addressed: D1 rewritten via D5/D11, additions recorded above; D3 text drift on kit 3 `goto` options remains as recorded deviation.
+Trigger: user decision after verify (iteration 1, PASS_WITH_WARNINGS): remove test-only `if (dev)` branches and dynamic fixture imports from production code and keep fixture code out of the binary. Artifacts updated first (design D11, tasks group 10, plan Task 10 and Contracts), then task 10 implemented and reviewed. Verify warnings 1–2 of iteration 1 (design D1/D3 text, unrecorded additions) are addressed: D1 rewritten via D5/D11, additions recorded above; D3 text drift on kit 3 `goto` options remained as recorded deviation (fixed in iteration 3).
+
+## Iteration 3
+
+Trigger: finalize step 2b code review gate, outcome `approved with notes` (user, in chat): fix the design/plan text drift from verify iteration 2 (warnings 1–3) before the feature branch is touched. Docs-only commit `c91c05e`: design.md D1 and D3 rewritten to the code (build-time dev extensions; kit 3 `goto` with `reset: false` / `replace: true` and `page.state.dialogsPushed`); plan.md Task 7 step 2 and Task 9 file list / step 2 marked superseded, Dev fixture commands row no longer says `error(404)` unless `dev`. No code changed. Notes were wording only, so the gate does not reopen: after `/opsx-verify`, finalize resumes at step 3 (checkout of `change/ui-shell-dialogs`).
 
 ## Next step
 
-Run `/opsx-verify`.
+Run `/opsx-verify`, then resume finalize at step 3.
