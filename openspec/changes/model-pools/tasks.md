@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 In `packages/contracts/src/ports/decider/port.ts`, replace `ModelScoring.effortChangeKeepsCache: boolean | "unknown"` with `effortChangeBreaksCache?: boolean`
-- [ ] 1.2 In `validateModelScoring` (`packages/contracts/src/ports/decider/validate.ts`), accept an absent value or a boolean, reject any other value (including `"unknown"`) with `invalid-answer`, and omit the key when absent; update `validate.test.ts` first
-- [ ] 1.3 Update the decider contract suite (`packages/contracts/src/testing/decider.ts`), adding the "Scoring carries the cache-breaking trait" scenario; run `bun test packages/contracts`
+- [x] 1.1 In `packages/contracts/src/ports/decider/port.ts`, replace `ModelScoring.effortChangeKeepsCache: boolean | "unknown"` with `effortChangeBreaksCache?: boolean`
+- [x] 1.2 In `validateModelScoring` (`packages/contracts/src/ports/decider/validate.ts`), accept an absent value or a boolean, reject any other value (including `"unknown"`) with `invalid-answer`, and omit the key when absent; update `validate.test.ts` first
+- [x] 1.3 Update the decider contract suite (`packages/contracts/src/testing/decider.ts`), adding the "Scoring carries the cache-breaking trait" scenario; run `bun test packages/contracts`
 
 ## 2. Model pools package and pure domain
 
