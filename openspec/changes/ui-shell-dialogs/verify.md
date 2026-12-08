@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `ui-shell-dialogs`
-**Verified at**: `2026-12-08 12:47Z`
-**Iteration**: `2`
-**Verifier**: parent session (checks 1, 2, 6, the full `bun run check`, three fresh dev e2e runs) + `superspec.verifier` (checks 3–5, fresh `bun run build` and `bun run test:e2e`, fixture-string grep on the binary); parent re-checked the cited files.
+**Verified at**: `2026-12-08 13:07Z`
+**Iteration**: `3`
+**Verifier**: parent session. Iteration 3 is docs-only (`c91c05e`, design.md and plan.md); `git diff --stat 39c7855..HEAD -- apps tests packages` is empty, so the checks 3–5 evidence of iteration 2 (independent `superspec.verifier` run) still applies to the code; checks 1, 2, 6, the full test run and the artifact drift re-check were run fresh in this iteration.
 
 ---
 
@@ -65,11 +65,10 @@ Paths under `apps/web/src/` unless stated.
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`, HEAD `58c388f`):
-- `bun run check` → exit 0; typecheck, lint, format, `bun test` (1898 pass, 0 fail, 230 files), build OK (parent)
-- `bunx playwright test --project dev` ×3 → exit 0, 45 passed each run (parent)
-- `bun run build` then `bun run test:e2e` → exit 0, 46 passed (45 dev, 1 binary) on the verifier's final run; earlier verifier runs failed once on the binary test (build dir removed by a concurrent build in a sibling worktree) and once on `deep-links.e2e.ts:67` (see WARNING 4)
-- `apps/web/build/server`: `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` → 0 each; guarded by `tests/web/executable.test.ts:463-468`
+**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`, HEAD `4717c72`):
+- `bun run check` → exit 0; typecheck, lint, format, `bun test` (1898 pass, 0 fail), build OK
+- `bun run test:e2e` → exit 0; 46 passed (45 dev, 1 binary)
+- `apps/web/build/server`: `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` → 0 each
 
 **Result**: all green.
 
@@ -136,22 +135,20 @@ Paths under `apps/web/src/` unless stated.
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code (D1 and D3 text drift, below)
+- [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 Matched: D2, D4–D11; Contracts rows `DialogRef`, `DialogStack`/`chunkRefs`, Stack URL format, `RelatedRow`, `ItemView`, `DialogItemSource(s)`, `planClose`, `isStale`, `appScope`, `DialogKind`/`MainPanelProps`, Kind registration point, `#dev-extensions` (with the `#dev-adapters` split recorded in apply.md), `registerDialogKinds`, `DialogDrafts`, `dialog_drafts` table, draft schemas, `AttentionSource`, `signalStream`, `watchEvents`, `liveValue`, Remote functions (`watchItems`, chunks of 32), Shortcut registry, Dialog stack context, Composition tokens, `AppDatabase`, Scripts / CI, `components.json`. `scripts/check-web-structure.ts`: not verified (local tool depending on a skill outside the repo).
 
 **Drift warnings** (non-blocking):
 
-- `design.md:34` (D3) still names kit 2 `goto` options (`noScroll`, `keepFocus`, `replaceState`) and a pushed counter; code uses `replace` / `reset: false` and `dialogsPushed` in `page.state` (`use-dialog-stack.svelte.ts`). Recorded in apply.md; design text not updated.
-- `design.md:24` (D1) still says the dev fixture kind is registered when `dev` is true; D5/D11 and the code select it at build time.
-- Dev fixture commands row and `plan.md` Task 7 step 2 / Task 9 (`plan.md:200,235,242`) still describe `devOnly()` 404 guards, `if (dev)` dynamic fixture imports and kit 2 `goto` options as the instructions of those tasks; Task 10 and the deviations mark them superseded.
+- None. The iteration 2 drift was fixed in `c91c05e` (finalize code review gate notes): design.md D1 now describes build-time selection, D3 the kit 3 `goto` options and `page.state.dialogsPushed`; plan.md Task 7 step 2 and Task 9 file list / step 2 are marked superseded and the Dev fixture commands row no longer says `error(404)` unless `dev`. Re-check: no `noScroll`/`keepFocus`/`replaceState` in design.md; remaining `devOnly` mentions in plan.md/tasks.md describe its removal (Task 10).
 
 ## 6. Clean Tree and Commit Range
 
 - [x] Working tree is clean (`git status --porcelain` empty before writing this receipt)
 
-**Commit range**: `8bb2d65..58c388f` (implementation and artifacts through iteration 2, plus the apply receipt)
+**Commit range**: `8bb2d65..4717c72` (implementation and artifacts through iteration 3, plus the apply receipt)
 
 ---
 
@@ -163,10 +160,7 @@ None.
 
 ### WARNING
 
-1. `design.md:34` (D3) text drift. Recommendation: replace the `goto` options with kit 3 `replace` / `reset: false` and describe `dialogsPushed` in `page.state` instead of a pushed counter.
-2. `design.md:24` (D1) text drift. Recommendation: say the `dev-fixture` kind is selected at build time through `#dev-extensions` (D11).
-3. `plan.md:200,235,242` and the Dev fixture commands Contracts row describe superseded mechanics. Recommendation: add "superseded by Task 10 (D11)" to those steps and drop "throws `error(404)` unless `dev`" from the row.
-4. `tests/e2e/deep-links.e2e.ts:67` "back after leaving the page keeps closing in the app" failed once in one full-suite run while a sibling worktree was building and running Playwright at the same time; it passed in 3 full dev runs by the parent and 8/8 isolated repeats by the verifier. Not reproduced; no failure trace kept. Recommendation: if it recurs, run with `--trace on` and replace the synchronous `page.url()` reads after `Escape` with `await expect(page).toHaveURL(...)`.
+1. `tests/e2e/deep-links.e2e.ts:67` "back after leaving the page keeps closing in the app" failed once in verify iteration 2, in one full-suite run while a sibling worktree was building and running Playwright concurrently; it passed in every later run (3 full dev runs and 8/8 isolated repeats in iteration 2, the full run in this iteration). Not reproduced; no trace kept. Recommendation: if it recurs, run with `--trace on` and replace the synchronous `page.url()` reads after `Escape` with `await expect(page).toHaveURL(...)`.
 
 ### SUGGESTION
 
@@ -178,9 +172,9 @@ None.
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: design/plan text drift (D1, D3, superseded Task 7/9 steps) and one unreproduced e2e failure under concurrent load; all six checks pass, fresh tests green, binary free of fixture code.
+- [x] PASS_WITH_WARNINGS: proceed, noting one unreproduced e2e failure under concurrent load (WARNING 1); all six checks pass, fresh tests green, binary free of fixture code, design/plan drift fixed.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.
+Resume finalize at step 3 (code review gate already decided: approved with notes, notes applied in `c91c05e`).
