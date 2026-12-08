@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { KIND_PATTERN } from "../domain.ts";
 
 export const MAX_DRAFT_BYTES = 65536;
+export const MAX_DRAFT_KEY_LENGTH = 256;
 
 // Built from KIND_PATTERN's source so the kind rule has one definition.
 const KEY_PATTERN = new RegExp(`^${KIND_PATTERN.source.slice(1, -1)}:.+$`, "s");
@@ -20,7 +21,11 @@ function isJsonValue(value: unknown): boolean {
   return isDeepStrictEqual(JSON.parse(text), value);
 }
 
-export const draftKeySchema = v.pipe(v.string(), v.regex(KEY_PATTERN, "Malformed draft key"));
+export const draftKeySchema = v.pipe(
+  v.string(),
+  v.maxLength(MAX_DRAFT_KEY_LENGTH, "Draft key too long"),
+  v.regex(KEY_PATTERN, "Malformed draft key"),
+);
 
 export const saveDraftSchema = v.object({
   key: draftKeySchema,

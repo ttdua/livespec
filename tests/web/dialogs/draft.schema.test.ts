@@ -12,6 +12,11 @@ describe("draft input validation", () => {
     for (const key of ["Fixture:a", "fixture", "fixture:"])
       expect(ok({ key, value: 1 })).toBe(false);
   });
+  test("keys longer than 256 characters fail", () => {
+    const key = (n: number) => `fixture:${"k".repeat(n - "fixture:".length)}`;
+    expect(ok({ key: key(256), value: 1 })).toBe(true);
+    expect(ok({ key: key(257), value: 1 })).toBe(false);
+  });
   test("oversized value fails", () => {
     expect(ok({ key: "fixture:a", value: "é".repeat(32769) })).toBe(false);
     expect(ok({ key: "fixture:a", value: "é".repeat(32000) })).toBe(true);
