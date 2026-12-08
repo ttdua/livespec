@@ -210,7 +210,7 @@ A check run not completed SHALL count as `pending`; a completed run with conclus
 - **THEN** the summary is `success`
 
 ### Requirement: GitHub squash merge
-The adapter SHALL read the pull request before merging and MUST fail with `conflict`, without sending a merge request, when it is not open or its head is not the expected head sha (GitHub answers a repeated merge with 200 and rejects a malformed sha with 422). Otherwise it SHALL squash-merge it with the given title and message, guarded by the expected head sha, and return the merge commit sha from the answer's `sha`. A merge request answered 405 (not mergeable) or 409 (head moved) MUST fail with `conflict`.
+The adapter SHALL read the pull request before merging and MUST fail with `conflict`, without sending a merge request, when it is not open or its head is not the expected head sha. Otherwise it SHALL squash-merge it with the given title and message, guarded by the expected head sha, and return the merge commit sha from the answer's `sha`. A merge request answered 405 (not mergeable) or 409 (head moved) MUST fail with `conflict`.
 
 #### Scenario: Merge request is a guarded squash
 - **WHEN** an open pull request whose head is `abc` is squash-merged with expected head `abc`, title `T` and message `M`
