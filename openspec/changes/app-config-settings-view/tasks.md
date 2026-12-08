@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add tests in `packages/config/src/fields.test.ts` pinning each field's `name` and `secret` (eleven file-backed names, unique; only `_dsn` secret; `server.browser` has no name) and that the exported `SETTING_FIELDS` equals the table's names
-- [ ] 1.2 Add `name` and `secret` to `Field` in `packages/config/src/fields.ts`, plus the `SettingField` union and `SETTING_FIELDS` list
-- [ ] 1.3 Add tests in `packages/config/src/merge.test.ts` for `resolveSetting` (argv > env > file > default, source reported, unset default is `undefined` with source `default`); keep `load.test.ts` green
-- [ ] 1.4 Implement `resolveSetting` in `packages/config/src/merge.ts` and make `merge()` use it; extract `readProcessLayers(input)` from `packages/config/src/load.ts` (data dir, env layer, argv layer, issues) and use it in `loadAppConfig`
+- [x] 1.1 Add tests in `packages/config/src/fields.test.ts` pinning each field's `name` and `secret` (eleven file-backed names, unique; only `_dsn` secret; `server.browser` has no name) and that the exported `SETTING_FIELDS` equals the table's names
+- [x] 1.2 Add `name` and `secret` to `Field` in `packages/config/src/fields.ts`, plus the `SettingField` union and `SETTING_FIELDS` list
+- [x] 1.3 Add tests in `packages/config/src/merge.test.ts` for `resolveSetting` (argv > env > file > default, source reported, unset default is `undefined` with source `default`); keep `load.test.ts` green
+- [x] 1.4 Implement `resolveSetting` in `packages/config/src/merge.ts` and make `merge()` use it; extract `readProcessLayers(input)` from `packages/config/src/load.ts` (data dir, env layer, argv layer, issues) and use it in `loadAppConfig`
 
 ## 2. Settings view and write
 
