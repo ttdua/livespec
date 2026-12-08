@@ -59,12 +59,12 @@ Blocked by: 1, 4, 5
 
 Blocked by: 1, 2, 3, 6
 
-- [ ] 7.1 Kind registry `features/dialogs/kinds.ts` and `DialogKind` type; `NotFoundDialog` component
-- [ ] 7.2 Hook `use-dialog-stack.svelte.ts`: one instance per app through `createContext`; stack from `page.url`, `open`, `closeTop`, `closeAbove` via `planClose` (D3)
-- [ ] 7.3 Components `DialogHost`, `DialogFrame` (breadcrumb, main panel, related panel with fixed groups and "None"), `RelatedRow`; lower dialogs `inert`, dimmed, offset
-- [ ] 7.4 Hook `use-dialog-item.svelte.ts`: item load, version watch, `stale`, `reload()`; "Content changed" banner component
-- [ ] 7.5 Hook `use-dialog-draft.svelte.ts`: load, debounced save (500 ms), flush in its own teardown, `clear()`
-- [ ] 7.6 Mount `DialogHost`, the stack and shortcut contexts and `src/routes/dialog-kinds.ts` in the root layout
+- [x] 7.1 Kind registry `features/dialogs/kinds.ts` and `DialogKind` type; `NotFoundDialog` component
+- [x] 7.2 Hook `use-dialog-stack.svelte.ts`: one instance per app through `createContext`; stack from `page.url`, `open`, `closeTop`, `closeAbove` via `planClose` (D3)
+- [x] 7.3 Components `DialogHost`, `DialogFrame` (breadcrumb, main panel, related panel with fixed groups and "None"), `RelatedRow`; lower dialogs `inert`, dimmed, offset
+- [x] 7.4 Hook `use-dialog-item.svelte.ts`: item load, version watch, `stale`, `reload()`; "Content changed" banner component
+- [x] 7.5 Hook `use-dialog-draft.svelte.ts`: load, debounced save (500 ms), flush in its own teardown, `clear()`
+- [x] 7.6 Mount `DialogHost`, the stack and shortcut contexts and `src/routes/dialog-kinds.ts` in the root layout
 
 ## 8. Project shell
 
