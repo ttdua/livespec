@@ -7,7 +7,7 @@
 
 **Change**: `model-pools`
 **Finalized at**: `2026-12-08 06:45`
-**Outcome**: `pr-created` (pending PR creation)
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/model-pools`
 - **Base branch**: `main`
-- **Final state**: `pr-open` (pending PR creation)
-- **PR URL**: pending
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/91`
 
 Notes:
 - The feature branch had no upstream, so step 3's `git pull` was skipped. The push in step 10 creates the remote tracking branch.
@@ -36,7 +36,7 @@ Notes:
 
 ## PR comment
 
-- **PR comment status**: pending
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/91#issuecomment-7508323645)
 
 ---
 
@@ -56,4 +56,4 @@ Notes:
 
 ## Next step
 
-Wait for the PR code review. After approval, run `/opsx-archive` on this feature branch, so its commits land here. Push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in main.
+Wait for the code review of PR #91. After approval, run `/opsx-archive` on this feature branch, so its commits land here. Push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in main.
