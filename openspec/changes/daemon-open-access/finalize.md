@@ -13,8 +13,8 @@
 
 - **Branch**: `daemon-open-access`
 - **Base branch**: `main`
-- **Final state**: `pr-open` (once the PR exists; otherwise the branch is pushed with no PR)
-- **PR URL**: pending (filled in after the PR-creation prompt)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/110` (title `feat(app-daemon): open access on loopback without the browser token`, closes #90)
 
 Deviation from the canonical closeout: the worktree was created with Worktrunk (`wt`) directly on `daemon-open-access`, so the worktree branch and the feature branch are the same branch. Steps 3–4 (checkout and `merge --ff-only`) had nothing to merge, and step 5 used the in-worktree test run. Steps 6–7 (worktree removal and branch deletion) are deferred. The global AGENTS.md says to clean up after merging with `wt remove daemon-open-access`, run from the `main` worktree.
 
@@ -29,7 +29,7 @@ Deviation from the canonical closeout: the worktree was created with Worktrunk (
 
 ## PR comment
 
-- **PR comment status**: pending
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/110#issuecomment-7511890372)
 
 ---
 
