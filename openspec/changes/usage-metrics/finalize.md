@@ -7,7 +7,7 @@
 
 **Change**: `usage-metrics`
 **Finalized at**: `2026-12-08 09:22` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/usage-metrics`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (worktree branch `usage-metrics` fast-forwarded into `change/usage-metrics` at `2932e98`, then pushed)
-- **PR URL**: `<filled after push>`
+- **Final state**: `pr-open` (worktree branch `usage-metrics` fast-forwarded into `change/usage-metrics` at `2932e98`; `origin/main` merged in at `52e3eb9` to reconcile with #94, #88, #90 and #102, apply and verify iteration 2; pushed; PR created at step 11)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/114`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `<filled after the PR step>`
+- **PR comment status**: `posted`
 
 ---
 
@@ -37,16 +37,16 @@
 
 - **Code review**: `approved`
 - **Reviewer tier**: human (user, chat gate on the diff `b690f99..2932e98`, 80 files, +5360/−42), after per-task reviews and a final whole-branch review by `superspec.task-reviewer`
-- **Commit range reviewed**: `b690f99..2932e98`
+- **Commit range reviewed**: `b690f99..2932e98` (the later merge `52e3eb9` changes only wiring and imports for the reconcile; recorded in `apply.md` iteration 2 and re-verified in `verify.md` iteration 2)
 
 ---
 
 ## Tests
 
-- **Baseline status at finish**: `passing` — `bun run check` on the merged `change/usage-metrics` (`2932e98`): typecheck, lint, format, `bun test` 1998 pass / 0 fail, web build ok.
+- **Baseline status at finish**: `passing` — `bun run check` on `change/usage-metrics` after the reconcile (`52e3eb9`): typecheck, lint, format, `bun test` 2100 pass / 0 fail, web build ok.
 
 ---
 
 ## Next step
 
-Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands both the implementation and the archive into main.
