@@ -48,6 +48,7 @@ export interface SkillDeliveriesTable {
   phase_kind: string | null;
   pack_version_id: string | null;
   method: string;
+  worktree_dir: string | null;
   created_at: string;
 }
 

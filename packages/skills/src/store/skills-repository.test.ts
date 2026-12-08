@@ -97,6 +97,7 @@ describe("skills repository", () => {
       phaseKind: null,
       packVersionId: null,
       method: "project-dir",
+      worktreeDir: "/wt",
       createdAt: AT,
       items: [
         {

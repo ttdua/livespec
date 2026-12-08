@@ -305,6 +305,7 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         phaseKind: head.phase_kind as PhaseKind | null,
         packVersionId: head.pack_version_id,
         method: head.method as SkillDelivery,
+        worktreeDir: head.worktree_dir,
         createdAt: toDate(head.created_at, `delivery ${sessionId}`),
         items: items.map((i): DeliveryItem => ({
           position: i.position,
@@ -335,6 +336,7 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
           phase_kind: r.phaseKind,
           pack_version_id: r.packVersionId,
           method: r.method,
+          worktree_dir: r.worktreeDir,
           created_at: r.createdAt.toISOString(),
         })
         .execute();

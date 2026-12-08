@@ -120,6 +120,7 @@ export type DeliveryRecord = Readonly<{
   phaseKind: PhaseKind | null;
   packVersionId: string | null;
   method: SkillDelivery;
+  worktreeDir: string | null;
   createdAt: Date;
   items: readonly DeliveryItem[];
   warnings: readonly DeliveryWarning[];

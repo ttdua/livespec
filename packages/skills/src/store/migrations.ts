@@ -60,6 +60,7 @@ export const skillsMigrations: ModuleMigrations = {
             phase_kind text,
             pack_version_id text,
             method text not null,
+            worktree_dir text,
             created_at text not null
           )
         `.execute(trx);
