@@ -59,5 +59,5 @@ Blocked by: 3, 4, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Add `UsageTables` to `AppDatabase` and usage tokens in `tokens.ts`; bind the usage services and the sweep (disposed with `stop`) in `wire.ts`; attach the facts projector; run `usageMigrations` and start the sweep in `compose.ts`; add `@livespec/usage` to `apps/web/package.json`
-- [ ] 8.2 Extend `tests/web/composition/wire.test.ts` and `compose.test.ts` for the modified *Composition root* scenarios; run `bun run check`
+- [x] 8.1 Add `UsageTables` to `AppDatabase` and usage tokens in `tokens.ts`; bind the usage services and the sweep (disposed with `stop`) in `wire.ts`; attach the facts projector; run `usageMigrations` and start the sweep in `compose.ts`; add `@livespec/usage` to `apps/web/package.json`
+- [x] 8.2 Extend `tests/web/composition/wire.test.ts` and `compose.test.ts` for the modified *Composition root* scenarios; run `bun run check`
