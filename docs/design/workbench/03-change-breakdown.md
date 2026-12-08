@@ -48,7 +48,7 @@ same wave are independent of each other.
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `adapter-bun-fork` | 1 | Vendored fork of @sveltejs/adapter-bun with an app-owned entry | `repo-scaffold` |
-| `app-daemon` | 2 | Entry: argv, single instance, port, URL token, Host/Origin checks, browser open, app data dir, shutdown | `adapter-bun-fork` |
+| `app-daemon` | 2 | Entry: argv, single instance, port, Host/Origin checks, browser open, app data dir, shutdown | `adapter-bun-fork` |
 | `sqlite-store` | 1 | Kysely on bun:sqlite, migrations, transactions, shared file with pi-durable, effects outbox (store first, act after) with retries | `repo-scaffold` |
 | `app-config` | 3 | Typed AppConfig from argv, env, config.toml and defaults; validation with field paths; atomic 0600 writes for the settings page | `app-daemon` |
 | `composition-root` | 4 | In-house typed DI container with app, project, change and request scopes; one composition root; Logger and Tracer ports with local file logs | `app-config`, `sqlite-store`, `domain-contracts` |

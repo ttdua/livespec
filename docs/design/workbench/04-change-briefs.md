@@ -174,14 +174,14 @@ The `livespec` binary's entry: background app, browser launch, single instance, 
 
 - argv: `--no-open`, `--port`; app data dir per OS (`~/Library/Application Support/livespec`, `~/.local/share/livespec`).
 - Single-instance lock; a second launch opens a browser tab on the running instance and exits.
-- Free port with retry on `EADDRINUSE`; bind `127.0.0.1` only.
-- Random token in the opened URL (`?t=`), turned into an httpOnly cookie; `Host` and `Origin` checks on every request.
+- Fixed port (default 4317, configurable); a port in use is fatal; bind `127.0.0.1` only.
+- `Host` and `Origin` checks on every request (loopback only); no browser token (D11).
 - Detached browser launch (`open` / `xdg-open`); closing tabs never stops the app.
 - Shutdown hook registry so later modules stop sessions and close the store in order.
 
 ### Acceptance criteria
 
-- A request without the token gets 401; a request with a foreign `Origin` is refused.
+- A request with a foreign `Host` or `Origin` (or `Origin: null`) is refused with 403.
 - A second launch does not start a second server.
 - A failed browser launch is logged, not fatal.
 - Shutdown hooks run in registration order on SIGINT and SIGTERM.
@@ -454,7 +454,7 @@ Errors, traces, performance and logs sent to a Sentry-protocol server such as Ru
 - Browser: `@sentry/sveltekit` client init, DSN passed from the server at page load, never bundled.
 - pi-acp: the `sentry` crate with `sentry-tracing`, DSN and sample rate passed by the daemon at spawn; trace context through ACP `_meta` (`sentry-trace`, `baggage`).
 - Spans for HTTP requests, outbox effects and (later) session turns and tool calls; release and environment tags.
-- Scrubbing in `beforeSend` / `before_send`: URL token `?t=`, cookies, forge tokens, env values, prompt and file contents; `sendDefaultPii` off.
+- Scrubbing in `beforeSend` / `before_send`: cookies, forge tokens, env values, prompt and file contents; `sendDefaultPii` off.
 - Smoke check against a local Rustrak server (`docker compose`) documented in `AGENTS.md`.
 
 ### Out of scope
@@ -467,7 +467,7 @@ Errors, traces, performance and logs sent to a Sentry-protocol server such as Ru
 - Without a DSN no Sentry client is created and no network call is made.
 - With a DSN, an error thrown in a remote function appears in Rustrak with a trace linking the browser and the daemon.
 - A pi-acp panic during a turn appears under the same trace as the daemon span that started the turn.
-- A captured event never contains the URL token or a forge token (test on the scrubber).
+- A captured event never contains a forge token, cookie or authorization value (test on the scrubber).
 - The compiled binary stays within 10% of its previous size and start time.
 
 ### Open questions for the brainstorm

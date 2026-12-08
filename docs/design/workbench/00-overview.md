@@ -69,7 +69,7 @@ attention" principle from DeepSeek's dsh-superagent.
 | D8 | Agents never hold forge credentials or push; clones get an unusable `pushurl`; only the application pushes. | Simple; nothing installed on the machine. |
 | D9 | One Bun binary (`bun build --compile`): SvelteKit, domain, orchestrator, MCP server, session pool. | Spike passed: ~86 MB, ~150 ms start, ~45 MB RSS idle. |
 | D10 | pi reached through a Rust `pi-acp` rewritten from buzz-pi-acp (pi's `registerMcpServer`, `--tools`). | Small and stable per session. |
-| D11 | Single user on `127.0.0.1`; `Host`/`Origin` checks; token in the opened URL. | Protects the local API. |
+| D11 | Single user on loopback; `Host`/`Origin` checks only; no browser token. | Blocks foreign web pages; restarts, bookmarks and non-browser clients keep working. |
 | D12 | Forge accounts come from `gh` / `tea` logins chosen by the user; tokens are read when needed, never stored; scopes are checked with fix instructions. | No token management in the app. |
 | D13 | Vendored thin fork of `@sveltejs/adapter-bun` with an app-owned entry. | No entry hook upstream; `envPrefix` guard. |
 | D14 | Projects are cloned to `$HOME/ls_projects/<owner>/<repo>`; one worktree per change. | The app owns its checkouts. |
@@ -95,7 +95,7 @@ attention" principle from DeepSeek's dsh-superagent.
 
 ```text
 livespec (one binary)
-├─ daemon        background; opens http://127.0.0.1:<port>/?t=<token>; single instance
+├─ daemon        background; opens http://127.0.0.1:<port>/; single instance
 ├─ composition   AppConfig (argv, env, config.toml) → DI container → adapters
 ├─ telemetry     Sentry SDKs → Rustrak when a DSN is set; local file logs
 ├─ web (SvelteKit, forked adapter-bun)
