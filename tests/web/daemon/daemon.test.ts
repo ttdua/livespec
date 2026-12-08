@@ -42,6 +42,7 @@ function setup(
     exit: [] as number[],
     stops: [] as (boolean | undefined)[],
     order: [] as string[],
+    origins: [] as string[],
     compose: 0,
     dispose: 0,
   };
@@ -59,6 +60,10 @@ function setup(
       }),
     pid: process.pid,
     handler: () => new Response("app"),
+    setOrigin: (origin) => {
+      calls.order.push("origin");
+      calls.origins.push(origin);
+    },
     serve: (port, fetch) => {
       calls.order.push("serve");
       calls.serve.push(port);
@@ -80,7 +85,10 @@ function setup(
       calls.exit.push(c);
       onExit(c);
     },
-    out: (m) => void calls.out.push(m),
+    out: (m) => {
+      calls.order.push("out");
+      calls.out.push(m);
+    },
     err: (m) => void calls.err.push(m),
     onSignal: (s, cb) => {
       calls.order.push("signal");
@@ -122,6 +130,29 @@ describe("runDaemon", () => {
     await runDaemon(t.deps);
     expect(t.calls.spawn).toHaveLength(0);
     expect(t.calls.out.some((m) => URL_RE.test(m))).toBe(true);
+  });
+
+  test("fresh start sets the loopback origin before printing", async () => {
+    const t = setup({
+      config: { server: { open: false } },
+      busy: [4317, 4318, 4319, 4320, 4321, 4322, 4323, 4324, 4325, 4326],
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.origins).toEqual(["http://127.0.0.1:5555"]);
+    expect(t.calls.order.indexOf("origin")).toBeLessThan(t.calls.order.indexOf("out"));
+  });
+
+  test("second launch does not set the origin", async () => {
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    const t = setup();
+    await runDaemon(t.deps);
+    expect(t.calls.origins).toEqual([]);
+  });
+
+  test("serve failure does not set the origin", async () => {
+    const t = setup({ config: { server: { port: 4400 } }, busy: [4400] });
+    await runDaemon(t.deps);
+    expect(t.calls.origins).toEqual([]);
   });
 
   test("running instance: no serve, open its URL, exit 0", async () => {

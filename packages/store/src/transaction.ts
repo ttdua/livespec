@@ -7,6 +7,7 @@ import {
   type NewEffect,
 } from "./outbox/enqueue";
 import type { OutboxTables } from "./outbox/schema";
+import { projectorsOf } from "./projectors";
 
 /**
  * Handle passed to a unit of work. Use only `trx` inside the unit: the store has
@@ -56,6 +57,9 @@ export async function transact<DB extends OutboxTables, E, T>(
       },
     };
     const value = await work(uow);
+    if (events.length > 0) {
+      for (const projector of projectorsOf<DB, E>(db)) await projector.project(trx, events);
+    }
     return { value, events, enqueuedEffects };
   });
 }

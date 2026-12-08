@@ -4,6 +4,7 @@ import type { Clock } from "./clock";
 import type { ModuleMigrations } from "./migrations";
 import type { OutboxTables } from "./outbox/schema";
 import { createTestStore, type TestStore } from "./testing";
+import { attachProjectors, type Projector } from "./projectors";
 import { transact, type UnitOfWork } from "./transaction";
 
 interface ItemTables {
@@ -98,4 +99,102 @@ test("rolls back writes, events and effects when the unit throws", async () => {
   expect(await run.catch((error: unknown) => error)).toBe(boom);
   expect(await itemCount()).toBe(0);
   expect(await effectKeys()).not.toContain("k4");
+});
+
+interface ProjectorCall {
+  name: string;
+  trx: unknown;
+  events: readonly string[];
+}
+
+async function createProjRows(target: Kysely<Database>): Promise<void> {
+  await sql`create table proj_rows (event text not null)`.execute(target);
+}
+
+async function projRows(target: Kysely<Database>): Promise<string[]> {
+  const { rows } = await sql<{ event: string }>`select event from proj_rows`.execute(target);
+  return rows.map((row) => row.event);
+}
+
+function insertingProjector(name: string, calls: ProjectorCall[]): Projector<Database, string> {
+  return {
+    name,
+    project: async (trx, events) => {
+      calls.push({ name, trx, events });
+      for (const event of events)
+        await sql`insert into proj_rows (event) values (${event})`.execute(trx);
+    },
+  };
+}
+
+test("projectors run before commit with the unit's trx and events", async () => {
+  await createProjRows(db);
+  const calls: ProjectorCall[] = [];
+  attachProjectors(db, [insertingProjector("p", calls)]);
+  const result = await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
+    uow.recordEvent("e1");
+    uow.recordEvent("e2");
+    return uow.trx;
+  });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.events).toEqual(["e1", "e2"]);
+  expect(calls[0]?.trx).toBe(result.value);
+  expect(await projRows(db)).toEqual(["e1", "e2"]);
+});
+
+test("a failing projector rolls the unit back", async () => {
+  await createProjRows(db);
+  const boom = new Error("boom");
+  attachProjectors<Database, string>(db, [
+    {
+      name: "bad",
+      project: async (trx) => {
+        await sql`insert into proj_rows (event) values ('partial')`.execute(trx);
+        throw boom;
+      },
+    },
+  ]);
+  const run = transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
+    await uow.trx.insertInto("items").values({ name: "a" }).execute();
+    uow.recordEvent("e1");
+  });
+  expect(await run.catch((error: unknown) => error)).toBe(boom);
+  expect(await itemCount()).toBe(0);
+  expect(await projRows(db)).toEqual([]);
+});
+
+test("no events, no projector call", async () => {
+  await createProjRows(db);
+  const calls: ProjectorCall[] = [];
+  attachProjectors(db, [insertingProjector("p", calls)]);
+  await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
+    await uow.trx.insertInto("items").values({ name: "a" }).execute();
+  });
+  expect(calls).toHaveLength(0);
+});
+
+test("attaching twice appends", async () => {
+  await createProjRows(db);
+  const calls: ProjectorCall[] = [];
+  attachProjectors(db, [insertingProjector("A", calls)]);
+  attachProjectors(db, [insertingProjector("B", calls)]);
+  await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
+    uow.recordEvent("e1");
+  });
+  expect(calls.map((call) => call.name)).toEqual(["A", "B"]);
+});
+
+test("projectors are per handle", async () => {
+  await createProjRows(db);
+  const other = await createTestStore<Database>({ modules: [itemsModule] });
+  try {
+    const calls: ProjectorCall[] = [];
+    attachProjectors(db, [insertingProjector("p", calls)]);
+    await transact(other.db, clock, async (uow: UnitOfWork<Database, string>) => {
+      uow.recordEvent("e1");
+    });
+    expect(calls).toHaveLength(0);
+  } finally {
+    await other.dispose();
+  }
 });

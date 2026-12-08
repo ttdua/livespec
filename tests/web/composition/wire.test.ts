@@ -7,11 +7,16 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
+import { idOf, type DomainEvent } from "@livespec/contracts";
+import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { inputsMigrations } from "@livespec/inputs";
 import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
+import { referencesMigrations } from "@livespec/references/server";
+import { fakeItemSource } from "@livespec/references/testing";
+import { transact } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import {
   createSentryTracer,
@@ -24,6 +29,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
+  DurableDocsToken,
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
@@ -33,6 +39,7 @@ import {
   TracerToken,
   WebTelemetryToken,
   ProjectsToken,
+  ReferenceSearchToken,
   RepoWorkspaceToken,
   ScopeCheckToken,
   TokenSourceToken,
@@ -40,7 +47,13 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
-const MODULES = [forgeMigrations, projectsMigrations, inputsMigrations];
+const MODULES = [
+  forgeMigrations,
+  projectsMigrations,
+  docsMigrations,
+  referencesMigrations,
+  inputsMigrations,
+];
 
 describe("wireApp", () => {
   test("container from fakes", async () => {
@@ -64,6 +77,8 @@ describe("wireApp", () => {
     app.resolve(ScopeCheckToken);
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
+    app.resolve(ReferenceSearchToken);
+    app.resolve(DurableDocsToken);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
     const added = await app.resolve(ProjectsToken).add({
@@ -100,6 +115,55 @@ describe("wireApp", () => {
     if (!queued.ok) throw new Error(queued.error.code);
     const event = bus.published.find((e) => e.type === "input.queued");
     expect(event?.payload).toMatchObject({ inputId: queued.value.input.id });
+    await app.dispose();
+  });
+
+  test("wired item sources feed the index", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const clock = new ManualClock(new Date(0));
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock,
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      referenceSources: [
+        fakeItemSource("fake", {
+          "change.created": () => [
+            {
+              op: "upsert",
+              item: {
+                kind: "change",
+                id: "c1",
+                version: 1,
+                title: "Per-IP cap",
+                path: "",
+                text: "",
+                state: "open",
+                open: true,
+                updatedAt: new Date(0),
+              },
+            },
+          ],
+        }),
+      ],
+    });
+    const projectId = idOf("project", "p1");
+    const event: DomainEvent = {
+      id: idOf("event", "e1"),
+      type: "change.created",
+      occurredAt: new Date(0),
+      projectId,
+      payload: { changeId: idOf("change", "c1"), name: "n" },
+    };
+    await transact(ts.db, clock, async (uow) => {
+      uow.recordEvent(event);
+    });
+    const found = await app.resolve(ReferenceSearchToken).search(projectId, "per-ip");
+    expect(found.map((r) => r.id)).toEqual(["c1"]);
     await app.dispose();
   });
 

@@ -1,0 +1,39 @@
+export const REFERENCE_KINDS = [
+  "change",
+  "capability",
+  "requirement",
+  "scenario",
+  "unit",
+  "request",
+  "finding",
+  "document",
+  "issue",
+  "pull-request",
+  "session",
+] as const;
+
+export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
+
+export const KIND_PREFIXES: Readonly<Record<ReferenceKind, string>> = {
+  change: "chg",
+  capability: "cap",
+  requirement: "req",
+  scenario: "sc",
+  unit: "u",
+  request: "rq",
+  finding: "f",
+  document: "doc",
+  issue: "is",
+  "pull-request": "pr",
+  session: "s",
+};
+
+const LOOKUP: ReadonlyMap<string, ReferenceKind> = new Map([
+  ...REFERENCE_KINDS.map((k) => [k, k] as const),
+  ...REFERENCE_KINDS.map((k) => [KIND_PREFIXES[k], k] as const),
+]);
+
+/** Resolves a full kind name or a prefix, case-insensitively. */
+export function kindOf(nameOrPrefix: string): ReferenceKind | undefined {
+  return LOOKUP.get(nameOrPrefix.toLowerCase());
+}

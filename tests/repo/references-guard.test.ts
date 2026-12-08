@@ -1,0 +1,117 @@
+import { Glob } from "bun";
+import { describe, expect, test } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { ROOT, stripComments } from "./helpers.ts";
+
+type SourceFile = { path: string; text: string };
+
+const SRC = "packages/references/src/";
+const DOMAIN = `${SRC}domain/`;
+const ENTRY = `${SRC}index.ts`;
+
+const IMPORT_PATTERNS = [
+  /\bfrom\s*["']([^"']+)["']/g,
+  /\bimport\s*["']([^"']+)["']/g,
+  /\bimport\s*\(\s*["']([^"']+)["']/g,
+  /\brequire\s*\(\s*["']([^"']+)["']/g,
+];
+
+const IMPURE: { re: RegExp; label: string }[] = [
+  { re: /\bDate\.now\(/, label: "Date.now()" },
+  { re: /\bnew Date\(\s*\)/, label: "new Date()" },
+  { re: /\bMath\.random\(/, label: "Math.random()" },
+  { re: /\bBun\./, label: "Bun." },
+  { re: /\bprocess\./, label: "process." },
+];
+
+const isTest = (path: string) => path.endsWith(".test.ts");
+const isRelative = (spec: string) => spec.startsWith("./") || spec.startsWith("../");
+const allowedDomainImport = (spec: string) => spec === "@livespec/contracts" || isRelative(spec);
+const forbiddenInBrowser = (spec: string) =>
+  spec === "kysely" ||
+  spec === "bun:sqlite" ||
+  spec.startsWith("node:") ||
+  spec === "@livespec/store";
+
+function importsOf(code: string): string[] {
+  return IMPORT_PATTERNS.flatMap((re) => [...code.matchAll(re)].map((m) => m[1] ?? ""));
+}
+
+function domainViolations(path: string, code: string): string[] {
+  const out: string[] = [];
+  for (const spec of importsOf(code)) {
+    if (!allowedDomainImport(spec)) out.push(`${path}: domain imports ${spec}`);
+  }
+  for (const { re, label } of IMPURE) {
+    if (re.test(code)) out.push(`${path}: domain uses ${label}`);
+  }
+  return out;
+}
+
+/** Walks the static relative import graph from the root entry. */
+function rootEntryViolations(files: SourceFile[]): string[] {
+  const byPath = new Map(files.map((f) => [f.path, f.text]));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const queue = [ENTRY];
+  while (queue.length > 0) {
+    const path = queue.pop() as string;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const text = byPath.get(path);
+    if (text === undefined) continue;
+    for (const spec of importsOf(stripComments(text))) {
+      if (forbiddenInBrowser(spec)) out.push(`${path}: root entry reaches ${spec}`);
+      else if (isRelative(spec)) queue.push(resolve("/", dirname(path), spec).slice(1));
+    }
+  }
+  return out;
+}
+
+export function findReferencesViolations(files: SourceFile[]): string[] {
+  const violations: string[] = [];
+  for (const { path, text } of files) {
+    if (!path.startsWith(SRC) || isTest(path)) continue;
+    if (path.startsWith(DOMAIN)) violations.push(...domainViolations(path, stripComments(text)));
+  }
+  violations.push(...rootEntryViolations(files));
+  return violations;
+}
+
+describe("references guard", () => {
+  test("invariant holds on the repository", async () => {
+    const files: SourceFile[] = [];
+    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+      files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
+    }
+    expect(files.length).toBeGreaterThan(0);
+    expect(findReferencesViolations(files)).toEqual([]);
+  });
+
+  test("a domain import of kysely is reported", () => {
+    const f = { path: `${DOMAIN}x.ts`, text: 'import { sql } from "kysely";' };
+    expect(findReferencesViolations([f]).some((m) => m.includes(f.path))).toBe(true);
+  });
+
+  test("impure calls in the domain are reported", () => {
+    const f = { path: `${DOMAIN}x.ts`, text: "export const t = Date.now();" };
+    expect(findReferencesViolations([f]).some((m) => m.includes(f.path))).toBe(true);
+  });
+
+  test("the root entry reaching the store through relative imports is reported", () => {
+    const files = [
+      { path: ENTRY, text: 'export * from "./server/x.ts";' },
+      { path: `${SRC}server/x.ts`, text: 'import { x } from "@livespec/store";' },
+    ];
+    expect(findReferencesViolations(files).some((m) => m.includes("@livespec/store"))).toBe(true);
+  });
+
+  test("server and test files may use infrastructure when not reachable from the root", () => {
+    const files = [
+      { path: ENTRY, text: "export {};" },
+      { path: `${DOMAIN}x.test.ts`, text: "Date.now(); process.env;" },
+      { path: `${SRC}server/x.ts`, text: 'import { sql } from "kysely"; Date.now();' },
+    ];
+    expect(findReferencesViolations(files)).toEqual([]);
+  });
+});

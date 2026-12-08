@@ -1,5 +1,5 @@
 import start from 'virtual:adapter-bun/entry';
-import { handler } from './handler.js';
+import { handler, set_origin } from './handler.js';
 import { routes } from './assets.js';
 
 // nothing enforces `engines.bun` at install time, and the build may have run on a newer Bun.
@@ -10,4 +10,4 @@ if (Bun.semver.order(Bun.version, '1.4.0') < 0) {
 	);
 }
 
-await start({ handler, routes });
+await start({ handler, routes, setOrigin: set_origin });

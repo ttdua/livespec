@@ -9,7 +9,14 @@ test('readme documents the fork', () => {
 	expect(readme).toContain('[MIT](LICENSE)');
 	expect(readme).toContain(UPSTREAM_INTEGRITY);
 
-	for (const file of ['index.js', 'index.d.ts', 'src/entry.js', 'src/env.js', 'package.json']) {
+	for (const file of [
+		'index.js',
+		'index.d.ts',
+		'src/entry.js',
+		'src/env.js',
+		'src/handler.js',
+		'package.json'
+	]) {
 		expect(readme).toContain(file);
 	}
 

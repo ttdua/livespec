@@ -1,0 +1,24 @@
+export * from "./domain/records.ts";
+export { decodeWrite, decodeStored } from "./domain/decode.ts";
+export { applyDelta } from "./domain/apply-delta.ts";
+export { compareCodePoints, normaliseText } from "./domain/text.ts";
+export { render, type RenderedFile } from "./domain/render.ts";
+export { slugify } from "./domain/slug.ts";
+export { locksFor, lockHolder, type WantedLock } from "./domain/locks.ts";
+export { findConflicts, type CurrentVersions } from "./domain/conflicts.ts";
+export {
+  fixedSpecConcurrency,
+  type DocsRepository,
+  type DocsTx,
+  type SpecConcurrencySource,
+} from "./ports.ts";
+export { docsMigrations, type DocsTables } from "./store/schema.ts";
+export { createDocsRepository } from "./store/docs-repository.ts";
+export { validate, type ValidationCode, type ValidationIssue } from "./domain/validate.ts";
+export {
+  createDurableDocs,
+  type ApplyResult,
+  type DeltaWrite,
+  type DurableDocs,
+  type DurableDocsDeps,
+} from "./services/durable-docs.ts";

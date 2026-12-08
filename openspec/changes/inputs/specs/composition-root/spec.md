@@ -1,11 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Composition root
-The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations and the `inputs` migrations, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, and the Input queue and routing log services. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
+The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations, the `docs` migrations, the `references` migrations and the `inputs` migrations, attach the references projector with the configured item sources to the store, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, the durable docs service built from the SQLite docs repository with `specConcurrency` fixed to `lock`, the reference search service, and the Input queue and routing log services. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
 
 #### Scenario: Container from AppConfig
 - **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
-- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects` and `inputs` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service, the Input queue and the routing log tokens resolve
+- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects`, `docs`, `references` and `inputs` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service, the durable docs, the reference search service, the Input queue and the routing log tokens resolve
 
 #### Scenario: App settings default from the home directory
 - **WHEN** the container is built for the first time on a new data directory with home `/home/u`
@@ -23,6 +23,10 @@ The web application SHALL build its app container from an `AppConfig` and the us
 - **WHEN** a test wires the container with a test store, `ManualClock`, `SequentialIdGenerator`, `InMemoryEventBus`, the no-op logger, the no-op tracer and the forge fakes
 - **THEN** resolving `Clock` returns the `ManualClock`, resolving `IdGenerator` yields `change-1` for the first change id, and adding a project through the resolved project service records a `project.added` event on the `InMemoryEventBus`
 
+#### Scenario: Wired item sources feed the index
+- **WHEN** a test wires the container with fakes, a test store migrated with the `references` migrations and the fake item source mapping `change.created` to an upsert, and a unit on the resolved store records a `change.created` event
+- **THEN** the resolved reference search service finds the item after commit
+
 #### Scenario: Input queue from fakes
 - **WHEN** a test wires the container with a test store, `ManualClock`, `SequentialIdGenerator`, `InMemoryEventBus`, the no-op logger, the no-op tracer and the forge fakes, and enqueues an Input through the resolved Input queue
 - **THEN** an `input.queued` event with that input id is recorded on the `InMemoryEventBus`
@@ -38,3 +42,7 @@ The web application SHALL build its app container from an `AppConfig` and the us
 #### Scenario: DSN binds the Sentry adapters
 - **WHEN** the container is built from an `AppConfig` with `telemetry.dsn` set and a recording SDK fake in place of the Sentry SDK
 - **THEN** resolving `Tracer` returns the Sentry tracer, and disposing the container flushes the telemetry client before the store is closed
+
+#### Scenario: Durable docs service uses the app store
+- **WHEN** through the resolved durable docs service of a container built from an `AppConfig`, change A adds the product doc, change B then adds the product doc, and A's delta is applied on merge
+- **THEN** B's write is refused with `spec-locked` (the default `lock` mode) and version 1 of the product is stored in `<data dir>/livespec.db`

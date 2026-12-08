@@ -1,6 +1,11 @@
 import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
+  createDocsRepository,
+  createDurableDocs,
+  fixedSpecConcurrency,
+} from "@livespec/durable-docs";
+import {
   createAccountDirectory,
   createConnectionRepository,
   createForgeConnections,
@@ -19,7 +24,13 @@ import {
   createProjectService,
   sqliteRepositories,
 } from "@livespec/projects";
+import {
+  createReferenceSearch,
+  createReferencesProjector,
+  type ItemSource,
+} from "@livespec/references/server";
 import { RepoWorkspace } from "@livespec/repo-git";
+import { attachProjectors } from "@livespec/store";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -31,6 +42,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
+  DurableDocsToken,
   EventBusToken,
   ForgeConnectionsToken,
   GitToken,
@@ -38,6 +50,7 @@ import {
   InputQueueToken,
   LoggerToken,
   ProjectsToken,
+  ReferenceSearchToken,
   RepoWorkspaceToken,
   RoutingLogToken,
   ScopeCheckToken,
@@ -46,6 +59,7 @@ import {
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
+  type AppDatabase,
   type Store,
 } from "./tokens.ts";
 
@@ -58,6 +72,8 @@ export interface AppAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   git: GitPort;
+  /** Sources that feed the reference index; absent → none. */
+  referenceSources?: readonly ItemSource[];
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
 }
@@ -70,6 +86,7 @@ export interface AppAdapters {
 export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
+  attachProjectors(a.store, [createReferencesProjector<AppDatabase>(a.referenceSources ?? [])]);
   const inputsDeps = (r: Resolver): InputsDeps => ({
     db: r.resolve(StoreToken),
     repos: sqliteInputsRepositories,
@@ -165,6 +182,12 @@ export function wireApp(a: AppAdapters): Scope {
         }),
       ),
     )
+    .bind(
+      ReferenceSearchToken,
+      singleton((r) =>
+        createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
+      ),
+    )
     .bind(GitToken, value(a.git))
     .bind(
       RepoWorkspaceToken,
@@ -175,6 +198,19 @@ export function wireApp(a: AppAdapters): Scope {
             logger: r.resolve(LoggerToken),
             tracer: r.resolve(TracerToken),
           }),
+      ),
+    )
+    .bind(
+      DurableDocsToken,
+      singleton(() =>
+        createDurableDocs({
+          repo: createDocsRepository(a.store, a.clock),
+          concurrency: fixedSpecConcurrency("lock"),
+          clock: a.clock,
+          ids: a.ids,
+          logger: a.logger,
+          tracer: a.tracer,
+        }),
       ),
     )
     .build();

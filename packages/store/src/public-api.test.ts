@@ -8,6 +8,7 @@ test("index exports exactly the runtime names of @livespec/store", async () => {
       "DEFAULT_BACKOFF",
       "MAX_CONSECUTIVE_FAILURES",
       "MigrationNameError",
+      "attachProjectors",
       "backoffDelayMs",
       "createEffectDispatcher",
       "enqueueEffect",

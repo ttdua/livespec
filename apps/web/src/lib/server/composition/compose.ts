@@ -7,6 +7,7 @@ import {
   noopTracer,
 } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { docsMigrations } from "@livespec/durable-docs";
 import {
   createGhCli,
   createGiteaProbe,
@@ -20,6 +21,7 @@ import {
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
+import { referencesMigrations } from "@livespec/references/server";
 import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -78,6 +80,8 @@ export async function composeApp(
       forgeMigrations,
       projectsMigrations,
       inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
