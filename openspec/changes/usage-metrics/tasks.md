@@ -24,12 +24,12 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Fact value types (change events, requests, reviews, unit attempts, decisions)
-- [ ] 4.2 Cost per change, per phase, per merged change (retained records, half-up mean, `none`)
-- [ ] 4.3 Unit rounds: round attribution (strictly before), cost per unit and round with after-last-attempt, first-attempt green rate and rounds per unit, per builder model and tier
-- [ ] 4.4 Stuck count, findings per review (overall and per persona), decider answers, fallbacks and failures
-- [ ] 4.5 Cache hit rate per role and model; cache loss after an effort change
-- [ ] 4.6 Tier mix with optional target; time per phase (to next entry, merge, abandon or now); waiting for the user and open request ages
+- [x] 4.1 Fact value types (change events, requests, reviews, unit attempts, decisions)
+- [x] 4.2 Cost per change, per phase, per merged change (retained records, half-up mean, `none`)
+- [x] 4.3 Unit rounds: round attribution (strictly before), cost per unit and round with after-last-attempt, first-attempt green rate and rounds per unit, per builder model and tier
+- [x] 4.4 Stuck count, findings per review (overall and per persona), decider answers, fallbacks and failures
+- [x] 4.5 Cache hit rate per role and model; cache loss after an effort change
+- [x] 4.6 Tier mix with optional target; time per phase (to next entry, merge, abandon or now); waiting for the user and open request ages
 
 ## 5. Store: schema, records adapter, settings, prices
 
