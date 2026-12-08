@@ -354,7 +354,7 @@ describe("composeApp", () => {
     expect(got.ok && got.value.user).toBe("dana");
   });
 
-  test("a data directory migrated before the dialogs module still starts", async () => {
+  test("Data directory from before the dialogs migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
