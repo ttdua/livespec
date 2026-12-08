@@ -15,8 +15,8 @@
 
 - **Branch**: `change/specs-export`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; the remote tracking branch is created by this push, no PR existed before it)
-- **PR URL**: N/A (see PR comment below)
+- **Final state**: `pr-updated` (feature branch pushed; no PR existed before finalize, PR opened at step 11)
+- **PR URL**: https://github.com/ttdua/livespec/pull/121
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/121#issuecomment-7523154223)
 
 ---
 
@@ -56,4 +56,4 @@
 
 ## Next step
 
-Wait for PR code review once the PR is open. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI); that single merge lands implementation + archive into main.
+Wait for PR code review on #121. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI); that single merge lands implementation + archive into main.
