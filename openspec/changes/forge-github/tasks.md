@@ -2,17 +2,17 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `packages/forge/src/github/errors.ts`: pure status → `ForgeErrorCode` mapping and the rate-limit wait computation (design D5, D6), with unit tests
-- [ ] 1.2 Add `packages/forge/src/github/http.ts`: `GithubHttp` request function with API root per host, auth and version headers, 30 s timeout, `redirect: "error"`, JSON parsing, redacted failure messages and debug logs without headers or bodies (design D5, D8), with unit tests over a scripted `fetch`
-- [ ] 1.3 Add the 401 → `tokens.fresh` single retry and the rate-limit wait-and-retry-once to `GithubHttp` (design D2, D6), with unit tests using a manual clock and recorded `sleep`
-- [ ] 1.4 Add same-origin `Link: rel="next"` pagination with a 10-page cap (design D7), with unit tests
+- [x] 1.1 Add `packages/forge/src/github/errors.ts`: pure status → `ForgeErrorCode` mapping and the rate-limit wait computation (design D5, D6), with unit tests
+- [x] 1.2 Add `packages/forge/src/github/http.ts`: `GithubHttp` request function with API root per host, auth and version headers, 30 s timeout, `redirect: "error"`, JSON parsing, redacted failure messages and debug logs without headers or bodies (design D5, D8), with unit tests over a scripted `fetch`
+- [x] 1.3 Add the 401 → `tokens.fresh` single retry and the rate-limit wait-and-retry-once to `GithubHttp` (design D2, D6), with unit tests using a manual clock and recorded `sleep`
+- [x] 1.4 Add same-origin `Link: rel="next"` pagination with a 10-page cap (design D7), with unit tests
 
 ## 2. GitHub response mapping
 
 Blocked by: none
 
-- [ ] 2.1 Add `packages/forge/src/github/mapping.ts`: repository, issue, issue summary, comment and pull request mappers, including `merged` from `merged_at` and the `pull_request` filter predicate, with unit tests on sample payloads
-- [ ] 2.2 Add the check-run and commit-status mapping and the `CheckSummary` rule (design D4), with unit tests
+- [x] 2.1 Add `packages/forge/src/github/mapping.ts`: repository, issue, issue summary, comment and pull request mappers, including `merged` from `merged_at` and the `pull_request` filter predicate, with unit tests on sample payloads
+- [x] 2.2 Add the check-run and commit-status mapping and the `CheckSummary` rule (design D4), with unit tests
 
 ## 3. GitHub ForgePort adapter
 
