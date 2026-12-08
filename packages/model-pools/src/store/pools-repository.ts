@@ -2,15 +2,19 @@ import { domainError, err, ok, type AgentId, type ModelRef } from "@livespec/con
 import type { Kysely } from "kysely";
 import type { OrchestratorModel, WorkerAgent, WorkerModel } from "../domain/values.ts";
 import type { PoolsRepository } from "../server/ports.ts";
-import {
-  agentToRow,
-  modelToRow,
-  orchestratorToRow,
-  parseStoredAgent,
-  parseStoredModel,
-  rowToOrchestrator,
-} from "./rows.ts";
+import { agentToRow, modelToRow, orchestratorToRow, rowToOrchestrator } from "./rows.ts";
+import { parseStoredAgent, parseStoredModel } from "./parse-stored.ts";
+
 import type { PoolsTables } from "./schema.ts";
+
+const PRIMARY_KEY_CODES = ["SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"];
+
+/** True when the error is a primary-key or unique violation, the duplicate-row case. */
+function isDuplicateKey(error: unknown): boolean {
+  return (
+    error instanceof Error && PRIMARY_KEY_CODES.includes((error as { code?: string }).code ?? "")
+  );
+}
 
 export function sqlitePoolsRepository(db: Kysely<PoolsTables>): PoolsRepository {
   return {
@@ -24,15 +28,14 @@ export function sqlitePoolsRepository(db: Kysely<PoolsTables>): PoolsRepository 
     },
 
     async insertOrchestrator(m: OrchestratorModel) {
-      const exists = await db
-        .selectFrom("pool_orchestrator_models")
-        .select("model_id")
-        .where("model_id", "=", m.ref.modelId)
-        .executeTakeFirst();
-      if (exists !== undefined) {
-        return err(domainError("model-exists", `model ${m.ref.modelId} is already in the pool`));
+      try {
+        await db.insertInto("pool_orchestrator_models").values(orchestratorToRow(m)).execute();
+      } catch (error) {
+        if (isDuplicateKey(error)) {
+          return err(domainError("model-exists", `model ${m.ref.modelId} is already in the pool`));
+        }
+        throw error;
       }
-      await db.insertInto("pool_orchestrator_models").values(orchestratorToRow(m)).execute();
       return ok(undefined);
     },
 
@@ -59,15 +62,14 @@ export function sqlitePoolsRepository(db: Kysely<PoolsTables>): PoolsRepository 
     },
 
     async insertAgent(a: WorkerAgent) {
-      const exists = await db
-        .selectFrom("pool_agents")
-        .select("id")
-        .where("id", "=", a.id)
-        .executeTakeFirst();
-      if (exists !== undefined) {
-        return err(domainError("agent-exists", `agent ${a.id} already exists`));
+      try {
+        await db.insertInto("pool_agents").values(agentToRow(a)).execute();
+      } catch (error) {
+        if (isDuplicateKey(error)) {
+          return err(domainError("agent-exists", `agent ${a.id} already exists`));
+        }
+        throw error;
       }
-      await db.insertInto("pool_agents").values(agentToRow(a)).execute();
       return ok(undefined);
     },
 
@@ -94,14 +96,21 @@ export function sqlitePoolsRepository(db: Kysely<PoolsTables>): PoolsRepository 
     },
 
     async saveModels(models: readonly WorkerModel[]) {
-      for (const m of models) {
-        const row = modelToRow(m);
-        await db
-          .insertInto("pool_models")
-          .values(row)
-          .onConflict((oc) => oc.columns(["agent_id", "model_id"]).doUpdateSet({ data: row.data }))
-          .execute();
-      }
+      // Kysely nests transactions poorly, so join the caller's transaction when there is one.
+      const write = async (trx: Kysely<PoolsTables>) => {
+        for (const m of models) {
+          const row = modelToRow(m);
+          await trx
+            .insertInto("pool_models")
+            .values(row)
+            .onConflict((oc) =>
+              oc.columns(["agent_id", "model_id"]).doUpdateSet({ data: row.data }),
+            )
+            .execute();
+        }
+      };
+      if (db.isTransaction) await write(db);
+      else await db.transaction().execute(write);
     },
   };
 }

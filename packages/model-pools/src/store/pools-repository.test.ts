@@ -6,6 +6,7 @@ import {
   agentOf,
   CLAUDE,
   modelOf,
+  orchestratorOf,
 } from "../testing/repository-contract.ts";
 import { poolsMigrations } from "./migrations.ts";
 import { sqlitePoolsRepository } from "./pools-repository.ts";
@@ -40,6 +41,36 @@ describe("sqlite pools repository specifics", () => {
     await repo.saveModels([modelOf(CLAUDE, "openrouter/meta/llama-4:free")]);
     return repo;
   }
+
+  test("a duplicate row written outside the repository maps to model-exists", async () => {
+    const repo = sqlitePoolsRepository(store.db);
+    await store.db
+      .insertInto("pool_orchestrator_models")
+      .values({ model_id: "anthropic/claude-opus-5", notes: "raw" })
+      .execute();
+    const result = await repo.insertOrchestrator(orchestratorOf("anthropic/claude-opus-5"));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("model-exists");
+  });
+
+  test("a duplicate agent row written outside the repository maps to agent-exists", async () => {
+    const repo = sqlitePoolsRepository(store.db);
+    await store.db
+      .insertInto("pool_agents")
+      .values({
+        id: CLAUDE,
+        command: "raw",
+        args: "[]",
+        skill_delivery: "flag",
+        session_limit: 1,
+        enabled: 1,
+        last_check: null,
+      })
+      .execute();
+    const result = await repo.insertAgent(agentOf(CLAUDE));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("agent-exists");
+  });
 
   test("a tier outside the domain value set makes the read throw naming pi and the model", async () => {
     const repo = await seed();

@@ -104,6 +104,12 @@ export function poolsRepositoryContract(setup: Setup): void {
       expect(await repo.findModel({ agentId: CODEX, modelId: "zz" })).toBeUndefined();
     });
 
+    test("saving an unknown agent does not create it", async () => {
+      await repo.saveAgent(agentOf(CODEX));
+      expect(await repo.findAgent(CODEX)).toBeUndefined();
+      expect(await repo.listAgents()).toEqual([]);
+    });
+
     test("model ids with slashes, colons and spaces round-trip", async () => {
       await repo.insertOrchestrator(orchestratorOf(OPENROUTER_ID));
       expect((await repo.listOrchestrator())[0]?.ref.modelId).toBe(OPENROUTER_ID);

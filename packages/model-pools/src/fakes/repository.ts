@@ -43,8 +43,9 @@ export class InMemoryPoolsRepository implements PoolsRepository {
     return ok(undefined);
   }
 
+  /** Updates a stored agent only; an unknown id is a no-op, as in the SQLite repository. */
   async saveAgent(a: WorkerAgent): Promise<void> {
-    this.agents.set(a.id, copy(a));
+    if (this.agents.has(a.id)) this.agents.set(a.id, copy(a));
   }
 
   async listModels(agentId?: AgentId): Promise<readonly WorkerModel[]> {
