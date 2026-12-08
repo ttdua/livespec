@@ -1,0 +1,40 @@
+<script lang="ts">
+  import * as Dialog from "#lib/shared/components/ui/dialog/index.ts";
+  import type { DialogRef } from "../domain.ts";
+  import { getDialogStack } from "../hooks/use-dialog-stack.svelte.ts";
+  import DialogFrame from "./DialogFrame.svelte";
+
+  const OFFSET_PX = 12;
+
+  /** `depth` is the number of dialogs above this one; 0 is the top. */
+  let { ref, i, depth }: { ref: DialogRef; i: number; depth: number } = $props();
+
+  const dialogs = getDialogStack();
+  const isTop = $derived(depth === 0);
+</script>
+
+<Dialog.Root
+  open
+  onOpenChange={(open) => {
+    if (!open && isTop) dialogs.closeAbove(i - 1);
+  }}
+>
+  <Dialog.Content
+    showCloseButton={false}
+    interactOutsideBehavior="ignore"
+    inert={!isTop}
+    style="transform: translate(calc(-50% - {depth * OFFSET_PX}px), calc(-50% - {depth * OFFSET_PX}px));"
+    class="flex h-[80vh] w-[min(64rem,calc(100vw-2rem))] max-w-none flex-col gap-0 p-0 sm:max-w-none {isTop
+      ? ''
+      : 'opacity-90 brightness-95'}"
+  >
+    <Dialog.Title class="sr-only">{ref.kind}: {ref.id}</Dialog.Title>
+    <Dialog.Description class="sr-only">Details of {ref.kind} {ref.id}</Dialog.Description>
+    <svelte:boundary>
+      <DialogFrame {ref} {i} />
+      {#snippet pending()}
+        <p class="p-4 text-muted-foreground">Loading…</p>
+      {/snippet}
+    </svelte:boundary>
+  </Dialog.Content>
+</Dialog.Root>

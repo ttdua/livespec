@@ -1,0 +1,43 @@
+<script lang="ts">
+  import { ScrollArea } from "#lib/shared/components/ui/scroll-area/index.ts";
+  import { dialogKind } from "../kinds.ts";
+  import { formatDialogRef, type DialogRef } from "../domain.ts";
+  import { getDialogStack } from "../hooks/use-dialog-stack.svelte.ts";
+  import { useDialogItem } from "../hooks/use-dialog-item.svelte.ts";
+  import ContentChangedBanner from "./ContentChangedBanner.svelte";
+  import DialogBreadcrumb from "./DialogBreadcrumb.svelte";
+  import NotFoundDialog from "./NotFoundDialog.svelte";
+  import RelatedPanel from "./RelatedPanel.svelte";
+
+  let { ref, i }: { ref: DialogRef; i: number } = $props();
+
+  const dialogs = getDialogStack();
+  const kind = $derived(dialogKind(ref.kind));
+  const dialogItem = useDialogItem(() => ref);
+  const item = $derived(dialogItem.item);
+</script>
+
+<div class="flex min-h-0 flex-1 flex-col">
+  <DialogBreadcrumb {i} />
+  {#if !dialogItem.ready}
+    <p class="p-4 text-muted-foreground">Loading…</p>
+  {:else if kind !== undefined && item !== null}
+    {#if dialogItem.stale}
+      <ContentChangedBanner onReload={dialogItem.reload} />
+    {/if}
+    <div class="flex min-h-0 flex-1">
+      <ScrollArea class="min-w-0 flex-1">
+        <div class="p-4">
+          <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
+        </div>
+      </ScrollArea>
+      <ScrollArea class="w-72 shrink-0 border-l">
+        <RelatedPanel {kind} {item} onOpen={dialogs.open} />
+      </ScrollArea>
+    </div>
+  {:else}
+    <ScrollArea class="min-h-0 flex-1">
+      <NotFoundDialog {ref} />
+    </ScrollArea>
+  {/if}
+</div>

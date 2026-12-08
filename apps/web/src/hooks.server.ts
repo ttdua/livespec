@@ -7,6 +7,8 @@ import { createHandle, reportServerError } from "#lib/server/composition/request
 // Kit 3 emits a remote endpoint only for `.remote` files in the server module graph; no page
 // imports this one (D12: no page control), so it is pulled in here.
 import "./routes/telemetry.remote.ts";
+// Same for the draft remotes: only product kinds import `useDialogDraft`, and none exists yet.
+import "#lib/features/dialogs/remote/draft.remote.ts";
 
 async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
