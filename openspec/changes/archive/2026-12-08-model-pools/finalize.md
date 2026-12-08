@@ -57,3 +57,13 @@ Notes:
 ## Next step
 
 Wait for the code review of PR #91. After approval, run `/opsx-archive` on this feature branch, so its commits land here. Push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in main.
+
+---
+
+## Post-finalize updates
+
+- `2026-12-08`: merged `origin/main` into `change/model-pools` (`86dc3cd`) to resolve the PR #91 conflicts with `inputs` (#87).
+  - The composition-root wiring and tests now keep both modules.
+  - The `composition-root` delta spec was rebased on the living spec, which now includes the inputs migrations and services.
+  - `bun run check` on the merge: 1822 pass, 0 fail. CI `check` passed.
+- Archive: the delta specs were synced into `openspec/specs/` (new `model-pools` spec; `domain-contracts` and `composition-root` modified). The change was then archived with `openspec archive model-pools --skip-specs`.
