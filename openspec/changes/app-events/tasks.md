@@ -9,10 +9,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Extend the `EventBus` port (`events/port.ts`) with the app-type `subscribe` overload and `publish(readonly BusEvent[])`
-- [ ] 2.2 Update `Subscriptions` (`events/deliver.ts`) to match typed subscriptions by type and keep `"*"` project-only; update `InMemoryEventBus` (`published: readonly BusEvent[]`) and the system bus
-- [ ] 2.3 Extend the `EventBus` contract suite (`testing/event-bus.ts`) and `EventBusSubject` with `appEvent(type, payload)` and the app event cases; supply `appEvent` in `events/fake.test.ts` and `system/event-bus.test.ts`; add the fake's "records app events" test
-- [ ] 2.4 Widen `publishAfterCommit` (`app/publish.ts`) to `readonly BusEvent[]` and add the app event test to `app/publish.test.ts`
+- [x] 2.1 Extend the `EventBus` port (`events/port.ts`) with the app-type `subscribe` overload and `publish(readonly BusEvent[])`
+- [x] 2.2 Update `Subscriptions` (`events/deliver.ts`) to match typed subscriptions by type and keep `"*"` project-only; update `InMemoryEventBus` (`published: readonly BusEvent[]`) and the system bus
+- [x] 2.3 Extend the `EventBus` contract suite (`testing/event-bus.ts`) and `EventBusSubject` with `appEvent(type, payload)` and the app event cases; supply `appEvent` in `events/fake.test.ts` and `system/event-bus.test.ts`; add the fake's "records app events" test
+- [x] 2.4 Widen `publishAfterCommit` (`app/publish.ts`) to `readonly BusEvent[]` and add the app event test to `app/publish.test.ts`
 
 ## 3. Store records app events
 
