@@ -7,7 +7,7 @@
 
 **Change**: `app-events`
 **Finalized at**: `2026-12-08 12:40`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/app-events`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed before the push; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/117` (opened at finalize step 11, closes #105)
 
 The feature branch had no remote tracking branch, so step 3's `git pull` was skipped. Step 4's `git merge --ff-only app-events` fast-forwarded `5d312f0..94fa6f0`.
 
@@ -33,7 +33,7 @@ The worktree is a Worktrunk sibling directory, outside the provenance-guard path
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/117#issuecomment-7517484017)
 
 ---
 
