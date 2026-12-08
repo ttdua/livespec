@@ -58,8 +58,8 @@ test("opening adds a history entry", async ({ page }) => {
     .getByRole("button", { name: /Spec l6/ })
     .click();
   await expect(dialogs(page)).toHaveCount(2);
-  expect(await page.evaluate(() => history.length)).toBe(before + 2);
   await expectStack(page, null, ["fixture:l6", "fixture:l6-spec"]);
+  expect(await page.evaluate(() => history.length)).toBe(before + 2);
 });
 
 test("closing a deep-linked stack", async ({ page }) => {
