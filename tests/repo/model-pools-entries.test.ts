@@ -32,4 +32,8 @@ describe("@livespec/model-pools entries", () => {
     expect(typeof server.createAcpProbe).toBe("function");
     expect(typeof server.piModelRegistry).toBe("function");
   });
+  test("server entry exports the slot ledger", async () => {
+    const server = await import("@livespec/model-pools/server");
+    expect(typeof server.createSlotLedger).toBe("function");
+  });
 });
