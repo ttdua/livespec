@@ -119,6 +119,15 @@ describe("createAcpProbe", () => {
     expect(alive(await recordedPid())).toBe(false);
   });
 
+  test("agent that spawned a grandchild leaves no process behind", async () => {
+    const error = await failure({ mode: "spawn-grandchild" }, 300);
+    expect(error.code).toBe("timeout");
+    const grandchild = (await records()).find((r) => "grandchildPid" in r)?.grandchildPid;
+    if (typeof grandchild !== "number") throw new Error("no grandchild pid recorded");
+    expect(alive(await recordedPid())).toBe(false);
+    expect(alive(grandchild)).toBe(false);
+  });
+
   test("agent that hangs after the session is opened", async () => {
     const error = await failure({ mode: "hang-set-config" }, 400);
     expect(error.code).toBe("timeout");

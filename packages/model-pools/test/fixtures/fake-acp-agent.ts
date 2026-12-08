@@ -12,7 +12,8 @@ type Scenario = {
     | "exit-after-initialize"
     | "close-and-exit"
     | "partial-garbage"
-    | "noisy-exit";
+    | "noisy-exit"
+    | "spawn-grandchild";
   models: { id: string; levels: string[] }[];
   close?: boolean;
   record: string;
@@ -86,7 +87,11 @@ const app = agent()
     return {};
   });
 
-if (mode === "partial-garbage") {
+if (mode === "spawn-grandchild") {
+  const child = Bun.spawn(["sleep", "300"], { stdio: ["ignore", "ignore", "ignore"] });
+  record({ grandchildPid: child.pid });
+  setInterval(() => {}, 1000);
+} else if (mode === "partial-garbage") {
   process.stdout.write("not json at all");
   process.exit(0);
 } else if (mode === "noisy-exit") {

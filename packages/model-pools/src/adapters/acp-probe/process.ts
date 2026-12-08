@@ -35,6 +35,8 @@ export async function startAgentProcess(
       stdout: "pipe",
       stderr: "pipe",
       cwd,
+      // Own process group, so dispose can kill wrappers' grandchildren too (POSIX only).
+      detached: true,
     });
   } catch (cause) {
     await rm(cwd, { recursive: true, force: true });
@@ -68,11 +70,20 @@ export async function startAgentProcess(
     failed,
     stderrTail: () => stderr,
     async dispose() {
-      proc.kill("SIGKILL");
+      killGroup(proc);
       await proc.exited;
       await rm(cwd, { recursive: true, force: true });
     },
   };
+}
+
+/** SIGKILLs the whole process group; falls back to the direct child if the group is gone. */
+function killGroup(proc: Bun.Subprocess): void {
+  try {
+    process.kill(-proc.pid, "SIGKILL");
+  } catch {
+    proc.kill("SIGKILL");
+  }
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
