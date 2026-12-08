@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `95a5d12..<receipt commit>` (implementation `95a5d12..ea87986`; this receipt and the tasks.md ticks are the next commit)
+- **Range**: `95a5d12..2c31021` (implementation `95a5d12..ea87986`; this receipt and the tasks.md ticks are the next commit)
 - **Count**: `14`
 
 ---
