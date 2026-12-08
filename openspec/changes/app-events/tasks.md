@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `packages/contracts/src/events/app-catalog.ts` with `AppEventPayloads`, `AppEventType`, `AppEventOf<T>`, `AppEvent`, `APP_EVENT_TYPES` and `BusEvent`, plus a type-level assertion that app and domain type names are disjoint; export it from the root entry (`src/index.ts`)
-- [ ] 1.2 Add `app-catalog.test.ts`: closed and complete list, disjoint from `EVENT_TYPES`, payload samples, no `projectId` (`@ts-expect-error`), no mix-up with `DomainEvent` in either direction, exhaustive switch over `AppEvent["type"]`
+- [x] 1.1 Add `packages/contracts/src/events/app-catalog.ts` with `AppEventPayloads`, `AppEventType`, `AppEventOf<T>`, `AppEvent`, `APP_EVENT_TYPES` and `BusEvent`, plus a type-level assertion that app and domain type names are disjoint; export it from the root entry (`src/index.ts`)
+- [x] 1.2 Add `app-catalog.test.ts`: closed and complete list, disjoint from `EVENT_TYPES`, payload samples, no `projectId` (`@ts-expect-error`), no mix-up with `DomainEvent` in either direction, exhaustive switch over `AppEvent["type"]`
 
 ## 2. EventBus delivers app events
 
