@@ -10,13 +10,13 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Scaffold `packages/model-pools` from `packages/sample` as `@livespec/model-pools` (entries `.`, `./server`, `./fakes`, `./testing`, each with its index file), with every dependency it will need (`@livespec/contracts`, `@livespec/store`, `kysely`, `@agentclientprotocol/sdk`, `@earendil-works/pi-ai`); add the repo guard test `tests/repo/model-pools-guard.test.ts` (`src/domain` imports no `kysely`, `@agentclientprotocol/sdk`, `@earendil-works/pi-ai`) and the entries test `tests/repo/model-pools-entries.test.ts`
-- [ ] 2.2 Domain values (`src/domain/values.ts`): `WorkerAgent`, `SkillDelivery`, `CheckResult`, `WorkerModel`, `ModelCost`, `TraitSource`, `ScoreSource`, `OrchestratorModel`, `PI_AI_AGENT_ID`
-- [ ] 2.3 Agent and model validation with field-path issues (`src/domain/validate-agent.ts`, `src/domain/validate-model-edit.ts`): `invalid-agent` (id, reserved `pi-ai`, command, delivery, limit) and `invalid-model` (tier, scores 0..1 per `Scored`, costs ≥ 0, limit ≥ 1)
-- [ ] 2.4 Cache-trait seed rule and known-losing provider list (`src/domain/cache-trait.ts`) as a pure function over a registry entry
-- [ ] 2.5 Rediscovery merge (`src/domain/rediscover.ts`): new models disabled and seeded, kept models get new levels only, missing models unavailable, returning models available
-- [ ] 2.6 Source precedence (`src/domain/sources.ts`): apply a user edit, a decider scoring (never over `user`), a measured loss (always), a seed (only over `seed`)
-- [ ] 2.7 Offered efforts and blended cost (`src/domain/offer.ts`)
+- [x] 2.1 Scaffold `packages/model-pools` from `packages/sample` as `@livespec/model-pools` (entries `.`, `./server`, `./fakes`, `./testing`, each with its index file), with every dependency it will need (`@livespec/contracts`, `@livespec/store`, `kysely`, `@agentclientprotocol/sdk`, `@earendil-works/pi-ai`); add the repo guard test `tests/repo/model-pools-guard.test.ts` (`src/domain` imports no `kysely`, `@agentclientprotocol/sdk`, `@earendil-works/pi-ai`) and the entries test `tests/repo/model-pools-entries.test.ts`
+- [x] 2.2 Domain values (`src/domain/values.ts`): `WorkerAgent`, `SkillDelivery`, `CheckResult`, `WorkerModel`, `ModelCost`, `TraitSource`, `ScoreSource`, `OrchestratorModel`, `PI_AI_AGENT_ID`
+- [x] 2.3 Agent and model validation with field-path issues (`src/domain/validate-agent.ts`, `src/domain/validate-model-edit.ts`): `invalid-agent` (id, reserved `pi-ai`, command, delivery, limit) and `invalid-model` (tier, scores 0..1 per `Scored`, costs ≥ 0, limit ≥ 1)
+- [x] 2.4 Cache-trait seed rule and known-losing provider list (`src/domain/cache-trait.ts`) as a pure function over a registry entry
+- [x] 2.5 Rediscovery merge (`src/domain/rediscover.ts`): new models disabled and seeded, kept models get new levels only, missing models unavailable, returning models available
+- [x] 2.6 Source precedence (`src/domain/sources.ts`): apply a user edit, a decider scoring (never over `user`), a measured loss (always), a seed (only over `seed`)
+- [x] 2.7 Offered efforts and blended cost (`src/domain/offer.ts`)
 
 ## 3. Pools store and repository
 
