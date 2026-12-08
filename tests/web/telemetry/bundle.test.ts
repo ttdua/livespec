@@ -9,7 +9,6 @@ setDefaultTimeout(60_000);
 const DSN = "http://bundle-check@127.0.0.1:1/1";
 const SECRET = "bundle-check";
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
-const TOKEN_URL = /http:\/\/127\.0\.0\.1:\d+\/\?t=[\w-]+/;
 const CLIENT_DIRS = ["apps/web/.svelte-kit/output/client", "apps/web/build/client"];
 
 let dir = "";
@@ -58,7 +57,12 @@ test("DSN never bundled: the server renders it, no client asset contains it", as
   probe.stop(true);
   const proc = Bun.spawn(["./server", "--no-open", "--port", String(port)], {
     cwd: dir,
-    env: { PATH: process.env.PATH ?? "", LIVESPEC_DATA_DIR: data, LIVESPEC_TELEMETRY_DSN: DSN },
+    env: {
+      PATH: process.env.PATH ?? "",
+      LIVESPEC_DATA_DIR: data,
+      LIVESPEC_TELEMETRY_DSN: DSN,
+      LIVESPEC_PORT: String(port),
+    },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -70,12 +74,8 @@ test("DSN never bundled: the server renders it, no client asset contains it", as
     }
   });
   try {
-    await waitFor(() => LISTENING.exec(stdout)?.[1], "Listening on");
-    const tokenUrl = (await waitFor(() => TOKEN_URL.exec(stdout) ?? undefined, "token URL"))[0];
-    const redirect = await fetch(tokenUrl, { redirect: "manual" });
-    expect(redirect.status).toBe(303);
-    const cookie = (redirect.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
-    const page = await fetch(new URL("/", tokenUrl), { headers: { cookie } });
+    const base = await waitFor(() => LISTENING.exec(stdout)?.[1], "Listening on");
+    const page = await fetch(base);
     const html = await page.text();
     expect(html).toContain(SECRET);
     expect(html).toContain('id="livespec-telemetry"');
