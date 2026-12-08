@@ -1,7 +1,7 @@
 import { afterEach } from "bun:test";
 import type { InputId, SessionId } from "@livespec/contracts";
-import type { InputClass } from "../domain/values.ts";
-import { primerInputId, setupInputs, type InputsTestbed } from "../testing.ts";
+import type { InputClass } from "../src/domain/values.ts";
+import { primerInputId, setupInputs, type InputsTestbed } from "../src/testing.ts";
 
 /** Test-only helpers shared by the delivery, read-tracking and transfer tests. */
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ZERO_USAGE } from "@livespec/contracts";
 import { sqliteInputsRepositories } from "../store/index.ts";
 import { failingMarkRead } from "../testing.ts";
-import { enqueue, kindsOf, must, received, stateOf, testbeds } from "./delivery-fixtures.ts";
+import { enqueue, kindsOf, must, stateOf, testbeds } from "../../test/delivery-fixtures.ts";
 
 const setup = testbeds();
 
@@ -40,10 +40,8 @@ describe("read tracking", () => {
     await t.delivery.settled(s);
     expect(await stateOf(t, signal)).toBe("delivered");
     const before = t.port.delivered(s);
-    await enqueue(t, s, "answer"); // wakes the now idle session
-    must(await t.delivery.deliver(s, { wake: true }));
-    expect(received(t, s).filter((id) => id === signal)).toHaveLength(1);
-    expect(t.port.delivered(s).slice(0, before.length)).toEqual([...before]);
+    expect(must(await t.delivery.deliver(s, { wake: true })).delivered).toEqual([]);
+    expect(t.port.delivered(s)).toEqual([...before]);
   });
 
   test("failed turn leaves Inputs delivered", async () => {

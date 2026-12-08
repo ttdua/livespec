@@ -6,7 +6,14 @@ import { createTestStore } from "@livespec/store/testing";
 import type { Kysely } from "kysely";
 import { inputsMigrations, type InputsTables } from "../store/index.ts";
 import { gatedPort, openSession, setupInputs } from "../testing.ts";
-import { enqueue, kindsOf, must, received, stateOf, testbeds } from "./delivery-fixtures.ts";
+import {
+  enqueue,
+  kindsOf,
+  must,
+  received,
+  stateOf,
+  testbeds,
+} from "../../test/delivery-fixtures.ts";
 import { createInputDelivery } from "./input-delivery.ts";
 
 const setup = testbeds();

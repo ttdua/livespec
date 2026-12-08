@@ -36,14 +36,20 @@ async function deliverBatch(
   s: SessionId,
   opts: { wake: boolean },
 ): Promise<Result<DeliveryReport, DeliveryError>> {
-  const state = await deps.port.state(s);
+  const fail = failureFor(deps, s);
+  const state = await fail.port(() => deps.port.state(s));
   if (!state.ok) return state;
-  const queued = await deps.repos(deps.db).inputs.listBySession(s, ["queued"]);
-  if (!mayDeliver(state.value, queued, opts.wake)) return ok({ delivered: [] });
+  const queued = await fail.store(async () =>
+    ok(await deps.repos(deps.db).inputs.listBySession(s, ["queued"])),
+  );
+  if (!queued.ok) return queued;
+  if (!mayDeliver(state.value, queued.value, opts.wake)) return ok({ delivered: [] });
   const delivered: Delivered[] = [];
   try {
-    for (const input of queued) {
-      const sent = await deps.port.deliver(s, { inputId: input.id, text: input.text });
+    for (const input of queued.value) {
+      const sent = await fail.port(() =>
+        deps.port.deliver(s, { inputId: input.id, text: input.text }),
+      );
       if (!sent.ok) return sent;
       const recorded = await recordDelivered(deps, input, s, sent.value);
       if (!recorded.ok) return recorded;
@@ -63,28 +69,36 @@ function mayDeliver(state: SessionState, queued: readonly Input[], wake: boolean
   return true;
 }
 
-async function recordDelivered(
+function recordDelivered(
   deps: InputDeliveryDeps,
   input: Input,
   s: SessionId,
   result: DeliverResult,
 ): Promise<Result<boolean, DeliveryError>> {
-  try {
+  return failureFor(deps, s, input).store(async () => {
     const { value } = await transact(deps.db, deps.clock, (uow: InputsUnit) =>
       reposFor(deps.repos, uow).inputs.markDelivered(input.id, s, result, deps.clock.now()),
     );
     return ok(value);
-  } catch (error) {
-    deps.logger.warn("input delivery recording failed", {
-      sessionId: s,
-      inputId: input.id,
-      error,
-    });
-    return err(
-      domainError("store-failed", `could not record delivery of ${input.id}`, {
-        inputId: input.id,
-        sessionId: s,
-      }),
-    );
-  }
+  });
+}
+
+/**
+ * Turns a thrown store or port call into a result: the store as `store-failed`,
+ * a port that throws instead of returning its error as `failed`. Each is logged.
+ */
+function failureFor(deps: InputDeliveryDeps, s: SessionId, input?: Input) {
+  const guard =
+    (code: "store-failed" | "failed", what: string) =>
+    async <T>(call: () => Promise<Result<T, DeliveryError>>): Promise<Result<T, DeliveryError>> => {
+      try {
+        return await call();
+      } catch (error) {
+        const details =
+          input === undefined ? { sessionId: s } : { sessionId: s, inputId: input.id };
+        deps.logger.warn(`input delivery ${what} failed`, { ...details, error });
+        return err(domainError(code, `input delivery ${what} failed for ${s}`, details));
+      }
+    };
+  return { store: guard("store-failed", "store call"), port: guard("failed", "port call") };
 }

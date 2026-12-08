@@ -1,11 +1,38 @@
 import { describe, expect, test } from "bun:test";
-import type { SessionId } from "@livespec/contracts";
-import { sqliteInputsRepositories } from "../store/index.ts";
-import { failingPort, failOnceMarkDelivered, type InputsTestbed } from "../testing.ts";
-import { enqueue, must, received, stateOf, testbeds } from "./delivery-fixtures.ts";
+import type { AgentSessionPort, SessionId } from "@livespec/contracts";
+import { sqliteInputsRepositories, type InputsRepositories } from "../store/index.ts";
+import {
+  failingPort,
+  failOnceMarkDelivered,
+  gatedPort,
+  portMethods,
+  type InputsTestbed,
+} from "../testing.ts";
+import { enqueue, must, received, stateOf, testbeds } from "../../test/delivery-fixtures.ts";
 import { createInputDelivery } from "./input-delivery.ts";
 
 const setup = testbeds();
+
+/** Lets every pending promise and I/O callback run. */
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
+
+/** Repositories whose `listBySession` always throws. */
+const failingListBySession =
+  (repos: InputsRepositories): InputsRepositories =>
+  (db) => {
+    const bound = repos(db);
+    return {
+      ...bound,
+      inputs: {
+        ...bound.inputs,
+        listBySession: async () => {
+          throw new Error("scripted listBySession failure");
+        },
+      },
+    };
+  };
 
 const portState = async (t: InputsTestbed, s: SessionId) => must(await t.port.state(s));
 
@@ -92,13 +119,49 @@ describe("deliver", () => {
     const t = await setup();
     const s = await t.openSession("s-1", "running");
     const ids = [await enqueue(t, s, "answer"), await enqueue(t, s, "signal")];
-    const [a, b] = await Promise.all([
-      t.delivery.deliver(s, { wake: true }),
-      t.delivery.deliver(s, { wake: true }),
-    ]);
-    const handed = [...must(a).delivered, ...must(b).delivered].map((d) => d.inputId);
-    expect(handed).toEqual(ids);
+    const gate = gatedPort(t.port);
+    const calls: string[] = [];
+    const spy: AgentSessionPort = {
+      ...gate.port,
+      state: (id) => (calls.push("state"), gate.port.state(id)),
+      deliver: (id, input) => (
+        calls.push(`deliver ${input.inputId}`),
+        gate.port.deliver(id, input)
+      ),
+    };
+    const delivery = createInputDelivery({ ...t.deps, port: spy });
+    const first = delivery.deliver(s, { wake: true });
+    const second = delivery.deliver(s, { wake: true });
+    await settle();
+    // The first delivery is held inside its first port.deliver; the second must not start.
+    expect(calls).toEqual(["state", `deliver ${ids[0]}`]);
+    gate.release();
+    const [a, b] = await Promise.all([first, second]);
+    expect(must(a).delivered.map((d) => d.inputId)).toEqual(ids);
+    expect(must(b).delivered).toEqual([]);
     expect(received(t, s)).toEqual(ids);
+  });
+
+  test("store read failure returns store-failed", async () => {
+    const t = await setup({ repos: failingListBySession(sqliteInputsRepositories) });
+    const s = await t.openSession("s-1", "running");
+    const r = await t.delivery.deliver(s, { wake: true });
+    expect(r.ok === false && r.error.code).toBe("store-failed");
+    expect(received(t, s)).toEqual([]);
+  });
+
+  test("throwing port maps to failed", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    await enqueue(t, s, "answer");
+    const throwing: AgentSessionPort = {
+      ...portMethods(t.port),
+      deliver: async () => {
+        throw new Error("transport broke");
+      },
+    };
+    const r = await createInputDelivery({ ...t.deps, port: throwing }).deliver(s, { wake: true });
+    expect(r.ok === false && r.error.code).toBe("failed");
   });
 
   test("Crash between send and record", async () => {

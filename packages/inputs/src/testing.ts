@@ -105,6 +105,11 @@ export async function openSession(
   return sessionId;
 }
 
+/** A plain object forwarding every port call to `port`; spread it to override single methods. */
+export function portMethods(port: AgentSessionPort): AgentSessionPort {
+  return withDeliver(port, (id, input) => port.deliver(id, input));
+}
+
 /** `port` with `deliver` replaced; every other call is forwarded. */
 function withDeliver(
   port: AgentSessionPort,
