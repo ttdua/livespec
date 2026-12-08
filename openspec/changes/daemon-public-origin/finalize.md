@@ -7,7 +7,7 @@
 
 **Change**: `daemon-public-origin`
 **Finalized at**: `2026-12-08 07:33`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `bug/issue-77`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A (no PR existed at push time; see PR comment)`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/84` (title `fix(app-daemon): accept same-origin POST in the compiled binary`, `Closes #77`)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/84#issuecomment-7500834663)
 
 ---
 
@@ -51,6 +51,8 @@
 
 - Step 3 `git pull` was skipped: `bug/issue-77` had no upstream and no remote branch. The push in step 10 creates it.
 - Step 6 used Worktrunk (`wt remove`) per AGENTS.md.
+- No PR existed before the push, so step 11 created PR #84 with the user's approval; the outcome is `pr-created`, not `pr-updated`.
+- The push used HTTPS with the `ttdua` gh account (the remote owner) per AGENTS.md, because the default SSH key belongs to `naicoi92`.
 
 ---
 
