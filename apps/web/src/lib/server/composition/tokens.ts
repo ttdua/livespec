@@ -18,6 +18,10 @@ import type {
 } from "@livespec/forge";
 import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { McpTables } from "@livespec/mcp/server";
+import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
+import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
+import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
@@ -44,7 +48,8 @@ export type AppDatabase = OutboxTables &
   InputsTables &
   PoolsTables &
   UsageTables &
-  SkillsTables;
+  SkillsTables &
+  DialogDraftsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -80,3 +85,6 @@ export const UsagePricesToken = token<UsagePrices>("UsagePrices");
 export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
+export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
+export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSources");
+export const AttentionSourceToken = token<AttentionSource>("AttentionSource");

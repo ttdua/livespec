@@ -520,3 +520,10 @@ test("MCP endpoint answers through the guard on both hosts", async () => {
   expect(statusLine(getLocalhost)).toMatch(/ 40[15] /);
   expect((await post({ origin: "https://evil.example" })).status).toBe(403);
 });
+
+test("the built server contains no development fixture code", async () => {
+  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  for (const needle of ["bumpFixture", "createFixtureSource", "dev-fixture", "r pressed"]) {
+    expect(bytes.includes(needle), needle).toBe(false);
+  }
+});

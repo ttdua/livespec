@@ -1,4 +1,7 @@
 import { join } from "node:path";
+import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
+import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { AppConfig } from "@livespec/config";
 import {
   createEventBus,
@@ -59,6 +62,7 @@ export async function composeApp(
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
     loadSentry?: () => Promise<SentryBunModule>;
+    ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
   },
 ): Promise<Scope> {
   const err = deps.err ?? console.error;
@@ -90,6 +94,7 @@ export async function composeApp(
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
+      dialogsMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -118,6 +123,8 @@ export async function composeApp(
       git: new GitCli({ env: APP_GIT_IDENTITY }),
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
+      dialogItemSources: deps.ui?.dialogItemSources,
+      attention: deps.ui?.attention,
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;

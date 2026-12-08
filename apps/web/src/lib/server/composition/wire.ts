@@ -1,3 +1,6 @@
+import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
+import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
   Clock,
   EventBus,
@@ -80,7 +83,10 @@ import {
 import {
   AccountDirectoryToken,
   AppSettingsToken,
+  AttentionSourceToken,
   ClockToken,
+  DialogDraftsToken,
+  DialogItemSourcesToken,
   DurableDocsToken,
   EventBusToken,
   ForgeConnectionsToken,
@@ -143,6 +149,10 @@ export interface AppAdapters {
   priceCatalog?: PriceCatalog;
   /** Absent → the default timer-based scheduler. */
   scheduler?: Scheduler;
+  /** Dialog item sources by kind; absent → none. */
+  dialogItemSources?: DialogItemSources;
+  /** Absent → `noAttention`. */
+  attention?: AttentionSource;
 }
 
 /**
@@ -351,5 +361,11 @@ export function wireApp(a: AppAdapters): Scope {
         }),
       ),
     )
+    .bind(
+      DialogDraftsToken,
+      singleton((r) => createDialogDrafts(r.resolve(StoreToken), r.resolve(ClockToken))),
+    )
+    .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
+    .bind(AttentionSourceToken, value(a.attention ?? noAttention))
     .build();
 }

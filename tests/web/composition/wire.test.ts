@@ -31,35 +31,39 @@ import {
   type DaemonTelemetry,
 } from "@livespec/telemetry";
 import { createRecordingSentry } from "@livespec/telemetry/testing";
+import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
 import {
   AccountDirectoryToken,
   AppSettingsToken,
+  AttentionSourceToken,
   ClockToken,
+  DialogDraftsToken,
+  DialogItemSourcesToken,
   DurableDocsToken,
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  InputQueueToken,
   McpHandlerToken,
+  ModelPoolsToken,
+  ProjectsToken,
+  ReferenceSearchToken,
+  RepoWorkspaceToken,
+  RetentionSweepToken,
+  RoutingLogToken,
+  ScopeCheckToken,
   SessionTokensToken,
+  TokenSourceToken,
   ToolCallsToken,
   ToolRegistryToken,
-  InputQueueToken,
-  ModelPoolsToken,
-  RoutingLogToken,
-  RetentionSweepToken,
+  TracePropagatorToken,
+  TracerToken,
   UsagePricesToken,
   UsageReportsToken,
   UsageSettingsToken,
   UsageToken,
   SkillLibraryToken,
-  TracePropagatorToken,
-  TracerToken,
   WebTelemetryToken,
-  ProjectsToken,
-  ReferenceSearchToken,
-  RepoWorkspaceToken,
-  ScopeCheckToken,
-  TokenSourceToken,
   type AppDatabase,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -75,6 +79,7 @@ const MODULES = [
   poolsMigrations,
   usageMigrations,
   skillsMigrations,
+  dialogsMigrations,
 ];
 
 describe("wireApp", () => {
@@ -110,6 +115,9 @@ describe("wireApp", () => {
     app.resolve(UsageSettingsToken);
     app.resolve(RetentionSweepToken);
     expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
+    app.resolve(DialogDraftsToken);
+    expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
+    expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
@@ -121,6 +129,32 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("UI ports from adapters", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const sources = new Map([
+      ["fixture", { kind: "fixture", load: async () => null, watch: () => () => undefined }],
+    ]);
+    const attention = { waitingCount: async () => 3 };
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      dialogItemSources: sources,
+      attention,
+    });
+    expect(app.resolve(DialogItemSourcesToken)).toBe(sources);
+    expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
 

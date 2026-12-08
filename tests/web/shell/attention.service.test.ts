@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { idOf, type DomainEvent, type ProjectId } from "@livespec/contracts";
+import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import type { AttentionSource } from "../../../apps/web/src/lib/features/shell/server/attention.ts";
+import { waitingCounts } from "../../../apps/web/src/lib/features/shell/server/attention.service.ts";
+
+const p1 = idOf("project", "p1");
+const p2 = idOf("project", "p2");
+const opened = (projectId: ProjectId): DomainEvent => ({
+  id: idOf("event", "e1"),
+  type: "request.opened",
+  occurredAt: new Date(0),
+  projectId,
+  payload: { requestId: idOf("request", "r1"), kind: "question" },
+});
+
+test("yields initial count, re-reads on own project's events, ignores others", async () => {
+  const bus = new InMemoryEventBus();
+  let count = 1;
+  let reads = 0;
+  const attention: AttentionSource = {
+    waitingCount: async () => {
+      reads++;
+      return count;
+    },
+  };
+  const ac = new AbortController();
+  const it = waitingCounts(attention, bus, p1, ac.signal);
+  expect((await it.next()).value).toBe(1);
+  await bus.publish([opened(p2)]);
+  expect(reads).toBe(1);
+  count = 2;
+  await bus.publish([opened(p1)]);
+  expect((await it.next()).value).toBe(2);
+  expect(reads).toBe(2);
+  ac.abort();
+  expect((await it.next()).done).toBe(true);
+});

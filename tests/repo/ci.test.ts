@@ -29,3 +29,12 @@ test("ci uses the Bun version from package.json", () => {
   const setup = workflow.jobs.check.steps.find((step) => step.uses === "oven-sh/setup-bun@v2");
   expect(setup?.with?.["bun-version-file"]).toBe("package.json");
 });
+
+test("ci runs e2e after check", () => {
+  const runs = workflow.jobs.check.steps.map((step) => step.run ?? "");
+  const check = runs.indexOf("bun run check");
+  const install = runs.indexOf("bunx playwright install --with-deps chromium");
+  const e2e = runs.indexOf("bun run test:e2e");
+  expect(install).toBeGreaterThan(check);
+  expect(e2e).toBeGreaterThan(install);
+});

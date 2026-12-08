@@ -1,0 +1,224 @@
+# ui-shell-dialogs Specification
+
+## Purpose
+
+Defines the web UI shell of the livespec workbench and the two-panel dialog stack every item opens in: Tailwind CSS 4 and shadcn-svelte design tokens, project navigation (`Shapings | Changes | Specs`) with a live waiting-for-you badge, a registry of dialog kinds, stacked dialogs with a breadcrumb, `Esc`, Back and a close control closing the top dialog, state kept while dialogs are open above, server-side draft answers, URL deep links, live data over SSE through `query.live` with a "Content changed" banner, and a keyboard shortcut registry.
+
+## Requirements
+
+### Requirement: Design system
+The web app SHALL style its UI with Tailwind CSS 4 and shadcn-svelte components whose colours, radii and fonts come from design tokens defined once as CSS variables in `apps/web/src/app.css`, with a light and a dark theme selected by `prefers-color-scheme`. UI components SHALL live under `apps/web/src/lib/shared/components/ui/` and every module under `apps/web/src/` MUST import app code through `#lib`, never `$lib`.
+
+#### Scenario: Tokens drive the theme
+- **WHEN** the app is opened in a browser that prefers a dark colour scheme
+- **THEN** the page background is the dark theme's `--background` token value, and in a browser preferring light it is the light theme's value
+
+#### Scenario: No `$lib` imports
+- **WHEN** `bun run test` runs
+- **THEN** a repository test fails if any file under `apps/web/src/` imports from `$lib`
+
+### Requirement: Project navigation
+The project screen at `/projects/<id>` SHALL show the project's repository name and the navigation `Shapings` (`/projects/<id>/shapings`), `Changes` (`/projects/<id>`, the default view) and `Specs` (`/projects/<id>/specs`), in that order, with the current entry marked `aria-current="page"`. Each view MUST show a placeholder until its own change fills it. An unknown or malformed project id SHALL give a 404 "Project not found" page.
+
+#### Scenario: Default view is Changes
+- **WHEN** the user opens `/projects/<id>` for an existing project
+- **THEN** the navigation shows `Shapings`, `Changes`, `Specs` in that order and `Changes` is marked current
+
+#### Scenario: Switching views
+- **WHEN** the user clicks `Specs` in the navigation
+- **THEN** the URL becomes `/projects/<id>/specs` and `Specs` is marked current
+
+#### Scenario: Unknown project
+- **WHEN** the user opens `/projects/<id>` for an id with no project
+- **THEN** the response status is 404 and the page says "Project not found"
+
+#### Scenario: Malformed project id
+- **WHEN** the user opens `/projects/not-an-id`
+- **THEN** the response status is 404 and the page says "Project not found"
+
+### Requirement: Waiting-for-you badge
+The project screen SHALL show a badge reading `<n> waiting for you` with the number of open requests waiting for the user in that project, read from the `AttentionSource` port, and SHALL hide the badge when the number is 0. The number MUST update live, without reloading or polling, when a `request.opened` or `request.answered` event of that project is published. Until another change binds a real `AttentionSource`, the composition root SHALL bind one that reports 0 for every project.
+
+#### Scenario: Badge shows the count
+- **WHEN** the bound `AttentionSource` reports 2 for the project
+- **THEN** the project screen shows the badge "2 waiting for you"
+
+#### Scenario: Badge hidden at zero
+- **WHEN** the bound `AttentionSource` reports 0 for the project
+- **THEN** no waiting-for-you badge is shown
+
+#### Scenario: Badge updates live
+- **WHEN** the project screen is open, the count changes from 1 to 2 and a `request.opened` event of that project is published
+- **THEN** the badge shows 2 without a page reload
+
+#### Scenario: Other projects' events are ignored
+- **WHEN** a `request.opened` event of another project is published
+- **THEN** the `AttentionSource` of the open project is not read again
+
+### Requirement: Two-panel dialog layout
+Every item SHALL open in a dialog with the same layout: a breadcrumb at the top, the main panel on the left showing the item in its kind's layout, and the related panel on the right listing the items linked to it, grouped by relation. The groups of a kind are fixed and shown in the kind's order even when empty (an empty group reads "None"). Each related row SHALL show the item kind, title and current state.
+
+#### Scenario: Related groups in fixed order
+- **WHEN** a dialog of a kind with groups `Spec`, `Work`, `Origin` opens for an item with no `Work` items
+- **THEN** the related panel shows `Spec`, `Work`, `Origin` in that order and `Work` reads "None"
+
+#### Scenario: Related row content
+- **WHEN** a related item is listed
+- **THEN** its row shows its kind, title and state
+
+### Requirement: Dialog kinds are registered
+Each item kind SHALL provide its dialog through a registry entry with the kind name, its related groups and its main panel, and its server data through an `ItemSource` bound in the composition root. The shell MUST NOT need a change to support a new kind. A dialog for a kind with no registry entry, or an item its source does not find, SHALL show a "Not found" dialog naming the kind and id, which can be closed like any dialog.
+
+#### Scenario: Unknown kind
+- **WHEN** the URL names a dialog of a kind that has no registry entry
+- **THEN** a "Not found" dialog naming that kind and id is shown
+
+#### Scenario: Missing item
+- **WHEN** a registered kind's source returns no item for the id
+- **THEN** a "Not found" dialog naming that kind and id is shown
+
+#### Scenario: Development fixture kind
+- **WHEN** a URL with `d=fixture:a` is opened on the development server and on the built binary
+- **THEN** the development server shows the fixture dialog and the built binary shows "Not found" naming `fixture` and `a`
+
+### Requirement: Dialog stack
+Opening an item from a dialog (a related row or a reference in the main panel) SHALL open that item's dialog on top of the current one, without limit; opening an item from a page opens it over the page. Dialogs below the top one MUST stay visible, dimmed, at a small offset per depth, and MUST NOT receive input. Opening the item that is already the top dialog SHALL do nothing.
+
+#### Scenario: Related item stacks on top
+- **WHEN** the user clicks a related item in the top dialog
+- **THEN** that item's dialog opens on top and the previous dialog stays visible, dimmed, below it
+
+#### Scenario: Lower dialogs are inert
+- **WHEN** two dialogs are open
+- **THEN** a click on the lower dialog's controls has no effect
+
+### Requirement: Breadcrumb
+The breadcrumb SHALL list every open dialog's title from the bottom of the stack to the top, separated by `›`. Clicking a crumb SHALL close every dialog above it and leave that dialog as the top.
+
+#### Scenario: Crumbs list the stack
+- **WHEN** dialogs Q2, Unit U3 and `client-ip.ts:12` are open in that order
+- **THEN** the breadcrumb reads `Q2 › Unit U3 › client-ip.ts:12`
+
+#### Scenario: Crumb returns to a dialog
+- **WHEN** the user clicks the first crumb of a three-dialog stack
+- **THEN** only the first dialog remains open
+
+### Requirement: Escape and Back close the top dialog
+`Esc` and the dialog's close control SHALL close the top dialog only, unless an element inside it (a menu, a popover) handles the key first. When the top dialog was opened in this tab, the browser Back button SHALL also close it. Closing a dialog MUST NOT leave a history entry that reopens it, also for a stack that was loaded from a URL.
+
+#### Scenario: Escape closes only the top
+- **WHEN** three dialogs are open and the user presses `Esc`
+- **THEN** two dialogs remain open and the second is the top
+
+#### Scenario: Back closes the top
+- **WHEN** two dialogs were opened in this tab and the user presses the browser Back button
+- **THEN** one dialog remains open
+
+#### Scenario: Closing a deep-linked stack
+- **WHEN** a URL with two dialogs is loaded, the user presses `Esc`, then the browser Back button
+- **THEN** after `Esc` one dialog remains open, and Back does not reopen the closed dialog
+
+#### Scenario: Escape inside a menu
+- **WHEN** a menu inside the top dialog is open and the user presses `Esc`
+- **THEN** the menu closes and the dialog stays open
+
+### Requirement: Dialog state is kept
+Each dialog of the stack SHALL keep its own state (scroll position of its panels, expanded rows, selected option, notes and other input) while dialogs are open above it. Closing the dialogs above SHALL show the dialog exactly as it was left.
+
+#### Scenario: Closing the top restores the one below
+- **WHEN** the user scrolls the main panel of a dialog, collapses a related group, types a note, opens a related item and then closes it
+- **THEN** the first dialog shows the same scroll position, the same collapsed group and the same note
+
+### Requirement: Draft answers persist
+A dialog kind that has an answer form SHALL save its draft (choice, notes, comments) on the server, keyed by the item's kind and id, while the user edits it, and SHALL restore it when the same item's dialog is opened again, including after a reload or in another tab. A draft MUST be removed when the kind clears it (after a submit).
+
+#### Scenario: Draft survives closing
+- **WHEN** the user selects an option and types notes in a dialog, closes it and opens the same item again
+- **THEN** the option and the notes are restored
+
+#### Scenario: Draft survives a reload
+- **WHEN** the user types notes, waits for the draft to save and reloads the page
+- **THEN** the reopened dialog shows the notes
+
+#### Scenario: Draft in another tab
+- **WHEN** the user types notes in a dialog in one tab, the draft is saved, and the same item is opened in a second tab
+- **THEN** the second tab's dialog shows the notes
+
+#### Scenario: Submit clears the draft
+- **WHEN** the kind clears the draft after a submit and the item is opened again
+- **THEN** the form is empty
+
+### Requirement: Draft input validation
+The server SHALL accept a draft key only as `<kind>:<id>`, with a kind matching `[a-z][a-z0-9-]*` and a non-empty id, and a draft value only as JSON whose serialised UTF-8 size is at most 64 KiB. It MUST reject other input and keep the stored draft unchanged.
+
+#### Scenario: Oversized draft is rejected
+- **WHEN** a draft value larger than 64 KiB is saved
+- **THEN** the server rejects it and the stored draft is unchanged
+
+#### Scenario: Malformed draft key is rejected
+- **WHEN** a draft is saved with the key `Fixture:` or `fixture`
+- **THEN** the server rejects it and stores nothing
+
+### Requirement: Deep links
+Every dialog stack SHALL be encoded in the page URL as repeated `d` search parameters, one `<kind>:<id>` per dialog from the bottom to the top, while the path and other parameters keep the underlying page. Opening a dialog SHALL add a history entry. Loading a URL with a stack SHALL open the same dialogs in the same order over the page; `d` values that do not parse SHALL be ignored.
+
+#### Scenario: Reloading a deep link reopens the stack
+- **WHEN** the user opens two stacked dialogs and reloads the page
+- **THEN** the same two dialogs are open in the same order with the same breadcrumb
+
+#### Scenario: Opening adds a history entry
+- **WHEN** the user opens a dialog over a page and then a second dialog from it
+- **THEN** the browser history has two more entries than before, and the URL lists both dialogs
+
+#### Scenario: Shared link in another tab
+- **WHEN** the URL of an open stack is opened in a new tab
+- **THEN** the new tab shows the same stack over the same page
+
+#### Scenario: Malformed entries are ignored
+- **WHEN** the URL has `d=fixture:a`, `d=bad` and `d=fixture:b`
+- **THEN** the stack is `fixture:a` then `fixture:b`
+
+### Requirement: Live data over SSE
+Live data in the UI SHALL arrive through SvelteKit `query.live` streams pushed by server events, without polling. A `form` or `command` that changes data shown by a live query SHALL reconnect the affected live queries with `.reconnect()` (through `requested`). A live stream SHALL stop listening for events when the client disconnects.
+
+#### Scenario: Update arrives without polling
+- **WHEN** a dialog is open and its item changes on the server
+- **THEN** the dialog learns of it through its open live stream, and no request is made to the server between the change and the update other than that stream
+
+#### Scenario: Mutation reconnects live queries
+- **WHEN** the client calls a `command` with `.updates()` naming a live query whose data the command changes, and the command calls `requested(...).reconnectAll()` for that live query
+- **THEN** the live query reconnects and the client shows the new value without a page reload
+
+#### Scenario: Disconnect releases the subscription
+- **WHEN** a live stream's client disconnects
+- **THEN** the stream's event subscription is removed
+
+### Requirement: Content changed banner
+A dialog whose item changes while it is open SHALL show "Content changed" with a Reload action, and SHALL tell its main panel that its content is stale so a request dialog can disable its answer buttons. Reload SHALL fetch the item again and remove the banner.
+
+#### Scenario: Banner on change
+- **WHEN** an open dialog's item gets a new version on the server
+- **THEN** the dialog shows "Content changed" and a Reload action, and its main panel is told the content is stale
+
+#### Scenario: Item removed while open
+- **WHEN** an open dialog's item is removed on the server, the dialog shows "Content changed", and the user clicks Reload
+- **THEN** the dialog becomes the "Not found" dialog for that kind and id
+
+#### Scenario: Reload clears the banner
+- **WHEN** the user clicks Reload
+- **THEN** the dialog shows the new content and the banner is gone
+
+### Requirement: Keyboard shortcuts
+The app SHALL offer one keyboard shortcut registry with a global scope and a scope per dialog; only global bindings and the top dialog's bindings SHALL be active. A binding without `Ctrl` or `Meta` MUST NOT fire while focus is in a text input, text area or editable element. Registering the same key twice in one scope SHALL fail.
+
+#### Scenario: Top dialog scope only
+- **WHEN** two dialogs each bind `r` and the user presses `r`
+- **THEN** only the top dialog's binding runs
+
+#### Scenario: Typing does not trigger shortcuts
+- **WHEN** focus is in a notes field and the user types `r`
+- **THEN** no `r` binding runs and the character is typed
+
+#### Scenario: Duplicate binding
+- **WHEN** a scope registers `r` twice
+- **THEN** the second registration throws

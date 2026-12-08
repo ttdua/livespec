@@ -1,0 +1,34 @@
+import { formatDialogRef, type DialogRef } from "./dialog-ref.ts";
+
+export type DialogStack = readonly DialogRef[];
+
+/** Most refs one live stream watches; a deeper stack is watched over several streams. */
+export const MAX_WATCHED_DIALOGS = 32;
+
+/** Pushes `ref`; opening the ref already on top returns the same stack. */
+export function openDialog(stack: DialogStack, ref: DialogRef): DialogStack {
+  const top = stack.at(-1);
+  if (top !== undefined && top.kind === ref.kind && top.id === ref.id) return stack;
+  return [...stack, ref];
+}
+
+export function closeTop(stack: DialogStack): DialogStack {
+  return stack.slice(0, -1);
+}
+
+/** Keeps entries `0..index`; `index = -1` closes everything. */
+export function closeAbove(stack: DialogStack, index: number): DialogStack {
+  return stack.slice(0, index + 1);
+}
+
+/**
+ * The distinct refs of `stack` (each at its first position, bottom to top) split into chunks of at
+ * most `size`, one live stream per chunk; an empty stack gives no chunks.
+ */
+export function chunkRefs(stack: DialogStack, size: number): DialogStack[] {
+  const distinct = [...new Map(stack.map((ref) => [formatDialogRef(ref), ref])).values()];
+  const chunks: DialogStack[] = [];
+  for (let start = 0; start < distinct.length; start += size)
+    chunks.push(distinct.slice(start, start + size));
+  return chunks;
+}
