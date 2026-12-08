@@ -17,10 +17,17 @@ import {
   type ForgeAdapters,
   type KnownTokens,
 } from "@livespec/forge";
-import { createFileLogger } from "@livespec/logging";
+import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
 import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import {
+  createForwardingLogger,
+  startDaemonTelemetry,
+  telemetrySettings,
+  type DaemonTelemetry,
+  type SentryBunModule,
+} from "@livespec/telemetry";
 import { ensureDataDir } from "../daemon/data-dir.ts";
 import { AppSettingsToken, type AppDatabase, type Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
@@ -33,18 +40,34 @@ const APP_GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: "livespec@localhost",
 };
 
-/** Creates the data directory, opens the real adapters from `config`, wires them and ensures app settings for `home`; closes what was opened on failure. */
+/**
+ * Creates the data directory, opens the real adapters from `config`, wires them and ensures app
+ * settings for `home`; closes what was opened on failure. Telemetry starts only when `telemetry.dsn`
+ * is set; otherwise no Sentry module is loaded, and a failing SDK start degrades to no telemetry.
+ */
 export async function composeApp(
   config: AppConfig,
   deps: {
     home: string;
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
+    loadSentry?: () => Promise<SentryBunModule>;
   },
 ): Promise<Scope> {
   const err = deps.err ?? console.error;
+  const settings = telemetrySettings(config);
+  let telemetry: DaemonTelemetry | undefined;
   let store: Store | undefined;
   try {
+    if (settings !== undefined) {
+      try {
+        telemetry = await startDaemonTelemetry(settings, { load: deps.loadSentry });
+      } catch (error) {
+        err(
+          `livespec: telemetry disabled: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
     await ensureDataDir(config.dataDir);
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
@@ -58,19 +81,14 @@ export async function composeApp(
       giteaProbe: createGiteaProbe(),
       knownTokens,
     };
-    let reported = false;
-    const logger = createFileLogger({
-      dir: join(config.dataDir, "logs"),
-      level: config.log.level,
-      clock: systemClock,
-      onError: (error) => {
-        if (reported) return;
-        reported = true;
-        err(
-          `livespec: log write failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      },
-    });
+    const file = openFileLogger(config, err);
+    const logger =
+      telemetry === undefined
+        ? file
+        : createForwardingLogger(file, telemetry.api, {
+            logs: config.telemetry.logs,
+            level: config.log.level,
+          });
     const scope = wireApp({
       store,
       clock: systemClock,
@@ -80,8 +98,11 @@ export async function composeApp(
       tracer: noopTracer,
       forge,
       git: new GitCli({ env: APP_GIT_IDENTITY }),
+      telemetry,
     });
-    store = undefined; // the scope owns it now
+    // The scope owns the store and telemetry now and closes them on dispose.
+    store = undefined;
+    telemetry = undefined;
     try {
       await scope.resolve(AppSettingsToken).ensure(deps.home);
     } catch (error) {
@@ -91,7 +112,23 @@ export async function composeApp(
     return scope;
   } catch (error) {
     // Closing is best effort: the original error is what the caller needs.
+    await telemetry?.close().catch(() => undefined);
     await store?.destroy().catch(() => undefined);
     throw error;
   }
+}
+
+/** The local file logger; the first write failure is reported once through `err`. */
+function openFileLogger(config: AppConfig, err: (m: string) => void): FileLogger {
+  let reported = false;
+  return createFileLogger({
+    dir: join(config.dataDir, "logs"),
+    level: config.log.level,
+    clock: systemClock,
+    onError: (error) => {
+      if (reported) return;
+      reported = true;
+      err(`livespec: log write failed: ${error instanceof Error ? error.message : String(error)}`);
+    },
+  });
 }

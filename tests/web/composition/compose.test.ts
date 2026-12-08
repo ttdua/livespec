@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
+import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import { createTeaLogins, type ForgeAdapters, type KnownTokens } from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
@@ -21,7 +23,10 @@ import {
   LoggerToken,
   ProjectsToken,
   StoreToken,
+  TracePropagatorToken,
   TracerToken,
+  WebTelemetryToken,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir: string;
@@ -207,5 +212,102 @@ describe("composeApp", () => {
     app = await compose(cfg);
     const got = await app.resolve(ForgeConnectionsToken).get("gitea:git.example:work");
     expect(got.ok && got.value.user).toBe("dana");
+  });
+});
+
+/** A stand-in for `@sentry/bun` recording init and close; spans just run their callback. */
+function fakeSentry(onClose: () => Promise<void> | void = () => {}) {
+  const calls = { load: 0, init: 0, close: 0 };
+  const mod = {
+    init: () => void calls.init++,
+    startSpan: (_o: unknown, fn: (s: unknown) => unknown) =>
+      fn({ setAttribute() {}, setStatus() {} }),
+    captureException: () => "id",
+    continueTrace: (_o: unknown, fn: () => unknown) => fn(),
+    getTraceData: () => ({}),
+    logger: { debug() {}, info() {}, warn() {}, error() {} },
+    close: async () => {
+      calls.close++;
+      await onClose();
+      return true;
+    },
+  } as unknown as SentryBunModule;
+  const loadSentry = async () => {
+    calls.load++;
+    return mod;
+  };
+  return { calls, loadSentry };
+}
+
+const DSN = "http://public@127.0.0.1:9/1";
+
+describe("composeApp telemetry gate", () => {
+  test("No DSN binds the no-op tracer", async () => {
+    const { calls, loadSentry } = fakeSentry();
+    app = await compose(config(), { loadSentry });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    expect(calls.load).toBe(0);
+  });
+
+  test("SDK start failure degrades to no telemetry", async () => {
+    const messages: string[] = [];
+    const loadSentry = async (): Promise<SentryBunModule> => {
+      throw new Error("sdk import failed");
+    };
+    app = await compose(config({ telemetry: { dsn: DSN } }), {
+      loadSentry,
+      err: (m) => messages.push(m),
+    });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    expect(messages).toEqual(["livespec: telemetry disabled: sdk import failed"]);
+  });
+
+  test("DSN binds the Sentry adapters", async () => {
+    let storeOpenAtClose: boolean | undefined;
+    let store: Store | undefined;
+    const { calls, loadSentry } = fakeSentry(async () => {
+      storeOpenAtClose = await (store as Store)
+        .selectFrom("store_effects")
+        .selectAll()
+        .execute()
+        .then(
+          () => true,
+          () => false,
+        );
+    });
+    const built = await compose(config({ telemetry: { dsn: DSN } }), { loadSentry });
+    store = built.resolve(StoreToken);
+    expect(calls.init).toBe(1);
+    expect(built.resolve(TracerToken)).not.toBe(noopTracer);
+    expect(built.resolve(WebTelemetryToken).enabled).toBe(true);
+    await built.dispose();
+    expect(calls.close).toBe(1);
+    expect(storeOpenAtClose).toBe(true);
+    await expect(
+      (store as Store).selectFrom("store_effects").selectAll().execute(),
+    ).rejects.toThrow();
+  });
+
+  test("composition failure closes telemetry", async () => {
+    const path = join(dir, "livespec.db");
+    const seed = new Database(path);
+    seed.run("pragma journal_mode = wal");
+    seed.run(
+      "create table kysely_migration (name varchar(255) primary key, timestamp varchar(255) not null)",
+    );
+    seed.run("insert into kysely_migration values ('unknown-migration', '2020-01-01')");
+    seed.close();
+    const { calls, loadSentry } = fakeSentry();
+    await expect(compose(config({ telemetry: { dsn: DSN } }), { loadSentry })).rejects.toThrow(
+      /unknown-migration/,
+    );
+    expect(calls.close).toBe(1);
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
+    probe.close();
   });
 });

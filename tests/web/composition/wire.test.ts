@@ -13,12 +13,22 @@ import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { createTestStore } from "@livespec/store/testing";
 import {
+  createSentryTracer,
+  noopPropagator,
+  noopWebTelemetry,
+  type DaemonTelemetry,
+} from "@livespec/telemetry";
+import { createRecordingSentry } from "@livespec/telemetry/testing";
+import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  TracePropagatorToken,
+  TracerToken,
+  WebTelemetryToken,
   ProjectsToken,
   RepoWorkspaceToken,
   ScopeCheckToken,
@@ -130,5 +140,63 @@ describe("wireApp", () => {
     expect(forge.knownTokens.list()).toEqual(["ghp_X"]);
     await app.dispose();
     expect(forge.knownTokens.list()).toEqual([]);
+  });
+});
+
+describe("wireApp telemetry", () => {
+  const fakeTelemetry = (order: string[]): DaemonTelemetry => {
+    const api = createRecordingSentry();
+    return {
+      api,
+      tracer: createSentryTracer(api),
+      web: { ...noopWebTelemetry, enabled: true },
+      propagator: { inject: () => ({ "sentry-trace": "x" }) },
+      close: async () => void order.push("telemetry"),
+    };
+  };
+
+  test("telemetry is closed after the logger and before the store", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const order: string[] = [];
+    const destroy = ts.db.destroy.bind(ts.db);
+    ts.db.destroy = async () => {
+      order.push("store");
+      await destroy();
+    };
+    const telemetry = fakeTelemetry(order);
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: { ...noopLogger, close: () => void order.push("logger") },
+      tracer: noopTracer,
+      telemetry,
+    });
+    expect(app.resolve(TracerToken)).toBe(telemetry.tracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(telemetry.web);
+    expect(app.resolve(TracePropagatorToken)).toBe(telemetry.propagator);
+    await app.dispose();
+    expect(order).toEqual(["logger", "telemetry", "store"]);
+  });
+
+  test("without telemetry the web telemetry and propagator are no-ops", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+    });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    await app.dispose();
   });
 });

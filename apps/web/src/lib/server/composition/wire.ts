@@ -15,6 +15,13 @@ import {
 } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
 import {
+  noopPropagator,
+  noopWebTelemetry,
+  type DaemonTelemetry,
+  type TracePropagator,
+  type WebTelemetry,
+} from "@livespec/telemetry";
+import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
@@ -28,7 +35,9 @@ import {
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
+  TracePropagatorToken,
   TracerToken,
+  WebTelemetryToken,
   type Store,
 } from "./tokens.ts";
 
@@ -41,18 +50,30 @@ export interface AppAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   git: GitPort;
+  /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
+  telemetry?: DaemonTelemetry;
 }
 
-/** Binds the adapters and services; the store is bound first so it is disposed last. */
+/**
+ * Binds the adapters and services. Disposal runs in reverse binding order: the store is bound first
+ * so it is disposed last, and telemetry right after it so it flushes after every adapter that logs
+ * or traces.
+ */
 export function wireApp(a: AppAdapters): Scope {
+  const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   return createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
+    .bind(
+      WebTelemetryToken,
+      value<WebTelemetry>(t?.web ?? noopWebTelemetry, { dispose: () => t?.close() }),
+    )
+    .bind(TracePropagatorToken, value<TracePropagator>(t?.propagator ?? noopPropagator))
     .bind(ClockToken, value(a.clock))
     .bind(IdGeneratorToken, value(a.ids))
     .bind(EventBusToken, value(a.bus))
     .bind(LoggerToken, value<Logger>(a.logger, { dispose: () => a.logger.close?.() }))
-    .bind(TracerToken, value(a.tracer))
+    .bind(TracerToken, value(t?.tracer ?? a.tracer))
     .bind(
       ProjectsToken,
       singleton((r) =>

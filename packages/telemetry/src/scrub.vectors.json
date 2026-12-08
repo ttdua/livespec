@@ -1,0 +1,170 @@
+{
+  "vectors": [
+    {
+      "name": "filters the t parameter in request.url and breadcrumb urls",
+      "kind": "event",
+      "input": {
+        "request": { "url": "http://127.0.0.1:5000/path?t=SECRET&x=1" },
+        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:5000/?a=1&t=SECRET#h" } }]
+      },
+      "expected": {
+        "request": { "url": "http://127.0.0.1:5000/path?t=[Filtered]&x=1" },
+        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:5000/?a=1&t=[Filtered]#h" } }]
+      }
+    },
+    {
+      "name": "filters cookie and authorization headers",
+      "kind": "event",
+      "input": {
+        "request": {
+          "headers": { "cookie": "a=b", "authorization": "Basic xyz", "accept": "text/html" }
+        }
+      },
+      "expected": {
+        "request": {
+          "headers": {
+            "cookie": "[Filtered]",
+            "authorization": "[Filtered]",
+            "accept": "text/html"
+          }
+        }
+      }
+    },
+    {
+      "name": "filters set-cookie and secret-like keys",
+      "kind": "event",
+      "input": {
+        "headers": { "Set-Cookie": "s=1" },
+        "extra": { "forgeToken": "abc", "apiKey": "k", "db_password": "p", "dsn": "https://k@h/1" }
+      },
+      "expected": {
+        "headers": { "Set-Cookie": "[Filtered]" },
+        "extra": {
+          "forgeToken": "[Filtered]",
+          "apiKey": "[Filtered]",
+          "db_password": "[Filtered]",
+          "dsn": "[Filtered]"
+        }
+      }
+    },
+    {
+      "name": "filters forge token shapes in strings",
+      "kind": "event",
+      "input": {
+        "message": "push failed ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8 and github_pat_abcdefghij0123456789ABCDEFGHIJ done"
+      },
+      "expected": { "message": "push failed [Filtered] and [Filtered] done" }
+    },
+    {
+      "name": "filters bearer and token values",
+      "kind": "event",
+      "input": { "message": "sent Bearer abc.def then token xyz123" },
+      "expected": { "message": "sent [Filtered] then [Filtered]" }
+    },
+    {
+      "name": "filters content keys",
+      "kind": "event",
+      "input": {
+        "extra": {
+          "prompt": "do it",
+          "content": "file",
+          "env": { "HOME": "/x" },
+          "diff": "+a",
+          "args": ["--x"],
+          "name": "keep"
+        }
+      },
+      "expected": {
+        "extra": {
+          "prompt": "[Filtered]",
+          "content": "[Filtered]",
+          "env": "[Filtered]",
+          "diff": "[Filtered]",
+          "args": "[Filtered]",
+          "name": "keep"
+        }
+      }
+    },
+    {
+      "name": "removes request cookies, data, env and query_string",
+      "kind": "event",
+      "input": {
+        "request": {
+          "url": "http://h/",
+          "method": "GET",
+          "cookies": { "a": "b" },
+          "data": "payload",
+          "env": { "REMOTE_ADDR": "1.2.3.4" },
+          "query_string": "t=SECRET"
+        }
+      },
+      "expected": { "request": { "url": "http://h/", "method": "GET" } }
+    },
+    {
+      "name": "keeps environment, release and plain fields",
+      "kind": "event",
+      "input": {
+        "environment": "dev",
+        "release": "0.3.0",
+        "level": "error",
+        "message": "boom",
+        "timestamp": 1,
+        "tags": { "service": "livespec-daemon" },
+        "contexts": { "trace": { "trace_id": "a", "span_id": "b", "op": "http.server" } }
+      },
+      "expected": {
+        "environment": "dev",
+        "release": "0.3.0",
+        "level": "error",
+        "message": "boom",
+        "timestamp": 1,
+        "tags": { "service": "livespec-daemon" },
+        "contexts": { "trace": { "trace_id": "a", "span_id": "b", "op": "http.server" } }
+      }
+    },
+    {
+      "name": "walks nested arrays",
+      "kind": "event",
+      "input": {
+        "exception": {
+          "values": [
+            {
+              "value": "GET /?t=SECRET failed",
+              "stacktrace": { "frames": [{ "vars": { "token": "x" } }] }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "exception": {
+          "values": [
+            {
+              "value": "GET /?t=[Filtered] failed",
+              "stacktrace": { "frames": [{ "vars": { "token": "[Filtered]" } }] }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "log keeps the message, filters attributes and tokens in the message",
+      "kind": "log",
+      "input": {
+        "level": "info",
+        "body": "pushed with ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8",
+        "attributes": { "prompt": "secret prompt", "route": "/x?t=SECRET", "count": 2 }
+      },
+      "expected": {
+        "level": "info",
+        "body": "pushed with [Filtered]",
+        "attributes": { "prompt": "[Filtered]", "route": "/x?t=[Filtered]", "count": 2 }
+      }
+    },
+    {
+      "name": "log message with body-like words is not key-filtered",
+      "kind": "log",
+      "input": { "level": "warn", "body": "plain message", "attributes": {} },
+      "expected": { "level": "warn", "body": "plain message", "attributes": {} }
+    }
+  ]
+}

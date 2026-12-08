@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use crate::mcp_bridge::{BridgeEntry, MCP_SERVERS_ENV, serialize_env};
 use crate::session_meta::SessionMeta;
+use crate::telemetry;
 
 /// Tools that need an interactive UI the ACP adapter cannot provide.
 pub const INTERACTIVE_TOOLS: &[&str] = &["ask_user_question"];
@@ -59,12 +60,14 @@ impl SpawnSpec {
         argv
     }
 
+    /// The MCP bridge variable is set or removed; the adapter's own
+    /// telemetry settings are always removed (pi never sees them).
     pub fn env_overrides(&self) -> EnvOverrides {
         let servers = self
             .bridge_path
             .as_ref()
             .and_then(|_| serialize_env(&self.mcp));
-        match servers {
+        let mut overrides = match servers {
             Some(json) => EnvOverrides {
                 set: vec![(MCP_SERVERS_ENV.to_string(), json)],
                 remove: Vec::new(),
@@ -73,7 +76,11 @@ impl SpawnSpec {
                 set: Vec::new(),
                 remove: vec![MCP_SERVERS_ENV.to_string()],
             },
-        }
+        };
+        overrides
+            .remove
+            .extend(telemetry::ENV_VARS.iter().map(|var| var.to_string()));
+        overrides
     }
 }
 
@@ -181,7 +188,21 @@ mod tests {
         assert_eq!(env.set.len(), 1);
         assert_eq!(env.set[0].0, MCP_SERVERS_ENV);
         assert_eq!(Some(env.set[0].1.clone()), serialize_env(&s.mcp));
-        assert!(env.remove.is_empty());
+        assert!(!env.remove.contains(&MCP_SERVERS_ENV.to_string()));
+    }
+
+    #[test]
+    fn telemetry_vars_never_reach_pi() {
+        let mut with_bridge = spec();
+        with_bridge.mcp = vec![entry()];
+        with_bridge.bridge_path = Some("/c/pi-acp-bridge.ts".into());
+        for s in [spec(), with_bridge] {
+            let env = s.env_overrides();
+            for var in crate::telemetry::ENV_VARS {
+                assert!(env.remove.contains(&var.to_string()), "{var} not removed");
+                assert!(env.set.iter().all(|(k, _)| k != var));
+            }
+        }
     }
 
     #[test]

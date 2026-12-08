@@ -1,3 +1,4 @@
+import type { Tracer } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import type { Clock } from "../clock";
 import type { BackoffPolicy } from "./backoff";
@@ -39,6 +40,8 @@ export interface EffectRunnerOptions {
   readonly clock: Clock;
   readonly backoff: BackoffPolicy;
   readonly onFailed: (effect: FailedEffect) => void;
+  /** Wraps each handler attempt in an `outbox.effect` span when set. */
+  readonly tracer?: Tracer;
 }
 
 export interface EffectRunner {
@@ -59,7 +62,7 @@ function failureMessage(error: unknown): string {
 }
 
 export function createEffectRunner(options: EffectRunnerOptions): EffectRunner {
-  const { db, handlers, clock, backoff, onFailed } = options;
+  const { db, handlers, clock, backoff, onFailed, tracer } = options;
   const nowMs = (): number => clock.now().getTime();
 
   async function perform(effect: ClaimedEffect): Promise<void> {
@@ -67,12 +70,29 @@ export function createEffectRunner(options: EffectRunnerOptions): EffectRunner {
     if (handler === undefined) {
       throw new Error(`No effect handler registered for kind "${effect.kind}"`);
     }
-    await handler({
-      id: effect.id,
-      kind: effect.kind,
-      idempotencyKey: effect.idempotencyKey,
-      payload: JSON.parse(effect.payload) as unknown,
-    });
+    const run = (): Promise<void> =>
+      handler({
+        id: effect.id,
+        kind: effect.kind,
+        idempotencyKey: effect.idempotencyKey,
+        payload: JSON.parse(effect.payload) as unknown,
+      });
+    if (tracer === undefined) {
+      await run();
+      return;
+    }
+    await tracer.span(
+      "outbox.effect",
+      async (span) => {
+        try {
+          await run();
+        } catch (error) {
+          span.recordError(error);
+          throw error;
+        }
+      },
+      { "effect.id": effect.id, "effect.kind": effect.kind },
+    );
   }
 
   async function attempt(effect: ClaimedEffect): Promise<void> {

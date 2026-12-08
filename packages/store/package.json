@@ -8,6 +8,7 @@
     "./testing": "./src/testing.ts"
   },
   "dependencies": {
+    "@livespec/contracts": "workspace:*",
     "kysely": "0.29.9",
     "kysely-bun-sqlite-dialect": "1.0.0"
   },
