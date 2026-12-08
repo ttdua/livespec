@@ -63,8 +63,21 @@ function parseBody(text: string): unknown {
   }
 }
 
-const hasAuthorization = (init: RequestInit | undefined): boolean =>
-  new Headers(init?.headers).has("authorization");
+type Sent = { method: string; headers: Headers; body: string | undefined };
+
+/** Method, headers and body from `init`, falling back to `input` when it is a `Request`. */
+async function sentOf(input: string | URL | Request, init?: RequestInit): Promise<Sent> {
+  const req = input instanceof Request ? input : undefined;
+  const headers = new Headers(req?.headers);
+  new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+  const body =
+    typeof init?.body === "string"
+      ? init.body
+      : req !== undefined && req.body !== null
+        ? await req.clone().text()
+        : undefined;
+  return { method: init?.method ?? req?.method ?? "GET", headers, body };
+}
 
 /** Serves recorded exchanges: FIFO per key; unknown or exhausted key throws. */
 export function replayFetch(c: Cassette): FetchFn {
@@ -74,12 +87,13 @@ export function replayFetch(c: Cassette): FetchFn {
     queues.set(key, [...(queues.get(key) ?? []), ex]);
   }
   return async (input, init) => {
-    const method = init?.method ?? "GET";
+    const sent = await sentOf(input, init);
+    const method = sent.method;
     const path = pathOf(input);
-    if (!hasAuthorization(init)) {
+    if (!sent.headers.has("authorization")) {
       throw new Error(`replay: ${method} ${path} has no Authorization header`);
     }
-    const body = typeof init?.body === "string" ? parseBody(init.body) : undefined;
+    const body = sent.body === undefined ? undefined : parseBody(sent.body);
     const next = queues.get(keyOf(method, path, body))?.shift();
     if (next === undefined) {
       throw new Error(`replay: no recorded exchange left for ${method} ${path}`);
@@ -126,18 +140,20 @@ export function recordingFetch(
 ): { fetch: FetchFn; cassette(): Cassette } {
   const exchanges: Exchange[] = [];
   const fetch: FetchFn = async (input, init) => {
+    const sent = await sentOf(input, init);
     const res = await inner(input, init);
-    const text = await res.clone().text();
+    const scrub = (text: string): string => redactTokens(text, tokens());
+    const text = scrub(await res.clone().text());
     const headers: Record<string, string> = {};
     for (const name of KEPT_HEADERS) {
       const value = res.headers.get(name);
       if (value !== null) headers[name] = value;
     }
-    const reqBody = typeof init?.body === "string" ? parseBody(init.body) : undefined;
+    const reqBody = sent.body === undefined ? undefined : parseBody(scrub(sent.body));
     const resBody = parseBody(text);
     exchanges.push({
       request: {
-        method: init?.method ?? "GET",
+        method: sent.method,
         path: pathOf(input),
         ...(reqBody === undefined ? {} : { body: reqBody }),
       },

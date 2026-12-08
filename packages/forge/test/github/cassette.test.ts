@@ -34,7 +34,7 @@ describe("replayFetch", () => {
     const get = async () => (await f(url("/a?x=1"), auth)).json();
     expect(await get()).toEqual({ n: 1 });
     expect(await get()).toEqual({ n: 2 });
-    expect(get()).rejects.toThrow("GET /a?x=1");
+    await expect(get()).rejects.toThrow("GET /a?x=1");
   });
 
   test("ignores JSON key order in the body", async () => {
@@ -47,14 +47,24 @@ describe("replayFetch", () => {
 
   test("an unmatched request names method and path", async () => {
     const f = replayFetch(cassette([]));
-    expect(
+    await expect(
       f(url("/repos/acme/app/issues"), { ...auth, method: "POST", body: "{}" }),
     ).rejects.toThrow("POST /repos/acme/app/issues");
   });
 
+  test("reads method, headers and body from a Request input", async () => {
+    const f = replayFetch(cassette([ex("POST", "/p", { a: 1 }, { ok: true }, 201)]));
+    const req = new Request(url("/p"), {
+      method: "POST",
+      headers: { Authorization: "Bearer t" },
+      body: '{"a":1}',
+    });
+    expect((await f(req)).status).toBe(201);
+  });
+
   test("a request without Authorization throws", async () => {
     const f = replayFetch(cassette([ex("GET", "/a", undefined, {})]));
-    expect(f(url("/a"))).rejects.toThrow("Authorization");
+    await expect(f(url("/a"))).rejects.toThrow("Authorization");
   });
 });
 
