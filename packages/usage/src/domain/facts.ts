@@ -1,0 +1,66 @@
+import type {
+  ChangeId,
+  EventId,
+  PhaseKind,
+  ProjectId,
+  RequestId,
+  RequestKind,
+  UnitId,
+} from "@livespec/contracts";
+
+export type ChangeFact = {
+  eventId: EventId;
+  projectId: ProjectId;
+  changeId: ChangeId;
+  kind: "created" | "phase-entered" | "merged" | "abandoned";
+  phaseKind?: PhaseKind;
+  at: Date;
+};
+
+export type RequestFact = {
+  requestId: RequestId;
+  projectId: ProjectId;
+  changeId?: ChangeId;
+  kind: RequestKind;
+  openedAt: Date;
+  answeredAt?: Date;
+};
+
+export type ReviewFact = {
+  eventId: EventId;
+  projectId: ProjectId;
+  changeId: ChangeId;
+  unitId?: UnitId;
+  phaseKind: PhaseKind;
+  persona?: string;
+  round: number;
+  findings: number;
+  at: Date;
+};
+
+export type AttemptFact = {
+  eventId: EventId;
+  projectId: ProjectId;
+  changeId: ChangeId;
+  unitId: UnitId;
+  round: number;
+  outcome: "green" | "red";
+  at: Date;
+};
+
+export type DecisionFact = {
+  eventId: EventId;
+  projectId: ProjectId;
+  decision: "session" | "effort" | "build-mode" | "scoring";
+  entry: string;
+  failedEntries: readonly string[];
+  at: Date;
+};
+
+export type WorkflowFacts = {
+  changes: readonly ChangeFact[];
+  requests: readonly RequestFact[];
+  reviews: readonly ReviewFact[];
+  attempts: readonly AttemptFact[];
+  decisions: readonly DecisionFact[];
+};
