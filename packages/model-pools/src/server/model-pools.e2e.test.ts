@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { idOf, type ModelRef } from "@livespec/contracts";
+import { ManualClock, noopLogger, noopTracer } from "@livespec/contracts/fakes";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { fakeAgentCommand } from "../../test/fixtures/paths.ts";
+import { createAcpProbe } from "../adapters/acp-probe/index.ts";
+import { piModelRegistry } from "../adapters/pi-registry.ts";
+import { poolsMigrations } from "../store/migrations.ts";
+import { sqlitePoolsRepository } from "../store/pools-repository.ts";
+import type { PoolsTables } from "../store/schema.ts";
+import { createModelPools } from "./model-pools.ts";
+
+const PI = idOf("agent", "pi");
+const OPUS: ModelRef = { agentId: PI, modelId: "anthropic/claude-opus-5" };
+const SONNET: ModelRef = { agentId: PI, modelId: "anthropic/claude-sonnet-5" };
+
+let dir: string;
+let store: TestStore<OutboxTables & PoolsTables>;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "pools-e2e-"));
+  store = await createTestStore<OutboxTables & PoolsTables>({ modules: [poolsMigrations] });
+});
+afterEach(async () => {
+  await store.dispose();
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe("model pools end to end", () => {
+  test("discovers, edits and limits slots against a fake ACP agent", async () => {
+    const scenario = join(dir, "scenario.json");
+    await writeFile(
+      scenario,
+      JSON.stringify({
+        models: [
+          { id: OPUS.modelId, levels: ["off", "low", "high"] },
+          { id: SONNET.modelId, levels: ["low", "medium"] },
+        ],
+        record: join(dir, "record"),
+      }),
+    );
+    const pools = createModelPools({
+      repo: sqlitePoolsRepository(store.db),
+      probe: createAcpProbe(),
+      registry: piModelRegistry(),
+      limits: async () => ({ totalSessions: 8, shapingSessions: 2 }),
+      clock: new ManualClock(new Date("2026-12-01T10:00:00Z")),
+      logger: noopLogger,
+      tracer: noopTracer,
+      probeTimeoutMs: 10_000,
+    });
+    const { command, args } = fakeAgentCommand(scenario);
+    const added = await pools.addAgent({
+      id: "pi",
+      command,
+      args,
+      skillDelivery: "flag",
+      sessionLimit: 4,
+    });
+    expect(added.ok).toBe(true);
+
+    const checked = await pools.checkAgent(PI);
+    expect(checked.ok && checked.value.ok).toBe(true);
+    const models = await pools.listModels(PI);
+    expect(models.map((m) => m.ref.modelId).sort()).toEqual([OPUS.modelId, SONNET.modelId]);
+    expect(models.find((m) => m.ref.modelId === OPUS.modelId)?.breaksCache).toBe(false);
+    expect(models.find((m) => m.ref.modelId === SONNET.modelId)?.breaksCache).toBe(true);
+
+    await pools.editModel(OPUS, { enabled: true, tier: "deep", sessionLimit: 1 });
+    await pools.editModel(SONNET, { enabled: true, tier: "deep" });
+    await pools.editAgent(PI, { sessionLimit: 2 });
+
+    const req = (n: string, model: ModelRef) => ({
+      sessionId: idOf("session", n),
+      model,
+      role: "main" as const,
+      purpose: "work" as const,
+    });
+    expect((await pools.slots.acquire(req("s1", OPUS))).ok).toBe(true);
+    const second = await pools.slots.acquire(req("s2", OPUS));
+    expect(!second.ok && second.error.details).toEqual({ limit: "model" });
+    expect((await pools.slots.acquire(req("s3", SONNET))).ok).toBe(true);
+    const third = await pools.slots.acquire(req("s4", SONNET));
+    expect(!third.ok && third.error.details).toEqual({ limit: "agent" });
+  });
+});

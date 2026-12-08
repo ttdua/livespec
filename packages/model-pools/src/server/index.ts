@@ -11,3 +11,5 @@ export type {
   SlotPurpose,
   SlotRequest,
 } from "./slot-ledger.ts";
+export { createModelPools } from "./model-pools.ts";
+export type { ModelPools, ModelPoolsDeps } from "./model-pools.ts";

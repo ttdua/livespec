@@ -36,4 +36,8 @@ describe("@livespec/model-pools entries", () => {
     const server = await import("@livespec/model-pools/server");
     expect(typeof server.createSlotLedger).toBe("function");
   });
+  test("server entry exports the model pools service", async () => {
+    const server = await import("@livespec/model-pools/server");
+    expect(typeof server.createModelPools).toBe("function");
+  });
 });
