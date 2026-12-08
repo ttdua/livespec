@@ -112,13 +112,13 @@ describe("wireApp", () => {
       ],
     });
     const projectId = idOf("project", "p1");
-    const event = {
+    const event: DomainEvent = {
       id: idOf("event", "e1"),
       type: "change.created",
       occurredAt: new Date(0),
       projectId,
       payload: { changeId: idOf("change", "c1"), name: "n" },
-    } as unknown as DomainEvent;
+    };
     await transact(ts.db, clock, async (uow) => {
       uow.recordEvent(event);
     });
