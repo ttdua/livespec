@@ -11,6 +11,7 @@
         "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/projects": "workspace:*",
+        "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -82,6 +83,14 @@
     },
     "packages/projects": {
       "name": "@livespec/projects",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
+    "packages/references": {
+      "name": "@livespec/references",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
@@ -207,6 +216,8 @@
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
     "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
+
+    "@livespec/references": ["@livespec/references@workspace:packages/references"],
 
     "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
 
