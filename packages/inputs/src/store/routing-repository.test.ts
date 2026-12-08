@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import { currentRouting } from "../domain/routing.ts";
+import { sqliteInputsRepositories } from "./index.ts";
+import { inputsMigrations } from "./migrations.ts";
+import type { InputsTables } from "./schema.ts";
+
+type Db = OutboxTables & InputsTables;
+let store: Awaited<ReturnType<typeof createTestStore<Db>>>;
+let repo: ReturnType<typeof sqliteInputsRepositories>["routing"];
+
+beforeEach(async () => {
+  store = await createTestStore<Db>({ modules: [inputsMigrations] });
+  repo = sqliteInputsRepositories(store.db).routing;
+});
+afterEach(() => store.dispose());
+
+const P = idOf("project", "p1");
+const C = idOf("change", "c1");
+const I = idOf("input", "i1");
+
+const base = {
+  projectId: P,
+  messageId: "m1",
+  routing: { decision: "reply" } as const,
+  reason: "because",
+  evidence: ["quote one", "quote two"],
+  at: new Date(5000),
+};
+
+test("insert then find round-trips evidence and time", async () => {
+  expect(await repo.insert(base)).toBe(true);
+  const found = await repo.find(P, "m1");
+  expect(found).toEqual({ ...base, redirects: [], current: { decision: "reply" } });
+});
+
+test("second insert for the same key returns false and keeps the first", async () => {
+  await repo.insert(base);
+  expect(await repo.insert({ ...base, reason: "other" })).toBe(false);
+  expect((await repo.find(P, "m1"))?.reason).toBe("because");
+});
+
+test("find returns undefined for a missing record", async () => {
+  expect(await repo.find(P, "nope")).toBeUndefined();
+});
+
+test("appendRedirect on a missing record returns false", async () => {
+  expect(await repo.appendRedirect(P, "nope", { decision: "command" }, new Date(1))).toBe(false);
+});
+
+test("redirects come back in seq order and current is the last", async () => {
+  await repo.insert(base);
+  expect(await repo.appendRedirect(P, "m1", { decision: "command" }, new Date(6000))).toBe(true);
+  expect(
+    await repo.appendRedirect(
+      P,
+      "m1",
+      { decision: "attach", changeId: C, inputId: I },
+      new Date(7000),
+    ),
+  ).toBe(true);
+  const found = await repo.find(P, "m1");
+  expect(found?.redirects).toEqual([
+    { decision: "command", at: new Date(6000) },
+    { decision: "attach", changeId: C, inputId: I, at: new Date(7000) },
+  ]);
+  expect(found?.routing).toEqual({ decision: "reply" });
+  expect(found?.current).toEqual(currentRouting(found!));
+  expect(found?.current).toEqual({ decision: "attach", changeId: C, inputId: I });
+});

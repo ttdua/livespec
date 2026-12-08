@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import type { Input } from "../domain/values.ts";
+import { sqliteInputsRepositories } from "./index.ts";
+import type { NewInputRecord } from "./input-repository.ts";
+import { inputsMigrations } from "./migrations.ts";
+import type { InputsTables } from "./schema.ts";
+
+type Db = OutboxTables & InputsTables;
+let store: Awaited<ReturnType<typeof createTestStore<Db>>>;
+let repo: ReturnType<typeof sqliteInputsRepositories>["inputs"];
+
+beforeEach(async () => {
+  store = await createTestStore<Db>({ modules: [inputsMigrations] });
+  repo = sqliteInputsRepositories(store.db).inputs;
+});
+afterEach(() => store.dispose());
+
+const S1 = idOf("session", "s1");
+const S2 = idOf("session", "s2");
+const at = (n: number) => new Date(1000 + n);
+
+let n = 0;
+function record(over: Partial<NewInputRecord> = {}): NewInputRecord {
+  n += 1;
+  return {
+    id: idOf("input", `i${n}`),
+    projectId: idOf("project", "p1"),
+    sessionId: S1,
+    class: "instruction",
+    text: `text ${n}`,
+    idempotencyKey: `key-${n}`,
+    enqueuedAt: at(n),
+    ...over,
+  };
+}
+
+const put = async (over: Partial<NewInputRecord> = {}): Promise<Input> =>
+  (await repo.insertOrGet(record(over))).input;
+
+describe("insertOrGet", () => {
+  test("repeated key returns the first row and adds no transition", async () => {
+    const first = await repo.insertOrGet(record({ idempotencyKey: "k" }));
+    expect(first.added).toBe(true);
+    expect(first.input.state).toBe("queued");
+    const second = await repo.insertOrGet(record({ idempotencyKey: "k", text: "other" }));
+    expect(second.added).toBe(false);
+    expect(second.input).toEqual(first.input);
+    const history = await repo.history(first.input.id);
+    expect(history).toEqual([{ kind: "queued", sessionId: S1, at: first.input.enqueuedAt }]);
+  });
+});
+
+describe("listBySession", () => {
+  test("returns position order across classes, filtered by state and session", async () => {
+    const a = await put({ class: "notice" });
+    const b = await put({ class: "answer" });
+    await put({ sessionId: S2 });
+    const c = await put({ class: "signal" });
+    await repo.markDelivered(b.id, S1, "started", at(50));
+    expect((await repo.listBySession(S1, ["queued"])).map((i) => i.id)).toEqual([a.id, c.id]);
+    expect((await repo.listBySession(S1, ["queued", "delivered"])).map((i) => i.id)).toEqual([
+      a.id,
+      b.id,
+      c.id,
+    ]);
+  });
+});
+
+describe("markDelivered", () => {
+  test("records the delivery result", async () => {
+    const a = await put();
+    expect(await repo.markDelivered(a.id, S1, "steered", at(10))).toBe(true);
+    expect((await repo.find(a.id))?.state).toBe("delivered");
+    const last = (await repo.history(a.id)).at(-1);
+    expect(last).toEqual({ kind: "delivered", sessionId: S1, at: at(10), delivery: "steered" });
+  });
+
+  test("markDelivered returns false once the row moved", async () => {
+    const a = await put();
+    await repo.transfer(S1, S2, at(5));
+    expect(await repo.markDelivered(a.id, S1, "started", at(6))).toBe(false);
+    expect((await repo.history(a.id)).map((t) => t.kind)).toEqual(["queued", "transferred"]);
+  });
+});
+
+describe("markRead", () => {
+  test("empty list is a no-op", async () => {
+    expect(await repo.markRead([], S1, at(1))).toEqual([]);
+  });
+
+  test("ignores ids not delivered for that session and returns those marked", async () => {
+    const a = await put();
+    const b = await put();
+    const c = await put({ sessionId: S2 });
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.markDelivered(c.id, S2, "started", at(10));
+    expect(await repo.markRead([a.id, b.id, c.id], S1, at(11))).toEqual([a.id]);
+    expect((await repo.find(a.id))?.state).toBe("read");
+    expect((await repo.find(b.id))?.state).toBe("queued");
+    expect((await repo.find(c.id))?.state).toBe("delivered");
+    expect((await repo.history(a.id)).map((t) => t.kind)).toEqual(["queued", "delivered", "read"]);
+  });
+});
+
+describe("acknowledge", () => {
+  test("sets acknowledged and appends a transition", async () => {
+    const a = await put();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.acknowledge(a.id, at(12));
+    expect((await repo.find(a.id))?.state).toBe("acknowledged");
+    expect((await repo.history(a.id)).at(-1)).toEqual({
+      kind: "acknowledged",
+      sessionId: S1,
+      at: at(12),
+    });
+  });
+});
+
+describe("transfer", () => {
+  test("moves only queued and delivered, in position order, keeping history", async () => {
+    const a = await put();
+    const b = await put();
+    const c = await put();
+    const d = await put();
+    await repo.markDelivered(b.id, S1, "started", at(10));
+    await repo.markDelivered(c.id, S1, "started", at(10));
+    await repo.markRead([c.id], S1, at(11));
+    await repo.acknowledge(d.id, at(11));
+    expect(await repo.transfer(S1, S2, at(20))).toEqual([a.id, b.id]);
+    const moved = await repo.find(b.id);
+    expect(moved?.state).toBe("queued");
+    expect(moved?.sessionId).toBe(S2);
+    expect((await repo.find(c.id))?.sessionId).toBe(S1);
+    expect((await repo.find(d.id))?.sessionId).toBe(S1);
+    expect(await repo.history(b.id)).toEqual([
+      { kind: "queued", sessionId: S1, at: b.enqueuedAt },
+      { kind: "delivered", sessionId: S1, at: at(10), delivery: "started" },
+      { kind: "transferred", sessionId: S2, at: at(20) },
+    ]);
+  });
+
+  test("returns an empty list when nothing is transferable", async () => {
+    expect(await repo.transfer(S1, S2, at(1))).toEqual([]);
+  });
+});
+
+describe("history", () => {
+  test("is in seq order with delivery only on delivered", async () => {
+    const a = await put();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.markRead([a.id], S1, at(11));
+    const h = await repo.history(a.id);
+    expect(h.map((t) => t.kind)).toEqual(["queued", "delivered", "read"]);
+    expect(h.map((t) => t.delivery)).toEqual([undefined, "started", undefined]);
+    expect("delivery" in h[0]!).toBe(false);
+  });
+});
+
+describe("corrupt rows", () => {
+  test("a stored unknown class throws naming the id", async () => {
+    const a = await put();
+    await store.db.updateTable("inputs").set({ class: "bogus" }).where("id", "=", a.id).execute();
+    expect(repo.find(a.id)).rejects.toThrow(a.id);
+  });
+});
