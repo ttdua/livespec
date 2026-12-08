@@ -70,6 +70,9 @@
 | `@livespec/durable-docs/testing` | new | `InMemoryDocsRepository` (with `failVersionInsertFor(itemId: DocId): void`), `fixedSpecConcurrency`, `recordingLogger()`, builders `capability()`, `requirement()`, `term()`, `decision()`; the contract suite `docsRepositoryContract(make)` lives in `packages/durable-docs/test/repository-contract.ts` (not exported; forge precedent) | yes |
 | `DurableDocsToken` / `AppDatabase` | new / modified | `token<DurableDocs>("DurableDocs")`; `AppDatabase = OutboxTables & ForgeTables & DocsTables` | no |
 | Rendered file formats | new | see below | yes |
+| `decodeStored` | new (apply deviation, internal) | `(kind, raw: unknown) => Result<StoredContent<K>, DomainError<"invalid-op">>` — needed by the SQLite codec to decode stored op content (position/number) | no |
+| `WantedLock` | new (apply deviation, internal) | `Omit<SpecLock, "changeId">` alias used by `locksFor`/`lockHolder` | no |
+| `WriteOutcome` | new (apply deviation, internal) | result of `writeDelta`'s transaction carrying the item id and refusal, so the service logs after commit | no |
 
 **Rendered file formats** (normative; `⏎` = `\n`; blocks separated by one blank line; each text block is CRLF→LF, `trimEnd()`ed; each file ends with one `\n`):
 
