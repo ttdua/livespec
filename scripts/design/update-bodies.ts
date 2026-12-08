@@ -66,7 +66,7 @@ function followUpSection(f: NonNullable<(typeof briefs)[string]["followUpOf"]>):
     "",
     `Revisits ${f.changes.map(ref).join(", ")}. ${f.why}`,
     "",
-    "Gaps (evidence on \`main\`):",
+    "Gaps (evidence on `main`):",
     "",
     ...f.gaps.map((g) => `- ${g}`),
     "",
