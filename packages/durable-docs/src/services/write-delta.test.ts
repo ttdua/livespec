@@ -112,7 +112,7 @@ forEachRepository((setup) => {
       content: content.term("Unit", "Changed."),
     });
     expect(await h.docs.delta(A)).toMatchObject([
-      { op: "add", baseVersion: null, seq: 2, content: { definition: "Changed." } },
+      { op: "add", baseVersion: null, seq: 1, content: { definition: "Changed." } },
     ]);
   });
 

@@ -115,6 +115,9 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
         if (result.ok) {
           const versions = result.value.versions.length;
           d.logger.info("delta applied", { projectId: p, changeId: c, versions });
+        } else {
+          const code = result.error.code;
+          d.logger.info("delta apply refused", { projectId: p, changeId: c, code });
         }
         return result;
       }),

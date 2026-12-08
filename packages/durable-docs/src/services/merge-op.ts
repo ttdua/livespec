@@ -50,7 +50,7 @@ function opKind(w: CheckedWrite): DeltaOp["op"] {
   return w.own?.op === "add" ? "add" : w.op;
 }
 
-/** D3: one op per item; the first write's base version stays; own adds stay adds. */
+/** D3: one op per item; the first write's base version and write order stay; own adds stay adds. */
 export function mergeOp(w: CheckedWrite, t: Target, ctx: WriteContext): Merged {
   if (w.op === "remove" && w.own?.op === "add") return { drop: t.itemId };
   const op = opKind(w);
@@ -62,7 +62,7 @@ export function mergeOp(w: CheckedWrite, t: Target, ctx: WriteContext): Merged {
       baseVersion: op === "add" ? null : (w.own?.baseVersion ?? w.living?.version ?? null),
       content: w.op === "remove" ? null : storedContent(w, ctx),
       requirementBases: null,
-      seq: nextSeq(ctx.ops),
+      seq: ctx.ops.find((o) => o.itemId === t.itemId)?.seq ?? nextSeq(ctx.ops),
     },
   };
 }

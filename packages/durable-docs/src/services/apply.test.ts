@@ -309,4 +309,45 @@ forEachRepository((setup) => {
       { level: "info", msg: "delta applied", fields: { projectId: P, changeId: A, versions: 1 } },
     ]);
   });
+
+  test("Rewriting a pending decision keeps its write order", async () => {
+    await using h = await setup();
+    await h.seed([{ kind: "decision", content: content.decision("A") }]);
+    const base = { projectId: P, changeId: A, kind: "decision" } as const;
+    const x = await h.write({ ...base, op: "add", content: content.decision("X") });
+    const y = await h.write({ ...base, op: "add", content: content.decision("Y") });
+    await h.write({ ...base, op: "change", itemId: x, content: content.decision("X2") });
+
+    const number = (items: readonly { id: string; content: unknown }[], id: string) =>
+      (items.find((i) => i.id === id)!.content as { number: number }).number;
+    const preview = await h.docs.preview(P, A);
+    expect([number(preview, x), number(preview, y)]).toEqual([2, 3]);
+
+    await h.apply(A);
+    const living = await h.docs.living(P);
+    expect([number(living, x), number(living, y)]).toEqual([2, 3]);
+  });
+
+  test("A refused apply logs one info entry", async () => {
+    await using h = await setup();
+    const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
+    await h.write({
+      projectId: P,
+      changeId: A,
+      op: "add",
+      kind: "requirement",
+      content: { ...content.requirement(cap!), scenarios: [] },
+    });
+
+    const r = await h.docs.applyOnMerge(P, A);
+
+    expect(r.ok).toBe(false);
+    expect(h.logs.filter((l) => l.msg.startsWith("delta apply"))).toEqual([
+      {
+        level: "info",
+        msg: "delta apply refused",
+        fields: { projectId: P, changeId: A, code: "invalid-docs" },
+      },
+    ]);
+  });
 });
