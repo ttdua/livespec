@@ -14,13 +14,13 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `SessionBinding` and its validation (`src/domain/binding.ts`): the orchestrator role and an invalid task id are refused with `invalid-binding`.
-- [ ] 2.2 `createSessionTokens()` (`src/services/session-tokens.ts`):
+- [x] 2.1 `SessionBinding` and its validation (`src/domain/binding.ts`): the orchestrator role and an invalid task id are refused with `invalid-binding`.
+- [x] 2.2 `createSessionTokens()` (`src/services/session-tokens.ts`):
   - a 32-byte base64url token, kept as its SHA-256 digest in a `Map`
   - `issue`, `resolve` and `revoke`; a re-issue replaces the session's previous token
   - tests for the "Session bindings" and "Session tokens" scenarios, including a token from a previous run
-- [ ] 2.3 `AuditLog` port, and in `./testing`: `RecordingAuditLog`, `recordingTracer` and `recordingLogger` (`src/testing/recording.ts`).
-- [ ] 2.4 `createToolCalls({ registry, audit, logger, tracer, clock })` (`src/services/tool-calls.ts`), using the pure pipeline `execute` (`src/services/execute.ts`):
+- [x] 2.3 `AuditLog` port, and in `./testing`: `RecordingAuditLog`, `recordingTracer` and `recordingLogger` (`src/testing/recording.ts`).
+- [x] 2.4 `createToolCalls({ registry, audit, logger, tracer, clock })` (`src/services/tool-calls.ts`), using the pure pipeline `execute` (`src/services/execute.ts`):
   - missing arguments are treated as `{}`
   - results in order: `unavailable` → `invalid` → `refused` → `ok`/`failed`, and `error` when something throws (generic message, `error` log)
   - an `mcp.tool_call` span and a `debug` log entry per call
