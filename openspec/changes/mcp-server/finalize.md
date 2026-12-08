@@ -16,7 +16,7 @@
 - **Branch**: `change/mcp-server`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A`. No PR existed before the push.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/94`. It was created after the push and closes #38.
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/94#issuecomment-7509971166)
 
 ---
 
