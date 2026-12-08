@@ -28,10 +28,10 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Search queries (`src/store/search-queries.ts`): tier 1 title containment, title scan for tier 2, tier 3 FTS phrase match on path/text, short-term word prefixes, empty term, all filtered by project and kind
-- [ ] 4.2 `createReferenceSearch({ db, tracer })` `search` (`src/server/search.ts`): tiers, de-duplication, open/recent ordering, clamped limit, reference text in results; tests for every Fuzzy search, Fuzzy title matching, Kind prefixes and Search ranking scenario
-- [ ] 4.3 `resolve` and `resolveText` (`src/server/resolve.ts`): `current`, `changed` with referenced version, `missing`, message chips in order
-- [ ] 4.4 Spans `references.search` and `references.resolve` with `project.id` and `reference.kind`, tested with a recording tracer
+- [x] 4.1 Search queries (`src/store/search-queries.ts`): tier 1 title containment, title scan for tier 2, tier 3 FTS phrase match on path/text, short-term word prefixes, empty term, all filtered by project and kind
+- [x] 4.2 `createReferenceSearch({ db, tracer })` `search` (`src/server/search.ts`): tiers, de-duplication, open/recent ordering, clamped limit, reference text in results; tests for every Fuzzy search, Fuzzy title matching, Kind prefixes and Search ranking scenario
+- [x] 4.3 `resolve` and `resolveText` (`src/server/resolve.ts`): `current`, `changed` with referenced version, `missing`, message chips in order
+- [x] 4.4 Spans `references.search` and `references.resolve` with `project.id` and `reference.kind`, tested with a recording tracer
 
 ## 5. Composition root wiring
 
