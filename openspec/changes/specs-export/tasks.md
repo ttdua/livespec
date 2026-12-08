@@ -33,5 +33,5 @@ Blocked by: 3
 
 Blocked by: 3
 
-- [ ] 5.1 Add `SpecsExportToken` in `apps/web/src/lib/server/composition/tokens.ts`, bind it as a singleton in `wire.ts` from `DurableDocsToken`, `RepoWorkspaceToken`, `EventBusToken`, ids, clock, logger, tracer; test in `tests/web/composition/wire.test.ts` that it resolves to the same instance twice
-- [ ] 5.2 Run `bun run check` green
+- [x] 5.1 Add `SpecsExportToken` in `apps/web/src/lib/server/composition/tokens.ts`, bind it as a singleton in `wire.ts` from `DurableDocsToken`, `RepoWorkspaceToken`, `EventBusToken`, ids, clock, logger, tracer; test in `tests/web/composition/wire.test.ts` that it resolves to the same instance twice
+- [x] 5.2 Run `bun run check` green
