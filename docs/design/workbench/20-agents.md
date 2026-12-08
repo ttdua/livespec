@@ -1170,7 +1170,7 @@ Cache misses re-bill the whole prompt, so sessions are designed to keep cache:
 - **Effort change inside a session breaks the message cache** on many models
   (Anthropic: changing thinking or effort invalidates cached messages unless
   the model supports per-message effort; OpenAI keeps the cache with
-  `supportsMidConvoEffort`). See the open question.
+  `supportsMidConvoEffort`). See "Effort change and prompt cache (decided)" below.
 
 ### Effort change and prompt cache (decided)
 

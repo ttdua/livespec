@@ -99,7 +99,7 @@ describe("composeApp", () => {
     const applied = migrations.map((m) => (m as { name: string }).name);
     expect(applied).toContain("202612080100_docs_create_tables");
     expect(applied).toContain("202612090000_references_create_tables");
-    expect(applied.some((n) => n.includes("pool"))).toBe(true);
+    expect(applied).toContain("202612100000_pools_create_tables");
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);

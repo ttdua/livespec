@@ -1547,7 +1547,7 @@ The orchestrator pool and the worker pool of agents and models.
 ### Acceptance criteria
 
 - Models are discovered from a fake ACP agent.
-- The cache trait is imported from pi's model registry.
+- The `effort-change-breaks-cache` flag is seeded from pi's model registry.
 - Slot limits per agent and per model are enforced.
 
 ### Open questions for the brainstorm
@@ -2069,7 +2069,7 @@ Agent sessions over ACP: creation, slots, Input delivery, effort, resume.
 
 - Against a fake ACP agent: an Input reaches a running session at its next step.
 - A restart resumes sessions and delivers unread Inputs once.
-- An effort change is not sent to a model without the cache trait.
+- An effort change is not sent to a model flagged `effort-change-breaks-cache`.
 
 ### Open questions for the brainstorm
 
