@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `ui-shell-dialogs`
-**Verified at**: `2026-12-08 13:07Z`
-**Iteration**: `3`
-**Verifier**: parent session. Iteration 3 is docs-only (`c91c05e`, design.md and plan.md); `git diff --stat 39c7855..HEAD -- apps tests packages` is empty, so the checks 3–5 evidence of iteration 2 (independent `superspec.verifier` run) still applies to the code; checks 1, 2, 6, the full test run and the artifact drift re-check were run fresh in this iteration.
+**Verified at**: `2026-12-08 13:37Z`
+**Iteration**: `4`
+**Verifier**: parent session (checks 1, 2, 6, `bun run check`, spec delta repair) + `superspec.verifier` (checks 3–5 on the merged code, fresh `bun run build`, `bun run test:e2e`, `deep-links.e2e.ts --repeat-each=10`, fixture grep). Run on the feature branch `change/ui-shell-dialogs` in `/Users/naicoi/Projects/oss/livespec.change-ui-shell-dialogs` after the merge of `origin/main` (finalize had already merged the worktree branch).
 
 ---
 
@@ -14,7 +14,7 @@
 **Result**:
 
 ```text
-Change 'ui-shell-dialogs' is valid   (exit 0, cwd = worktree)
+Change 'ui-shell-dialogs' is valid   (openspec validate ui-shell-dialogs --strict, exit 0; the first run in this iteration failed: the MODIFIED composition-root block dropped five scenarios main added — fixed in cc03d96)
 ```
 
 ---
@@ -56,7 +56,7 @@ Paths under `apps/web/src/` unless stated.
 | Live data over SSE | ADDED | Pass | `lib/server/live/signal-stream.ts:7-64`; `live-value.ts:7-26`; `remote/item.remote.ts:17-22`; `dev-fixture/remote/fixture.remote.ts:79` |
 | Content changed banner | ADDED | Pass | `hooks/use-dialog-item.svelte.ts:34-36`; `ContentChangedBanner.svelte`; `DialogFrame.svelte:29-35` |
 | Keyboard shortcuts | ADDED | Pass | `lib/shared/utils/shortcuts.ts:85-113`; `lib/shared/hooks/use-shortcuts.svelte.ts:13-35` |
-| Composition root (composition-root) | MODIFIED | Pass | `composition/compose.ts` (`dialogsMigrations`, `deps.ui`); `wire.ts:253-257`; `tokens.ts`; `hooks.server.ts` (`ui: devAdapters.adapters()`); production adapters empty (`src/dev/adapters-none.server.ts`) |
+| Composition root (composition-root) | MODIFIED | Pass (rebased on main's requirement: mcp and usage parts kept; `dialogs` migration last in `compose.ts:85-96`, named `202612120000_dialogs_create_drafts` to sort after mcp) | `composition/compose.ts` (`dialogsMigrations`, `deps.ui`); `wire.ts:253-257`; `tokens.ts`; `hooks.server.ts` (`ui: devAdapters.adapters()`); production adapters empty (`src/dev/adapters-none.server.ts`) |
 
 ---
 
@@ -65,9 +65,10 @@ Paths under `apps/web/src/` unless stated.
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`, HEAD `4717c72`):
-- `bun run check` → exit 0; typecheck, lint, format, `bun test` (1898 pass, 0 fail), build OK
-- `bun run test:e2e` → exit 0; 46 passed (45 dev, 1 binary)
+**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.change-ui-shell-dialogs`, branch `change/ui-shell-dialogs`, after merging `origin/main`):
+- `bun run check` → exit 0; typecheck, lint, format, `bun test` (2272 pass, 0 fail), build OK (parent)
+- `bun run build` then `bun run test:e2e` → exit 0, 46 passed (45 dev, 1 binary) (verifier); 3 further consecutive full runs green (parent, before the receipt)
+- `bunx playwright test --project=dev tests/e2e/deep-links.e2e.ts --repeat-each=10` → exit 0, 60 passed (verifier)
 - `apps/web/build/server`: `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` → 0 each
 
 **Result**: all green.
@@ -118,6 +119,8 @@ Paths under `apps/web/src/` unless stated.
 | Typing does not trigger shortcuts | `shortcuts.test.ts:84` + `live.e2e.ts:112` |
 | Duplicate binding | `shortcuts.test.ts:59` |
 | Container from AppConfig | `tests/web/composition/compose.test.ts:78` |
+| Data directory from before the dialogs migrations | `compose.test.ts:357` |
+| Data directory from before the mcp migrations, Shared read tools are registered, Unwired status reader answers unavailable, Unwired project forge answers unavailable, Usage from fakes, Retention sweep stops on dispose (main's scenarios kept in the MODIFIED block) | main's tests in `tests/web/composition/{compose,wire}.test.ts`, green in `bun run check` |
 | Default attention source reports nothing | `compose.test.ts:120` |
 | App settings default from the home directory | `compose.test.ts:201` |
 | Settings reach the adapters | `compose.test.ts:223` |
@@ -148,7 +151,7 @@ Matched: D2, D4–D11; Contracts rows `DialogRef`, `DialogStack`/`chunkRefs`, St
 
 - [x] Working tree is clean (`git status --porcelain` empty before writing this receipt)
 
-**Commit range**: `8bb2d65..4717c72` (implementation and artifacts through iteration 3, plus the apply receipt)
+**Commit range**: `8bb2d65..93582d6` (includes the merge of `origin/main` `c4ae82c`)
 
 ---
 
@@ -160,21 +163,22 @@ None.
 
 ### WARNING
 
-1. `tests/e2e/deep-links.e2e.ts:67` "back after leaving the page keeps closing in the app" failed once in verify iteration 2, in one full-suite run while a sibling worktree was building and running Playwright concurrently; it passed in every later run (3 full dev runs and 8/8 isolated repeats in iteration 2, the full run in this iteration). Not reproduced; no trace kept. Recommendation: if it recurs, run with `--trace on` and replace the synchronous `page.url()` reads after `Escape` with `await expect(page).toHaveURL(...)`.
+None. Iteration 3's WARNING (intermittent `deep-links.e2e.ts:67`) is resolved: root cause found (synchronous `page.url()` reads raced the URL commit; ~50% failure on both pre- and post-merge code) and fixed by polling (`e0c0d16`, `ea99205`); 60/60 repeats and 4 full runs green.
 
 ### SUGGESTION
 
 1. Run builds and e2e of sibling worktrees sequentially (shared machine): concurrent builds removed `apps/web/build` mid-run once.
-2. `tests/repo/web.test.ts` `$lib` check only matches `from "$lib…"`; broaden to `import("$lib` and bare `import "$lib`.
-3. `schemas/draft.schema.ts` caps draft keys at 256 characters, beyond the spec's "non-empty id"; add the cap to "Draft input validation" before archive, or keep it as a documented extension.
-4. Follow-ups already tracked: #109 (§1b alignment, request-count test) and #103 (binary `idleTimeout`/heartbeat).
+2. Main's `tests/repo/web.test.ts` `$lib` check only matches `from "$lib…"`; broaden to `import("$lib` and bare `import "$lib`.
+3. `apps/web/src/lib/features/dialogs/schemas/draft.schema.ts` caps draft keys at 256 characters, beyond the spec's "non-empty id"; add the cap to "Draft input validation" before archive, or keep it as a documented extension.
+4. `verify.md` check 5 matches `dialog_drafts` to `drafts.store.ts:11` (`202612120000_dialogs_create_drafts`).
+5. Follow-ups already tracked: #109 (§1b alignment, request-count test) and #103 (binary `idleTimeout`/heartbeat).
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting one unreproduced e2e failure under concurrent load (WARNING 1); all six checks pass, fresh tests green, binary free of fixture code, design/plan drift fixed.
+- [x] PASS_WITH_WARNINGS: proceed, noting suggestions only (no CRITICAL, no WARNING); all six checks pass, fresh tests green after merging `origin/main`; finalize resumes with the push and CI on PR #119, then `/opsx-archive`.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Resume finalize at step 3 (code review gate already decided: approved with notes, notes applied in `c91c05e`).
+Push `change/ui-shell-dialogs`, wait for CI on PR #119; when CI passes, run `/opsx-archive` on this branch.
