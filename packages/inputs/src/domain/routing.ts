@@ -8,6 +8,7 @@ import {
   type ProjectId,
   type Result,
 } from "@livespec/contracts";
+import { asText } from "./as-text.ts";
 import { ROUTING_DECISIONS, type Routing, type RoutingRecord } from "./values.ts";
 
 type Invalid = DomainError<"invalid-routing">;
@@ -21,10 +22,10 @@ export function validateRouting(raw: unknown): Result<Routing, Invalid> {
   if (!isObject(raw)) return invalid("routing must be an object");
   if (!isOneOf(ROUTING_DECISIONS, raw.decision)) return invalid("unknown routing decision");
   if (raw.decision !== "attach") return ok({ decision: raw.decision });
-  const changeId = parseId("change", String(raw.changeId));
+  const changeId = parseId("change", asText(raw.changeId));
   if (!changeId.ok) return invalid("attach requires a changeId");
   if (raw.inputId === undefined) return ok({ decision: "attach", changeId: changeId.value });
-  const inputId = parseId("input", String(raw.inputId));
+  const inputId = parseId("input", asText(raw.inputId));
   if (!inputId.ok) return invalid("invalid inputId");
   return ok({ decision: "attach", changeId: changeId.value, inputId: inputId.value });
 }
@@ -41,7 +42,7 @@ const nonBlank = (v: unknown): v is string => typeof v === "string" && v.trim() 
 
 export function validateRecord(raw: unknown): Result<ValidRecord, Invalid> {
   if (!isObject(raw)) return invalid("record must be an object");
-  const projectId = parseId("project", String(raw.projectId));
+  const projectId = parseId("project", asText(raw.projectId));
   if (!projectId.ok) return invalid("invalid projectId");
   if (!nonBlank(raw.messageId)) return invalid("messageId must not be blank");
   if (!nonBlank(raw.reason)) return invalid("reason must not be blank");

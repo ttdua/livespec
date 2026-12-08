@@ -7,6 +7,7 @@ import {
   type DomainError,
   type Result,
 } from "@livespec/contracts";
+import { asText } from "./as-text.ts";
 import { INPUT_CLASSES, type NewInput } from "./values.ts";
 
 const KEY = /^[^\p{Cc}]{1,200}$/u;
@@ -21,9 +22,9 @@ export function validateNewInput(raw: unknown): Result<NewInput, DomainError<"in
   if (typeof r.idempotencyKey !== "string" || !KEY.test(r.idempotencyKey)) {
     return invalid("idempotencyKey must be 1-200 characters without control characters");
   }
-  const projectId = parseId("project", String(r.projectId));
+  const projectId = parseId("project", asText(r.projectId));
   if (!projectId.ok) return invalid("invalid projectId");
-  const sessionId = parseId("session", String(r.sessionId));
+  const sessionId = parseId("session", asText(r.sessionId));
   if (!sessionId.ok) return invalid("invalid sessionId");
   return ok({
     projectId: projectId.value,
