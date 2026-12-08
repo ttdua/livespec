@@ -92,7 +92,7 @@ Service methods run in `traced` spans (`usage.costs`, `usage.workflow`, `usage.p
 
 ## Migration Plan
 
-New migration module `usage` (`<YYYYMMDDHHmm>_usage_create_tables`) with the records, facts, prices, aliases and settings tables; the settings row is created with the default on first read. Rollback drops the module's tables; nothing else reads them.
+New migration module `usage` (`202612100100_usage_create_tables`, after `model-pools`' `202612100000_pools_create_tables`) with the records, facts, prices, aliases and settings tables; the settings row is created with the default on first read. Rollback drops the module's tables; nothing else reads them.
 
 ## Open Questions
 

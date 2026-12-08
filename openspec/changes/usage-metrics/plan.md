@@ -13,7 +13,7 @@
 
 - Bun only; exact versions; `"license": "SEE LICENSE IN LICENSE.md"`; English code, comments and commits.
 - `src/domain/` imports only `@livespec/contracts` and relative paths; no `Date.now()`, `new Date()` without arguments, `Math.random()`, `crypto.randomUUID()`, `Bun.`, `process.`, `node:` imports.
-- Migration name: `202612100000_usage_create_tables` (module `usage`), after the latest existing `202612090000_references_create_tables`.
+- Migration name: `202612100100_usage_create_tables` (module `usage`), after the latest existing `202612100000_pools_create_tables` (renumbered at apply: `model-pools` #91 merged first and took `202612100000`).
 - Money: integer nano-USD (1e-9 USD); per token kind `round half up (ratePerMillion × tokens × 1000)`; `CostSummary` never carries a value when `unpriced`.
 - Retention: integer days 1–3650, default 92; sweep every 24 h (`86_400_000` ms).
 - Times are epoch milliseconds from `Clock`; event ids are the fact keys.
@@ -96,7 +96,7 @@
 | `createRetentionSweep` | new | `(deps: UsageDeps & { scheduler?: Scheduler; beforeDelete?: () => Promise<void> }) => RetentionSweep` (default scheduler `setTimeout`; `beforeDelete` is a `/** test hook */`, run after the settings read and before the transaction opens, used to hold or fail a run; as `DispatchLoop.onRun`) | yes |
 | `piPriceCatalog` | new | `() => PriceCatalog` over `builtinModels()` | yes |
 | `@livespec/usage/testing` | new | `StaticPriceCatalog` (`new StaticPriceCatalog(entries: readonly { provider: string; modelId: string; rates: ModelRates }[])`); `ManualScheduler implements Scheduler` (`advance(ms): void` fires due callbacks synchronously, `pending(): number`); `recordingLogger(): Logger & { entries: { level: string; message: string; fields?: unknown }[] }`; `usageRecord(overrides?: Partial<UsageRecord>): UsageRecord`; `setupUsage(opts?: { catalog?: PriceCatalog; start?: Date }) => Promise<{ store: TestStore<OutboxTables & UsageTables>; db; deps: UsageDeps; clock: ManualClock; logger; scheduler: ManualScheduler; usage: SqliteUsage; reports: UsageReports; prices: UsagePrices; settings: UsageSettingsService; sweep: RetentionSweep; emit(events: readonly DomainEvent[]): Promise<void> /* one transact recording them */; dispose(): Promise<void> }>` | yes |
-| `AppDatabase` (web) | modified | `... & InputsTables & UsageTables` | no |
+| `AppDatabase` (web) | modified | `... & InputsTables & PoolsTables & UsageTables` | no |
 | `UsageToken`, `UsageReportsToken`, `UsagePricesToken`, `UsageSettingsToken`, `RetentionSweepToken` (web) | new | `token<UsagePort>("Usage")`, `token<UsageReports>("UsageReports")`, `token<UsagePrices>("UsagePrices")`, `token<UsageSettingsService>("UsageSettings")`, `token<RetentionSweep>("RetentionSweep")` | no |
 | `AppAdapters.priceCatalog` / `AppAdapters.scheduler` (web) | modified | `priceCatalog?: PriceCatalog` (absent → `piPriceCatalog()`); `scheduler?: Scheduler` (absent → default) | no |
 
@@ -205,7 +205,7 @@
 
 **Interfaces:** Produces `UsageTables`, `usageMigrations`, `SqliteUsage`, `PriceRepository`, `SettingsRepository`, `UsageSettings`, `DEFAULT_USAGE_SETTINGS`, `validateUsageSettings` (Contracts).
 
-- [ ] **Step 1:** Failing `migrations.test.ts`: on `createTestStore({ modules: [usageMigrations] })` all nine tables exist and `kysely_migration` lists `202612100000_usage_create_tables`.
+- [ ] **Step 1:** Failing `migrations.test.ts`: on `createTestStore({ modules: [usageMigrations] })` all nine tables exist and `kysely_migration` lists `202612100100_usage_create_tables`.
 - [ ] **Step 2:** Failing `sqlite-usage.test.ts`: `describeUsageContract("SqliteUsage", …)` on a fresh test store per case, each store pushed to an array disposed in `afterAll`; "records survive a restart" (file store in a temp dir via `openStore` + `migrateToLatest`, close, reopen, equal fields); "negative token count is rejected" (`output: -1` and `input: 1.5` throw, nothing listed).
 - [ ] **Step 3:** Failing `settings.test.ts` (domain) and `settings-repository.test.ts`: default 92 at version 1; update at version 1 → version 2; stale version → `undefined`; `validateUsageSettings` refuses 0, 3651, 1.5.
 - [ ] **Step 4:** Failing `price-repository.test.ts`: set/replace/remove override round-trip; set/remove alias; `book()` maps.
@@ -351,6 +351,7 @@
 - Store is closed last → `wire.test.ts` existing disposal test (unchanged)
 - Container from fakes → `wire.test.ts` › "container from fakes"
 - Wired item sources feed the index → `wire.test.ts` (unchanged)
+- Model pools service uses the app store and limits → `compose.test.ts` (unchanged)
 - Input queue from fakes → `wire.test.ts` (unchanged)
 - Tea config path reaches the forge services → `compose.test.ts` (unchanged)
 - No DSN binds the no-op tracer → `compose.test.ts` (unchanged)
