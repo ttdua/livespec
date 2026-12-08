@@ -516,12 +516,14 @@ export const briefs: Record<string, Brief> = {
       "Session tokens bound to project, Shaping or change, role and task.",
       "Tool registry: modules register tools with Valibot schemas and the roles allowed; every call validated against the arguments schema and a state hook; tools appear as `mcp__livespec__<name>`.",
       "No tool may declare an answer, approval or outcome parameter (registry check).",
+      "Item tools: a registry helper for tools that take 1 to N items, validating each item on its own and returning one result per item (stored or refused with the reason).",
       "Shared read tools `get_status`, `read_item`, `search_project`, `read_forge` wired to ports.",
       "Call audit log.",
     ],
     accept: [
       "A token for one role cannot call another role's tool.",
       "A tool with an answer-like parameter cannot be registered.",
+      "An item tool called with valid and invalid items stores the valid ones and returns a reason for each invalid one.",
       "The read tools work against the fakes.",
     ],
     refs: [
