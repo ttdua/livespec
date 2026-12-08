@@ -21,6 +21,7 @@ import { createFileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
 import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { ensureDataDir } from "../daemon/data-dir.ts";
 import { AppSettingsToken, type AppDatabase, type Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
 
@@ -32,7 +33,7 @@ const APP_GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: "livespec@localhost",
 };
 
-/** Opens the real adapters from `config`, wires them and ensures app settings for `home`; closes what was opened on failure. */
+/** Creates the data directory, opens the real adapters from `config`, wires them and ensures app settings for `home`; closes what was opened on failure. */
 export async function composeApp(
   config: AppConfig,
   deps: {
@@ -44,6 +45,7 @@ export async function composeApp(
   const err = deps.err ?? console.error;
   let store: Store | undefined;
   try {
+    await ensureDataDir(config.dataDir);
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
     });

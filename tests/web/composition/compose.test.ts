@@ -84,6 +84,15 @@ describe("composeApp", () => {
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
   });
 
+  test("missing data directory is created with mode 0700", async () => {
+    const dataDir = join(dir, "missing", "livespec");
+    app = await compose(
+      testAppConfig({ dataDir, storage: { databasePath: join(dataDir, "livespec.db") } }),
+    );
+    expect((await stat(dataDir)).mode & 0o777).toBe(0o700);
+    expect(await exists(join(dataDir, "livespec.db"))).toBe(true);
+  });
+
   test("app settings default from the home directory", async () => {
     app = await compose(config());
     expect(await app.resolve(AppSettingsToken).get()).toEqual({
