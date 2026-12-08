@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf, type AgentId } from "@livespec/contracts";
+import {
+  PI_AI_AGENT_ID,
+  type OrchestratorModel,
+  type WorkerAgent,
+  type WorkerModel,
+} from "../domain/values.ts";
+import type { PoolsRepository } from "../server/ports.ts";
+
+type Setup = () => Promise<{ repo: PoolsRepository; dispose(): Promise<void> }>;
+
+export const CLAUDE = idOf("agent", "claude-code");
+export const CODEX = idOf("agent", "codex");
+export const OPENROUTER_ID = "openrouter/meta/llama-4:free";
+
+export function agentOf(id: AgentId, overrides: Partial<WorkerAgent> = {}): WorkerAgent {
+  return {
+    id,
+    command: "claude",
+    args: ["--acp"],
+    skillDelivery: "flag",
+    sessionLimit: 2,
+    enabled: true,
+    ...overrides,
+  };
+}
+
+export function modelOf(
+  agentId: AgentId,
+  modelId: string,
+  overrides: Partial<WorkerModel> = {},
+): WorkerModel {
+  return {
+    ref: { agentId, modelId },
+    enabled: false,
+    available: true,
+    thinkingLevels: ["low", "high"],
+    cost: { input: 1.5 },
+    ...overrides,
+  };
+}
+
+export function orchestratorOf(modelId: string, notes = "default"): OrchestratorModel {
+  return { ref: { agentId: PI_AI_AGENT_ID, modelId }, notes };
+}
+
+export function poolsRepositoryContract(setup: Setup): void {
+  describe("pools repository contract", () => {
+    let repo: PoolsRepository;
+    let dispose: () => Promise<void>;
+    beforeEach(async () => {
+      ({ repo, dispose } = await setup());
+    });
+    afterEach(() => dispose());
+
+    test("orchestrator models insert, list and remove", async () => {
+      const model = orchestratorOf("anthropic/claude-opus-5");
+      expect(await repo.insertOrchestrator(model)).toEqual({ ok: true, value: undefined });
+      expect(await repo.listOrchestrator()).toEqual([model]);
+      expect(await repo.removeOrchestrator("anthropic/claude-opus-5")).toBe(true);
+      expect(await repo.listOrchestrator()).toEqual([]);
+      expect(await repo.removeOrchestrator("anthropic/claude-opus-5")).toBe(false);
+    });
+
+    test("a duplicate orchestrator model is refused with model-exists", async () => {
+      await repo.insertOrchestrator(orchestratorOf("anthropic/claude-opus-5"));
+      const again = await repo.insertOrchestrator(orchestratorOf("anthropic/claude-opus-5"));
+      expect(again.ok).toBe(false);
+      if (!again.ok) expect(again.error.code).toBe("model-exists");
+    });
+
+    test("agents insert, find and save, keeping lastCheck dates", async () => {
+      const agent = agentOf(CLAUDE);
+      expect((await repo.insertAgent(agent)).ok).toBe(true);
+      expect(await repo.findAgent(CLAUDE)).toEqual(agent);
+      expect(await repo.findAgent(CODEX)).toBeUndefined();
+
+      const checked = agentOf(CLAUDE, {
+        enabled: false,
+        lastCheck: { ok: false, at: new Date(5000), code: "timeout", message: "no reply" },
+      });
+      await repo.saveAgent(checked);
+      expect(await repo.findAgent(CLAUDE)).toEqual(checked);
+      expect(await repo.listAgents()).toEqual([checked]);
+    });
+
+    test("a duplicate agent is refused with agent-exists", async () => {
+      await repo.insertAgent(agentOf(CLAUDE));
+      const again = await repo.insertAgent(agentOf(CLAUDE, { command: "other" }));
+      expect(again.ok).toBe(false);
+      if (!again.ok) expect(again.error.code).toBe("agent-exists");
+    });
+
+    test("saveModels upserts by ref and listModels filters by agent", async () => {
+      await repo.insertAgent(agentOf(CLAUDE));
+      await repo.insertAgent(agentOf(CODEX));
+      await repo.saveModels([modelOf(CLAUDE, "a"), modelOf(CODEX, "b")]);
+      await repo.saveModels([modelOf(CLAUDE, "a", { enabled: true })]);
+
+      expect(await repo.listModels(CLAUDE)).toEqual([modelOf(CLAUDE, "a", { enabled: true })]);
+      expect(await repo.listModels()).toHaveLength(2);
+      expect(await repo.findModel({ agentId: CODEX, modelId: "b" })).toEqual(modelOf(CODEX, "b"));
+      expect(await repo.findModel({ agentId: CODEX, modelId: "zz" })).toBeUndefined();
+    });
+
+    test("model ids with slashes, colons and spaces round-trip", async () => {
+      await repo.insertOrchestrator(orchestratorOf(OPENROUTER_ID));
+      expect((await repo.listOrchestrator())[0]?.ref.modelId).toBe(OPENROUTER_ID);
+
+      await repo.insertAgent(agentOf(CLAUDE));
+      const model = modelOf(CLAUDE, OPENROUTER_ID);
+      await repo.saveModels([model]);
+      expect(await repo.findModel(model.ref)).toEqual(model);
+    });
+  });
+}

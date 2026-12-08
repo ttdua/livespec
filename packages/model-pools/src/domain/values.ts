@@ -1,4 +1,6 @@
 import {
+  CAPABILITY_TAGS,
+  OPERATING_TRAITS,
   idOf,
   type AgentId,
   type ModelRef,
@@ -8,10 +10,13 @@ import {
 
 export const PI_AI_AGENT_ID: AgentId = idOf("agent", "pi-ai");
 
+export const SCORED: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
+
 export const SKILL_DELIVERIES = ["flag", "project-dir", "inline"] as const;
 export type SkillDelivery = (typeof SKILL_DELIVERIES)[number];
 
-export type CheckFailureCode = "start-failed" | "timeout" | "protocol-error";
+export const CHECK_FAILURE_CODES = ["start-failed", "timeout", "protocol-error"] as const;
+export type CheckFailureCode = (typeof CHECK_FAILURE_CODES)[number];
 
 export type CheckResult =
   | { readonly ok: true; readonly at: Date }
@@ -57,8 +62,10 @@ export type ModelCost = Readonly<{
   cacheWrite?: number;
 }>;
 
-export type TraitSource = "seed" | "decider" | "measured" | "user";
-export type ScoreSource = "decider" | "user";
+export const TRAIT_SOURCES = ["seed", "decider", "measured", "user"] as const;
+export type TraitSource = (typeof TRAIT_SOURCES)[number];
+export const SCORE_SOURCES = ["decider", "user"] as const;
+export type ScoreSource = (typeof SCORE_SOURCES)[number];
 
 export type WorkerModel = Readonly<{
   ref: ModelRef;

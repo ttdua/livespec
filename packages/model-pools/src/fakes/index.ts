@@ -1,1 +1,1 @@
-export {};
+export { InMemoryPoolsRepository } from "./repository.ts";
