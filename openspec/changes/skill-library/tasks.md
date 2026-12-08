@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `skillsMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`), module `skills`, migration `202612110000_skills_create_tables`, with the tables of the spec scenario "Migrations create the tables"; migration test
-- [ ] 2.2 SQLite repository (`src/store/skills-repository.ts`) bound to a transaction: sources, skills, versions, files deduplicated by content hash, project settings, delivery records with items and warnings. A corrupt row read throws, naming the key
-- [ ] 2.3 Repository tests on a temporary store, covering file deduplication, version numbering, the settings default, and the delivery record round trip
+- [x] 2.1 `skillsMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`), module `skills`, migration `202612110000_skills_create_tables`, with the tables of the spec scenario "Migrations create the tables"; migration test
+- [x] 2.2 SQLite repository (`src/store/skills-repository.ts`) bound to a transaction: sources, skills, versions, files deduplicated by content hash, project settings, delivery records with items and warnings. A corrupt row read throws, naming the key
+- [x] 2.3 Repository tests on a temporary store, covering file deduplication, version numbering, the settings default, and the delivery record round trip
 
 ## 3. Source fetchers
 
