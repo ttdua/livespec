@@ -1,6 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 import { navigateInApp, resetFixture, seedProject } from "./support/fixture.ts";
 
+/** Waits for the URL's `d` entries; the dialog count changes before kit commits the new URL. */
+async function expectStack(
+  page: Page,
+  path: string | null,
+  stack: readonly string[],
+): Promise<void> {
+  await expect
+    .poll(() => {
+      const url = new URL(page.url());
+      return { path: path === null ? null : url.pathname, d: url.searchParams.getAll("d") };
+    })
+    .toEqual({ path, d: [...stack] });
+}
+
 test.beforeEach(async ({ page }) => {
   await resetFixture(page);
 });
@@ -45,8 +59,7 @@ test("opening adds a history entry", async ({ page }) => {
     .click();
   await expect(dialogs(page)).toHaveCount(2);
   expect(await page.evaluate(() => history.length)).toBe(before + 2);
-  const ds = new URL(page.url()).searchParams.getAll("d");
-  expect(ds).toEqual(["fixture:l6", "fixture:l6-spec"]);
+  await expectStack(page, null, ["fixture:l6", "fixture:l6-spec"]);
 });
 
 test("closing a deep-linked stack", async ({ page }) => {
@@ -56,7 +69,7 @@ test("closing a deep-linked stack", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(1);
   await expect(top(page).locator("h2", { hasText: "Fixture l7" })).toBeVisible();
-  expect(new URL(page.url()).searchParams.getAll("d")).toEqual(["fixture:l7"]);
+  await expectStack(page, null, ["fixture:l7"]);
   await page.goBack();
   // Back leaves the deep-linked entry for the previous page instead of reopening l8.
   await expect(page).toHaveURL(/\/$/);
@@ -75,10 +88,8 @@ test("back after leaving the page keeps closing in the app", async ({ page }) =>
   await expect(dialogs(page)).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(1);
-  expect(new URL(page.url()).pathname).toBe(path);
-  expect(new URL(page.url()).searchParams.getAll("d")).toEqual(["fixture:l9"]);
+  await expectStack(page, path, ["fixture:l9"]);
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(0);
-  expect(new URL(page.url()).pathname).toBe(path);
-  expect(new URL(page.url()).searchParams.getAll("d")).toEqual([]);
+  await expectStack(page, path, []);
 });
