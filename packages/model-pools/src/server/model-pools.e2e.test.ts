@@ -69,9 +69,11 @@ describe("model pools end to end", () => {
     expect(models.find((m) => m.ref.modelId === OPUS.modelId)?.breaksCache).toBe(false);
     expect(models.find((m) => m.ref.modelId === SONNET.modelId)?.breaksCache).toBe(true);
 
-    await pools.editModel(OPUS, { enabled: true, tier: "deep", sessionLimit: 1 });
-    await pools.editModel(SONNET, { enabled: true, tier: "deep" });
-    await pools.editAgent(PI, { sessionLimit: 2 });
+    expect((await pools.editModel(OPUS, { enabled: true, tier: "deep", sessionLimit: 1 })).ok).toBe(
+      true,
+    );
+    expect((await pools.editModel(SONNET, { enabled: true, tier: "deep" })).ok).toBe(true);
+    expect((await pools.editAgent(PI, { sessionLimit: 2 })).ok).toBe(true);
 
     const req = (n: string, model: ModelRef) => ({
       sessionId: idOf("session", n),

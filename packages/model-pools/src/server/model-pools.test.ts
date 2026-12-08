@@ -142,9 +142,12 @@ describe("orchestrator pool", () => {
   test("Removing an orchestrator model", async () => {
     await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
     await c.repo.saveAgent(agentOf(PI));
-    await c.repo.saveModels([modelOf(PI, "anthropic/claude-opus-5")]);
+    const worker = modelOf(PI, "anthropic/claude-opus-5");
+    await c.repo.saveModels([worker]);
     await c.pools.removeOrchestratorModel("anthropic/claude-opus-5");
     expect(await c.pools.listOrchestrator()).toEqual([]);
+    expect(await c.pools.listModels()).toEqual([worker]);
+    expect(await c.repo.findModel(worker.ref)).toEqual(worker);
   });
 });
 
@@ -450,6 +453,41 @@ describe("tracing", () => {
     await c.pools.addAgent(input);
     const spans = c.tracer.spans.filter((s) => s.name === "pools.add-agent");
     expect(spans[1]?.attributes["error.code"]).toBe("agent-exists");
+  });
+});
+
+describe("command spans", () => {
+  const spanOf = (name: string) => c.tracer.spans.find((x) => x.name === name);
+
+  test("edit-agent and edit-model record error.code on refusal", async () => {
+    await c.pools.editAgent(PI, { sessionLimit: 1 });
+    expect(spanOf("pools.edit-agent")?.attributes).toMatchObject({
+      "agent.id": "pi",
+      "error.code": "agent-not-found",
+    });
+    await agentChecked("m/a");
+    await c.pools.editModel(ref("m/a"), { scores: { speed: 11 } });
+    expect(spanOf("pools.edit-model")?.attributes["error.code"]).toBe("invalid-model");
+  });
+
+  test("every command opens a span with its name", async () => {
+    await agentChecked("m/a");
+    const scoring: ModelScoring = { tier: "broad", scores: SCORES, reason: "r" };
+    await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
+    await c.pools.removeOrchestratorModel("anthropic/claude-opus-5");
+    await c.pools.editAgent(PI, { sessionLimit: 2 });
+    await c.pools.applyScoring(ref("m/a"), scoring);
+    await c.pools.reportCacheLoss(ref("m/a"));
+    const names = new Set(c.tracer.spans.map((x) => x.name));
+    for (const n of [
+      "add-orchestrator-model",
+      "remove-orchestrator-model",
+      "edit-agent",
+      "apply-scoring",
+      "report-cache-loss",
+    ]) {
+      expect(names.has(`pools.${n}`)).toBe(true);
+    }
   });
 });
 
