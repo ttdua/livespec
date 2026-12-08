@@ -90,7 +90,7 @@ breaks the shared prompt prefix.
 Limits per skill, as domain constants:
 - at most 500 files;
 - at most 5 MiB in total;
-- at most 30 MiB read from one source.
+- at most 30 MiB and 10 000 files read from one source.
 
 **D4. Source fetchers behind one port.** `SourceFetcher.fetch(spec)` returns
 `Async<Snapshot, "unreachable" | "not-found" | "too-large" | "invalid-source">`. A snapshot holds a

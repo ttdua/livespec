@@ -113,7 +113,7 @@ A `git` URL MUST parse as a URL without user or password, with a scheme from the
 ### Requirement: Source fetching is confined
 Fetching a source MUST read only regular files inside the source:
 - symbolic links, `.git/` and other non-regular files are ignored;
-- a source holding more than 30 MiB of regular files fails with `too-large`.
+- a source holding more than 30 MiB of regular files, or more than 10 000 regular files, fails with `too-large`.
 
 A git fetch MUST run the system `git` with prompts disabled and an allow-listed environment, in a temporary folder that is removed afterwards.
 

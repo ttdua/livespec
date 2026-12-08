@@ -207,7 +207,7 @@ The test paths below are under `packages/skills/src/` unless they start with `te
 
 1. **Flaky test outside this change.** `packages/forge/src/adapters/github-scopes.test.ts:64-71`, "closed port is unavailable", failed once in the full parallel run. It reuses a freed ephemeral port that another test server can take.
    - **Recommendation:** in a separate fix on `main`, point the test at a port that cannot be reached. Either bind a `net` server, keep it open, and refuse connections, or use an address that refuses connections, such as `http://127.0.0.1:1`. Do not fix it in this change: it lies outside the `skill-library` scope.
-2. **Undocumented cap.** `MAX_SOURCE_FILES` (10 000) is enforced but not in the spec or plan.
+2. **Undocumented cap (resolved after verify).** `MAX_SOURCE_FILES` (10 000) was enforced but not in the spec, design or plan. Added to the spec requirement "Source fetching is confined", design D3 and the plan's Global Constraints in a follow-up docs commit; no code change.
    - **Recommendation:** add "or more than 10 000 files" to the spec requirement "Source fetching is confined" and to the plan's Global Constraints before archive, so the living spec matches the code.
 
 **SUGGESTION**

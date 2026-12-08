@@ -52,6 +52,7 @@ TypeScript strict, Kysely 0.29.9 on `bun:sqlite`, `bun:test`, system `git` throu
   | `MAX_SKILL_FILES` | `500` |
   | `MAX_SKILL_BYTES` | `5 * 1024 * 1024` |
   | `MAX_SOURCE_BYTES` | `30 * 1024 * 1024` (regular files read from one source) |
+  | `MAX_SOURCE_FILES` | `10_000` (regular files read from one source) |
   | `MAX_NAME_LENGTH` | `64` |
   | `MAX_DESCRIPTION_LENGTH` | `1024` |
   | `NAME_PATTERN` | `/^[a-z0-9]+(-[a-z0-9]+)*$/` |
