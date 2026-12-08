@@ -6,7 +6,17 @@ import type {
   Scalar,
   Section,
 } from "./app-config.ts";
-import { FIELDS } from "./fields.ts";
+import { FIELDS, type Field } from "./fields.ts";
+
+/** Where a setting's effective value comes from. */
+export type SettingSource = "argv" | "env" | "file" | "default";
+
+/** Settings layers above the defaults, keyed by prop. */
+export type SettingLayers = {
+  argv: PartialSettings;
+  env: PartialSettings;
+  file: PartialSettings;
+};
 
 /** Converts file-key (snake_case) values to prop-keyed settings. */
 export function fileToSettings(values: ConfigFileValues): PartialSettings {
@@ -20,16 +30,20 @@ export function fileToSettings(values: ConfigFileValues): PartialSettings {
   return settings;
 }
 
-function pick(
-  prop: string,
-  section: Section,
-  layers: readonly PartialSettings[],
-): Scalar | undefined {
-  for (const layer of layers) {
-    const value = layer[section]?.[prop];
-    if (value !== undefined) return value;
+const LAYER_ORDER = ["argv", "env", "file"] as const;
+
+/** Effective value of one field: argv, then env, then file, then the base default. */
+export function resolveSetting(
+  field: Field,
+  layers: SettingLayers,
+  base: AppConfig,
+): { value: Scalar | undefined; source: SettingSource } {
+  for (const name of LAYER_ORDER) {
+    const value = layers[name][field.section]?.[field.prop];
+    if (value !== undefined) return { value, source: name };
   }
-  return undefined;
+  const value = (base[field.section] as Record<string, Scalar | undefined>)[field.prop];
+  return { value, source: "default" };
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -57,10 +71,10 @@ export function merge(
   env: PartialSettings,
   argv: PartialSettings,
 ): AppConfig {
-  const layers = [argv, env, file];
+  const layers: SettingLayers = { argv, env, file };
   const draft = draftOf(base);
   for (const field of FIELDS) {
-    const value = pick(field.prop, field.section, layers);
+    const { value } = resolveSetting(field, layers, base);
     if (value !== undefined) setField(draft, field.section, field.prop, value);
   }
   if (!isAbsolute(draft.storage.databasePath)) {

@@ -3,7 +3,7 @@ import { transact } from "@livespec/store";
 import { validateNewInput } from "../domain/validate-input.ts";
 import type { Input } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
-import { publishAfterCommit } from "./publish.ts";
+import { publishAfterCommit } from "@livespec/contracts/app";
 
 export async function enqueue(
   deps: InputsDeps,

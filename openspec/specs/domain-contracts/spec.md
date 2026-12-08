@@ -7,21 +7,21 @@ Defines `@livespec/contracts`, the shared contracts every workbench module build
 ## Requirements
 
 ### Requirement: Contracts package
-The repository SHALL contain the workspace package `@livespec/contracts` at `packages/contracts`, following the workspace package conventions, with four entry points: the root entry (kernel types, ports, event catalog), `@livespec/contracts/fakes` (in-memory fakes), `@livespec/contracts/testing` (contract suites) and `@livespec/contracts/system` (standard-library `Clock` and `IdGenerator`, and the no-op `Logger` and `Tracer` used as production defaults).
+The repository SHALL contain the workspace package `@livespec/contracts` at `packages/contracts`, following the workspace package conventions, with five entry points: the root entry (kernel types, ports, event catalog), `@livespec/contracts/fakes` (in-memory fakes), `@livespec/contracts/testing` (contract suites), `@livespec/contracts/system` (standard-library `Clock` and `IdGenerator`, and the no-op `Logger` and `Tracer` used as production defaults) and `@livespec/contracts/app` (application helpers built on the ports).
 
 #### Scenario: Entry points resolve
-- **WHEN** a test file in another workspace imports from `@livespec/contracts`, `@livespec/contracts/fakes`, `@livespec/contracts/testing` and `@livespec/contracts/system` and the repository is type-checked and tested
+- **WHEN** a test file in another workspace imports from `@livespec/contracts`, `@livespec/contracts/fakes`, `@livespec/contracts/testing`, `@livespec/contracts/system` and `@livespec/contracts/app` and the repository is type-checked and tested
 - **THEN** each import resolves and `bun run check` passes
 
 ### Requirement: No runtime dependency
-`@livespec/contracts` MUST NOT declare any `dependencies`; it SHALL use only the Bun runtime and its standard library. Only modules under `testing/` and test files (`*.test.ts`) MAY import `bun:test`; no module reachable from the root, `fakes` or `system` entry MUST import it.
+`@livespec/contracts` MUST NOT declare any `dependencies`; it SHALL use only the Bun runtime and its standard library. Only modules under `testing/` and test files (`*.test.ts`) MAY import `bun:test`; no module reachable from the root, `fakes`, `system` or `app` entry MUST import it.
 
 #### Scenario: No dependencies declared
 - **WHEN** `packages/contracts/package.json` is read
 - **THEN** it declares no `dependencies` entries
 
 #### Scenario: Test runner stays out of production entries
-- **WHEN** the modules reachable from the root, `fakes` and `system` entries are scanned
+- **WHEN** the modules reachable from the root, `fakes`, `system` and `app` entries are scanned
 - **THEN** none imports `bun:test`
 
 ### Requirement: Infrastructure-free contracts
@@ -152,22 +152,26 @@ For every port the `testing` entry SHALL export `describe<Port>Contract(label, s
 - **THEN** they are `change-1`, `change-2` and `unit-1`
 
 ### Requirement: Domain event catalog
-The root entry SHALL define every domain event as `{ id, type, occurredAt, projectId, payload }` discriminated by `type`, export `DomainEvent` as the union of a closed catalog and `EVENT_TYPES` listing its types, and give each type the payload below. A change that needs another event MUST add it to this catalog and this requirement.
+The root entry SHALL define every domain event as `{ id, type, occurredAt, projectId, payload }` discriminated by `type`, export `DomainEvent` as the union of a closed catalog and `EVENT_TYPES` listing its types, and give each type the payload below. A change that needs another event MUST add it to this catalog and this requirement. The application, not an agent, SHALL set the identifiers and counts of `review.finished`, `unit.attempt-finished` and `decider.decided` from its own state; `review.finished` carries `unitId` only when the review was dispatched for one unit.
 
 #### Scenario: Catalog is closed and complete
 - **WHEN** `EVENT_TYPES` is read
-- **THEN** it lists exactly these 20 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`, `project.settings-changed`
+- **THEN** it lists exactly these 23 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`, `project.settings-changed`, `review.finished`, `unit.attempt-finished`, `decider.decided`
 
 #### Scenario: Payloads carry their subjects
 - **WHEN** the payload types are read
-- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`; `project.settings-changed` has `version` (the new project settings version) and `changed` (the names of the changed project settings, such as `mode` or `planGate`)
+- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`; `project.settings-changed` has `version` (the new project settings version) and `changed` (the names of the changed project settings, such as `mode` or `planGate`); `review.finished` has `changeId`, optional `unitId`, `phaseKind`, optional `persona`, `round` and `findings` (the number of findings recorded in the round); `unit.attempt-finished` has `changeId`, `unitId`, `round` (1 for the first attempt) and `outcome` (`green` or `red`); `decider.decided` has `decision` (`session`, `effort`, `build-mode` or `scoring`), `entry` (the answering decider entry, or `rules`) and `failedEntries` (the entries that failed before it, in order)
 
 #### Scenario: Handlers switch exhaustively
 - **WHEN** a function switches over `DomainEvent["type"]` with an exhaustiveness check and one catalog type is not handled
 - **THEN** the typecheck fails
 
+#### Scenario: Workflow outcome events
+- **WHEN** a unit-scoped review, a whole-change review, a finished unit attempt and a decider decision are sampled as events
+- **THEN** the unit review's `review.finished` has a `unitId`, the whole-change review's has none, `unit.attempt-finished` has `round` and `outcome`, and `decider.decided` has `decision`, `entry` and `failedEntries`, and each sample type-checks as a `DomainEvent`
+
 ### Requirement: EventBus delivery
-`EventBus` SHALL expose `subscribe(type | "*", handler)`, returning a function that removes the subscription, and `publish(events)`, which delivers the events in array order to every matching handler in subscription order, awaiting each handler before the next. The fake `InMemoryEventBus` SHALL also record every published event in order. The `system` entry SHALL provide `createEventBus()`, an in-process bus with the same delivery and failure behaviour that does not retain published events, and it SHALL pass the `EventBus` contract suite.
+`EventBus` SHALL expose `subscribe(type | "*", handler)`, returning a function that removes the subscription, and `publish(events)`, which accepts domain events and app events in one list and delivers them in array order to every matching handler in subscription order, awaiting each handler before the next. A handler subscribed to a domain event type or an app event type SHALL receive only events of that type. A handler subscribed to `"*"` SHALL receive every domain event and MUST NOT receive app events. The fake `InMemoryEventBus` SHALL also record every published event, domain or app, in order. The `system` entry SHALL provide `createEventBus()`, an in-process bus with the same delivery and failure behaviour that does not retain published events, and it SHALL pass the `EventBus` contract suite. The suite SHALL cover app events as well as domain events.
 
 #### Scenario: Delivery follows order
 - **WHEN** handlers A and B subscribe to `change.started` in that order and two `change.started` events are published together
@@ -181,9 +185,25 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 - **WHEN** a handler's unsubscribe function is called before an event is published
 - **THEN** the handler is not called
 
+#### Scenario: App event reaches subscribers of its type
+- **WHEN** one handler subscribes to `pools.changed`, another to `forge.connection-changed`, another to `"*"`, and a `pools.changed` app event is published
+- **THEN** only the `pools.changed` handler receives it
+
+#### Scenario: Mixed events keep array order
+- **WHEN** a handler subscribes to `change.started` and to `app.settings-changed`, and a list of a `change.started` event, an `app.settings-changed` event and a second `change.started` event is published
+- **THEN** the handler is called with the three events in that order
+
+#### Scenario: Failing app handler is isolated
+- **WHEN** the first of two handlers subscribed to `forge.connection-changed` throws on an app event
+- **THEN** the second handler still receives it and `publish` resolves with one failure naming that event id
+
+#### Scenario: Fake records app events
+- **WHEN** a domain event and then an app event are published on `InMemoryEventBus`
+- **THEN** its record lists both, in that order
+
 #### Scenario: System bus passes the contract suite
 - **WHEN** `bun run test` runs
-- **THEN** the `EventBus` contract suite runs against the bus returned by `createEventBus()` and passes
+- **THEN** the `EventBus` contract suite, including its app event cases, runs against the bus returned by `createEventBus()` and against `InMemoryEventBus`, and passes
 
 ### Requirement: EventBus handler failures
 A handler that throws or rejects MUST NOT stop delivery to other handlers or of later events. `publish` SHALL resolve with the number of handler calls that completed without error and one failure entry (event id and error) per failed call.
@@ -569,3 +589,71 @@ Fakes SHALL offer control hooks for the situations application tests need: seedi
 #### Scenario: Errors pass through
 - **WHEN** `fn` throws `E` synchronously, or returns a promise that rejects with `E`
 - **THEN** `span` throws `E`, or returns a promise that rejects with `E`
+
+### Requirement: Application helpers entry
+The `@livespec/contracts/app` entry SHALL export exactly `traced` and `publishAfterCommit`, and the root entry MUST NOT export either.
+
+#### Scenario: Helpers stay off the root entry
+- **WHEN** the root entry `@livespec/contracts` is imported
+- **THEN** it exports neither `traced` nor `publishAfterCommit`
+
+### Requirement: Traced application operations
+`traced(tracer, name, attributes, fn)` SHALL run `fn` inside a span named `name` opened with `attributes` and return the `Result` that `fn` resolves to. When that result is refused, it SHALL set the span attribute `error.code` to the error's code; a successful result MUST NOT set `error.code`.
+
+#### Scenario: Refusal is recorded on the span
+- **WHEN** `traced` runs a function that resolves to a refused `Result` with code `not-found`
+- **THEN** it returns that result and the span carries `error.code` = `not-found`
+
+#### Scenario: Success sets no error code
+- **WHEN** `traced` runs a function that resolves to a successful `Result`
+- **THEN** it returns that result and the span has no `error.code` attribute
+
+#### Scenario: Thrown errors pass through
+- **WHEN** `traced` runs a function that rejects with an error
+- **THEN** `traced` rejects with the same error and the span has no `error.code` attribute
+
+### Requirement: Publish after commit
+`publishAfterCommit(bus, events, logger)` SHALL publish `events`, domain events and app events alike, on `bus` and MUST NOT throw. A rejected publish SHALL be logged once as the warning `event publish failed` with the event ids and the error; each handler failure in the publish report SHALL be logged as the warning `event handler failed` with its event id and error. An empty event list MUST NOT be published.
+
+#### Scenario: Clean publish logs nothing
+- **WHEN** `publishAfterCommit` publishes an event whose handlers all succeed
+- **THEN** the bus receives the event and no warning is logged
+
+#### Scenario: Rejected publish is logged, not thrown
+- **WHEN** `publishAfterCommit` is called with one event on a bus whose `publish` rejects
+- **THEN** it resolves, and exactly one `event publish failed` warning is logged with that event's id and the rejection error
+
+#### Scenario: Handler failure is logged, not thrown
+- **WHEN** `publishAfterCommit` publishes an event whose subscribed handler throws
+- **THEN** it resolves, and one `event handler failed` warning is logged with that event's id and the error
+
+#### Scenario: Empty events are not published
+- **WHEN** `publishAfterCommit` is called with no events
+- **THEN** the bus receives no publish call and nothing is logged
+
+#### Scenario: App events are published
+- **WHEN** `publishAfterCommit` is called with one app event and a handler subscribed to its type
+- **THEN** the handler receives it and no warning is logged
+
+### Requirement: App event catalog
+The root entry SHALL define every app event (app-level data, no project) as `{ id, type, occurredAt, payload }` discriminated by `type`, without `projectId`, export `AppEvent` as the union of a closed catalog separate from the domain event catalog and `APP_EVENT_TYPES` listing its types, and give each type the payload below. App and domain event type names MUST be disjoint. A change that needs another app event MUST add it to this catalog and this requirement.
+
+#### Scenario: App payloads
+- **WHEN** the app payload types are read
+- **THEN** `app.settings-changed` has `version` (the new app settings version) and `changed` (the names of the changed app settings); `pools.changed` has `scope` (`orchestrator` or `worker`) and optional `agentId` and `modelId` (the pool entry concerned); `forge.connection-changed` has `connectionKey` (the opaque forge connection key)
+
+#### Scenario: App catalog is closed and complete
+- **WHEN** `APP_EVENT_TYPES` is read
+- **THEN** it lists exactly `app.settings-changed`, `pools.changed` and `forge.connection-changed`, with no duplicates and none of them in `EVENT_TYPES`
+
+#### Scenario: App events carry no project
+- **WHEN** an `app.settings-changed` sample is built with `id`, `type`, `occurredAt` and `payload`, and code reads `projectId` from an `AppEvent`
+- **THEN** the sample type-checks as an `AppEvent`, and reading `projectId` fails the typecheck
+
+#### Scenario: Project and app events are not interchangeable
+- **WHEN** an `AppEvent` is passed where a `DomainEvent` is expected, or a `DomainEvent` where an `AppEvent` is expected
+- **THEN** the typecheck fails
+
+#### Scenario: App handlers switch exhaustively
+- **WHEN** a function switches over `AppEvent["type"]` with an exhaustiveness check and one app event type is not handled
+- **THEN** the typecheck fails

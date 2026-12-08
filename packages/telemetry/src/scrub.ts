@@ -10,7 +10,6 @@ const KEY_PATTERNS: readonly RegExp[] = [
 
 /** String patterns; each match is replaced by the given replacement. */
 const STRING_PATTERNS: readonly (readonly [RegExp, string])[] = [
-  [/([?&;]t=)[^&#\s"']*/g, `$1${FILTERED}`],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, FILTERED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, FILTERED],
   [/\b(?:token|bearer)\s+[^\s,;"']+/gi, FILTERED],

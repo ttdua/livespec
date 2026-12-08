@@ -1,4 +1,12 @@
-import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type {
+  Clock,
+  EventBus,
+  GitPort,
+  IdGenerator,
+  Logger,
+  Tracer,
+  UsagePort,
+} from "@livespec/contracts";
 import { token } from "@livespec/di";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
@@ -8,6 +16,8 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
+import type { McpTables } from "@livespec/mcp/server";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -19,6 +29,13 @@ import type { ReferenceSearch, ReferencesTables } from "@livespec/references/ser
 import type { RepoWorkspace } from "@livespec/repo-git";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
+import type {
+  RetentionSweep,
+  UsagePrices,
+  UsageReports,
+  UsageSettingsService,
+  UsageTables,
+} from "@livespec/usage";
 
 /** Tables of the app database; modules extend it with their own tables. */
 export type AppDatabase = OutboxTables &
@@ -26,8 +43,10 @@ export type AppDatabase = OutboxTables &
   ProjectsTables &
   DocsTables &
   ReferencesTables &
+  McpTables &
   InputsTables &
   PoolsTables &
+  UsageTables &
   DialogDraftsTables;
 
 /** The app database handle, as returned by `openStore`. */
@@ -53,7 +72,16 @@ export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
+export const ToolRegistryToken = token<ToolRegistry>("ToolRegistry");
+export const SessionTokensToken = token<SessionTokens>("SessionTokens");
+export const ToolCallsToken = token<ToolCalls>("ToolCalls");
+export const McpHandlerToken = token<(request: Request) => Promise<Response>>("McpHandler");
 export const ModelPoolsToken = token<ModelPools>("ModelPools");
+export const UsageToken = token<UsagePort>("Usage");
+export const UsageReportsToken = token<UsageReports>("UsageReports");
+export const UsagePricesToken = token<UsagePrices>("UsagePrices");
+export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
+export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
 export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSources");
 export const AttentionSourceToken = token<AttentionSource>("AttentionSource");

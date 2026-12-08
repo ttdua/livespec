@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ConfigError } from "./errors.ts";
-import { createMemoryConfigFileStore, testAppConfig } from "./testing.ts";
+import { createMemoryConfigFileStore, createTestConfigSettings, testAppConfig } from "./testing.ts";
 
 test("testAppConfig applies overrides over the defaults and freezes", () => {
   const config = testAppConfig({ server: { port: 4000 } });
@@ -16,6 +16,21 @@ test("testAppConfig overrides forge.teaConfigPaths", () => {
   expect(testAppConfig({ forge: { teaConfigPaths: ["/t/tea.yml"] } }).forge.teaConfigPaths).toEqual(
     ["/t/tea.yml"],
   );
+});
+
+test("createTestConfigSettings reads sources and writes the file", async () => {
+  const { settings, store } = createTestConfigSettings({
+    env: { LIVESPEC_LOG_LEVEL: "debug" },
+    argv: ["--port", "5003"],
+    file: "[telemetry]\nlogs = false\n",
+  });
+  const view = await settings.readSettingsView();
+  expect(view.level).toMatchObject({ source: "env", value: "debug" });
+  expect(view.port).toMatchObject({ source: "argv", value: 5003 });
+  expect(view.logs).toMatchObject({ source: "file", value: false });
+  const written = await settings.writeSettings({ tracesSampleRate: 0.5 });
+  expect(written.ok).toBe(true);
+  expect(store.text()).toContain("traces_sample_rate = 0.5");
 });
 
 test("createMemoryConfigFileStore reads, writes and refuses invalid writes", async () => {

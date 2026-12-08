@@ -119,11 +119,11 @@ Each instance MUST be disposed by the scope that owns it: values and singletons 
 - **THEN** the service is not disposed until the `project` scope is disposed
 
 ### Requirement: Composition root
-The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations, the `docs` migrations, the `references` migrations, the `inputs` migrations and the `pools` migrations, attach the references projector with the configured item sources to the store, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, the durable docs service built from the SQLite docs repository with `specConcurrency` fixed to `lock`, the reference search service, the Input queue and routing log services, and the model pools service built from the store, the ACP agent probe, pi's built-in model registry, an in-memory slot ledger whose session limits are read from the app settings service, the `Clock`, the `Logger` and the `Tracer`. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
+The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations, the `docs` migrations, the `references` migrations, the `inputs` migrations, the `pools` migrations, the `mcp` migrations and the `usage` migrations, attach the references projector with the configured item sources and the usage facts projector to the store, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, the durable docs service built from the SQLite docs repository with `specConcurrency` fixed to `lock`, the reference search service, the Input queue and routing log services, and the model pools service built from the store, the ACP agent probe, pi's built-in model registry, an in-memory slot ledger whose session limits are read from the app settings service, the `Clock`, the `Logger` and the `Tracer`, and the MCP services: the tool registry with the shared read tools registered, the session token service, the tool call dispatcher writing to the SQLite audit log, and the MCP HTTP handler, and the usage services (the SQLite `UsagePort`, usage reports, prices, usage settings and the retention sweep, with the price catalog read from pi's model registry); after composition it SHALL start the retention sweep, and disposal SHALL stop it before the store is closed. The status reader and the project forge used by the shared read tools are adapters passed to the wiring; when none is passed, the wiring MUST bind ones that answer every read with `failed` and code `unavailable`. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
 
 #### Scenario: Container from AppConfig
 - **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
-- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects`, `docs`, `references`, `inputs` and `pools` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service, the durable docs, the reference search service, the Input queue, the routing log and the model pools service tokens resolve
+- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects`, `docs`, `references`, `inputs`, `pools`, `mcp` and `usage` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service, the durable docs, the reference search service, the Input queue, the routing log, the model pools service, the tool registry, the session tokens, the tool call dispatcher, the MCP handler and the usage tokens (`UsagePort`, reports, prices, settings, retention sweep) resolve
 
 #### Scenario: App settings default from the home directory
 - **WHEN** the container is built for the first time on a new data directory with home `/home/u`
@@ -168,6 +168,30 @@ The web application SHALL build its app container from an `AppConfig` and the us
 #### Scenario: Model pools service uses the app store and limits
 - **WHEN** through the resolved model pools service of a container built from an `AppConfig`, `anthropic/claude-opus-5` is added to the orchestrator pool, and app settings are changed to `totalSessions` 1
 - **THEN** the orchestrator pool lists the model from `<data dir>/livespec.db`, and after one `work` slot is acquired a second `work` acquire is refused naming `total`
+
+#### Scenario: Data directory from before the mcp migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations, `pools` included, but not the `mcp` migrations
+- **THEN** the build succeeds and `mcp_tool_calls` exists
+
+#### Scenario: Shared read tools are registered
+- **WHEN** a test wires the container with fakes and lists the resolved tool registry's tools for a `verifier` binding
+- **THEN** the list is `get_status`, `read_forge`, `read_item` and `search_project`
+
+#### Scenario: Unwired status reader answers unavailable
+- **WHEN** a container is wired without a status reader and a `main` session calls `get_status` through the resolved dispatcher
+- **THEN** the result is `failed` with code `unavailable` and an audit row is written to `mcp_tool_calls`
+
+#### Scenario: Unwired project forge answers unavailable
+- **WHEN** a container is wired without a project forge and a `main` session calls `read_forge` with `{ item: "issue", number: 1 }` through the resolved dispatcher
+- **THEN** the result is `failed` with code `unavailable`
+
+#### Scenario: Usage from fakes
+- **WHEN** a test wires the container with a test store migrated with the `usage` migrations and the other fakes, records a usage record through the resolved `UsagePort`, and a unit on the resolved store records a `change.merged` event
+- **THEN** the resolved usage reports list the record's cost and count the change as merged
+
+#### Scenario: Retention sweep stops on dispose
+- **WHEN** the container built with a fake scheduler is disposed
+- **THEN** the retention sweep's scheduled run is cancelled before the store is closed
 
 ### Requirement: Composition failure cleanup
 If building the app container fails, the composition root MUST close the adapters it already created and reject with the original error.

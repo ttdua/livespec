@@ -11,6 +11,13 @@ import type { Scope } from "@livespec/di";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import { createTeaLogins, type ForgeAdapters, type KnownTokens } from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
+import { docsMigrations } from "@livespec/durable-docs";
+import { forgeMigrations } from "@livespec/forge";
+import { inputsMigrations } from "@livespec/inputs";
+import { poolsMigrations } from "@livespec/model-pools/server";
+import { projectsMigrations } from "@livespec/projects";
+import { referencesMigrations } from "@livespec/references/server";
+import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
@@ -28,10 +35,19 @@ import {
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
+  McpHandlerToken,
   ModelPoolsToken,
+  RetentionSweepToken,
+  UsagePricesToken,
+  UsageReportsToken,
+  UsageSettingsToken,
+  UsageToken,
   ProjectsToken,
   ReferenceSearchToken,
+  SessionTokensToken,
   StoreToken,
+  ToolCallsToken,
+  ToolRegistryToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -95,7 +111,20 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(ToolRegistryToken);
+    app.resolve(SessionTokensToken);
+    app.resolve(ToolCallsToken);
+    expect(typeof app.resolve(McpHandlerToken)).toBe("function");
+    expect(
+      await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute(),
+    ).toEqual([]);
     app.resolve(ModelPoolsToken);
+    app.resolve(UsageToken);
+    app.resolve(UsageReportsToken);
+    app.resolve(UsagePricesToken);
+    app.resolve(UsageSettingsToken);
+    app.resolve(RetentionSweepToken);
+    expect(await exists(join(dir, "livespec.db"))).toBe(true);
     app.resolve(DialogDraftsToken);
     app.resolve(DialogItemSourcesToken);
     app.resolve(AttentionSourceToken);
@@ -107,14 +136,23 @@ describe("composeApp", () => {
     const applied = migrations.map((m) => (m as { name: string }).name);
     expect(applied).toContain("202612080100_docs_create_tables");
     expect(applied).toContain("202612090000_references_create_tables");
+    expect(applied).toContain("202612110000_mcp_create_tables");
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
+    expect(applied).toContain("202612100100_usage_create_tables");
     expect(applied).toContain("202612080100_dialogs_create_drafts");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
+  });
+
+  test("composeApp starts the retention sweep", async () => {
+    app = await compose(config());
+    await app.resolve(RetentionSweepToken).settled();
+    const log = await Bun.file(join(dir, "logs", "livespec.log")).text();
+    expect(log).toContain("usage retention sweep finished");
   });
 
   test("Default attention source reports nothing", async () => {
@@ -312,6 +350,24 @@ describe("composeApp", () => {
     app = await compose(cfg);
     const got = await app.resolve(ForgeConnectionsToken).get("gitea:git.example:work");
     expect(got.ok && got.value.user).toBe("dana");
+  });
+
+  test("a data directory migrated before the mcp module still starts", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    expect(
+      await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute(),
+    ).toEqual([]);
   });
 });
 

@@ -1,0 +1,40 @@
+import type { AgentId, EventId } from "../kernel/ids.ts";
+import type { DomainEvent, EventType } from "./catalog.ts";
+
+export type AppEventPayloads = {
+  "app.settings-changed": { readonly version: number; readonly changed: readonly string[] };
+  "pools.changed": {
+    readonly scope: "orchestrator" | "worker";
+    readonly agentId?: AgentId;
+    readonly modelId?: string;
+  };
+  "forge.connection-changed": { readonly connectionKey: string };
+};
+
+export type AppEventType = keyof AppEventPayloads;
+
+export type AppEventOf<T extends AppEventType> = {
+  readonly id: EventId;
+  readonly type: T;
+  readonly occurredAt: Date;
+  readonly payload: AppEventPayloads[T];
+};
+
+export type AppEvent = { [T in AppEventType]: AppEventOf<T> }[AppEventType];
+
+const APP_EVENT_TYPE_KEYS = {
+  "app.settings-changed": true,
+  "pools.changed": true,
+  "forge.connection-changed": true,
+} as const satisfies Record<AppEventType, true>;
+
+/** Every app event type, in catalog order. */
+export const APP_EVENT_TYPES: readonly AppEventType[] = Object.keys(
+  APP_EVENT_TYPE_KEYS,
+) as AppEventType[];
+
+type Disjoint = Extract<AppEventType, EventType> extends never ? true : never;
+const disjoint: Disjoint = true;
+void disjoint;
+
+export type BusEvent = DomainEvent | AppEvent;

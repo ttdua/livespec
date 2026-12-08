@@ -1,0 +1,16 @@
+{
+  "name": "@livespec/usage",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
+    "@livespec/contracts": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "kysely": "0.29.9"
+  }
+}

@@ -33,6 +33,24 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "pull-request.checks-changed": { changeId, number: 1, state: "success" },
   "doc.version-created": { docId: idOf("doc", "doc-1"), version: 1 },
   "project.settings-changed": { version: 2, changed: ["mode"] },
+  "review.finished": {
+    changeId,
+    unitId: idOf("unit", "unit-1"),
+    phaseKind: "build",
+    round: 1,
+    findings: 0,
+  },
+  "unit.attempt-finished": {
+    changeId,
+    unitId: idOf("unit", "unit-1"),
+    round: 1,
+    outcome: "green",
+  },
+  "decider.decided": {
+    decision: "session",
+    entry: "jev",
+    failedEntries: [],
+  },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -84,7 +102,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 20 types in catalog order without duplicates", () => {
+  test("lists the 23 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -106,8 +124,33 @@ describe("event catalog", () => {
       "pull-request.checks-changed",
       "doc.version-created",
       "project.settings-changed",
+      "review.finished",
+      "unit.attempt-finished",
+      "decider.decided",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(20);
+    expect(new Set(EVENT_TYPES).size).toBe(23);
+  });
+
+  test("workflow outcome events", () => {
+    const unitReview: EventPayloads["review.finished"] = samples["review.finished"];
+    const changeReview: EventPayloads["review.finished"] = {
+      changeId,
+      phaseKind: "build",
+      round: 1,
+      findings: 2,
+    };
+    expect(unitReview.unitId).toBeDefined();
+    expect(changeReview.unitId).toBeUndefined();
+    const events: DomainEvent[] = [
+      build("review.finished"),
+      build("unit.attempt-finished"),
+      build("decider.decided"),
+    ];
+    expect(events.map((e) => e.type)).toEqual([
+      "review.finished",
+      "unit.attempt-finished",
+      "decider.decided",
+    ]);
   });
 
   test("one payload sample per type builds an event of that type", () => {

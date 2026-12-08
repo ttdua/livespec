@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the start-up of the `livespec` executable. One command runs one instance per user and data directory, opens the browser on it, and keeps running when tabs close. The local API on `127.0.0.1` is protected by a per-run token and by `Host` and `Origin` checks, and later modules stop in order through shutdown hooks.
+Defines the start-up of the `livespec` executable. One command runs one instance per user and data directory, opens the browser on it, and keeps running when tabs close. It listens on one fixed loopback port; the local API is protected by `Host` and `Origin` checks only, with no browser token, and later modules stop in order through shutdown hooks.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ The `livespec` executable SHALL take its start-up settings from the `AppConfig` 
 
 #### Scenario: Port from config.toml
 - **WHEN** `<data dir>/config.toml` sets `[server] port = <n>` and `open = false`, port `n` is free, and `livespec` starts without arguments
-- **THEN** it prints `Listening on http://127.0.0.1:<n>/`, prints the tokened URL, and runs no browser command
+- **THEN** it prints `Listening on http://127.0.0.1:<n>/`, prints the app URL `http://127.0.0.1:<n>/`, and runs no browser command
 
 #### Scenario: Port from the environment in use is fatal
 - **WHEN** `LIVESPEC_PORT=<n>` is set, port `n` is in use, and `livespec` starts without arguments
@@ -41,100 +41,110 @@ The application SHALL use a per-user data directory: `LIVESPEC_DATA_DIR` when th
 - **THEN** the directory is created with mode `0700` and the application keeps its files there
 
 ### Requirement: Single instance
-Only one application instance SHALL run per data directory; it MUST record its process id, port and token in an instance file there, readable only by the user, and remove it on shutdown. A launch that finds a live instance MUST NOT start a server: it opens a tab on that instance's tokened URL (prints it with `--no-open`) and exits 0. An instance file whose process is dead or whose port fails the health route MUST be replaced.
+Only one application instance SHALL run per data directory. It MUST record its process id and port in an instance file there, readable only by the user, and remove it on shutdown. The instance file MUST NOT hold an access token. A `token` field written by an older version MUST be ignored rather than make the file invalid. A launch that finds a live instance MUST NOT start a server: it opens a tab on that instance's app URL `http://127.0.0.1:<port>/` (or prints it with `--no-open`) and exits 0. An instance file whose process is dead or whose port fails the health route MUST be replaced.
 
 #### Scenario: Second launch reuses the running instance
 - **WHEN** an instance is running and `livespec` is launched again with the same data directory
-- **THEN** the second process opens `http://127.0.0.1:<port>/?t=<token>` of the running instance, exits with status 0, and no second server listens
+- **THEN** the second process opens `http://127.0.0.1:<port>/` of the running instance, exits with status 0, and no second server listens
 
 #### Scenario: Stale instance file is replaced
 - **WHEN** the instance file names a process that is not running, or a running process whose recorded port does not answer `GET /_livespec/health` with `ok`, and `livespec` is launched
-- **THEN** the new process starts a server and rewrites the instance file with its own process id, port and token
+- **THEN** the new process starts a server and rewrites the instance file with its own process id and port
 
 #### Scenario: Instance file is private
 - **WHEN** an instance is running
 - **THEN** its instance file has mode `0600`
 
+#### Scenario: Instance file holds no token
+- **WHEN** an instance is running
+- **THEN** its instance file holds its process id and port and no token
+
+#### Scenario: Instance file from an older version
+- **WHEN** the instance file holds `{ "pid": <live pid>, "port": <p>, "token": "x" }`, port `p` answers the health route, and `livespec --no-open` is launched
+- **THEN** it prints `http://127.0.0.1:<p>/` and exits with status 0
+
 #### Scenario: Second launch with --no-open or --port
 - **WHEN** an instance is running and `livespec --no-open --port <m>` is launched with the same data directory
-- **THEN** no browser command runs, the running instance's tokened URL is printed, `--port` is ignored, and the process exits with status 0
+- **THEN** no browser command runs, the running instance's app URL is printed, `--port` is ignored, and the process exits with status 0
 
 #### Scenario: Launch during another instance's start-up
 - **WHEN** `livespec` is launched while the instance file exists for a live process that has not yet recorded its port
 - **THEN** the launcher waits up to 5 seconds for the port and then behaves as a second launch, or fails with a non-zero status if no port is recorded in time
 
-### Requirement: Loopback listener with a free port
-The server SHALL listen only on `127.0.0.1`. Without `--port`, it MUST try port 4317 first, then the next ports, then an OS-assigned port, moving on whenever binding fails with `EADDRINUSE`, and MUST print `Listening on http://127.0.0.1:<port>/` as its first line of standard output. With `--port`, a port in use MUST stop start-up with a non-zero status and a message naming the port.
-
-#### Scenario: Preferred port by default
-- **WHEN** `livespec` starts without `--port` and port 4317 is free
-- **THEN** it listens on `127.0.0.1:4317`
-
-#### Scenario: Busy port is skipped
-- **WHEN** port 4317 is held by another process and `livespec` starts without `--port`
-- **THEN** it listens on a different port on `127.0.0.1` and prints that URL
-
-#### Scenario: Requested port in use is fatal
-- **WHEN** `livespec --port <n>` starts while port `n` is in use
-- **THEN** it exits with a non-zero status and an error naming port `n`
-
-#### Scenario: Not reachable on other interfaces
-- **WHEN** the server is running
-- **THEN** it accepts connections on `127.0.0.1` only
-
-### Requirement: Access token
-Each run SHALL generate a new random token of at least 128 bits, compared in constant time. A request with a valid token cookie MUST be served. Otherwise a request whose `t` query parameter is the token MUST get, for GET and HEAD, a 303 to a relative URL without `t` that sets the token as an `HttpOnly`, `SameSite=Strict` cookie. Every other request MUST get 401, embedded assets included; only `GET /_livespec/health` is exempt.
-
-#### Scenario: Request without the token is refused
-- **WHEN** `GET /` or an embedded asset is requested without the token cookie or query parameter
-- **THEN** the response has status 401
-
-#### Scenario: Token in the URL becomes a cookie
-- **WHEN** `GET /changes?x=1&t=<token>` is requested with the current token and no cookie
-- **THEN** the response has status 303 with `Location: /changes?x=1` and sets an `HttpOnly`, `SameSite=Strict` cookie carrying the token, and a request to `/` with that cookie is served
-
-#### Scenario: Token in the URL of a non-GET request
-- **WHEN** `POST /?t=<token>` is requested with the current token and no cookie
-- **THEN** the response has status 401 and no cookie is set
-
-#### Scenario: Wrong token is refused
-- **WHEN** a request carries a token that is not the current run's token, in the query or the cookie, and no valid cookie
-- **THEN** the response has status 401 and no cookie is set
-
-#### Scenario: Stale link with a valid cookie
-- **WHEN** a request carries a valid token cookie and an outdated `t` parameter
-- **THEN** it is served and the cookie is not changed
-
-#### Scenario: Health route is open
-- **WHEN** `GET /_livespec/health` is requested without a token
-- **THEN** the response has status 200 and body `ok`
-
 ### Requirement: Host and Origin checks
-Every request, the health route included, SHALL be refused with status 403 unless its `Host` header is exactly `127.0.0.1:<port>` of the running server. A request with an `Origin` header MUST be refused with status 403 unless the header is exactly `http://127.0.0.1:<port>`; `Origin: null` is refused, and a request without `Origin` passes this check. These checks MUST run before the token check. Once the port is bound and before any request reaches the application, the application SHALL see `http://127.0.0.1:<port>` as its public origin, so a request that passes these checks and the token check, whatever its method, MUST NOT be refused as cross-site by the application.
+Every request, the health route and `/mcp` included, SHALL be refused with status 403 unless its `Host` header is exactly `127.0.0.1:<port>` or `localhost:<port>` of the running server. A request with an `Origin` header MUST be refused with status 403 unless the header is exactly `http://127.0.0.1:<port>` or `http://localhost:<port>`. `Origin: null` is refused, and a request without `Origin` passes this check. No other access check SHALL apply to browser requests: no token, cookie or 401.
+
+A `GET` or `HEAD` request with `Host: localhost:<port>` MUST be answered with a 307 to `http://127.0.0.1:<port>` followed by the same path and query, so the application keeps one origin. This rule has two exceptions: `GET /_livespec/health` and requests whose path is exactly `/mcp` are answered on either host without a redirect. `/mcp` stays authenticated by its session token, as the `mcp-server` capability defines.
+
+Once the port is bound and before any request reaches the application, the application SHALL see `http://127.0.0.1:<port>` as its public origin. A request on `127.0.0.1` that passes these checks, whatever its method, MUST NOT be refused as cross-site by the application.
 
 #### Scenario: Foreign Origin is refused
-- **WHEN** a request with a valid token cookie carries `Origin: https://evil.example`
+- **WHEN** a request carries `Origin: https://evil.example`
 - **THEN** the response has status 403
 
 #### Scenario: Rebound Host is refused
-- **WHEN** a request with a valid token cookie carries `Host: evil.example:<port>`
+- **WHEN** a request carries `Host: evil.example:<port>`
 - **THEN** the response has status 403
 
 #### Scenario: Opaque Origin is refused
-- **WHEN** a request with a valid token cookie carries `Origin: null`
+- **WHEN** a request carries `Origin: null`
 - **THEN** the response has status 403
 
 #### Scenario: Request without Origin passes
-- **WHEN** a top-level navigation `GET /?t=<token>` carries `Host: 127.0.0.1:<port>` and no `Origin` header
-- **THEN** the Host and Origin checks pass and the token check answers
+- **WHEN** a top-level navigation `GET /` carries `Host: 127.0.0.1:<port>` and no `Origin` header, with no cookie
+- **THEN** it is served by the application
+
+#### Scenario: Old tokened link is served
+- **WHEN** `GET /?t=abc` carries `Host: 127.0.0.1:<port>` and no cookie
+- **THEN** it is served by the application and no cookie is set
 
 #### Scenario: Same-origin request passes
-- **WHEN** a request with a valid token cookie carries `Host: 127.0.0.1:<port>` and `Origin: http://127.0.0.1:<port>`
+- **WHEN** a request carries `Host: 127.0.0.1:<port>` and `Origin: http://127.0.0.1:<port>`
 - **THEN** it is served by the application
 
 #### Scenario: Same-origin POST passes the application's CSRF check
-- **WHEN** the executable runs without `LIVESPEC_ORIGIN` and a `POST` form submission with a valid token cookie carries `Host: 127.0.0.1:<port>` and `Origin: http://127.0.0.1:<port>`
+- **WHEN** the executable runs without `LIVESPEC_ORIGIN` and a `POST` form submission carries `Host: 127.0.0.1:<port>` and `Origin: http://127.0.0.1:<port>`
 - **THEN** the request reaches the application and the response is not a 403 cross-site refusal
+
+#### Scenario: localhost page load is redirected to 127.0.0.1
+- **WHEN** `GET /changes?x=1` carries `Host: localhost:<port>`
+- **THEN** the response has status 307 with `Location: http://127.0.0.1:<port>/changes?x=1`
+
+#### Scenario: localhost HEAD is redirected
+- **WHEN** `HEAD /x` carries `Host: localhost:<port>`
+- **THEN** the response has status 307 with `Location: http://127.0.0.1:<port>/x`
+
+#### Scenario: Redirect stays on the loopback origin
+- **WHEN** `GET //evil.com/x` carries `Host: localhost:<port>`
+- **THEN** the response has status 307 with `Location: http://127.0.0.1:<port>//evil.com/x`
+
+#### Scenario: localhost on another port is refused
+- **WHEN** a request carries `Host: localhost:<other port>`
+- **THEN** the response has status 403
+
+#### Scenario: localhost Origin passes the check
+- **WHEN** `POST /mcp` carries `Host: localhost:<port>` and `Origin: http://localhost:<port>`
+- **THEN** the Host and Origin checks pass and the request reaches the MCP handler
+
+#### Scenario: MCP GET on localhost is not redirected
+- **WHEN** `GET /mcp` carries `Host: localhost:<port>`
+- **THEN** the request reaches the MCP handler, which answers 405 with `Allow: POST` (or 401 without a valid bearer token), and no 307 is sent
+
+#### Scenario: Non-GET request on localhost is not redirected
+- **WHEN** `POST /x` carries `Host: localhost:<port>` and no `Origin`
+- **THEN** the guard neither redirects nor refuses it and the request reaches the application
+
+#### Scenario: Health route on localhost
+- **WHEN** `GET /_livespec/health` carries `Host: localhost:<port>` and no token
+- **THEN** the response has status 200 and body `ok`
+
+#### Scenario: MCP endpoint keeps the Host and Origin checks
+- **WHEN** `POST /mcp` is requested with `Origin: https://evil.example`
+- **THEN** the response has status 403
+
+#### Scenario: MCP endpoint is served through the guard
+- **WHEN** the running executable gets `POST /mcp` with `Host: 127.0.0.1:<port>` or `Host: localhost:<port>`, no `Origin` and no `Authorization` header, and the `/mcp` route's delegate gets a `tools/list` request with a bearer token issued for a live session
+- **THEN** the executable answers 401 with `WWW-Authenticate: Bearer` from the MCP handler, and the delegate answers the `tools/list` request with status 200
 
 #### Scenario: Application sees the loopback origin
 - **WHEN** the daemon has bound port `<port>` on a fresh start
@@ -143,21 +153,6 @@ Every request, the health route included, SHALL be refused with status 403 unles
 #### Scenario: Second launch does not set an origin
 - **WHEN** `livespec` starts while another instance is running
 - **THEN** it sets no public origin, since it serves no requests
-
-### Requirement: Browser launch
-Unless `--no-open` is given, once listening the application SHALL open `http://127.0.0.1:<port>/?t=<token>` as a detached process with `open` (macOS), `xdg-open` (Linux) or the `LIVESPEC_BROWSER` command when set. A failed launch MUST be logged with the URL and MUST NOT stop the application. With `--no-open` the URL MUST be printed. The token MUST NOT appear in output other than these URLs. Closing browser tabs MUST NOT stop the application.
-
-#### Scenario: Browser is opened with the token
-- **WHEN** `livespec` starts without `--no-open`
-- **THEN** the browser command is run once with the tokened URL of the instance
-
-#### Scenario: Failed browser launch is not fatal
-- **WHEN** the browser command does not exist or exits non-zero
-- **THEN** an error naming the URL is logged and the server keeps answering requests
-
-#### Scenario: No browser with --no-open
-- **WHEN** `livespec --no-open` starts
-- **THEN** no browser command runs and the tokened URL is printed
 
 ### Requirement: Shutdown hooks
 The application SHALL expose a registry where modules register named shutdown hooks. On the first SIGINT or SIGTERM it MUST stop accepting requests, run the hooks one at a time in registration order, log a failing hook and continue with the next, then dispose the app container (closing the store last), log a failing disposal and continue, emit `sveltekit:shutdown`, remove the instance file and exit with status 0. A second signal during shutdown MUST exit with status 1 at once. Registering a hook after shutdown has begun MUST fail.
@@ -204,3 +199,37 @@ After it holds the single-instance lock and before it listens, the application S
 #### Scenario: Container failure stops start-up
 - **WHEN** building the container fails because the database path cannot be opened
 - **THEN** the process prints the error, removes its instance file, exits with status 1 and no port is bound
+
+### Requirement: Loopback listener on a fixed port
+The server SHALL listen only on `127.0.0.1`, on one port: the configured port (`--port`, `LIVESPEC_PORT` or `[server] port`) when set, else 4317. It MUST NOT move to another port. When the port is in use (`EADDRINUSE`), start-up MUST stop with a non-zero status and a message naming the port. It MUST print `Listening on http://127.0.0.1:<port>/` as its first line of standard output.
+
+#### Scenario: Default port
+- **WHEN** `livespec` starts without `--port` and port 4317 is free
+- **THEN** it listens on `127.0.0.1:4317`
+
+#### Scenario: Default port in use is fatal
+- **WHEN** port 4317 is held by another process and `livespec` starts without `--port`
+- **THEN** it exits with a non-zero status and an error naming port 4317, and listens on no other port
+
+#### Scenario: Requested port in use is fatal
+- **WHEN** `livespec --port <n>` starts while port `n` is in use
+- **THEN** it exits with a non-zero status and an error naming port `n`
+
+#### Scenario: Not reachable on other interfaces
+- **WHEN** the server is running
+- **THEN** it accepts connections on `127.0.0.1` only
+
+### Requirement: Browser launch with the app URL
+Unless `--no-open` is given, once listening the application SHALL open the app URL `http://127.0.0.1:<port>/` as a detached process with `open` (macOS), `xdg-open` (Linux) or the `LIVESPEC_BROWSER` command when set. A failed launch MUST be logged with the URL and MUST NOT stop the application. With `--no-open` the URL MUST be printed. The URL MUST NOT carry a token or any query parameter. Closing browser tabs MUST NOT stop the application.
+
+#### Scenario: Browser is opened with the app URL
+- **WHEN** `livespec` starts without `--no-open`
+- **THEN** the browser command is run once with `http://127.0.0.1:<port>/`
+
+#### Scenario: Failed browser launch is not fatal
+- **WHEN** the browser command does not exist or exits non-zero
+- **THEN** an error naming the URL is logged and the server keeps answering requests
+
+#### Scenario: No browser with --no-open
+- **WHEN** `livespec --no-open` starts
+- **THEN** no browser command runs and `http://127.0.0.1:<port>/` is printed

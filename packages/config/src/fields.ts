@@ -8,6 +8,10 @@ export type Field = {
   readonly prop: string;
   /** Key in `config.toml`; absent for environment-only settings. */
   readonly fileKey?: string;
+  /** Public setting name; set iff `fileKey` is set. Secret DSN is `_dsn`. */
+  readonly name?: SettingField;
+  /** Secret values are never exposed by the settings view. */
+  readonly secret: boolean;
   readonly env: string;
   /** Validates a typed value (file source). */
   readonly schema: v.GenericSchema<unknown, unknown>;
@@ -22,6 +26,20 @@ export function fieldPath(field: Field): string {
   return `${field.section}.${field.fileKey ?? field.prop}`;
 }
 
+/** Names a setting in the settings view and in settings patches. */
+export type SettingField =
+  | "port"
+  | "open"
+  | "databasePath"
+  | "busyTimeoutMs"
+  | "_dsn"
+  | "environment"
+  | "release"
+  | "tracesSampleRate"
+  | "logs"
+  | "level"
+  | "teaConfig";
+
 type Spec = {
   section: Section;
   prop: string;
@@ -30,6 +48,7 @@ type Spec = {
   schema: v.GenericSchema<unknown, unknown>;
   rule: string;
   coerce: (raw: string) => unknown;
+  secret?: boolean;
 };
 
 const INTEGER = /^\d+$/;
@@ -55,9 +74,12 @@ const integer = (min: number, max = Number.MAX_SAFE_INTEGER): v.GenericSchema<un
   v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
 
 function define(spec: Spec): Field {
-  const { coerce, ...rest } = spec;
+  const { coerce, secret, ...rest } = spec;
   return {
     ...rest,
+    name:
+      spec.fileKey === undefined ? undefined : (`${secret ? "_" : ""}${spec.prop}` as SettingField),
+    secret: secret ?? false,
     fromString(raw) {
       const parsed = v.safeParse(spec.schema, coerce(raw));
       return parsed.success ? ok(parsed.output) : err(spec.rule);
@@ -113,6 +135,7 @@ const SPECS: readonly Spec[] = [
     schema: v.pipe(v.string(), v.check(isHttpUrl)),
     rule: "must be an http or https URL",
     coerce: asString,
+    secret: true,
   },
   text("telemetry", "environment", "environment", "LIVESPEC_TELEMETRY_ENVIRONMENT"),
   text("telemetry", "release", "release", "LIVESPEC_TELEMETRY_RELEASE"),
@@ -147,3 +170,8 @@ const SPECS: readonly Spec[] = [
 ];
 
 export const FIELDS: readonly Field[] = SPECS.map(define);
+
+/** Settings names in field-table order. */
+export const SETTING_FIELDS: readonly SettingField[] = FIELDS.flatMap((f) =>
+  f.name ? [f.name] : [],
+);

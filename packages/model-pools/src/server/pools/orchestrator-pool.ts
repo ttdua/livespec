@@ -9,7 +9,7 @@ import {
 import { PI_AI_AGENT_ID, type ModelRegistry, type OrchestratorModel } from "../../index.ts";
 import type { PoolsRepository } from "../ports.ts";
 import type { Serial } from "../serial.ts";
-import { traced } from "../traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type OrchestratorPool = {
   listOrchestrator(): Promise<readonly OrchestratorModel[]>;

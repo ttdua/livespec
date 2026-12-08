@@ -16,7 +16,7 @@
  [
   "app-shell",
   "app-daemon",
-  "Entry: argv, single instance, port, URL token, Host/Origin checks, browser open, app data dir, shutdown",
+  "Entry: argv, single instance, port, Host/Origin checks, browser open, app data dir, shutdown",
   [
    "adapter-bun-fork"
   ]
@@ -358,7 +358,10 @@
    "ui-shell-dialogs",
    "project-settings",
    "forge-accounts",
-   "repo-workspace"
+   "repo-workspace",
+   "forge-accounts-remote-ready",
+   "repo-workspace-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -368,7 +371,8 @@
   [
    "ui-shell-dialogs",
    "shaping",
-   "change-lifecycle"
+   "change-lifecycle",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -378,7 +382,10 @@
   [
    "ui-shell-dialogs",
    "references-search",
-   "orchestrator"
+   "orchestrator",
+   "inputs-remote-ready",
+   "references-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -389,7 +396,9 @@
    "ui-shell-dialogs",
    "requests",
    "shaping",
-   "durable-docs"
+   "durable-docs",
+   "durable-docs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -399,7 +408,8 @@
   [
    "ui-shell-dialogs",
    "requests",
-   "units-and-evidence"
+   "units-and-evidence",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -410,7 +420,8 @@
    "ui-shell-dialogs",
    "requests",
    "review-findings",
-   "ship-and-merge"
+   "ship-and-merge",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -420,7 +431,9 @@
   [
    "ui-shell-dialogs",
    "change-lifecycle",
-   "session-pool"
+   "session-pool",
+   "inputs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -429,7 +442,9 @@
   "Specs view of the durable docs",
   [
    "ui-shell-dialogs",
-   "durable-docs"
+   "durable-docs",
+   "durable-docs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -438,7 +453,9 @@
   "Pools, models, deciders settings",
   [
    "ui-shell-dialogs",
-   "decider-system-one"
+   "decider-system-one",
+   "model-pools-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -447,7 +464,9 @@
   "Usage page and cost in the change dialog",
   [
    "ui-shell-dialogs",
-   "usage-metrics"
+   "usage-metrics",
+   "usage-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -466,7 +485,8 @@
   [
    "sqlite-store",
    "domain-contracts",
-   "composition-root"
+   "composition-root",
+   "project-settings"
   ]
  ],
  [
@@ -496,7 +516,113 @@
    "workflow-packs",
    "skill-library",
    "mcp-library",
+   "app-config",
+   "app-config-settings-view",
+   "project-settings-remote-ready",
+   "ui-shell-dialogs-remote-ready"
+  ]
+ ],
+ [
+  "remote-functions",
+  "web-remote-platform",
+  "Live stream idle timeout and heartbeat, guard tests, remote tracing, remote file structure test",
+  [
+   "ui-shell-dialogs",
+   "observability"
+  ]
+ ],
+ [
+  "remote-functions",
+  "app-config-settings-view",
+  "Settings view of AppConfig with sources and redacted secrets; field-mapped write issues",
+  [
    "app-config"
+  ]
+ ],
+ [
+  "remote-functions",
+  "app-events",
+  "App-level domain events (no project) on the EventBus, published after commit",
+  [
+   "domain-contracts",
+   "sqlite-store"
+  ]
+ ],
+ [
+  "remote-functions",
+  "inputs-remote-ready",
+  "List reads and live events for Inputs and routing records",
+  [
+   "inputs"
+  ]
+ ],
+ [
+  "remote-functions",
+  "references-remote-ready",
+  "Resolve many references and the chips of many texts at once",
+  [
+   "references-search"
+  ]
+ ],
+ [
+  "remote-functions",
+  "durable-docs-remote-ready",
+  "Open deltas in one read; delta, lock and version events",
+  [
+   "durable-docs"
+  ]
+ ],
+ [
+  "remote-functions",
+  "project-settings-remote-ready",
+  "Publish app settings changes",
+  [
+   "project-settings",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "repo-workspace-remote-ready",
+  "Clone with progress events and cancel",
+  [
+   "repo-workspace"
+  ]
+ ],
+ [
+  "remote-functions",
+  "forge-accounts-remote-ready",
+  "Stored scope reports, bounded check of all connections, connection events",
+  [
+   "forge-accounts",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "model-pools-remote-ready",
+  "Publish pool changes",
+  [
+   "model-pools",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "usage-remote-ready",
+  "Usage of many changes in one read, field issues, usage settings event",
+  [
+   "usage-metrics",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "ui-shell-dialogs-remote-ready",
+  "Align the merged shell and dialogs with the remote functions rules",
+  [
+   "ui-shell-dialogs",
+   "web-remote-platform"
   ]
  ]
 ]

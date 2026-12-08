@@ -23,10 +23,12 @@ import {
 } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
+import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { GitCli } from "@livespec/repo-git";
+import { usageMigrations } from "@livespec/usage";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -36,7 +38,7 @@ import {
   type SentryBunModule,
 } from "@livespec/telemetry";
 import { ensureDataDir } from "../daemon/data-dir.ts";
-import { AppSettingsToken, type AppDatabase, type Store } from "./tokens.ts";
+import { AppSettingsToken, RetentionSweepToken, type AppDatabase, type Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
@@ -88,6 +90,8 @@ export async function composeApp(
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
       dialogsMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -124,6 +128,7 @@ export async function composeApp(
     telemetry = undefined;
     try {
       await scope.resolve(AppSettingsToken).ensure(deps.home);
+      scope.resolve(RetentionSweepToken).start();
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

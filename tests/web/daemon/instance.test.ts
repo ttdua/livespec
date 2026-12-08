@@ -30,9 +30,9 @@ describe("acquireInstance", () => {
     const r = await acquireInstance(base());
     if (r.kind !== "acquired") throw new Error("expected acquired");
     expect((await stat(file())).mode & 0o777).toBe(0o600);
-    expect(await read()).toEqual({ pid: 1, port: null, token: "" });
-    await r.record(4317, "T");
-    expect(await read()).toEqual({ pid: 1, port: 4317, token: "T" });
+    expect(await read()).toEqual({ pid: 1, port: null });
+    await r.record(4317);
+    expect(await read()).toEqual({ pid: 1, port: 4317 });
     expect((await stat(file())).mode & 0o777).toBe(0o600);
     await r.release();
     expect(await Bun.file(file()).exists()).toBe(false);
@@ -42,7 +42,7 @@ describe("acquireInstance", () => {
     const r = await acquireInstance(base());
     if (r.kind !== "acquired") throw new Error("expected acquired");
     const before = (await stat(file())).ino;
-    await r.record(4317, "T");
+    await r.record(4317);
     expect((await stat(file())).ino).not.toBe(before);
     expect(await readdir(dir)).toEqual(["instance.json"]);
   });
@@ -50,28 +50,36 @@ describe("acquireInstance", () => {
   test("release leaves a file owned by another pid", async () => {
     const r = await acquireInstance(base());
     if (r.kind !== "acquired") throw new Error("expected acquired");
-    await writeFile(file(), JSON.stringify({ pid: 9, port: 1, token: "x" }));
+    await writeFile(file(), JSON.stringify({ pid: 9, port: 1 }));
     await r.release();
     expect((await read()).pid).toBe(9);
   });
 
   test("live instance with healthy probe is running", async () => {
+    const raw = JSON.stringify({ pid: 42, port: 4317 });
+    await writeFile(file(), raw);
+    const r = await acquireInstance(base({ isAlive: () => true, probe: async () => true }));
+    expect(r).toEqual({ kind: "running", port: 4317 });
+    expect(await readFile(file(), "utf8")).toBe(raw);
+  });
+
+  test("older file with a token field is running", async () => {
     const raw = JSON.stringify({ pid: 42, port: 4317, token: "T" });
     await writeFile(file(), raw);
     const r = await acquireInstance(base({ isAlive: () => true, probe: async () => true }));
-    expect(r).toEqual({ kind: "running", port: 4317, token: "T" });
+    expect(r).toEqual({ kind: "running", port: 4317 });
     expect(await readFile(file(), "utf8")).toBe(raw);
   });
 
   test("dead pid is taken over", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
     const r = await acquireInstance(base());
     expect(r.kind).toBe("acquired");
     expect((await read()).pid).toBe(1);
   });
 
   test("alive pid but failing probe is stale", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
     const r = await acquireInstance(base({ isAlive: () => true }));
     expect(r.kind).toBe("acquired");
     expect((await read()).pid).toBe(1);
@@ -83,7 +91,7 @@ describe("acquireInstance", () => {
   });
 
   test("starting instance polls until it has a port", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: null, token: "" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: null }));
     let sleeps = 0;
     const r = await acquireInstance(
       base({
@@ -91,23 +99,23 @@ describe("acquireInstance", () => {
         probe: async () => true,
         sleep: async () => {
           if (++sleeps === 2) {
-            await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+            await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
           }
         },
       }),
     );
-    expect(r).toEqual({ kind: "running", port: 4317, token: "T" });
+    expect(r).toEqual({ kind: "running", port: 4317 });
   });
 
   test("starting instance that never gets a port exhausts the budget", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: null, token: "" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: null }));
     await expect(acquireInstance(base({ isAlive: () => true, waitMs: 100 }))).rejects.toThrow(
       /Another livespec instance is starting/,
     );
   });
 
   test("two concurrent acquisitions on a stale file yield one winner", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
     const alive = (pid: number) => pid === 1 || pid === 2;
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 3)));
     const shared = { isAlive: alive, probe: async () => true, sleep, waitMs: 3000 };
@@ -120,9 +128,9 @@ describe("acquireInstance", () => {
     expect(winner).not.toBe(0);
     const winLock = await (winner === 1 ? a : b);
     if (winLock.kind !== "acquired") throw new Error("expected acquired");
-    await winLock.record(5000, "W");
+    await winLock.record(5000);
     const loser = await (winner === 1 ? b : a);
-    expect(loser).toEqual({ kind: "running", port: 5000, token: "W" });
+    expect(loser).toEqual({ kind: "running", port: 5000 });
     expect((await read()).pid).toBe(winner);
   });
 
@@ -179,7 +187,7 @@ describe("acquireInstance", () => {
   });
 
   test("budget is elapsed time from the injected clock", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: null, token: "" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: null }));
     let t = 0;
     await expect(
       acquireInstance(
@@ -206,7 +214,7 @@ describe("acquireInstance", () => {
   });
 
   test("regression guard: two contenders on a stale lock and stale file, one acquires and one runs", async () => {
-    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317, token: "T" }));
+    await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
     const lock = join(dir, "takeover.lock");
     await writeFile(lock, "x");
     const old = new Date(Date.now() - 10_000);
@@ -222,8 +230,8 @@ describe("acquireInstance", () => {
     ]);
     const winLock = await (winner === 1 ? a : b);
     if (winLock.kind !== "acquired") throw new Error("expected acquired");
-    await winLock.record(5000, "W");
-    expect(await (winner === 1 ? b : a)).toEqual({ kind: "running", port: 5000, token: "W" });
+    await winLock.record(5000);
+    expect(await (winner === 1 ? b : a)).toEqual({ kind: "running", port: 5000 });
     expect((await read()).pid).toBe(winner);
   });
 });

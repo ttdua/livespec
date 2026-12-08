@@ -470,9 +470,10 @@ mod tests {
             name: Some("turn".into()),
             ..Default::default()
         };
-        transaction
-            .extra
-            .insert("url".into(), "http://h/?t=SECRET".into());
+        transaction.extra.insert(
+            "url".into(),
+            "push ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8".into(),
+        );
         let mut envelope = Envelope::new();
         envelope.add_item(transaction);
         transport.send_envelope(envelope);
@@ -481,7 +482,7 @@ mod tests {
         let Some(EnvelopeItem::Transaction(sent)) = sent[0].items().next() else {
             panic!("no transaction in {sent:?}");
         };
-        assert_eq!(sent.extra["url"], "http://h/?t=[Filtered]");
+        assert_eq!(sent.extra["url"], "push [Filtered]");
         assert_eq!(sent.tags.get("service").map(String::as_str), Some(SERVICE));
     }
 }

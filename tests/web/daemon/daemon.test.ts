@@ -69,9 +69,8 @@ function setup(
       calls.serve.push(port);
       if (busy.includes(port)) throw Object.assign(new Error("in use"), { code: "EADDRINUSE" });
       fetchFn = fetch;
-      const bound = port === 0 ? 5555 : port;
       return {
-        port: bound,
+        port,
         stop: async (force?: boolean) => void calls.stops.push(force),
       } as unknown as Bun.Server<undefined>;
     },
@@ -105,7 +104,7 @@ function setup(
   return { deps, calls, signals, exited, fetchFn: () => fetchFn! };
 }
 
-const URL_RE = /^http:\/\/127\.0\.0\.1:4317\/\?t=[A-Za-z0-9_-]{43}$/;
+const URL_RE = /^http:\/\/127\.0\.0\.1:4317\/$/;
 
 describe("runDaemon", () => {
   test("fresh start listens, records, opens browser", async () => {
@@ -114,18 +113,17 @@ describe("runDaemon", () => {
     expect(t.calls.out[0]).toBe("Listening on http://127.0.0.1:4317/");
     expect(t.calls.spawn).toHaveLength(1);
     const url = t.calls.spawn[0]![1]!;
-    expect(url).toMatch(URL_RE);
+    expect(url).toBe("http://127.0.0.1:4317/");
     const rec = JSON.parse(await readFile(instanceFile(), "utf8"));
-    expect(rec.port).toBe(4317);
-    expect(url.endsWith(`?t=${rec.token}`)).toBe(true);
+    expect(rec).toEqual({ pid: process.pid, port: 4317 });
     const res = await t.fetchFn()(
       new Request("http://127.0.0.1:4317/", { headers: { host: "127.0.0.1:4317" } }),
       {} as never,
     );
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(200);
   });
 
-  test("open=false prints the tokened URL, no spawn", async () => {
+  test("open=false prints the app URL, no spawn", async () => {
     const t = setup({ config: { server: { open: false } } });
     await runDaemon(t.deps);
     expect(t.calls.spawn).toHaveLength(0);
@@ -133,17 +131,14 @@ describe("runDaemon", () => {
   });
 
   test("fresh start sets the loopback origin before printing", async () => {
-    const t = setup({
-      config: { server: { open: false } },
-      busy: [4317, 4318, 4319, 4320, 4321, 4322, 4323, 4324, 4325, 4326],
-    });
+    const t = setup({ config: { server: { open: false, port: 4400 } } });
     await runDaemon(t.deps);
-    expect(t.calls.origins).toEqual(["http://127.0.0.1:5555"]);
+    expect(t.calls.origins).toEqual(["http://127.0.0.1:4400"]);
     expect(t.calls.order.indexOf("origin")).toBeLessThan(t.calls.order.indexOf("out"));
   });
 
   test("second launch does not set the origin", async () => {
-    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400 }));
     const t = setup();
     await runDaemon(t.deps);
     expect(t.calls.origins).toEqual([]);
@@ -156,20 +151,20 @@ describe("runDaemon", () => {
   });
 
   test("running instance: no serve, open its URL, exit 0", async () => {
-    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400 }));
     const t = setup();
     await runDaemon(t.deps);
     expect(t.calls.serve).toHaveLength(0);
-    expect(t.calls.spawn[0]![1]).toBe("http://127.0.0.1:4400/?t=tok");
+    expect(t.calls.spawn[0]![1]).toBe("http://127.0.0.1:4400/");
     expect(t.calls.exit).toEqual([0]);
   });
 
   test("running instance with open=false port=9 prints URL", async () => {
-    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400 }));
     const t = setup({ config: { server: { open: false, port: 9 } } });
     await runDaemon(t.deps);
     expect(t.calls.spawn).toHaveLength(0);
-    expect(t.calls.out).toContain("http://127.0.0.1:4400/?t=tok");
+    expect(t.calls.out).toContain("http://127.0.0.1:4400/");
     expect(t.calls.exit).toEqual([0]);
   });
 
@@ -205,8 +200,17 @@ describe("runDaemon", () => {
     expect(await exists(instanceFile())).toBe(false);
   });
 
+  test("busy default port → exit 1 naming 4317", async () => {
+    const t = setup({ busy: [4317] });
+    await runDaemon(t.deps);
+    expect(t.calls.err.join("\n")).toContain("4317");
+    expect(t.calls.exit).toEqual([1]);
+    expect(t.calls.serve).toEqual([4317]);
+    expect(await exists(instanceFile())).toBe(false);
+  });
+
   test("acquire failure → exit 1 with message", async () => {
-    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: null, token: "" }));
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: null }));
     const t = setup({ instanceWaitMs: 50 });
     await runDaemon(t.deps);
     expect(t.calls.err.join("\n")).toContain("Another livespec instance");
@@ -235,14 +239,18 @@ describe("runDaemon", () => {
   });
 
   test("guard uses the port returned by serve", async () => {
-    const t = setup({ busy: [4317, 4318, 4319, 4320, 4321, 4322, 4323, 4324, 4325, 4326] });
+    const t = setup({ config: { server: { port: 5555 } } });
     await runDaemon(t.deps);
-    const token = JSON.parse(await readFile(instanceFile(), "utf8")).token;
-    const res = await t.fetchFn()(
-      new Request(`http://127.0.0.1:5555/x?t=${token}`, { headers: { host: "127.0.0.1:5555" } }),
+    const ok = await t.fetchFn()(
+      new Request("http://127.0.0.1:5555/x", { headers: { host: "127.0.0.1:5555" } }),
       {} as never,
     );
-    expect(res.status).toBe(303);
+    expect(ok.status).toBe(200);
+    const denied = await t.fetchFn()(
+      new Request("http://127.0.0.1:4317/x", { headers: { host: "127.0.0.1:4317" } }),
+      {} as never,
+    );
+    expect(denied.status).toBe(403);
   });
 
   test("SIGTERM runs hooks, removes instance file, exit 0", async () => {
@@ -323,7 +331,7 @@ describe("runDaemon", () => {
   });
 
   test("second launch does not compose", async () => {
-    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400, token: "tok" }));
+    await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400 }));
     const t = setup();
     await runDaemon(t.deps);
     expect(t.calls.compose).toBe(0);

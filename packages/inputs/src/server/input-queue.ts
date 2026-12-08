@@ -10,7 +10,7 @@ import type { Input, InputTransition } from "../domain/values.ts";
 import { acknowledge } from "./acknowledge.ts";
 import type { InputsDeps } from "./deps.ts";
 import { enqueue } from "./enqueue.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type InputQueue = {
   enqueue(raw: unknown): Async<{ input: Input; added: boolean }, "invalid-input">;
