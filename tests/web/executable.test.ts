@@ -517,5 +517,6 @@ test("MCP endpoint answers through the guard on both hosts", async () => {
   expect(statusLine(viaLocalhost)).toContain("401");
   const getLocalhost = await rawRequest(port, host, { method: "GET", path: "/mcp" });
   expect(statusLine(getLocalhost)).not.toContain("307");
+  expect(statusLine(getLocalhost)).toMatch(/ 40[15] /);
   expect((await post({ origin: "https://evil.example" })).status).toBe(403);
 });

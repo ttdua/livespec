@@ -4,7 +4,10 @@ export type FetchHandler = (
 ) => Response | Promise<Response>;
 
 export const HEALTH_PATH = "/_livespec/health" as const;
-/** The MCP endpoint authenticates with its own bearer token. */
+/**
+ * The exact path `/mcp` is exempt from the localhost page-load redirect (like the health route)
+ * and authenticates with its own bearer session token; `/mcp/*` is not exempt.
+ */
 export const MCP_PATH = "/mcp" as const;
 
 interface GuardOptions {

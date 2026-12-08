@@ -102,6 +102,17 @@ describe("guard", () => {
     expect((await send("/mcp/x", { host: "localhost:4317" })).status).toBe(307);
   });
 
+  test("localhost Origin passes the check", async () => {
+    const { send, calls } = setup();
+    const r = await send(
+      "/mcp",
+      { host: "localhost:4317", origin: "http://localhost:4317" },
+      "POST",
+    );
+    expect(r.status).toBe(200);
+    expect(calls()).toBe(1);
+  });
+
   test("MCP keeps the Host and Origin checks", async () => {
     const { send, calls } = setup();
     expect((await send("/mcp", { origin: "https://evil.example" }, "POST")).status).toBe(403);
