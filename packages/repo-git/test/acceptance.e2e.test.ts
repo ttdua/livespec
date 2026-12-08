@@ -318,6 +318,9 @@ describe("SpecsExport with real git", () => {
   test("pull request diff shows the spec changes", async () => {
     const { exported } = must(await svc.exportAndPush(target(), { auth }));
     expect(exported).not.toBeNull();
+    expect(gitSync(worktree, env, "log", "-1", "--format=%s").trim()).toBe(
+      `docs(specs): export ${CHANGE}`,
+    );
     expect(await server.branchHead(`acme/${ref.repo}`, branch)).toBe(exported);
     const fresh = join(makeTemp(), "fresh");
     must(await git.clone(url(), fresh, auth));
@@ -354,7 +357,25 @@ describe("SpecsExport with real git", () => {
 
   test("token never logged on export and push", async () => {
     must(await svc.exportAndPush(target(), { auth }));
+    expect(logger.entries.some((e) => e.msg === "specs.exported")).toBe(true);
+    const names = tracer.spans.map((s) => s.name);
+    expect(names).toContain("specs.export");
+    expect(names).toContain("specs.exportAndPush");
     expect(JSON.stringify(logger.entries)).not.toContain(TOKEN);
     expect(JSON.stringify(tracer.spans)).not.toContain(TOKEN);
+  }, 30_000);
+
+  test("token never logged when the push fails", async () => {
+    const bad = { username: USER, token: "wrong-token-xyz" };
+    const result = await svc.exportAndPush(target(), { auth: bad });
+    expect(codeOf(result)).toBe("unauthorized");
+    expect(tracer.spans.map((s) => s.name)).toContain("specs.exportAndPush");
+    const recorded = JSON.stringify([logger.entries, tracer.spans]);
+    expect(recorded).not.toContain("wrong-token-xyz");
+    expect(recorded).not.toContain(TOKEN);
+    if (!result.ok) {
+      expect(result.error.message).not.toContain("wrong-token-xyz");
+      expect(JSON.stringify(result.error)).not.toContain("wrong-token-xyz");
+    }
   }, 30_000);
 });
