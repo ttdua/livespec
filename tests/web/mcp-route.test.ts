@@ -53,6 +53,7 @@ async function setup() {
     store: ts.db,
     clock,
     ids: new SequentialIdGenerator(),
+    skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     logger: noopLogger,
     tracer,
     forge: fakeForgeAdapters(),

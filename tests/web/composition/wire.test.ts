@@ -19,6 +19,7 @@ import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
+import { skillsMigrations } from "@livespec/skills/server";
 import { transact } from "@livespec/store";
 import { usageMigrations } from "@livespec/usage";
 import { ManualScheduler, StaticPriceCatalog, usageRecord } from "@livespec/usage/testing";
@@ -50,6 +51,7 @@ import {
   UsageReportsToken,
   UsageSettingsToken,
   UsageToken,
+  SkillLibraryToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -72,6 +74,7 @@ const MODULES = [
   inputsMigrations,
   poolsMigrations,
   usageMigrations,
+  skillsMigrations,
 ];
 
 describe("wireApp", () => {
@@ -88,6 +91,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
     });
@@ -105,6 +109,7 @@ describe("wireApp", () => {
     app.resolve(UsagePricesToken);
     app.resolve(UsageSettingsToken);
     app.resolve(RetentionSweepToken);
+    expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
@@ -127,6 +132,7 @@ describe("wireApp", () => {
       store: ts.db,
       clock,
       ids: new SequentialIdGenerator(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       logger: noopLogger,
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
@@ -182,6 +188,7 @@ describe("wireApp", () => {
       store: ts.db,
       clock: new ManualClock(new Date("2026-12-08T00:00:00Z")),
       ids: new SequentialIdGenerator(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       logger: noopLogger,
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
@@ -217,6 +224,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     });
     const queued = await app.resolve(InputQueueToken).enqueue({
       projectId: "p-1",
@@ -243,6 +251,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       referenceSources: [
@@ -294,6 +303,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git,
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
     });
@@ -321,6 +331,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
     });
@@ -342,6 +353,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge,
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
     });
@@ -384,6 +396,7 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       store: ts.db,
@@ -406,6 +419,7 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       store: ts.db,
@@ -435,6 +449,7 @@ describe("wireApp MCP bindings", () => {
       store: db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       logger: noopLogger,
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
