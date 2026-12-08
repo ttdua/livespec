@@ -21,7 +21,7 @@ The product choices are in `brainstorm.md`; this file records how they are built
 ### D1 Folder layout (svelte-coding-standards R4)
 - `src/lib/features/shell/`: project header, navigation, badge (`components/`, `hooks/`, `remote/attention.remote.ts`, `remote/project.remote.ts`, `server/`).
 - `src/lib/features/dialogs/`: stack, layout, registry, drafts, item watch (`domain/` pure stack and URL codec, `hooks/`, `components/`, `remote/{item,draft}.remote.ts`, `server/`, `schemas/`).
-- `src/lib/features/dev-fixture/`: the fixture dialog kind, registered only when `dev` (`$app/env`) is true.
+- `src/lib/features/dev-fixture/`: the fixture dialog kind, its in-memory sources and dev-only commands; selected at build time through `#dev-extensions` / `#dev-adapters` (D11), so it is wired only on the development server.
 - `src/lib/shared/components/ui/`: shadcn-svelte components, vendored as generated; they are exempt from the structure check's R4 naming (its findings under that folder are filtered) but not from `svelte-check` and `oxlint`; `src/lib/shared/hooks/use-shortcuts.svelte.ts`.
 - Routes only compose: root `+layout.svelte` (shell frame + dialog host), `/projects/[project]/+page.svelte` (Changes, the default view), `/projects/[project]/shapings`, `/projects/[project]/specs`.
 
@@ -31,7 +31,7 @@ Tailwind CSS 4 through `@tailwindcss/vite`; shadcn-svelte initialised with `comp
 ### D3 Stack model and URL
 - Pure domain `DialogStack` (`domain/stack.ts`): an ordered list of `DialogRef { kind, id }`; operations `open(ref)` (push; opening the ref already on top is a no-op), `closeTop()`, `closeAbove(index)`.
 - URL codec (`domain/stack-url.ts`): one repeated search parameter `d`, value `<kind>:<id>` (`URLSearchParams` encodes the id, which may contain `/` or `:`; the kind is `[a-z][a-z0-9-]*`). Entries that do not parse are dropped. Other parameters and the path are preserved.
-- The URL is the source of truth: the stack hook derives the stack from `page.url`. Opening pushes a history entry (`goto(url, { noScroll: true, keepFocus: true })`). Closing: when the entries to remove were pushed in this tab, `history.go(-n)`; otherwise (deep link, reload) `goto(url, { replaceState: true })`. The pushed count lives in one stack instance shared through `createContext` from the root layout; the decision is a pure function `planClose(length, index, pushed)` in `domain/`. So `Esc` and Back both close the top dialog, and Back never reopens a closed dialog.
+- The URL is the source of truth: the stack hook derives the stack from `page.url`. Opening pushes a history entry with kit 3 `goto(url, { reset: false, state: { dialogsPushed: n + 1 } })`, so each entry this tab pushed records how many dialogs it pushed up to and including itself. Closing reads that count from `page.state.dialogsPushed` (0 for entries loaded from a URL or reached by other navigation): the pure `planClose(length, index, pushed)` in `domain/` returns `back` (`history.go(-steps)`) when every dialog to close was pushed in this tab, otherwise `replace` (`goto(url, { replace: true, reset: false })`). One stack instance is shared through `createContext` from the root layout. So `Esc` and Back both close the top dialog, and Back never reopens a closed dialog.
 - Why not `pushState` shallow routing: the stack must survive a reload and be shareable, which needs a real URL anyway, and the pages have no `load` to skip.
 
 ### D4 Dialog rendering and state
