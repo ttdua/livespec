@@ -17,8 +17,8 @@ Blocked by: none
 
 Blocked by: 2
 
-- [ ] 3.1 `aggregate(records, priceOf, groupBy, timeZone)` for the eight groupings with the no-key row, token totals and cache hit rate; day keys through `Intl.DateTimeFormat`
-- [ ] 3.2 Property-style test: 1,000 generated records, totals equal the sum of rows for every grouping and status
+- [x] 3.1 `aggregate(records, priceOf, groupBy, timeZone)` for the eight groupings with the no-key row, token totals and cache hit rate; day keys through `Intl.DateTimeFormat`
+- [x] 3.2 Property-style test: 1,000 generated records, totals equal the sum of rows for every grouping and status
 
 ## 4. Workflow metrics domain
 
