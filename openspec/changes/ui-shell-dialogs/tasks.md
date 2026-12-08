@@ -22,8 +22,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Pure matcher in `src/lib/shared/utils/shortcuts.ts` (key spec parse, modifier match, text-field guard, scope selection, duplicate check) with tests
-- [ ] 3.2 Hook `src/lib/shared/hooks/use-shortcuts.svelte.ts` (one window listener, `global` and per-dialog scopes, only the top dialog's scope active) exposed through a context from the root layout
+- [x] 3.1 Pure matcher in `src/lib/shared/utils/shortcuts.ts` (key spec parse, modifier match, text-field guard, scope selection, duplicate check) with tests
+- [x] 3.2 Hook `src/lib/shared/hooks/use-shortcuts.svelte.ts` (one window listener, `global` and per-dialog scopes, only the top dialog's scope active) exposed through a context from the root layout
 
 ## 4. Live stream helper
 
