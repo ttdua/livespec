@@ -28,11 +28,12 @@ export function createReferenceSearch(deps: {
   const { db, tracer } = deps;
   return {
     search: (projectId, query, options) => {
-      const kind = parseQuery(query).kind;
+      const parsed = parseQuery(query);
+      const kind = parsed.kind;
       const attributes = { "project.id": projectId, ...(kind && { "reference.kind": kind }) };
       return tracer.span(
         "references.search",
-        () => searchItems(db, projectId, query, clampLimit(options?.limit)),
+        () => searchItems(db, projectId, parsed, clampLimit(options?.limit)),
         attributes,
       );
     },

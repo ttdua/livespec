@@ -1,7 +1,7 @@
 import type { ProjectId } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import { formatReference } from "../domain/reference.ts";
-import { parseQuery } from "../domain/query.ts";
+import type { SearchQuery } from "../domain/query.ts";
 import type { ReferencesTables } from "../store/schema.ts";
 import { textMatches, titlesOf, type TitleRow } from "../store/search-queries.ts";
 import type { ReferenceKind } from "../domain/kinds.ts";
@@ -36,10 +36,9 @@ function toResult(row: TitleRow): SearchResult {
 export async function searchItems(
   db: Kysely<ReferencesTables>,
   projectId: ProjectId,
-  raw: string,
+  query: SearchQuery,
   limit: number,
 ): Promise<readonly SearchResult[]> {
-  const query = parseQuery(raw);
   const rows = await titlesOf(db, projectId, query.kind);
   const inText = await textMatches(db, projectId, query.kind, query.term);
   const candidates: Candidate[] = [];

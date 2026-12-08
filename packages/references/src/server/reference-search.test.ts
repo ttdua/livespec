@@ -101,3 +101,24 @@ test("Resolve spans", async () => {
     { name: "references.resolve", attributes: { "project.id": "p1" } },
   ]);
 });
+
+async function seededService(count: number) {
+  const db = await newDb();
+  await seed(db, p1, ...Array.from({ length: count }, (_, i) => item(`cache ${i}`)));
+  return createReferenceSearch({ db, tracer: recordingTracer() });
+}
+
+test("limit 0 is clamped to one result", async () => {
+  const svc = await seededService(5);
+  expect(await svc.search(p1, "cache", { limit: 0 })).toHaveLength(1);
+});
+
+test("limit 99 is clamped to fifty results", async () => {
+  const svc = await seededService(60);
+  expect(await svc.search(p1, "cache", { limit: 99 })).toHaveLength(50);
+});
+
+test("default limit is twenty results", async () => {
+  const svc = await seededService(25);
+  expect(await svc.search(p1, "cache")).toHaveLength(20);
+});

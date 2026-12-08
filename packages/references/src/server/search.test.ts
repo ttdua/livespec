@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { formatReference } from "../domain/reference.ts";
-import { searchItems } from "./search.ts";
+import { parseQuery } from "../domain/query.ts";
+import { searchItems as search } from "./search.ts";
 import { item, newDb, p1, p2, seed } from "./test-support.ts";
 
 async function titles(
@@ -10,7 +11,7 @@ async function titles(
 ) {
   const db = await newDb();
   await setup(db);
-  return (await searchItems(db, p1, query, limit)).map((r) => r.title);
+  return (await search(db, p1, parseQuery(query), limit)).map((r) => r.title);
 }
 
 test("Typo finds the item", async () => {
@@ -53,7 +54,7 @@ test("Kind prefix filters", async () => {
     );
   const db = await newDb();
   await run(db);
-  const out = await searchItems(db, p1, "req:rate limit", 20);
+  const out = await search(db, p1, parseQuery("req:rate limit"), 20);
   expect(out.map((r) => r.kind)).toEqual(["requirement"]);
 });
 
@@ -121,25 +122,18 @@ test("Open and recent first", async () => {
     );
   const db = await newDb();
   await run(db);
-  expect((await searchItems(db, p1, "chg:cache", 20)).map((r) => r.id)).toEqual([
+  expect((await search(db, p1, parseQuery("chg:cache"), 20)).map((r) => r.id)).toEqual([
     "o11",
     "o10",
     "closed",
   ]);
 });
 
-test("limits: 0 → 1 max semantics via clamp, default 20, 99 → 50", async () => {
-  const db = await newDb();
-  await seed(db, p1, ...Array.from({ length: 60 }, (_, i) => item(`cache ${i}`)));
-  expect(await searchItems(db, p1, "cache", 1)).toHaveLength(1);
-  expect(await searchItems(db, p1, "cache", 50)).toHaveLength(50);
-});
-
 test("FTS syntax query does not throw", async () => {
   const db = await newDb();
   await seed(db, p1, item("a"));
-  expect(await searchItems(db, p1, 'a"b* NEAR', 20)).toEqual([]);
-  expect(await searchItems(db, p1, "x-y:z OR (", 20)).toEqual([]);
+  expect(await search(db, p1, parseQuery('a"b* NEAR'), 20)).toEqual([]);
+  expect(await search(db, p1, parseQuery("x-y:z OR ("), 20)).toEqual([]);
 });
 
 test("Non-ASCII case folding", async () => {
@@ -150,13 +144,13 @@ test("Non-ASCII case folding", async () => {
     item("Équipe Retry", { id: "t" }),
     item("Notes", { id: "x", text: "voir ÉQUIPE demain" }),
   );
-  const ids = (await searchItems(db, p1, "équipe", 20)).map((r) => r.id);
+  const ids = (await search(db, p1, parseQuery("équipe"), 20)).map((r) => r.id);
   expect(ids).toEqual(["t", "x"]);
 });
 
 test("results carry the reference text", async () => {
   const db = await newDb();
   await seed(db, p1, item("Per IP", { id: "a/b", version: 3 }));
-  const [r] = await searchItems(db, p1, "per", 20);
+  const [r] = await search(db, p1, parseQuery("per"), 20);
   expect(r?.reference).toBe(formatReference({ kind: "change", id: "a/b", version: 3 }));
 });
