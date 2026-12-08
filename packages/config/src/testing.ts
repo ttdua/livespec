@@ -4,6 +4,7 @@ import { ConfigError } from "./errors.ts";
 import type { ConfigFileStore } from "./file-store.ts";
 import { patchConfigText, readConfigText } from "./file-text.ts";
 import { deepFreeze } from "./freeze.ts";
+import { createConfigSettings, type ConfigSettings } from "./settings/service.ts";
 
 export type DeepPartial<T> = {
   [K in keyof T]?: T[K] extends readonly unknown[]
@@ -24,6 +25,28 @@ export function testAppConfig(overrides: DeepPartial<AppConfig> = {}): AppConfig
     log: { ...base.log, ...overrides.log },
     forge: { ...base.forge, ...overrides.forge },
   });
+}
+
+/** A settings service over an in-memory file, with fixed argv, env and platform for tests. */
+export function createTestConfigSettings(
+  opts: {
+    argv?: string[];
+    env?: Record<string, string>;
+    file?: string;
+    platform?: NodeJS.Platform;
+  } = {},
+): { settings: ConfigSettings; store: ConfigFileStore & { text(): string } } {
+  const store = createMemoryConfigFileStore(opts.file ?? "");
+  const settings = createConfigSettings({
+    input: {
+      argv: opts.argv ?? [],
+      env: { LIVESPEC_DATA_DIR: "/tmp/livespec-test", ...opts.env },
+      platform: opts.platform ?? "linux",
+      home: "/home/test",
+    },
+    store,
+  });
+  return { settings, store };
 }
 
 /** An in-memory `ConfigFileStore` over the same patch and validation logic as the file store. */
