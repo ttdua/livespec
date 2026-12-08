@@ -983,7 +983,8 @@ Review rounds, findings, verification and routing.
 ### In scope (approved)
 
 - Rounds at `HEAD`; subjects: whole change always, personas by tags.
-- Findings (severity, location, evidence, fix); aggregation; verifier verdicts (refuted = disputed).
+- Findings (severity, location, evidence, fix) through `submit_findings` (1 to N per call, any number of calls); aggregation; verifier verdicts (refuted = disputed).
+- `complete_review` closes a round with no verdict; the application derives `review-clean` from the findings, verdicts and rebuttals, and emits `review.finished` (ids from the dispatch, `unitId` only for unit-scoped reviews, findings recorded in the round).
 - Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.
 - Rebuttals; the `review-clean` check; review-round cap 3.
 
@@ -1814,6 +1815,7 @@ The livespec MCP server and the role-scoped tool registry.
 - Session tokens bound to project, Shaping or change, role and task.
 - Tool registry: modules register tools with Valibot schemas and the roles allowed; every call validated against the arguments schema and a state hook; tools appear as `mcp__livespec__<name>`.
 - No tool may declare an answer, approval or outcome parameter (registry check).
+- Item tools: a registry helper for tools that take 1 to N items, validating each item on its own and returning one result per item (stored or refused with the reason).
 - Shared read tools `get_status`, `read_item`, `search_project`, `read_forge` wired to ports.
 - Call audit log.
 
@@ -1821,6 +1823,7 @@ The livespec MCP server and the role-scoped tool registry.
 
 - A token for one role cannot call another role's tool.
 - A tool with an answer-like parameter cannot be registered.
+- An item tool called with valid and invalid items stores the valid ones and returns a reason for each invalid one.
 - The read tools work against the fakes.
 
 ### Provides to later changes
@@ -1877,7 +1880,7 @@ The Shaping agent's livespec tools.
 
 ### In scope (approved)
 
-- `record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.
+- `record_findings` (1 to N per call), `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.
 
 ### Acceptance criteria
 
@@ -1934,8 +1937,9 @@ The main agent's and subagents' livespec tools.
 
 ### In scope (approved)
 
-- Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_finding`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.
-- Subagents: `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_finding`, `complete_review`, `submit_verdict`.
+- Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_findings`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.
+- Subagents: `record_scout_findings`, `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_findings`, `complete_review`, `submit_verdict`.
+- Item tools (`edit_spec_delta`, `rebut_findings`, `write_durable_docs_table`, `record_scout_findings`, `submit_findings`) take 1 to N items, may be called any number of times, and answer each item on its own.
 - State validation per phase kind (for example `start_unit` only in a `build` phase).
 
 ### Acceptance criteria
