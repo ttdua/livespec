@@ -1,4 +1,11 @@
-import { domainError, err, ok, type DomainError, type Result, type UnitId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type Result,
+  type UnitId,
+} from "@livespec/contracts";
 import { changePath, isName, unitPath } from "../workspace/names.ts";
 import type { VerifyRunRequest, VerifyTarget } from "./types.ts";
 

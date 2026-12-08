@@ -12,8 +12,7 @@ const req = (over: Partial<VerifyRunRequest> = {}): VerifyRunRequest => ({
   timeoutMs: 1000,
   ...over,
 });
-const baseReq = (base: string) =>
-  req({ target: { kind: "base", ref: REF, base } as VerifyTarget });
+const baseReq = (base: string) => req({ target: { kind: "base", ref: REF, base } as VerifyTarget });
 const code = (r: ReturnType<typeof validateRequest>) => (r.ok ? "ok" : r.error.code);
 
 test("empty or whitespace command is refused", () => {
@@ -55,7 +54,9 @@ test("base revisions are validated", () => {
 test("unit id comes from the target", () => {
   const u = validateRequest(req({ target: { kind: "unit", ref: { ...REF, unit: "form" } } }));
   expect(u.ok && String(u.value.unitId)).toBe("form");
-  const b = validateRequest(req({ target: { kind: "base", ref: REF, unit: "form", base: "main" } }));
+  const b = validateRequest(
+    req({ target: { kind: "base", ref: REF, unit: "form", base: "main" } }),
+  );
   expect(b.ok && String(b.value.unitId)).toBe("form");
   const c = validateRequest(req());
   expect(c.ok && c.value.unitId).toBeUndefined();

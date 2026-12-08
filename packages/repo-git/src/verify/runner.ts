@@ -13,26 +13,30 @@ const notFound = (id: VerifyRunId) => err(domainError("not-found", `verify run $
 /** Closes one interrupted run as `cannot-run`/`cancelled`; true when it was closed. */
 async function recoverOne(ctx: RunnerContext, run: VerifyRun): Promise<boolean> {
   const { deps } = ctx;
-  const committed = await transact<VerifyDb, DomainEvent, boolean>(deps.db, deps.clock, async (uow) => {
-    const changed = await createRunRepository(uow.trx).finish(run.id, {
-      outcome: "cannot-run",
-      reason: "cancelled",
-      durationMs: 0,
-      outputTail: "",
-      finishedAt: deps.clock.now(),
-    });
-    if (changed) {
-      uow.recordEvent(
-        verifyEvent(ctx, "verify.finished", run.projectId, {
-          runId: run.id,
-          changeId: run.changeId,
-          ...(run.unitId === undefined ? {} : { unitId: run.unitId }),
-          outcome: "cannot-run",
-        }),
-      );
-    }
-    return changed;
-  });
+  const committed = await transact<VerifyDb, DomainEvent, boolean>(
+    deps.db,
+    deps.clock,
+    async (uow) => {
+      const changed = await createRunRepository(uow.trx).finish(run.id, {
+        outcome: "cannot-run",
+        reason: "cancelled",
+        durationMs: 0,
+        outputTail: "",
+        finishedAt: deps.clock.now(),
+      });
+      if (changed) {
+        uow.recordEvent(
+          verifyEvent(ctx, "verify.finished", run.projectId, {
+            runId: run.id,
+            changeId: run.changeId,
+            ...(run.unitId === undefined ? {} : { unitId: run.unitId }),
+            outcome: "cannot-run",
+          }),
+        );
+      }
+      return changed;
+    },
+  );
   await publishAfterCommit(deps.bus, committed.events, deps.logger);
   await cleanupBase(ctx, run);
   return committed.value;

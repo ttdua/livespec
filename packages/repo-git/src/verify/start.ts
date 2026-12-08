@@ -3,14 +3,18 @@ import {
   domainError,
   err,
   ok,
-
-
   type Async,
   type DomainEvent,
   type VerifyRunId,
 } from "@livespec/contracts";
 import { transact } from "@livespec/store";
-import { redactAll, secretsOf, verifyEvent, type InflightRun, type RunnerContext } from "./context.ts";
+import {
+  redactAll,
+  secretsOf,
+  verifyEvent,
+  type InflightRun,
+  type RunnerContext,
+} from "./context.ts";
 import { executeRun } from "./execute.ts";
 import { logFinished, notify } from "./finish.ts";
 import { createRunRepository } from "./run-repository.ts";
@@ -19,7 +23,8 @@ import type { VerifyDb, VerifyRun, VerifyRunRequest } from "./types.ts";
 
 type StartError = "invalid-request" | "busy";
 
-const busy = (runId: VerifyRunId) => err(domainError("busy", "a run is already in flight", { runId }));
+const busy = (runId: VerifyRunId) =>
+  err(domainError("busy", "a run is already in flight", { runId }));
 
 const memoKey = (req: ValidRequest, baseSha: string): string =>
   JSON.stringify([req.projectId, req.changeId, req.unitId ?? null, baseSha, req.command]);
@@ -29,11 +34,7 @@ function findBusy(ctx: RunnerContext, key: string): VerifyRunId | undefined {
   return undefined;
 }
 
-function newRun(
-  ctx: RunnerContext,
-  req: ValidRequest,
-  baseSha: string | undefined,
-): VerifyRun {
+function newRun(ctx: RunnerContext, req: ValidRequest, baseSha: string | undefined): VerifyRun {
   return {
     id: ctx.deps.ids.next("verify-run"),
     projectId: req.projectId,
@@ -65,27 +66,31 @@ async function insertStarted(
   run: VerifyRun,
   finishNow: boolean,
 ): Promise<void> {
-  const committed = await transact<VerifyDb, DomainEvent, void>(ctx.deps.db, ctx.deps.clock, async (uow) => {
-    const repo = createRunRepository(uow.trx);
-    await repo.insert(run);
-    uow.recordEvent(startedEvent(ctx, run));
-    if (!finishNow) return;
-    await repo.finish(run.id, {
-      outcome: "cannot-run",
-      reason: "spawn-error",
-      durationMs: 0,
-      outputTail: "",
-      finishedAt: ctx.deps.clock.now(),
-    });
-    uow.recordEvent(
-      verifyEvent(ctx, "verify.finished", run.projectId, {
-        runId: run.id,
-        changeId: run.changeId,
-        ...(run.unitId === undefined ? {} : { unitId: run.unitId }),
+  const committed = await transact<VerifyDb, DomainEvent, void>(
+    ctx.deps.db,
+    ctx.deps.clock,
+    async (uow) => {
+      const repo = createRunRepository(uow.trx);
+      await repo.insert(run);
+      uow.recordEvent(startedEvent(ctx, run));
+      if (!finishNow) return;
+      await repo.finish(run.id, {
         outcome: "cannot-run",
-      }),
-    );
-  });
+        reason: "spawn-error",
+        durationMs: 0,
+        outputTail: "",
+        finishedAt: ctx.deps.clock.now(),
+      });
+      uow.recordEvent(
+        verifyEvent(ctx, "verify.finished", run.projectId, {
+          runId: run.id,
+          changeId: run.changeId,
+          ...(run.unitId === undefined ? {} : { unitId: run.unitId }),
+          outcome: "cannot-run",
+        }),
+      );
+    },
+  );
   await publishAfterCommit(ctx.deps.bus, committed.events, ctx.deps.logger);
 }
 
@@ -125,7 +130,13 @@ async function startValid(ctx: RunnerContext, req: ValidRequest): Async<VerifyRu
     busyKey = targetDirectory(req.target);
   } else {
     busyKey = memoKey(req, baseSha);
-    const memo = await ctx.repo.findMemo(req.projectId, req.changeId, req.unitId, baseSha, req.command);
+    const memo = await ctx.repo.findMemo(
+      req.projectId,
+      req.changeId,
+      req.unitId,
+      baseSha,
+      req.command,
+    );
     if (memo !== undefined && !ctx.inflight.has(memo.id)) return ok(memo);
   }
   const other = findBusy(ctx, busyKey);
@@ -142,16 +153,11 @@ export function startRun(
   queue: { run<T>(key: string, fn: () => Promise<T>): Promise<T> },
   raw: VerifyRunRequest,
 ): Async<VerifyRun, StartError> {
-  return traced(
-    ctx.deps.tracer,
-    "verify.start",
-    { targetKind: raw.target.kind },
-    async (span) => {
-      const valid = validateRequest(raw);
-      if (!valid.ok) return valid;
-      const result = await queue.run(valid.value.projectId, () => startValid(ctx, valid.value));
-      if (result.ok) span.setAttribute("runId", result.value.id);
-      return result;
-    },
-  );
+  return traced(ctx.deps.tracer, "verify.start", { targetKind: raw.target.kind }, async (span) => {
+    const valid = validateRequest(raw);
+    if (!valid.ok) return valid;
+    const result = await queue.run(valid.value.projectId, () => startValid(ctx, valid.value));
+    if (result.ok) span.setAttribute("runId", result.value.id);
+    return result;
+  });
 }

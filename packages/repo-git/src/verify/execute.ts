@@ -3,7 +3,12 @@ import { publishAfterCommit } from "@livespec/contracts/app";
 import { verifyBasePath } from "../workspace/names.ts";
 import { changePath } from "../workspace/names.ts";
 import { DEPENDENCY_FOLDERS } from "./dependency-links.ts";
-import { secretsOf, verifyEvent, DEFAULT_OUTPUT_INTERVAL_MS, type RunnerContext } from "./context.ts";
+import {
+  secretsOf,
+  verifyEvent,
+  DEFAULT_OUTPUT_INTERVAL_MS,
+  type RunnerContext,
+} from "./context.ts";
 import { finishRun, logFinished, notify, toRunResult } from "./finish.ts";
 import { targetDirectory } from "./targets.ts";
 import { createOutputThrottle } from "./throttle.ts";
@@ -73,7 +78,13 @@ function outputThrottle(ctx: RunnerContext, run: VerifyRun) {
     publish: (tail) =>
       publishAfterCommit(
         deps.bus,
-        [verifyEvent(ctx, "verify.output", run.projectId, { runId: run.id, changeId: run.changeId, tail })],
+        [
+          verifyEvent(ctx, "verify.output", run.projectId, {
+            runId: run.id,
+            changeId: run.changeId,
+            tail,
+          }),
+        ],
         deps.logger,
       ),
   });
@@ -132,11 +143,7 @@ export function executeRun(
       }
       let finished = run;
       try {
-        finished = await finishRun(
-          ctx,
-          run,
-          toRunResult(outcome, secrets, ctx.deps.clock.now()),
-        );
+        finished = await finishRun(ctx, run, toRunResult(outcome, secrets, ctx.deps.clock.now()));
         span.setAttribute("outcome", outcome.kind);
         logFinished(ctx, finished);
         await notify(ctx, finished);
