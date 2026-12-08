@@ -86,3 +86,11 @@ Blocked by: 1, 5, 7, 8
 - [x] 9.7 E2E `tests/e2e/shell.e2e.ts`: navigation order and current, switching, unknown and malformed project, badge hidden at 0
 - [x] 9.8 Built-binary Playwright check that `d=fixture:a` shows "Not found" naming `fixture` and `a` (`tests/e2e/binary.e2e.ts`)
 - [x] 9.9 `bun run check` and `bun run test:e2e` green
+
+## 10. Build-time development extensions
+
+Blocked by: 9
+
+- [ ] 10.1 `#dev-extensions` import entry and resolver in `vite.config.ts` (`src/dev/extensions.ts` for `vite dev`, `src/dev/none.ts` otherwise) with the `DevExtensions` type (design D11)
+- [ ] 10.2 `routes/dialog-kinds.ts` and `hooks.server.ts` use `devExtensions`; remove `devOnly()`, the fixture `if (dev)` branches and the dynamic fixture imports; remove the now unneeded `draft.remote.ts` import from `hooks.server.ts`
+- [ ] 10.3 Test that the built server contains no fixture code (`tests/web/executable.test.ts` or a repository test on `apps/web/build/server`), keeping `binary.e2e.ts` and the dev e2e suite green

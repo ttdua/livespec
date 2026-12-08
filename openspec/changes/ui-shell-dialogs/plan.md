@@ -48,6 +48,7 @@
 | `planClose`, `isStale` | new | `planClose(length: number, index: number, pushed: number): { kind: "back"; steps: number } \| { kind: "replace" } \| { kind: "none" }` (closing everything above `index`; `index = -1` closes all; `back` when `0 < steps <= pushed`); `isStale(rendered: string \| undefined, latest: string \| null \| undefined): boolean` (true when `latest !== undefined` and `rendered !== undefined` and they differ) in `features/dialogs/domain/{close-plan,staleness}.ts` | no |
 | `appScope` | new | `appScope(): Promise<Scope>` in `apps/web/src/lib/server/composition/app-scope.ts`: installed app (`currentApp()`) or, in dev, the dev holder now in `hooks.server.ts` (moved here; `hooks.server.ts` calls it) | no |
 | `DialogKind` | new | `interface DialogKind { readonly kind: string; readonly groups: readonly { id: string; label: string }[]; readonly Main: Component<MainPanelProps> }`; `MainPanelProps = { item: ItemView; stale: boolean; dialogKey: string }` in `features/dialogs/dialog-kind.ts` | yes |
+| `#dev-extensions` | new | `apps/web/package.json` `imports["#dev-extensions"] = "./src/dev/none.ts"`; `vite.config.ts` resolves it to `src/dev/extensions.ts` when `command === "serve"`; both export `devExtensions: DevExtensions` with `interface DevExtensions { readonly dialogKinds: readonly DialogKind[]; adapters(): { dialogItemSources?: DialogItemSources; attention?: AttentionSource } }` (type in `src/dev/dev-extensions.ts`); `extensions.ts` statically imports `fixture.remote.ts` so kit serves it in dev (design D11) | no |
 | Kind registration point | new | `apps/web/src/routes/dialog-kinds.ts`: `export async function registerAppDialogKinds(): Promise<void>` registering product kinds (none yet) and, `if (dev)`, `(await import("#lib/features/dev-fixture/index.ts")).fixtureKind`; awaited once at the top of the root `+layout.svelte` script (runs on server and client) | yes |
 | `registerDialogKinds` | new | `registerDialogKinds(kinds: readonly DialogKind[]): void`, `dialogKind(kind: string): DialogKind \| undefined` in `features/dialogs/kinds.ts` | yes |
 | `DialogDrafts` | new | `interface DialogDrafts { get(key: string): Promise<unknown \| undefined>; save(key: string, value: unknown): Promise<void>; clear(key: string): Promise<void> }` | yes |
@@ -240,6 +241,25 @@
 - [ ] **Step 3:** E2E tests, one `test(...)` per scenario named as in the Scenario → test map. Each test uses its own fixture ids (e.g. `test-<n>`) and `beforeEach` calls `resetFixture()`. Back via `page.goBack()`; other tab via `context.newPage()`; "mutation reconnects live queries" calls `editFixture(id).updates(watchItem(ref))` from the page and asserts the banner; "update arrives without polling" records `page.on("request")` from just after `bumpFixture` until the banner shows and asserts no request URL containing `/_app/remote/`; "stream released after the page closes" opens `d=fixture:<id>` in a second page, reads `liveSubscribers()` (≥ 1), closes that page, and polls `liveSubscribers()` from the first page until it drops back (timeout 5 s). If it never drops, the adapter does not forward the client disconnect to `request.signal`: stop and report it (fix in `@livespec/adapter-bun`), do not weaken the test.
 - [ ] **Step 4:** `tests/e2e/binary.e2e.ts` ("built binary has no fixture kind"): no build inside the test; it uses `apps/web/build/server` produced by `bun run build` (CI runs `check` first) and fails with `run bun run build first` when it is missing. Start the compiled server on a free port with a temp data dir, read `Listening on …` and the token from the printed URL or the instance file, `page.goto("/?t=<token>&d=fixture:a")`, expect `Not found` with `fixture` and `a`.
 - [ ] **Step 5:** Run `bun run check`, `bun scripts/check-web-structure.ts` and `bun run test:e2e` → PASS. Commit `test(web): fixture dialog kind and end-to-end acceptance`.
+
+---
+
+## Task 10: Build-time development extensions — implements 10
+
+**Covers:** 10.1, 10.2, 10.3
+**Difficulty:** Normal
+**Blocked by:** Task 9
+
+**Files:**
+- Create: `apps/web/src/dev/{dev-extensions,extensions,none}.ts`
+- Modify: `apps/web/package.json` (`imports`), `apps/web/vite.config.ts`, `apps/web/src/routes/dialog-kinds.ts`, `apps/web/src/hooks.server.ts`, `apps/web/src/lib/features/dev-fixture/remote/fixture.remote.ts` (drop `devOnly`), `tests/web/executable.test.ts` or `tests/repo/web.test.ts`, `scripts/check-web-structure.ts` if `src/dev/` needs an allowance
+
+**Interfaces:** Consumes `fixtureKind`, `devFixtureAdapters()` (Task 9), `DialogKind`, `DialogItemSources`, `AttentionSource`. Produces `#dev-extensions` (Contracts).
+
+- [ ] **Step 0 (spike):** confirm kit serves `fixture.remote.ts` when it reaches the dev graph only through the aliased `#dev-extensions` module (run one fixture e2e). If not, stop and report.
+- [ ] **Step 1:** Failing test: built server contains none of `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` (read `apps/web/build/server` after `bun run build`; reuse the build of `executable.test.ts`). Run → FAIL (today they are present).
+- [ ] **Step 2:** Implement `src/dev/*`, the `imports` entry and a `vite.config.ts` resolver plugin (`resolveId` for `#dev-extensions`, `enforce: "pre"`, chooses by `config.command`); `dialog-kinds.ts` registers `devExtensions.dialogKinds`; `hooks.server.ts` `composeForDev` passes `ui: devExtensions.adapters()`; remove the dynamic fixture imports, the `if (dev)` fixture branch, `devOnly()`, and the `draft.remote.ts` import (it reaches the graph through `useDialogDraft`; verified by build output).
+- [ ] **Step 3:** `bun run check`, `bun scripts/check-web-structure.ts`, `bun run test:e2e` (dev + binary) → PASS. Commit `refactor(web): select development extensions at build time`.
 
 ---
 

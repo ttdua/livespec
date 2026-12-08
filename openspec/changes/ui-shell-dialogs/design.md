@@ -71,6 +71,12 @@ Tailwind CSS 4 through `@tailwindcss/vite`; shadcn-svelte initialised with `comp
 - `bun test` for pure domain (stack, URL codec, shortcut matching), server pieces (`eventStream`, live generators with `InMemoryEventBus` and fakes, drafts repository on a test store, schemas) and composition wiring.
 - Playwright (`@playwright/test`) for the acceptance criteria, in `tests/e2e/*.e2e.ts` (not matched by `bun test`), against the dev server started by Playwright's top-level `webServer` with a temporary `LIVESPEC_DATA_DIR` created once at config load, one worker (the fixture state and the database are shared). The built-binary fixture check also runs in Playwright, against the compiled server from `bun run build`, with its token URL. Script `test:e2e`; CI installs Chromium and runs it after `check`. Why Playwright: named by `30-platform.md` §1 and needs no model, unlike e2e Army.
 
+### D11 Development extensions are selected at build time
+- Production code never branches on `dev` for test-only code and never imports the fixture. It imports one fixed module, `#dev-extensions` (a `package.json` `imports` entry of `apps/web`), which exports `devExtensions: DevExtensions = { dialogKinds, adapters(), remoteModules }`.
+- `vite.config.ts` resolves `#dev-extensions` by command: `vite dev` → `src/dev/extensions.ts` (the fixture kind, `devFixtureAdapters()`, and a static import of `fixture.remote.ts` so kit serves it); `vite build` → `src/dev/none.ts` (no kinds, no adapters). The `package.json` entry points to `none.ts`, so typecheck and `bun test` see the production shape.
+- `routes/dialog-kinds.ts` registers `devExtensions.dialogKinds`; `hooks.server.ts` passes `devExtensions.adapters()` to the dev composer. The fixture's `devOnly()` 404 guard and every `if (dev)` around fixture code are removed; `composeForDev` itself (pre-existing: the dev server has no daemon entry) stays.
+- Why: `if (dev) await import(...)` only deferred loading; Rolldown still emitted the fixture chunks into the binary (measured: `bumpFixture` ×4, `createFixtureSource` ×3 in `build/server`). Build-time selection keeps every fixture byte out and makes the production graph free of test code. Cost: one resolver plugin in `vite.config.ts`.
+
 ## Risks / Trade-offs
 
 - [Deep stacks keep many dialogs mounted] → stacks are shallow in practice; lower dialogs are `inert` and render no live animation.
@@ -78,7 +84,7 @@ Tailwind CSS 4 through `@tailwindcss/vite`; shadcn-svelte initialised with `comp
 - [Long-lived SSE streams hold bus subscriptions] → `signalStream` unsubscribes on iteration end; a test closes the iterator and checks no subscriber remains.
 - [`history.go(-n)` after a reload cannot know earlier entries] → the hook counts only entries pushed in this tab; otherwise it replaces.
 - [Very long URLs for deep stacks] → accepted; no cap, ids are short.
-- [Dev-only fixture leaking into the binary] → the fixture registers only behind `dev`; a test builds the app and checks `/` has no fixture kind.
+- [Dev-only fixture leaking into the binary] → D11 build-time selection; `binary.e2e.ts` checks the fixture kind is absent and a repository test checks the built server contains no fixture code.
 
 ## Migration Plan
 
