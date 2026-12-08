@@ -8,10 +8,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Create `packages/usage` (`@livespec/usage`) from `packages/sample` with exact dependencies `@livespec/contracts`, `@livespec/store`, `kysely` 0.29.9, `@earendil-works/pi-ai` 1.8.0, entries `.` and `./testing`, listed in the root `devDependencies`; entries test `tests/repo/usage-entries.test.ts`
-- [ ] 2.2 Repository guard `tests/repo/usage-guard.test.ts` (pattern of `projects-guard.test.ts`, plus `node:` imports) keeping `src/domain/` pure
-- [ ] 2.3 Domain prices: `ModelRates` with tiers, `PriceCatalog` port, model id parsing (provider prefix), price resolution (alias once → override → catalog → unpriced, all-zero registry rates unpriced, bare-id ambiguity), `validateOverride`/`validateAlias` (`invalid-price`); `StaticPriceCatalog` fake in `src/testing.ts`
-- [ ] 2.4 Domain cost: per-record nano-USD cost with tier choice and half-up rounding; `CostSummary` (`priced`/`partial`/`unpriced`) and `sumCosts`
+- [x] 2.1 Create `packages/usage` (`@livespec/usage`) from `packages/sample` with exact dependencies `@livespec/contracts`, `@livespec/store`, `kysely` 0.29.9, `@earendil-works/pi-ai` 1.8.0, entries `.` and `./testing`, listed in the root `devDependencies`; entries test `tests/repo/usage-entries.test.ts`
+- [x] 2.2 Repository guard `tests/repo/usage-guard.test.ts` (pattern of `projects-guard.test.ts`, plus `node:` imports) keeping `src/domain/` pure
+- [x] 2.3 Domain prices: `ModelRates` with tiers, `PriceCatalog` port, model id parsing (provider prefix), price resolution (alias once → override → catalog → unpriced, all-zero registry rates unpriced, bare-id ambiguity), `validateOverride`/`validateAlias` (`invalid-price`); `StaticPriceCatalog` fake in `src/testing.ts`
+- [x] 2.4 Domain cost: per-record nano-USD cost with tier choice and half-up rounding; `CostSummary` (`priced`/`partial`/`unpriced`) and `sumCosts`
 
 ## 3. Aggregates domain
 
