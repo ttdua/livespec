@@ -16,3 +16,4 @@ export * from "./services/forge-connections.ts";
 export * from "./services/scope-check.ts";
 export * from "./services/token-reader.ts";
 export * from "./services/token-source.ts";
+export * from "./github/index.ts";

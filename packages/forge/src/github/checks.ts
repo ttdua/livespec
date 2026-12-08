@@ -1,0 +1,35 @@
+import {
+  ok,
+  type Async,
+  type CheckSummary,
+  type ForgeErrorCode,
+  type RepoRef,
+} from "@livespec/contracts";
+import type { GithubHttp } from "./http.ts";
+import { summarise, toCheckRuns, type GhCheckRun, type GhPull, type GhStatus } from "./mapping.ts";
+import { repoPath } from "./paths.ts";
+
+/** Check runs and commit statuses of the head commit of a pull request. */
+export async function getChecks(
+  http: GithubHttp,
+  repo: RepoRef,
+  n: number,
+): Async<CheckSummary, ForgeErrorCode> {
+  const pull = await http.request<GhPull>({
+    op: "getChecks",
+    method: "GET",
+    path: `${repoPath(repo)}/pulls/${n}`,
+  });
+  if (!pull.ok) return pull;
+  const commit = `${repoPath(repo)}/commits/${encodeURIComponent(pull.value.body.head.sha)}`;
+  const runs = await http.all<GhCheckRun>(
+    { op: "getChecks", method: "GET", path: `${commit}/check-runs` },
+    { atCap: "fail", items: (b) => (b as { check_runs: readonly GhCheckRun[] }).check_runs },
+  );
+  if (!runs.ok) return runs;
+  const statuses = await http.all<GhStatus>(
+    { op: "getChecks", method: "GET", path: `${commit}/status` },
+    { atCap: "fail", items: (b) => (b as { statuses: readonly GhStatus[] }).statuses },
+  );
+  return statuses.ok ? ok(summarise(toCheckRuns(runs.value, statuses.value))) : statuses;
+}
