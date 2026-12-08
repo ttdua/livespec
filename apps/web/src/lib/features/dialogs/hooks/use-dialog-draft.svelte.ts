@@ -1,3 +1,4 @@
+import { DraftBuffer, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
 
 export interface DialogDraft<T> {
@@ -9,12 +10,16 @@ export interface DialogDraft<T> {
 
 const SAVE_DEBOUNCE_MS = 500;
 
+const save = <T>(entry: DraftEntry<T> | undefined): void => {
+  if (entry !== undefined) void saveDraft({ key: entry.key, value: entry.value });
+};
+
 class DialogDraftState<T> implements DialogDraft<T> {
   readonly #key: () => string;
   readonly #stored: ReturnType<typeof getDraft>;
-  #local = $state<{ key: string; value: T } | undefined>();
+  readonly #buffer = new DraftBuffer<T>();
+  #local = $state<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #pending: { key: string; value: T } | undefined;
 
   constructor(key: () => string) {
     this.#key = key;
@@ -29,26 +34,26 @@ class DialogDraftState<T> implements DialogDraft<T> {
   }
 
   set = (value: T): void => {
-    const entry = { key: this.#key(), value };
-    this.#local = entry;
-    this.#pending = entry;
+    const key = this.#key();
+    this.#local = { key, value };
+    // The key changed with a save still pending: save the old key's edit now.
+    save(this.#buffer.set(key, value));
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.#flush(), SAVE_DEBOUNCE_MS);
   };
 
   clear = async (): Promise<void> => {
-    clearTimeout(this.#timer);
-    this.#pending = undefined;
     const key = this.#key();
+    clearTimeout(this.#timer);
+    const pending = this.#buffer.take();
+    if (pending?.key !== key) save(pending);
     this.#local = undefined;
     await clearDraft(key);
   };
 
   #flush(): void {
     clearTimeout(this.#timer);
-    const pending = this.#pending;
-    this.#pending = undefined;
-    if (pending !== undefined) void saveDraft({ key: pending.key, value: pending.value });
+    save(this.#buffer.take());
   }
 }
 
