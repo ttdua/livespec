@@ -9,9 +9,16 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { Result } from "@livespec/contracts";
-import { noopLogger, noopTracer } from "@livespec/contracts/fakes";
-import { GitCli, RepoWorkspace, type RepoRef } from "../src/index.ts";
+import type { ChangeId, ProjectId, Result, WorkingFile } from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+  noopTracer,
+} from "@livespec/contracts/fakes";
+import { GitCli, RepoWorkspace, SpecsExport, type ChangeRef, type RepoRef } from "../src/index.ts";
+import { recordingLogger, recordingTracer } from "./support/recording.ts";
 import { type GitServer, startGitServer } from "./support/http-git-server.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "./support/temp.ts";
 
@@ -251,5 +258,124 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     gitSync(clone, env, "config", "--unset", "remote.origin.pushurl");
     must(await reopen());
     expect(must(await git.getConfig(clone, "remote.origin.pushurl"))).toBe(GUARD);
+  }, 30_000);
+});
+
+describe("SpecsExport with real git", () => {
+  const IDENTITY = {
+    GIT_AUTHOR_NAME: "livespec",
+    GIT_AUTHOR_EMAIL: "livespec@localhost",
+    GIT_COMMITTER_NAME: "livespec",
+    GIT_COMMITTER_EMAIL: "livespec@localhost",
+  };
+  const CHANGE = "add-limit";
+  const SPEC = "### Requirement: Per-IP cap\n";
+  let files: WorkingFile[];
+  let logger: ReturnType<typeof recordingLogger>;
+  let tracer: ReturnType<typeof recordingTracer>;
+  let bus: InMemoryEventBus;
+  let svc: SpecsExport;
+  let changeRef: ChangeRef;
+  let worktree: string;
+  let xws: RepoWorkspace;
+
+  beforeEach(async () => {
+    counter += 1;
+    await setup(join(makeTemp(), "ls_projects"), repoName());
+    files = [{ path: "specs/rate-limit/spec.md", content: SPEC }];
+    logger = recordingLogger();
+    tracer = recordingTracer();
+    bus = new InMemoryEventBus();
+    const xgit = new GitCli({ env: { ...env, ...IDENTITY } });
+    xws = new RepoWorkspace({ git: xgit, logger, tracer, schemes: ["http:"] });
+    changeRef = { ...ref, change: CHANGE };
+    worktree = must(await xws.openChange(changeRef, { from: "main" })).path;
+    svc = new SpecsExport({
+      source: { render: async () => files },
+      workspace: xws,
+      bus,
+      ids: new SequentialIdGenerator(),
+      clock: new ManualClock(new Date("2026-12-08T00:00:00Z")),
+      logger,
+      tracer,
+    });
+  });
+
+  const target = () => ({
+    projectId: "project-1" as ProjectId,
+    changeId: "change-1" as ChangeId,
+    repo: changeRef,
+  });
+  const branch = `livespec/${CHANGE}`;
+
+  test("application identity on the export commit", async () => {
+    const sha = must(await svc.export(target()));
+    expect(sha).not.toBeNull();
+    const who = gitSync(worktree, env, "log", "-1", "--format=%an <%ae>|%cn <%ce>").trim();
+    expect(who).toBe("livespec <livespec@localhost>|livespec <livespec@localhost>");
+  }, 30_000);
+
+  test("pull request diff shows the spec changes", async () => {
+    const { exported } = must(await svc.exportAndPush(target(), { auth }));
+    expect(exported).not.toBeNull();
+    expect(gitSync(worktree, env, "log", "-1", "--format=%s").trim()).toBe(
+      `docs(specs): export ${CHANGE}`,
+    );
+    expect(await server.branchHead(`acme/${ref.repo}`, branch)).toBe(exported);
+    const fresh = join(makeTemp(), "fresh");
+    must(await git.clone(url(), fresh, auth));
+    const diff = gitSync(fresh, env, "diff", "origin/main", `origin/${branch}`, "--", "specs/");
+    expect(diff).toContain("Per-IP cap");
+  }, 30_000);
+
+  test("unchanged docs still push", async () => {
+    const first = must(await svc.export(target()));
+    expect(first).not.toBeNull();
+    const code = commit(worktree, "src/a.ts", "a\n");
+    const result = must(await svc.exportAndPush(target(), { auth }));
+    expect(result.exported).toBeNull();
+    expect(await server.branchHead(`acme/${ref.repo}`, branch)).toBe(code);
+  }, 30_000);
+
+  test("dirty change worktree is refused", async () => {
+    commit(worktree, "src/a.ts", "a\n");
+    const before = head(worktree);
+    writeFileSync(join(worktree, "src", "a.ts"), "changed\n");
+    expect(codeOf(await svc.export(target()))).toBe("dirty");
+    gitSync(worktree, env, "checkout", "--", "src/a.ts");
+    writeFileSync(join(worktree, "notes.txt"), "n\n");
+    expect(codeOf(await svc.export(target()))).toBe("dirty");
+    expect(head(worktree)).toBe(before);
+  }, 30_000);
+
+  test("excluded files do not block the export", async () => {
+    must(await xws.excludeSkillLinks(ref, [".agents/skills/"]));
+    mkdirSync(join(worktree, ".agents", "skills"), { recursive: true });
+    writeFileSync(join(worktree, ".agents", "skills", "link.md"), "s\n");
+    expect(must(await svc.export(target()))).not.toBeNull();
+  }, 30_000);
+
+  test("token never logged on export and push", async () => {
+    must(await svc.exportAndPush(target(), { auth }));
+    expect(logger.entries.some((e) => e.msg === "specs.exported")).toBe(true);
+    const names = tracer.spans.map((s) => s.name);
+    expect(names).toContain("specs.export");
+    expect(names).toContain("specs.exportAndPush");
+    expect(JSON.stringify(logger.entries)).not.toContain(TOKEN);
+    expect(JSON.stringify(tracer.spans)).not.toContain(TOKEN);
+  }, 30_000);
+
+  test("token never logged when the push fails", async () => {
+    const bad = { username: USER, token: "wrong-token-xyz" };
+    const result = await svc.exportAndPush(target(), { auth: bad });
+    expect(codeOf(result)).toBe("unauthorized");
+    expect(tracer.spans.map((s) => s.name)).toContain("specs.exportAndPush");
+    const recorded = JSON.stringify([logger.entries, tracer.spans]);
+    expect(recorded).not.toContain("wrong-token-xyz");
+    expect(recorded).not.toContain(TOKEN);
+    if (!result.ok) {
+      expect(result.error.message).not.toContain("wrong-token-xyz");
+      expect(JSON.stringify(result.error)).not.toContain("wrong-token-xyz");
+    }
   }, 30_000);
 });

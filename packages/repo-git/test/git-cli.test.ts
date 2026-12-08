@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
@@ -351,3 +351,99 @@ describe("GitCli credentialed commands", () => {
 function unlinkMarker(path: string): void {
   rmSync(path, { force: true });
 }
+
+describe("GitCli working files", () => {
+  test("symlinked directory is not written through", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const wt = join(s.workDir, "wt-link");
+    must(await s.git.addWorktree(clone, { path: wt, branch: "link", from: "main" }));
+    mkdirSync(join(wt, "specs"));
+    symlinkSync("..", join(wt, "specs", "link"));
+    await s.writeFile(wt, "specs/a.md", "a");
+    must(await s.git.commitAll(wt, { message: "link" }));
+
+    const written = await s.git.writeFiles(wt, [{ path: "specs/link/x.md", content: "x" }]);
+    expect(!written.ok && written.error.code).toBe("failed");
+    expect(existsSync(join(wt, "x.md"))).toBe(false);
+
+    expect(must(await s.git.listFiles(wt, "specs/"))).toContain("specs/link");
+    must(await s.git.removeFiles(wt, ["specs/link"]));
+    expect(existsSync(join(wt, "specs", "link"))).toBe(false);
+    expect(existsSync(join(wt, "README.md"))).toBe(true);
+  });
+});
+
+describe("GitCli working files with a filesystem fault", () => {
+  // `specs/loop` links to itself, so any lstat through `specs/loop/sub` fails with ELOOP.
+  async function looped() {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    await s.writeFile(clone, "specs/loop/sub/x.md", "x");
+    must(await s.git.commitAll(clone, { message: "loop" }));
+    rmSync(join(clone, "specs", "loop"), { recursive: true, force: true });
+    symlinkSync("loop", join(clone, "specs", "loop"));
+    return { s, clone };
+  }
+
+  test("listFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const listed = await s.git.listFiles(clone, "specs/");
+    expect(!listed.ok && listed.error.code).toBe("failed");
+  });
+
+  test("writeFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const written = await s.git.writeFiles(clone, [{ path: "specs/loop/sub/y.md", content: "y" }]);
+    expect(!written.ok && written.error.code).toBe("failed");
+  });
+
+  test("removeFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const removed = await s.git.removeFiles(clone, ["specs/loop/sub/x.md"]);
+    expect(!removed.ok && removed.error.code).toBe("failed");
+  });
+});
+
+describe("GitCli working files outside the worktree", () => {
+  async function linked(target: string, link: string) {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const wt = join(s.workDir, "wt-out");
+    must(await s.git.addWorktree(clone, { path: wt, branch: "out", from: "main" }));
+    const outside = join(s.workDir, "outside");
+    mkdirSync(outside);
+    await Bun.write(join(outside, "x.md"), "keep");
+    mkdirSync(join(wt, "specs"));
+    symlinkSync(join(outside, target), join(wt, link));
+    return { s, wt, outside };
+  }
+
+  test("removal through a symlinked directory leaves the target", async () => {
+    const { s, wt, outside } = await linked("", "specs/out");
+    const removed = await s.git.removeFiles(wt, ["specs/out/x.md"]);
+    expect(!removed.ok && removed.error.code).toBe("failed");
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+  });
+
+  test("write to a symlinked file is refused", async () => {
+    const { s, wt, outside } = await linked("x.md", "specs/a.md");
+    const written = await s.git.writeFiles(wt, [
+      { path: "specs/b.md", content: "b" },
+      { path: "specs/a.md", content: "changed" },
+    ]);
+    expect(!written.ok && written.error.code).toBe("failed");
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+    expect(existsSync(join(wt, "specs", "b.md"))).toBe(false);
+  });
+
+  test("a symlinked file is removed without its target", async () => {
+    const { s, wt, outside } = await linked("x.md", "specs/a.md");
+    must(await s.git.removeFiles(wt, ["specs/a.md"]));
+    expect(existsSync(join(wt, "specs", "a.md"))).toBe(false);
+    expect(await Bun.file(join(outside, "x.md")).text()).toBe("keep");
+  });
+});

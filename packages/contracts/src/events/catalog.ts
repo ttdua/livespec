@@ -85,6 +85,7 @@ export type EventPayloads = {
     readonly entry: string;
     readonly failedEntries: readonly string[];
   };
+  "specs.exported": { readonly changeId: ChangeId; readonly sha: string };
 };
 
 export type EventType = keyof EventPayloads;
@@ -123,6 +124,7 @@ const EVENT_TYPE_KEYS = {
   "review.finished": true,
   "unit.attempt-finished": true,
   "decider.decided": true,
+  "specs.exported": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

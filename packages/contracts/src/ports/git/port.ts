@@ -39,6 +39,9 @@ export type CommitInfo = {
 
 export type MergeOutcome = { readonly sha: string };
 
+/** A file of a working tree: `path` is relative to the worktree root, `/`-separated. */
+export type WorkingFile = { readonly path: string; readonly content: string };
+
 type G<T> = Async<T, GitErrorCode>;
 
 /**
@@ -85,4 +88,17 @@ export interface GitPort {
     dir: string,
     opts: { readonly url: string; readonly branch: string; readonly auth?: GitAuth },
   ): G<void>;
+  /**
+   * Files and symlinks under `prefix` (must end with `/`) in the working tree,
+   * tracked or untracked but not excluded, sorted by code point. A prefix or
+   * path that is not a working path is refused with `failed`.
+   */
+  listFiles(dir: string, prefix: string): G<readonly string[]>;
+  /**
+   * Create parents and replace content. Refuses with `failed`, before writing
+   * anything, an invalid path or one below a symlinked directory.
+   */
+  writeFiles(dir: string, files: readonly WorkingFile[]): G<void>;
+  /** Remove paths; missing ones succeed. A symlink is removed, never its target. */
+  removeFiles(dir: string, paths: readonly string[]): G<void>;
 }

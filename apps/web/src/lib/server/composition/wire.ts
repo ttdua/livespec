@@ -49,7 +49,7 @@ import {
   createReferencesProjector,
   type ItemSource,
 } from "@livespec/references/server";
-import { RepoWorkspace } from "@livespec/repo-git";
+import { RepoWorkspace, SpecsExport } from "@livespec/repo-git";
 import { emptyPackSkills } from "@livespec/skills/fakes";
 import type { AgentSkillScanner, PackSkills, SourceFetcher } from "@livespec/skills";
 import {
@@ -99,6 +99,7 @@ import {
   ReferenceSearchToken,
   RepoWorkspaceToken,
   RetentionSweepToken,
+  SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
   SkillLibraryToken,
@@ -299,6 +300,21 @@ export function wireApp(a: AppAdapters): Scope {
           logger: a.logger,
           tracer: a.tracer,
         }),
+      ),
+    )
+    .bind(
+      SpecsExportToken,
+      singleton(
+        (r) =>
+          new SpecsExport({
+            source: r.resolve(DurableDocsToken),
+            workspace: r.resolve(RepoWorkspaceToken),
+            bus: r.resolve(EventBusToken),
+            ids: r.resolve(IdGeneratorToken),
+            clock: r.resolve(ClockToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
       ),
     )
     .bind(

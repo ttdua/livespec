@@ -5,9 +5,11 @@ import type {
   Logger,
   MergeOutcome,
   Tracer,
+  WorkingFile,
   WorktreeInfo,
 } from "@livespec/contracts";
 import type { RepoWorkspaceErrorCode } from "./errors.ts";
+import { DirectoryCommit } from "./directory-commit.ts";
 import { Integration } from "./integration.ts";
 import { Operation } from "./operation.ts";
 import { ProjectClones } from "./project-clones.ts";
@@ -30,12 +32,14 @@ export class RepoWorkspace {
   readonly #clones: ProjectClones;
   readonly #worktrees: WorktreeLifecycle;
   readonly #integration: Integration;
+  readonly #directory: DirectoryCommit;
 
   constructor(deps: RepoWorkspaceDeps) {
     const op = new Operation(createSerialQueue(), deps.logger, deps.tracer);
     this.#clones = new ProjectClones(deps.git, op, deps.schemes ?? ["https:"]);
     this.#worktrees = new WorktreeLifecycle(deps.git, op, deps.logger);
     this.#integration = new Integration(deps.git, op, deps.logger, deps.schemes ?? ["https:"]);
+    this.#directory = new DirectoryCommit(deps.git, op);
   }
 
   openProject(ref: RepoRef, opts: { url: string; auth?: GitAuth }): Out<ProjectClone> {
@@ -55,6 +59,17 @@ export class RepoWorkspace {
   }
   removeChange(ref: ChangeRef, opts?: { force?: boolean }): Out<void> {
     return this.#worktrees.removeChange(ref, opts);
+  }
+  /** Make `dir` hold exactly `files` and commit; `null` when nothing changed. */
+  commitDirectory(
+    ref: ChangeRef,
+    opts: {
+      readonly dir: string;
+      readonly files: readonly WorkingFile[];
+      readonly message: string;
+    },
+  ): Out<string | null> {
+    return this.#directory.run(ref, opts);
   }
   fastForwardMain(ref: RepoRef, opts: { branch: string; auth?: GitAuth }): Out<string> {
     return this.#integration.fastForwardMain(ref, opts);

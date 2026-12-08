@@ -3,3 +3,12 @@ export { bunCommandRunner, type CommandResult, type CommandRunner } from "./git-
 export type { RepoWorkspaceErrorCode } from "./workspace/errors.ts";
 export type { ChangeRef, ProjectClone, RepoRef, UnitRef } from "./workspace/refs.ts";
 export { RepoWorkspace, type RepoWorkspaceDeps } from "./workspace/repo-workspace.ts";
+export { changeBranch } from "./workspace/names.ts";
+export type { SpecsExportErrorCode } from "./specs-export/errors.ts";
+export {
+  SpecsExport,
+  type SpecsExportDeps,
+  type SpecsExportTarget,
+  type SpecsSource,
+  type SpecsWorkspace,
+} from "./specs-export/specs-export.ts";
