@@ -201,6 +201,29 @@ docs, deltas, export and locks; Inputs and sessions; the forge; usage.
 
 A phase kind tells the core which tools and checks apply (for example only a
 `build` phase allows `unit_start`), so the core enforces any pack the same way.
+Every pack phase has one of the five kinds; shaping and closing are core steps,
+not pack phases (a pack only names the skills of the Shaping agent).
+
+### Core check catalog (decided)
+
+A pack names checks only from this catalog; each check is allowed in the
+listed phase kinds. `workflow-packs` owns the catalog (names and kinds); the
+change that owns the data runs the check.
+
+| Check | Phase kinds | Run by |
+|---|---|---|
+| `spec-format` | `specify` | `durable-docs` validation |
+| `capabilities-match-diff` | `specify` | `durable-docs` |
+| `product-impact` | `specify`, `review` | `durable-docs` |
+| `glossary-terms` | `specify`, `review` | `durable-docs` |
+| `behavior-change` | `specify`, `review` | `durable-docs` |
+| `units-format` | `plan` | `units-and-evidence` |
+| `coverage` | `plan` | `units-and-evidence` |
+| `unit-classification` | `plan` | `units-and-evidence` |
+| `verify-red-on-base` | `plan` | `units-and-evidence` |
+| `size-limits` | `plan` | `units-and-evidence` |
+| `review-clean` | `review` | `review-findings` |
+| `durable-docs` | `ship` | `ship-and-merge` |
 
 ### Switching a project's workflow (decided)
 
@@ -225,6 +248,11 @@ A phase kind tells the core which tools and checks apply (for example only a
   started and not closed** (or any Shaping is open). The setting shows which
   changes and Shapings hold the lock; the switch is enabled again when they are
   all done, abandoned or approved.
+- Ownership: `workflow-packs` resolves the project's current pack version and
+  refuses a pack switch inside the project settings change while a holder
+  exists, naming the holders from a holder-source port. `change-lifecycle`
+  stores the pinned version at Start and `shaping` at open; each provides the
+  holder source for its own aggregate.
 
 ### Tables
 
@@ -232,8 +260,9 @@ A phase kind tells the core which tools and checks apply (for example only a
 |---|---|
 | `workflow_pack` | id, source (git URL or bundled), name |
 | `workflow_pack_version` | pack id, version or commit, parsed manifest, skills snapshot, installed at; **immutable** |
-| `project.workflow_pack_version_id` | the pack for new Shapings and changes |
-| `change.workflow_pack_version_id` | set at Start; empty before |
+| project setting `workflowPack` | the pack id for new Shapings and changes; resolved to the pack's current version when a change starts or a Shaping opens |
+| `change.workflow_pack_version_id` | set at Start; empty before (`change-lifecycle`) |
+| `shaping.workflow_pack_version_id` | set when the Shaping opens (`shaping`) |
 | `change_phase` history rows | pack version, phase id, phase kind, entered, left |
 
 ## 5. Skills shipped by livespec
