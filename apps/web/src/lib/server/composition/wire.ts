@@ -20,6 +20,7 @@ import {
   createAccountDirectory,
   createConnectionRepository,
   createForgeConnections,
+  createGithubForgeFactory,
   createScopeCheck,
   createTokenSource,
   type ForgeAdapters,
@@ -91,6 +92,7 @@ import {
   EventBusToken,
   ForgeConnectionsToken,
   GitToken,
+  GithubForgeFactoryToken,
   IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
@@ -256,6 +258,18 @@ export function wireApp(a: AppAdapters): Scope {
             knownTokens: a.forge.knownTokens,
           }),
         { dispose: (t) => t.clear() },
+      ),
+    )
+    .bind(
+      GithubForgeFactoryToken,
+      singleton((r) =>
+        createGithubForgeFactory({
+          tokens: r.resolve(TokenSourceToken),
+          knownTokens: a.forge.knownTokens,
+          clock: a.clock,
+          logger: a.logger,
+          tracer: r.resolve(TracerToken),
+        }),
       ),
     )
     .bind(
