@@ -1,5 +1,26 @@
-import { idOf, type UsageRecord } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type LogFields,
+  type Logger,
+  type UsageRecord,
+} from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
+import { noopLogger, noopTracer } from "@livespec/contracts/system";
+import { attachProjectors, transact, type OutboxTables, type Scheduler } from "@livespec/store";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
 import type { ModelRates, PriceCatalog } from "./domain/prices.ts";
+import { createRetentionSweep } from "./server/retention-sweep.ts";
+import type { UsageDeps } from "./server/deps.ts";
+import { createUsagePrices } from "./server/usage-prices.ts";
+import { createUsageReports } from "./server/usage-reports.ts";
+import { createUsageSettings } from "./server/usage-settings.ts";
+import {
+  createUsageFactsProjector,
+  SqliteUsage,
+  usageMigrations,
+  type UsageTables,
+} from "./store/index.ts";
 
 export type StaticPriceEntry = {
   readonly provider: string;
@@ -40,3 +61,88 @@ export function usageRecord(overrides: Partial<UsageRecord> = {}): UsageRecord {
     ...overrides,
   };
 }
+
+/** Scheduler driven by hand: `advance` fires every callback that has come due, synchronously. */
+export class ManualScheduler implements Scheduler {
+  #now = 0;
+  #timers: { at: number; callback: () => void }[] = [];
+
+  schedule(callback: () => void, delayMs: number): () => void {
+    const timer = { at: this.#now + delayMs, callback };
+    this.#timers.push(timer);
+    return () => {
+      this.#timers = this.#timers.filter((t) => t !== timer);
+    };
+  }
+
+  advance(ms: number): void {
+    this.#now += ms;
+    const due = this.#timers.filter((t) => t.at <= this.#now);
+    this.#timers = this.#timers.filter((t) => t.at > this.#now);
+    for (const timer of due) timer.callback();
+  }
+
+  pending(): number {
+    return this.#timers.length;
+  }
+}
+
+export type RecordedEntry = { level: string; message: string; fields?: unknown };
+
+export function recordingLogger(): Logger & { entries: RecordedEntry[] } {
+  const entries: RecordedEntry[] = [];
+  const at =
+    (level: string) =>
+    (message: string, fields?: LogFields): void => {
+      entries.push({ level, message, ...(fields === undefined ? {} : { fields }) });
+    };
+  const logger: Logger & { entries: RecordedEntry[] } = {
+    ...noopLogger,
+    entries,
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    child: () => logger,
+  };
+  return logger;
+}
+
+/** A migrated store with the facts projector attached, fakes and every usage service. */
+export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } = {}) {
+  type Db = OutboxTables & UsageTables;
+  const store: TestStore<Db> = await createTestStore<Db>({ modules: [usageMigrations] });
+  const { db } = store;
+  attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector<Db>()]);
+  const clock = new ManualClock(opts.start ?? new Date("2026-12-08T00:00:00Z"));
+  const logger = recordingLogger();
+  const scheduler = new ManualScheduler();
+  const deps: UsageDeps = {
+    db,
+    catalog: opts.catalog ?? new StaticPriceCatalog([]),
+    clock,
+    logger,
+    tracer: noopTracer,
+  };
+  return {
+    store,
+    db,
+    deps,
+    clock,
+    logger,
+    scheduler,
+    usage: new SqliteUsage(db),
+    reports: createUsageReports(deps),
+    prices: createUsagePrices(deps),
+    settings: createUsageSettings(deps),
+    sweep: createRetentionSweep({ ...deps, scheduler }),
+    emit: async (events: readonly DomainEvent[]): Promise<void> => {
+      await transact(db, clock, async (uow) => {
+        for (const e of events) uow.recordEvent(e);
+      });
+    },
+    dispose: () => store.dispose(),
+  };
+}
+
+export type UsageTestbed = Awaited<ReturnType<typeof setupUsage>>;

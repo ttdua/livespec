@@ -8,6 +8,7 @@ import { migrateToLatest, openStore, storeMigrations, type OutboxTables } from "
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { usageRecord } from "../testing.ts";
 import { usageMigrations } from "./migrations.ts";
+import { recordToRow } from "./rows.ts";
 import type { UsageTables } from "./schema.ts";
 import { SqliteUsage } from "./sqlite-usage.ts";
 
@@ -60,4 +61,13 @@ test("negative or non-integer counts and durations are rejected, nothing stored"
   ).rejects.toBeInstanceOf(RangeError);
   await expect(usage.record({ ...base, durationMs: -1 })).rejects.toBeInstanceOf(RangeError);
   expect(await usage.list({})).toEqual([]);
+});
+
+test("a corrupt usage record row throws naming its id", async () => {
+  const { db } = await fresh();
+  await db
+    .insertInto("usage_records")
+    .values({ ...recordToRow(usageRecord()), id: "bad-rec", role: "wizard" })
+    .execute();
+  await expect(new SqliteUsage(db).list({})).rejects.toThrow("corrupt usage record bad-rec");
 });

@@ -41,3 +41,17 @@ describe("validateAlias", () => {
     if (!r.ok) expect(r.error.code).toBe("invalid-price");
   });
 });
+
+describe("id trimming", () => {
+  test("override model id is trimmed", () => {
+    const r = validateOverride({ modelId: " a/b ", rates });
+    expect(r.ok && r.value.modelId).toBe("a/b");
+  });
+  test("alias ids are trimmed", () => {
+    const r = validateAlias({ from: " a/x", to: "b/y " });
+    expect(r.ok && r.value).toEqual({ from: "a/x", to: "b/y" });
+  });
+  test("an alias onto itself after trimming is refused", () => {
+    expect(validateAlias({ from: "a/x", to: " a/x" }).ok).toBe(false);
+  });
+});

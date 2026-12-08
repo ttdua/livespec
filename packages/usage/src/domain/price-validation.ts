@@ -19,7 +19,7 @@ export function validateOverride(raw: unknown): Result<PriceOverride, Invalid> {
     return invalid("each rate must be a finite number of at least 0");
   }
   return ok({
-    modelId: raw.modelId,
+    modelId: raw.modelId.trim(),
     rates: { input, output, cacheRead, cacheWrite } as PriceOverride["rates"],
   });
 }
@@ -28,6 +28,8 @@ export function validateAlias(raw: unknown): Result<ModelAlias, Invalid> {
   if (!isRecord(raw) || !isId(raw.from) || !isId(raw.to)) {
     return invalid("from and to must be non-empty strings");
   }
-  if (raw.from === raw.to) return invalid("an alias must not map a model onto itself");
-  return ok({ from: raw.from, to: raw.to });
+  const from = raw.from.trim();
+  const to = raw.to.trim();
+  if (from === to) return invalid("an alias must not map a model onto itself");
+  return ok({ from, to });
 }
