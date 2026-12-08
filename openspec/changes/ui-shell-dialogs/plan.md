@@ -304,3 +304,7 @@
 - DSN binds the Sentry adapters → `compose.test.ts` "DSN binds the Sentry adapters"
 - Durable docs service uses the app store → `compose.test.ts` "Durable docs service uses the app store"
 - Model pools service uses the app store and limits → `compose.test.ts` "Model pools service uses the app store and limits"
+
+## Contract deviations
+
+- Task 8 (internal): `ProjectView` gains `loaded(): Promise<{ id: string; name: string }>`; hooks cannot top-level `await`, so the project layout awaits it to turn `error(404)` into the route error.
