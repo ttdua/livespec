@@ -1,3 +1,7 @@
+## Purpose
+
+Defines the application's export of durable docs into `specs/` on a change branch: rendering the living docs with the change's delta into the change worktree, committing `docs(specs): export <change>` only when something changed, publishing `specs.exported` after the commit, exporting before every push of the change branch, cancellation, observability and the composition binding. Agents never write `specs/`.
+
 ## ADDED Requirements
 
 ### Requirement: Specs export service
