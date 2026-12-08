@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./fakes": "./src/fakes/index.ts",
     "./testing": "./src/testing/index.ts",
-    "./system": "./src/system/index.ts"
+    "./system": "./src/system/index.ts",
+    "./app": "./src/app/index.ts"
   }
 }

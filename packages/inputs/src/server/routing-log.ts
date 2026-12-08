@@ -3,7 +3,7 @@ import { transact } from "@livespec/store";
 import { validateRecord, validateRouting } from "../domain/routing.ts";
 import type { RoutingRecord } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type RoutingLog = {
   record(raw: unknown): Async<RoutingRecord, "invalid-routing" | "already-routed">;

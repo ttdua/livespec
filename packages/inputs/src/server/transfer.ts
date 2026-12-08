@@ -10,7 +10,7 @@ import { transact } from "@livespec/store";
 import { reposFor, type InputsUnit } from "./deps.ts";
 import type { InputDeliveryDeps } from "./input-delivery.ts";
 import type { SessionChains } from "./session-chain.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 /**
  * Moves the `queued`/`delivered` Inputs of `from` to `to` in one transaction (design D6),

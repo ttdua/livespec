@@ -1,4 +1,6 @@
-import type { DomainEvent, EventBus, Logger } from "@livespec/contracts";
+import type { DomainEvent } from "../events/catalog.ts";
+import type { EventBus } from "../events/port.ts";
+import type { Logger } from "../ports/logger/port.ts";
 
 /** Publishes committed events; handler failures are logged, never thrown. */
 export async function publishAfterCommit(
