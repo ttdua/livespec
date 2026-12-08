@@ -44,5 +44,5 @@ Blocked by: 3, 4
 
 Blocked by: 3, 5
 
-- [ ] 6.1 Add `InputsTables` to `AppDatabase`, `InputQueueToken` and `RoutingLogToken` in `tokens.ts`; bind both in `wire.ts`; run `inputsMigrations` in `compose.ts`; add `@livespec/inputs` to `apps/web/package.json`
-- [ ] 6.2 Extend `tests/web/composition/wire.test.ts` and `compose.test.ts` for the modified *Composition root* scenarios; run `bun run check`
+- [x] 6.1 Add `InputsTables` to `AppDatabase`, `InputQueueToken` and `RoutingLogToken` in `tokens.ts`; bind both in `wire.ts`; run `inputsMigrations` in `compose.ts`; add `@livespec/inputs` to `apps/web/package.json`
+- [x] 6.2 Extend `tests/web/composition/wire.test.ts` and `compose.test.ts` for the modified *Composition root* scenarios; run `bun run check`
