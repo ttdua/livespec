@@ -43,8 +43,8 @@ Blocked by: 2
 
 Blocked by: 1, 4, 5
 
-- [ ] 6.1 `createUsageFactsProjector` writing fact rows idempotently by event id inside the unit's transaction; answered requests; rollback test
-- [ ] 6.2 Fact queries by window and project or change; fact deletion before a cutoff
+- [x] 6.1 `createUsageFactsProjector` writing fact rows idempotently by event id inside the unit's transaction; answered requests; rollback test
+- [x] 6.2 Fact queries by window and project or change; fact deletion before a cutoff
 
 ## 7. Services
 
