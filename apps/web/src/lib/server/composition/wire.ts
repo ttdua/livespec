@@ -300,20 +300,22 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(VerifyToken, value(a.verify))
     .bind(
       VerifyRunnerToken,
-      singleton((r) =>
-        createVerifyRunner({
-          db: r.resolve(StoreToken),
-          workspace: r.resolve(RepoWorkspaceToken),
-          verify: r.resolve(VerifyToken),
-          linker: a.linker,
-          bus: r.resolve(EventBusToken),
-          clock: r.resolve(ClockToken),
-          ids: r.resolve(IdGeneratorToken),
-          signals: r.resolve(InputQueueToken),
-          knownSecrets: a.knownSecrets,
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
+      singleton(
+        (r) =>
+          createVerifyRunner({
+            db: r.resolve(StoreToken),
+            workspace: r.resolve(RepoWorkspaceToken),
+            verify: r.resolve(VerifyToken),
+            linker: a.linker,
+            bus: r.resolve(EventBusToken),
+            clock: r.resolve(ClockToken),
+            ids: r.resolve(IdGeneratorToken),
+            signals: r.resolve(InputQueueToken),
+            knownSecrets: a.knownSecrets,
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
+        { dispose: (runner) => runner.stop() },
       ),
     )
     .bind(

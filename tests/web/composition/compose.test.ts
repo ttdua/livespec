@@ -9,7 +9,12 @@ import { idOf } from "@livespec/contracts";
 import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
-import { createTeaLogins, type ForgeAdapters, type KnownTokens } from "@livespec/forge";
+import {
+  createKnownTokens,
+  createTeaLogins,
+  type ForgeAdapters,
+  type KnownTokens,
+} from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
@@ -22,7 +27,10 @@ import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
-import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
+import {
+  composeApp,
+  knownSecretsOf,
+} from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
   AppSettingsToken,
@@ -96,6 +104,18 @@ const config = (overrides: DeepPartial<AppConfig> = {}) =>
     dataDir: dir,
     storage: { databasePath: join(dir, "livespec.db"), ...overrides.storage },
   });
+
+describe("knownSecretsOf", () => {
+  test("lists forge tokens, read live, and the telemetry DSN", () => {
+    const tokens = createKnownTokens();
+    const cfg = config({ telemetry: { dsn: "https://key@sentry.example/1" } });
+    const secrets = () => knownSecretsOf(tokens, cfg);
+    expect(secrets()).toEqual(["https://key@sentry.example/1"]);
+    tokens.add("ghp_secret");
+    expect(secrets()).toEqual(["ghp_secret", "https://key@sentry.example/1"]);
+    expect(knownSecretsOf(tokens, config())).toEqual(["ghp_secret"]);
+  });
+});
 
 describe("composeApp", () => {
   test("container from AppConfig", async () => {

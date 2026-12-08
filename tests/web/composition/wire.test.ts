@@ -8,7 +8,7 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { idOf, type DomainEvent } from "@livespec/contracts";
+import { idOf, type DomainEvent, type VerifyPort } from "@livespec/contracts";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
@@ -578,6 +578,46 @@ describe("wireApp verify runner", () => {
     const { app } = await wireVerify();
     expect(app.resolve(VerifyRunnerToken)).toBe(app.resolve(VerifyRunnerToken));
     await app.dispose();
+  });
+
+  test("Scope disposal stops the runner", async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: [...MODULES, verifyMigrations] });
+    const bus = new InMemoryEventBus();
+    const abortAware: VerifyPort = {
+      run: (req) =>
+        new Promise((resolve) => {
+          req.signal?.addEventListener("abort", () =>
+            resolve({ kind: "cannot-run", reason: "cancelled", durationMs: 0, outputTail: "" }),
+          );
+        }),
+    };
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      verify: abortAware,
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    const started = await app.resolve(VerifyRunnerToken).start({
+      projectId: idOf("project", "p1"),
+      changeId: idOf("change", "c1"),
+      target: {
+        kind: "change",
+        ref: { root: "/p", owner: "acme", repo: "app", change: "add-login" },
+      },
+      command: "bun test",
+      timeoutMs: 60_000,
+    });
+    expect(started.ok).toBe(true);
+    await app.dispose();
+    const finished = bus.published.filter((e) => e.type === "verify.finished");
+    expect(finished.map((e) => (e.payload as { outcome: string }).outcome)).toEqual(["cannot-run"]);
   });
 
   test("finished run queues a real signal Input", async () => {

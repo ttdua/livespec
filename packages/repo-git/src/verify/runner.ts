@@ -1,6 +1,6 @@
 import { domainError, err, ok, type VerifyRunId } from "@livespec/contracts";
 import { createSerialQueue } from "../workspace/serial.ts";
-import { createContext, type RunnerContext } from "./context.ts";
+import { createContext, DEFAULT_STOP_TIMEOUT_MS, type RunnerContext } from "./context.ts";
 import { finishRun } from "./finish.ts";
 import { cleanupBase } from "./execute.ts";
 import { startRun } from "./start.ts";
@@ -57,6 +57,24 @@ export function createVerifyRunner(deps: VerifyRunnerDeps): VerifyRunner {
     },
 
     list: (q) => ctx.repo.listByChange(q.changeId),
+
+    async stop() {
+      ctx.stopped = true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const limit = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, deps.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS);
+      });
+      const drain = async (): Promise<void> => {
+        // A start already past the stopped check may still register a run: sweep until none is left.
+        while (ctx.inflight.size > 0) {
+          const pending = [...ctx.inflight.values()];
+          for (const flight of pending) flight.controller.abort();
+          await Promise.allSettled(pending.map((f) => f.done));
+        }
+      };
+      await Promise.race([drain(), limit]);
+      clearTimeout(timer);
+    },
 
     async recover() {
       let closed = 0;

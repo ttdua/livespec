@@ -21,7 +21,7 @@ import { createRunRepository } from "./run-repository.ts";
 import { targetDirectory, validateRequest, type ValidRequest } from "./targets.ts";
 import type { VerifyDb, VerifyRun, VerifyRunRequest } from "./types.ts";
 
-type StartError = "invalid-request" | "busy";
+type StartError = "invalid-request" | "busy" | "stopped";
 
 const busy = (runId: VerifyRunId) =>
   err(domainError("busy", "a run is already in flight", { runId }));
@@ -122,10 +122,12 @@ function launch(ctx: RunnerContext, run: VerifyRun, req: VerifyRunRequest, busyK
   const done = executeRun(ctx, run, req, controller, release);
   ctx.settling.set(run.id, done);
   flight.done = done;
-  void done.then(() => {
-    release();
-    ctx.settling.delete(run.id);
-  });
+  void done
+    .catch(() => ctx.deps.logger.error("verify run failed unexpectedly", { runId: run.id }))
+    .finally(() => {
+      release();
+      ctx.settling.delete(run.id);
+    });
 }
 
 async function startValid(ctx: RunnerContext, req: ValidRequest): Async<VerifyRun, StartError> {
@@ -158,7 +160,11 @@ export function startRun(
   return traced(ctx.deps.tracer, "verify.start", { targetKind: raw.target.kind }, async (span) => {
     const valid = validateRequest(raw);
     if (!valid.ok) return valid;
-    const result = await queue.run(valid.value.projectId, () => startValid(ctx, valid.value));
+    const result = await queue.run(valid.value.projectId, () =>
+      ctx.stopped
+        ? Promise.resolve(err(domainError("stopped", "the verify runner is stopped")))
+        : startValid(ctx, valid.value),
+    );
     if (result.ok) span.setAttribute("runId", result.value.id);
     return result;
   });

@@ -56,6 +56,11 @@ const APP_GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: "livespec@localhost",
 };
 
+/** Secrets redacted from verify output: every known forge token plus the telemetry DSN. */
+export function knownSecretsOf(knownTokens: KnownTokens, config: AppConfig): readonly string[] {
+  return [...knownTokens.list(), ...(config.telemetry.dsn ? [config.telemetry.dsn] : [])];
+}
+
 /**
  * Creates the data directory, opens the real adapters from `config`, wires them and ensures app
  * settings for `home`; closes what was opened on failure. Telemetry starts only when `telemetry.dsn`
@@ -130,10 +135,7 @@ export async function composeApp(
       git: new GitCli({ env: APP_GIT_IDENTITY }),
       verify: new BunVerify(),
       linker: fsDependencyLinker,
-      knownSecrets: () => [
-        ...forge.knownTokens.list(),
-        ...(config.telemetry.dsn ? [config.telemetry.dsn] : []),
-      ],
+      knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
       dialogItemSources: deps.ui?.dialogItemSources,

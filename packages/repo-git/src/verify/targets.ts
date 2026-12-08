@@ -6,7 +6,7 @@ import {
   type Result,
   type UnitId,
 } from "@livespec/contracts";
-import { changePath, isName, unitPath } from "../workspace/names.ts";
+import { changePath, isName, isOwnerOrRepo, unitPath } from "../workspace/names.ts";
 import type { VerifyRunRequest, VerifyTarget } from "./types.ts";
 
 export const MAX_TIMEOUT_MS = 86_400_000;
@@ -25,6 +25,8 @@ export function targetDirectory(target: VerifyTarget): string {
 }
 
 function checkTarget(target: VerifyTarget): string | undefined {
+  if (!isOwnerOrRepo(target.ref.owner)) return "invalid owner";
+  if (!isOwnerOrRepo(target.ref.repo)) return "invalid repository";
   if (!isName(target.ref.change)) return "invalid change name";
   if (target.kind === "unit" && !isName(target.ref.unit)) return "invalid unit name";
   if (target.kind !== "base") return undefined;

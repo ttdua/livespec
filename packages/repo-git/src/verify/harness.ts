@@ -61,6 +61,7 @@ export type HarnessOptions = {
   readonly wrap?: (ws: RepoWorkspace, scripted: ScriptedVerify) => VerifyRunnerDeps["workspace"];
   readonly plugin?: KyselyPlugin;
   readonly withChangeDir?: boolean;
+  readonly stopTimeoutMs?: number;
 };
 
 export async function createHarness(options: HarnessOptions = {}) {
@@ -106,6 +107,7 @@ export async function createHarness(options: HarnessOptions = {}) {
     knownSecrets: () => ["ghp_known"],
     logger,
     tracer,
+    ...(options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs }),
     schedule: (fn) => {
       const t = { fn, cancelled: false };
       timers.push(t);

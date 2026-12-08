@@ -10,6 +10,7 @@ import { createRunRepository, type RunRepository } from "./run-repository.ts";
 import type { VerifyRun, VerifyRunnerDeps } from "./types.ts";
 
 export const DEFAULT_OUTPUT_INTERVAL_MS = 1000;
+export const DEFAULT_STOP_TIMEOUT_MS = 10_000;
 
 /** Shared state of one runner: its dependencies, repository and in-flight runs. */
 export type RunnerContext = {
@@ -18,6 +19,8 @@ export type RunnerContext = {
   readonly inflight: Map<VerifyRunId, InflightRun>;
   /** Runs whose result is stored but whose cleanup still runs; `wait` joins them. */
   readonly settling: Map<VerifyRunId, Promise<VerifyRun>>;
+  /** Set by `stop`; new starts are refused. */
+  stopped: boolean;
 };
 
 export type InflightRun = {
@@ -31,6 +34,7 @@ export const createContext = (deps: VerifyRunnerDeps): RunnerContext => ({
   repo: createRunRepository(deps.db),
   inflight: new Map(),
   settling: new Map(),
+  stopped: false,
 });
 
 export function secretsOf(ctx: RunnerContext, extra: readonly string[] | undefined): string[] {

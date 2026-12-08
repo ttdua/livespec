@@ -42,6 +42,15 @@ test("invalid names are refused", () => {
   expect(code(validateRequest(req({ target: bu })))).toBe("invalid-request");
 });
 
+test("owner and repository names are validated", () => {
+  for (const bad of ["", "..", "a/b", "x.git", "-x"]) {
+    const o = { kind: "change", ref: { ...REF, owner: bad } } as const;
+    const r = { kind: "change", ref: { ...REF, repo: bad } } as const;
+    expect(code(validateRequest(req({ target: o })))).toBe("invalid-request");
+    expect(code(validateRequest(req({ target: r })))).toBe("invalid-request");
+  }
+});
+
 test("base revisions are validated", () => {
   for (const b of ["", "--output=x", "main:x", "a..b", "ma in", "m\u0001"]) {
     expect(code(validateRequest(baseReq(b)))).toBe("invalid-request");

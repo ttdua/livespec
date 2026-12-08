@@ -66,16 +66,23 @@ export type VerifyRun = {
   readonly finishedAt?: Date;
 };
 
-export type VerifyRunnerErrorCode = "invalid-request" | "busy" | "not-found" | "not-running";
+export type VerifyRunnerErrorCode =
+  | "invalid-request"
+  | "busy"
+  | "not-found"
+  | "not-running"
+  | "stopped";
 
 export interface VerifyRunner {
-  start(req: VerifyRunRequest): Async<VerifyRun, "invalid-request" | "busy">;
+  start(req: VerifyRunRequest): Async<VerifyRun, "invalid-request" | "busy" | "stopped">;
   wait(id: VerifyRunId): Async<VerifyRun, "not-found">;
   cancel(id: VerifyRunId): Async<void, "not-found" | "not-running">;
   get(id: VerifyRunId): Async<VerifyRun, "not-found">;
   list(q: { changeId: ChangeId }): Promise<readonly VerifyRun[]>;
   /** Closes runs left `running`; returns how many. */
   recover(): Promise<number>;
+  /** Cancels in-flight runs and waits for them (bounded); afterwards `start` returns `stopped`. */
+  stop(): Promise<void>;
 }
 
 export type VerifyRunnerDeps = {
@@ -91,6 +98,8 @@ export type VerifyRunnerDeps = {
   readonly logger: Logger;
   readonly tracer: Tracer;
   readonly outputIntervalMs?: number;
+  /** Upper bound on how long `stop` waits for cancelled runs; default 10 000 ms. */
+  readonly stopTimeoutMs?: number;
   readonly schedule?: (fn: () => void, ms: number) => () => void;
 };
 

@@ -176,8 +176,9 @@ describe("start, validate, busy, list", () => {
     const results = await Promise.all([h.runner.start(request()), h.runner.start(request())]);
     expect(results.map(code).sort()).toEqual(["busy", "ok"]);
     expect(await h.runner.list({ changeId: idOf("change", "c1") })).toHaveLength(1);
+    const survivor = results.find((r) => r.ok);
     gated.release();
-    await tick();
+    if (survivor?.ok) await h.runner.wait(survivor.value.id);
   });
 
   test("missing worktree cannot run", async () => {
@@ -682,5 +683,44 @@ describe("recover and observability", () => {
       attributes: { outcome: "cannot-run" },
     });
     expect(h.tracer.spans.some((s) => s.name === "verify.start")).toBe(true);
+  });
+});
+
+describe("shutdown", () => {
+  test("Stop cancels in-flight runs", async () => {
+    const h = await make({ port: () => abortAware });
+    const run = must(await h.runner.start(request()));
+    await h.runner.stop();
+    const stored = must(await h.runner.get(run.id));
+    expect([stored.state, stored.outcome, stored.reason]).toEqual([
+      "finished",
+      "cannot-run",
+      "cancelled",
+    ]);
+    expect(code(await h.runner.start(request()))).toBe("stopped");
+  });
+
+  test("Stop gives up after its timeout on a run that ignores the signal", async () => {
+    const hung: VerifyPort = { run: () => new Promise(() => {}) };
+    const h = await make({ port: () => hung, stopTimeoutMs: 20 });
+    must(await h.runner.start(request()));
+    const started = performance.now();
+    await h.runner.stop();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  test("A rejected run still releases its in-flight slot", async () => {
+    const h = await make({ port: () => abortAware });
+    const real = h.deps.tracer.span.bind(h.deps.tracer);
+    h.deps.tracer.span = ((name: string, fn: never, attrs: never) =>
+      name === "verify.run"
+        ? Promise.reject(new Error("tracer down"))
+        : real(name, fn, attrs)) as typeof h.deps.tracer.span;
+    const first = must(await h.runner.start(request()));
+    await tick();
+    expect(h.logger.entries.some((e) => e.level === "error")).toBe(true);
+    expect(code(await h.runner.cancel(first.id))).toBe("not-running");
+    const again = await h.runner.start(request());
+    expect(code(again)).toBe("ok");
   });
 });
