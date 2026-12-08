@@ -729,18 +729,39 @@ describe("shutdown", () => {
     released();
     const started = await starting;
     await stopping;
-    if (started.ok) {
-      const stored = must(await h.runner.get(started.value.id));
-      expect([stored.state, stored.outcome, stored.reason]).toEqual([
-        "finished",
-        "cannot-run",
-        "cancelled",
-      ]);
-    }
+    expect(started.ok).toBe(true);
+    const stored = must(started);
+    const row = must(await h.runner.get(stored.id));
+    expect([row.state, row.outcome, row.reason]).toEqual(["finished", "cannot-run", "cancelled"]);
     expect(portCalls).toBe(0);
     expect((await h.worktrees()).filter((w) => w.path.includes(".verify-"))).toEqual([]);
-    expect(h.types()).toEqual(started.ok ? ["verify.started", "verify.finished"] : []);
+    expect(h.types()).toEqual(["verify.started", "verify.finished"]);
     expect(code(await h.runner.start(request()))).toBe("stopped");
+  });
+
+  test("Stop is bounded when a pending start hangs", async () => {
+    let released!: () => void;
+    const gate = new Promise<void>((r) => (released = r));
+    const h = await make({
+      stopTimeoutMs: 50,
+      wrap: (ws, s) =>
+        passthrough(ws, s, {
+          resolveCommit: async (ref, rev) => {
+            await gate;
+            return ws.resolveCommit(ref, rev);
+          },
+        }),
+    });
+    const starting = h.runner.start(request({ target: target.base() }));
+    await tick();
+    const began = performance.now();
+    await h.runner.stop();
+    expect(performance.now() - began).toBeLessThan(1000);
+    // The serial queue holds a later start of the same project behind the hung one (see report).
+    const later = h.runner.start(request());
+    released();
+    await starting;
+    expect(code(await later)).toBe("stopped");
   });
 
   test("Stop gives up after its timeout on a run that ignores the signal", async () => {
