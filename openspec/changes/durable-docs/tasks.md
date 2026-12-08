@@ -19,8 +19,8 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 `render(docs)` in `domain/render.ts` producing `RenderedFile[]` sorted by path, per the `Rendered file formats` contract (capability spec, product, constraints, glossary, decisions with slug rule)
-- [ ] 3.2 Fixtures under `packages/durable-docs/src/domain/fixtures/` (`rate-limit.spec.md`, decision file) and byte-exact tests; determinism tests (render twice, shuffled insertion order, CRLF input)
+- [x] 3.1 `render(docs)` in `domain/render.ts` producing `RenderedFile[]` sorted by path, per the `Rendered file formats` contract (capability spec, product, constraints, glossary, decisions with slug rule)
+- [x] 3.2 Fixtures under `packages/durable-docs/src/domain/fixtures/` (`rate-limit.spec.md`, decision file) and byte-exact tests; determinism tests (render twice, shuffled insertion order, CRLF input)
 
 ## 4. Lock rules and conflict detection
 
