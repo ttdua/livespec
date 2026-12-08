@@ -1034,6 +1034,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.",
       "The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.",
+      'Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.',
     ],
     accept: ["Totals equal the sum of the chart.", "Unpriced models are labelled."],
     refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
