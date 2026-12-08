@@ -9,11 +9,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Scaffold `packages/references` from `packages/sample` as `@livespec/references` with entries `.`, `./server`, `./testing`; add a repo guard test in `tests/repo/references-guard.test.ts` that the root entry imports nothing from `kysely`, `bun:sqlite`, `node:*` or `@livespec/store`
-- [ ] 2.2 Reference kinds and prefixes (`src/domain/kinds.ts`): closed list, case-insensitive lookup by name or prefix
-- [ ] 2.3 Reference value, `formatReference` and `parseReference` (`src/domain/reference.ts`) with strict percent-encoding and `invalid-reference` errors
-- [ ] 2.4 Chip encoding and `extractChips` (`src/domain/chips.ts`) with label escaping, UTF-16 ranges and broken chips left as text
-- [ ] 2.5 Query parsing (`src/domain/query.ts`): kind prefix, term, words; and fuzzy title matching (`src/domain/fuzzy.ts`): equal, prefix, Damerau distance ≤ 1 for words of 3+ characters
+- [x] 2.1 Scaffold `packages/references` from `packages/sample` as `@livespec/references` with entries `.`, `./server`, `./testing`; add a repo guard test in `tests/repo/references-guard.test.ts` that the root entry imports nothing from `kysely`, `bun:sqlite`, `node:*` or `@livespec/store`
+- [x] 2.2 Reference kinds and prefixes (`src/domain/kinds.ts`): closed list, case-insensitive lookup by name or prefix
+- [x] 2.3 Reference value, `formatReference` and `parseReference` (`src/domain/reference.ts`) with strict percent-encoding and `invalid-reference` errors
+- [x] 2.4 Chip encoding and `extractChips` (`src/domain/chips.ts`) with label escaping, UTF-16 ranges and broken chips left as text
+- [x] 2.5 Query parsing (`src/domain/query.ts`): kind prefix, term, words; and fuzzy title matching (`src/domain/fuzzy.ts`): equal, prefix, Damerau distance ≤ 1 for words of 3+ characters
 
 ## 3. Search index fed in the same transaction
 
