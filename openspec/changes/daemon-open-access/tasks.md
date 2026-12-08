@@ -10,7 +10,7 @@ Blocked by: none
   - POST on `localhost` passes through
   - an old `?t=` link is served
 - [x] 1.2 Rewrite `apps/web/src/lib/server/daemon/guard.ts`: drop the `token` option, the cookie and query handling and the `MCP_PATH` bypass; add the `localhost` allowance and the 307 redirect (design › Guard order)
-- [ ] 1.3 Delete `apps/web/src/lib/server/daemon/token.ts` and `tests/web/daemon/token.test.ts`
+- [x] 1.3 Delete `apps/web/src/lib/server/daemon/token.ts` and `tests/web/daemon/token.test.ts`
 
 ## 2. Fixed port listener
 
@@ -23,18 +23,18 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Update `tests/web/daemon/instance.test.ts`:
+- [x] 3.1 Update `tests/web/daemon/instance.test.ts`:
   - the record is `{ pid, port }`
   - a running result carries no token
   - a file with an extra `token` field is still read as live
-- [ ] 3.2 Update `apps/web/src/lib/server/daemon/instance.ts` to match: `record(port)` and `InstanceRecord`/`InstanceResult` without a token, and the parser ignores `token`
-- [ ] 3.3 Update `tests/web/daemon/daemon.test.ts`:
+- [x] 3.2 Update `apps/web/src/lib/server/daemon/instance.ts` to match: `record(port)` and `InstanceRecord`/`InstanceResult` without a token, and the parser ignores `token`
+- [x] 3.3 Update `tests/web/daemon/daemon.test.ts`:
   - a fresh start opens or prints `http://127.0.0.1:4317/`, and a guarded `GET /` is served
   - a second launch opens or prints `http://127.0.0.1:<port>/`
   - a busy default port exits 1 naming 4317
   - the guard uses the bound port
-- [ ] 3.4 Update `apps/web/src/lib/server/daemon/daemon.ts`: remove `createToken` and `tokenedUrl`, add `appUrl(port)`, `guard({ port, handler })` and `instance.record(bound)`
-- [ ] 3.5 Update the URL in `tests/web/daemon/browser.test.ts` to the plain URL
+- [x] 3.4 Update `apps/web/src/lib/server/daemon/daemon.ts`: remove `createToken` and `tokenedUrl`, add `appUrl(port)`, `guard({ port, handler })` and `instance.record(bound)`
+- [x] 3.5 Update the URL in `tests/web/daemon/browser.test.ts` to the plain URL
 
 ## 4. MCP route delegate helper
 
