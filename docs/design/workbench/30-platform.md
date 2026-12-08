@@ -13,7 +13,7 @@ Status: **approved design reference** (2026-12-06).
 | Language | TypeScript (strict) | the same compiler line as pi-livespec |
 | Web | SvelteKit 3, Svelte 5 (runes, async, remote functions), forked `@sveltejs/adapter-bun` | spike: `$lib` → `#lib`, `kysely/migration` |
 | UI kit | shadcn-svelte + Tailwind CSS 4 | dialogs, tables, forms |
-| Server calls | **SvelteKit remote functions** for every UI call: `query`, `form`, `command`, and **`query.live`** (async generator streamed over SSE, kit PR #15957) for live data (board, timelines, chat, dialogs, notifications); `form`/`command` call `.reconnect()` on the live queries they affect. `+server` only for the MCP endpoint | decided |
+| Server calls | **SvelteKit remote functions** for every UI call: `query`, `form`, `command`, and **`query.live`** (async generator streamed over SSE, kit PR #15957) for live data (board, timelines, chat, dialogs, notifications); `form`/`command` call `.reconnect()` on the live queries they affect. `+server` only for the MCP endpoint. Usage rules: section 1b | decided |
 | Validation | Valibot (Standard Schema, accepted by remote functions) | one schema per tool argument and form |
 | Database | SQLite (`bun:sqlite`) + Kysely 0.29 + `kysely-bun-sqlite-dialect`; FTS5 trigram | WAL, one file |
 | Orchestrator | `@earendil-works/pi-durable`, `chord`, `pi-ai` (pinned), SQLite storage through `node:sqlite` with prefix `pi_` | spike passed |
@@ -23,6 +23,103 @@ Status: **approved design reference** (2026-12-06).
 | Rendering | a markdown renderer + Shiki for code; a diff view component | |
 | Tests | `bun test` (unit, domain with in-memory fakes); Playwright or e2e Army for the UI; `cargo test` for pi-acp | |
 | Lint / format | **oxlint** and **oxfmt** | decided |
+
+## 1b. Remote functions (decided)
+
+Every UI read and write goes through SvelteKit remote functions
+(`svelte.dev/docs/kit/remote-functions`), used so that a screen costs a fixed
+number of requests and server calls, whatever the number of rows. These rules
+bind every `ui-*` change and `notifications`; each brief names the functions its
+screens need.
+
+**Files and validation**
+
+- One `<resource>.remote.ts` per resource under
+  `src/lib/features/<feature>/remote/`; it exports only remote functions and
+  stays a thin adapter: validate, authorize, call the feature's `server/`
+  service, declare refreshes. No SQL or business rule in a remote file.
+- Every argument has a Valibot schema; `'unchecked'` is never used. Schemas used
+  for client preflight live in `schemas/` (a `.remote.ts` cannot export them).
+- Authentication is the daemon guard (URL token cookie, Host and Origin
+  checks) in front of every request. A remote function that limits access to a
+  project or item checks it from its arguments and `getRequestEvent().locals`,
+  never from `url`, `params` or `route`, which describe the calling page and a
+  caller controls.
+- `query`, `form` and `command` resolve services from the request scope
+  (`locals.scope`); `query.live` generators resolve app-lifetime services from
+  the app scope, because the request scope is disposed before the stream ends.
+
+**Reads**
+
+| Need | Use |
+|---|---|
+| A list for a scope (board, specs, settings tables, timeline) | one `query(scope)` that returns every row with the fields the row shows; the service reads it with one query per table, never one per row |
+| Per-row data that is not part of the list (a reference chip, a cost cell, a row's PR checks) | `query.batch(schema, ids => lookup)`; the callback calls **one** batch method of the service (`… where id in (…)`) and returns a lookup; a loop over a single-id method inside the callback is forbidden |
+| The same data in several components | call the same query with the same argument; SvelteKit dedupes per request on the server and per instance on the client, so no prop drilling and no client-side cache of our own. Arguments are plain objects (key order does not matter) or arrays when order matters |
+| Data that changes while the screen is open | one `query.live` per scope that yields a small **version or count** (board version, item version, waiting count); when it changes, the hook calls `.refresh()` on the affected queries. A live query never streams full payloads and never runs per row |
+| Static data | not used: `prerender` serves public build-time data, and every livespec read is local and private |
+
+**Writes**
+
+- Default to `form` (works without JavaScript, field issues, preflight);
+  `command` only for actions without a form (start, pause, reorder, toggles,
+  draft autosave). A form repeated in a list uses `form.for(id)`.
+- Every mutation declares exactly what it changed, in the same request
+  (single-flight); the default "invalidate everything" of `form` and the
+  "invalidate nothing" of `command` are never relied on:
+  - the server knows the result: `getX(arg).set(result)`;
+  - the server knows which query changed but not its value: `void getX(arg).refresh()`;
+  - the client knows the instances on screen: the client passes
+    `.updates(...)`, the server accepts them with
+    `requested(getX, LIMIT).refreshAll()` (a named `LIMIT` constant);
+  - live queries the mutation affects: `.reconnect()` or
+    `requested(liveFn, LIMIT).reconnectAll()`.
+- Optimistic updates for toggles, priority and order use
+  `.updates(query.withOverride(...))`; the hook never mutates a cache itself.
+- Business errors in forms use `invalid(issue.<field>(...))`; expected errors
+  `error(status, message)`; `redirect` only in `query` and `form`, never in
+  `command`. `handleError` logs `kind: 'validation'` issues and returns a
+  generic message.
+- Secret inputs (tokens, the telemetry DSN) use field names starting with `_`
+  so they are never echoed back.
+
+**Services**
+
+- A service that a list renders from offers a scope read (`list(scope)`) or a
+  batch read (`…Many(ids)`); a single-id read alone is not enough for any data
+  a list shows per row.
+- Every state change a screen shows is published on the `EventBus` after
+  commit, so a `query.live` can wait on it. Project data uses project events;
+  app-level data (pools, connections, app settings, libraries) uses app events,
+  whose envelope has no project.
+- Every mutation returns the new state (entity or version), so the remote
+  function can `.set()` it; validation failures carry issues with field paths
+  that map to `invalid(issue.<field>(...))`.
+- A long operation (clone, Verify, export) reports progress through events and
+  accepts an `AbortSignal`.
+- Reads for the browser never contain secrets: a secret is reported as set or
+  not set.
+- Changes that already shipped without these get their own follow-up change
+  (`*-remote-ready`); a change in progress is not reopened, a follow-up change
+  blocked by it is opened instead.
+
+**Transport and observability**
+
+- A live stream stays open while idle: the server never times it out (no idle
+  timeout on event streams, heartbeat comments), and closing the tab aborts
+  `request.signal` and stops the generator.
+- Each remote call is traced as `remote:<file>/<name>`; a live stream has its
+  own span that ends when the stream ends. Validation failures are logged at
+  `debug` without values.
+- A repository test refuses a `*.remote.ts` outside `features/<f>/remote/`, a
+  remote file that exports anything but remote functions, and a remote file no
+  page or hook imports (Kit serves only imported remote files).
+
+**Proof**
+
+Each screen with a list has a test that counts requests and service calls:
+rendering it with 1 and with 20 rows makes the same number of remote requests
+and the same number of service calls.
 
 ## 2. livespec tools per session
 

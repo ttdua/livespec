@@ -58,6 +58,23 @@ const num = (id: string) => state.issues[`change:${id}`] as number;
 const missing = rows.filter((r) => !briefs[r[1]]).map((r) => r[1]);
 if (missing.length) throw new Error(`no brief for: ${missing.join(", ")}`);
 
+function followUpSection(f: NonNullable<(typeof briefs)[string]["followUpOf"]>): string[] {
+  const ref = (c: { id: string; pr?: number }) =>
+    `\`${c.id}\` #${num(c.id)}${c.pr ? ` (PR #${c.pr})` : ""}`;
+  return [
+    "## Follow-up of",
+    "",
+    `Revisits ${f.changes.map(ref).join(", ")}. ${f.why}`,
+    "",
+    "Gaps (evidence on `main`):",
+    "",
+    ...f.gaps.map((g) => `- ${g}`),
+    "",
+    `Impact: ${f.impact}`,
+    "",
+  ];
+}
+
 function body([module, id, , depIds]: Row): string {
   const b = briefs[id];
   const n = num(id);
@@ -73,12 +90,15 @@ function body([module, id, , depIds]: Row): string {
     depIds.length
       ? `Merged dependencies to build on: ${depIds.map((d) => `${d} (#${num(d)})`).join(", ")}.`
       : "No dependencies.",
-    `Capability (new spec): ${id}.`,
+    b.modifies?.length
+      ? `Capabilities (modified specs): ${b.modifies.join(", ")}; no new capability.`
+      : `Capability (new spec): ${id}.`,
     "Use the ports and in-memory fakes from domain-contracts for anything owned by another change.",
   ].join("\n");
   return [
     `**Change name:** \`${id}\` · **Module:** \`${module}\` · **Wave:** ${waveOf(id)}`,
     "",
+    ...(b.followUpOf ? followUpSection(b.followUpOf) : []),
     "## Start",
     "",
     "Open a worktree for the change (`wt switch -c change/" +
