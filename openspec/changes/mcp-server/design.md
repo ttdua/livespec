@@ -81,7 +81,7 @@ What exists today, and how it affects this change:
 The result is a `ToolCallResult` (`ok` with data, or one of the five failure outcomes). Every call, whatever the outcome, is wrapped in the `mcp.tool_call` span (attributes `mcp.tool`, `mcp.role`, `project.id`, `mcp.outcome`), writes one `debug` log entry, and is then written to `AuditLog.record`.
 
 ### D6. Audit log
-- Table `mcp_tool_calls` (migration `202612100000_mcp_create_tables`, module `mcp`) with columns:
+- Table `mcp_tool_calls` (migration `202612110000_mcp_create_tables`, module `mcp`) with columns:
   - `id` integer primary key autoincrement
   - `session_id`, `project_id`, `role`
   - `tool`: the requested name, truncated to 100 characters

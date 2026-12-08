@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const mcpMigrations: ModuleMigrations = {
   module: "mcp",
   migrations: {
-    "202612100000_mcp_create_tables": {
+    "202612110000_mcp_create_tables": {
       up: async (trx) => {
         await sql`
           create table mcp_tool_calls (

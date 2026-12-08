@@ -80,7 +80,6 @@ function scoringAnswer(overrides: Record<string, unknown> = {}) {
   return {
     tier: "deep",
     scores: fullScores(0.6),
-    effortChangeKeepsCache: "unknown",
     reason: "observed",
     ...overrides,
   };
@@ -156,8 +155,17 @@ export function describeDeciderContract(
       if (result.ok) {
         expect(result.value.tier).toBe("deep");
         expect(result.value.scores.speed).toBe(0.6);
-        expect(result.value.effortChangeKeepsCache).toBe("unknown");
       }
+    });
+
+    test("scoring carries the cache-breaking trait", async () => {
+      const { decider, backend } = await setup();
+      backend.answerNext("scoring", scoringAnswer({ effortChangeBreaksCache: true }));
+      const withTrait = await decider.scoreModel(scoringRequest());
+      expect(withTrait.ok && withTrait.value.effortChangeBreaksCache).toBe(true);
+      backend.answerNext("scoring", scoringAnswer());
+      const withoutTrait = await decider.scoreModel(scoringRequest());
+      expect(withoutTrait.ok && withoutTrait.value.effortChangeBreaksCache).toBeUndefined();
     });
 
     test("scoring with a value outside its set is invalid", async () => {
@@ -175,9 +183,9 @@ export function describeDeciderContract(
       expect(!result.ok && result.error.code).toBe("invalid-answer");
     });
 
-    test("a scoring with effortChangeKeepsCache outside boolean or unknown is invalid", async () => {
+    test("a scoring with effortChangeBreaksCache outside boolean is invalid", async () => {
       const { decider, backend } = await setup();
-      backend.answerNext("scoring", scoringAnswer({ effortChangeKeepsCache: "maybe" }));
+      backend.answerNext("scoring", scoringAnswer({ effortChangeBreaksCache: "unknown" }));
       const result = await decider.scoreModel(scoringRequest());
       expect(!result.ok && result.error.code).toBe("invalid-answer");
     });

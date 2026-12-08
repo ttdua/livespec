@@ -466,7 +466,8 @@
   [
    "sqlite-store",
    "domain-contracts",
-   "composition-root"
+   "composition-root",
+   "project-settings"
   ]
  ],
  [

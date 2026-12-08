@@ -10,8 +10,10 @@
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
+        "@livespec/model-pools": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
@@ -32,8 +34,10 @@
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
+        "@livespec/model-pools": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
@@ -92,6 +96,14 @@
         "kysely": "0.29.9",
       },
     },
+    "packages/inputs": {
+      "name": "@livespec/inputs",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
     "packages/logging": {
       "name": "@livespec/logging",
       "dependencies": {
@@ -108,6 +120,17 @@
         "@valibot/to-json-schema": "1.8.1",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
+      },
+    },
+    "packages/model-pools": {
+      "name": "@livespec/model-pools",
+      "dependencies": {
+        "@agentclientprotocol/sdk": "2.13.0",
+        "@earendil-works/pi-ai": "1.8.0",
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "zod": "4.6.7",
       },
     },
     "packages/projects": {
@@ -160,6 +183,8 @@
     },
   },
   "packages": {
+    "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.13.0", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-R3VzNabAYlzh+WdnyNIu7TjCw3LKOndczMtLozdXGg3k7jIuRk1TIk2mKy6srpU9tPVVk4PRzWpBfca5QHP//A=="],
+
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
 
     "@aws-sdk/client-bedrock-runtime": ["@aws-sdk/client-bedrock-runtime@3.1127.0", "", { "dependencies": { "@aws-sdk/core": "^3.977.9", "@aws-sdk/credential-provider-node": "^3.972.82", "@aws-sdk/eventstream-handler-node": "^3.972.34", "@aws-sdk/middleware-eventstream": "^3.972.29", "@aws-sdk/middleware-websocket": "^3.972.52", "@aws-sdk/token-providers": "3.1127.0", "@aws-sdk/types": "^3.974.5", "@smithy/core": "^3.33.3", "@smithy/fetch-http-handler": "^5.7.2", "@smithy/node-http-handler": "^4.11.3", "@smithy/types": "^4.17.2", "tslib": "^2.6.2" } }, "sha512-IDl/lrPb90aH+pZFHGNDmgH9nAUQj5PlZH1sJ3w7RikctyjHSnY3oNjZhrLoaBoQn/rNK0zsP6OHEqEhj2tdLA=="],
@@ -246,9 +271,13 @@
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 
+    "@livespec/inputs": ["@livespec/inputs@workspace:packages/inputs"],
+
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
     "@livespec/mcp": ["@livespec/mcp@workspace:packages/mcp"],
+
+    "@livespec/model-pools": ["@livespec/model-pools@workspace:packages/model-pools"],
 
     "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
 

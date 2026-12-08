@@ -1,0 +1,189 @@
+import type { DeliverResult, InputId, SessionId } from "@livespec/contracts";
+import { sql, type Kysely } from "kysely";
+import { TRANSFERABLE_STATES } from "../domain/rules.ts";
+import type { Input, InputState, InputTransition, TransitionKind } from "../domain/values.ts";
+import { rowToInput, rowToTransition } from "./rows.ts";
+import type { InputsTables } from "./schema.ts";
+
+export type NewInputRecord = Omit<Input, "position" | "state">;
+
+export interface InputRepository {
+  /** Stores a `queued` Input; a repeated idempotency key returns the stored row unchanged. */
+  insertOrGet(i: NewInputRecord): Promise<{ input: Input; added: boolean }>;
+  find(id: InputId): Promise<Input | undefined>;
+  /** Position order. */
+  listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
+  /** True if `s` has a queued Input that wakes (any class but `notice`). */
+  hasQueuedWaking(s: SessionId): Promise<boolean>;
+  /** Only if the Input is still `queued` for `s`. */
+  markDelivered(id: InputId, s: SessionId, r: DeliverResult, at: Date): Promise<boolean>;
+  /** Only `delivered` Inputs of `s`; returns those marked. */
+  markRead(ids: readonly InputId[], s: SessionId, at: Date): Promise<readonly InputId[]>;
+  acknowledge(id: InputId, at: Date): Promise<void>;
+  /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns ids in position order. */
+  transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputId[]>;
+  history(id: InputId): Promise<readonly InputTransition[]>;
+}
+
+/** Appends a transition with the next `seq` of the Input. Runs in the caller's transaction. */
+async function appendTransition(
+  db: Kysely<InputsTables>,
+  id: string,
+  kind: TransitionKind,
+  sessionId: string,
+  at: Date,
+  delivery?: DeliverResult,
+): Promise<void> {
+  await db
+    .insertInto("input_transitions")
+    .values({
+      input_id: id,
+      seq: sql<number>`(select coalesce(max(seq), 0) + 1 from input_transitions where input_id = ${id})`,
+      kind,
+      session_id: sessionId,
+      delivery: delivery ?? null,
+      at: at.getTime(),
+    })
+    .execute();
+}
+
+export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository {
+  const findByKey = (key: string) =>
+    db.selectFrom("inputs").selectAll().where("idempotency_key", "=", key).executeTakeFirst();
+
+  return {
+    async insertOrGet(i) {
+      const inserted = await db
+        .insertInto("inputs")
+        .values({
+          id: i.id,
+          project_id: i.projectId,
+          session_id: i.sessionId,
+          class: i.class,
+          text: i.text,
+          idempotency_key: i.idempotencyKey,
+          state: "queued",
+          enqueued_at: i.enqueuedAt.getTime(),
+        })
+        .onConflict((oc) => oc.column("idempotency_key").doNothing())
+        .executeTakeFirst();
+      const row = await findByKey(i.idempotencyKey);
+      if (row === undefined) throw new Error(`input ${i.id} vanished after insert`);
+      const added = inserted.numInsertedOrUpdatedRows === 1n;
+      if (added) await appendTransition(db, i.id, "queued", i.sessionId, i.enqueuedAt);
+      return { input: rowToInput(row), added };
+    },
+
+    async find(id) {
+      const row = await db.selectFrom("inputs").selectAll().where("id", "=", id).executeTakeFirst();
+      return row === undefined ? undefined : rowToInput(row);
+    },
+
+    async listBySession(s, states) {
+      if (states.length === 0) return [];
+      const rows = await db
+        .selectFrom("inputs")
+        .selectAll()
+        .where("session_id", "=", s)
+        .where("state", "in", [...states])
+        .orderBy("position")
+        .execute();
+      return rows.map(rowToInput);
+    },
+
+    async hasQueuedWaking(s) {
+      const row = await db
+        .selectFrom("inputs")
+        .select("id")
+        .where("session_id", "=", s)
+        .where("state", "=", "queued")
+        .where("class", "!=", "notice")
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    async markDelivered(id, s, r, at) {
+      const updated = await db
+        .updateTable("inputs")
+        .set({ state: "delivered" })
+        .where("id", "=", id)
+        .where("session_id", "=", s)
+        .where("state", "=", "queued")
+        .executeTakeFirst();
+      if (updated.numUpdatedRows === 0n) return false;
+      await appendTransition(db, id, "delivered", s, at, r);
+      return true;
+    },
+
+    async markRead(ids, s, at) {
+      if (ids.length === 0) return [];
+      const due = await db
+        .selectFrom("inputs")
+        .select("id")
+        .where("id", "in", [...ids])
+        .where("session_id", "=", s)
+        .where("state", "=", "delivered")
+        .orderBy("position")
+        .execute();
+      const marked = due.map((r) => r.id as InputId);
+      for (const id of marked) {
+        await db
+          .updateTable("inputs")
+          .set({ state: "read" })
+          .where("id", "=", id)
+          .where("session_id", "=", s)
+          .where("state", "=", "delivered")
+          .execute();
+        await appendTransition(db, id, "read", s, at);
+      }
+      return marked;
+    },
+
+    async acknowledge(id, at) {
+      const row = await db
+        .selectFrom("inputs")
+        .select("session_id")
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (row === undefined) return;
+      const updated = await db
+        .updateTable("inputs")
+        .set({ state: "acknowledged" })
+        .where("id", "=", id)
+        .where("state", "in", ["delivered", "read"])
+        .executeTakeFirst();
+      if (updated.numUpdatedRows === 0n) return;
+      await appendTransition(db, id, "acknowledged", row.session_id, at);
+    },
+
+    async transfer(from, to, at) {
+      const rows = await db
+        .selectFrom("inputs")
+        .select("id")
+        .where("session_id", "=", from)
+        .where("state", "in", [...TRANSFERABLE_STATES])
+        .orderBy("position")
+        .execute();
+      for (const { id } of rows) {
+        await db
+          .updateTable("inputs")
+          .set({ session_id: to, state: "queued" })
+          .where("id", "=", id)
+          .execute();
+        await appendTransition(db, id, "transferred", to, at);
+      }
+      return rows.map((r) => r.id as InputId);
+    },
+
+    async history(id) {
+      const rows = await db
+        .selectFrom("input_transitions")
+        .selectAll()
+        .where("input_id", "=", id)
+        .orderBy("seq")
+        .execute();
+      return rows.map(rowToTransition);
+    },
+  };
+}

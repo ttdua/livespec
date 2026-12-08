@@ -28,7 +28,7 @@ The web app routes `/mcp` past the cookie check to the handler bound in the comp
   - `src/domain/` imports only `@livespec/contracts`, `valibot`, `@valibot/to-json-schema` and relative domain files. It never uses `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.` or `process.`.
   - `packages/*` never import `@livespec/di` and never read `process.env`.
 - **Fixed values:**
-  - Migration `202612100000_mcp_create_tables`, module `mcp`, table `mcp_tool_calls`.
+  - Migration `202612110000_mcp_create_tables`, module `mcp`, table `mcp_tool_calls`.
   - Tool name pattern `^[a-z][a-z0-9_]{0,63}$`.
   - Token: 32 random bytes, base64url, SHA-256 digest kept.
   - Audit `tool` is cut to 100 characters.
@@ -85,7 +85,7 @@ The web app routes `/mcp` past the cookie check to the handler bound in the comp
 | `createSharedReadTools` | new | `(deps: { status: StatusReader; references: ReferenceReader; projectForge: ProjectForge }) => readonly AnyTool[]` | yes |
 | `unavailableStatusReader`, `unavailableProjectForge` | new | Adapters whose methods answer `err(domainError("unavailable", "not available yet"))` | yes |
 | `McpTables` | new | `{ mcp_tool_calls: { id: Generated<number>; session_id: string; project_id: string; role: string; tool: string; outcome: string; error_code: string \| null; duration_ms: number; called_at: number } }`. Index `mcp_tool_calls_session_called_at` on `(session_id, called_at)`. | yes |
-| `mcpMigrations` | new (`./server`) | `ModuleMigrations` `{ module: "mcp", migrations: { "202612100000_mcp_create_tables": … } }` | yes |
+| `mcpMigrations` | new (`./server`) | `ModuleMigrations` `{ module: "mcp", migrations: { "202612110000_mcp_create_tables": … } }` | yes |
 | `createSqliteAuditLog` | new (`./server`) | `(db: Kysely<McpTables>) => AuditLog` | yes |
 | `createMcpHandler` | new (`./server`) | `(deps: { tokens: SessionTokens; registry: ToolRegistry; calls: ToolCalls; logger: Logger }) => (request: Request) => Promise<Response>` | yes |
 | `InMemoryStatusReader` | new (`./testing`) | `class implements StatusReader { set(subjectId: string, s: SubjectStatus \| DomainError<string>): void }`. A missing subject gives `not-found`. | yes |

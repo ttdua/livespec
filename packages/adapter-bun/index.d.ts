@@ -6,6 +6,8 @@ export interface EntryContext {
 	handler: (request: Request, server: import('bun').Server<undefined>) => Promise<Response>;
 	/** The static asset routes generated at build time. */
 	routes: import('bun').Serve.Routes<undefined, string>;
+	/** Sets the public origin requests are rewritten onto; overrides ORIGIN, not paths.origin. */
+	setOrigin: (origin: string) => void;
 }
 
 /** The required default export of the `entry` module. */

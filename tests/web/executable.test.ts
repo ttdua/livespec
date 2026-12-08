@@ -315,6 +315,22 @@ test("refuses a foreign Origin", async () => {
   expect(response.status).toBe(403);
 });
 
+test("same-origin POST passes the application's CSRF check", async () => {
+  const { port, tokenUrl } = await start({ args: ["--no-open"] });
+  const url = `http://127.0.0.1:${port}/`;
+  const get = await authed(await tokenUrl());
+  const response = await get(url, {
+    method: "POST",
+    headers: {
+      origin: `http://127.0.0.1:${port}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: "a=1",
+  });
+  expect(response.status).not.toBe(403);
+  expect(await response.text()).not.toContain("Cross-site");
+});
+
 test("refuses a rebound Host", async () => {
   const { port } = await start({ args: ["--no-open"] });
   expect(await rawStatusLine(port, `evil.example:${port}`)).toMatch(/^HTTP\/1\.1 403/);

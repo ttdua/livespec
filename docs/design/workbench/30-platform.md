@@ -34,6 +34,17 @@ one role and one task. A session only sees the tools of its role; every call is
 validated against current state. **No tool has an answer, approval or outcome
 parameter.** Names are written in full, never abbreviated.
 
+**Item tools take batches.** A tool that records items of one kind (findings,
+rebuttals, spec delta operations, durable docs rows) takes 1 to N items and may
+be called any number of times; the agent chooses how to split its work. Each
+item is validated and answered on its own: valid items are stored at once,
+invalid ones come back with their reason. Where a task has an end, a separate
+`complete_*` or `submit_*` tool closes it; it carries no outcome. The outcome
+(for a review round: clean or not) is derived by the application from the
+recorded items and their verdicts: agents judge each item (severity, verifier
+verdict), code aggregates them. Tools that take one action (`request_gate`,
+`report_stuck`, `submit_verdict` for its one finding) stay single.
+
 ### Shared read tools (every session)
 
 | Tool | What it does | When it is used |
@@ -56,7 +67,7 @@ parameter.** Names are written in full, never abbreviated.
 
 | Tool | What it does | When it is used |
 |---|---|---|
-| `record_finding` | Records a checked claim with its status (confirmed, refuted, unclear) and evidence (file and line, command and output, link). | Each claim from the sources or the discussion, once checked. |
+| `record_findings` | Records 1 to N checked claims, each with its status (confirmed, refuted, unclear) and evidence (file and line, command and output, link). | Claims from the sources or the discussion, as they are checked. |
 | `ask_question` | Creates a non-blocking question request with 2–4 candidate answers and their consequences. | Something only the user can decide; the agent keeps working on the rest. |
 | `submit_shaping_brief` | Writes the shaping brief and requests the Shaping review. | The user and the agent agree on the outcome. |
 | `dispatch_subagent` | Starts a scout with a task. | A survey too wide for the shaping session. |
@@ -80,7 +91,7 @@ normally do; the application commits what it renders and checks the rest.
 | Tool | What it does | When it is used |
 |---|---|---|
 | `write_change_document` | Writes the proposal and design fields of the change. | Define. |
-| `edit_spec_delta` | Adds, changes or removes a requirement, scenario, glossary term, decision, or product or constraints item in the change's draft delta; takes the spec lock. | Define; after an answer that changes behavior. |
+| `edit_spec_delta` | Applies 1 to N operations, each adding, changing or removing a requirement, scenario, glossary term, decision, or product or constraints item in the change's draft delta; each operation is answered on its own; takes the spec lock. | Define; after an answer that changes behavior. |
 | `write_plan` | Writes the units (covers, scenarios, files, depends, `Verify`, difficulty, tags, optional build mode). | Plan. |
 | `request_unit_amendment` | Proposes a change to a locked unit; becomes an amendment request. | Build, when a unit must change after the plan gate. |
 | `start_unit` | The application checks the unit can start, runs its `Verify` (must be red) and records the start receipt. | Before building a unit inline. |
@@ -91,8 +102,8 @@ normally do; the application commits what it renders and checks the rest.
 | `ask_question` | As for the Shaping agent. | Something only the user can decide. |
 | `report_stuck` | Creates a stuck request with the attempts, a hypothesis and 2–3 options. | A cap is reached. |
 | `request_dependency` | Proposes a dependency on another change; becomes a new-dependency request. | Work outside the change is needed first. |
-| `rebut_finding` | Records a rebuttal of a review finding with evidence; shown on the Ship gate. | The agent believes a finding is wrong. |
-| `write_durable_docs_table` | Records, per durable doc, updated or not needed and why. | Ship. |
+| `rebut_findings` | Records 1 to N rebuttals of review findings, each with evidence; shown on the Ship gate. | The agent believes findings are wrong. |
+| `write_durable_docs_table` | Upserts 1 to N rows: per durable doc, updated or not needed and why. | Ship. |
 | `acknowledge_message` | One-line acknowledgement under the user's message. | Once per user message. |
 | `report_progress` | Progress, `ready` or `blocked` for the timeline and the orchestrator. | After a meaningful step; at the end of a phase. |
 | `hand_back_message` | Returns a user message as beyond the change's scope, with a one-sentence reason. | A forwarded request does not belong to this change. |
@@ -101,11 +112,12 @@ normally do; the application commits what it renders and checks the rest.
 
 | Role | Tool | What it does | When it is used |
 |---|---|---|---|
-| scout | `submit_scout_result` | Returns the survey: summary, findings, files, open points. | End of the task. |
+| scout | `record_scout_findings` | Records 1 to N findings of the survey, each with files and evidence. | As the survey progresses. |
+| scout | `submit_scout_result` | Closes the survey with a summary and open points; the findings are the ones recorded. | End of the task. |
 | implementer | `submit_unit_report` | Returns commits, notes, discoveries and tests run. | End of each attempt. |
 | implementer | `ask_parent` | Asks the main agent a question and ends the turn; the answer arrives as an Input. | The task cannot continue without information only the parent has. |
-| reviewer | `submit_finding` | Records one finding: severity, location, evidence, suggested fix. | Each defect found. |
-| reviewer | `complete_review` | Closes the review round, at the reviewed `HEAD`. | End of the review. |
+| reviewer | `submit_findings` | Records 1 to N findings, each with severity, location, evidence and suggested fix. | As defects are found, in any batches. |
+| reviewer | `complete_review` | Closes the review round at the reviewed `HEAD`, with an optional one-line summary; no verdict (the application derives `review-clean`). | End of the review. |
 | verifier | `submit_verdict` | Confirms or refutes one finding, with the reason. | End of the verification. |
 
 ### Agent built-in tools per role (pi: `--tools`)
@@ -189,6 +201,29 @@ docs, deltas, export and locks; Inputs and sessions; the forge; usage.
 
 A phase kind tells the core which tools and checks apply (for example only a
 `build` phase allows `unit_start`), so the core enforces any pack the same way.
+Every pack phase has one of the five kinds; shaping and closing are core steps,
+not pack phases (a pack only names the skills of the Shaping agent).
+
+### Core check catalog (decided)
+
+A pack names checks only from this catalog; each check is allowed in the
+listed phase kinds. `workflow-packs` owns the catalog (names and kinds); the
+change that owns the data runs the check.
+
+| Check | Phase kinds | Run by |
+|---|---|---|
+| `spec-format` | `specify` | `durable-docs` validation |
+| `capabilities-match-diff` | `specify` | `durable-docs` |
+| `product-impact` | `specify`, `review` | `durable-docs` |
+| `glossary-terms` | `specify`, `review` | `durable-docs` |
+| `behavior-change` | `specify`, `review` | `durable-docs` |
+| `units-format` | `plan` | `units-and-evidence` |
+| `coverage` | `plan` | `units-and-evidence` |
+| `unit-classification` | `plan` | `units-and-evidence` |
+| `verify-red-on-base` | `plan` | `units-and-evidence` |
+| `size-limits` | `plan` | `units-and-evidence` |
+| `review-clean` | `review` | `review-findings` |
+| `durable-docs` | `ship` | `ship-and-merge` |
 
 ### Switching a project's workflow (decided)
 
@@ -213,6 +248,11 @@ A phase kind tells the core which tools and checks apply (for example only a
   started and not closed** (or any Shaping is open). The setting shows which
   changes and Shapings hold the lock; the switch is enabled again when they are
   all done, abandoned or approved.
+- Ownership: `workflow-packs` resolves the project's current pack version and
+  refuses a pack switch inside the project settings change while a holder
+  exists, naming the holders from a holder-source port. `change-lifecycle`
+  stores the pinned version at Start and `shaping` at open; each provides the
+  holder source for its own aggregate.
 
 ### Tables
 
@@ -220,8 +260,9 @@ A phase kind tells the core which tools and checks apply (for example only a
 |---|---|
 | `workflow_pack` | id, source (git URL or bundled), name |
 | `workflow_pack_version` | pack id, version or commit, parsed manifest, skills snapshot, installed at; **immutable** |
-| `project.workflow_pack_version_id` | the pack for new Shapings and changes |
-| `change.workflow_pack_version_id` | set at Start; empty before |
+| project setting `workflowPack` | the pack id for new Shapings and changes; resolved to the pack's current version when a change starts or a Shaping opens |
+| `change.workflow_pack_version_id` | set at Start; empty before (`change-lifecycle`) |
+| `shaping.workflow_pack_version_id` | set when the Shaping opens (`shaping`) |
 | `change_phase` history rows | pack version, phase id, phase kind, entered, left |
 
 ## 5. Skills shipped by livespec

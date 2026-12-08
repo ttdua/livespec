@@ -12,6 +12,9 @@ import { docsMigrations } from "@livespec/durable-docs";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
+import { inputsMigrations } from "@livespec/inputs";
+import { poolsMigrations } from "@livespec/model-pools/server";
+import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
@@ -37,6 +40,9 @@ import {
   SessionTokensToken,
   ToolCallsToken,
   ToolRegistryToken,
+  InputQueueToken,
+  ModelPoolsToken,
+  RoutingLogToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -56,6 +62,8 @@ const MODULES = [
   docsMigrations,
   referencesMigrations,
   mcpMigrations,
+  inputsMigrations,
+  poolsMigrations,
 ];
 
 describe("wireApp", () => {
@@ -72,14 +80,19 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
     });
     expect(app.resolve(ClockToken)).toBe(clock);
     app.resolve(AccountDirectoryToken);
     app.resolve(ForgeConnectionsToken);
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
+    app.resolve(InputQueueToken);
+    app.resolve(RoutingLogToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(DurableDocsToken);
+    expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
     const added = await app.resolve(ProjectsToken).add({
@@ -90,6 +103,32 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("Input queue from fakes", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const bus = new InMemoryEventBus();
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+    });
+    const queued = await app.resolve(InputQueueToken).enqueue({
+      projectId: "p-1",
+      sessionId: "s-1",
+      class: "answer",
+      text: "yes",
+      idempotencyKey: "chat:m-1",
+    });
+    if (!queued.ok) throw new Error(queued.error.code);
+    const event = bus.published.find((e) => e.type === "input.queued");
+    expect(event?.payload).toMatchObject({ inputId: queued.value.input.id });
     await app.dispose();
   });
 
@@ -105,6 +144,8 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
       referenceSources: [
         fakeItemSource("fake", {
           "change.created": () => [
@@ -154,6 +195,8 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git,
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
     });
     const workspace = app.resolve(RepoWorkspaceToken);
     expect(workspace).toBeInstanceOf(RepoWorkspace);
@@ -179,6 +222,8 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
     });
     await app.dispose();
     expect(order).toEqual(["logger", "store"]);
@@ -198,6 +243,8 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge,
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
     });
     const conn = {
       ref: "github:github.com:bob",
@@ -238,6 +285,8 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
       store: ts.db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),
@@ -258,6 +307,8 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
       store: ts.db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),

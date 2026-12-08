@@ -283,22 +283,29 @@ export const briefs: Record<string, Brief> = {
   "workflow-packs": {
     goal: "Workflow packs on top of the livespec core, with `agent-skills` as the bundled default.",
     scope: [
-      "Manifest: phases with phase kinds (`specify`, `plan`, `build`, `review`, `ship`), gates (`human`, `self`, `escalating`), checks from the core catalog, loops and limits, skills per role and phase, subagent policy, prompt fragments.",
+      "Manifest: phases with phase kinds (`specify`, `plan`, `build`, `review`, `ship`), gates (`human`, `self`, `escalating`), checks from the core check catalog, loops and limits, skills per role and phase, subagent policy, prompt fragments.",
+      "The core check catalog: check names and the phase kinds each is allowed in.",
       "Loader and validator; immutable pack versions with a skills snapshot.",
       "Bundled `agent-skills` pack (addyosmani/agent-skills, pinned commit) as the default.",
-      "Project pack setting; a change pins the project's pack when the user presses Start; a Shaping pins it when it opens.",
-      "Switching the project's pack is disabled while any change is started and not closed or any Shaping is open; the holders are listed.",
+      "Resolve the project's `workflowPack` setting to the pack's current version, for the pin taken at Start and at Shaping open.",
+      "Pack switch guard in the project settings change: refused while a holder exists, the holders named from a holder-source port (in-memory fake until `change-lifecycle` and `shaping` provide theirs).",
     ],
-    out: ["Other packs (superpowers, mattpocock-skills): later, same contract."],
+    out: [
+      "Other packs (superpowers, mattpocock-skills): later, same contract.",
+      "Storing the pin on the change (`change-lifecycle`) and on the Shaping (`shaping`).",
+      "Running the checks (each owning change).",
+    ],
     accept: [
       "An invalid manifest is refused with field paths.",
+      "A check outside the catalog, or in a phase kind it is not allowed in, is refused.",
       "The bundled pack loads and validates.",
-      "Start pins the pack version on the change.",
+      "The project's current pack version is resolved for a pin.",
       "A pack switch is refused while a holder exists, naming it.",
     ],
     refs: [
       ["P", "4. Workflow packs"],
       ["P", "What a pack defines"],
+      ["P", "Core check catalog (decided)"],
       ["P", "Which pack a change uses (decided)"],
       ["P", "Tables"],
     ],
@@ -446,12 +453,12 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Orchestrator pool: models reachable through pi-ai.",
       "Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.",
-      "Per model: tier, scores on the capability tags and traits, cost, `effort-change-keeps-cache` (initialised from pi's `supportsMidConvoEffort`), enabled.",
+      "Per model: tier, scores on the capability tags and traits, cost, `effort-change-breaks-cache` (unset by default; only models known to lose the cache are flagged), enabled.",
       "Concurrency limits per agent and per model; slot accounting.",
     ],
     accept: [
       "Models are discovered from a fake ACP agent.",
-      "The cache trait is imported from pi's model registry.",
+      "The `effort-change-breaks-cache` flag is seeded from pi's model registry.",
       "Slot limits per agent and per model are enforced.",
     ],
     refs: [
@@ -491,7 +498,7 @@ export const briefs: Record<string, Brief> = {
       "Entries: URL, model, API key variable name, timeout; strategy `ordered`, `round-robin` or `random`; rules always last.",
       "Requests carry the context of the workflow (work profile, mode and target mix, risk, attempts, models tried, eligible candidates with tier, scores and cost, allowed effort `low…xhigh`); the answer is final when valid.",
       "Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.",
-      "Decisions recorded with the entry that answered.",
+      "Decisions recorded with the entry that answered; every decision emits `decider.decided` (`decision` `session`, `effort`, `build-mode` or `scoring`, the answering `entry` or `rules`, and `failedEntries`), filled by the application (catalog event added by `usage-metrics` #45).",
       "Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.",
     ],
     accept: [
@@ -516,12 +523,14 @@ export const briefs: Record<string, Brief> = {
       "Session tokens bound to project, Shaping or change, role and task.",
       "Tool registry: modules register tools with Valibot schemas and the roles allowed; every call validated against the arguments schema and a state hook; tools appear as `mcp__livespec__<name>`.",
       "No tool may declare an answer, approval or outcome parameter (registry check).",
+      "Item tools: a registry helper for tools that take 1 to N items, validating each item on its own and returning one result per item (stored or refused with the reason).",
       "Shared read tools `get_status`, `read_item`, `search_project`, `read_forge` wired to ports.",
       "Call audit log.",
     ],
     accept: [
       "A token for one role cannot call another role's tool.",
       "A tool with an answer-like parameter cannot be registered.",
+      "An item tool called with valid and invalid items stores the valid ones and returns a reason for each invalid one.",
       "The read tools work against the fakes.",
     ],
     refs: [
@@ -593,7 +602,8 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Kinds: normal, `spec-init`, fix without spec change.",
       "Names unique in the project forever (closed and abandoned included), kebab-case, ≤ 41 characters; the application assigns `-2`, `-3` suffixes.",
-      "Not started → Start (pins the pack) → phases of the pack; Pause, Resume, Interrupt, Abandon; new main session with handoff.",
+      "Not started → Start (pins the pack version resolved by `workflow-packs` in `change.workflow_pack_version_id`) → phases of the pack; Pause, Resume, Interrupt, Abandon; new main session with handoff.",
+      "Pack holder source for started, not closed changes (blocks a project pack switch).",
       "Derived status with precedence `waiting-for-you` > `blocked` > `paused` > `running` > `waiting-external` > `queued` > `ready`, every reason listed.",
       "Priority; `dependsOn` with cycle refusal and the `dependencyBlock` setting.",
       "Scope rule table (class + state → amend, new change or ask); change-iterations cap.",
@@ -602,6 +612,7 @@ export const briefs: Record<string, Brief> = {
     accept: [
       "A taken name gets the next suffix.",
       "A dependency cycle is refused.",
+      "Start pins the pack version on the change, and a later project pack switch does not change it.",
       "Status precedence and reasons match the table.",
       "The scope table gives the approved outcome for every cell.",
     ],
@@ -621,12 +632,14 @@ export const briefs: Record<string, Brief> = {
       "Open from a routed message or issues; sources with versions; related issues found by search.",
       "Findings (confirmed, refuted, unclear) with evidence; questions.",
       "Structured brief; Shaping review request; on approval: changes created not started with context packages and final names; forge effects queued (labels and one comment on related issues, a new issue for each change without one).",
-      "Decline; derived status; concurrency limit (`queued`); pack pinned at open.",
+      "Decline; derived status; concurrency limit (`queued`); pack version pinned at open (`shaping.workflow_pack_version_id`).",
+      "Pack holder source for open Shapings (blocks a project pack switch).",
     ],
     accept: [
       "Approval creates every proposed change with its dependencies.",
       "No forge write happens before approval.",
       "A change without a related issue gets exactly one new issue.",
+      "An open Shaping keeps its pinned pack version and is listed as a pack switch holder.",
     ],
     refs: [
       ["W", "4. Shaping: how new work enters"],
@@ -662,6 +675,7 @@ export const briefs: Record<string, Brief> = {
       "Plan lock with digests; amendments; `verify-red-on-base` check.",
       "Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.",
       "Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.",
+      "Every finish receipt emits `unit.attempt-finished` (`changeId`, `unitId`, `round`, `outcome` `green` or `red`; round 1 is the first attempt), filled by the application (catalog event added by `usage-metrics` #45).",
     ],
     accept: [
       "A green-on-base unit fails the plan check.",
@@ -679,7 +693,8 @@ export const briefs: Record<string, Brief> = {
     goal: "Review rounds, findings, verification and routing.",
     scope: [
       "Rounds at `HEAD`; subjects: whole change always, personas by tags.",
-      "Findings (severity, location, evidence, fix); aggregation; verifier verdicts (refuted = disputed).",
+      "Findings (severity, location, evidence, fix) through `submit_findings` (1 to N per call, any number of calls); aggregation; verifier verdicts (refuted = disputed).",
+      "`complete_review` closes a round with no verdict; the application derives `review-clean` from the findings, verdicts and rebuttals, and emits `review.finished` (ids from the dispatch, `unitId` only for unit-scoped reviews, findings recorded in the round).",
       "Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.",
       "Rebuttals; the `review-clean` check; review-round cap 3.",
     ],
@@ -693,7 +708,7 @@ export const briefs: Record<string, Brief> = {
   "mcp-tools-shaping": {
     goal: "The Shaping agent's livespec tools.",
     scope: [
-      "`record_finding`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.",
+      "`record_findings` (1 to N per call), `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message`, `report_progress`, wired to Shaping and Requests.",
     ],
     accept: [
       "Each tool refuses calls the Shaping's state does not allow.",
@@ -704,8 +719,9 @@ export const briefs: Record<string, Brief> = {
   "mcp-tools-change": {
     goal: "The main agent's and subagents' livespec tools.",
     scope: [
-      "Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_finding`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.",
-      "Subagents: `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_finding`, `complete_review`, `submit_verdict`.",
+      "Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_findings`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.",
+      "Subagents: `record_scout_findings`, `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_findings`, `complete_review`, `submit_verdict`.",
+      "Item tools (`edit_spec_delta`, `rebut_findings`, `write_durable_docs_table`, `record_scout_findings`, `submit_findings`) take 1 to N items, may be called any number of times, and answer each item on its own.",
       "State validation per phase kind (for example `start_unit` only in a `build` phase).",
     ],
     accept: [
@@ -739,14 +755,14 @@ export const briefs: Record<string, Brief> = {
       "ACP client (`@agentclientprotocol/sdk`): spawn the agent, `initialize` without elicitation, file system or terminal capabilities; `session/new` with the worktree as cwd, `mcpServers` (livespec + project servers), `_meta` (tool allowlist, skills), model and `thought_level`.",
       "Session creation through `DeciderPort`; slots (total, per agent, per model, one reserved for the user, wakes before launches, warm-cache preference).",
       "Input delivery: steer at the next step, idempotent, delivered and read recorded.",
-      "Effort change between steps only for models with `effort-change-keeps-cache`.",
+      "Effort change between steps only for models not flagged `effort-change-breaks-cache`.",
       "`session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.",
       "Resume after restart; Interrupt; stop; usage capture.",
     ],
     accept: [
       "Against a fake ACP agent: an Input reaches a running session at its next step.",
       "A restart resumes sessions and delivers unread Inputs once.",
-      "An effort change is not sent to a model without the cache trait.",
+      "An effort change is not sent to a model flagged `effort-change-breaks-cache`.",
     ],
     refs: [
       ["W", "10. Sessions and models"],
@@ -766,6 +782,7 @@ export const briefs: Record<string, Brief> = {
     ],
     accept: [
       "Round numbers drive session reuse, tier and effort exactly as the table.",
+      "Each round's finish receipt carries its round number into `unit.attempt-finished`.",
       "After round 5 a Stuck request exists and no new round starts.",
     ],
     refs: [

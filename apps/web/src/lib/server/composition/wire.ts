@@ -1,5 +1,5 @@
 import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
-import { createRegistry, singleton, value, type Scope } from "@livespec/di";
+import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
   createDocsRepository,
   createDurableDocs,
@@ -13,6 +13,20 @@ import {
   createTokenSource,
   type ForgeAdapters,
 } from "@livespec/forge";
+import {
+  createInputQueue,
+  createRoutingLog,
+  sqliteInputsRepositories,
+  type InputsDeps,
+} from "@livespec/inputs";
+import type { ModelRegistry } from "@livespec/model-pools";
+import {
+  createAcpProbe,
+  createModelPools,
+  piModelRegistry,
+  sqlitePoolsRepository,
+  type AgentProbe,
+} from "@livespec/model-pools/server";
 import {
   createAppSettingsService,
   createProjectService,
@@ -42,10 +56,13 @@ import {
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  InputQueueToken,
   LoggerToken,
+  ModelPoolsToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
+  RoutingLogToken,
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
@@ -72,6 +89,10 @@ export interface AppAdapters {
   statusReader?: StatusReader;
   /** Absent → `unavailable` answers from `read_forge`. */
   projectForge?: ProjectForge;
+  /** Absent → the real ACP probe. */
+  agentProbe?: AgentProbe;
+  /** Absent → pi's model catalog. */
+  modelRegistry?: ModelRegistry;
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
 }
@@ -85,6 +106,15 @@ export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   attachProjectors(a.store, [createReferencesProjector<AppDatabase>(a.referenceSources ?? [])]);
+  const inputsDeps = (r: Resolver): InputsDeps => ({
+    db: r.resolve(StoreToken),
+    repos: sqliteInputsRepositories,
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  });
   const base = createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
@@ -122,6 +152,14 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: r.resolve(TracerToken),
         }),
       ),
+    )
+    .bind(
+      InputQueueToken,
+      singleton((r) => createInputQueue(inputsDeps(r))),
+    )
+    .bind(
+      RoutingLogToken,
+      singleton((r) => createRoutingLog(inputsDeps(r))),
     )
     .bind(
       AccountDirectoryToken,
@@ -190,6 +228,20 @@ export function wireApp(a: AppAdapters): Scope {
           concurrency: fixedSpecConcurrency("lock"),
           clock: a.clock,
           ids: a.ids,
+          logger: a.logger,
+          tracer: a.tracer,
+        }),
+      ),
+    )
+    .bind(
+      ModelPoolsToken,
+      singleton((r) =>
+        createModelPools({
+          repo: sqlitePoolsRepository(a.store),
+          probe: a.agentProbe ?? createAcpProbe(),
+          registry: a.modelRegistry ?? piModelRegistry(),
+          limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
+          clock: a.clock,
           logger: a.logger,
           tracer: a.tracer,
         }),

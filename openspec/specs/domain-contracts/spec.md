@@ -403,7 +403,7 @@ Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of
 - **THEN** the output tail is at most 8192 bytes long and ends with that line
 
 ### Requirement: Decider decisions
-`DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason; an effort decision for a running session; a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-keeps-cache` trait (true, false or unknown) and a reason.
+`DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason; an effort decision for a running session; a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-breaks-cache` trait (true, false, or absent when the decider gives no opinion) and a reason.
 
 #### Scenario: Valid session answer is returned
 - **WHEN** the decider's backend answers a session request with an offered candidate and an offered effort
@@ -417,6 +417,10 @@ Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of
 - **WHEN** the backend answers a scoring request with a tier and a score for every tag and trait
 - **THEN** the result is `ok` with that tier and those scores
 
+#### Scenario: Scoring carries the cache-breaking trait
+- **WHEN** the backend answers a scoring request with `effortChangeBreaksCache: true`, and another without the field
+- **THEN** the first result is `ok` with the trait true, and the second is `ok` without the trait
+
 ### Requirement: Decider answer validation
 A successful decision MUST name only a candidate and an effort that its request offered, and a scoring MUST score every tag and trait within 0 to 1; any other answer MUST be returned as an error with code `invalid-answer`. `DeciderPort` failures SHALL use only the codes `timeout`, `unavailable` and `invalid-answer`.
 
@@ -429,7 +433,7 @@ A successful decision MUST name only a candidate and an effort that its request 
 - **THEN** the result is an error with code `invalid-answer`
 
 #### Scenario: Out-of-set values are invalid
-- **WHEN** the backend answers a scoring request with a tier that is not a model tier or a cache trait other than true, false or unknown, or a build-mode request with a value that is not a build mode
+- **WHEN** the backend answers a scoring request with a tier that is not a model tier or a cache-breaking trait that is present and not a boolean (for example `"unknown"`), or a build-mode request with a value that is not a build mode
 - **THEN** the result is an error with code `invalid-answer`
 
 #### Scenario: Incomplete scoring is invalid

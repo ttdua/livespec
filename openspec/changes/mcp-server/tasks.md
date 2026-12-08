@@ -41,7 +41,7 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [x] 4.1 `mcpMigrations` (module `mcp`, migration `202612100000_mcp_create_tables`): table `mcp_tool_calls` with an index on `(session_id, called_at)`. Add `McpTables` and `createSqliteAuditLog(db)` in `./server`, with a test for the "SQLite audit log" scenario.
+- [x] 4.1 `mcpMigrations` (module `mcp`, migration `202612110000_mcp_create_tables`): table `mcp_tool_calls` with an index on `(session_id, called_at)`. Add `McpTables` and `createSqliteAuditLog(db)` in `./server`, with a test for the "SQLite audit log" scenario.
 - [x] 4.2 `createMcpHandler({ tokens, registry, calls, logger })` (`src/server/mcp-handler.ts`), split into `parseBearer`, `toCallToolResult` and `buildServer`:
   - a non-POST request gets 405 with `Allow: POST`
   - a missing or invalid bearer gets 401 with `WWW-Authenticate: Bearer`, without logging the token

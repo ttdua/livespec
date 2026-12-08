@@ -25,13 +25,14 @@ same wave are independent of each other.
 - **Wave 2** (1): `app-daemon`
 - **Wave 3** (1): `app-config`
 - **Wave 4** (1): `composition-root`
-- **Wave 5** (13): `observability`, `project-settings`, `durable-docs`, `workflow-packs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`, `ui-shell-dialogs`
-- **Wave 6** (11): `change-lifecycle`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `role-prompts`, `mcp-library`, `ui-connections-projects`, `ui-specs-view`, `ui-usage`
-- **Wave 7** (5): `shaping`, `requests`, `decider-system-one`, `session-pool`, `ui-settings-library`
-- **Wave 8** (8): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `ui-timelines`, `ui-settings-pools`, `notifications`
-- **Wave 9** (3): `review-findings`, `ui-chat`, `ui-review-plan-build`
-- **Wave 10** (3): `mcp-tools-change`, `fix-loop`, `ship-and-merge`
-- **Wave 11** (3): `fix-without-spec-change`, `spec-init`, `ui-review-ship`
+- **Wave 5** (12): `observability`, `project-settings`, `durable-docs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`, `ui-shell-dialogs`
+- **Wave 6** (10): `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `ui-connections-projects`, `ui-specs-view`, `ui-usage`
+- **Wave 7** (5): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-settings-library`
+- **Wave 8** (4): `shaping`, `requests`, `ui-timelines`, `ui-settings-pools`
+- **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`
+- **Wave 10** (3): `review-findings`, `ui-chat`, `ui-review-plan-build`
+- **Wave 11** (3): `mcp-tools-change`, `fix-loop`, `ship-and-merge`
+- **Wave 12** (3): `fix-without-spec-change`, `spec-init`, `ui-review-ship`
 
 ## Changes
 
@@ -59,11 +60,11 @@ same wave are independent of each other.
 |---|---|---|---|
 | `project-settings` | 5 | Project aggregate, connection binding, project and app settings | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `durable-docs` | 5 | Versioned doc records, draft deltas, validator, deterministic renderer, spec locks | `sqlite-store`, `domain-contracts`, `composition-root` |
-| `change-lifecycle` | 6 | Change aggregate: flow pack, phases, start/pause/interrupt/abandon, derived status, priority, dependencies, unique names, scope rule | `project-settings`, `workflow-packs` |
-| `shaping` | 7 | Shaping aggregate: sources, findings, brief, approval creating changes | `change-lifecycle` |
-| `requests` | 7 | Request aggregate for every kind: required context, options and consequences, staleness, drafts, answers and their effects | `change-lifecycle` |
-| `units-and-evidence` | 8 | Units, plan lock, build mode per unit, red/green receipts, verify-red-on-base, unit status, fix-loop budget, amendments | `change-lifecycle`, `requests` |
-| `review-findings` | 9 | Review rounds, findings, routing, verifier verdicts, caps, review-clean | `units-and-evidence` |
+| `change-lifecycle` | 7 | Change aggregate: flow pack, phases, start/pause/interrupt/abandon, derived status, priority, dependencies, unique names, scope rule | `project-settings`, `workflow-packs` |
+| `shaping` | 8 | Shaping aggregate: sources, findings, brief, approval creating changes | `change-lifecycle` |
+| `requests` | 8 | Request aggregate for every kind: required context, options and consequences, staleness, drafts, answers and their effects | `change-lifecycle` |
+| `units-and-evidence` | 9 | Units, plan lock, build mode per unit, red/green receipts, verify-red-on-base, unit status, fix-loop budget, amendments | `change-lifecycle`, `requests` |
+| `review-findings` | 10 | Review rounds, findings, routing, verifier verdicts, caps, review-clean | `units-and-evidence` |
 | `inputs` | 5 | Per-session Input queue: classes, order, delivered/read, idempotency; routing records | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `references-search` | 5 | Reference format with versions; FTS5 trigram index fed by domain events; fuzzy search | `sqlite-store`, `domain-contracts`, `composition-root` |
 
@@ -97,22 +98,22 @@ same wave are independent of each other.
 |---|---|---|---|
 | `pi-acp` | 0 | Rust ACP adapter for pi, rewritten from buzz-pi-acp | — |
 | `mcp-server` | 5 | MCP over HTTP on localhost, session token binding, role tool-set registry, state validation | `domain-contracts`, `composition-root` |
-| `mcp-tools-shaping` | 8 | Shaping agent tools and shared read tools | `mcp-server`, `shaping`, `references-search` |
-| `mcp-tools-change` | 10 | Main agent and subagent tools: spec delta, plan, units, requests, dispatch, findings, ship | `mcp-server`, `units-and-evidence`, `review-findings`, `durable-docs` |
-| `role-prompts` | 6 | Role prompts with stable prefixes, protocol, skills per role and phase, routing and shaping skills | `domain-contracts`, `workflow-packs` |
+| `mcp-tools-shaping` | 9 | Shaping agent tools and shared read tools | `mcp-server`, `shaping`, `references-search` |
+| `mcp-tools-change` | 11 | Main agent and subagent tools: spec delta, plan, units, requests, dispatch, findings, ship | `mcp-server`, `units-and-evidence`, `review-findings`, `durable-docs` |
+| `role-prompts` | 7 | Role prompts with stable prefixes, protocol, skills per role and phase, routing and shaping skills | `domain-contracts`, `workflow-packs` |
 
 ### Module `session-pool`
 
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `session-pool` | 7 | ACP client: spawn, create via decider, slots, Input delivery by steer, effort changes, resume, interrupt, usage capture, cache rules | `inputs`, `model-pools`, `mcp-server`, `skill-library`, `mcp-library` |
-| `fix-loop` | 10 | Fix rounds: resume 1-3, fresh higher tier at 4, max at 5, Stuck; subagent dispatch for build and review | `session-pool`, `units-and-evidence`, `review-findings` |
+| `fix-loop` | 11 | Fix rounds: resume 1-3, fresh higher tier at 4, max at 5, Stuck; subagent dispatch for build and review | `session-pool`, `units-and-evidence`, `review-findings` |
 
 ### Module `orchestrator`
 
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
-| `orchestrator` | 8 | pi-durable harness, one conversation per project, routing tool, chat messages | `inputs`, `model-pools`, `shaping`, `change-lifecycle`, `role-prompts` |
+| `orchestrator` | 9 | pi-durable harness, one conversation per project, routing tool, chat messages | `inputs`, `model-pools`, `shaping`, `change-lifecycle`, `role-prompts` |
 
 ### Module `usage`
 
@@ -124,9 +125,9 @@ same wave are independent of each other.
 
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
-| `ship-and-merge` | 10 | Push, PR, CI watch, squash merge, post-merge (doc version, issues, cleanup, main fast-forward, dependents ready) | `specs-export`, `forge-github`, `review-findings`, `repo-workspace` |
-| `fix-without-spec-change` | 11 | Change kind with no durable-doc delta, no size limit | `ship-and-merge` |
-| `spec-init` | 11 | spec-init change kind and template, repeatable, one open per project | `durable-docs`, `change-lifecycle`, `mcp-tools-change` |
+| `ship-and-merge` | 11 | Push, PR, CI watch, squash merge, post-merge (doc version, issues, cleanup, main fast-forward, dependents ready) | `specs-export`, `forge-github`, `review-findings`, `repo-workspace` |
+| `fix-without-spec-change` | 12 | Change kind with no durable-doc delta, no size limit | `ship-and-merge` |
+| `spec-init` | 12 | spec-init change kind and template, repeatable, one open per project | `durable-docs`, `change-lifecycle`, `mcp-tools-change` |
 
 ### Module `web-ui`
 
@@ -134,23 +135,23 @@ same wave are independent of each other.
 |---|---|---|---|
 | `ui-shell-dialogs` | 5 | Layout, two-panel dialog stack, breadcrumb, deep links, SSE, design system | `app-daemon`, `composition-root` |
 | `ui-connections-projects` | 6 | Connections, add project, project list | `ui-shell-dialogs`, `project-settings`, `forge-accounts`, `repo-workspace` |
-| `ui-board` | 8 | Shapings and Changes lists grouped by status and phase | `ui-shell-dialogs`, `shaping`, `change-lifecycle` |
-| `ui-chat` | 9 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator` |
-| `ui-review-shaping-define` | 8 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs` |
-| `ui-review-plan-build` | 9 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence` |
-| `ui-review-ship` | 11 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge` |
+| `ui-board` | 9 | Shapings and Changes lists grouped by status and phase | `ui-shell-dialogs`, `shaping`, `change-lifecycle` |
+| `ui-chat` | 10 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator` |
+| `ui-review-shaping-define` | 9 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs` |
+| `ui-review-plan-build` | 10 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence` |
+| `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge` |
 | `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool` |
 | `ui-specs-view` | 6 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs` |
 | `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one` |
 | `ui-usage` | 6 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics` |
-| `notifications` | 8 | Desktop notifications and tab badge | `requests`, `app-daemon` |
+| `notifications` | 9 | Desktop notifications and tab badge | `requests`, `app-daemon` |
 | `ui-settings-library` | 7 | Settings for workflow packs, skills and MCP servers, app and project level; app settings page editing config.toml (telemetry DSN, log level) | `ui-shell-dialogs`, `workflow-packs`, `skill-library`, `mcp-library`, `app-config` |
 
 ### Module `platform`
 
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
-| `workflow-packs` | 5 | Pack format and loader: phases with phase kinds, gates, checks, loops, skills per role and phase, subagent policy; immutable pack versions; bundled agent-skills pack; project pack setting; pack pinned at Start | `sqlite-store`, `domain-contracts`, `composition-root` |
+| `workflow-packs` | 6 | Pack format and loader: phases with phase kinds, gates, checks, loops, skills per role and phase, subagent policy; immutable pack versions; bundled agent-skills pack; project pack setting; pack pinned at Start | `sqlite-store`, `domain-contracts`, `composition-root`, `project-settings` |
 | `skill-library` | 5 | App-level skill library: import from git, URL or folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `mcp-library` | 6 | App-level MCP server library, per-project opt-in with roles and phases, env values from the user's environment or keychain, start check and tool listing; runtime tool deny list | `project-settings` |
 
