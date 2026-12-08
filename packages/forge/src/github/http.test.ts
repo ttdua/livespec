@@ -216,6 +216,19 @@ const link = (page: number) => ({
 });
 
 describe("all", () => {
+  test("the first request carries per_page=100, and a caller can override it", async () => {
+    const t = setup([
+      { status: 200, body: [] },
+      { status: 200, body: [] },
+    ]);
+    await t.http.all(GET, { atCap: "fail" });
+    await t.http.all({ ...GET, query: { per_page: "50", state: "open" } }, { atCap: "fail" });
+    expect(t.requests[0]!.url).toBe("https://api.github.com/repos/acme/app/issues?per_page=100");
+    expect(t.requests[1]!.url).toBe(
+      "https://api.github.com/repos/acme/app/issues?per_page=50&state=open",
+    );
+  });
+
   test("follows next links", async () => {
     const t = setup([
       { status: 200, headers: link(2), body: [1, 2] },
@@ -279,9 +292,34 @@ describe("logging", () => {
     expect(t.records[0]!.fields).toMatchObject({
       op: "getThing",
       method: "GET",
+      path: "/repos/acme/app/issues",
       status: 401,
       attempt: 1,
     });
-    expect(Object.keys(t.records[0]!.fields).sort()).toEqual(["attempt", "method", "op", "status"]);
+    expect(Object.keys(t.records[0]!.fields).sort()).toEqual([
+      "attempt",
+      "method",
+      "op",
+      "path",
+      "status",
+    ]);
+    expect(t.records[0]!.fields["path"]).toBe("/repos/acme/app/issues");
+  });
+
+  test("the path is logged without the query", async () => {
+    const t = setup([{ status: 200, body: {} }]);
+    await t.http.request({ ...GET, query: { q: "secret words" } });
+    expect(JSON.stringify(t.records)).not.toContain("secret");
+  });
+
+  test("a network error logs no status", async () => {
+    const t = setup([]);
+    await t.http.request(GET);
+    expect(t.records[0]!.fields).toEqual({
+      op: "getThing",
+      method: "GET",
+      path: "/repos/acme/app/issues",
+      attempt: 1,
+    });
   });
 });

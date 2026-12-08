@@ -7,6 +7,7 @@ import {
   type DomainError,
   type ForgeErrorCode,
   type Logger,
+  type Result,
   type Tracer,
 } from "@livespec/contracts";
 import type { Connection } from "../domain/account.ts";
@@ -127,6 +128,11 @@ function buildUrl(base: string, r: GithubRequest): string {
   return `${base}${r.path}${query}`;
 }
 
+/** Log fields of one attempt: never headers, token, query or body. */
+function logFields(r: GithubRequest, attempt: number) {
+  return { op: r.op, method: r.method, path: r.path, attempt };
+}
+
 function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin;
@@ -183,11 +189,11 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
     for (let attempt = 1; ; attempt++) {
       const sent = await send(r, url, token);
       if (!sent.ok) {
-        log.debug("github request", { op: r.op, method: r.method, status: "error", attempt });
+        log.debug("github request", { ...logFields(r, attempt) });
         return fail("unavailable", `GitHub ${r.op} could not reach the API`);
       }
       const raw = sent.raw;
-      log.debug("github request", { op: r.op, method: r.method, status: raw.status, attempt });
+      log.debug("github request", { ...logFields(r, attempt), status: raw.status });
       const verdict = decide(raw, r.expect ?? [], state, opts.clock.now());
       if (verdict.kind === "done") return ok(raw);
       if (verdict.kind === "fail") {
@@ -222,14 +228,14 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
     r: GithubRequest,
     body: unknown,
     pick: ((body: unknown) => readonly T[]) | undefined,
-  ): readonly T[] | Failure {
+  ): Result<readonly T[], Failure> {
     try {
-      const items = pick === undefined ? (body as readonly T[]) : pick(body);
-      if (Array.isArray(items)) return items as readonly T[];
+      const items: unknown = pick === undefined ? body : pick(body);
+      if (Array.isArray(items)) return ok(items as readonly T[]);
     } catch {
       // falls through to the failure below
     }
-    return domainError("unavailable", `GitHub ${r.op} answered an unexpected list shape`);
+    return err(domainError("unavailable", `GitHub ${r.op} answered an unexpected list shape`));
   }
 
   async function all<T>(
@@ -239,15 +245,19 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
       readonly items?: (body: unknown) => readonly T[];
     },
   ): Async<readonly T[], ForgeErrorCode> {
-    const request: GithubRequest = { ...r, expect: undefined };
+    const request: GithubRequest = {
+      ...r,
+      query: { per_page: "100", ...r.query },
+      expect: undefined,
+    };
     const collected: T[] = [];
     let url: string | undefined = buildUrl(base, request);
     for (let n = 1; url !== undefined; n++) {
       const res = await answer<unknown>(request, url);
       if (!res.ok) return res;
       const items = itemsOf(r, res.value.body, page.items);
-      if (!Array.isArray(items)) return err(items as Failure);
-      collected.push(...(items as readonly T[]));
+      if (!items.ok) return items;
+      collected.push(...items.value);
       const next = nextLink(res.value.headers);
       if (next === undefined) break;
       if (!sameOrigin(next, base)) {
