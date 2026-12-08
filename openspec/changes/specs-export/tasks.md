@@ -19,9 +19,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Tests in `packages/repo-git/src/specs-export/specs-export.test.ts` on `InMemoryGit`, `InMemoryEventBus`, `ManualClock`, `SequentialIdGenerator` and recording logger/tracer for: export renders the change's docs, commit message and parent, refusals, unchanged export, event after commit, export before push (unchanged still pushes, failed export pushes nothing), cancellation, observability
-- [ ] 3.2 Implement `SpecsExport` (`export`, `exportAndPush`), `SpecsSource`, `SpecsWorkspace`, `SpecsExportTarget`, `SpecsExportErrorCode` under `packages/repo-git/src/specs-export/`; export them from `packages/repo-git/src/index.ts`
-- [ ] 3.3 Boundary test that `@livespec/repo-git` neither depends on nor imports `@livespec/durable-docs` (`packages/repo-git/src/specs-export/boundary.test.ts`, same pattern as `workspace/boundary.test.ts`)
+- [x] 3.1 Tests in `packages/repo-git/src/specs-export/specs-export.test.ts` on `InMemoryGit`, `InMemoryEventBus`, `ManualClock`, `SequentialIdGenerator` and recording logger/tracer for: export renders the change's docs, commit message and parent, refusals, unchanged export, event after commit, export before push (unchanged still pushes, failed export pushes nothing), cancellation, observability
+- [x] 3.2 Implement `SpecsExport` (`export`, `exportAndPush`), `SpecsSource`, `SpecsWorkspace`, `SpecsExportTarget`, `SpecsExportErrorCode` under `packages/repo-git/src/specs-export/`; export them from `packages/repo-git/src/index.ts`
+- [x] 3.3 Boundary test that `@livespec/repo-git` neither depends on nor imports `@livespec/durable-docs` (`packages/repo-git/src/specs-export/boundary.test.ts`, same pattern as `workspace/boundary.test.ts`)
 
 ## 4. Real-git acceptance
 
