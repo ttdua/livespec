@@ -55,10 +55,36 @@ describe("validateAgentPatch", () => {
     expect(next.command).toBe("pi-acp");
   });
 
+  test("non-array args are refused with path args, not spread", () => {
+    for (const args of ["abc", 5, {}]) {
+      const r = validateNewAgent({ ...VALID, args: args as unknown as string[] });
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.error.code).toBe("invalid-agent");
+      expect(issuePaths(r)).toEqual(["args"]);
+    }
+  });
+
   test("invalid patch is refused with its path", () => {
     const agent = value(validateNewAgent(VALID));
     const r = validateAgentPatch(agent, { sessionLimit: 0 });
     expect(!r.ok && r.error.code).toBe("invalid-agent");
     expect(issuePaths(r)).toContain("sessionLimit");
+  });
+
+  test("non-array patch args are refused with path args, not spread", () => {
+    const agent = value(validateNewAgent(VALID));
+    for (const args of ["abc", 5, {}]) {
+      const r = validateAgentPatch(agent, { args: args as unknown as string[] });
+      expect(!r.ok && r.error.code).toBe("invalid-agent");
+      expect(issuePaths(r)).toEqual(["args"]);
+    }
+  });
+
+  test("stored patch args are a copy of the caller's array", () => {
+    const agent = value(validateNewAgent(VALID));
+    const args = ["--verbose"];
+    const next = value(validateAgentPatch(agent, { args }));
+    args.push("--extra");
+    expect(next.args).toEqual(["--verbose"]);
   });
 });

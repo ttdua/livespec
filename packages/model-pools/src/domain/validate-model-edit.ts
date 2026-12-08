@@ -99,5 +99,5 @@ export function applyUserEdit(
   next = applyBreaksCache(c, next, patch.breaksCache);
   next = applySessionLimit(c, next, patch.sessionLimit);
   next = applyEnabled(c, next, patch.enabled);
-  return c.finish(next, invalidModel);
+  return c.finish(() => next, invalidModel);
 }

@@ -37,8 +37,11 @@ export class IssueCollector {
     this.issues.push({ path, message });
   }
 
-  /** Returns `value` when nothing was reported, otherwise the error built from the issues. */
-  finish<T, E>(value: T, fail: (issues: readonly PoolIssue[]) => E): Result<T, E> {
-    return this.issues.length === 0 ? ok(value) : err(fail(this.issues));
+  /**
+   * Runs `build` only when nothing was reported, so it may rely on validated input;
+   * otherwise returns the error built from the issues.
+   */
+  finish<T, E>(build: () => T, fail: (issues: readonly PoolIssue[]) => E): Result<T, E> {
+    return this.issues.length === 0 ? ok(build()) : err(fail(this.issues));
   }
 }

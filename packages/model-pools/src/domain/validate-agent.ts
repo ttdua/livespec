@@ -62,12 +62,12 @@ export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, Invali
   const id = checkId(c, raw.id);
   const fields = checkFields(c, {
     command: raw.command,
-    args: [...(raw.args ?? [])],
+    args: raw.args ?? [],
     skillDelivery: raw.skillDelivery,
     sessionLimit: raw.sessionLimit,
     enabled: raw.enabled ?? true,
   });
-  return c.finish({ ...fields, id: id as AgentId }, invalidAgent);
+  return c.finish(() => ({ ...fields, args: [...fields.args], id: id as AgentId }), invalidAgent);
 }
 
 export function validateAgentPatch(
@@ -82,5 +82,5 @@ export function validateAgentPatch(
     sessionLimit: patch.sessionLimit ?? agent.sessionLimit,
     enabled: patch.enabled ?? agent.enabled,
   });
-  return c.finish({ ...agent, ...fields }, invalidAgent);
+  return c.finish(() => ({ ...agent, ...fields, args: [...fields.args] }), invalidAgent);
 }
