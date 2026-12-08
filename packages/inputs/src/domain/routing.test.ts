@@ -23,6 +23,14 @@ describe("validateRouting", () => {
     const r = validateRouting({ decision: "attach", changeId: "c1", inputId: "i1" });
     expect(r.ok && r.value).toEqual({ decision: "attach", changeId: "c1", inputId: "i1" } as never);
   });
+  test("attach refuses empty or non-string ids", () => {
+    for (const bad of ["", 5, null, ["i1"]]) {
+      expect(validateRouting({ decision: "attach", changeId: "c1", inputId: bad }).ok).toBe(false);
+    }
+    for (const bad of ["", 5, null, ["c1"]]) {
+      expect(validateRouting({ decision: "attach", changeId: bad }).ok).toBe(false);
+    }
+  });
   test("reply drops change", () => {
     const r = validateRouting({ decision: "reply", changeId: "c1", inputId: "i1" });
     expect(r.ok && r.value).toEqual({ decision: "reply" });
@@ -44,6 +52,8 @@ describe("validateRecord", () => {
     expect(code({ ...rec, routing: { decision: "forward" } })).toBe("invalid-routing");
     expect(code({ ...rec, messageId: "" })).toBe("invalid-routing");
     expect(code({ ...rec, projectId: "" })).toBe("invalid-routing");
+    expect(code({ ...rec, projectId: 5 })).toBe("invalid-routing");
+    expect(code({ ...rec, projectId: ["p1"] })).toBe("invalid-routing");
     expect(code(null)).toBe("invalid-routing");
   });
 });

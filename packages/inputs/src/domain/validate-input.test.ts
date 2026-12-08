@@ -37,6 +37,12 @@ describe("validateNewInput", () => {
     expect(code(null)).toBe("invalid-input");
     expect(code("x")).toBe("invalid-input");
   });
+  test("non-string ids are refused, not stringified", () => {
+    expect(code({ ...valid, projectId: 5 })).toBe("invalid-input");
+    expect(code({ ...valid, projectId: ["p1"] })).toBe("invalid-input");
+    expect(code({ ...valid, sessionId: null })).toBe("invalid-input");
+    expect(code({ ...valid, sessionId: undefined })).toBe("invalid-input");
+  });
   test("invalid ids", () => {
     expect(code({ ...valid, projectId: "" })).toBe("invalid-input");
     expect(code({ ...valid, sessionId: "a b" })).toBe("invalid-input");
