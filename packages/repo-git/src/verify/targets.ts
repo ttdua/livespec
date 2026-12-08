@@ -1,0 +1,47 @@
+import { domainError, err, ok, type DomainError, type Result, type UnitId } from "@livespec/contracts";
+import { changePath, isName, unitPath } from "../workspace/names.ts";
+import type { VerifyRunRequest, VerifyTarget } from "./types.ts";
+
+export const MAX_TIMEOUT_MS = 86_400_000;
+
+export type ValidRequest = VerifyRunRequest & { readonly unitId?: UnitId };
+
+const invalid = (message: string): Result<never, DomainError<"invalid-request">> =>
+  err(domainError("invalid-request", message));
+
+// eslint-disable-next-line no-control-regex
+const FORBIDDEN_REV = /[\s\u0000-\u001f\u007f:]|\.\./u;
+
+/** Directory a change or unit target runs in; a base target has no fixed directory. */
+export function targetDirectory(target: VerifyTarget): string {
+  return target.kind === "unit" ? unitPath(target.ref) : changePath(target.ref);
+}
+
+function checkTarget(target: VerifyTarget): string | undefined {
+  if (!isName(target.ref.change)) return "invalid change name";
+  if (target.kind === "unit" && !isName(target.ref.unit)) return "invalid unit name";
+  if (target.kind !== "base") return undefined;
+  if (target.unit !== undefined && !isName(target.unit)) return "invalid unit name";
+  const rev = target.base;
+  if (rev === "" || rev.startsWith("-") || FORBIDDEN_REV.test(rev)) return "invalid base revision";
+  return undefined;
+}
+
+function unitOf(target: VerifyTarget): UnitId | undefined {
+  if (target.kind === "unit") return target.ref.unit as UnitId;
+  return target.kind === "base" ? (target.unit as UnitId | undefined) : undefined;
+}
+
+export function validateRequest(
+  raw: VerifyRunRequest,
+): Result<ValidRequest, DomainError<"invalid-request">> {
+  if (raw.command.trim() === "") return invalid("command is empty");
+  if (!Number.isInteger(raw.timeoutMs) || raw.timeoutMs < 1 || raw.timeoutMs > MAX_TIMEOUT_MS) {
+    return invalid("timeout must be an integer from 1 to 86400000 ms");
+  }
+  if (raw.projectId === "" || raw.changeId === "") return invalid("project and change id required");
+  const problem = checkTarget(raw.target);
+  if (problem !== undefined) return invalid(problem);
+  const unitId = unitOf(raw.target);
+  return ok(unitId === undefined ? raw : { ...raw, unitId });
+}
