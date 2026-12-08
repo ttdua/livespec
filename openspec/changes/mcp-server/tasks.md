@@ -41,13 +41,13 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 `mcpMigrations` (module `mcp`, migration `202612100000_mcp_create_tables`): table `mcp_tool_calls` with an index on `(session_id, called_at)`. Add `McpTables` and `createSqliteAuditLog(db)` in `./server`, with a test for the "SQLite audit log" scenario.
-- [ ] 4.2 `createMcpHandler({ tokens, registry, calls, logger })` (`src/server/mcp-handler.ts`), split into `parseBearer`, `toCallToolResult` and `buildServer`:
+- [x] 4.1 `mcpMigrations` (module `mcp`, migration `202612100000_mcp_create_tables`): table `mcp_tool_calls` with an index on `(session_id, called_at)`. Add `McpTables` and `createSqliteAuditLog(db)` in `./server`, with a test for the "SQLite audit log" scenario.
+- [x] 4.2 `createMcpHandler({ tokens, registry, calls, logger })` (`src/server/mcp-handler.ts`), split into `parseBearer`, `toCallToolResult` and `buildServer`:
   - a non-POST request gets 405 with `Allow: POST`
   - a missing or invalid bearer gets 401 with `WWW-Authenticate: Bearer`, without logging the token
   - each request gets a new SDK `Server` and a stateless JSON transport
   - the `tools/list` and `tools/call` mappings
-- [ ] 4.3 Handler tests run a real SDK `Client` over an in-process fetch transport. Cover the "MCP endpoint authentication", "MCP endpoint" and "MCP call results" scenarios. The call mapping uses a local test tool, so this group does not depend on group 3.
+- [x] 4.3 Handler tests run a real SDK `Client` over an in-process fetch transport. Cover the "MCP endpoint authentication", "MCP endpoint" and "MCP call results" scenarios. The call mapping uses a local test tool, so this group does not depend on group 3.
 
 ## 5. Web wiring and daemon guard
 
