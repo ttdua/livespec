@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readlink, rm, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { domainError, err, ok } from "@livespec/contracts";
+import { domainError, err } from "@livespec/contracts";
+import { makeWritable } from "../adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
 import type { LinkExcludes } from "../ports.ts";
 import { skillMd } from "../testing/files.ts";
@@ -59,7 +60,6 @@ describe("reuseSession", () => {
     const first = await library.prepareSession(request());
     if (!first.ok) throw new Error("prepare failed");
     const folder = first.value.skillPaths[0]!;
-    const { makeWritable } = await import("../adapters/fs-util.ts");
     await makeWritable(join(folder, ".."));
     await rm(join(folder, ".."), { recursive: true });
     const again = await reuseSession(deps, first.value.record, request());
@@ -116,5 +116,3 @@ describe("reuseSession", () => {
     expect(!dir.ok && dir.error.code).toBe("invalid-request");
   });
 });
-
-void ok;

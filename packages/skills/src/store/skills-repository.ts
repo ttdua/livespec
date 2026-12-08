@@ -167,6 +167,10 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
       return version;
     },
 
+    async setDescription(name: string, description: string): Promise<void> {
+      await db.updateTable("skills").set({ description }).where("name", "=", name).execute();
+    },
+
     async setOrphaned(name: string, flag: boolean): Promise<void> {
       await db
         .updateTable("skills")

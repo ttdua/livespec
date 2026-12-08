@@ -35,6 +35,15 @@ async function packCandidates(
     const parsed = parseSkill("", skill.files, deps.codec);
     if (!parsed.ok) return err(packInvalid(parsed.error, skill.name));
     const p = parsed.value;
+    if (p.name !== skill.name) {
+      return err(
+        domainError(
+          "invalid-skill",
+          `pack skill reported as ${skill.name} declares name ${p.name} in its front matter`,
+          { reportedName: skill.name, declaredName: p.name },
+        ),
+      );
+    }
     candidates.push({ name: p.name, kind: "workflow", version: null, contentHash: p.contentHash });
     files.set(p.name, p.files);
   }

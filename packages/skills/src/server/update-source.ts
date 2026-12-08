@@ -81,6 +81,9 @@ async function write(
       await storeVersion(tx, s, u.revision, at);
     }
     for (const name of u.diff.updated) await storeVersion(tx, byName.get(name)!, u.revision, at);
+    for (const name of [...u.diff.updated, ...u.diff.restored]) {
+      await tx.setDescription(name, byName.get(name)!.description);
+    }
     for (const name of u.diff.orphaned) await tx.setOrphaned(name, true);
     for (const name of u.diff.restored) await tx.setOrphaned(name, false);
     await tx.setSourceRevision(u.source.id, u.revision, at);

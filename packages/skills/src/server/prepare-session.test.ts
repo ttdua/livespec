@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
-import { idOf } from "@livespec/contracts";
 import { makeWritable } from "../adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
 import { file, skillMd } from "../testing/files.ts";
@@ -305,5 +304,3 @@ describe("prepareSession", () => {
     expect(!r.ok && r.error.code).toBe("invalid-request");
   });
 });
-
-void [chmod, readdir, writeFile, idOf];

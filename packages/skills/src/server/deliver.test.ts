@@ -15,7 +15,7 @@ import { domainError, err, ok } from "@livespec/contracts";
 import { bunCommandRunner, GitCli } from "@livespec/repo-git";
 import { gitLinkExcludes } from "../adapters/link-excludes.ts";
 import type { LinkExcludes } from "../ports.ts";
-import { file, skillMd } from "../testing/files.ts";
+import { file } from "../testing/files.ts";
 import { deliverFlag, deliverInline, deliverProjectDir } from "./deliver.ts";
 import { buildLibrary, type BuiltLibrary } from "./test-support.ts";
 
@@ -185,5 +185,3 @@ describe("deliverProjectDir", () => {
     expect(d.ok && d.value.links).toEqual([]);
   });
 });
-
-void skillMd;

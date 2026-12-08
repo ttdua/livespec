@@ -1,5 +1,5 @@
 import { domainError, err, ok, type Async } from "@livespec/contracts";
-import type { DeliveryWarning, PrepareRequest, PreparedSession } from "../domain/values.ts";
+import type { PrepareRequest, PreparedSession } from "../domain/values.ts";
 import { readRepos, type SkillLibraryDeps } from "./deps.ts";
 import {
   deliverFlag,
@@ -8,6 +8,8 @@ import {
   type Delivered,
   type PathedSkill,
 } from "./deliver.ts";
+import { collisionWarnings } from "./collisions.ts";
+import { materialiseSet } from "./materialise-set.ts";
 import { pinSet, type Pinned } from "./pin.ts";
 import { buildRecord, itemsFor } from "./record.ts";
 import { reuseSession } from "./reuse.ts";
@@ -26,22 +28,6 @@ async function validate(deps: SkillLibraryDeps, req: PrepareRequest): Promise<st
   return null;
 }
 
-async function materialise(
-  deps: SkillLibraryDeps,
-  pinned: readonly Pinned[],
-): Promise<readonly PathedSkill[]> {
-  const out: PathedSkill[] = [];
-  for (const p of pinned) {
-    const path = await deps.materialiser.ensure({
-      name: p.name,
-      contentHash: p.contentHash,
-      files: p.files,
-    });
-    out.push({ name: p.name, path });
-  }
-  return out;
-}
-
 async function deliver(
   deps: SkillLibraryDeps,
   req: PrepareRequest,
@@ -53,11 +39,6 @@ async function deliver(
   return deliverProjectDir(deps, req.worktreeDir ?? "", paths);
 }
 
-const collisions = (names: ReadonlySet<string>, d: Delivered): DeliveryWarning[] =>
-  d.results
-    .filter((r) => r.outcome === "delivered" && names.has(r.name))
-    .map((r) => ({ code: "skill-collision", skill: r.name }));
-
 async function first(
   deps: SkillLibraryDeps,
   req: PrepareRequest,
@@ -67,7 +48,7 @@ async function first(
   const pinnedSet = await pinSet(deps, req);
   if (!pinnedSet.ok) return pinnedSet;
   const { set, pinned } = pinnedSet.value;
-  const paths = await materialise(deps, pinned);
+  const paths = await materialiseSet(deps, pinned);
   const own = await deps.scanner.names(
     req.worktreeDir === undefined ? {} : { worktreeDir: req.worktreeDir },
   );
@@ -77,7 +58,7 @@ async function first(
   const record = buildRecord(
     req,
     itemsFor(set, d.results),
-    [...d.warnings, ...collisions(own, d)],
+    [...d.warnings, ...collisionWarnings(own, d.results)],
     deps.clock.now(),
   );
   await inUnit(deps, async (tx) => {

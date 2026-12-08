@@ -8,6 +8,7 @@ import {
   importSkills,
   recordingPack,
   request,
+  writeFolder,
   type BuiltLibrary,
 } from "./test-support.ts";
 
@@ -54,6 +55,18 @@ describe("pinSet", () => {
     expect(!r.ok && r.error.code).toBe("invalid-skill");
   });
 
+  test("a pack skill whose front-matter name differs from the reported name is invalid-skill", async () => {
+    const pack = recordingPack({
+      v1: { define: { implementer: [packSkill("reported", skillMd("actual"))] } },
+    });
+    const b = await setup({ pack });
+    const r = await pinSet(b.deps, request({ pack: { versionId: "v1", phaseId: "define" } }));
+    expect(!r.ok && r.error.code).toBe("invalid-skill");
+    const text = JSON.stringify(!r.ok && r.error);
+    expect(text).toContain("reported");
+    expect(text).toContain("actual");
+  });
+
   test("pins pack skills as workflow with the content hash and no version", async () => {
     const pack = recordingPack({ v1: { define: { implementer: [packSkill("p")] } } });
     const b = await setup({ pack });
@@ -69,7 +82,6 @@ describe("pinSet", () => {
     const b = await setup();
     const path = await importSkills(b.library, { "a/SKILL.md": skillMd("a") });
     cleanups.push(() => rm(path, { recursive: true, force: true }));
-    const { writeFolder } = await import("./test-support.ts");
     await writeFolder(path, { "a/SKILL.md": skillMd("a", "v2") });
     await b.library.updateSource((await readRepos(b.deps.db).listSources())[0]!.id);
     const r = await pinSet(b.deps, request());

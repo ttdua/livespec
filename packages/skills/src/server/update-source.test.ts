@@ -43,6 +43,24 @@ describe("updateSource", () => {
     expect((await versionsOf(b, "b")).map((v) => v.version)).toEqual([1]);
   });
 
+  test("an updated skill shows its new description", async () => {
+    const b = await setup({ "a/SKILL.md": skillMd("a", "Old") });
+    await writeFolder(b.path, { "a/SKILL.md": skillMd("a", "Fresh text") });
+    await b.library.updateSource(b.id);
+    expect((await b.library.listSkills())[0]?.description).toBe("Fresh text");
+  });
+
+  test("a restored skill shows its new description", async () => {
+    const b = await setup({ "a/SKILL.md": skillMd("a"), "b/SKILL.md": skillMd("b", "Old") });
+    await rm(`${b.path}/b`, { recursive: true });
+    await b.library.updateSource(b.id);
+    await writeFolder(b.path, { "b/SKILL.md": skillMd("b", "Back again") });
+    await b.library.updateSource(b.id);
+    expect((await b.library.listSkills()).find((s) => s.name === "b")?.description).toBe(
+      "Back again",
+    );
+  });
+
   test("Unchanged source creates nothing", async () => {
     const b = await setup({ "a/SKILL.md": skillMd("a") });
     const r = await b.library.updateSource(b.id);

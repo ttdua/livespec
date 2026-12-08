@@ -3,7 +3,7 @@ import { domainError, err } from "@livespec/contracts";
 import { rm } from "node:fs/promises";
 import { StaticSourceFetcher } from "../fakes/source-fetcher.ts";
 import { skillMd } from "../testing/files.ts";
-import { buildLibrary, tempFolder, type BuiltLibrary } from "./test-support.ts";
+import { buildLibrary, recordingLogger, tempFolder, type BuiltLibrary } from "./test-support.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -128,7 +128,6 @@ describe("importSource", () => {
   });
 
   test("a failed import is logged with the source kind and error code", async () => {
-    const { recordingLogger } = await import("./test-support.ts");
     const logger = recordingLogger();
     const { library } = await setup({ logger });
     await library.importSource({ kind: "folder", path: "/nonexistent/skills" });
