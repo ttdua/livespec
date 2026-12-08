@@ -18,17 +18,17 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add `packages/forge/src/github/forge.ts` `createGithubForge` (assembling `issues.ts`, `pulls.ts`, `checks.ts`) with issue reads (`listRepositories`, `listOpenIssues`, `searchIssues`, `getIssue`) per design D3, each in a `forge.github.<op>` span, with unit tests over a scripted `fetch`
-- [ ] 3.2 Add issue writes (`createIssue`, `ensureLabel`, `addLabels`, `removeLabel`, `comment`, `closeIssue`) with the marker and the per-operation 404/422 rules, with unit tests
-- [ ] 3.3 Add pull request operations (`createPullRequest`, `updatePullRequest`, `getPullRequest`, `closePullRequest`, `getChecks`, `squashMerge`) with the marker and the conflict rules, with unit tests
-- [ ] 3.4 Add `packages/forge/src/github/factory.ts` `createGithubForgeFactory` (refuses non-GitHub connections with `invalid`) and export the module from `packages/forge/src/index.ts`, with unit tests
+- [x] 3.1 Add `packages/forge/src/github/forge.ts` `createGithubForge` (assembling `issues.ts`, `pulls.ts`, `checks.ts`) with issue reads (`listRepositories`, `listOpenIssues`, `searchIssues`, `getIssue`) per design D3, each in a `forge.github.<op>` span, with unit tests over a scripted `fetch`
+- [x] 3.2 Add issue writes (`createIssue`, `ensureLabel`, `addLabels`, `removeLabel`, `comment`, `closeIssue`) with the marker and the per-operation 404/422 rules, with unit tests
+- [x] 3.3 Add pull request operations (`createPullRequest`, `updatePullRequest`, `getPullRequest`, `closePullRequest`, `getChecks`, `squashMerge`) with the marker and the conflict rules, with unit tests
+- [x] 3.4 Add `packages/forge/src/github/factory.ts` `createGithubForgeFactory` (refuses non-GitHub connections with `invalid`) and export the module from `packages/forge/src/index.ts`, with unit tests
 
 ## 4. Recorded exchanges harness
 
 Blocked by: 1
 
-- [ ] 4.1 Add `packages/forge/test/github/cassette.ts`: cassette format, replaying `fetch` (per-key FIFO, unmatched request fails with method and path) and recording `fetch` (no request headers, kept response headers only, tokens scrubbed), with unit tests
-- [ ] 4.2 Add `packages/forge/test/github/sandbox.ts`: per-test head branch with one commit through an authenticated `GithubHttp` on the same `fetch`, and the record/replay mode selection from `LIVESPEC_GITHUB_RECORD`, `LIVESPEC_GITHUB_SANDBOX` and `LIVESPEC_GITHUB_USER`
+- [x] 4.1 Add `packages/forge/test/github/cassette.ts`: cassette format, replaying `fetch` (per-key FIFO, unmatched request fails with method and path) and recording `fetch` (no request headers, kept response headers only, tokens scrubbed), with unit tests
+- [x] 4.2 Add `packages/forge/test/github/sandbox.ts`: per-test head branch with one commit through an authenticated `GithubHttp` on the same `fetch`, and the record/replay mode selection from `LIVESPEC_GITHUB_RECORD`, `LIVESPEC_GITHUB_SANDBOX` and `LIVESPEC_GITHUB_USER`
 
 ## 5. Contract run on recorded fixtures
 
