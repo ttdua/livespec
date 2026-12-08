@@ -2,16 +2,16 @@
 
 Blocked by: none
 
-- [ ] 1.1 Scaffold `packages/skills` from `packages/sample` as `@livespec/skills` with entries `.`, `./server`, `./fakes` and `./testing`, and add it to the root `devDependencies`. Add the repo tests `tests/repo/skills-guard.test.ts` (`src/domain` imports only `@livespec/contracts`, `@livespec/model-pools` types and relative files; no `kysely`, `node:fs`, `Bun.`, `process.`) and `tests/repo/skills-entries.test.ts`
-- [ ] 1.2 Domain values (`src/domain/values.ts`): source spec, snapshot, skill, version, project setting, pinned skill, delivery item, warning, record, prepare request and result, and error codes
-- [ ] 1.3 Skill format (`src/domain/skill-format.ts`): front-matter parsing, name and description rules, file and size limits, and the `invalid-skill` details
-- [ ] 1.4 Content hash (`src/domain/content-hash.ts`): length-framed SHA-256 over sorted files, through an injected `SkillCodec` (`sha256`, `parseYaml`) so the domain stays pure
-- [ ] 1.5 Skill discovery (`src/domain/discover.ts`): every folder with a `SKILL.md` in a snapshot, including the root; all-or-nothing validation; `no-skills`
-- [ ] 1.6 Update diff (`src/domain/update-diff.ts`): added, updated, unchanged, orphaned and un-orphaned, plus `already-up-to-date`
-- [ ] 1.7 Setting validation (`src/domain/settings.ts`): `invalid-setting` for unknown roles and phase kinds and empty limits; enabled without limits is the default
-- [ ] 1.8 Skill-set resolution (`src/domain/resolve-set.ts`): disabled, role and phase limits, `shadowed-by-pack`, and stable order
-- [ ] 1.9 Delivery planning (`src/domain/delivery-plan.ts`): inline text blocks, link paths and exclude patterns per `project-dir` skill, and the item outcome from link results
-- [ ] 1.10 Ports (`src/ports.ts`): `SourceFetcher`, `Materialiser`, `SkillLinks`, `LinkExcludes`, `AgentSkillScanner` and `PackSkills`. Fakes (`src/fakes/`): `InMemoryPackSkills`, `emptyPackSkills`, `StaticSourceFetcher` and `StaticSkillScanner`. The `PackSkills` contract suite (`src/testing/pack-skills-contract.ts`) runs against the fake and `emptyPackSkills`
+- [x] 1.1 Scaffold `packages/skills` from `packages/sample` as `@livespec/skills` with entries `.`, `./server`, `./fakes` and `./testing`, and add it to the root `devDependencies`. Add the repo tests `tests/repo/skills-guard.test.ts` (`src/domain` imports only `@livespec/contracts`, `@livespec/model-pools` types and relative files; no `kysely`, `node:fs`, `Bun.`, `process.`) and `tests/repo/skills-entries.test.ts`
+- [x] 1.2 Domain values (`src/domain/values.ts`): source spec, snapshot, skill, version, project setting, pinned skill, delivery item, warning, record, prepare request and result, and error codes
+- [x] 1.3 Skill format (`src/domain/skill-format.ts`): front-matter parsing, name and description rules, file and size limits, and the `invalid-skill` details
+- [x] 1.4 Content hash (`src/domain/content-hash.ts`): length-framed SHA-256 over sorted files, through an injected `SkillCodec` (`sha256`, `parseYaml`) so the domain stays pure
+- [x] 1.5 Skill discovery (`src/domain/discover.ts`): every folder with a `SKILL.md` in a snapshot, including the root; all-or-nothing validation; `no-skills`
+- [x] 1.6 Update diff (`src/domain/update-diff.ts`): added, updated, unchanged, orphaned and un-orphaned, plus `already-up-to-date`
+- [x] 1.7 Setting validation (`src/domain/settings.ts`): `invalid-setting` for unknown roles and phase kinds and empty limits; enabled without limits is the default
+- [x] 1.8 Skill-set resolution (`src/domain/resolve-set.ts`): disabled, role and phase limits, `shadowed-by-pack`, and stable order
+- [x] 1.9 Delivery planning (`src/domain/delivery-plan.ts`): inline text blocks, link paths and exclude patterns per `project-dir` skill, and the item outcome from link results
+- [x] 1.10 Ports (`src/ports.ts`): `SourceFetcher`, `Materialiser`, `SkillLinks`, `LinkExcludes`, `AgentSkillScanner` and `PackSkills`. Fakes (`src/fakes/`): `InMemoryPackSkills`, `emptyPackSkills`, `StaticSourceFetcher` and `StaticSkillScanner`. The `PackSkills` contract suite (`src/testing/pack-skills-contract.ts`) runs against the fake and `emptyPackSkills`
 
 ## 2. Skills store
 
