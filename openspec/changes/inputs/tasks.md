@@ -29,10 +29,10 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 `createInputDelivery` with per-session serialization and `deliver(sessionId, { wake })`: running steer, idle wake rule, notice-only and `wake: false` hold, closed session, port error stops the batch
-- [ ] 4.2 Never twice: repeated and concurrent delivery, crash between send and record
-- [ ] 4.3 `watch(sessionId)`: read at turn start and on completed turn end, nothing on interrupted or failed, failures logged not thrown
-- [ ] 4.4 `transfer(from, to)` on both session chains with `same-session` refusal; replacement end to end (transfer then deliver once, in order) and restart test (close and reopen the store)
+- [x] 4.1 `createInputDelivery` with per-session serialization and `deliver(sessionId, { wake })`: running steer, idle wake rule, notice-only and `wake: false` hold, closed session, port error stops the batch
+- [x] 4.2 Never twice: repeated and concurrent delivery, crash between send and record
+- [x] 4.3 `watch(sessionId)`: read at turn start and on completed turn end, nothing on interrupted or failed, failures logged not thrown
+- [x] 4.4 `transfer(from, to)` on both session chains with `same-session` refusal; replacement end to end (transfer then deliver once, in order) and restart test (close and reopen the store)
 
 ## 5. RoutingLog service
 
