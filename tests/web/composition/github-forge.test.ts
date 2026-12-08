@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test, type Mock } from "bun:test";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -16,6 +16,9 @@ import {
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+
+const disposers: Array<() => PromiseLike<void>> = [];
+let spy: Mock<typeof fetch> | undefined;
 
 async function setup() {
   const ts = await createTestStore<AppDatabase>({ modules: [forgeMigrations] });
@@ -38,27 +41,31 @@ async function setup() {
   const bob = await connections.connect("github:github.com:bob");
   const dana = await connections.connect("gitea:git.example:work");
   if (!bob.ok || !dana.ok) throw new Error("connect failed");
-  return { app, ts, bob: bob.value, dana: dana.value };
+  disposers.push(
+    () => app.dispose(),
+    () => ts[Symbol.asyncDispose](),
+  );
+  return { app, bob: bob.value, dana: dana.value };
 }
 
 describe("GitHub forge factory wiring", () => {
-  afterEach(() => {
-    (globalThis.fetch as { mockRestore?: () => void }).mockRestore?.();
+  afterEach(async () => {
+    spy?.mockRestore();
+    spy = undefined;
+    for (const dispose of disposers.splice(0)) await dispose();
   });
 
   test("builds a forge for GitHub and rejects a Gitea connection", async () => {
-    const { app, ts, bob, dana } = await setup();
+    const { app, bob, dana } = await setup();
     const factory = app.resolve(GithubForgeFactoryToken);
     expect(factory.forConnection(bob).ok).toBe(true);
     const r = factory.forConnection(dana);
     expect(!r.ok && r.error.code).toBe("invalid");
-    await app.dispose();
-    await ts[Symbol.asyncDispose]?.();
   });
 
   test("createIssue goes through global fetch with the marker and bearer token", async () => {
-    const { app, ts, bob } = await setup();
-    const spy = spyOn(globalThis, "fetch").mockImplementation(
+    const { app, bob } = await setup();
+    spy = spyOn(globalThis, "fetch").mockImplementation(
       (async () =>
         new Response(
           JSON.stringify({
@@ -84,7 +91,5 @@ describe("GitHub forge factory wiring", () => {
     expect(req.headers.get("authorization")).toBe("Bearer ghp_test");
     const body = JSON.parse(await req.text()).body as string;
     expect(body.startsWith("🤖 Written by the livespec agent on behalf of @bob.")).toBe(true);
-    await app.dispose();
-    await ts[Symbol.asyncDispose]?.();
   });
 });
