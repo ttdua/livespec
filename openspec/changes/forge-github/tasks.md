@@ -48,5 +48,5 @@ Blocked by: 3
 
 Blocked by: 5, 6
 
-- [ ] 7.1 Update `packages/forge/README.md` with the GitHub adapter and the record mode
-- [ ] 7.2 Run `bun run check` and fix every failure
+- [x] 7.1 Update `packages/forge/README.md` with the GitHub adapter and the record mode
+- [x] 7.2 Run `bun run check` and fix every failure
