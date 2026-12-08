@@ -1,1 +1,3 @@
 export { InMemoryPoolsRepository } from "./repository.ts";
+export { ScriptedAgentProbe } from "./probe.ts";
+export { StaticModelRegistry } from "./registry.ts";

@@ -22,4 +22,14 @@ describe("@livespec/model-pools entries", () => {
     const testing = await import("@livespec/model-pools/testing");
     expect(typeof testing.poolsRepositoryContract).toBe("function");
   });
+  test("fakes entry exports the scripted probe and static registry", async () => {
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof fakes.ScriptedAgentProbe).toBe("function");
+    expect(typeof fakes.StaticModelRegistry).toBe("function");
+  });
+  test("server entry exports the ACP probe and pi registry", async () => {
+    const server = await import("@livespec/model-pools/server");
+    expect(typeof server.createAcpProbe).toBe("function");
+    expect(typeof server.piModelRegistry).toBe("function");
+  });
 });
