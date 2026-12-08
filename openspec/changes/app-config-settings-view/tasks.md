@@ -22,7 +22,7 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Add a test in `packages/config/src/testing.test.ts` for `createTestConfigSettings` (env, argv and file inputs reach the view; writes reach the returned store)
-- [ ] 3.2 Implement `createTestConfigSettings` in `packages/config/src/testing.ts`; export the service and types from `packages/config/src/index.ts`
-- [ ] 3.3 Document the settings service, the field name table and the secret write rules in `packages/config/README.md`
-- [ ] 3.4 Run `bun run check`
+- [x] 3.1 Add a test in `packages/config/src/testing.test.ts` for `createTestConfigSettings` (env, argv and file inputs reach the view; writes reach the returned store)
+- [x] 3.2 Implement `createTestConfigSettings` in `packages/config/src/testing.ts`; export the service and types from `packages/config/src/index.ts`
+- [x] 3.3 Document the settings service, the field name table and the secret write rules in `packages/config/README.md`
+- [x] 3.4 Run `bun run check`
