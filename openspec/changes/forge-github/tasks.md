@@ -41,8 +41,8 @@ Blocked by: 3, 4
 
 Blocked by: 3
 
-- [ ] 6.1 Add `GithubForgeFactoryToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` from the token source, clock, logger, tracer and known tokens
-- [ ] 6.2 Add `tests/web/composition/github-forge.test.ts`: the wired factory builds a forge for a connected GitHub account whose writes carry that account's marker, and refuses a Gitea connection
+- [x] 6.1 Add `GithubForgeFactoryToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` from the token source, clock, logger, tracer and known tokens
+- [x] 6.2 Add `tests/web/composition/github-forge.test.ts`: the wired factory builds a forge for a connected GitHub account whose writes carry that account's marker, and refuses a Gitea connection
 
 ## 7. Gate
 
