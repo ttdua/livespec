@@ -94,6 +94,7 @@ Trigger: PR #119 conflicted with `main` (11 new commits: mcp-server #94, daemon-
 - `5d15938` fix: dialogs migration renamed to sort after mcp (see Contract deviations), with test "a data directory migrated before the dialogs module still starts" (RED → GREEN).
 - `87c74a8` test: binary e2e reads the plain `Listening on` URL (browser token removed by #110).
 - `e0c0d16`, `ea99205` test: deep-links e2e polls the committed URL instead of reading `page.url()` synchronously; root cause of the earlier intermittent `deep-links.e2e.ts:67` failure (about 50% of runs on both the pre-merge and merged code: the dialog count changes before kit commits the new URL). Verify warning 1 of iteration 3 is resolved.
+- `cc03d96` spec: the MODIFIED `composition-root` delta rebased on main's spec (main added the `mcp` and `usage` parts and five scenarios to the requirement; `openspec validate` flagged the block as dropping them); scenario "Data directory from before the dialogs migrations" added and the matching test renamed.
 - Scoped review of the merge resolution and fixes by `superspec.task-reviewer`: approved; both minors fixed in `ea99205`.
 
 Finalize resumes after re-verify: push `change/ui-shell-dialogs`, wait for CI on PR #119, then `/opsx-archive` (user: archive only when CI passes).
