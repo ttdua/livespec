@@ -158,4 +158,39 @@ describe("slot ledger", () => {
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
   });
+
+  test("model limit is named before shaping", async () => {
+    const { ledger, req, limitOf } = setup({ models: { "pi/a": 1 }, shaping: 1 });
+    await ledger.acquire(req(model("pi", "a"), { role: "shaping" }));
+    expect(limitOf(await ledger.acquire(req(model("pi", "a"), { role: "shaping" })))).toBe("model");
+  });
+
+  test("shaping limit is named before total", async () => {
+    const { ledger, req, limitOf } = setup({ shaping: 1, total: 1 });
+    await ledger.acquire(req(model("pi", "a"), { role: "shaping" }));
+    expect(limitOf(await ledger.acquire(req(model("pi", "a"), { role: "shaping" })))).toBe(
+      "shaping",
+    );
+  });
+
+  test("a rejecting dependency fails that acquire and the chain recovers", async () => {
+    let calls = 0;
+    const ledger = createSlotLedger({
+      limits: async () => ({ totalSessions: 5, shapingSessions: 5 }),
+      agentLimit: async () => {
+        if (++calls === 1) throw new Error("repo down");
+        return 5;
+      },
+      modelLimit: async () => undefined,
+    });
+    const r = (id: string): SlotRequest => ({
+      sessionId: idOf("session", id),
+      model: model("pi", "a"),
+      role: "main",
+      purpose: "work",
+    });
+    await expect(ledger.acquire(r("s1"))).rejects.toThrow("repo down");
+    expect((await ledger.acquire(r("s2"))).ok).toBe(true);
+    expect(ledger.held()).toHaveLength(1);
+  });
 });
