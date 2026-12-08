@@ -152,7 +152,7 @@ same wave are independent of each other.
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `workflow-packs` | 6 | Pack format and loader: phases with phase kinds, gates, checks, loops, skills per role and phase, subagent policy; immutable pack versions; bundled agent-skills pack; project pack setting; pack pinned at Start | `sqlite-store`, `domain-contracts`, `composition-root`, `project-settings` |
-| `skill-library` | 5 | App-level skill library: import from git, URL or folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records | `sqlite-store`, `domain-contracts`, `composition-root` |
+| `skill-library` | 5 | App-level skill library: import from a git repository or a folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `mcp-library` | 6 | App-level MCP server library, per-project opt-in with roles and phases, env values from the user's environment or keychain, start check and tool listing; runtime tool deny list | `project-settings` |
 
 ### Module `remote-functions`
