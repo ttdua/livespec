@@ -349,7 +349,7 @@ export function wireApp(a: AppAdapters): Scope {
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
         }),
-      )
+      ),
     )
     .build();
 }
