@@ -38,7 +38,7 @@ Blocked by: 3
 
 Blocked by: 3, 4
 
-- [ ] 5.1 `createRoutingLog` with `record` (`invalid-routing`, `already-routed`), `redirect` (`routing-not-found`) and `get` with `current`, spans through `traced`
+- [x] 5.1 `createRoutingLog` with `record` (`invalid-routing`, `already-routed`), `redirect` (`routing-not-found`) and `get` with `current`, spans through `traced`
 
 ## 6. Composition root wiring
 
