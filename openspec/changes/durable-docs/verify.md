@@ -6,9 +6,11 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `durable-docs`
-**Verified at**: `2026-12-08`
-**Iteration**: `1`
-**Verifier**: parent session (checks 1, 2, 6, full gate) + `superspec.verifier` (independent evidence for checks 3–5), worktree `/Users/naicoi/Projects/oss/livespec.durable-docs`
+**Verified at**: `2026-12-08` (re-run after apply iteration 2)
+**Iteration**: `2`
+**Verifier**: parent session. All six checks and the full gate were run fresh in this run, in worktree `/Users/naicoi/Projects/oss/livespec.durable-docs` at HEAD `6af355b`.
+- **Unchanged since iteration 1:** iteration 2 touched only `services/merge-op.ts`, `services/durable-docs.ts`, `services/apply.test.ts` and `services/write-delta.test.ts` (`git diff --stat 9518b1b..6af355b` on domain/, store/, test/ and tests/ is empty). The iteration-1 evidence for checks 3–5, gathered independently by `superspec.verifier`, therefore still applies.
+- **Re-confirmed in this run:** every cited symbol (`grep` of exports, migration name, lock message, `DurableDocsToken`) and every scenario-to-test mapping.
 
 ---
 
@@ -65,7 +67,7 @@ Paths relative to `packages/durable-docs/src/` unless noted.
 | Lock lifetime | ADDED | Pass | `services/write-delta.ts:49-50`; `services/durable-docs.ts:121`; `services/apply.ts:148` |
 | Lock granularity | ADDED | Pass | `domain/locks.ts:17-78` |
 | Conflict detection in detect mode | ADDED | Pass | `services/write-delta.ts:76`; `domain/conflicts.ts:18-57` |
-| Apply on merge | ADDED | Pass (see W1) | `services/apply.ts:112-151`; `domain/apply-delta.ts:41-68` |
+| Apply on merge | ADDED | Pass | `services/apply.ts:112-151`; `domain/apply-delta.ts:41-68`; first-write order `services/merge-op.ts:65` |
 | Refused apply | ADDED | Pass | `services/apply.ts:137-148` |
 | Durable docs storage | ADDED | Pass | `store/schema.ts:51-101` (migration `202612070200_docs_create_tables` at `:54`); `store/docs-repository.ts:203-217`; `store/in-memory-repository.ts:99-120` |
 | Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/compose.ts:35`; `wire.ts:35-39,89-97`; `tokens.ts:14,19` |
@@ -78,8 +80,11 @@ Paths relative to `packages/durable-docs/src/` unless noted.
 - [x] The project test command was run fresh in this step
 
 **Test command**: `bun run check` (typecheck, oxlint, oxfmt, `bun test`, web build), cwd worktree, run in this step.
-**Result**: exit 0; `Ran 1037 tests across 123 files` → 1037 pass, 0 fail; build `Exited with code 0`.
-Additional fresh runs: `bun test packages/durable-docs tests/web/composition` → 282 pass / 0 fail (parent). Verifier, independently: `bun test packages/durable-docs` 262/0, `bun test tests/web/composition` 20/0, `bun test tests/repo` 68/0, all exit 0.
+**Result**: exit 0. `Ran 1041 tests across 123 files` gave 1041 pass and 0 fail. Web typecheck and build both `Exited with code 0`.
+
+Other fresh runs:
+- `bun test src/services/apply.test.ts src/services/write-delta.test.ts` (cwd `packages/durable-docs`): 78 pass, 0 fail.
+- `bun test src/services/apply.test.ts -t 'write order|refused apply logs'`: 6 pass, 0 fail. This covers "Decisions numbered in write order", "Rewriting a pending decision keeps its write order" and "A refused apply logs one info entry", each on both in-memory and SQLite.
 
 All 57 scenarios (51 `durable-docs`, 6 `composition-root`) map to a test whose assertions cover the THEN. Paths are relative to `packages/durable-docs/src/` unless they start with `tests/`. The list follows plan.md "Scenario → test"; names that differ from the plan are noted.
 
@@ -101,18 +106,18 @@ All 57 scenarios (51 `durable-docs`, 6 `composition-root`) map to a test whose a
 | Change of a missing item refused | `services/write-delta.test.ts` |
 | Invalid draft is accepted | `services/write-delta.test.ts:206` |
 | Requirement without a scenario fails | `domain/validate.test.ts` › no-scenario |
-| Requirement without SHALL or MUST fails | `domain/validate.test.ts:42` |
-| Duplicate requirement names fail | `domain/validate.test.ts:106` |
-| Valid docs give no errors | `domain/validate.test.ts:198` |
-| Undefined glossary term fails | `domain/validate.test.ts:124` |
-| Missing successor fails | `domain/validate.test.ts:145` |
+| Requirement without SHALL or MUST fails | `domain/validate.test.ts:42` › "requirement text without SHALL or MUST fails" |
+| Duplicate requirement names fail | `domain/validate.test.ts:106` › "duplicate requirement names report the second item and name the capability" |
+| Valid docs give no errors | `domain/validate.test.ts:198` › "valid docs give an empty list" |
+| Undefined glossary term fails | `domain/validate.test.ts:124` › "empty glossary definition fails" |
+| Missing successor fails | `domain/validate.test.ts:145` › "superseded decision with unknown successor fails" |
 | Superseding keeps the decision number | `services/apply.test.ts` |
 | Capability spec layout | `domain/render.test.ts` (byte-equal fixture `domain/fixtures/rate-limit.spec.md`) |
 | Delta preview | `services/apply.test.ts` |
 | Decision file layout | `domain/render.test.ts` (byte-equal fixture `domain/fixtures/0002-use-sqlite-not-files.md`) |
 | Pending decision gets its merge number | `domain/apply-delta.test.ts`; `services/apply.test.ts` |
 | Rendering twice gives identical bytes | `domain/render.test.ts` |
-| Insertion order does not matter | `services/records.test.ts:127` |
+| Insertion order does not matter | `services/records.test.ts:127` › "two stores render identically whatever the insertion order" |
 | CRLF input is normalised | `domain/render.test.ts` |
 | Second change refused with the holder named | `services/locks.test.ts:24` (full message asserted) |
 | Refused write changes nothing | `services/locks.test.ts:53` |
@@ -129,7 +134,7 @@ All 57 scenarios (51 `durable-docs`, 6 `composition-root`) map to a test whose a
 | Detect mode takes no lock | `services/detect.test.ts` |
 | Empty delta releases locks | `services/apply.test.ts` |
 | Merge produces new versions | `services/apply.test.ts` |
-| Decisions numbered in write order | `services/apply.test.ts:63` (see W1: rewrite case not covered) |
+| Decisions numbered in write order | `services/apply.test.ts:63`; rewrite case `services/apply.test.ts:313` ("Rewriting a pending decision keeps its write order") |
 | Rendering after merge equals the preview | `services/apply.test.ts` |
 | Conflicting delta is not applied | `services/apply.test.ts` |
 | Invalid delta is not applied | `services/apply.test.ts` |
@@ -147,7 +152,7 @@ All 57 scenarios (51 `durable-docs`, 6 `composition-root`) map to a test whose a
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code: two drifts (W1, W2); all others match.
+- [x] Decisions in design.md match the code (D1–D11, D10b).
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code.
 
 Contracts, each compared with the code:
@@ -171,22 +176,21 @@ Contracts, each compared with the code:
 | Deviation `.oxfmtrc.json` fixtures ignore | Matched | `.oxfmtrc.json` |
 | Deviation root `package.json` devDependency | Matched | `package.json` (`@livespec/durable-docs: workspace:*`) |
 
-Design decisions: D1, D2, D3, D5, D6, D7, D8, D9, D10b and D11 match the code. Drift is in D4 and D10.
+Design decisions D1–D11 and D10b match the code.
+- D4 numbering follows first-write order: `services/merge-op.ts:65` keeps the existing op's `seq`.
+- D10 logs both outcomes: refusals at `services/durable-docs.ts:107` (write) and `:120` (apply), and applies at `:117`.
 
 **Drift warnings** (non-blocking):
 
-- **W1, D4 numbering vs. "write order":** `services/merge-op.ts:65` gives an op a new `seq: nextSeq(ctx.ops)` on every write, so rewriting an earlier added decision moves it to the end.
-  - The verifier reproduced it: add X, add Y, change X gives Y=2 and X=3.
-  - Preview and apply still agree, because both number through `applyDelta`. But the spec says "the next free numbers in write order" and D4 says "in op `seq` order", and neither says whether first or last write counts.
-- **W2, D10 logging:** D10 says "refusals and applies are logged at `info`". `services/durable-docs.ts:115-117` logs only applies that succeed. A refused apply (`spec-conflict`, `invalid-docs`) is not logged.
+- None. Iteration 2 resolved W1 and W2 from verify iteration 1.
 
 ---
 
 ## 6. Clean Tree and Commit Range
 
-- [x] Working tree is clean: `git status --porcelain` printed nothing before this receipt was written.
+- [x] Working tree is clean: `git status --porcelain` printed nothing before this receipt was written (HEAD `6af355b`).
 
-**Commit range**: `0f5b9ef..3ea4e18`, 20 implementation commits plus the apply receipt; this verify receipt adds one commit.
+**Commit range**: `0f5b9ef..6af355b`. This covers iteration 1, the iteration-1 receipts, iteration 2 (`9518b1b..b4d300d`) and the iteration-2 apply receipt. This verify receipt adds one commit.
 
 ---
 
@@ -194,31 +198,27 @@ Design decisions: D1, D2, D3, D5, D6, D7, D8, D9, D10b and D11 match the code. D
 
 **CRITICAL**: none.
 
-**WARNING**
-- **W1** (`packages/durable-docs/src/services/merge-op.ts:65`):
-  - Keep the existing `seq` when rewriting an op of the same change, by using `w.own?.seq ?? nextSeq(ctx.ops)`. Then "write order" means first-write order.
-  - Add a test in `services/apply.test.ts` that adds X, adds Y, then rewrites X, and asserts X=2 and Y=3 after apply.
-  - Alternatively, if last-write order is intended, state it in spec "Apply on merge" and design D4.
-- **W2** (`packages/durable-docs/src/services/durable-docs.ts:115-117`):
-  - Log a refused apply at `info` ("delta apply refused" with `projectId`, `changeId` and `code`).
-  - Add a test with `recordingLogger` in `services/apply.test.ts`.
+**WARNING**: none.
 
 **SUGGESTION**
-- **S1** (`packages/durable-docs/src/store/docs-repository.ts:203`): `createDocsRepository`'s `clock` is used only by `transact`. Note in the plan Contracts row why it stays.
-- **S2** (`packages/durable-docs/README.md`): confirm the README does not describe behaviour that W1 or W2 contradict; it was not read in this run.
-- The deferred minors from apply are recorded in `apply.md` and the whole-branch review triage. None blocks archive.
+- **S1:** `packages/durable-docs/src/services/apply.test.ts:331` ("A refused apply logs one info entry") covers only `invalid-docs`. Add a `spec-conflict` case that asserts the same "delta apply refused" entry with `code: "spec-conflict"`. `durable-docs.ts:120` logs both codes through one branch, so this is low risk.
+- **S2:** the deferred minors from apply (`apply.md` and the whole-branch review triage) remain. None blocks archive. Track them in a follow-up issue if wanted.
+
+The iteration-1 notes about the `createDocsRepository` `clock` parameter and the README are closed.
+- The parameter is documented in code at `store/docs-repository.ts:200-201`.
+- `packages/durable-docs/README.md` is a three-line summary and claims no behaviour that the code contradicts.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 (decision numbering after a rewrite follows last-write order) and W2 (refused applies are not logged). There is no CRITICAL item and the fresh full gate is green.
+- [x] PASS_WITH_WARNINGS: proceed. There are no CRITICAL or WARNING items, and the fresh full gate is green. Suggestions S1 (a test for the `spec-conflict` refusal log) and S2 (deferred minors) remain.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` from the worktree `/Users/naicoi/Projects/oss/livespec.durable-docs` to create the finalize artifact, then `/opsx-archive`. Optionally fix W1 and W2 first: run `/opsx-apply` for an iteration 2, then `/opsx-verify`.
+Run `/opsx-continue` from the worktree `/Users/naicoi/Projects/oss/livespec.durable-docs` to create the finalize artifact, then `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
