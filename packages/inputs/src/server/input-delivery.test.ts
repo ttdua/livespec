@@ -1,49 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import type { InputId, SessionId } from "@livespec/contracts";
-import type { InputClass } from "../domain/values.ts";
+import { describe, expect, test } from "bun:test";
+import type { SessionId } from "@livespec/contracts";
 import { sqliteInputsRepositories } from "../store/index.ts";
-import {
-  failingPort,
-  failOnceMarkDelivered,
-  primerInputId,
-  setupInputs,
-  type InputsTestbed,
-} from "../testing.ts";
+import { failingPort, failOnceMarkDelivered, type InputsTestbed } from "../testing.ts";
+import { enqueue, must, received, stateOf, testbeds } from "./delivery-fixtures.ts";
 import { createInputDelivery } from "./input-delivery.ts";
 
-let current: InputsTestbed | undefined;
-const setup = async (opts: Parameters<typeof setupInputs>[0] = {}) =>
-  (current = await setupInputs(opts));
-afterEach(() => current?.dispose());
-
-const must = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
-  if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
-  return r.value;
-};
-
-let keys = 0;
-async function enqueue(t: InputsTestbed, s: SessionId, cls: InputClass): Promise<InputId> {
-  keys += 1;
-  const { input } = must(
-    await t.queue.enqueue({
-      projectId: "p-1",
-      sessionId: s,
-      class: cls,
-      text: `${cls} ${keys}`,
-      idempotencyKey: `test:${keys}`,
-    }),
-  );
-  return input.id;
-}
-
-/** Input ids the fake received for `s`, without the primer that made it running. */
-const received = (t: InputsTestbed, s: SessionId) =>
-  t.port
-    .delivered(s)
-    .map((d) => d.inputId)
-    .filter((id) => id !== primerInputId(s));
-
-const stateOf = async (t: InputsTestbed, id: InputId) => must(await t.queue.get(id)).state;
+const setup = testbeds();
 
 const portState = async (t: InputsTestbed, s: SessionId) => must(await t.port.state(s));
 
@@ -165,6 +127,29 @@ describe("deliver", () => {
     expect(await stateOf(t, second)).toBe("queued");
     expect(await stateOf(t, third)).toBe("queued");
     expect(received(t, s)).toEqual([first]);
+  });
+
+  test("Transitions form the history", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    t.delivery.watch(s);
+    const t0 = t.clock.now();
+    const id = await enqueue(t, s, "instruction");
+    t.clock.advance(1000);
+    must(await t.delivery.deliver(s, { wake: true }));
+    t.clock.advance(1000);
+    t.port.finishTurn(s);
+    await t.delivery.settled(s);
+    t.clock.advance(1000);
+    must(await t.queue.acknowledge(id));
+    const history = must(await t.queue.history(id));
+    expect(history.map((h) => [h.kind, h.sessionId, h.at.getTime() - t0.getTime()])).toEqual([
+      ["queued", s, 0],
+      ["delivered", s, 1000],
+      ["read", s, 2000],
+      ["acknowledged", s, 3000],
+    ]);
+    expect(history[1]?.delivery).toBe("steered");
   });
 
   test("unknown session returns not-found and keeps Inputs queued", async () => {

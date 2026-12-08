@@ -1,5 +1,6 @@
 import type {
   AgentSessionErrorCode,
+  Async,
   AgentSessionPort,
   DeliverResult,
   DomainError,
@@ -9,6 +10,8 @@ import type {
 } from "@livespec/contracts";
 import type { InputsDeps } from "./deps.ts";
 import { deliverQueued } from "./deliver.ts";
+import { watchReads } from "./read-tracking.ts";
+import { transferUnread } from "./transfer.ts";
 import { createSessionChains } from "./session-chain.ts";
 
 export type DeliveryError = DomainError<AgentSessionErrorCode | "store-failed">;
@@ -22,6 +25,10 @@ export type InputDeliveryDeps = InputsDeps & { readonly port: AgentSessionPort }
 /** Port side of the queue: hands Inputs to agent sessions and records what they read. */
 export type InputDelivery = {
   deliver(s: SessionId, opts: { wake: boolean }): Promise<Result<DeliveryReport, DeliveryError>>;
+  /** Records reads from the session's updates until the returned function is called. */
+  watch(s: SessionId): () => void;
+  /** Moves the unread Inputs of `from` to its replacement `to` as `queued`. */
+  transfer(from: SessionId, to: SessionId): Async<readonly InputId[], "same-session">;
   /** Resolves once all work queued on the session's chain, read updates included, has run. */
   settled(s: SessionId): Promise<void>;
 };
@@ -30,6 +37,8 @@ export function createInputDelivery(deps: InputDeliveryDeps): InputDelivery {
   const chains = createSessionChains();
   return {
     deliver: (s, opts) => deliverQueued(deps, chains, s, opts),
+    watch: (s) => watchReads(deps, chains, s),
+    transfer: (from, to) => transferUnread(deps, chains, from, to),
     settled: (s) => chains.run([s], async () => undefined),
   };
 }
