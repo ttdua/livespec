@@ -41,7 +41,7 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 `SessionLimits` port and `SlotLedger` (`src/server/slot-ledger.ts`): acquire in order agent, model, shaping, total, with the `user-wake` reserve, `invalid-role` for `orchestrator`, idempotent acquire and release; tests for every "Slot limits" and "Slot ledger" scenario
+- [x] 5.1 `SessionLimits` port and `SlotLedger` (`src/server/slot-ledger.ts`): acquire in order agent, model, shaping, total, with the `user-wake` reserve, `invalid-role` for `orchestrator`, idempotent acquire and release; tests for every "Slot limits" and "Slot ledger" scenario
 
 ## 6. Model pools service
 
