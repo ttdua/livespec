@@ -36,7 +36,7 @@
 
 ## Contract deviations
 
-none. Internal addition outside the Contracts table: `readProcessLayers` lives in `packages/config/src/process-layers.ts` instead of `load.ts` (final-review fix wave, same signature and behaviour; not public).
+- `readProcessLayers` (internal): location changed from `load.ts` to `packages/config/src/process-layers.ts` in the final-review fix wave (`ac5a0c6`), so `settings/service.ts` does not depend on the `loadAppConfig` module; same signature and behaviour. plan.md entry updated.
 
 ---
 

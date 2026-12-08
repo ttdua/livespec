@@ -37,7 +37,7 @@
 | `SETTING_FIELDS` (`fields.ts`) | new | `readonly SettingField[]` in field-table order; the `SettingField` union is written out and a test pins it against the table (compile-time drift is caught by that test) | yes |
 | `SettingSource` (`merge.ts`) | new | `"argv" \| "env" \| "file" \| "default"` | yes |
 | `resolveSetting` (`merge.ts`) | new | `(field: Field, layers: SettingLayers, base: AppConfig) => { value: Scalar \| undefined; source: SettingSource }`; `SettingLayers = { argv: PartialSettings; env: PartialSettings; file: PartialSettings }`, also in `merge.ts` | no |
-| `readProcessLayers` (`load.ts`) | new | `(input: ProcessInput) => { dataDir: string; env: Result<PartialSettings, ConfigIssue[]>; argv: Result<PartialSettings, ConfigIssue[]> }`; argv layer already shaped `{ server: {...} }`; throws `ConfigError` for an invalid `LIVESPEC_DATA_DIR` (as today) | no |
+| `readProcessLayers` (`process-layers.ts`; planned in `load.ts`, moved in the final-review fix wave so `settings/service.ts` does not depend on the `loadAppConfig` module) | new | `(input: ProcessInput) => { dataDir: string; env: Result<PartialSettings, ConfigIssue[]>; argv: Result<PartialSettings, ConfigIssue[]> }`; argv layer already shaped `{ server: {...} }`; throws `ConfigError` for an invalid `LIVESPEC_DATA_DIR` (as today) | no |
 | `SettingView` | new | `Readonly<{ field: SettingField; path: string; source: SettingSource; editable: boolean } & ({ secret: false; value: Scalar \| null } \| { secret: true; set: boolean })>` | yes |
 | `SettingsView` | new | `Readonly<Record<SettingField, SettingView>>` | yes |
 | `SettingsPatch` | new | `Partial<Record<SettingField, Scalar \| null>>` (runtime may carry other keys) | yes |
