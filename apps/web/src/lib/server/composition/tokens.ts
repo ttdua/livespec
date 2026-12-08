@@ -8,6 +8,7 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace } from "@livespec/repo-git";
@@ -19,7 +20,8 @@ export type AppDatabase = OutboxTables &
   ForgeTables &
   ProjectsTables &
   DocsTables &
-  ReferencesTables;
+  ReferencesTables &
+  InputsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -34,6 +36,8 @@ export const TracePropagatorToken = token<TracePropagator>("TracePropagator");
 export const EventBusToken = token<EventBus>("EventBus");
 export const ProjectsToken = token<ProjectService>("Projects");
 export const AppSettingsToken = token<AppSettingsService>("AppSettings");
+export const InputQueueToken = token<InputQueue>("InputQueue");
+export const RoutingLogToken = token<RoutingLog>("RoutingLog");
 export const AccountDirectoryToken = token<AccountDirectory>("AccountDirectory");
 export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections");
 export const TokenSourceToken = token<TokenSource>("TokenSource");

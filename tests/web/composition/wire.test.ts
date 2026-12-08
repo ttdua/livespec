@@ -11,6 +11,7 @@ import { idOf, type DomainEvent } from "@livespec/contracts";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
+import { inputsMigrations } from "@livespec/inputs";
 import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
@@ -32,6 +33,8 @@ import {
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  InputQueueToken,
+  RoutingLogToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -44,7 +47,13 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
-const MODULES = [forgeMigrations, projectsMigrations, docsMigrations, referencesMigrations];
+const MODULES = [
+  forgeMigrations,
+  projectsMigrations,
+  docsMigrations,
+  referencesMigrations,
+  inputsMigrations,
+];
 
 describe("wireApp", () => {
   test("container from fakes", async () => {
@@ -66,6 +75,8 @@ describe("wireApp", () => {
     app.resolve(ForgeConnectionsToken);
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
+    app.resolve(InputQueueToken);
+    app.resolve(RoutingLogToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(DurableDocsToken);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
@@ -78,6 +89,32 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("Input queue from fakes", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const bus = new InMemoryEventBus();
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+    });
+    const queued = await app.resolve(InputQueueToken).enqueue({
+      projectId: "p-1",
+      sessionId: "s-1",
+      class: "answer",
+      text: "yes",
+      idempotencyKey: "chat:m-1",
+    });
+    if (!queued.ok) throw new Error(queued.error.code);
+    const event = bus.published.find((e) => e.type === "input.queued");
+    expect(event?.payload).toMatchObject({ inputId: queued.value.input.id });
     await app.dispose();
   });
 

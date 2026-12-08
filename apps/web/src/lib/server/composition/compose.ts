@@ -18,6 +18,7 @@ import {
   type ForgeAdapters,
   type KnownTokens,
 } from "@livespec/forge";
+import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
@@ -78,6 +79,7 @@ export async function composeApp(
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
+      inputsMigrations,
       referencesMigrations,
       docsMigrations,
     ]);

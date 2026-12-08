@@ -1,5 +1,5 @@
 import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
-import { createRegistry, singleton, value, type Scope } from "@livespec/di";
+import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
   createDocsRepository,
   createDurableDocs,
@@ -13,6 +13,12 @@ import {
   createTokenSource,
   type ForgeAdapters,
 } from "@livespec/forge";
+import {
+  createInputQueue,
+  createRoutingLog,
+  sqliteInputsRepositories,
+  type InputsDeps,
+} from "@livespec/inputs";
 import {
   createAppSettingsService,
   createProjectService,
@@ -41,10 +47,12 @@ import {
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  InputQueueToken,
   LoggerToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
+  RoutingLogToken,
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
@@ -79,6 +87,15 @@ export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   attachProjectors(a.store, [createReferencesProjector<AppDatabase>(a.referenceSources ?? [])]);
+  const inputsDeps = (r: Resolver): InputsDeps => ({
+    db: r.resolve(StoreToken),
+    repos: sqliteInputsRepositories,
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  });
   return createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
@@ -116,6 +133,14 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: r.resolve(TracerToken),
         }),
       ),
+    )
+    .bind(
+      InputQueueToken,
+      singleton((r) => createInputQueue(inputsDeps(r))),
+    )
+    .bind(
+      RoutingLogToken,
+      singleton((r) => createRoutingLog(inputsDeps(r))),
     )
     .bind(
       AccountDirectoryToken,
