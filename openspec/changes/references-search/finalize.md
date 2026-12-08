@@ -7,7 +7,7 @@
 
 **Change**: `references-search`
 **Finalized at**: `2026-12-08 01:51` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/references-search`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (none yet; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/86`
 
 Notes: the feature branch had no upstream, so step 3's `git pull` was skipped; the push in step 10 creates the remote tracking branch. `git merge --ff-only references-search` fast-forwarded `change/references-search` to `34532b3`.
 
@@ -31,7 +31,7 @@ Notes: the feature branch had no upstream, so step 3's `git pull` was skipped; t
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
