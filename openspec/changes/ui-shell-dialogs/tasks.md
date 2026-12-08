@@ -38,12 +38,12 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 5.1 `dialogs` migration `202612080100_dialogs_create_drafts` and `DialogDraftsTables` in `src/lib/features/dialogs/server/drafts.store.ts`
-- [ ] 5.2 `DialogDrafts` repository (`get`, `save`, `clear`) in `server/drafts.repository.ts`, tested on a test store
-- [ ] 5.3 Valibot draft schemas in `schemas/draft.schema.ts` (key pattern, 64 KiB serialised UTF-8 limit) with tests
-- [ ] 5.4 `DialogItemSource` and `DialogItemSources` in `src/lib/features/dialogs/server/item-source.ts` (`ItemView`, `RelatedRow` live in `domain/item-view.ts` from group 2); `AttentionSource` and `noAttention` in `src/lib/features/shell/server/attention.ts`
-- [ ] 5.5 Tokens `DialogDraftsToken`, `DialogItemSourcesToken`, `AttentionSourceToken`; bind them in `wire.ts` (item sources passed in `AppAdapters`, default empty); add the migration to `compose.ts`; extend `AppDatabase`
-- [ ] 5.6 Composition tests: migration applied, three tokens resolve, attention source returns 0 (`tests/web/composition/compose.test.ts`, `wire.test.ts`)
+- [x] 5.1 `dialogs` migration `202612080100_dialogs_create_drafts` and `DialogDraftsTables` in `src/lib/features/dialogs/server/drafts.store.ts`
+- [x] 5.2 `DialogDrafts` repository (`get`, `save`, `clear`) in `server/drafts.repository.ts`, tested on a test store
+- [x] 5.3 Valibot draft schemas in `schemas/draft.schema.ts` (key pattern, 64 KiB serialised UTF-8 limit) with tests
+- [x] 5.4 `DialogItemSource` and `DialogItemSources` in `src/lib/features/dialogs/server/item-source.ts` (`ItemView`, `RelatedRow` live in `domain/item-view.ts` from group 2); `AttentionSource` and `noAttention` in `src/lib/features/shell/server/attention.ts`
+- [x] 5.5 Tokens `DialogDraftsToken`, `DialogItemSourcesToken`, `AttentionSourceToken`; bind them in `wire.ts` (item sources passed in `AppAdapters`, default empty); add the migration to `compose.ts`; extend `AppDatabase`
+- [x] 5.6 Composition tests: migration applied, three tokens resolve, attention source returns 0 (`tests/web/composition/compose.test.ts`, `wire.test.ts`)
 
 ## 6. Remote functions
 
