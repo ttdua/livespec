@@ -31,8 +31,8 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 The `StatusReader` port with its `SubjectStatus` type, the `ProjectForge` port (`forProject(projectId)` returns `{ forge, repo }` or an error), and `./testing` fakes: `InMemoryStatusReader` and `fakeProjectForge` over `InMemoryForge`.
-- [ ] 3.2 `createSharedReadTools({ status, references, projectForge })` (`src/tools/shared-read.ts`):
+- [x] 3.1 The `StatusReader` port with its `SubjectStatus` type, the `ProjectForge` port (`forProject(projectId)` returns `{ forge, repo }` or an error), and `./testing` fakes: `InMemoryStatusReader` and `fakeProjectForge` over `InMemoryForge`.
+- [x] 3.2 `createSharedReadTools({ status, references, projectForge })` (`src/tools/shared-read.ts`):
   - `get_status`, `read_item`, `search_project` and `read_forge`, all with strict schemas and the project taken from the binding
   - tests through the dispatcher with fakes and a real `ReferenceSearch` on a test store with `referencesMigrations`
   - every "Shared read tools", "Status tool", "Item reading tool", "Project search tool" and "Forge reading tool" scenario is covered
