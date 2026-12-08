@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
-import { FIELDS, fieldPath, type Field } from "./fields.ts";
+import { FIELDS, SETTING_FIELDS, fieldPath, type Field, type SettingField } from "./fields.ts";
 
 function field(path: string): Field {
   const found = FIELDS.find((f) => fieldPath(f) === path);
@@ -32,6 +32,51 @@ describe("env names", () => {
 
   test("server.browser is env only", () => {
     expect(field("server.browser").fileKey).toBeUndefined();
+  });
+});
+
+describe("settings field names", () => {
+  test("full list", () => {
+    expect(FIELDS.filter((f) => f.name).map((f) => [fieldPath(f), f.name])).toEqual([
+      ["server.port", "port"],
+      ["server.open", "open"],
+      ["storage.database_path", "databasePath"],
+      ["storage.busy_timeout_ms", "busyTimeoutMs"],
+      ["telemetry.dsn", "_dsn"],
+      ["telemetry.environment", "environment"],
+      ["telemetry.release", "release"],
+      ["telemetry.traces_sample_rate", "tracesSampleRate"],
+      ["telemetry.logs", "logs"],
+      ["log.level", "level"],
+      ["forge.tea_config", "teaConfig"],
+    ]);
+  });
+
+  test("only the DSN is secret", () => {
+    expect(FIELDS.filter((f) => f.secret).map(fieldPath)).toEqual(["telemetry.dsn"]);
+  });
+
+  test("browser has no name", () => {
+    expect(field("server.browser").name).toBeUndefined();
+  });
+
+  test("SETTING_FIELDS matches the table and is unique", () => {
+    const names: SettingField[] = [
+      "port",
+      "open",
+      "databasePath",
+      "busyTimeoutMs",
+      "_dsn",
+      "environment",
+      "release",
+      "tracesSampleRate",
+      "logs",
+      "level",
+      "teaConfig",
+    ];
+    expect(SETTING_FIELDS).toEqual(names);
+    expect(new Set(SETTING_FIELDS).size).toBe(11);
+    expect(SETTING_FIELDS).toEqual(FIELDS.flatMap((f) => (f.name ? [f.name] : [])));
   });
 });
 
