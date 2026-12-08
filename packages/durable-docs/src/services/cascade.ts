@@ -25,10 +25,15 @@ export function livingRequirementsOf(
     .toSorted((a, b) => compareCodePoints(a.itemId, b.itemId));
 }
 
+/** Capability of a requirement op; a remove has no content, so it comes from the living item. */
+function opCapability(op: DeltaOp, living: WriteContext["living"]): DocId | undefined {
+  if (op.op !== "remove") return capabilityOf(op.content);
+  return capabilityOf(living.find((i) => i.id === op.itemId)?.content);
+}
+
 function ownRequirementOps(capabilityId: DocId, ctx: WriteContext): readonly DocId[] {
   return ctx.ops
-    .filter((o) => o.kind === "requirement" && o.op !== "remove")
-    .filter((o) => capabilityOf(o.content) === capabilityId)
+    .filter((o) => o.kind === "requirement" && opCapability(o, ctx.living) === capabilityId)
     .map((o) => o.itemId);
 }
 

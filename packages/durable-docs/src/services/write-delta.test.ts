@@ -338,6 +338,19 @@ forEachRepository((setup) => {
     expect(removed).toEqual([1, 1]);
   });
 
+  test("capability removal drops an own requirement remove", async () => {
+    await using h = await setup();
+    const [cap, r1] = await seedCapability(h);
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: r1 });
+
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: cap });
+
+    expect((await h.docs.delta(A)).map((o) => [o.itemId, o.op])).toEqual([[cap, "remove"]]);
+    await h.apply(A);
+    const history = unwrap(await h.docs.history(P, r1));
+    expect(history.filter((v) => v.removed)).toHaveLength(1);
+  });
+
   test("removing an own-added capability drops its requirement ops", async () => {
     await using h = await setup();
     const cap = await h.write({

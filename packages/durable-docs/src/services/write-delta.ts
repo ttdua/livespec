@@ -2,12 +2,10 @@ import {
   domainError,
   err,
   ok,
-  type Async,
   type ChangeId,
   type DocId,
   type DomainError,
   type IdGenerator,
-  type Logger,
   type Result,
 } from "@livespec/contracts";
 import { lockHolder, locksFor, type WantedLock } from "../domain/locks.ts";
@@ -18,11 +16,14 @@ import { checkWrite, type WriteContext } from "./checks.ts";
 import type { DeltaWrite } from "./durable-docs.ts";
 import { mergeOp, type Merged } from "./merge-op.ts";
 
-type WriteCode = "invalid-op" | "spec-locked";
+export type WriteCode = "invalid-op" | "spec-locked";
 
-export type WriteDeps = {
-  readonly ids: IdGenerator;
-  readonly logger: Logger;
+export type WriteDeps = { readonly ids: IdGenerator };
+
+/** Result of a write and the item it concerns (`null` for an add refused before it got an id). */
+export type WriteOutcome = {
+  readonly result: Result<{ itemId: DocId }, DomainError<WriteCode>>;
+  readonly itemId: DocId | null;
 };
 
 /** Locks a merged write needs; a dropped own addition takes none (its lock is already held). */
@@ -49,19 +50,8 @@ async function store(tx: DocsTx, w: DeltaWrite, effects: Cascade, locks: readonl
   for (const l of locks) await tx.addLock({ ...l, changeId: w.changeId });
 }
 
-function refuse(
-  d: WriteDeps,
-  w: DeltaWrite,
-  itemId: DocId | null,
-  error: DomainError<WriteCode>,
-): Result<never, DomainError<WriteCode>> {
-  d.logger.info("delta write refused", {
-    projectId: w.projectId,
-    changeId: w.changeId,
-    itemId,
-    code: error.code,
-  });
-  return err(error);
+function refuse(itemId: DocId | null, error: DomainError<WriteCode>): WriteOutcome {
+  return { result: err(error), itemId };
 }
 
 /**
@@ -73,10 +63,10 @@ export async function writeDelta(
   tx: DocsTx,
   w: DeltaWrite,
   mode: SpecConcurrency,
-): Async<{ itemId: DocId }, WriteCode> {
+): Promise<WriteOutcome> {
   const ctx: WriteContext = { living: await tx.living(w.projectId), ops: await tx.ops(w.changeId) };
   const checked = checkWrite(w, ctx);
-  if (!checked.ok) return refuse(d, w, "itemId" in w ? w.itemId : null, checked.error);
+  if (!checked.ok) return refuse("itemId" in w ? w.itemId : null, checked.error);
   const itemId = checked.value.itemId ?? d.ids.next("doc");
   const merged = mergeOp(
     checked.value,
@@ -85,7 +75,7 @@ export async function writeDelta(
   );
   const locks = mode === "lock" ? wantedLocks(merged, ctx) : [];
   const locked = lockRefusal(await tx.locks(w.projectId), locks, w.changeId, itemId);
-  if (locked !== undefined) return refuse(d, w, itemId, locked);
+  if (locked !== undefined) return refuse(itemId, locked);
   await store(tx, w, cascade(merged, ctx), locks);
-  return ok({ itemId });
+  return { result: ok({ itemId }), itemId };
 }

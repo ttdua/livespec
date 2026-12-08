@@ -89,12 +89,23 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
         const ops = await tx.ops(c);
         return findConflicts(ops, await currentVersions(tx, p, await tx.living(p), ops));
       }),
+    // Logs are written after the transaction resolves, so they describe committed state.
     writeDelta: (w) =>
-      read("writeDelta", async (tx) => writeDelta(d, tx, w, await d.concurrency.mode(w.projectId))),
+      traced("writeDelta", async () => {
+        const { result, itemId } = await d.repo.transaction(async (tx) =>
+          writeDelta(d, tx, w, await d.concurrency.mode(w.projectId)),
+        );
+        if (!result.ok) {
+          const { projectId, changeId } = w;
+          const code = result.error.code;
+          d.logger.info("delta write refused", { projectId, changeId, itemId, code });
+        }
+        return result;
+      }),
+    // Conflicts are checked in every mode, so apply does not read the concurrency mode.
     applyOnMerge: (p, c) =>
-      // Conflicts are checked in every mode, so apply does not read the concurrency mode.
-      read("applyOnMerge", async (tx) => {
-        const result = await applyOnMerge(d, tx, p, c);
+      traced("applyOnMerge", async () => {
+        const result = await d.repo.transaction((tx) => applyOnMerge(d, tx, p, c));
         if (result.ok) {
           const versions = result.value.versions.length;
           d.logger.info("delta applied", { projectId: p, changeId: c, versions });
