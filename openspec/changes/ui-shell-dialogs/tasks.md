@@ -49,11 +49,11 @@ Blocked by: 1, 2
 
 Blocked by: 1, 4, 5
 
-- [ ] 6.1 `remote/item.remote.ts`: `getItem(ref)` (`query`) and `watchItem(ref)` (`query.live`, app scope, `request.signal`) over `DialogItemSourcesToken`
-- [ ] 6.2 `remote/draft.remote.ts`: `getDraft` (`query`), `saveDraft`, `clearDraft` (`command`)
-- [ ] 6.3 `features/shell/remote/attention.remote.ts`: `waitingForYou(projectId)` (`query.live`, app scope, `request.signal`) reacting to `request.opened` / `request.answered` of that project
-- [ ] 6.4 `features/shell/remote/project.remote.ts`: `getProject(id)` (`query`, 404 on unknown or malformed id)
-- [ ] 6.5 Unit tests of the server functions behind the remotes (`server/*.service.ts`) with fakes: item lookup, item version stream, attention stream filtering by project, draft rejection
+- [x] 6.1 `remote/item.remote.ts`: `getItem(ref)` (`query`) and `watchItem(ref)` (`query.live`, app scope, `request.signal`) over `DialogItemSourcesToken`
+- [x] 6.2 `remote/draft.remote.ts`: `getDraft` (`query`), `saveDraft`, `clearDraft` (`command`)
+- [x] 6.3 `features/shell/remote/attention.remote.ts`: `waitingForYou(projectId)` (`query.live`, app scope, `request.signal`) reacting to `request.opened` / `request.answered` of that project
+- [x] 6.4 `features/shell/remote/project.remote.ts`: `getProject(id)` (`query`, 404 on unknown or malformed id)
+- [x] 6.5 Unit tests of the server functions behind the remotes (`server/*.service.ts`) with fakes: item lookup, item version stream, attention stream filtering by project, draft rejection
 
 ## 7. Dialog host, layout and registry
 
