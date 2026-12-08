@@ -9,6 +9,15 @@ function subject(bus: EventBus = createEventBus()): EventBusSubject {
   let n = 0;
   return {
     bus,
+    appEvent: (type, payload) => {
+      n += 1;
+      return {
+        id: idOf("event", `event-${n}`),
+        type,
+        occurredAt: new Date("2026-01-01T00:00:00Z"),
+        payload,
+      };
+    },
     event: (type, payload) => {
       n += 1;
       return {

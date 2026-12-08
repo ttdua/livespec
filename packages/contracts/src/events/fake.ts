@@ -1,21 +1,25 @@
-import type { DomainEvent, EventType } from "./catalog.ts";
+import type { AppEventOf, AppEventType, BusEvent } from "./app-catalog.ts";
+import type { DomainEvent, EventOf, EventType } from "./catalog.ts";
 import { Subscriptions } from "./deliver.ts";
 import type { EventBus, EventHandler, PublishReport } from "./port.ts";
 
 /** In-process bus that also records every published event in order. */
 export class InMemoryEventBus implements EventBus {
   readonly #subscriptions = new Subscriptions();
-  readonly #published: DomainEvent[] = [];
+  readonly #published: BusEvent[] = [];
 
-  get published(): readonly DomainEvent[] {
+  get published(): readonly BusEvent[] {
     return [...this.#published];
   }
 
-  subscribe(type: EventType | "*", h: EventHandler<DomainEvent>): () => void {
-    return this.#subscriptions.subscribe(type, h);
+  subscribe<T extends EventType>(type: T, h: EventHandler<EventOf<T>>): () => void;
+  subscribe<T extends AppEventType>(type: T, h: EventHandler<AppEventOf<T>>): () => void;
+  subscribe(type: "*", h: EventHandler<DomainEvent>): () => void;
+  subscribe(type: EventType | AppEventType | "*", h: EventHandler<never>): () => void {
+    return this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);
   }
 
-  publish(events: readonly DomainEvent[]): Promise<PublishReport> {
+  publish(events: readonly BusEvent[]): Promise<PublishReport> {
     return this.#subscriptions.deliver(events, (e) => this.#published.push(e));
   }
 }
