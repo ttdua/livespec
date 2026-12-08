@@ -27,7 +27,7 @@ import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
-import { GitCli } from "@livespec/repo-git";
+import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
 import { usageMigrations } from "@livespec/usage";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
@@ -39,7 +39,13 @@ import {
   type SentryBunModule,
 } from "@livespec/telemetry";
 import { ensureDataDir } from "../daemon/data-dir.ts";
-import { AppSettingsToken, RetentionSweepToken, type AppDatabase, type Store } from "./tokens.ts";
+import {
+  AppSettingsToken,
+  RetentionSweepToken,
+  VerifyRunnerToken,
+  type AppDatabase,
+  type Store,
+} from "./tokens.ts";
 import { wireApp } from "./wire.ts";
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
@@ -95,6 +101,7 @@ export async function composeApp(
       mcpMigrations,
       skillsMigrations,
       dialogsMigrations,
+      verifyMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -121,6 +128,12 @@ export async function composeApp(
       tracer: noopTracer,
       forge,
       git: new GitCli({ env: APP_GIT_IDENTITY }),
+      verify: new BunVerify(),
+      linker: fsDependencyLinker,
+      knownSecrets: () => [
+        ...forge.knownTokens.list(),
+        ...(config.telemetry.dsn ? [config.telemetry.dsn] : []),
+      ],
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
       dialogItemSources: deps.ui?.dialogItemSources,
@@ -132,6 +145,7 @@ export async function composeApp(
     try {
       await scope.resolve(AppSettingsToken).ensure(deps.home);
       scope.resolve(RetentionSweepToken).start();
+      await scope.resolve(VerifyRunnerToken).recover();
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

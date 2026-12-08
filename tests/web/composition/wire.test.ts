@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { verifyFakes } from "./verify-fakes.ts";
 import {
   ManualClock,
   noopLogger,
@@ -16,7 +17,7 @@ import { inputsMigrations } from "@livespec/inputs";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import { projectsMigrations } from "@livespec/projects";
-import { RepoWorkspace } from "@livespec/repo-git";
+import { RepoWorkspace, verifyMigrations } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -62,6 +63,7 @@ import {
   UsageReportsToken,
   UsageSettingsToken,
   UsageToken,
+  VerifyRunnerToken,
   SkillLibraryToken,
   WebTelemetryToken,
   type AppDatabase,
@@ -96,6 +98,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -147,6 +150,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
@@ -171,6 +175,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       priceCatalog: new StaticPriceCatalog([
@@ -227,6 +232,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       priceCatalog: new StaticPriceCatalog([]),
@@ -258,6 +264,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     });
     const queued = await app.resolve(InputQueueToken).enqueue({
@@ -285,6 +292,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -337,6 +345,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git,
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -365,6 +374,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -387,6 +397,7 @@ describe("wireApp", () => {
       tracer: noopTracer,
       forge,
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -430,6 +441,7 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -453,6 +465,7 @@ describe("wireApp telemetry", () => {
       bus: new InMemoryEventBus(),
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
@@ -488,6 +501,7 @@ describe("wireApp MCP bindings", () => {
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
+      ...verifyFakes(),
     });
   const auditCount = async (db: Store) =>
     Number(
@@ -534,6 +548,59 @@ describe("wireApp MCP bindings", () => {
       .call(mainBinding, "read_forge", { item: "issue", number: 1 });
     expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
     expect(await auditCount(ts.db)).toBe(1);
+    await app.dispose();
+  });
+});
+
+describe("wireApp verify runner", () => {
+  const CHANGE_DIR = "/p/acme/app/.worktrees/add-login";
+  const wireVerify = async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: [...MODULES, verifyMigrations] });
+    const fakes = verifyFakes();
+    fakes.verify.addDirectory(CHANGE_DIR);
+    fakes.verify.define("bun test", { exitCode: 0, output: "ok", durationMs: 5 });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...fakes,
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    return { app, ts };
+  };
+
+  test("Runner resolves from the app container", async () => {
+    const { app } = await wireVerify();
+    expect(app.resolve(VerifyRunnerToken)).toBe(app.resolve(VerifyRunnerToken));
+    await app.dispose();
+  });
+
+  test("finished run queues a real signal Input", async () => {
+    const { app, ts } = await wireVerify();
+    const sessionId = idOf("session", "s1");
+    const started = await app.resolve(VerifyRunnerToken).start({
+      projectId: idOf("project", "p1"),
+      changeId: idOf("change", "c1"),
+      sessionId,
+      target: {
+        kind: "change",
+        ref: { root: "/p", owner: "acme", repo: "app", change: "add-login" },
+      },
+      command: "bun test",
+      timeoutMs: 5000,
+    });
+    if (!started.ok) throw new Error(started.error.message);
+    await app.resolve(VerifyRunnerToken).wait(started.value.id);
+    const rows = await ts.db.selectFrom("inputs").selectAll().execute();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.class).toBe("signal");
+    expect(rows[0]?.session_id).toBe(sessionId as string);
+    expect(rows[0]?.idempotency_key).toBe(`verify:${started.value.id}`);
     await app.dispose();
   });
 });

@@ -9,6 +9,7 @@ import type {
   Logger,
   Tracer,
   UsagePort,
+  VerifyPort,
 } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
@@ -49,7 +50,7 @@ import {
   createReferencesProjector,
   type ItemSource,
 } from "@livespec/references/server";
-import { RepoWorkspace } from "@livespec/repo-git";
+import { createVerifyRunner, RepoWorkspace, type DependencyLinker } from "@livespec/repo-git";
 import { emptyPackSkills } from "@livespec/skills/fakes";
 import type { AgentSkillScanner, PackSkills, SourceFetcher } from "@livespec/skills";
 import {
@@ -110,6 +111,8 @@ import {
   UsageReportsToken,
   UsageSettingsToken,
   UsageToken,
+  VerifyRunnerToken,
+  VerifyToken,
   WebTelemetryToken,
   type AppDatabase,
   type Store,
@@ -125,6 +128,12 @@ export interface AppAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   git: GitPort;
+  /** Runs verify commands. */
+  verify: VerifyPort;
+  /** Links dependency directories into temporary base worktrees. */
+  linker: DependencyLinker;
+  /** Secrets redacted from verify output, read on every run. */
+  knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource[];
   /** Absent → `unavailable` answers from `get_status`. */
@@ -286,6 +295,25 @@ export function wireApp(a: AppAdapters): Scope {
             logger: r.resolve(LoggerToken),
             tracer: r.resolve(TracerToken),
           }),
+      ),
+    )
+    .bind(VerifyToken, value(a.verify))
+    .bind(
+      VerifyRunnerToken,
+      singleton((r) =>
+        createVerifyRunner({
+          db: r.resolve(StoreToken),
+          workspace: r.resolve(RepoWorkspaceToken),
+          verify: r.resolve(VerifyToken),
+          linker: a.linker,
+          bus: r.resolve(EventBusToken),
+          clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          signals: r.resolve(InputQueueToken),
+          knownSecrets: a.knownSecrets,
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
       ),
     )
     .bind(

@@ -18,6 +18,7 @@ import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
@@ -410,6 +411,55 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
       [],
     );
+  });
+
+  test("Interrupted runs are recovered at start", async () => {
+    const store = openStore<VerifyTables>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      verifyMigrations,
+    ]);
+    await store
+      .insertInto("verify_runs")
+      .values({
+        id: "verify-run-1",
+        project_id: "project-1",
+        change_id: "change-1",
+        unit_id: null,
+        session_id: null,
+        target_kind: "change",
+        target: "{}",
+        base_sha: null,
+        command: "bun test",
+        timeout_ms: 1000,
+        state: "running",
+        outcome: null,
+        exit_code: null,
+        signal: null,
+        reason: null,
+        duration_ms: null,
+        output_tail: null,
+        started_at: 1,
+        finished_at: null,
+      })
+      .execute();
+    await store.destroy();
+    app = await compose(config());
+    const row = await app
+      .resolve(StoreToken)
+      .selectFrom("verify_runs")
+      .select(["state", "outcome", "reason"])
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ state: "finished", outcome: "cannot-run", reason: "cancelled" });
   });
 
   test("a data directory migrated before the mcp module still starts", async () => {
