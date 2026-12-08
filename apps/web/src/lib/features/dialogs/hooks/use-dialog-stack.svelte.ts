@@ -28,11 +28,12 @@ const currentUrl = (): URL => new URL(page.url.href);
 
 class DialogStackState implements DialogStackHook {
   readonly stack = $derived(stackFromUrl(currentUrl()));
-  /** Dialogs pushed onto history by this tab and still on it. */
-  #pushed = $state(0);
-  /** Stack length last seen; lets `popstate` count the dialogs a back/forward removed. */
-  #seen = 0;
-  #selfPop = false;
+  /**
+   * Dialogs this tab pushed onto history directly below and including the current entry. Each
+   * push stores the count in its entry's state, so Back/Forward and other navigation carry the
+   * right value; entries loaded from a URL or reached otherwise have none.
+   */
+  readonly #pushed = $derived(page.state.dialogsPushed ?? 0);
 
   constructor() {
     const shortcuts = getShortcuts();
@@ -42,45 +43,26 @@ class DialogStackState implements DialogStackHook {
       shortcuts.setTopScope(top === undefined ? null : formatDialogRef(top));
       return () => shortcuts.setTopScope(null);
     });
-    // Hydration marker: e2e tests wait for it before calling remote functions from the page.
-    $effect(() => {
-      document.documentElement.dataset.hydrated = "";
-    });
-    $effect(() => {
-      this.#seen = this.stack.length;
-    });
-    $effect(() => {
-      const onPopstate = () => {
-        const length = stackFromUrl(new URL(location.href)).length;
-        // Our own `history.go` already lowered `#pushed`.
-        if (!this.#selfPop) this.#pushed = Math.max(0, this.#pushed - (this.#seen - length));
-        this.#selfPop = false;
-        this.#seen = length;
-      };
-      window.addEventListener("popstate", onPopstate);
-      return () => window.removeEventListener("popstate", onPopstate);
-    });
   }
 
   open = (ref: DialogRef): void => {
     const next = openDialog(this.stack, ref);
     if (next === this.stack) return;
-    void goto(stackToUrl(currentUrl(), next), { reset: false });
-    this.#pushed++;
+    void goto(stackToUrl(currentUrl(), next), {
+      reset: false,
+      state: { dialogsPushed: this.#pushed + 1 },
+    });
   };
 
   closeAbove = (index: number): void => {
     const plan = planClose(this.stack.length, index, this.#pushed);
     if (plan.kind === "back") {
-      this.#selfPop = true;
-      this.#pushed -= plan.steps;
       history.go(-plan.steps);
     } else if (plan.kind === "replace") {
       void goto(stackToUrl(currentUrl(), closeAbove(this.stack, index)), {
         replace: true,
         reset: false,
       });
-      this.#pushed = 0;
     }
   };
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { navigateInApp, resetFixture } from "./support/fixture.ts";
+import { navigateInApp, resetFixture, seedProject } from "./support/fixture.ts";
 
 test.beforeEach(async ({ page }) => {
   await resetFixture(page);
@@ -62,4 +62,23 @@ test("closing a deep-linked stack", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(dialogs(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Fixture l8" })).toHaveCount(0);
+});
+
+test("back after leaving the page keeps closing in the app", async ({ page }) => {
+  const id = await seedProject(page);
+  const path = `/projects/${id}`;
+  await page.goto(`${path}?d=fixture:l9&d=fixture:l10`);
+  await expect(dialogs(page)).toHaveCount(2);
+  await navigateInApp(page, `${path}/specs`);
+  await expect(dialogs(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(dialogs(page)).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dialogs(page)).toHaveCount(1);
+  expect(new URL(page.url()).pathname).toBe(path);
+  expect(new URL(page.url()).searchParams.getAll("d")).toEqual(["fixture:l9"]);
+  await page.keyboard.press("Escape");
+  await expect(dialogs(page)).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe(path);
+  expect(new URL(page.url()).searchParams.getAll("d")).toEqual([]);
 });
