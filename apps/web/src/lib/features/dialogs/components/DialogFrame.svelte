@@ -9,11 +9,15 @@
   import NotFoundDialog from "./NotFoundDialog.svelte";
   import RelatedPanel from "./RelatedPanel.svelte";
 
-  let { ref, i }: { ref: DialogRef; i: number } = $props();
+  let { ref, i, latest }: { ref: DialogRef; i: number; latest: string | null | undefined } =
+    $props();
 
   const dialogs = getDialogStack();
   const kind = $derived(dialogKind(ref.kind));
-  const dialogItem = useDialogItem(() => ref);
+  const dialogItem = useDialogItem(
+    () => ref,
+    () => latest,
+  );
   const item = $derived(dialogItem.item);
 </script>
 

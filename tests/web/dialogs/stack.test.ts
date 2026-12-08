@@ -3,6 +3,7 @@ import {
   closeAbove,
   closeTop,
   openDialog,
+  watchedRefs,
   type DialogStack,
 } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
@@ -29,5 +30,16 @@ describe("dialog stack", () => {
   test("closeAbove keeps entries up to the index", () => {
     expect(closeAbove([a, b, c], 0)).toEqual([a]);
     expect(closeAbove([a, b, c], -1)).toEqual([]);
+  });
+});
+
+describe("watched refs", () => {
+  test("distinct refs bottom to top", () => {
+    expect(watchedRefs([a, b, a, c], 32)).toEqual([b, a, c]);
+  });
+
+  test("keeps the refs nearest the top when over the limit", () => {
+    expect(watchedRefs([a, b, c], 2)).toEqual([b, c]);
+    expect(watchedRefs([], 2)).toEqual([]);
   });
 });

@@ -13,7 +13,7 @@ import {
   minLength,
   maxValue,
 } from "valibot";
-import { watchItem } from "#lib/features/dialogs/index.ts";
+import { watchItems } from "#lib/features/dialogs/index.ts";
 import { EventBusToken, IdGeneratorToken, ProjectsToken } from "#lib/server/composition/tokens.ts";
 import { fixtureHandles } from "../server/handles.ts";
 
@@ -79,11 +79,11 @@ export const resetFixture = command(async () => {
   fixtureHandles().source.reset();
 });
 
-/** Bumps the item, then reconnects the `watchItem` streams the client asked for via `.updates()`. */
+/** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */
 export const editFixture = command(fixtureId, async (id) => {
   devOnly();
   fixtureHandles().source.bump(id);
-  await requested(watchItem, LIVE_RECONNECT_LIMIT).reconnectAll();
+  await requested(watchItems, LIVE_RECONNECT_LIMIT).reconnectAll();
 });
 
 export const liveSubscribers = command(async () => {

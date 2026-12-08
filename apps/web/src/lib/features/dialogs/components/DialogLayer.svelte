@@ -6,8 +6,13 @@
 
   const OFFSET_PX = 12;
 
-  /** `depth` is the number of dialogs above this one; 0 is the top. */
-  let { ref, i, depth }: { ref: DialogRef; i: number; depth: number } = $props();
+  /** `depth` is the number of dialogs above this one; 0 is the top; `latest` is the live version. */
+  let {
+    ref,
+    i,
+    depth,
+    latest,
+  }: { ref: DialogRef; i: number; depth: number; latest: string | null | undefined } = $props();
 
   const dialogs = getDialogStack();
   const isTop = $derived(depth === 0);
@@ -31,7 +36,7 @@
     <Dialog.Title class="sr-only">{ref.kind}: {ref.id}</Dialog.Title>
     <Dialog.Description class="sr-only">Details of {ref.kind} {ref.id}</Dialog.Description>
     <svelte:boundary>
-      <DialogFrame {ref} {i} />
+      <DialogFrame {ref} {i} {latest} />
       {#snippet pending()}
         <p class="p-4 text-muted-foreground">Loading…</p>
       {/snippet}

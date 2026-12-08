@@ -28,14 +28,14 @@ export async function removeFixture(page: Page, id: string): Promise<void> {
   await evaluateReady(page, ([m, i]) => import(m!).then((x) => x.removeFixture(i)), [REMOTE, id]);
 }
 
-/** Bumps the item and reconnects its `watchItem` stream through `.updates()`. */
+/** Bumps the item and reconnects the stream of a stack holding only that item via `.updates()`. */
 export async function editFixture(page: Page, id: string): Promise<void> {
   await evaluateReady(
     page,
     async ([m, item, i]) => {
       const fixture = await import(m!);
       const items = await import(item!);
-      await fixture.editFixture(i).updates(items.watchItem({ kind: "fixture", id: i }));
+      await fixture.editFixture(i).updates(items.watchItems([{ kind: "fixture", id: i }]));
     },
     [REMOTE, ITEM, id],
   );

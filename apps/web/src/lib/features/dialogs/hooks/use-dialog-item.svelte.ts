@@ -1,5 +1,5 @@
 import { isStale, type DialogRef, type ItemView } from "../domain.ts";
-import { getItem, watchItem } from "../remote/item.remote.ts";
+import { getItem } from "../remote/item.remote.ts";
 
 export interface DialogItem {
   /** `false` until the item has loaded for the first time. */
@@ -13,13 +13,13 @@ export interface DialogItem {
 
 class DialogItemState implements DialogItem {
   readonly #ref: () => DialogRef;
+  readonly #latest: () => string | null | undefined;
   readonly #query: ReturnType<typeof getItem>;
-  readonly #live: ReturnType<typeof watchItem>;
 
-  constructor(ref: () => DialogRef) {
+  constructor(ref: () => DialogRef, latest: () => string | null | undefined) {
     this.#ref = ref;
+    this.#latest = latest;
     this.#query = $derived(getItem(ref()));
-    this.#live = $derived(watchItem(ref()));
   }
 
   get ready(): boolean {
@@ -30,9 +30,9 @@ class DialogItemState implements DialogItem {
     return this.#query.current ?? null;
   }
 
-  // `undefined` while the stream has not delivered its first version.
+  // `latest` is `undefined` while the stream has not delivered the item's first version.
   get stale(): boolean {
-    return isStale(this.#query.current?.version, this.#live.current);
+    return isStale(this.#query.current?.version, this.#latest());
   }
 
   reload = async (): Promise<void> => {
@@ -40,6 +40,10 @@ class DialogItemState implements DialogItem {
   };
 }
 
-export function useDialogItem(ref: () => DialogRef): DialogItem {
-  return new DialogItemState(ref);
+/** `latest` is the item's live version, from the stack's `useStackVersions`. */
+export function useDialogItem(
+  ref: () => DialogRef,
+  latest: () => string | null | undefined,
+): DialogItem {
+  return new DialogItemState(ref, latest);
 }

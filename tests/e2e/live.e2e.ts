@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import {
   bumpFixture,
   editFixture,
   liveSubscribers,
   removeFixture,
   resetFixture,
+  saveDraft,
   seedProject,
   setAttention,
 } from "./support/fixture.ts";
@@ -115,4 +116,26 @@ test("typing does not trigger shortcuts", async ({ page }) => {
   await page.keyboard.type("rr");
   await expect(notes).toHaveValue("rr");
   await expect(top(page).getByText("r pressed: 0")).toBeVisible();
+});
+
+test("eight stacked dialogs keep the app responsive", async ({ page }) => {
+  // Live streams are the remote requests whose response has not finished.
+  const open = new Set<Request>();
+  page.on("request", (r) => {
+    if (r.url().includes("/_app/remote/")) open.add(r);
+  });
+  page.on("requestfinished", (r) => open.delete(r));
+  page.on("requestfailed", (r) => open.delete(r));
+  const ids = Array.from({ length: 8 }, (_, n) => `st${n}`);
+  await page.goto(`/?${ids.map((id) => `d=fixture:${id}`).join("&")}`);
+  await expect(dialogs(page)).toHaveCount(8);
+  await expect(top(page).getByRole("heading", { name: "Fixture st7" })).toBeVisible();
+  await expect.poll(() => liveSubscribers(page)).toBeGreaterThanOrEqual(8);
+  // One stream for the whole stack (the root page has no badge stream).
+  await expect.poll(() => open.size).toBeLessThanOrEqual(1);
+  await saveDraft(page, "fixture:st7", { notes: "still responsive" });
+  await bumpFixture(page, "st7");
+  await expect(banner(page)).toBeVisible();
+  await bumpFixture(page, "st0");
+  await expect(dialogs(page).first().getByText("Content changed")).toBeAttached();
 });
