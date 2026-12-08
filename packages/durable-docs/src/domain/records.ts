@@ -90,3 +90,19 @@ export type DeltaOp = {
   readonly requirementBases: readonly RequirementBase[] | null;
   readonly seq: number;
 };
+
+export type SpecLock = {
+  readonly projectId: ProjectId;
+  /** Item id, or "product" / "constraints". */
+  readonly key: string;
+  readonly scope: "item" | "capability";
+  readonly capabilityId: DocId | null;
+  readonly changeId: ChangeId;
+};
+
+export type Conflict = {
+  readonly itemId: DocId;
+  readonly kind: DocKind;
+  readonly baseVersion: number;
+  readonly currentVersion: number;
+};
