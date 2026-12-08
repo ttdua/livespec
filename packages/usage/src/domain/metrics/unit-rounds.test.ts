@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { at, attemptFact, costByInput, rec, unit } from "../../test-support/metrics-fixtures.ts";
 import { unitMetrics } from "./unit-rounds.ts";
 
@@ -72,8 +73,9 @@ describe("first attempt green rate and rounds", () => {
   });
 
   test("equal instants fall back to the id", () => {
-    const a = rec({ unitId: U1, role: "implementer", modelId: "m/a", at: at(2) });
-    const b = rec({ unitId: U1, role: "implementer", modelId: "m/b", at: at(2) });
+    const id = (raw: string) => idOf("usage-record", raw);
+    const a = rec({ id: id("ur-a"), unitId: U1, role: "implementer", modelId: "m/a", at: at(2) });
+    const b = rec({ id: id("ur-b"), unitId: U1, role: "implementer", modelId: "m/b", at: at(2) });
     const byBuilder = run([b, a], attempts.slice(0, 1)).byBuilder;
     expect(byBuilder.map((x) => x.modelId)).toEqual(["m/a"]);
   });
