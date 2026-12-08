@@ -74,7 +74,7 @@ async function serveFresh(
   let server: Bun.Server<undefined> | undefined;
   let stopping = false;
   let composing: Promise<Scope> | undefined;
-  const handler = guard({ port: () => bound, token, handler: deps.handler });
+  const handler = guard({ port: () => bound, handler: deps.handler });
 
   const shutdown = createShutdown({
     server: { stop: async (force) => void (await server?.stop(force)) },
