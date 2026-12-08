@@ -1,4 +1,4 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { err, ok, type DomainError, type Result } from "@livespec/contracts";
 
 export type PoolIssue = Readonly<{ path: string; message: string }>;
 
@@ -10,17 +10,24 @@ export type InvalidModel = DomainError<"invalid-model"> & {
   readonly details: { readonly issues: readonly PoolIssue[] };
 };
 
-function withIssues<C extends string>(code: C, label: string, issues: readonly PoolIssue[]) {
-  const summary = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-  return domainError(code, `${label}: ${summary}`, { issues });
+function summarize(issues: readonly PoolIssue[]): string {
+  return issues.map((i) => `${i.path}: ${i.message}`).join("; ");
 }
 
 export function invalidAgent(issues: readonly PoolIssue[]): InvalidAgent {
-  return withIssues("invalid-agent", "invalid agent", issues) as InvalidAgent;
+  return {
+    code: "invalid-agent",
+    message: `invalid agent: ${summarize(issues)}`,
+    details: { issues },
+  };
 }
 
 export function invalidModel(issues: readonly PoolIssue[]): InvalidModel {
-  return withIssues("invalid-model", "invalid model", issues) as InvalidModel;
+  return {
+    code: "invalid-model",
+    message: `invalid model: ${summarize(issues)}`,
+    details: { issues },
+  };
 }
 
 export class IssueCollector {

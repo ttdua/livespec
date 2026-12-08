@@ -30,6 +30,13 @@ describe("validateNewAgent", () => {
     );
   });
 
+  test("stored args are a copy of the caller's array", () => {
+    const args = ["--verbose"];
+    const agent = value(validateNewAgent({ ...VALID, args }));
+    args.push("--extra");
+    expect(agent.args).toEqual(["--verbose"]);
+  });
+
   test("valid agent gets default args and enabled", () => {
     const agent = value(validateNewAgent(VALID));
     expect(agent.id).toBe(idOf("agent", "pi"));
@@ -46,5 +53,12 @@ describe("validateAgentPatch", () => {
     expect(next.sessionLimit).toBe(4);
     expect(next.args).toEqual(["--verbose"]);
     expect(next.command).toBe("pi-acp");
+  });
+
+  test("invalid patch is refused with its path", () => {
+    const agent = value(validateNewAgent(VALID));
+    const r = validateAgentPatch(agent, { sessionLimit: 0 });
+    expect(!r.ok && r.error.code).toBe("invalid-agent");
+    expect(issuePaths(r)).toContain("sessionLimit");
   });
 });

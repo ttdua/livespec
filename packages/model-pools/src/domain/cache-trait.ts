@@ -25,5 +25,5 @@ export function seedTrait(entry: RegistryEntry | undefined): SeededTrait {
 
 /** Cost seeded from the registry entry; empty when unknown. */
 export function seedCost(entry: RegistryEntry | undefined): ModelCost {
-  return entry?.cost ?? {};
+  return entry?.cost === undefined ? {} : { ...entry.cost };
 }

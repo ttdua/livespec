@@ -29,8 +29,16 @@ function checkId(c: IssueCollector, raw: unknown): AgentId | undefined {
   return undefined;
 }
 
-/** Validates the editable fields. Values are only meaningful when no issue was reported. */
-function checkFields(c: IssueCollector, f: AgentFields) {
+type CheckedFields = Pick<
+  WorkerAgent,
+  "command" | "args" | "skillDelivery" | "sessionLimit" | "enabled"
+>;
+
+/**
+ * Validates the editable fields and returns them narrowed. The narrowing is only
+ * meaningful when `c` has no issues; callers must call `c.finish` before using the value.
+ */
+function checkFields(c: IssueCollector, f: AgentFields): CheckedFields {
   if (!nonEmpty(f.command)) c.at("command", "must be a non-empty string");
   if (!isStringArray(f.args)) c.at("args", "must be an array of strings");
   if (!isOneOf(SKILL_DELIVERIES, f.skillDelivery)) {
@@ -54,7 +62,7 @@ export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, Invali
   const id = checkId(c, raw.id);
   const fields = checkFields(c, {
     command: raw.command,
-    args: raw.args ?? [],
+    args: [...(raw.args ?? [])],
     skillDelivery: raw.skillDelivery,
     sessionLimit: raw.sessionLimit,
     enabled: raw.enabled ?? true,
