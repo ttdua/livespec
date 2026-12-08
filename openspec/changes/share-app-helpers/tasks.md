@@ -10,7 +10,7 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `packages/projects`: import `traced`/`publishAfterCommit` from `@livespec/contracts/app` in `project-service.ts` and `app-settings-service.ts`; delete `traced.ts`, `publish.ts` and `publish.test.ts`
-- [ ] 2.2 `packages/inputs`: import from `@livespec/contracts/app` in `enqueue.ts`, `routing-log.ts`, `input-queue.ts`, `transfer.ts`, `deliver.ts`; delete `traced.ts` and `publish.ts`
-- [ ] 2.3 `packages/model-pools`: import `traced` from `@livespec/contracts/app` in `pools/orchestrator-pool.ts`, `pools/agent-pool.ts`, `pools/model-edits.ts`; delete `server/traced.ts`
-- [ ] 2.4 Confirm no copy remains (`rg "function traced|function publishAfterCommit" packages`) and `bun run check` passes
+- [x] 2.1 `packages/projects`: import `traced`/`publishAfterCommit` from `@livespec/contracts/app` in `project-service.ts` and `app-settings-service.ts`; delete `traced.ts`, `publish.ts` and `publish.test.ts`
+- [x] 2.2 `packages/inputs`: import from `@livespec/contracts/app` in `enqueue.ts`, `routing-log.ts`, `input-queue.ts`, `transfer.ts`, `deliver.ts`; delete `traced.ts` and `publish.ts`
+- [x] 2.3 `packages/model-pools`: import `traced` from `@livespec/contracts/app` in `pools/orchestrator-pool.ts`, `pools/agent-pool.ts`, `pools/model-edits.ts`; delete `server/traced.ts`
+- [x] 2.4 Confirm no copy remains (`rg "function traced|function publishAfterCommit" packages`) and `bun run check` passes
