@@ -351,3 +351,31 @@ describe("GitCli credentialed commands", () => {
 function unlinkMarker(path: string): void {
   rmSync(path, { force: true });
 }
+
+describe("verify worktree", () => {
+  test("verify worktree on a real clone", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const change = join(clone, ".worktrees", "add-login");
+    must(
+      await s.git.addWorktree(clone, { path: change, branch: "livespec/add-login", from: "main" }),
+    );
+    await s.writeFile(change, "wip.txt", "uncommitted");
+    const before = must(await s.git.status(change));
+
+    const sha = must(await s.git.resolveRef(clone, "main"));
+    const verify = join(clone, ".worktrees", ".verify-r1");
+    must(await s.git.addWorktree(clone, { path: verify, branch: "livespec-verify/r1", from: sha }));
+    expect(sha).toMatch(/^[0-9a-f]{40}$/);
+    expect(must(await s.git.resolveRef(verify, "HEAD"))).toBe(sha);
+    must(await s.git.removeWorktree(clone, verify, { force: true }));
+    must(await s.git.deleteBranch(clone, "livespec-verify/r1"));
+
+    expect(must(await s.git.status(change))).toEqual(before);
+    expect(must(await s.git.listWorktrees(clone)).some((w) => w.path.endsWith(".verify-r1"))).toBe(
+      false,
+    );
+    expect(await Bun.$`git -C ${clone} branch --list 'livespec-verify/*'`.text()).toBe("");
+  });
+});

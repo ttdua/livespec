@@ -7,6 +7,8 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const OWNER_OR_REPO = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const MAX_NAME = 41;
 const BRANCH_PREFIX = "livespec/";
+const VERIFY_ID = /^[a-z0-9][a-z0-9-]*$/;
+const VERIFY_BRANCH_PREFIX = "livespec-verify/";
 
 export const isName = (name: string): boolean => name.length <= MAX_NAME && NAME.test(name);
 
@@ -61,3 +63,8 @@ export const clonePath = (ref: RepoRef): string => join(ref.root, ref.owner, ref
 export const changePath = (ref: ChangeRef): string => `${clonePath(ref)}/.worktrees/${ref.change}`;
 export const unitPath = (ref: UnitRef): string =>
   `${clonePath(ref)}/.worktrees/${ref.change}--${ref.unit}`;
+
+export const isVerifyId = (id: string): boolean => VERIFY_ID.test(id);
+export const verifyBaseBranch = (id: string): string => `${VERIFY_BRANCH_PREFIX}${id}`;
+export const verifyBasePath = (ref: RepoRef, id: string): string =>
+  `${clonePath(ref)}/.worktrees/.verify-${id}`;

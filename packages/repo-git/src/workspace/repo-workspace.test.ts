@@ -389,3 +389,86 @@ describe("RepoWorkspace", () => {
     expect(JSON.stringify({ l: logger.entries, s: tracer.spans })).not.toContain("secret-token");
   });
 });
+
+describe("RepoWorkspace verify base", () => {
+  const VERIFY = `${CLONE}/.worktrees/.verify-r1`;
+
+  test("Base revision resolves to a sha", async () => {
+    const { git, ws } = await opened();
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    expect(sha).not.toBe("");
+    expect(sha).toBe(must(await git.resolveRef(CLONE, "main")));
+  });
+
+  test("Unknown revision", async () => {
+    const { ws } = await opened();
+    expect(code(await ws.resolveCommit(REPO, "nope"))).toBe("not-found");
+  });
+
+  test("Temporary worktree at the base", async () => {
+    const { git, ws } = await opened();
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    await git.writeFile(wt.path, "a.ts", "a");
+    must(await git.commitAll(wt.path, { message: "a" }));
+    const before = must(await git.status(wt.path));
+    const sha = must(await ws.resolveCommit(REPO, "livespec/add-login"));
+    const info = must(await ws.openVerifyBase(REPO, { id: "r1", sha }));
+    expect(info.path.endsWith("/.worktrees/.verify-r1")).toBe(true);
+    expect(info.branch).toBe("livespec-verify/r1");
+    const listed = must(await git.listWorktrees(CLONE));
+    expect(
+      listed.some((w) => w.path.endsWith(".verify-r1") && w.branch === "livespec-verify/r1"),
+    ).toBe(true);
+    expect(must(await git.resolveRef(VERIFY, "HEAD"))).toBe(sha);
+    expect(must(await git.status(wt.path))).toEqual(before);
+  });
+
+  test("existing path or branch", async () => {
+    const { ws } = await opened();
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    must(await ws.openVerifyBase(REPO, { id: "r1", sha }));
+    expect(code(await ws.openVerifyBase(REPO, { id: "r1", sha }))).toBe("exists");
+  });
+
+  test("Removal is forced and repeatable", async () => {
+    const { git, ws } = await opened();
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    const info = must(await ws.openVerifyBase(REPO, { id: "r1", sha }));
+    await git.writeFile(info.path, "junk.txt", "x");
+    must(await ws.removeVerifyBase(REPO, { id: "r1" }));
+    must(await ws.removeVerifyBase(REPO, { id: "r1" }));
+    expect(must(await git.listWorktrees(CLONE)).some((w) => w.path.endsWith(".verify-r1"))).toBe(
+      false,
+    );
+    expect(code(await git.resolveRef(CLONE, "livespec-verify/r1"))).toBe("not-found");
+  });
+
+  test("Verify branches are never pushed", async () => {
+    const { git, ws } = await opened();
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    must(await ws.openVerifyBase(REPO, { id: "r1", sha }));
+    expect(code(await ws.push(REPO, { branch: "livespec-verify/r1", auth: AUTH }))).toBe(
+      "push-refused",
+    );
+    expect(code(await git.resolveRef(CLONE, "origin/livespec-verify/r1"))).toBe("not-found");
+  });
+
+  test("invalid verify id", async () => {
+    const { ws } = await opened();
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    expect(code(await ws.openVerifyBase(REPO, { id: "../x", sha }))).toBe("invalid-name");
+    expect(code(await ws.removeVerifyBase(REPO, { id: "../x" }))).toBe("invalid-name");
+  });
+
+  test("spans are recorded", async () => {
+    const tracer = recordingTracer();
+    const { ws } = setup(noopLogger, tracer);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    const sha = must(await ws.resolveCommit(REPO, "main"));
+    must(await ws.openVerifyBase(REPO, { id: "r1", sha }));
+    must(await ws.removeVerifyBase(REPO, { id: "r1" }));
+    const names = tracer.spans.map((s) => s.name);
+    for (const n of ["repo.resolve-commit", "repo.open-verify-base", "repo.remove-verify-base"])
+      expect(names).toContain(n);
+  });
+});
