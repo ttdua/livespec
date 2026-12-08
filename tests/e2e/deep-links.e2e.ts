@@ -50,12 +50,16 @@ test("opening adds a history entry", async ({ page }) => {
 });
 
 test("closing a deep-linked stack", async ({ page }) => {
+  await page.goto("/");
   await page.goto("/?d=fixture:l7&d=fixture:l8");
   await expect(dialogs(page)).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(1);
   await expect(top(page).getByRole("heading", { name: "Fixture l7" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.getAll("d")).toEqual(["fixture:l7"]);
   await page.goBack();
-  await expect(top(page).getByRole("heading", { name: "Fixture l8" })).toHaveCount(0);
+  // Back leaves the deep-linked entry for the previous page instead of reopening l8.
+  await expect(page).toHaveURL(/\/$/);
   await expect(dialogs(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Fixture l8" })).toHaveCount(0);
 });

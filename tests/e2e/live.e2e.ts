@@ -47,13 +47,25 @@ test("mutation reconnects live queries", async ({ page }) => {
 
 test("stream released after the page closes", async ({ page, context }) => {
   await page.goto("/");
-  const baseline = await liveSubscribers(page);
+  // Let streams of earlier tests' pages finish releasing before taking the baseline.
+  let baseline = await liveSubscribers(page);
+  await expect
+    .poll(
+      async () => {
+        const now = await liveSubscribers(page);
+        const settled = now === baseline;
+        baseline = now;
+        return settled;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
   const other = await context.newPage();
   await other.goto("/?d=fixture:lv3");
   await expect(top(other).getByRole("heading", { name: "Fixture lv3" })).toBeVisible();
   await expect.poll(() => liveSubscribers(page)).toBeGreaterThan(baseline);
   await other.close();
-  await expect.poll(() => liveSubscribers(page), { timeout: 5000 }).toBe(baseline);
+  await expect.poll(() => liveSubscribers(page), { timeout: 5000 }).toBeLessThanOrEqual(baseline);
 });
 
 test("banner on change", async ({ page }) => {

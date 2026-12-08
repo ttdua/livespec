@@ -40,8 +40,7 @@ test("built binary has no fixture kind", async ({ page }) => {
     await page.goto(`${base}?t=${token}&d=fixture:a`);
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Not found")).toBeVisible();
-    await expect(dialog).toContainText("fixture");
-    await expect(dialog).toContainText("a");
+    await expect(dialog.locator("p.text-muted-foreground")).toHaveText("fixture: a");
   } finally {
     proc.kill("SIGKILL");
     await rm(dir, { recursive: true, force: true });

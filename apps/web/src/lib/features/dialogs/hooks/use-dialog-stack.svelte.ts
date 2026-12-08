@@ -42,6 +42,10 @@ class DialogStackState implements DialogStackHook {
       shortcuts.setTopScope(top === undefined ? null : formatDialogRef(top));
       return () => shortcuts.setTopScope(null);
     });
+    // Hydration marker: e2e tests wait for it before calling remote functions from the page.
+    $effect(() => {
+      document.documentElement.dataset.hydrated = "";
+    });
     $effect(() => {
       this.#seen = this.stack.length;
     });

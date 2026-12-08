@@ -6,14 +6,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 const top = (page: Page) => page.getByRole("dialog").last();
-const SAVED = 700;
-
-async function fillDraft(page: Page, notes: string): Promise<void> {
+async function fillDraft(page: Page, key: string, notes: string): Promise<void> {
   await top(page).getByRole("radio").first().click();
   await top(page).getByLabel("Notes").fill(notes);
-  await page.waitForTimeout(SAVED);
+  await expect
+    .poll(async () => ((await getDraft(page, key)) as { notes?: string } | null)?.notes)
+    .toBe(notes);
 }
 
+// Deliberately no wait for the debounced save: closing must flush the pending draft.
 test("draft survives closing", async ({ page }) => {
   await page.goto("/?d=fixture:dr1");
   await top(page).getByRole("radio").nth(1).click();
@@ -27,14 +28,14 @@ test("draft survives closing", async ({ page }) => {
 
 test("draft survives a reload", async ({ page }) => {
   await page.goto("/?d=fixture:dr2");
-  await fillDraft(page, "after reload");
+  await fillDraft(page, "fixture:dr2", "after reload");
   await page.reload();
   await expect(top(page).getByLabel("Notes")).toHaveValue("after reload");
 });
 
 test("draft in another tab", async ({ page, context }) => {
   await page.goto("/?d=fixture:dr3");
-  await fillDraft(page, "shared notes");
+  await fillDraft(page, "fixture:dr3", "shared notes");
   const other = await context.newPage();
   await other.goto("/?d=fixture:dr3");
   await expect(top(other).getByLabel("Notes")).toHaveValue("shared notes");
@@ -42,7 +43,7 @@ test("draft in another tab", async ({ page, context }) => {
 
 test("submit clears the draft", async ({ page }) => {
   await page.goto("/?d=fixture:dr4");
-  await fillDraft(page, "to submit");
+  await fillDraft(page, "fixture:dr4", "to submit");
   await top(page).getByRole("button", { name: "Submit" }).click();
   await expect(top(page).getByLabel("Notes")).toHaveValue("");
   await expect.poll(() => getDraft(page, "fixture:dr4")).toBeNull();

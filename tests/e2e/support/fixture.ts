@@ -4,20 +4,10 @@ const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 
-/**
- * `page.evaluate` that retries while kit's client has not hydrated yet (remote calls then fail on
- * `app.decoders`); `goto` resolves at `load`, which can precede hydration.
- */
+/** `page.evaluate` once the root layout has hydrated (`goto` resolves at `load`, before that). */
 async function evaluateReady<A, R>(page: Page, fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    try {
-      return await page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-    } catch (error) {
-      if (!String(error).includes("decoders") || Date.now() > deadline) throw error;
-      await page.waitForTimeout(100);
-    }
-  }
+  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+  return page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
 }
 
 /** The page must have loaded an app URL first so the dynamic imports resolve against the dev server. */
