@@ -379,6 +379,7 @@ export const briefs: Record<string, Brief> = {
       "Run on `Base` in a temporary worktree for `verify-red-on-base`, memoised.",
       "A command that cannot run (not found, timeout, spawn error) never counts as red.",
       "Results are emitted as events that become `signal` Inputs.",
+      "For live screens (`30-platform.md` §1b): a running Verify publishes `verify.started` and throttled `verify.output { runId, tail }` events, so a timeline follows it without polling; runs of a change are listed in one read.",
     ],
     accept: [
       "Red, green and cannot-run are distinguished.",
@@ -397,6 +398,7 @@ export const briefs: Record<string, Brief> = {
       "Render the living docs plus the change's delta into `specs/` and commit `docs(specs): export <change>` with the application identity.",
       "Run before every push; no commit when nothing changed.",
       "Agents never write `specs/`.",
+      "For live screens (`30-platform.md` §1b): an export publishes `specs.exported { changeId, sha }` after its commit.",
     ],
     accept: [
       "An unchanged delta produces no commit.",
@@ -433,6 +435,7 @@ export const briefs: Record<string, Brief> = {
       "Repositories the account can reach; issues: list open, search, get with comments, create, labels (create, add, remove), comment, close.",
       "Pull requests: create with the standard description, update, get; CI check status; squash merge; merge state.",
       "Marker line on every write; rate-limit handling.",
+      "For the UI (`30-platform.md` §1b): PR and CI state changes are published as `pull-request.checks-changed` and stored by `ship-and-merge`, so no screen calls the forge per row; issue search for pickers is one call per search text.",
     ],
     accept: [
       "Passes the `ForgePort` contract suite against recorded fixtures.",
@@ -458,6 +461,7 @@ export const briefs: Record<string, Brief> = {
       "Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.",
       "Per model: tier, scores on the capability tags and traits, cost, `effort-change-breaks-cache` (unset by default; only models known to lose the cache are flagged), enabled.",
       "Concurrency limits per agent and per model; slot accounting.",
+      "For the UI: the same events and stored state as `forge-github` (`30-platform.md` §1b).",
     ],
     accept: [
       "Models are discovered from a fake ACP agent.",
@@ -897,7 +901,8 @@ export const briefs: Record<string, Brief> = {
       "Environment check (`git`, `pi`, `pi-acp`) with fix commands.",
       'Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".',
       "Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.",
-      "Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-batch-reads`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.",
+      "Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-remote-ready`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.",
+      "Add project shows clone progress from `project.clone-progress` through one `query.live` and offers Cancel (`repo-workspace-remote-ready`); connections follow `forge.connection-changed`.",
     ],
     accept: [
       "A missing scope shows the exact fix command.",
@@ -928,7 +933,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.",
       "Related panel: waiting for you, running now, items referenced in the conversation.",
-      "Remote functions (`30-platform.md` §1b): `getMessages(projectId, cursor)` is one paged `query` with each message's routing record (`RoutingLog.list`, `inputs-batch-reads`); one `query.live` per project yields the latest message id and widget versions; widgets and `@` chips resolve through one `query.batch` over `ReferenceSearch.resolveMany` (`references-batch-reads`); sending is a `form` that refreshes the page in the same request; a redirect is a `command` with `withOverride`; `@` search is a `query` per search text.",
+      "Remote functions (`30-platform.md` §1b): `getMessages(projectId, cursor)` is one paged `query` with each message's routing record (`RoutingLog.list`, `inputs-remote-ready`); one `query.live` per project yields the latest message id and widget versions; widgets and `@` chips resolve through one `query.batch` over `ReferenceSearch.resolveMany` (`references-remote-ready`); sending is a `form` that refreshes the page in the same request; a redirect is a `command` with `withOverride`; `@` search is a `query` per search text.",
     ],
     accept: [
       "Widgets show the current state of their item.",
@@ -994,7 +999,7 @@ export const briefs: Record<string, Brief> = {
       "Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.",
       "Live session activity (messages, tool calls, diffs) for the main session and subagents.",
       "Pause, Interrupt, stop a subagent, open a new session; the Cost group.",
-      "Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-batch-reads`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.",
+      "Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-remote-ready`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.",
     ],
     accept: [
       "A loop shows as new rows, never overwriting history.",
@@ -1011,7 +1016,8 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.",
       '"Being changed by <change>" badges.',
-      'Remote functions (`30-platform.md` §1b): `getSpecs(projectId)` is one `query` built from `living`, `locks` and `openDeltas` (`durable-docs-batch-reads`), so the "being changed by" badges need no per-item or per-change call; one `query.live` per project yields the docs version; an item\'s history loads on demand in its dialog.',
+      'Remote functions (`30-platform.md` §1b): `getSpecs(projectId)` is one `query` built from `living`, `locks` and `openDeltas` (`durable-docs-remote-ready`), so the "being changed by" badges need no per-item or per-change call; one `query.live` per project yields the docs version; an item\'s history loads on demand in its dialog.',
+      "Live: one `query.live` per project on `doc.delta-changed`, `doc.locks-changed` and `doc.version-created` (`durable-docs-remote-ready`).",
     ],
     accept: ["Every item opens its own dialog.", "Badges reflect the current locks and deltas."],
     refs: [["U", "Durable docs (project knowledge)"]],
@@ -1022,6 +1028,7 @@ export const briefs: Record<string, Brief> = {
       "Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).",
       "Decider list and strategy; per-project mode and frontier switch.",
       "Remote functions (`30-platform.md` §1b): `getPools()` is one `query` returning both pools with every model, tier, scores, traits and offered efforts (computed with `offeredEfforts` from the listed models, never one call per model); score, tier and concurrency edits are `form.for(modelId)` with preflight schemas that `.set` the pools query; the agent start check is a `command`; the decider list and strategy are one `query` and one `form`.",
+      "Live: one `query.live` on the app event `pools.changed` (`model-pools-remote-ready`) refreshes the pools query when the decider rescores a model.",
     ],
     accept: [
       "A user edit of a model score overrides the decider's score.",
@@ -1040,6 +1047,7 @@ export const briefs: Record<string, Brief> = {
       "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
       'App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.',
       "Remote functions (`30-platform.md` §1b): one `query` per settings page (packs with holders, skills with versions and per-project state, MCP servers with roles and phases) returns every row; each edit is a `form.for(id)` that `.set`s the page query; the config page is a `form` whose DSN field is named `_dsn` (never echoed back), with field issues through `invalid` and the restart notice from the result.",
+      "Reads the config through `readSettingsView()` (`app-config-settings-view`): secrets only as set or not set, read-only values marked with their source; app settings follow `app.settings-changed` (`project-settings-remote-ready`).",
     ],
     accept: [
       "The pack switch shows why it is disabled.",
@@ -1060,6 +1068,7 @@ export const briefs: Record<string, Brief> = {
       "The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.",
       'Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.',
       "Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.",
+      "Builds the request-count test helper (render a list with 1 and 20 rows, count remote requests and service calls) and the mapping from domain errors to `error()` / `invalid(issue...)` that later `ui-*` changes reuse; usage settings forms use the field issues of `usage-remote-ready`.",
     ],
     accept: ["Totals equal the sum of the chart.", "Unpriced models are labelled."],
     refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
@@ -1080,31 +1089,139 @@ export const briefs: Record<string, Brief> = {
       ["U", "4. Notifications and chat carry the ask"],
     ],
   },
-  "inputs-batch-reads": {
-    modifies: ["inputs"],
-    goal: "List reads for Inputs and routing records.",
+  "app-events": {
+    modifies: ["domain-contracts", "sqlite-store"],
+    goal: "Domain events for app-level data.",
     scope: [
-      "Today `InputQueue` reads one Input (`get`, `history`) and `RoutingLog` one message (`get`), so a chat transcript or a session timeline would call once per row (`30-platform.md` §1b).",
-      "`InputQueue.list({ sessionId } | { projectId }, { states? })`: the Inputs of one session or one project in queue order, with their state, one store query; it reuses `InputRepository.listBySession` and adds a by-project query.",
-      "`RoutingLog.list(projectId, messageIds)`: the routing record of each given message, with its redirects and current routing, in input order, `undefined` for a message without a record; one query for the records and one for the redirects.",
-      "Spans `inputs.list` and `routing.list`; the existing methods and their behaviour stay unchanged.",
+      "Today every domain event carries a `projectId`, so changes to app-level data (pools, forge connections, app settings, skill and MCP libraries) have no event a `query.live` can wait on (`30-platform.md` §1b).",
+      'App events: the same envelope without `projectId` (`id`, `type`, `occurredAt`, `payload`), a separate closed catalog `APP_EVENT_TYPES` with `app.settings-changed { version, changed }`, `pools.changed { scope: "orchestrator" | "worker", agentId?, modelId? }` and `forge.connection-changed { connectionKey }`.',
+      "`EventBus` delivers app events with the same ordering and failure rules; subscribers filter by type; the fake records them.",
+      "The store's transaction helper records app events and publishes them after commit, like project events.",
+    ],
+    out: ["Emitting the new events (the `*-remote-ready` changes do)."],
+    accept: [
+      "An app event published after commit reaches a subscriber of its type, and a rolled-back unit publishes nothing.",
+      "Project events and app events cannot be mixed up by type (typecheck).",
+      "The EventBus contract suite covers app events for the fake and the system bus.",
+    ],
+    provides:
+      "App events that `project-settings-remote-ready`, `model-pools-remote-ready` and `forge-accounts-remote-ready` emit.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["P", "Composition root and DI container"],
+    ],
+  },
+  "web-remote-platform": {
+    modifies: ["app-daemon", "observability", "repo-scaffold"],
+    goal: "Make the web server safe and observable for remote functions and live streams.",
+    scope: [
+      "Today the binary's `Bun.serve` (`apps/web/src/main.ts`) sets no `idleTimeout`, so an idle response is cut after Bun's default 10 s; reproduced: an event stream quiet for 13 s is reset at 12 s. The adapter handler's `server.timeout(request, 0)` for `text/event-stream` saves it, but nothing tests that path.",
+      "Live streams: `idleTimeout` set on the daemon's server, a heartbeat comment on event streams every 15 s, and an end-to-end test through the compiled binary that a stream idle for 20 s stays open and that closing it aborts `request.signal`.",
+      "Guard tests: a remote `POST` and a live `GET` are refused without the URL token cookie, with a foreign `Origin` and with a foreign `Host`, and accepted with them.",
+      "Tracing: each remote call is a span `remote:<file>/<name>` (today one span per HTTP request named by the opaque `/_app/remote/<hash>` path); a live stream has a span that ends when the stream ends; validation failures are logged at `debug` without values.",
+      "Repository test for remote files: a `*.remote.ts` lives under `src/lib/features/<feature>/remote/` (or `src/routes/` for the existing dev files), exports only remote functions, and is imported by a page, a hook or `hooks.server.ts`.",
+    ],
+    out: [
+      "Any change to `ui-shell-dialogs` code before it is merged; this change starts after it.",
+    ],
+    accept: [
+      "A live stream quiet for 20 s through the compiled binary stays open.",
+      "Closing a live stream stops its server generator.",
+      "A remote call shows up in traces under its function name.",
+      "A remote file that no page or hook imports fails the repository test.",
+    ],
+    provides: "The transport and tracing every `ui-*` live screen relies on.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["P", "Observability (Sentry protocol, Rustrak)"],
+      ["P", "1. Tech stack"],
+    ],
+  },
+  "app-config-settings-view": {
+    modifies: ["app-config"],
+    goal: "A settings view of the app config that is safe to send to the browser.",
+    scope: [
+      "Today the config store reads `ConfigFileValues` with `telemetry.dsn` in clear, so a settings page that returned it would send the DSN to the browser (`30-platform.md` §1b).",
+      "`readSettingsView()`: every editable setting with its value, its source (`file`, `env`, `argv`, `default`) and whether the UI may change it (a value set by env or argv is read-only); secrets reported as `{ set: boolean }`, never their value.",
+      'Write issues carry a field name from a documented mapping (`telemetry.dsn` → `_dsn`, …); a TOML parse failure is a form-level issue, not `path: ""`.',
+      "Writing a secret: an empty value keeps the stored one; an explicit clear removes it.",
+    ],
+    out: ["The settings page (`ui-settings-library`)."],
+    accept: [
+      "No value of `readSettingsView()` contains the DSN.",
+      "A value set through env is reported as read-only with source `env`.",
+      "Every write issue maps to a field name or to the form.",
+    ],
+    provides: "The read and write API of the app settings page.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["P", "Bootstrap config (`AppConfig`)"],
+    ],
+  },
+  "project-settings-remote-ready": {
+    modifies: ["project-settings"],
+    goal: "Publish app settings changes.",
+    scope: [
+      "Today `AppSettingsService.change` publishes nothing (its deps omit the bus), so a screen showing app settings cannot follow a change made elsewhere (`30-platform.md` §1b).",
+      "`change` publishes `app.settings-changed { version, changed }` after commit; the composition root passes the bus.",
+    ],
+    out: ["Project settings (they already publish `project.settings-changed`)."],
+    accept: [
+      "A successful change publishes one `app.settings-changed` with the new version and the changed field names.",
+      "A refused change publishes nothing.",
+    ],
+    provides: "The live signal for app settings screens.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "Project settings (so far)"],
+    ],
+  },
+  "repo-workspace-remote-ready": {
+    modifies: ["repo-workspace"],
+    goal: "Clone with progress and cancel.",
+    scope: [
+      "Today `GitPort.clone` and `ProjectClones` run one long call with no progress, no event and no cancel, so adding a project shows nothing for minutes and cannot be stopped (`30-platform.md` §1b).",
+      "`clone(url, dir, auth, { signal, onProgress })`: progress parsed from `git clone --progress` (phase and percent), cancel through `AbortSignal` that kills the process and removes the partial directory.",
+      "`ProjectClones` publishes `project.clone-progress { phase, percent }` (throttled) and `project.clone-finished { outcome }`; the events join the domain event catalog.",
+      "`GitPort` contract suite and `InMemoryGit` cover progress and cancel.",
+    ],
+    out: ["The add-project screen (`ui-connections-projects`)."],
+    accept: [
+      "A cancelled clone leaves no directory and publishes `clone-finished` with outcome `cancelled`.",
+      "Progress events arrive at most once per 250 ms and end at 100 % on success.",
+    ],
+    provides: "Live clone progress for `ui-connections-projects`.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "Projects"],
+    ],
+  },
+  "inputs-remote-ready": {
+    modifies: ["inputs", "domain-contracts"],
+    goal: "List reads and live signals for Inputs and routing records.",
+    scope: [
+      "Today `InputQueue` reads one Input (`get`, `history`) and `RoutingLog` one message (`get`), so a chat transcript or a session timeline would call once per row; and only `input.queued` is published, so delivery, read, acknowledgement, transfer and routing are invisible to a live screen (`30-platform.md` §1b).",
+      "`InputQueue.list({ sessionId } | { projectId }, { states? })`: Inputs in queue order with their state, one store query (reuses `InputRepository.listBySession`, adds a by-project query).",
+      "`RoutingLog.list(projectId, messageIds)`: each message's record with redirects and current routing, in input order, `undefined` for a message without a record; at most two store queries.",
+      "Events after commit: `input.state-changed { inputId, sessionId, state }` for delivered, read, acknowledged and transferred, and `message.routed { messageId, decision, changeId? }` for records and redirects; added to the catalog.",
+      "Spans `inputs.list` and `routing.list`; existing methods unchanged.",
     ],
     out: [
       "The chat and timeline screens (`ui-chat`, `ui-timelines`).",
-      "Paging (the callers page by message id).",
+      "Paging (callers page by message id).",
     ],
     accept: [
-      "`list` of 20 Inputs of one session runs one store query and returns them in queue order.",
-      "`RoutingLog.list` of 20 messages runs at most two store queries, and each entry equals `get` for that message.",
-      "A message without a routing record yields `undefined` in its position, not an error.",
+      "`list` of 20 Inputs of one session runs one store query, in queue order.",
+      "`RoutingLog.list` of 20 messages runs at most two store queries and each entry equals `get`.",
+      "Every state transition and every routing record or redirect publishes exactly one event after commit.",
     ],
-    provides: "The list reads `ui-chat` and `ui-timelines` use behind their remote functions.",
+    provides: "The list reads and live signals `ui-chat` and `ui-timelines` use.",
     refs: [
       ["P", "1b. Remote functions (decided)"],
       ["W", "9. Messages and Inputs"],
     ],
   },
-  "references-batch-reads": {
+  "references-remote-ready": {
     modifies: ["references-search"],
     goal: "Resolve many references at once.",
     scope: [
@@ -1113,11 +1230,14 @@ export const briefs: Record<string, Brief> = {
       "`resolveTexts(projectId, texts)`: the chips of every text resolved through one `resolveMany` call; `resolveText` becomes `resolveTexts` with one text.",
       "Span `references.resolve-many` with the reference count.",
     ],
-    out: ["Chat widgets and chips (`ui-chat`).", "Changes to the reference format or the index."],
+    out: [
+      "Chat widgets and chips (`ui-chat`).",
+      "Changes to the reference format or the index (it already follows domain events).",
+    ],
     accept: [
       "Resolving 50 references of 3 kinds runs at most 3 item queries.",
       "Each result equals `resolve` for the same reference, including `changed` and `missing`.",
-      "`resolveText` keeps its behaviour and now runs one query per kind instead of one per chip.",
+      "`resolveText` keeps its behaviour and runs one query per kind instead of one per chip.",
     ],
     provides:
       "`resolveMany` and `resolveTexts` for the `query.batch` remote functions of `ui-chat`.",
@@ -1126,38 +1246,36 @@ export const briefs: Record<string, Brief> = {
       ["A", "References and search"],
     ],
   },
-  "durable-docs-batch-reads": {
-    modifies: ["durable-docs"],
-    goal: "Read the open deltas of a project in one call.",
+  "durable-docs-remote-ready": {
+    modifies: ["durable-docs", "domain-contracts"],
+    goal: "Open deltas in one read and live signals for durable docs.",
     scope: [
-      'Today `DurableDocs.delta(changeId)` reads one change, so the Specs view\'s "being changed by <change>" badges would call once per open change (`30-platform.md` §1b).',
-      "`openDeltas(projectId)`: the draft delta operations of every change of the project that has an unapplied, undiscarded delta, grouped by change, one store query over `docs_delta_ops`.",
-      "For each open change, the item ids its operations touch, so a caller maps item → changing changes without reading the operations itself.",
-      "Supported by both the SQLite repository and the in-memory repository.",
+      'Today `DurableDocs.delta(changeId)` reads one change, so the Specs view\'s "being changed by <change>" badges would call once per open change; and delta writes, discards and lock changes publish nothing (`applyOnMerge` returns `doc.version-created` events), so an open Specs view or Define gate cannot follow them (`30-platform.md` §1b).',
+      "`openDeltas(projectId)`: the draft operations of every change with an unapplied, undiscarded delta, grouped by change, with the item ids each touches; one store query over `docs_delta_ops`; both repositories.",
+      "Events after commit: `doc.delta-changed { changeId, itemIds }` on a delta write or discard, and `doc.locks-changed` when spec locks change; `applyOnMerge`'s `doc.version-created` events published after commit by the service; added to the catalog.",
     ],
-    out: [
-      "The Specs view (`ui-specs-view`).",
-      "Lock and conflict reads (`locks` and `conflicts` already exist).",
-    ],
+    out: ["The Specs view and Define gate (`ui-specs-view`, `ui-review-shaping-define`)."],
     accept: [
-      "Two open changes are read in one call, and each group equals `delta(c)` for that change.",
-      "A change whose delta was applied on merge or discarded is absent.",
-      "A project with no open delta returns an empty list.",
+      "Two open changes are read in one call and each group equals `delta(c)`.",
+      "A change whose delta was applied or discarded is absent.",
+      "Every delta write and discard publishes one `doc.delta-changed` after commit; a refused write publishes nothing.",
     ],
-    provides: "`openDeltas` for the Specs view's badges.",
+    provides:
+      "`openDeltas` and the docs live signals for `ui-specs-view` and `ui-review-shaping-define`.",
     refs: [
       ["P", "1b. Remote functions (decided)"],
       ["U", "Durable docs (project knowledge)"],
     ],
   },
-  "forge-accounts-batch-reads": {
+  "forge-accounts-remote-ready": {
     modifies: ["forge-accounts"],
-    goal: "Show the scope state of every forge connection without calling the forge per row.",
+    goal: "Show and follow the scope state of every forge connection without calling the forge per row.",
     scope: [
-      "Today `ScopeCheck.check(connection)` calls GitHub or Gitea for one connection, so a connections list that shows each scope state would make one network call per row on every render (`30-platform.md` §1b).",
-      "Store the last `ScopeReport` of each connection with its check time (a `forge` migration adding columns or a table); `check` stores the report it returns.",
+      "Today `ScopeCheck.check(connection)` calls GitHub or Gitea for one connection and stores nothing, so a connections list showing each scope state makes one network call per row on every render, and nothing is published when a connection or its scopes change (`30-platform.md` §1b).",
+      "Store the last `ScopeReport` of each connection with its check time (a `forge` migration); `check` stores the report it returns.",
       "`ForgeConnections.list()` returns each connection with its stored report and check time, without calling `gh`, `tea` or the forge.",
-      "`ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit, each report is stored, and one failing connection does not stop the others.",
+      "`ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit, each report is stored, one failure does not stop the others.",
+      "`connect` and every stored report publish the app event `forge.connection-changed` after commit.",
     ],
     out: ["The connections screen (`ui-connections-projects`).", "Periodic background checks."],
     accept: [
@@ -1165,30 +1283,74 @@ export const briefs: Record<string, Brief> = {
       "`checkAll` of 5 connections never runs more than the limit at once and stores 5 reports.",
       "A token is still never written to disk or the database.",
     ],
-    provides: "Stored scope reports and `checkAll` for `ui-connections-projects`.",
+    provides:
+      "Stored scope reports, `checkAll` and the connection live signal for `ui-connections-projects`.",
     refs: [
       ["P", "1b. Remote functions (decided)"],
       ["U", "Connections (forge accounts)"],
       ["U", "Permission check"],
     ],
   },
-  "usage-batch-reads": {
-    modifies: ["usage-metrics", "domain-contracts"],
-    goal: "Read the usage records of many changes in one call.",
+  "model-pools-remote-ready": {
+    modifies: ["model-pools"],
+    goal: "Publish pool changes.",
     scope: [
-      "Today `UsageQuery` filters by one `changeId`, so `UsageReports.workflow` reads the records of each merged change with its own query (verify suggestion S1 of `usage-metrics`).",
-      "`UsageQuery.changeIds`: records of any of the given changes, combined with the other filters by AND; added to `UsagePort`, `InMemoryUsage` and `describeUsageContract` in `domain-contracts`.",
-      "`SqliteUsage.list` uses one `change_id in (…)` query; `UsageReports.workflow` reads the merged changes' records with one call.",
+      "Today pool edits, decider scoring (`applyScoring`) and cache-loss reports (`reportCacheLoss`) publish nothing, so a pools screen cannot follow changes made by the decider in the background (`30-platform.md` §1b).",
+      "Every successful pool mutation publishes the app event `pools.changed { scope, agentId?, modelId? }` after commit.",
+      "`listModels()` already returns every model with its thinking levels; offered efforts are derived from them, not read per model.",
+    ],
+    out: ["The pools settings screen (`ui-settings-pools`)."],
+    accept: [
+      "Adding an agent, editing a model, applying a scoring and reporting a cache loss each publish one `pools.changed`.",
+      "A refused mutation publishes nothing.",
+    ],
+    provides: "The pools live signal for `ui-settings-pools`.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["W", "Pools and deciders"],
+    ],
+  },
+  "usage-remote-ready": {
+    modifies: ["usage-metrics", "domain-contracts"],
+    goal: "Read usage of many changes in one call, with field issues for usage settings.",
+    scope: [
+      "Today `UsageQuery` filters by one `changeId`, so `UsageReports.workflow` reads each merged change's records with its own query (verify suggestion S1 of `usage-metrics`); and `invalid-price` / `invalid-settings` carry only a message, so a form cannot mark the field (`30-platform.md` §1b).",
+      "`UsageQuery.changeIds`: records of any of the given changes, combined with the other filters by AND; in `UsagePort`, `InMemoryUsage` and `describeUsageContract`; `SqliteUsage.list` uses one `change_id in (…)` query and `workflow` reads merged changes' records in one call.",
+      "`invalid-price` and `invalid-settings` carry issues `{ path, message }` (`rates.input`, `from`, `retentionDays`, …), as `projects` does.",
+      "Price, alias and retention changes publish the app event `usage.settings-changed` after commit (requires `app-events`).",
     ],
     out: ["Usage screens (`ui-usage`).", "Other `UsageQuery` filters."],
     accept: [
-      "The usage contract suite covers `changeIds` (with and without other filters, and an empty list) for the fake and the SQLite adapter.",
+      "The usage contract suite covers `changeIds` (alone, with other filters, empty list) for the fake and the SQLite adapter.",
       "Cost per merged change over 20 merged changes reads the records in one call and equals the previous result.",
+      "Every refused price or setting names the field it refers to.",
     ],
-    provides: "A many-change usage read for `ui-usage`'s batched per-change cost.",
+    provides:
+      "Many-change usage reads, field issues and the usage settings live signal for `ui-usage`.",
     refs: [
       ["P", "1b. Remote functions (decided)"],
       ["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"],
+    ],
+  },
+  "ui-shell-dialogs-remote-ready": {
+    goal: "Align the merged shell and dialogs with the remote functions rules.",
+    modifies: ["ui-shell-dialogs"],
+    scope: [
+      "`ui-shell-dialogs` (#49) shipped before `30-platform.md` §1b; this change reviews its remote files against §1b after it is merged and before the first list screen builds on it, without reopening #49.",
+      "Every remote file passes the `web-remote-platform` repository test (location, exports, imported).",
+      "Live queries (`waitingForYou`, `watchItem`) yield versions only, run on the app scope, and survive an idle period through the compiled binary.",
+      "Draft commands keep `.set()`; any form or command that changes data behind a live query reconnects it; any remaining invalidation by default is replaced by an explicit `set`, `refresh` or `requested`.",
+      "A request-count test for the dialog stack: opening a dialog with N related rows makes a fixed number of requests.",
+    ],
+    out: ["New dialog kinds or screens.", "Changes to the dialog behaviour the user sees."],
+    accept: [
+      "Every shell and dialog remote function follows §1b, and deviations are fixed or listed with a reason.",
+      "Opening a dialog with 1 and with 20 related rows makes the same number of requests.",
+    ],
+    provides: "A §1b-conformant shell that the `ui-*` changes extend.",
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "5. Dialog stack (decided; supersedes the peek panel)"],
     ],
   },
 };

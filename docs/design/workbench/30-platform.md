@@ -85,10 +85,35 @@ screens need.
 
 **Services**
 
-A service that a list renders from offers a scope read (`list(scope)`) or a
-batch read (`…Many(ids)`); a single-id read alone is not enough for any data a
-list shows per row. Changes that already shipped without such reads get their
-own follow-up change (`*-batch-reads`).
+- A service that a list renders from offers a scope read (`list(scope)`) or a
+  batch read (`…Many(ids)`); a single-id read alone is not enough for any data
+  a list shows per row.
+- Every state change a screen shows is published on the `EventBus` after
+  commit, so a `query.live` can wait on it. Project data uses project events;
+  app-level data (pools, connections, app settings, libraries) uses app events,
+  whose envelope has no project.
+- Every mutation returns the new state (entity or version), so the remote
+  function can `.set()` it; validation failures carry issues with field paths
+  that map to `invalid(issue.<field>(...))`.
+- A long operation (clone, Verify, export) reports progress through events and
+  accepts an `AbortSignal`.
+- Reads for the browser never contain secrets: a secret is reported as set or
+  not set.
+- Changes that already shipped without these get their own follow-up change
+  (`*-remote-ready`); a change in progress is not reopened, a follow-up change
+  blocked by it is opened instead.
+
+**Transport and observability**
+
+- A live stream stays open while idle: the server never times it out (no idle
+  timeout on event streams, heartbeat comments), and closing the tab aborts
+  `request.signal` and stops the generator.
+- Each remote call is traced as `remote:<file>/<name>`; a live stream has its
+  own span that ends when the stream ends. Validation failures are logged at
+  `debug` without values.
+- A repository test refuses a `*.remote.ts` outside `features/<f>/remote/`, a
+  remote file that exports anything but remote functions, and a remote file no
+  page or hook imports (Kit serves only imported remote files).
 
 **Proof**
 

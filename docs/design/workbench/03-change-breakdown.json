@@ -57,11 +57,37 @@
   ]
  ],
  [
+  "app-shell",
+  "web-remote-platform",
+  "Live stream idle timeout and heartbeat, guard tests, remote tracing, remote file structure test",
+  [
+   "ui-shell-dialogs",
+   "observability"
+  ]
+ ],
+ [
+  "app-shell",
+  "app-config-settings-view",
+  "Settings view of AppConfig with sources and redacted secrets; field-mapped write issues",
+  [
+   "app-config"
+  ]
+ ],
+ [
   "foundation",
   "domain-contracts",
   "Shared ids and value types, ports (forge, git, verify, decider, agent session, usage, clock, events), domain event catalog, in-memory fakes",
   [
    "repo-scaffold"
+  ]
+ ],
+ [
+  "foundation",
+  "app-events",
+  "App-level domain events (no project) on the EventBus, published after commit",
+  [
+   "domain-contracts",
+   "sqlite-store"
   ]
  ],
  [
@@ -148,15 +174,15 @@
  ],
  [
   "workflow-core",
-  "inputs-batch-reads",
-  "List reads for Inputs per session or project and routing records per message",
+  "inputs-remote-ready",
+  "List reads and live events for Inputs and routing records",
   [
    "inputs"
   ]
  ],
  [
   "workflow-core",
-  "references-batch-reads",
+  "references-remote-ready",
   "Resolve many references and the chips of many texts at once",
   [
    "references-search"
@@ -164,10 +190,19 @@
  ],
  [
   "workflow-core",
-  "durable-docs-batch-reads",
-  "Open deltas of a project grouped by change in one read",
+  "durable-docs-remote-ready",
+  "Open deltas in one read; delta, lock and version events",
   [
    "durable-docs"
+  ]
+ ],
+ [
+  "workflow-core",
+  "project-settings-remote-ready",
+  "Publish app settings changes",
+  [
+   "project-settings",
+   "app-events"
   ]
  ],
  [
@@ -193,6 +228,14 @@
   "Render durable docs plus delta into specs/ and commit on the change branch",
   [
    "durable-docs",
+   "repo-workspace"
+  ]
+ ],
+ [
+  "repo-git",
+  "repo-workspace-remote-ready",
+  "Clone with progress events and cancel",
+  [
    "repo-workspace"
   ]
  ],
@@ -223,10 +266,11 @@
  ],
  [
   "forge",
-  "forge-accounts-batch-reads",
-  "Stored scope reports per connection, bounded concurrent check of all connections",
+  "forge-accounts-remote-ready",
+  "Stored scope reports, bounded check of all connections, connection events",
   [
-   "forge-accounts"
+   "forge-accounts",
+   "app-events"
   ]
  ],
  [
@@ -253,6 +297,15 @@
   "Decider list (Jev and compatible), strategies, answer validation, records, model scoring",
   [
    "decider-rules"
+  ]
+ ],
+ [
+  "decider",
+  "model-pools-remote-ready",
+  "Publish pool changes",
+  [
+   "model-pools",
+   "app-events"
   ]
  ],
  [
@@ -346,10 +399,11 @@
  ],
  [
   "usage",
-  "usage-batch-reads",
-  "Usage records of many changes in one read (UsageQuery.changeIds)",
+  "usage-remote-ready",
+  "Usage of many changes in one read, field issues, usage settings event",
   [
-   "usage-metrics"
+   "usage-metrics",
+   "app-events"
   ]
  ],
  [
@@ -399,7 +453,9 @@
    "project-settings",
    "forge-accounts",
    "repo-workspace",
-   "forge-accounts-batch-reads"
+   "forge-accounts-remote-ready",
+   "repo-workspace-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -409,7 +465,8 @@
   [
    "ui-shell-dialogs",
    "shaping",
-   "change-lifecycle"
+   "change-lifecycle",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -420,8 +477,9 @@
    "ui-shell-dialogs",
    "references-search",
    "orchestrator",
-   "inputs-batch-reads",
-   "references-batch-reads"
+   "inputs-remote-ready",
+   "references-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -432,7 +490,9 @@
    "ui-shell-dialogs",
    "requests",
    "shaping",
-   "durable-docs"
+   "durable-docs",
+   "durable-docs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -442,7 +502,8 @@
   [
    "ui-shell-dialogs",
    "requests",
-   "units-and-evidence"
+   "units-and-evidence",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -453,7 +514,8 @@
    "ui-shell-dialogs",
    "requests",
    "review-findings",
-   "ship-and-merge"
+   "ship-and-merge",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -464,7 +526,8 @@
    "ui-shell-dialogs",
    "change-lifecycle",
    "session-pool",
-   "inputs-batch-reads"
+   "inputs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -474,7 +537,8 @@
   [
    "ui-shell-dialogs",
    "durable-docs",
-   "durable-docs-batch-reads"
+   "durable-docs-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -483,7 +547,9 @@
   "Pools, models, deciders settings",
   [
    "ui-shell-dialogs",
-   "decider-system-one"
+   "decider-system-one",
+   "model-pools-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -492,7 +558,9 @@
   "Usage page and cost in the change dialog",
   [
    "ui-shell-dialogs",
-   "usage-metrics"
+   "usage-metrics",
+   "usage-remote-ready",
+   "ui-shell-dialogs-remote-ready"
   ]
  ],
  [
@@ -542,7 +610,19 @@
    "workflow-packs",
    "skill-library",
    "mcp-library",
-   "app-config"
+   "app-config",
+   "app-config-settings-view",
+   "project-settings-remote-ready",
+   "ui-shell-dialogs-remote-ready"
+  ]
+ ],
+ [
+  "web-ui",
+  "ui-shell-dialogs-remote-ready",
+  "Align the merged shell and dialogs with the remote functions rules",
+  [
+   "ui-shell-dialogs",
+   "web-remote-platform"
   ]
  ]
 ]
