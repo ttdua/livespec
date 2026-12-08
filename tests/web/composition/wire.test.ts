@@ -20,6 +20,8 @@ import { RepoWorkspace } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { transact } from "@livespec/store";
+import { usageMigrations } from "@livespec/usage";
+import { ManualScheduler, StaticPriceCatalog, usageRecord } from "@livespec/usage/testing";
 import { createTestStore } from "@livespec/store/testing";
 import {
   createSentryTracer,
@@ -43,6 +45,11 @@ import {
   InputQueueToken,
   ModelPoolsToken,
   RoutingLogToken,
+  RetentionSweepToken,
+  UsagePricesToken,
+  UsageReportsToken,
+  UsageSettingsToken,
+  UsageToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -64,6 +71,7 @@ const MODULES = [
   mcpMigrations,
   inputsMigrations,
   poolsMigrations,
+  usageMigrations,
 ];
 
 describe("wireApp", () => {
@@ -92,6 +100,11 @@ describe("wireApp", () => {
     app.resolve(RoutingLogToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(DurableDocsToken);
+    app.resolve(UsageToken);
+    app.resolve(UsageReportsToken);
+    app.resolve(UsagePricesToken);
+    app.resolve(UsageSettingsToken);
+    app.resolve(RetentionSweepToken);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
@@ -104,6 +117,92 @@ describe("wireApp", () => {
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
     await app.dispose();
+  });
+
+  test("Usage from fakes", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const clock = new ManualClock(new Date("2026-12-08T00:00:00Z"));
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock,
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      priceCatalog: new StaticPriceCatalog([
+        {
+          provider: "anthropic",
+          modelId: "claude-x",
+          rates: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+        },
+      ]),
+    });
+    const projectId = idOf("project", "proj-a");
+    const changeId = idOf("change", "c1");
+    await app.resolve(UsageToken).record(usageRecord({ projectId, changeId }));
+    await transact(ts.db, clock, async (uow) => {
+      uow.recordEvent({
+        id: idOf("event", "e-merged"),
+        type: "change.merged",
+        occurredAt: new Date("2026-12-07T00:00:00Z"),
+        projectId,
+        payload: { changeId },
+      } as DomainEvent);
+    });
+    const q = {
+      from: new Date("2026-11-30T00:00:00Z"),
+      to: new Date("2026-12-08T00:00:00Z"),
+      projectId,
+    };
+    const workflow = await app.resolve(UsageReportsToken).workflow(q);
+    if (!workflow.ok) throw new Error(workflow.error.code);
+    expect(workflow.value.costPerMergedChange).not.toBe("none");
+    const costs = await app.resolve(UsageReportsToken).costs({ ...q, groupBy: "change" });
+    if (!costs.ok) throw new Error(costs.error.code);
+    expect(costs.value.rows.map((r) => r.key)).toEqual(["c1"]);
+    expect(costs.value.total.cost).toEqual({ status: "priced", nanoUsd: 20_000 });
+    await app.dispose();
+  });
+
+  test("Retention sweep stops on dispose", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const scheduler = new ManualScheduler();
+    const order: string[] = [];
+    const destroy = ts.db.destroy.bind(ts.db);
+    ts.db.destroy = async () => {
+      order.push("store");
+      await destroy();
+    };
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date("2026-12-08T00:00:00Z")),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      priceCatalog: new StaticPriceCatalog([]),
+      scheduler,
+    });
+    const sweep = app.resolve(RetentionSweepToken);
+    const stop = sweep.stop.bind(sweep);
+    sweep.stop = async () => {
+      order.push("stop");
+      await stop();
+    };
+    sweep.start();
+    await sweep.settled();
+    expect(scheduler.pending()).toBe(1);
+    await app.dispose();
+    expect(scheduler.pending()).toBe(0);
+    expect(order).toEqual(["stop", "store"]);
   });
 
   test("Input queue from fakes", async () => {

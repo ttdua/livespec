@@ -34,6 +34,11 @@ import {
   LoggerToken,
   McpHandlerToken,
   ModelPoolsToken,
+  RetentionSweepToken,
+  UsagePricesToken,
+  UsageReportsToken,
+  UsageSettingsToken,
+  UsageToken,
   ProjectsToken,
   ReferenceSearchToken,
   SessionTokensToken,
@@ -111,6 +116,11 @@ describe("composeApp", () => {
       await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute(),
     ).toEqual([]);
     app.resolve(ModelPoolsToken);
+    app.resolve(UsageToken);
+    app.resolve(UsageReportsToken);
+    app.resolve(UsagePricesToken);
+    app.resolve(UsageSettingsToken);
+    app.resolve(RetentionSweepToken);
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     const migrations = await app
       .resolve(StoreToken)
@@ -123,11 +133,19 @@ describe("composeApp", () => {
     expect(applied).toContain("202612110000_mcp_create_tables");
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
+    expect(applied).toContain("202612100100_usage_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
+  });
+
+  test("composeApp starts the retention sweep", async () => {
+    app = await compose(config());
+    await app.resolve(RetentionSweepToken).settled();
+    const log = await Bun.file(join(dir, "logs", "livespec.log")).text();
+    expect(log).toContain("usage retention sweep finished");
   });
 
   test("Durable docs service uses the app store", async () => {

@@ -15,6 +15,7 @@ import { recordingTracer } from "@livespec/mcp/testing";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { usageMigrations } from "@livespec/usage";
 import { fakeItemSource } from "@livespec/references/testing";
 import { transact } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
@@ -32,6 +33,7 @@ const MODULES = [
   docsMigrations,
   referencesMigrations,
   mcpMigrations,
+  usageMigrations,
 ];
 const projectId = idOf("project", "p1");
 const binding = {

@@ -29,6 +29,7 @@
     "@livespec/repo-git": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",
+    "@livespec/usage": "workspace:*",
     "@sentry/sveltekit": "11.23.0",
     "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "7.3.3",

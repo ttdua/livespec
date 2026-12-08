@@ -19,6 +19,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
+        "@livespec/usage": "workspace:*",
         "@types/bun": "1.4.5",
         "oxfmt": "0.81.0",
         "oxlint": "1.96.0",
@@ -43,6 +44,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
+        "@livespec/usage": "workspace:*",
         "@sentry/sveltekit": "11.23.0",
         "@sveltejs/kit": "3.5.0",
         "@sveltejs/vite-plugin-svelte": "7.3.3",
@@ -181,6 +183,15 @@
         "@sentry/sveltekit": "11.23.0",
       },
     },
+    "packages/usage": {
+      "name": "@livespec/usage",
+      "dependencies": {
+        "@earendil-works/pi-ai": "1.8.0",
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
   },
   "packages": {
     "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@2.13.0", "", { "peerDependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/server"] }, "sha512-R3VzNabAYlzh+WdnyNIu7TjCw3LKOndczMtLozdXGg3k7jIuRk1TIk2mKy6srpU9tPVVk4PRzWpBfca5QHP//A=="],
@@ -290,6 +301,8 @@
     "@livespec/store": ["@livespec/store@workspace:packages/store"],
 
     "@livespec/telemetry": ["@livespec/telemetry@workspace:packages/telemetry"],
+
+    "@livespec/usage": ["@livespec/usage@workspace:packages/usage"],
 
     "@livespec/web": ["@livespec/web@workspace:apps/web"],
 
