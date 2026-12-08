@@ -42,6 +42,16 @@ export type EventPayloads = {
     readonly shapingId?: ShapingId;
   };
   "request.answered": { readonly requestId: RequestId; readonly optionId: string };
+  "verify.started": {
+    readonly runId: VerifyRunId;
+    readonly changeId: ChangeId;
+    readonly unitId?: UnitId;
+  };
+  "verify.output": {
+    readonly runId: VerifyRunId;
+    readonly changeId: ChangeId;
+    readonly tail: string;
+  };
   "verify.finished": {
     readonly runId: VerifyRunId;
     readonly changeId: ChangeId;
@@ -113,6 +123,8 @@ const EVENT_TYPE_KEYS = {
   "change.merged": true,
   "request.opened": true,
   "request.answered": true,
+  "verify.started": true,
+  "verify.output": true,
   "verify.finished": true,
   "input.queued": true,
   "session.created": true,

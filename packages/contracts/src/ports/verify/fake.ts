@@ -31,12 +31,21 @@ export class ScriptedVerify implements VerifyPort {
     if (script.durationMs > req.timeoutMs) return cannotRun("timeout", req.timeoutMs);
     const outputTail = redactAndTail(script.output ?? "", req.secrets);
     const durationMs = script.durationMs;
+    emitOutput(req, outputTail);
     if (script.signal !== undefined) {
       return { kind: "red", exitCode: null, signal: script.signal, durationMs, outputTail };
     }
     const exitCode = script.exitCode ?? 0;
     if (exitCode === 0) return { kind: "green", exitCode: 0, durationMs, outputTail };
     return { kind: "red", exitCode, signal: null, durationMs, outputTail };
+  }
+}
+
+function emitOutput(req: VerifyRequest, outputTail: string): void {
+  try {
+    req.onOutput?.(outputTail);
+  } catch {
+    // A failing progress observer must not change the outcome.
   }
 }
 

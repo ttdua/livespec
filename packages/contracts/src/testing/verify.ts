@@ -113,6 +113,34 @@ export function describeVerifyContract(
       expect(outcome.outputTail).not.toContain("tok-123");
     });
 
+    test("progress tail is redacted", async () => {
+      const { verify, cwd, commands } = await setup();
+      const tails: string[] = [];
+      await verify.run({
+        command: commands.print("tok-123"),
+        cwd,
+        timeoutMs: commands.slowMs * 10,
+        secrets: ["tok-123"],
+        onOutput: (tail) => tails.push(tail),
+      });
+      expect(tails.length).toBeGreaterThanOrEqual(1);
+      for (const tail of tails) expect(tail).not.toContain("tok-123");
+    });
+
+    test("throwing progress callback is ignored", async () => {
+      const { verify, cwd, commands } = await setup();
+      const outcome = await verify.run({
+        command: commands.pass,
+        cwd,
+        timeoutMs: commands.slowMs * 10,
+        secrets: [],
+        onOutput: () => {
+          throw new Error("x");
+        },
+      });
+      expect(outcome.kind).toBe("green");
+    });
+
     test("output is truncated to its tail", async () => {
       const { verify, cwd, commands } = await setup();
       const outcome = await verify.run({
