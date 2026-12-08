@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, type UsageRecord } from "@livespec/contracts";
-import { aggregate, USAGE_GROUPINGS } from "./aggregate.ts";
-import { costOf, sumCosts, type RecordCost } from "./cost.ts";
+import { aggregate, USAGE_GROUPINGS, type UsageGrouping } from "./aggregate.ts";
+import { costOf, sumCosts, type CostSummary, type RecordCost } from "./cost.ts";
+import { groupKey } from "./group-key.ts";
 import type { ResolvedPrice } from "./prices.ts";
 import { usageRecord } from "../testing.ts";
+
+const TZ = "Asia/Ho_Chi_Minh";
 
 /** Deterministic LCG (Numerical Recipes constants); no Math.random in the domain tests. */
 function lcg(seed: number) {
@@ -74,27 +77,41 @@ function generate(count: number): readonly UsageRecord[] {
 const costOfRecord = (r: UsageRecord): RecordCost =>
   costOf(r.tokens, PRICES[r.modelId] ?? { kind: "unpriced" });
 
+/** Turns a row summary back into record-level costs: one priced entry, then one unpriced entry per unpriced record. */
+function expand(summary: CostSummary): RecordCost[] {
+  const unpriced = summary.status === "priced" ? 0 : summary.unpricedRecords;
+  const priced: RecordCost[] =
+    summary.status === "unpriced"
+      ? []
+      : [{ kind: "priced", nanoUsd: summary.nanoUsd, source: "registry" }];
+  return [...priced, ...Array.from({ length: unpriced }, (): RecordCost => ({ kind: "unpriced" }))];
+}
+
 describe("Totals equal the sum of their rows", () => {
   const records = generate(1000);
   const expectedAll = sumCosts(records.map(costOfRecord));
 
   for (const grouping of USAGE_GROUPINGS) {
     test(`grouping by ${grouping}`, () => {
-      const result = aggregate(records, costOfRecord, grouping, "Asia/Ho_Chi_Minh");
+      const result = aggregate(records, costOfRecord, grouping, TZ);
 
-      // Row costs re-expanded: a priced row is its nano-USD, an unpriced count is its records.
-      const rowCosts = result.rows.map((r) => r.cost);
-      const rowNano = rowCosts.reduce((n, c) => n + ("nanoUsd" in c ? c.nanoUsd : 0), 0);
-      const rowUnpriced = rowCosts.reduce(
-        (n, c) => n + ("unpricedRecords" in c ? c.unpricedRecords : 0),
-        0,
-      );
-
-      expect("nanoUsd" in result.total.cost ? result.total.cost.nanoUsd : 0).toBe(rowNano);
+      // Row costs re-expanded to record-level costs must sum to the total exactly.
+      const expanded = result.rows.flatMap((r) => expand(r.cost));
+      expect(result.total.cost).toEqual(sumCosts(expanded));
       expect(result.total.cost).toEqual(expectedAll);
-      const totalUnpriced =
-        "unpricedRecords" in result.total.cost ? result.total.cost.unpricedRecords : 0;
-      expect(rowUnpriced).toBe(totalUnpriced);
+
+      // Each row's cost equals sumCosts over its own records, grouped by the same key.
+      const byKey = new Map<string | null, RecordCost[]>();
+      for (const r of records) {
+        const key = groupKey(r, grouping as UsageGrouping, TZ);
+        const list = byKey.get(key) ?? [];
+        list.push(costOfRecord(r));
+        byKey.set(key, list);
+      }
+      for (const row of result.rows) {
+        expect(row.cost).toEqual(sumCosts(byKey.get(row.key) ?? []));
+      }
+      expect(byKey.size).toBe(result.rows.length);
 
       for (const kind of ["input", "output", "cacheRead", "cacheWrite"] as const) {
         const rowSum = result.rows.reduce((n, r) => n + r.tokens[kind], 0);
@@ -104,4 +121,20 @@ describe("Totals equal the sum of their rows", () => {
       expect(result.total.records).toBe(records.length);
     });
   }
+});
+
+describe("the generated data covers every cost status", () => {
+  const records = generate(1000);
+  const statuses = (grouping: UsageGrouping) =>
+    new Set(aggregate(records, costOfRecord, grouping, TZ).rows.map((r) => r.cost.status));
+
+  test("day grouping has a partial row (priced and unpriced records share a day)", () => {
+    expect(statuses("day").has("partial")).toBe(true);
+  });
+
+  test("model grouping has priced and unpriced rows", () => {
+    const model = statuses("model");
+    expect(model.has("priced")).toBe(true);
+    expect(model.has("unpriced")).toBe(true);
+  });
 });

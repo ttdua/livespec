@@ -110,7 +110,7 @@ describe("aggregate", () => {
     expect(unknown?.records).toBe(2);
   });
 
-  test("steps of one session keep their own phase", () => {
+  test("steps of one session keep their own phase and unit", () => {
     const session = "session-1" as UsageRecord["sessionId"];
     const records = [
       usageRecord({
@@ -134,5 +134,23 @@ describe("aggregate", () => {
       ["build", 2],
       ["review", 1],
     ]);
+    // Units: records of unit-a are all build, unit-b's only step is review.
+    const unitA = records.filter((r) => r.unitId === "unit-a");
+    const unitB = records.filter((r) => r.unitId === "unit-b");
+    expect(aggregate(unitA, priced, "phase", "UTC").rows.map((r) => [r.key, r.records])).toEqual([
+      ["build", 2],
+    ]);
+    expect(aggregate(unitB, priced, "phase", "UTC").rows.map((r) => [r.key, r.records])).toEqual([
+      ["review", 1],
+    ]);
+  });
+
+  test("provider of model id `anthropic/` is `anthropic`, with an empty model", () => {
+    // parseModelId splits at the first `/`: provider `anthropic`, model `` (empty).
+    const records = [
+      usageRecord({ modelId: "anthropic/", agentId: "codex" as UsageRecord["agentId"] }),
+    ];
+    const result = aggregate(records, priced, "provider", "UTC");
+    expect(result.rows.map((r) => r.key)).toEqual(["anthropic"]);
   });
 });
