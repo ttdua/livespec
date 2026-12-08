@@ -20,8 +20,8 @@ export function attachProjectors<DB, E>(
   attached.set(db, list);
 }
 
-/** Projectors attached to `db`, in attach order. */
+/** Snapshot of the projectors attached to `db`, in attach order. */
 export function projectorsOf<DB, E>(db: Kysely<DB>): readonly Projector<DB, E>[] {
   // The store holds `any`-typed projectors; attachProjectors guarantees they match this handle's DB.
-  return (attached.get(db) ?? []) as readonly Projector<DB, E>[];
+  return [...(attached.get(db) ?? [])] as readonly Projector<DB, E>[];
 }

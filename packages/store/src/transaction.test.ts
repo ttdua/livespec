@@ -101,6 +101,12 @@ test("rolls back writes, events and effects when the unit throws", async () => {
   expect(await effectKeys()).not.toContain("k4");
 });
 
+interface ProjectorCall {
+  name: string;
+  trx: unknown;
+  events: readonly string[];
+}
+
 async function createProjRows(target: Kysely<Database>): Promise<void> {
   await sql`create table proj_rows (event text not null)`.execute(target);
 }
@@ -110,10 +116,7 @@ async function projRows(target: Kysely<Database>): Promise<string[]> {
   return rows.map((row) => row.event);
 }
 
-function insertingProjector(
-  name: string,
-  calls: { name: string; trx: unknown; events: readonly string[] }[],
-): Projector<Database, string> {
+function insertingProjector(name: string, calls: ProjectorCall[]): Projector<Database, string> {
   return {
     name,
     project: async (trx, events) => {
@@ -126,7 +129,7 @@ function insertingProjector(
 
 test("projectors run before commit with the unit's trx and events", async () => {
   await createProjRows(db);
-  const calls: { name: string; trx: unknown; events: readonly string[] }[] = [];
+  const calls: ProjectorCall[] = [];
   attachProjectors(db, [insertingProjector("p", calls)]);
   const result = await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
     uow.recordEvent("e1");
@@ -145,7 +148,8 @@ test("a failing projector rolls the unit back", async () => {
   attachProjectors<Database, string>(db, [
     {
       name: "bad",
-      project: async () => {
+      project: async (trx) => {
+        await sql`insert into proj_rows (event) values ('partial')`.execute(trx);
         throw boom;
       },
     },
@@ -161,7 +165,7 @@ test("a failing projector rolls the unit back", async () => {
 
 test("no events, no projector call", async () => {
   await createProjRows(db);
-  const calls: { name: string; trx: unknown; events: readonly string[] }[] = [];
+  const calls: ProjectorCall[] = [];
   attachProjectors(db, [insertingProjector("p", calls)]);
   await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
     await uow.trx.insertInto("items").values({ name: "a" }).execute();
@@ -171,7 +175,7 @@ test("no events, no projector call", async () => {
 
 test("attaching twice appends", async () => {
   await createProjRows(db);
-  const calls: { name: string; trx: unknown; events: readonly string[] }[] = [];
+  const calls: ProjectorCall[] = [];
   attachProjectors(db, [insertingProjector("A", calls)]);
   attachProjectors(db, [insertingProjector("B", calls)]);
   await transact(db, clock, async (uow: UnitOfWork<Database, string>) => {
@@ -184,7 +188,7 @@ test("projectors are per handle", async () => {
   await createProjRows(db);
   const other = await createTestStore<Database>({ modules: [itemsModule] });
   try {
-    const calls: { name: string; trx: unknown; events: readonly string[] }[] = [];
+    const calls: ProjectorCall[] = [];
     attachProjectors(db, [insertingProjector("p", calls)]);
     await transact(other.db, clock, async (uow: UnitOfWork<Database, string>) => {
       uow.recordEvent("e1");
