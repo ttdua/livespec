@@ -23,10 +23,9 @@ static KEY_PATTERNS: LazyLock<RegexSet> = LazyLock::new(|| {
 });
 
 /// String patterns; each match is replaced by the paired replacement.
-static STRING_PATTERNS: LazyLock<[(Regex, &'static str); 4]> = LazyLock::new(|| {
+static STRING_PATTERNS: LazyLock<[(Regex, &'static str); 3]> = LazyLock::new(|| {
     let re = |p: &str| Regex::new(p).expect("string patterns are valid regexes");
     [
-        (re(r#"([?&;]t=)[^&#\s"']*"#), "${1}[Filtered]"),
         (re(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), FILTERED),
         (re(r"\bgithub_pat_[A-Za-z0-9_]{20,}"), FILTERED),
         (re(r#"(?i)\b(?:token|bearer)\s+[^\s,;"']+"#), FILTERED),
@@ -173,7 +172,8 @@ mod tests {
 
     #[test]
     fn scrubbing_is_idempotent() {
-        let mut value = serde_json::json!({"url": "http://h/?t=SECRET", "token": "x"});
+        let mut value =
+            serde_json::json!({"msg": "ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8", "token": "x"});
         scrub_value(&mut value);
         let once = value.clone();
         scrub_value(&mut value);
