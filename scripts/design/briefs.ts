@@ -491,7 +491,7 @@ export const briefs: Record<string, Brief> = {
       "Entries: URL, model, API key variable name, timeout; strategy `ordered`, `round-robin` or `random`; rules always last.",
       "Requests carry the context of the workflow (work profile, mode and target mix, risk, attempts, models tried, eligible candidates with tier, scores and cost, allowed effort `low…xhigh`); the answer is final when valid.",
       "Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.",
-      "Decisions recorded with the entry that answered.",
+      "Decisions recorded with the entry that answered; every decision emits `decider.decided` (`decision` `session`, `effort`, `build-mode` or `scoring`, the answering `entry` or `rules`, and `failedEntries`), filled by the application (catalog event added by `usage-metrics` #45).",
       "Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.",
     ],
     accept: [
@@ -664,6 +664,7 @@ export const briefs: Record<string, Brief> = {
       "Plan lock with digests; amendments; `verify-red-on-base` check.",
       "Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.",
       "Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.",
+      "Every finish receipt emits `unit.attempt-finished` (`changeId`, `unitId`, `round`, `outcome` `green` or `red`; round 1 is the first attempt), filled by the application (catalog event added by `usage-metrics` #45).",
     ],
     accept: [
       "A green-on-base unit fails the plan check.",
@@ -770,6 +771,7 @@ export const briefs: Record<string, Brief> = {
     ],
     accept: [
       "Round numbers drive session reuse, tier and effort exactly as the table.",
+      "Each round's finish receipt carries its round number into `unit.attempt-finished`.",
       "After round 5 a Stuck request exists and no new round starts.",
     ],
     refs: [
