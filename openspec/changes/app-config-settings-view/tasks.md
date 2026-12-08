@@ -11,12 +11,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add tests in `packages/config/src/settings/view.test.ts` for `buildSettingsView` (defaults, env and argv read-only, file editable, relative path as written, `null` for unset, DSN redacted from file and env with no DSN text in `JSON.stringify`)
-- [ ] 2.2 Implement `packages/config/src/settings/view.ts` and the view types in `packages/config/src/settings/types.ts`
-- [ ] 2.3 Add tests in `packages/config/src/settings/patch.test.ts` and `issues.test.ts` for `toConfigPatch` (omitted untouched, `null` removes, empty secret is a no-op, read-only and unknown fields refused with the right field or form-level issue) and `toSettingsIssues` (field path → field name, `""`/section/unknown path → form-level with `config.toml:` message)
-- [ ] 2.4 Implement `packages/config/src/settings/patch.ts` and `packages/config/src/settings/issues.ts`
-- [ ] 2.5 Add tests in `packages/config/src/settings/service.test.ts` over `createMemoryConfigFileStore` for every scenario of the Settings view, Secrets in the settings view, Settings write, Secret write and Settings write issues requirements, including "the view follows a save" and "a malformed file fails the read"
-- [ ] 2.6 Implement `createConfigSettings` in `packages/config/src/settings/service.ts`
+- [x] 2.1 Add tests in `packages/config/src/settings/view.test.ts` for `buildSettingsView` (defaults, env and argv read-only, file editable, relative path as written, `null` for unset, DSN redacted from file and env with no DSN text in `JSON.stringify`)
+- [x] 2.2 Implement `packages/config/src/settings/view.ts` and the view types in `packages/config/src/settings/types.ts`
+- [x] 2.3 Add tests in `packages/config/src/settings/patch.test.ts` and `issues.test.ts` for `toConfigPatch` (omitted untouched, `null` removes, empty secret is a no-op, read-only and unknown fields refused with the right field or form-level issue) and `toSettingsIssues` (field path → field name, `""`/section/unknown path → form-level with `config.toml:` message)
+- [x] 2.4 Implement `packages/config/src/settings/patch.ts` and `packages/config/src/settings/issues.ts`
+- [x] 2.5 Add tests in `packages/config/src/settings/service.test.ts` over `createMemoryConfigFileStore` for every scenario of the Settings view, Secrets in the settings view, Settings write, Secret write and Settings write issues requirements, including "the view follows a save" and "a malformed file fails the read"
+- [x] 2.6 Implement `createConfigSettings` in `packages/config/src/settings/service.ts`
 
 ## 3. Public API, test helper and docs
 
