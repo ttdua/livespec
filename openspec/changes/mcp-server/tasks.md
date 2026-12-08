@@ -53,18 +53,18 @@ Blocked by: 2
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Guard (`apps/web/src/lib/server/daemon/guard.ts`):
+- [x] 5.1 Guard (`apps/web/src/lib/server/daemon/guard.ts`):
   - after the Host/Origin checks, exact path `/mcp` bypasses the cookie check
   - `tests/web/daemon/guard.test.ts` covers the two new Access token scenarios, and a test checks that `/mcp/x` still needs the cookie
-- [ ] 5.2 Composition (MCP bindings in `bindMcp` in `wire-mcp.ts`, called from `wireApp`): add `McpTables` to `AppDatabase`, and add the tokens `ToolRegistryToken`, `SessionTokensToken`, `ToolCallsToken` and `McpHandlerToken`.
+- [x] 5.2 Composition (MCP bindings in `bindMcp` in `wire-mcp.ts`, called from `wireApp`): add `McpTables` to `AppDatabase`, and add the tokens `ToolRegistryToken`, `SessionTokensToken`, `ToolCallsToken` and `McpHandlerToken`.
   - `wireApp` registers the shared read tools and binds the services. `AppAdapters` gains `statusReader?` and `projectForge?`, which default to adapters answering `unavailable`.
   - `composeApp` adds `mcpMigrations`.
-- [ ] 5.3 Route `apps/web/src/routes/mcp/+server.ts`: `POST`, `GET` and `DELETE` delegate to `McpHandlerToken` from `event.locals.scope`. A route test calls `tools/list` and `search_project` with an issued token.
-- [ ] 5.4 Update `tests/web/composition/wire.test.ts` and `compose.test.ts`:
+- [x] 5.3 Route `apps/web/src/routes/mcp/+server.ts`: `POST`, `GET` and `DELETE` delegate to `McpHandlerToken` from `event.locals.scope`. A route test calls `tools/list` and `search_project` with an issued token.
+- [x] 5.4 Update `tests/web/composition/wire.test.ts` and `compose.test.ts`:
   - the `mcp` migration is applied and the new tokens resolve
   - the shared tools are listed for `verifier`
   - unwired `get_status` and `read_forge` answer `unavailable`, with an audit row
-- [ ] 5.5 Extend `tests/web/executable.test.ts`, which runs the compiled daemon through `guard()`:
+- [x] 5.5 Extend `tests/web/executable.test.ts`, which runs the compiled daemon through `guard()`:
   - an unauthenticated `POST /mcp` → 401 with `WWW-Authenticate: Bearer`, which proves the cookie gate was bypassed
   - a foreign `Origin` → 403
 
