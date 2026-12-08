@@ -26,6 +26,11 @@ import {
   TokenSourceToken,
   LoggerToken,
   ModelPoolsToken,
+  RetentionSweepToken,
+  UsagePricesToken,
+  UsageReportsToken,
+  UsageSettingsToken,
+  UsageToken,
   ProjectsToken,
   ReferenceSearchToken,
   StoreToken,
@@ -93,6 +98,11 @@ describe("composeApp", () => {
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(ModelPoolsToken);
+    app.resolve(UsageToken);
+    app.resolve(UsageReportsToken);
+    app.resolve(UsagePricesToken);
+    app.resolve(UsageSettingsToken);
+    app.resolve(RetentionSweepToken);
     const migrations = await app
       .resolve(StoreToken)
       .selectFrom("kysely_migration" as never)
@@ -103,6 +113,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612090000_references_create_tables");
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
+    expect(applied).toContain("202612100100_usage_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");

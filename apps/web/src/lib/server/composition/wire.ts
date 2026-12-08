@@ -1,4 +1,12 @@
-import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type {
+  Clock,
+  EventBus,
+  GitPort,
+  IdGenerator,
+  Logger,
+  Tracer,
+  UsagePort,
+} from "@livespec/contracts";
 import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
   createDocsRepository,
@@ -38,7 +46,7 @@ import {
   type ItemSource,
 } from "@livespec/references/server";
 import { RepoWorkspace } from "@livespec/repo-git";
-import { attachProjectors } from "@livespec/store";
+import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -46,6 +54,17 @@ import {
   type TracePropagator,
   type WebTelemetry,
 } from "@livespec/telemetry";
+import {
+  createRetentionSweep,
+  createUsageFactsProjector,
+  createUsagePrices,
+  createUsageReports,
+  createUsageSettings,
+  piPriceCatalog,
+  SqliteUsage,
+  type PriceCatalog,
+  type UsageDeps,
+} from "@livespec/usage";
 import {
   AccountDirectoryToken,
   AppSettingsToken,
@@ -61,12 +80,17 @@ import {
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
+  RetentionSweepToken,
   RoutingLogToken,
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
   TracePropagatorToken,
   TracerToken,
+  UsagePricesToken,
+  UsageReportsToken,
+  UsageSettingsToken,
+  UsageToken,
   WebTelemetryToken,
   type AppDatabase,
   type Store,
@@ -89,6 +113,10 @@ export interface AppAdapters {
   modelRegistry?: ModelRegistry;
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
+  /** Absent → pi's model catalog. */
+  priceCatalog?: PriceCatalog;
+  /** Absent → the default timer-based scheduler. */
+  scheduler?: Scheduler;
 }
 
 /**
@@ -99,13 +127,23 @@ export interface AppAdapters {
 export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
-  attachProjectors(a.store, [createReferencesProjector<AppDatabase>(a.referenceSources ?? [])]);
+  attachProjectors(a.store, [
+    createReferencesProjector<AppDatabase>(a.referenceSources ?? []),
+    createUsageFactsProjector<AppDatabase>(),
+  ]);
   const inputsDeps = (r: Resolver): InputsDeps => ({
     db: r.resolve(StoreToken),
     repos: sqliteInputsRepositories,
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  });
+  const usageDeps = (r: Resolver): UsageDeps => ({
+    db: r.resolve(StoreToken),
+    catalog: a.priceCatalog ?? piPriceCatalog(),
+    clock: r.resolve(ClockToken),
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
@@ -239,6 +277,28 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: a.tracer,
         }),
       ),
+    )
+    .bind(
+      UsageToken,
+      singleton<UsagePort>((r) => new SqliteUsage(r.resolve(StoreToken))),
+    )
+    .bind(
+      UsageReportsToken,
+      singleton((r) => createUsageReports(usageDeps(r))),
+    )
+    .bind(
+      UsagePricesToken,
+      singleton((r) => createUsagePrices(usageDeps(r))),
+    )
+    .bind(
+      UsageSettingsToken,
+      singleton((r) => createUsageSettings(usageDeps(r))),
+    )
+    .bind(
+      RetentionSweepToken,
+      singleton((r) => createRetentionSweep({ ...usageDeps(r), scheduler: a.scheduler }), {
+        dispose: (s) => s.stop(),
+      }),
     )
     .build();
 }

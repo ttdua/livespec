@@ -1,4 +1,12 @@
-import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type {
+  Clock,
+  EventBus,
+  GitPort,
+  IdGenerator,
+  Logger,
+  Tracer,
+  UsagePort,
+} from "@livespec/contracts";
 import { token } from "@livespec/di";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
@@ -15,6 +23,13 @@ import type { ReferenceSearch, ReferencesTables } from "@livespec/references/ser
 import type { RepoWorkspace } from "@livespec/repo-git";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
+import type {
+  RetentionSweep,
+  UsagePrices,
+  UsageReports,
+  UsageSettingsService,
+  UsageTables,
+} from "@livespec/usage";
 
 /** Tables of the app database; modules extend it with their own tables. */
 export type AppDatabase = OutboxTables &
@@ -23,7 +38,8 @@ export type AppDatabase = OutboxTables &
   DocsTables &
   ReferencesTables &
   InputsTables &
-  PoolsTables;
+  PoolsTables &
+  UsageTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -49,3 +65,8 @@ export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
 export const ModelPoolsToken = token<ModelPools>("ModelPools");
+export const UsageToken = token<UsagePort>("Usage");
+export const UsageReportsToken = token<UsageReports>("UsageReports");
+export const UsagePricesToken = token<UsagePrices>("UsagePrices");
+export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
+export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
