@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/inputs` (`@livespec/inputs`) from `packages/sample`, with `@livespec/contracts`, `@livespec/store` and `kysely` 0.29.9 as exact dependencies, entries `.` and `./testing`, and listed in the root `devDependencies`; add an entries test in `tests/repo/inputs-entries.test.ts`
-- [ ] 1.2 Add the repository guard `tests/repo/inputs-guard.test.ts` (pattern of `tests/repo/projects-guard.test.ts`) keeping `src/domain/` pure
-- [ ] 1.3 Domain values: Input classes, states, `Input`, transitions, error codes; `validateNewInput` (class, text, idempotency key rules) with tests
-- [ ] 1.4 Domain rules: `wakes(class)`, `acknowledgeDecision(input)` and the transfer filter (`queued`/`delivered` move, `read`/`acknowledged` stay) with tests
-- [ ] 1.5 Routing domain: decisions, `validateRouting` (decision, reason, evidence, `attach` needs a change) and `currentRouting(record)` with tests
+- [x] 1.1 Create `packages/inputs` (`@livespec/inputs`) from `packages/sample`, with `@livespec/contracts`, `@livespec/store` and `kysely` 0.29.9 as exact dependencies, entries `.` and `./testing`, and listed in the root `devDependencies`; add an entries test in `tests/repo/inputs-entries.test.ts`
+- [x] 1.2 Add the repository guard `tests/repo/inputs-guard.test.ts` (pattern of `tests/repo/projects-guard.test.ts`) keeping `src/domain/` pure
+- [x] 1.3 Domain values: Input classes, states, `Input`, transitions, error codes; `validateNewInput` (class, text, idempotency key rules) with tests
+- [x] 1.4 Domain rules: `wakes(class)`, `acknowledgeDecision(input)` and the transfer filter (`queued`/`delivered` move, `read`/`acknowledged` stay) with tests
+- [x] 1.5 Routing domain: decisions, `validateRouting` (decision, reason, evidence, `attach` needs a change) and `currentRouting(record)` with tests
 
 ## 2. Store tables and repositories
 
