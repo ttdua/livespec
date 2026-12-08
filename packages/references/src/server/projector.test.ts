@@ -64,6 +64,7 @@ test("Fake source upserts an item", async () => {
     uow.recordEvent(event("change.created", "p1"));
   });
   expect(await indexRows(db)).toEqual([{ project_id: "p1", item_id: "c1", version: 1 }]);
+  expect((await indexRows(db)).filter((r) => r.project_id === "p2")).toEqual([]);
 });
 
 test("Index and item commit together", async () => {

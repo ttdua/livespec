@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
+import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { referencesMigrations } from "./migrations.ts";
 import type { ReferencesTables } from "./schema.ts";
 
 test("migration creates the items table and a trigram FTS table", async () => {
-  const { db } = await createTestStore<ReferencesTables & never>({
+  const { db } = await createTestStore<OutboxTables & ReferencesTables>({
     modules: [referencesMigrations],
   });
   const { rows } = await sql<{ name: string; sql: string }>`

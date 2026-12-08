@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql, type Kysely } from "kysely";
 import type { IndexedItem } from "../server/item-source.ts";
@@ -11,10 +12,10 @@ const p1 = idOf("project", "p1");
 const p2 = idOf("project", "p2");
 
 async function setup(): Promise<Kysely<ReferencesTables>> {
-  const { db } = await createTestStore<ReferencesTables & never>({
+  const { db } = await createTestStore<OutboxTables & ReferencesTables>({
     modules: [referencesMigrations],
   });
-  return db as unknown as Kysely<ReferencesTables>;
+  return db;
 }
 
 function item(over: Partial<IndexedItem> = {}): IndexedItem {
