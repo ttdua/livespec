@@ -50,7 +50,9 @@ function recordHarness(mode: Extract<ReturnType<typeof fixtureMode>, { kind: "re
     runId: Date.now().toString(36),
     baseBranch: BASE_BRANCH,
   };
-  const recorder = recordingFetch(globalThis.fetch, meta, () => knownTokens.list());
+  const recorder = recordingFetch(globalThis.fetch, meta, () => knownTokens.list(), {
+    settleWritesMs: 3000,
+  });
   return {
     fetch: recorder.fetch,
     tokens,

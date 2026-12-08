@@ -137,7 +137,14 @@ export function recordingFetch(
   inner: FetchFn,
   meta: Cassette["meta"],
   tokens: () => readonly string[],
+  options: {
+    /** Record mode: pause after each non-GET answer so GitHub's eventually consistent lists catch up. */
+    readonly settleWritesMs?: number;
+    readonly sleep?: (ms: number) => Promise<void>;
+  } = {},
 ): { fetch: FetchFn; cassette(): Cassette } {
+  const settleMs = options.settleWritesMs ?? 0;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const exchanges: Exchange[] = [];
   const fetch: FetchFn = async (input, init) => {
     const sent = await sentOf(input, init);
@@ -163,6 +170,7 @@ export function recordingFetch(
         ...(resBody === undefined ? {} : { body: resBody }),
       },
     });
+    if (settleMs > 0 && sent.method !== "GET") await sleep(settleMs);
     return res;
   };
   return {
