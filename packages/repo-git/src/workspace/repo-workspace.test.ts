@@ -450,6 +450,7 @@ describe("RepoWorkspace verify base", () => {
     expect(code(await ws.push(REPO, { branch: "livespec-verify/r1", auth: AUTH }))).toBe(
       "push-refused",
     );
+    must(await git.fetch(CLONE, AUTH));
     expect(code(await git.resolveRef(CLONE, "origin/livespec-verify/r1"))).toBe("not-found");
   });
 
