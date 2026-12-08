@@ -20,6 +20,14 @@ describe("extractChips", () => {
     const chips = extractChips(`x ${formatChip("a]b\\c", ref)}`);
     expect(chips.map((c) => c.label)).toEqual(["a]b\\c"]);
   });
+  test.each(["a/b", "100%", "x@y", "p)q", "équipe"])("id %s round-trips through a chip", (id) => {
+    const ref = { kind: "unit", id, version: 4 } as const;
+    const chip = formatChip("L", ref);
+    const chips = extractChips(`x ${chip} y`);
+    expect(chips).toHaveLength(1);
+    expect(chips[0]?.reference).toEqual(ref);
+    expect(`x ${chip} y`.slice(chips[0]?.start, chips[0]?.end)).toBe(chip);
+  });
   test("broken chips stay text", () => {
     expect(extractChips("@[x](ref:change/c1) and @[y](ref:widget/w@1)")).toEqual([]);
   });

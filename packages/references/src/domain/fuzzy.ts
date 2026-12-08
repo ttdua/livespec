@@ -1,6 +1,6 @@
-import { splitWords } from "./query.ts";
+import { splitWords } from "./words.ts";
 
-/** Optimal string alignment distance, capped: returns 2 when above 1. */
+/** True when the optimal string alignment distance between `a` and `b` is at most 1. */
 function withinOneEdit(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
   const d: number[][] = [];

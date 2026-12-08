@@ -1,4 +1,5 @@
 import { kindOf, type ReferenceKind } from "./kinds.ts";
+import { splitWords } from "./words.ts";
 
 export type SearchQuery = Readonly<{
   kind?: ReferenceKind;
@@ -7,10 +8,6 @@ export type SearchQuery = Readonly<{
 }>;
 
 const PREFIXED = /^\s*([^\s:]+):(.*)$/s;
-
-export function splitWords(text: string): string[] {
-  return text.split(/[^\p{L}\p{N}]+/u).filter((w) => w !== "");
-}
 
 export function parseQuery(raw: string): SearchQuery {
   const m = PREFIXED.exec(raw);

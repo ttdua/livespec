@@ -23,13 +23,10 @@ describe("parseReference", () => {
     const r = parseReference("ref:change/a%2fb@1");
     expect(r).toEqual({ ok: true, value: { kind: "change", id: "a/b", version: 1 } });
   });
-  test.each(["a/b", "100%", "x@y", "p)q", "équipe", "a b".replace(" ", "_"), "(*)'!"])(
-    "round trips %s",
-    (id) => {
-      const ref: Reference = { kind: "unit", id, version: 7 };
-      expect(parseReference(formatReference(ref))).toEqual({ ok: true, value: ref });
-    },
-  );
+  test.each(["a/b", "100%", "x@y", "p)q", "équipe", "a_b", "(*)'!"])("round trips %s", (id) => {
+    const ref: Reference = { kind: "unit", id, version: 7 };
+    expect(parseReference(formatReference(ref))).toEqual({ ok: true, value: ref });
+  });
   test.each([
     "ref:widget/x@1",
     "ref:change/x@0",
