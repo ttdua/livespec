@@ -7,7 +7,7 @@
 
 **Change**: `app-config-settings-view`
 **Finalized at**: `2026-12-08 12:42` UTC
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/app-config-settings-view`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; no PR existed before finalize)
-- **PR URL**: `N/A` (see PR comment)
+- **Final state**: `pr-open` (the feature branch was pushed; no PR existed before finalize, so it was opened in finalize step 11)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/116`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/116#issuecomment-7517393081)
 
 ---
 
@@ -49,4 +49,4 @@
 
 ## Next step
 
-Wait for PR code review (if a PR is opened). After approval, run `/opsx-archive` on this feature branch, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in main.
+Wait for PR review of #116. After approval, run `/opsx-archive` on this feature branch, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in main.
