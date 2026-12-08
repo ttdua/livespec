@@ -13,7 +13,7 @@ const row = (page: Page, title: string) =>
 test("fixture kind on the dev server", async ({ page }) => {
   await page.goto("/?d=fixture:a");
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(top(page).getByRole("heading", { name: "Fixture a" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture a" })).toBeVisible();
 });
 
 test("related groups in fixed order", async ({ page }) => {
@@ -53,9 +53,9 @@ test("related item stacks on top", async ({ page }) => {
   await page.goto("/?d=fixture:s1");
   await row(page, "Spec s1").click();
   await expect(dialogs(page)).toHaveCount(2);
-  await expect(top(page).getByRole("heading", { name: "Fixture s1-spec" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture s1-spec" })).toBeVisible();
   await expect(dialogs(page).first()).toBeVisible();
-  await expect(dialogs(page).first().getByRole("heading", { name: "Fixture s1" })).toBeVisible();
+  await expect(dialogs(page).first().locator("h2", { hasText: "Fixture s1" })).toBeVisible();
   await expect(dialogs(page).first()).toHaveClass(/opacity-90/);
 });
 
@@ -82,7 +82,7 @@ test("crumb returns to a dialog", async ({ page }) => {
   await page.goto("/?d=fixture:k1&d=fixture:k2&d=fixture:k3");
   await top(page).getByRole("link", { name: "Fixture k1" }).click();
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(top(page).getByRole("heading", { name: "Fixture k1" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture k1" })).toBeVisible();
 });
 
 test("escape closes only the top", async ({ page }) => {
@@ -90,7 +90,7 @@ test("escape closes only the top", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(3);
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(2);
-  await expect(top(page).getByRole("heading", { name: "Fixture e2" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture e2" })).toBeVisible();
 });
 
 test("back closes the top", async ({ page }) => {
@@ -101,7 +101,7 @@ test("back closes the top", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(2);
   await page.goBack();
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(top(page).getByRole("heading", { name: "Fixture b1" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture b1" })).toBeVisible();
 });
 
 test("escape inside a menu", async ({ page }) => {
@@ -115,7 +115,7 @@ test("escape inside a menu", async ({ page }) => {
 
 test("closing the top restores the one below", async ({ page }) => {
   await page.goto("/?d=fixture:r1");
-  await expect(top(page).getByRole("heading", { name: "Fixture r1" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture r1" })).toBeVisible();
   await top(page).getByLabel("Notes").fill("keep me");
   await top(page).locator("[data-slot=collapsible-trigger]").first().click();
   await expect(top(page).getByText("Spec r1")).toBeHidden();
@@ -131,4 +131,9 @@ test("closing the top restores the one below", async ({ page }) => {
   await expect(top(page).getByText("Spec r1")).toBeHidden();
   await expect(top(page).getByText("Origin r1")).toBeVisible();
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(scrolled);
+});
+
+test("dialog is named after its item", async ({ page }) => {
+  await page.goto("/?d=fixture:d9");
+  await expect(page.getByRole("dialog", { name: "Fixture d9" })).toBeVisible();
 });

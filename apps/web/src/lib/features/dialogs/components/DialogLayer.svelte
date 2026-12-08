@@ -2,6 +2,7 @@
   import * as Dialog from "#lib/shared/components/ui/dialog/index.ts";
   import type { DialogRef } from "../domain.ts";
   import { getDialogStack } from "../hooks/use-dialog-stack.svelte.ts";
+  import BreadcrumbTitle from "./BreadcrumbTitle.svelte";
   import DialogFrame from "./DialogFrame.svelte";
 
   const OFFSET_PX = 12;
@@ -33,7 +34,7 @@
       ? ''
       : 'opacity-90 brightness-95'}"
   >
-    <Dialog.Title class="sr-only">{ref.kind}: {ref.id}</Dialog.Title>
+    <Dialog.Title class="sr-only"><BreadcrumbTitle crumb={ref} /></Dialog.Title>
     <Dialog.Description class="sr-only">Details of {ref.kind} {ref.id}</Dialog.Description>
     <svelte:boundary>
       <DialogFrame {ref} {i} {latest} />

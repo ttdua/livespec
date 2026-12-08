@@ -29,7 +29,7 @@ test("badge updates live", async ({ page }) => {
 
 test("update arrives without polling", async ({ page }) => {
   await page.goto("/?d=fixture:lv1");
-  await expect(top(page).getByRole("heading", { name: "Fixture lv1" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture lv1" })).toBeVisible();
   await expect.poll(() => liveSubscribers(page)).toBeGreaterThanOrEqual(1);
   await bumpFixture(page, "lv1");
   const urls: string[] = [];
@@ -41,7 +41,7 @@ test("update arrives without polling", async ({ page }) => {
 
 test("mutation reconnects live queries", async ({ page }) => {
   await page.goto("/?d=fixture:lv2");
-  await expect(top(page).getByRole("heading", { name: "Fixture lv2" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture lv2" })).toBeVisible();
   await editFixture(page, "lv2");
   await expect(banner(page)).toBeVisible();
 });
@@ -63,7 +63,7 @@ test("stream released after the page closes", async ({ page, context }) => {
     .toBe(true);
   const other = await context.newPage();
   await other.goto("/?d=fixture:lv3");
-  await expect(top(other).getByRole("heading", { name: "Fixture lv3" })).toBeVisible();
+  await expect(top(other).locator("h2", { hasText: "Fixture lv3" })).toBeVisible();
   await expect.poll(() => liveSubscribers(page)).toBeGreaterThan(baseline);
   await other.close();
   await expect.poll(() => liveSubscribers(page), { timeout: 5000 }).toBeLessThanOrEqual(baseline);
@@ -71,7 +71,7 @@ test("stream released after the page closes", async ({ page, context }) => {
 
 test("banner on change", async ({ page }) => {
   await page.goto("/?d=fixture:lv4");
-  await expect(top(page).getByRole("heading", { name: "Fixture lv4" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture lv4" })).toBeVisible();
   await expect(top(page).getByRole("button", { name: "Submit" })).toBeEnabled();
   await bumpFixture(page, "lv4");
   await expect(banner(page)).toBeVisible();
@@ -81,7 +81,7 @@ test("banner on change", async ({ page }) => {
 
 test("item removed while open", async ({ page }) => {
   await page.goto("/?d=fixture:lv5");
-  await expect(top(page).getByRole("heading", { name: "Fixture lv5" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture lv5" })).toBeVisible();
   await removeFixture(page, "lv5");
   await expect(banner(page)).toBeVisible();
   await top(page).getByRole("button", { name: "Reload" }).click();
@@ -129,7 +129,7 @@ test("eight stacked dialogs keep the app responsive", async ({ page }) => {
   const ids = Array.from({ length: 8 }, (_, n) => `st${n}`);
   await page.goto(`/?${ids.map((id) => `d=fixture:${id}`).join("&")}`);
   await expect(dialogs(page)).toHaveCount(8);
-  await expect(top(page).getByRole("heading", { name: "Fixture st7" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture st7" })).toBeVisible();
   await expect.poll(() => liveSubscribers(page)).toBeGreaterThanOrEqual(8);
   // One stream for the whole stack (the root page has no badge stream).
   await expect.poll(() => open.size).toBeLessThanOrEqual(1);

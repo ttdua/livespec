@@ -55,7 +55,7 @@ test("closing a deep-linked stack", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(top(page).getByRole("heading", { name: "Fixture l7" })).toBeVisible();
+  await expect(top(page).locator("h2", { hasText: "Fixture l7" })).toBeVisible();
   expect(new URL(page.url()).searchParams.getAll("d")).toEqual(["fixture:l7"]);
   await page.goBack();
   // Back leaves the deep-linked entry for the previous page instead of reopening l8.
