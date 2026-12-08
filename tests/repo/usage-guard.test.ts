@@ -25,8 +25,10 @@ const IMPURE: { re: RegExp; label: string }[] = [
 ];
 
 const isTest = (path: string) => path.endsWith(".test.ts");
+const TEST_SUPPORT = /(^|\/)(testing|test-support)(\/|\.|$)|fixtures/;
 const allowedDomainImport = (spec: string) =>
-  spec === "@livespec/contracts" || spec.startsWith("./") || spec.startsWith("../");
+  spec === "@livespec/contracts" ||
+  ((spec.startsWith("./") || spec.startsWith("../")) && !TEST_SUPPORT.test(spec));
 
 function domainViolations(path: string, code: string): string[] {
   const out: string[] = [];
@@ -69,6 +71,9 @@ describe("usage guard", () => {
       'import { sql } from "kysely";',
       'import { readFileSync } from "node:fs";',
       'import { file } from "bun:sqlite";',
+      'import { usageRecord } from "../testing.ts";',
+      'import { rec } from "./fixtures.ts";',
+      'import { rec } from "../test-support/metrics-fixtures.ts";',
     ];
     for (const text of cases) {
       const f = { path: `${DOMAIN}x.ts`, text };

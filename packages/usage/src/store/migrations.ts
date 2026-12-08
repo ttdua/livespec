@@ -135,7 +135,7 @@ export const usageMigrations: ModuleMigrations = {
         await sql`
           create table usage_settings (
             id integer primary key check (id = 1),
-            retention_days integer not null,
+            retention_days integer not null check (retention_days between 1 and 3650),
             version integer not null,
             updated_at integer not null
           )

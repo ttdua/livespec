@@ -120,3 +120,24 @@ test("cost per merged change includes records before the window", async () => {
   if (!r.ok) throw new Error("refused");
   expect(r.value.costPerMergedChange).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
 });
+
+test("the price of a model is resolved once per call", async () => {
+  const seen: string[] = [];
+  const inner = new StaticPriceCatalog([
+    { provider: "p", modelId: "m", rates: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 } },
+  ]);
+  const b = await setupUsage({
+    catalog: {
+      rates(provider, modelId) {
+        seen.push(`${provider}/${modelId}`);
+        return inner.rates(provider, modelId);
+      },
+    },
+  });
+  beds.push(b);
+  for (let i = 0; i < 5; i++) await b.usage.record(rec(`a${i}`, {}));
+  for (let i = 0; i < 5; i++) await b.usage.record(rec(`b${i}`, { modelId: "p/other" }));
+  const r = await b.reports.costs({ ...window, groupBy: "model" });
+  expect(r.ok).toBe(true);
+  expect([...seen].sort()).toEqual(["p/m", "p/other"]);
+});

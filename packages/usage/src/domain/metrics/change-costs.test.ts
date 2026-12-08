@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { costPerChange, costPerMergedChange, costPerPhase } from "./change-costs.ts";
-import { change, costByInput, rec, unpricedCost } from "./fixtures.ts";
+import { change, costByInput, rec, unpricedCost } from "../../test-support/metrics-fixtures.ts";
 
 const A = change("A");
 const B = change("B");

@@ -162,3 +162,20 @@ test("setupUsage dispose stops the sweep", async () => {
   await b.dispose();
   expect(b.scheduler.pending()).toBe(0);
 });
+
+test("an invalid stored retention deletes nothing, warns and still reschedules", async () => {
+  const b = await setupUsage();
+  beds.push(b);
+  const sweep = createRetentionSweep({
+    ...b.deps,
+    scheduler: b.scheduler,
+    settings: { get: async () => ({ version: 1, value: { retentionDays: 0 } }) },
+  });
+  await b.usage.record(usageRecord({ id: idOf("usage-record", "old"), at: new Date(0) }));
+  sweep.start();
+  await sweep.settled();
+  expect((await b.usage.list({})).length).toBe(1);
+  expect(b.logger.entries.some((e) => e.level === "warn")).toBe(true);
+  expect(b.scheduler.pending()).toBe(1);
+  await sweep.stop();
+});

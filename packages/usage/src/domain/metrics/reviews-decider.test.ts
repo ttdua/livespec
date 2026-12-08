@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { decisionFact, requestFact, reviewFact } from "./fixtures.ts";
+import { decisionFact, requestFact, reviewFact } from "../../test-support/metrics-fixtures.ts";
 import { reviewsAndDecider } from "./reviews-decider.ts";
 
 const run = (f: Partial<Parameters<typeof reviewsAndDecider>[0]>) =>

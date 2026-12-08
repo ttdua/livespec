@@ -6,9 +6,11 @@ import {
   SqliteUsage,
   type UsageTables,
 } from "../store/index.ts";
+import { validateUsageSettings } from "../domain/settings.ts";
 import type { UsageDeps } from "./deps.ts";
 
 export const SWEEP_INTERVAL_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
 export type RetentionSweep = {
   run(): Promise<{ records: number; facts: number }>;
@@ -19,6 +21,8 @@ export type RetentionSweep = {
 
 export type RetentionSweepDeps = UsageDeps & {
   scheduler?: Scheduler;
+  /** test hook: replaces the settings source */
+  settings?: Pick<SettingsRepository, "get">;
   /** test hook */
   beforeDelete?: () => Promise<void>;
 };
@@ -32,15 +36,22 @@ const defaultScheduler: Scheduler = {
 
 export function createRetentionSweep(deps: RetentionSweepDeps): RetentionSweep {
   const scheduler = deps.scheduler ?? defaultScheduler;
-  const settings = new SettingsRepository(deps.db);
+  const settings = deps.settings ?? new SettingsRepository(deps.db);
   let stopped = false;
   let cancelTimer: (() => void) | undefined;
   let inProgress: Promise<void> | undefined;
 
   async function run(): Promise<{ records: number; facts: number }> {
     const { value } = await settings.get(deps.clock.now());
+    const checked = validateUsageSettings(value);
+    if (!checked.ok) {
+      deps.logger.warn("usage retention sweep skipped: stored retention is invalid", {
+        retentionDays: value.retentionDays,
+      });
+      return { records: 0, facts: 0 };
+    }
     await deps.beforeDelete?.();
-    const cutoff = new Date(deps.clock.now().getTime() - value.retentionDays * SWEEP_INTERVAL_MS);
+    const cutoff = new Date(deps.clock.now().getTime() - value.retentionDays * DAY_MS);
     return deps.db.transaction().execute(async (trx) => {
       // The transaction only adds outbox tables to the usage ones; the repositories use the latter.
       const handle = trx as unknown as Kysely<UsageTables>;

@@ -1,7 +1,13 @@
 import { idOf, type ChangeId, type UnitId, type UsageRecord } from "@livespec/contracts";
-import { usageRecord } from "../../testing.ts";
-import type { RecordCost } from "../cost.ts";
-import type { AttemptFact, ChangeFact, DecisionFact, RequestFact, ReviewFact } from "../facts.ts";
+import { usageRecord } from "../testing.ts";
+import type { RecordCost } from "../domain/cost.ts";
+import type {
+  AttemptFact,
+  ChangeFact,
+  DecisionFact,
+  RequestFact,
+  ReviewFact,
+} from "../domain/facts.ts";
 
 export const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 export const HOUR = 3_600_000;

@@ -121,6 +121,13 @@ describe("composeApp", () => {
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
   });
 
+  test("composeApp starts the retention sweep", async () => {
+    app = await compose(config());
+    await app.resolve(RetentionSweepToken).settled();
+    const log = await Bun.file(join(dir, "logs", "livespec.log")).text();
+    expect(log).toContain("usage retention sweep finished");
+  });
+
   test("Durable docs service uses the app store", async () => {
     app = await compose(config());
     const docs = app.resolve(DurableDocsToken);

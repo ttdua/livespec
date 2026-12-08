@@ -13,7 +13,7 @@ import {
   rec,
   reviewFact,
   unit,
-} from "./fixtures.ts";
+} from "../../test-support/metrics-fixtures.ts";
 
 describe("computeWorkflowMetrics", () => {
   const a = change("A");

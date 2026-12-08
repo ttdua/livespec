@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { cacheMetrics } from "./cache.ts";
-import { at, rec } from "./fixtures.ts";
+import { at, rec } from "../../test-support/metrics-fixtures.ts";
 import { idOf } from "@livespec/contracts";
 
 const S = idOf("session", "s1");

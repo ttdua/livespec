@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { at, attemptFact, costByInput, rec, unit } from "./fixtures.ts";
+import { at, attemptFact, costByInput, rec, unit } from "../../test-support/metrics-fixtures.ts";
 import { unitMetrics } from "./unit-rounds.ts";
 
 const U1 = unit("u1");

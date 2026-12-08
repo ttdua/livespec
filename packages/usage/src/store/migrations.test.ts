@@ -31,3 +31,14 @@ test("creates the nine usage tables and records the migration", async () => {
   const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
   expect(done.rows.map((r) => r.name)).toContain("202612100100_usage_create_tables");
 });
+
+test("usage_settings refuses a retention outside 1..3650", async () => {
+  store = await createTestStore<Db>({ modules: [usageMigrations] });
+  for (const days of [0, 3651]) {
+    await expect(
+      sql`insert into usage_settings (id, retention_days, version, updated_at) values (1, ${days}, 1, 0)`.execute(
+        store.db,
+      ),
+    ).rejects.toThrow(/CHECK/i);
+  }
+});

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { at, change, changeFact, HOUR, requestFact } from "./fixtures.ts";
+import { at, change, changeFact, HOUR, requestFact } from "../../test-support/metrics-fixtures.ts";
 import { timeMetrics } from "./time.ts";
 
 const run = (f: Partial<Parameters<typeof timeMetrics>[0]>) =>

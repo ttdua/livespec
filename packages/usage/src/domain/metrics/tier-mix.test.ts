@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { at, rec } from "./fixtures.ts";
+import { at, rec } from "../../test-support/metrics-fixtures.ts";
 import { tierMix } from "./tier-mix.ts";
 
 const s = (n: number) => idOf("session", `s${n}`);

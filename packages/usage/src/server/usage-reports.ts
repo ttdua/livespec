@@ -14,7 +14,7 @@ import {
   type TierShares,
   type WorkflowMetrics,
 } from "../domain/metrics/index.ts";
-import { resolvePrice, type PriceCatalog } from "../domain/prices.ts";
+import { resolvePrice, type PriceCatalog, type ResolvedPrice } from "../domain/prices.ts";
 import { createFactRepository, PriceRepository, SqliteUsage } from "../store/index.ts";
 import type { UsageDeps } from "./deps.ts";
 import { validateWindow } from "./query-validation.ts";
@@ -48,7 +48,15 @@ async function recordPricer(
   catalog: PriceCatalog,
 ): Promise<(r: UsageRecord) => RecordCost> {
   const book = await prices.book();
-  return (r) => costOf(r.tokens, resolvePrice(r.modelId, book, catalog));
+  const resolved = new Map<string, ResolvedPrice>();
+  return (r) => {
+    let price = resolved.get(r.modelId);
+    if (price === undefined) {
+      price = resolvePrice(r.modelId, book, catalog);
+      resolved.set(r.modelId, price);
+    }
+    return costOf(r.tokens, price);
+  };
 }
 
 const filters = (q: { projectId?: ProjectId; changeId?: ChangeId }) => ({
