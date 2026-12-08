@@ -19,7 +19,7 @@
 ## Global Constraints
 
 - **Bun and packages.** Bun only. Pin exact versions. Every `package.json` has `"license": "SEE LICENSE IN LICENSE.md"`, `"private": true` and `"type": "module"`.
-- **Dependencies.** The only new third-party dependency is `@agentclientprotocol/sdk` `2.13.0`, in `packages/model-pools`. `@earendil-works/pi-ai` uses `1.8.0`, the version `packages/store` pins. `kysely` uses `0.29.9`.
+- **Dependencies.** The only new third-party dependencies are `@agentclientprotocol/sdk` `2.13.0` and its required peer `zod` `4.6.7`, both in `packages/model-pools`. The SDK parses every ACP message with generated `zod/v4` schemas (no Standard Schema hook), so `zod` is declared explicitly. Our code does not import `zod`. Our validation keeps the domain `IssueCollector` pattern, with no schema library (user decision 2026-12-08). `@earendil-works/pi-ai` uses `1.8.0`, the version `packages/store` pins. `kysely` uses `0.29.9`.
 - **Domain purity.** `src/domain/` imports only `@livespec/contracts` and relative domain files. It contains no `Date.now()`, `new Date()`, `Math.random()`, `Bun.` or `process.`.
 - **Package boundaries.** `packages/*` never import `@livespec/di`. No module reads `process.env`; the probe child inherits the environment through `Bun.spawn` defaults. `@livespec/model-pools` does not import `@livespec/projects`.
 - **Migrations.** The migration name is `202612100000_pools_create_tables`, module `pools`.

@@ -52,6 +52,6 @@ on it.
   fake ACP agent fixture).
 - Changed: `packages/contracts` (`ModelScoring`, `validateModelScoring`, decider contract suite);
   `apps/web/src/lib/server/composition` (migrations, token, binding).
-- New dependency: `@agentclientprotocol/sdk` 2.13.0 (exact pin) in `@livespec/model-pools`. It reuses
+- New dependencies: `@agentclientprotocol/sdk` 2.13.0 and its required peer `zod` 4.6.7 (exact pins) in `@livespec/model-pools`. The SDK validates ACP messages with `zod`. It reuses
   `@earendil-works/pi-ai` 1.8.0, which the workspace already pins.
 - Unblocks #35, #36, #42 and #44. The pools settings UI (#57) builds on the service.

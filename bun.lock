@@ -105,6 +105,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "zod": "4.6.7",
       },
     },
     "packages/projects": {
