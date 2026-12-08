@@ -16,7 +16,7 @@
 - **Branch**: `change/skill-library`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`. The worktree branch `skill-library` was fast-forward merged into `change/skill-library` (`258b1fd..d44b351`, 22 commits), and the feature branch was pushed to `origin`. The remote branch did not exist before this push.
-- **PR URL**: `N/A` (to be filled in after the PR prompt)
+- **PR URL**: https://github.com/ttdua/livespec/pull/115 (`feat(skill-library): app-level skill library with pinned per-session delivery`, closes #62)
 
 ---
 
@@ -31,7 +31,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (to be updated after the PR prompt)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/115#issuecomment-7515355888)
 
 ---
 
