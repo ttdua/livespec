@@ -18,6 +18,8 @@ import {
   EventBusToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
+  InputQueueToken,
+  RoutingLogToken,
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
@@ -84,6 +86,16 @@ describe("composeApp", () => {
     expect(await app.resolve(ProjectsToken).list()).toEqual([]);
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
     app.resolve(AppSettingsToken);
+    const migrations = await app
+      .resolve(StoreToken)
+      .selectFrom("kysely_migration" as never)
+      .select("name" as never)
+      .execute();
+    expect(migrations.map((m) => (m as { name: string }).name)).toContain(
+      "202612080100_inputs_create_tables",
+    );
+    app.resolve(InputQueueToken);
+    app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);

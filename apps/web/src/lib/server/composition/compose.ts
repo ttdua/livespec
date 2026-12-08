@@ -18,6 +18,7 @@ import {
   type KnownTokens,
 } from "@livespec/forge";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
+import { inputsMigrations } from "@livespec/inputs";
 import { projectsMigrations } from "@livespec/projects";
 import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
@@ -72,7 +73,12 @@ export async function composeApp(
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
     });
-    await migrateToLatest(store, [storeMigrations, forgeMigrations, projectsMigrations]);
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+    ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
       gh: createGhCli({ knownTokens }),

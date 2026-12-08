@@ -29,6 +29,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/repo-git": "workspace:*",
