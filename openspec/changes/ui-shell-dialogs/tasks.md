@@ -2,12 +2,12 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add exact-pinned `tailwindcss`, `@tailwindcss/vite`, `bits-ui`, `tailwind-variants`, `tailwind-merge`, `clsx`, `tw-animate-css`, `@lucide/svelte` and `valibot` to `apps/web`, and `@playwright/test` to the root (design D2, D10)
-- [ ] 1.2 Wire `@tailwindcss/vite` in `apps/web/vite.config.ts`; add `src/app.css` with light and dark tokens; import it from a root `src/routes/+layout.svelte`
-- [ ] 1.3 Add `apps/web/components.json` with `#lib/shared/...` aliases; add shadcn-svelte `button`, `dialog`, `badge`, `breadcrumb`, `scroll-area`, `collapsible`, `dropdown-menu`, `radio-group`, `textarea` under `src/lib/shared/components/ui/` and `cn` in `src/lib/shared/utils/cn.ts`
-- [ ] 1.4 Repo test forbidding `$lib` imports under `apps/web/src/` (`tests/repo/web.test.ts`); verify the shadcn-svelte CLI with `#lib` aliases (fallback: copy the components by hand) and filter the structure check's R4 findings under `shared/components/ui/`
-- [ ] 1.5 Playwright config (root `playwright.config.ts`, dev-server `webServer` with a temporary `LIVESPEC_DATA_DIR`), `test:e2e` script, CI step installing Chromium and running it after `check`; update repo CI/scripts tests
-- [ ] 1.6 E2E: dark and light token check on `/` (`tests/e2e/theme.e2e.ts`)
+- [x] 1.1 Add exact-pinned `tailwindcss`, `@tailwindcss/vite`, `bits-ui`, `tailwind-variants`, `tailwind-merge`, `clsx`, `tw-animate-css`, `@lucide/svelte` and `valibot` to `apps/web`, and `@playwright/test` to the root (design D2, D10)
+- [x] 1.2 Wire `@tailwindcss/vite` in `apps/web/vite.config.ts`; add `src/app.css` with light and dark tokens; import it from a root `src/routes/+layout.svelte`
+- [x] 1.3 Add `apps/web/components.json` with `#lib/shared/...` aliases; add shadcn-svelte `button`, `dialog`, `badge`, `breadcrumb`, `scroll-area`, `collapsible`, `dropdown-menu`, `radio-group`, `textarea` under `src/lib/shared/components/ui/` and `cn` in `src/lib/shared/utils/cn.ts`
+- [x] 1.4 Repo test forbidding `$lib` imports under `apps/web/src/` (`tests/repo/web.test.ts`); verify the shadcn-svelte CLI with `#lib` aliases (fallback: copy the components by hand) and filter the structure check's R4 findings under `shared/components/ui/`
+- [x] 1.5 Playwright config (root `playwright.config.ts`, dev-server `webServer` with a temporary `LIVESPEC_DATA_DIR`), `test:e2e` script, CI step installing Chromium and running it after `check`; update repo CI/scripts tests
+- [x] 1.6 E2E: dark and light token check on `/` (`tests/e2e/theme.e2e.ts`)
 
 ## 2. Dialog stack domain and URL codec
 
