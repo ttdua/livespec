@@ -122,3 +122,21 @@ test("default limit is twenty results", async () => {
   const svc = await seededService(25);
   expect(await svc.search(p1, "cache")).toHaveLength(20);
 });
+
+test.each(["!!!", "--"])("punctuation-only query %s matches nothing", async (q) => {
+  const svc = await seededService(3);
+  expect(await svc.search(p1, q)).toEqual([]);
+});
+
+test("empty term after a kind prefix still lists the kind", async () => {
+  const svc = await seededService(3);
+  expect(await svc.search(p1, "chg:")).toHaveLength(3);
+});
+
+test("short term needs a word prefix, not a substring", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("Per-IP cap", { kind: "unit" }));
+  const svc = createReferenceSearch({ db, tracer: recordingTracer() });
+  expect(await svc.search(p1, "u:ap")).toEqual([]);
+  expect(await svc.search(p1, "u:ca")).toHaveLength(1);
+});

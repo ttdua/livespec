@@ -7,6 +7,9 @@ test("classifyTitle tiers", () => {
   expect(classifyTitle(parseQuery("cahce"), "Cache warmup", "")).toBe(2);
   expect(classifyTitle(parseQuery("re"), "Per-IP cap", "docs/retry")).toBe(2);
   expect(classifyTitle(parseQuery("zebra"), "Per-IP cap", "")).toBeUndefined();
+  expect(classifyTitle(parseQuery("ap"), "Per-IP cap", "")).toBeUndefined();
+  expect(classifyTitle(parseQuery(""), "Per-IP cap", "")).toBe(1);
+  expect(classifyTitle(parseQuery("!!!"), "Per-IP cap", "")).toBeUndefined();
   expect(classifyTitle(parseQuery("zq"), "Per-IP cap", "")).toBeUndefined();
 });
 

@@ -33,6 +33,7 @@ function wordMatches(word: string, titleWords: readonly string[]): boolean {
 }
 
 export function fuzzyTitleMatch(words: readonly string[], title: string): boolean {
+  if (words.length === 0) return false;
   const titleWords = splitWords(title.toLowerCase());
   return words.every((w) => wordMatches(w, titleWords));
 }

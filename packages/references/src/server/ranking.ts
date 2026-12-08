@@ -16,10 +16,15 @@ export function clampLimit(limit?: number): number {
 
 /** Title tier: 1 title contains the term, 2 fuzzy title match (or word prefix for short terms). */
 export function classifyTitle(query: SearchQuery, title: string, path: string): 1 | 2 | undefined {
-  if (title.toLowerCase().includes(query.term)) return 1;
+  if (containsTerm(query.term, title)) return 1;
   if (fuzzyTitleMatch(query.words, title)) return 2;
   if (query.term.length < SHORT_TERM && hasWordPrefix(query.term, title, path)) return 2;
   return undefined;
+}
+
+/** Substring containment applies to the empty term and to terms of at least three characters. */
+function containsTerm(term: string, title: string): boolean {
+  return (term === "" || term.length >= SHORT_TERM) && title.toLowerCase().includes(term);
 }
 
 function hasWordPrefix(term: string, title: string, path: string): boolean {

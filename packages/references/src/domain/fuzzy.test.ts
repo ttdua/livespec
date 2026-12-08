@@ -10,6 +10,7 @@ describe("fuzzyTitleMatch", () => {
     [["re"], "Retry-After header", true],
     [["ab"], "ac", false],
     [["équipe"], "Équipe Retry", true],
+    [[], "Per-IP cap", false],
   ] as const)("%j vs %s", (words, title, expected) => {
     expect(fuzzyTitleMatch(words, title)).toBe(expected);
   });
