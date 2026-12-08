@@ -1,0 +1,16 @@
+import { expect, test } from "bun:test";
+import { createTestStore } from "@livespec/store/testing";
+import { sql } from "kysely";
+import { referencesMigrations } from "./migrations.ts";
+import type { ReferencesTables } from "./schema.ts";
+
+test("migration creates the items table and a trigram FTS table", async () => {
+  const { db } = await createTestStore<ReferencesTables & never>({
+    modules: [referencesMigrations],
+  });
+  const { rows } = await sql<{ name: string; sql: string }>`
+    select name, sql from sqlite_master where name in ('reference_items', 'reference_items_fts')
+  `.execute(db);
+  expect(rows.map((r) => r.name).sort()).toEqual(["reference_items", "reference_items_fts"]);
+  expect(rows.find((r) => r.name === "reference_items_fts")?.sql).toContain("trigram");
+});

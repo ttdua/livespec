@@ -1,0 +1,79 @@
+import { expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import { createTestStore } from "@livespec/store/testing";
+import { sql, type Kysely } from "kysely";
+import type { IndexedItem } from "../server/item-source.ts";
+import { removeItem, upsertItem } from "./item-index.ts";
+import { referencesMigrations } from "./migrations.ts";
+import type { ReferencesTables } from "./schema.ts";
+
+const p1 = idOf("project", "p1");
+const p2 = idOf("project", "p2");
+
+async function setup(): Promise<Kysely<ReferencesTables>> {
+  const { db } = await createTestStore<ReferencesTables & never>({
+    modules: [referencesMigrations],
+  });
+  return db as unknown as Kysely<ReferencesTables>;
+}
+
+function item(over: Partial<IndexedItem> = {}): IndexedItem {
+  return {
+    kind: "change",
+    id: "c1",
+    version: 1,
+    title: "First title",
+    path: "a/b",
+    text: "body",
+    state: "open",
+    open: true,
+    updatedAt: new Date(1_700_000_000_000),
+    ...over,
+  };
+}
+
+async function ftsTitles(db: Kysely<ReferencesTables>): Promise<string[]> {
+  const { rows } = await sql<{ title: string }>`select title from reference_items_fts`.execute(db);
+  return rows.map((r) => r.title);
+}
+
+test("upserting twice keeps one row and one FTS row with the new data", async () => {
+  const db = await setup();
+  await upsertItem(db, p1, item());
+  await upsertItem(db, p1, item({ version: 2, title: "Second title" }));
+  const rows = await db.selectFrom("reference_items").selectAll().execute();
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.version).toBe(2);
+  expect(await ftsTitles(db)).toEqual(["Second title"]);
+});
+
+test("text is capped at 32000 characters", async () => {
+  const db = await setup();
+  await upsertItem(db, p1, item({ text: "x".repeat(40_000) }));
+  const row = await db.selectFrom("reference_items").select("text").executeTakeFirstOrThrow();
+  expect(row.text).toHaveLength(32_000);
+});
+
+test("removing an absent item does not fail", async () => {
+  const db = await setup();
+  await removeItem(db, p1, "change", "nope");
+});
+
+test("projects are independent", async () => {
+  const db = await setup();
+  await upsertItem(db, p1, item());
+  await upsertItem(db, p2, item());
+  await removeItem(db, p1, "change", "c1");
+  const rows = await db.selectFrom("reference_items").select("project_id").execute();
+  expect(rows.map((r) => r.project_id)).toEqual(["p2"]);
+  expect(await ftsTitles(db)).toHaveLength(1);
+});
+
+test("open is stored as 1/0 and updated_at as epoch ms", async () => {
+  const db = await setup();
+  await upsertItem(db, p1, item({ open: true }));
+  await upsertItem(db, p1, item({ id: "c2", open: false }));
+  const rows = await db.selectFrom("reference_items").selectAll().orderBy("item_id").execute();
+  expect(rows.map((r) => r.open)).toEqual([1, 0]);
+  expect(rows[0]?.updated_at).toBe(1_700_000_000_000);
+});
