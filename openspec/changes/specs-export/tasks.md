@@ -27,7 +27,7 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Add to `packages/repo-git/test/acceptance.e2e.test.ts` (authenticated HTTP server): application identity on the export commit, pull request diff shows the spec changes, unchanged docs still push, dirty and untracked files refused, excluded files do not block, token never logged on export and push
+- [x] 4.1 Add to `packages/repo-git/test/acceptance.e2e.test.ts` (authenticated HTTP server): application identity on the export commit, pull request diff shows the spec changes, unchanged docs still push, dirty and untracked files refused, excluded files do not block, token never logged on export and push
 
 ## 5. Composition binding
 
