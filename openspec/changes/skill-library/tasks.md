@@ -43,12 +43,12 @@ Blocked by: 1
 
 Blocked by: 2, 3, 4
 
-- [ ] 5.1 `createSkillLibrary(deps)` (`src/server/skill-library.ts`), split by area: `import-source.ts`, `update-source.ts`, `project-settings.ts`, `pin.ts`, `reuse.ts`, `deliver.ts`, `record.ts`, `prepare-session.ts` and `queries.ts` under `src/server/`. Source commands run one at a time through a serial chain; `prepareSession` runs one at a time per session id
-- [ ] 5.2 Import and update (`source-exists` for a repeated source): fetch outside the transaction, discover, check names, write in one transaction; the source revision; tests for every import, update and orphan scenario using the folder fetcher and `StaticSourceFetcher`
-- [ ] 5.3 Project settings: list with defaults, set, restore the default
-- [ ] 5.4 `prepareSession`: reuse a stored record (a different method or worktree is `invalid-request`); otherwise read pack skills and validate them, resolve the set, pin it, store pack skill files, materialise, scan collisions, deliver per method (for `project-dir`, excludes before links; an exclude failure is `exclude-failed`), and store the record in one transaction. Covers the pinning, materialisation, flag (with `ScriptedAgentSession`), `project-dir` (with `GitCli` fixture), inline, collision and record scenarios
-- [ ] 5.5 `deliveryFor` and the list queries (`listSources`, `listSkills`, `listVersions`)
-- [ ] 5.6 Traced wrapper (`src/server/traced.ts`): spans `skills.<command>` with `error.code`, and a log of failed imports and updates
+- [x] 5.1 `createSkillLibrary(deps)` (`src/server/skill-library.ts`), split by area: `import-source.ts`, `update-source.ts`, `project-settings.ts`, `pin.ts`, `reuse.ts`, `deliver.ts`, `record.ts`, `prepare-session.ts` and `queries.ts` under `src/server/`. Source commands run one at a time through a serial chain; `prepareSession` runs one at a time per session id
+- [x] 5.2 Import and update (`source-exists` for a repeated source): fetch outside the transaction, discover, check names, write in one transaction; the source revision; tests for every import, update and orphan scenario using the folder fetcher and `StaticSourceFetcher`
+- [x] 5.3 Project settings: list with defaults, set, restore the default
+- [x] 5.4 `prepareSession`: reuse a stored record (a different method or worktree is `invalid-request`); otherwise read pack skills and validate them, resolve the set, pin it, store pack skill files, materialise, scan collisions, deliver per method (for `project-dir`, excludes before links; an exclude failure is `exclude-failed`), and store the record in one transaction. Covers the pinning, materialisation, flag (with `ScriptedAgentSession`), `project-dir` (with `GitCli` fixture), inline, collision and record scenarios
+- [x] 5.5 `deliveryFor` and the list queries (`listSources`, `listSkills`, `listVersions`)
+- [x] 5.6 Traced wrapper (`src/server/traced.ts`): spans `skills.<command>` with `error.code`, and a log of failed imports and updates
 
 ## 6. Composition root wiring
 
