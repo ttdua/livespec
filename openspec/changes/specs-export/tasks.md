@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `specs.exported { changeId, sha }` to `EventPayloads` and `EVENT_TYPES` in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (24 types, sample, payload check)
-- [ ] 1.2 Add contract tests to `describeGitContract` (`packages/contracts/src/testing/git.ts`) for "GitPort working files" and "GitPort working file paths" (written files listed and committed, untracked files listed, removed file leaves the next commit, path escape refused, prefix does not match a sibling directory)
-- [ ] 1.3 Add `listFiles`, `writeFiles`, `removeFiles` to `GitPort` (`packages/contracts/src/ports/git/port.ts`) with a shared path check `isWorkingPath` in `packages/contracts/src/ports/git/parts/working-paths.ts`, and implement them in `InMemoryGit` (`packages/contracts/src/ports/git/fake.ts`) so the `InMemoryGit` contract run passes
-- [ ] 1.4 Implement `listFiles` (`git ls-files --cached --others --exclude-standard -z`, keep paths present on disk), `writeFiles` and `removeFiles` in `packages/repo-git/src/git-cli/git-cli.ts` with the same path check, `:(literal)` pathspec and symlink rules (list links, remove links not targets, refuse writes through a symlinked ancestor; tested in `packages/repo-git/test/git-cli.test.ts`); the `GitCli` contract run (`packages/repo-git/test/git-cli.contract.test.ts`) and the full `bun test` pass
+- [x] 1.1 Add `specs.exported { changeId, sha }` to `EventPayloads` and `EVENT_TYPES` in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (24 types, sample, payload check)
+- [x] 1.2 Add contract tests to `describeGitContract` (`packages/contracts/src/testing/git.ts`) for "GitPort working files" and "GitPort working file paths" (written files listed and committed, untracked files listed, removed file leaves the next commit, path escape refused, prefix does not match a sibling directory)
+- [x] 1.3 Add `listFiles`, `writeFiles`, `removeFiles` to `GitPort` (`packages/contracts/src/ports/git/port.ts`) with a shared path check `isWorkingPath` in `packages/contracts/src/ports/git/parts/working-paths.ts`, and implement them in `InMemoryGit` (`packages/contracts/src/ports/git/fake.ts`) so the `InMemoryGit` contract run passes
+- [x] 1.4 Implement `listFiles` (`git ls-files --cached --others --exclude-standard -z`, keep paths present on disk), `writeFiles` and `removeFiles` in `packages/repo-git/src/git-cli/git-cli.ts` with the same path check, `:(literal)` pathspec and symlink rules (list links, remove links not targets, refuse writes through a symlinked ancestor; tested in `packages/repo-git/test/git-cli.test.ts`); the `GitCli` contract run (`packages/repo-git/test/git-cli.contract.test.ts`) and the full `bun test` pass
 
 ## 2. RepoWorkspace directory commit
 
