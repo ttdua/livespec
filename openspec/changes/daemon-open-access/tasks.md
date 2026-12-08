@@ -40,8 +40,8 @@ Blocked by: 1, 2
 
 Blocked by: none
 
-- [ ] 4.1 Add `apps/web/src/lib/server/mcp/serve.ts` exporting `serveMcp({ locals, request })`, and make `apps/web/src/routes/mcp/+server.ts` export it as `POST`, `GET` and `DELETE`
-- [ ] 4.2 Make `tests/web/mcp-route.test.ts` call `serveMcp` in `resolve` instead of its inline copy, and add a case: `GET` through `serveMcp` answers 405 with `Allow: POST`
+- [x] 4.1 Add `apps/web/src/lib/server/mcp/serve.ts` exporting `serveMcp({ locals, request })`, and make `apps/web/src/routes/mcp/+server.ts` export it as `POST`, `GET` and `DELETE`
+- [x] 4.2 Make `tests/web/mcp-route.test.ts` call `serveMcp` in `resolve` instead of its inline copy, and add a case: `GET` through `serveMcp` answers 405 with `Allow: POST`
 
 ## 5. Executable end-to-end tests
 
