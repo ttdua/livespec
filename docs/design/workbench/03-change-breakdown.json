@@ -57,37 +57,11 @@
   ]
  ],
  [
-  "app-shell",
-  "web-remote-platform",
-  "Live stream idle timeout and heartbeat, guard tests, remote tracing, remote file structure test",
-  [
-   "ui-shell-dialogs",
-   "observability"
-  ]
- ],
- [
-  "app-shell",
-  "app-config-settings-view",
-  "Settings view of AppConfig with sources and redacted secrets; field-mapped write issues",
-  [
-   "app-config"
-  ]
- ],
- [
   "foundation",
   "domain-contracts",
   "Shared ids and value types, ports (forge, git, verify, decider, agent session, usage, clock, events), domain event catalog, in-memory fakes",
   [
    "repo-scaffold"
-  ]
- ],
- [
-  "foundation",
-  "app-events",
-  "App-level domain events (no project) on the EventBus, published after commit",
-  [
-   "domain-contracts",
-   "sqlite-store"
   ]
  ],
  [
@@ -173,39 +147,6 @@
   ]
  ],
  [
-  "workflow-core",
-  "inputs-remote-ready",
-  "List reads and live events for Inputs and routing records",
-  [
-   "inputs"
-  ]
- ],
- [
-  "workflow-core",
-  "references-remote-ready",
-  "Resolve many references and the chips of many texts at once",
-  [
-   "references-search"
-  ]
- ],
- [
-  "workflow-core",
-  "durable-docs-remote-ready",
-  "Open deltas in one read; delta, lock and version events",
-  [
-   "durable-docs"
-  ]
- ],
- [
-  "workflow-core",
-  "project-settings-remote-ready",
-  "Publish app settings changes",
-  [
-   "project-settings",
-   "app-events"
-  ]
- ],
- [
   "repo-git",
   "repo-workspace",
   "Clone to ~/ls_projects, pushurl guard, change and unit worktrees, unit merge, main fast-forward, cleanup, guarded push",
@@ -228,14 +169,6 @@
   "Render durable docs plus delta into specs/ and commit on the change branch",
   [
    "durable-docs",
-   "repo-workspace"
-  ]
- ],
- [
-  "repo-git",
-  "repo-workspace-remote-ready",
-  "Clone with progress events and cancel",
-  [
    "repo-workspace"
   ]
  ],
@@ -265,15 +198,6 @@
   ]
  ],
  [
-  "forge",
-  "forge-accounts-remote-ready",
-  "Stored scope reports, bounded check of all connections, connection events",
-  [
-   "forge-accounts",
-   "app-events"
-  ]
- ],
- [
   "decider",
   "model-pools",
   "Orchestrator and worker pools, ACP agent registry and model discovery, concurrency limits, tier/tags/traits, pi registry traits",
@@ -297,15 +221,6 @@
   "Decider list (Jev and compatible), strategies, answer validation, records, model scoring",
   [
    "decider-rules"
-  ]
- ],
- [
-  "decider",
-  "model-pools-remote-ready",
-  "Publish pool changes",
-  [
-   "model-pools",
-   "app-events"
   ]
  ],
  [
@@ -395,15 +310,6 @@
    "sqlite-store",
    "domain-contracts",
    "composition-root"
-  ]
- ],
- [
-  "usage",
-  "usage-remote-ready",
-  "Usage of many changes in one read, field issues, usage settings event",
-  [
-   "usage-metrics",
-   "app-events"
   ]
  ],
  [
@@ -617,7 +523,101 @@
   ]
  ],
  [
-  "web-ui",
+  "remote-functions",
+  "web-remote-platform",
+  "Live stream idle timeout and heartbeat, guard tests, remote tracing, remote file structure test",
+  [
+   "ui-shell-dialogs",
+   "observability"
+  ]
+ ],
+ [
+  "remote-functions",
+  "app-config-settings-view",
+  "Settings view of AppConfig with sources and redacted secrets; field-mapped write issues",
+  [
+   "app-config"
+  ]
+ ],
+ [
+  "remote-functions",
+  "app-events",
+  "App-level domain events (no project) on the EventBus, published after commit",
+  [
+   "domain-contracts",
+   "sqlite-store"
+  ]
+ ],
+ [
+  "remote-functions",
+  "inputs-remote-ready",
+  "List reads and live events for Inputs and routing records",
+  [
+   "inputs"
+  ]
+ ],
+ [
+  "remote-functions",
+  "references-remote-ready",
+  "Resolve many references and the chips of many texts at once",
+  [
+   "references-search"
+  ]
+ ],
+ [
+  "remote-functions",
+  "durable-docs-remote-ready",
+  "Open deltas in one read; delta, lock and version events",
+  [
+   "durable-docs"
+  ]
+ ],
+ [
+  "remote-functions",
+  "project-settings-remote-ready",
+  "Publish app settings changes",
+  [
+   "project-settings",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "repo-workspace-remote-ready",
+  "Clone with progress events and cancel",
+  [
+   "repo-workspace"
+  ]
+ ],
+ [
+  "remote-functions",
+  "forge-accounts-remote-ready",
+  "Stored scope reports, bounded check of all connections, connection events",
+  [
+   "forge-accounts",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "model-pools-remote-ready",
+  "Publish pool changes",
+  [
+   "model-pools",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
+  "usage-remote-ready",
+  "Usage of many changes in one read, field issues, usage settings event",
+  [
+   "usage-metrics",
+   "app-events"
+  ]
+ ],
+ [
+  "remote-functions",
   "ui-shell-dialogs-remote-ready",
   "Align the merged shell and dialogs with the remote functions rules",
   [

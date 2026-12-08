@@ -262,7 +262,7 @@ The persistence foundation: Kysely on `bun:sqlite`, migrations, transactions and
 
 - `repo-scaffold` #2 (must be merged first)
 
-Unblocks: `composition-root` #72, `app-events` #105, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `model-pools` #34, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+Unblocks: `composition-root` #72, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `model-pools` #34, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62, `app-events` #105.
 
 ### Design references
 
@@ -334,7 +334,7 @@ One typed bootstrap config, read once at start from argv, env, `config.toml` and
 
 - `app-daemon` #16 (must be merged first)
 
-Unblocks: `composition-root` #72, `app-config-settings-view` #104, `ui-settings-library` #64.
+Unblocks: `composition-root` #72, `ui-settings-library` #64, `app-config-settings-view` #104.
 
 ### Design references
 
@@ -497,146 +497,6 @@ Other references:
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
-## `web-remote-platform` (#103)
-
-**Change name:** `web-remote-platform` · **Module:** `app-shell` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/web-remote-platform --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff web-remote-platform
-
-Context: change `web-remote-platform` of the livespec workbench, GitHub issue ttdua/livespec#103.
-Goal: Make the web server safe and observable for remote functions and live streams.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), observability (#73).
-Capabilities (modified specs): app-daemon, observability, repo-scaffold; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Make the web server safe and observable for remote functions and live streams.
-
-### In scope (approved)
-
-- Today the binary's `Bun.serve` (`apps/web/src/main.ts`) sets no `idleTimeout`, so an idle response is cut after Bun's default 10 s; reproduced: an event stream quiet for 13 s is reset at 12 s. The adapter handler's `server.timeout(request, 0)` for `text/event-stream` saves it, but nothing tests that path.
-- Live streams: `idleTimeout` set on the daemon's server, a heartbeat comment on event streams every 15 s, and an end-to-end test through the compiled binary that a stream idle for 20 s stays open and that closing it aborts `request.signal`.
-- Guard tests: a remote `POST` and a live `GET` are refused without the URL token cookie, with a foreign `Origin` and with a foreign `Host`, and accepted with them.
-- Tracing: each remote call is a span `remote:<file>/<name>` (today one span per HTTP request named by the opaque `/_app/remote/<hash>` path); a live stream has a span that ends when the stream ends; validation failures are logged at `debug` without values.
-- Repository test for remote files: a `*.remote.ts` lives under `src/lib/features/<feature>/remote/` (or `src/routes/` for the existing dev files), exports only remote functions, and is imported by a page, a hook or `hooks.server.ts`.
-
-### Out of scope
-
-- Any change to `ui-shell-dialogs` code before it is merged; this change starts after it.
-
-### Acceptance criteria
-
-- A live stream quiet for 20 s through the compiled binary stays open.
-- Closing a live stream stops its server generator.
-- A remote call shows up in traces under its function name.
-- A remote file that no page or hook imports fails the repository test.
-
-### Provides to later changes
-
-The transport and tracing every `ui-*` live screen relies on.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `ui-shell-dialogs` #49 (must be merged first)
-- `observability` #73 (must be merged first)
-
-Unblocks: `ui-shell-dialogs-remote-ready` #109.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [30-platform.md › Observability (Sentry protocol, Rustrak)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#observability-sentry-protocol-rustrak)
-- [30-platform.md › 1. Tech stack](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1-tech-stack)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `app-config-settings-view` (#104)
-
-**Change name:** `app-config-settings-view` · **Module:** `app-shell` · **Wave:** 4
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/app-config-settings-view --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff app-config-settings-view
-
-Context: change `app-config-settings-view` of the livespec workbench, GitHub issue ttdua/livespec#104.
-Goal: A settings view of the app config that is safe to send to the browser.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: app-config (#71).
-Capabilities (modified specs): app-config; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-A settings view of the app config that is safe to send to the browser.
-
-### In scope (approved)
-
-- Today the config store reads `ConfigFileValues` with `telemetry.dsn` in clear, so a settings page that returned it would send the DSN to the browser (`30-platform.md` §1b).
-- `readSettingsView()`: every editable setting with its value, its source (`file`, `env`, `argv`, `default`) and whether the UI may change it (a value set by env or argv is read-only); secrets reported as `{ set: boolean }`, never their value.
-- Write issues carry a field name from a documented mapping (`telemetry.dsn` → `_dsn`, …); a TOML parse failure is a form-level issue, not `path: ""`.
-- Writing a secret: an empty value keeps the stored one; an explicit clear removes it.
-
-### Out of scope
-
-- The settings page (`ui-settings-library`).
-
-### Acceptance criteria
-
-- No value of `readSettingsView()` contains the DSN.
-- A value set through env is reported as read-only with source `env`.
-- Every write issue maps to a field name or to the form.
-
-### Provides to later changes
-
-The read and write API of the app settings page.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `app-config` #71 (must be merged first)
-
-Unblocks: `ui-settings-library` #64.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [30-platform.md › Bootstrap config (`AppConfig`)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#bootstrap-config-appconfig)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
 ## `domain-contracts` (#18)
 
 **Change name:** `domain-contracts` · **Module:** `foundation` · **Wave:** 1
@@ -687,7 +547,7 @@ The port interfaces and fakes that most later changes depend on: get the shapes 
 
 - `repo-scaffold` #2 (must be merged first)
 
-Unblocks: `composition-root` #72, `app-events` #105, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `role-prompts` #41, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62.
+Unblocks: `composition-root` #72, `project-settings` #19, `durable-docs` #20, `inputs` #26, `references-search` #27, `repo-workspace` #28, `forge-accounts` #31, `model-pools` #34, `mcp-server` #38, `role-prompts` #41, `usage-metrics` #45, `workflow-packs` #61, `skill-library` #62, `app-events` #105.
 
 ### Design references
 
@@ -695,75 +555,6 @@ Unblocks: `composition-root` #72, `app-events` #105, `project-settings` #19, `du
 - [20-agents.md › Capability tags, revised for per-session choice (proposal; supersedes the 17-tag list)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#capability-tags-revised-for-per-session-choice-proposal-supersedes-the-17-tag-list)
 - [01-workflow.md › 10. Sessions and models](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#10-sessions-and-models)
 - [01-workflow.md › 12. Forge (v1)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#12-forge-v1)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `app-events` (#105)
-
-**Change name:** `app-events` · **Module:** `foundation` · **Wave:** 2
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/app-events --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff app-events
-
-Context: change `app-events` of the livespec workbench, GitHub issue ttdua/livespec#105.
-Goal: Domain events for app-level data.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: domain-contracts (#18), sqlite-store (#17).
-Capabilities (modified specs): domain-contracts, sqlite-store; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Domain events for app-level data.
-
-### In scope (approved)
-
-- Today every domain event carries a `projectId`, so changes to app-level data (pools, forge connections, app settings, skill and MCP libraries) have no event a `query.live` can wait on (`30-platform.md` §1b).
-- App events: the same envelope without `projectId` (`id`, `type`, `occurredAt`, `payload`), a separate closed catalog `APP_EVENT_TYPES` with `app.settings-changed { version, changed }`, `pools.changed { scope: "orchestrator" | "worker", agentId?, modelId? }` and `forge.connection-changed { connectionKey }`.
-- `EventBus` delivers app events with the same ordering and failure rules; subscribers filter by type; the fake records them.
-- The store's transaction helper records app events and publishes them after commit, like project events.
-
-### Out of scope
-
-- Emitting the new events (the `*-remote-ready` changes do).
-
-### Acceptance criteria
-
-- An app event published after commit reaches a subscriber of its type, and a rolled-back unit publishes nothing.
-- Project events and app events cannot be mixed up by type (typecheck).
-- The EventBus contract suite covers app events for the fake and the system bus.
-
-### Provides to later changes
-
-App events that `project-settings-remote-ready`, `model-pools-remote-ready` and `forge-accounts-remote-ready` emit.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `domain-contracts` #18 (must be merged first)
-- `sqlite-store` #17 (must be merged first)
-
-Unblocks: `project-settings-remote-ready` #106, `forge-accounts-remote-ready` #99, `model-pools-remote-ready` #108, `usage-remote-ready` #100.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [30-platform.md › Composition root and DI container](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#composition-root-and-di-container)
 
 ### Conventions
 
@@ -820,7 +611,7 @@ The Project aggregate and the app and project settings.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `change-lifecycle` #21, `project-settings-remote-ready` #106, `ui-connections-projects` #50, `workflow-packs` #61, `mcp-library` #63.
+Unblocks: `change-lifecycle` #21, `ui-connections-projects` #50, `workflow-packs` #61, `mcp-library` #63, `project-settings-remote-ready` #106.
 
 ### Design references
 
@@ -886,7 +677,7 @@ Durable docs as versioned records in SQLite, with draft deltas, validation, dete
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `durable-docs-remote-ready` #98, `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57.
+Unblocks: `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57, `durable-docs-remote-ready` #98.
 
 ### Design references
 
@@ -1286,7 +1077,7 @@ The per-session Input queue that makes the workflow non-blocking.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `inputs-remote-ready` #96, `session-pool` #42, `orchestrator` #44.
+Unblocks: `session-pool` #42, `orchestrator` #44, `inputs-remote-ready` #96.
 
 ### Design references
 
@@ -1347,284 +1138,12 @@ References to any project item and a fuzzy search over all of them.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `references-remote-ready` #97, `mcp-tools-shaping` #39, `ui-chat` #52.
+Unblocks: `mcp-tools-shaping` #39, `ui-chat` #52, `references-remote-ready` #97.
 
 ### Design references
 
 - [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
 - [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `inputs-remote-ready` (#96)
-
-**Change name:** `inputs-remote-ready` · **Module:** `workflow-core` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/inputs-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff inputs-remote-ready
-
-Context: change `inputs-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#96.
-Goal: List reads and live signals for Inputs and routing records.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: inputs (#26).
-Capabilities (modified specs): inputs, domain-contracts; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-List reads and live signals for Inputs and routing records.
-
-### In scope (approved)
-
-- Today `InputQueue` reads one Input (`get`, `history`) and `RoutingLog` one message (`get`), so a chat transcript or a session timeline would call once per row; and only `input.queued` is published, so delivery, read, acknowledgement, transfer and routing are invisible to a live screen (`30-platform.md` §1b).
-- `InputQueue.list({ sessionId } | { projectId }, { states? })`: Inputs in queue order with their state, one store query (reuses `InputRepository.listBySession`, adds a by-project query).
-- `RoutingLog.list(projectId, messageIds)`: each message's record with redirects and current routing, in input order, `undefined` for a message without a record; at most two store queries.
-- Events after commit: `input.state-changed { inputId, sessionId, state }` for delivered, read, acknowledged and transferred, and `message.routed { messageId, decision, changeId? }` for records and redirects; added to the catalog.
-- Spans `inputs.list` and `routing.list`; existing methods unchanged.
-
-### Out of scope
-
-- The chat and timeline screens (`ui-chat`, `ui-timelines`).
-- Paging (callers page by message id).
-
-### Acceptance criteria
-
-- `list` of 20 Inputs of one session runs one store query, in queue order.
-- `RoutingLog.list` of 20 messages runs at most two store queries and each entry equals `get`.
-- Every state transition and every routing record or redirect publishes exactly one event after commit.
-
-### Provides to later changes
-
-The list reads and live signals `ui-chat` and `ui-timelines` use.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `inputs` #26 (must be merged first)
-
-Unblocks: `ui-chat` #52, `ui-timelines` #56.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `references-remote-ready` (#97)
-
-**Change name:** `references-remote-ready` · **Module:** `workflow-core` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/references-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff references-remote-ready
-
-Context: change `references-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#97.
-Goal: Resolve many references at once.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: references-search (#27).
-Capabilities (modified specs): references-search; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Resolve many references at once.
-
-### In scope (approved)
-
-- Today `ReferenceSearch.resolve` reads one reference and `resolveText` loops over the chips of one text with one query per chip (`resolveChips` in `server/resolve.ts`), so a chat transcript or a board of chips costs one query per chip (`30-platform.md` §1b).
-- `resolveMany(projectId, refs)`: one `references` query per reference kind present (`kind = ? and id in (…)`), results in input order with the same `Resolution` (`current`, `changed`, `missing`) as `resolve`.
-- `resolveTexts(projectId, texts)`: the chips of every text resolved through one `resolveMany` call; `resolveText` becomes `resolveTexts` with one text.
-- Span `references.resolve-many` with the reference count.
-
-### Out of scope
-
-- Chat widgets and chips (`ui-chat`).
-- Changes to the reference format or the index (it already follows domain events).
-
-### Acceptance criteria
-
-- Resolving 50 references of 3 kinds runs at most 3 item queries.
-- Each result equals `resolve` for the same reference, including `changed` and `missing`.
-- `resolveText` keeps its behaviour and runs one query per kind instead of one per chip.
-
-### Provides to later changes
-
-`resolveMany` and `resolveTexts` for the `query.batch` remote functions of `ui-chat`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `references-search` #27 (must be merged first)
-
-Unblocks: `ui-chat` #52.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `durable-docs-remote-ready` (#98)
-
-**Change name:** `durable-docs-remote-ready` · **Module:** `workflow-core` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/durable-docs-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff durable-docs-remote-ready
-
-Context: change `durable-docs-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#98.
-Goal: Open deltas in one read and live signals for durable docs.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: durable-docs (#20).
-Capabilities (modified specs): durable-docs, domain-contracts; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Open deltas in one read and live signals for durable docs.
-
-### In scope (approved)
-
-- Today `DurableDocs.delta(changeId)` reads one change, so the Specs view's "being changed by <change>" badges would call once per open change; and delta writes, discards and lock changes publish nothing (`applyOnMerge` returns `doc.version-created` events), so an open Specs view or Define gate cannot follow them (`30-platform.md` §1b).
-- `openDeltas(projectId)`: the draft operations of every change with an unapplied, undiscarded delta, grouped by change, with the item ids each touches; one store query over `docs_delta_ops`; both repositories.
-- Events after commit: `doc.delta-changed { changeId, itemIds }` on a delta write or discard, and `doc.locks-changed` when spec locks change; `applyOnMerge`'s `doc.version-created` events published after commit by the service; added to the catalog.
-
-### Out of scope
-
-- The Specs view and Define gate (`ui-specs-view`, `ui-review-shaping-define`).
-
-### Acceptance criteria
-
-- Two open changes are read in one call and each group equals `delta(c)`.
-- A change whose delta was applied or discarded is absent.
-- Every delta write and discard publishes one `doc.delta-changed` after commit; a refused write publishes nothing.
-
-### Provides to later changes
-
-`openDeltas` and the docs live signals for `ui-specs-view` and `ui-review-shaping-define`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `durable-docs` #20 (must be merged first)
-
-Unblocks: `ui-review-shaping-define` #53, `ui-specs-view` #57.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [10-user-and-web-ui.md › Durable docs (project knowledge)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#durable-docs-project-knowledge)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `project-settings-remote-ready` (#106)
-
-**Change name:** `project-settings-remote-ready` · **Module:** `workflow-core` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/project-settings-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff project-settings-remote-ready
-
-Context: change `project-settings-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#106.
-Goal: Publish app settings changes.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: project-settings (#19), app-events (#105).
-Capabilities (modified specs): project-settings; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Publish app settings changes.
-
-### In scope (approved)
-
-- Today `AppSettingsService.change` publishes nothing (its deps omit the bus), so a screen showing app settings cannot follow a change made elsewhere (`30-platform.md` §1b).
-- `change` publishes `app.settings-changed { version, changed }` after commit; the composition root passes the bus.
-
-### Out of scope
-
-- Project settings (they already publish `project.settings-changed`).
-
-### Acceptance criteria
-
-- A successful change publishes one `app.settings-changed` with the new version and the changed field names.
-- A refused change publishes nothing.
-
-### Provides to later changes
-
-The live signal for app settings screens.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `project-settings` #19 (must be merged first)
-- `app-events` #105 (must be merged first)
-
-Unblocks: `ui-settings-library` #64.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [10-user-and-web-ui.md › Project settings (so far)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#project-settings-so-far)
 
 ### Conventions
 
@@ -1682,7 +1201,7 @@ Clones, worktrees and the guarded push.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `verify-runner` #29, `specs-export` #30, `repo-workspace-remote-ready` #107, `ship-and-merge` #46, `ui-connections-projects` #50.
+Unblocks: `verify-runner` #29, `specs-export` #30, `ship-and-merge` #46, `ui-connections-projects` #50, `repo-workspace-remote-ready` #107.
 
 ### Design references
 
@@ -1823,73 +1342,6 @@ Unblocks: `ship-and-merge` #46.
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
-## `repo-workspace-remote-ready` (#107)
-
-**Change name:** `repo-workspace-remote-ready` · **Module:** `repo-git` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/repo-workspace-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff repo-workspace-remote-ready
-
-Context: change `repo-workspace-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#107.
-Goal: Clone with progress and cancel.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: repo-workspace (#28).
-Capabilities (modified specs): repo-workspace; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Clone with progress and cancel.
-
-### In scope (approved)
-
-- Today `GitPort.clone` and `ProjectClones` run one long call with no progress, no event and no cancel, so adding a project shows nothing for minutes and cannot be stopped (`30-platform.md` §1b).
-- `clone(url, dir, auth, { signal, onProgress })`: progress parsed from `git clone --progress` (phase and percent), cancel through `AbortSignal` that kills the process and removes the partial directory.
-- `ProjectClones` publishes `project.clone-progress { phase, percent }` (throttled) and `project.clone-finished { outcome }`; the events join the domain event catalog.
-- `GitPort` contract suite and `InMemoryGit` cover progress and cancel.
-
-### Out of scope
-
-- The add-project screen (`ui-connections-projects`).
-
-### Acceptance criteria
-
-- A cancelled clone leaves no directory and publishes `clone-finished` with outcome `cancelled`.
-- Progress events arrive at most once per 250 ms and end at 100 % on success.
-
-### Provides to later changes
-
-Live clone progress for `ui-connections-projects`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `repo-workspace` #28 (must be merged first)
-
-Unblocks: `ui-connections-projects` #50.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [10-user-and-web-ui.md › Projects](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#projects)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
 ## `forge-accounts` (#31)
 
 **Change name:** `forge-accounts` · **Module:** `forge` · **Wave:** 5
@@ -1937,7 +1389,7 @@ Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes 
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `forge-github` #32, `forge-gitea` #33, `forge-accounts-remote-ready` #99, `ui-connections-projects` #50.
+Unblocks: `forge-github` #32, `forge-gitea` #33, `ui-connections-projects` #50, `forge-accounts-remote-ready` #99.
 
 ### Design references
 
@@ -2074,78 +1526,6 @@ Other references:
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
-## `forge-accounts-remote-ready` (#99)
-
-**Change name:** `forge-accounts-remote-ready` · **Module:** `forge` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/forge-accounts-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff forge-accounts-remote-ready
-
-Context: change `forge-accounts-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#99.
-Goal: Show and follow the scope state of every forge connection without calling the forge per row.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: forge-accounts (#31), app-events (#105).
-Capabilities (modified specs): forge-accounts; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Show and follow the scope state of every forge connection without calling the forge per row.
-
-### In scope (approved)
-
-- Today `ScopeCheck.check(connection)` calls GitHub or Gitea for one connection and stores nothing, so a connections list showing each scope state makes one network call per row on every render, and nothing is published when a connection or its scopes change (`30-platform.md` §1b).
-- Store the last `ScopeReport` of each connection with its check time (a `forge` migration); `check` stores the report it returns.
-- `ForgeConnections.list()` returns each connection with its stored report and check time, without calling `gh`, `tea` or the forge.
-- `ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit, each report is stored, one failure does not stop the others.
-- `connect` and every stored report publish the app event `forge.connection-changed` after commit.
-
-### Out of scope
-
-- The connections screen (`ui-connections-projects`).
-- Periodic background checks.
-
-### Acceptance criteria
-
-- Listing connections makes no `gh`, `tea` or forge call and includes the last report.
-- `checkAll` of 5 connections never runs more than the limit at once and stores 5 reports.
-- A token is still never written to disk or the database.
-
-### Provides to later changes
-
-Stored scope reports, `checkAll` and the connection live signal for `ui-connections-projects`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `forge-accounts` #31 (must be merged first)
-- `app-events` #105 (must be merged first)
-
-Unblocks: `ui-connections-projects` #50.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
-- [10-user-and-web-ui.md › Permission check](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#permission-check)
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
 ## `model-pools` (#34)
 
 **Change name:** `model-pools` · **Module:** `decider` · **Wave:** 5
@@ -2195,7 +1575,7 @@ The orchestrator pool and the worker pool of agents and models.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `decider-rules` #35, `model-pools-remote-ready` #108, `session-pool` #42, `orchestrator` #44.
+Unblocks: `decider-rules` #35, `session-pool` #42, `orchestrator` #44, `model-pools-remote-ready` #108.
 
 ### Design references
 
@@ -2333,73 +1713,6 @@ Unblocks: `ui-settings-pools` #58.
 Other references:
 
 - pi-jev-pilot `docs/jev-contract.md`, `docs/jev-questions.md`.
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `model-pools-remote-ready` (#108)
-
-**Change name:** `model-pools-remote-ready` · **Module:** `decider` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/model-pools-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff model-pools-remote-ready
-
-Context: change `model-pools-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#108.
-Goal: Publish pool changes.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: model-pools (#34), app-events (#105).
-Capabilities (modified specs): model-pools; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Publish pool changes.
-
-### In scope (approved)
-
-- Today pool edits, decider scoring (`applyScoring`) and cache-loss reports (`reportCacheLoss`) publish nothing, so a pools screen cannot follow changes made by the decider in the background (`30-platform.md` §1b).
-- Every successful pool mutation publishes the app event `pools.changed { scope, agentId?, modelId? }` after commit.
-- `listModels()` already returns every model with its thinking levels; offered efforts are derived from them, not read per model.
-
-### Out of scope
-
-- The pools settings screen (`ui-settings-pools`).
-
-### Acceptance criteria
-
-- Adding an agent, editing a model, applying a scoring and reporting a cache loss each publish one `pools.changed`.
-- A refused mutation publishes nothing.
-
-### Provides to later changes
-
-The pools live signal for `ui-settings-pools`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `model-pools` #34 (must be merged first)
-- `app-events` #105 (must be merged first)
-
-Unblocks: `ui-settings-pools` #58.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [01-workflow.md › Pools and deciders](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#pools-and-deciders)
 
 ### Conventions
 
@@ -2994,7 +2307,7 @@ Usage records, prices and workflow metrics.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `usage-remote-ready` #100, `ui-usage` #59.
+Unblocks: `ui-usage` #59, `usage-remote-ready` #100.
 
 ### Design references
 
@@ -3003,76 +2316,6 @@ Unblocks: `usage-remote-ready` #100, `ui-usage` #59.
 Other references:
 
 - t3code Usage: https://t3.codes/docs/usage
-
-### Conventions
-
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
-- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
-- Bun only (`bun`, `bunx`); code, docs and commits in English.
-- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
-
-## `usage-remote-ready` (#100)
-
-**Change name:** `usage-remote-ready` · **Module:** `usage` · **Wave:** 6
-
-### Start
-
-Open a worktree for the change (`wt switch -c change/usage-remote-ready --no-cd`), start pi in it, then send:
-
-```text
-/opsx-ff usage-remote-ready
-
-Context: change `usage-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#100.
-Goal: Read usage of many changes in one call, with field issues for usage settings.
-Before brainstorming, read the issue and every design section it links. Scope, out of scope,
-approved decisions and acceptance criteria in the issue are settled: do not reopen them;
-brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: usage-metrics (#45), app-events (#105).
-Capabilities (modified specs): usage-metrics, domain-contracts; no new capability.
-Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
-```
-
-### Goal
-
-Read usage of many changes in one call, with field issues for usage settings.
-
-### In scope (approved)
-
-- Today `UsageQuery` filters by one `changeId`, so `UsageReports.workflow` reads each merged change's records with its own query (verify suggestion S1 of `usage-metrics`); and `invalid-price` / `invalid-settings` carry only a message, so a form cannot mark the field (`30-platform.md` §1b).
-- `UsageQuery.changeIds`: records of any of the given changes, combined with the other filters by AND; in `UsagePort`, `InMemoryUsage` and `describeUsageContract`; `SqliteUsage.list` uses one `change_id in (…)` query and `workflow` reads merged changes' records in one call.
-- `invalid-price` and `invalid-settings` carry issues `{ path, message }` (`rates.input`, `from`, `retentionDays`, …), as `projects` does.
-- Price, alias and retention changes publish the app event `usage.settings-changed` after commit (requires `app-events`).
-
-### Out of scope
-
-- Usage screens (`ui-usage`).
-- Other `UsageQuery` filters.
-
-### Acceptance criteria
-
-- The usage contract suite covers `changeIds` (alone, with other filters, empty list) for the fake and the SQLite adapter.
-- Cost per merged change over 20 merged changes reads the records in one call and equals the previous result.
-- Every refused price or setting names the field it refers to.
-
-### Provides to later changes
-
-Many-change usage reads, field issues and the usage settings live signal for `ui-usage`.
-
-### Open questions for the brainstorm
-
-- None. The design is settled; confirm it and move on.
-
-### Dependencies
-
-- `usage-metrics` #45 (must be merged first)
-- `app-events` #105 (must be merged first)
-
-Unblocks: `ui-usage` #59.
-
-### Design references
-
-- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
-- [10-user-and-web-ui.md › Usage and metrics (proposal, modelled on t3code's Usage page)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#usage-and-metrics-proposal-modelled-on-t3codes-usage-page)
 
 ### Conventions
 
@@ -3314,7 +2557,7 @@ The UI shell and the two-panel dialog system.
 - `app-daemon` #16 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `web-remote-platform` #103, `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-ship` #55, `ui-timelines` #56, `ui-specs-view` #57, `ui-settings-pools` #58, `ui-usage` #59, `ui-settings-library` #64, `ui-shell-dialogs-remote-ready` #109.
+Unblocks: `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-ship` #55, `ui-timelines` #56, `ui-specs-view` #57, `ui-settings-pools` #58, `ui-usage` #59, `ui-settings-library` #64, `web-remote-platform` #103, `ui-shell-dialogs-remote-ready` #109.
 
 ### Design references
 
@@ -4300,9 +3543,899 @@ Unblocks: nothing.
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
+## `web-remote-platform` (#103)
+
+**Change name:** `web-remote-platform` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `app-daemon` #16 (PR #70), `observability` #73 (PR #82), `repo-scaffold` #2 (PR #65). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `apps/web/src/main.ts:17` serves the binary with `Bun.serve({ hostname, port, fetch })` and no `idleTimeout`; Bun closes a response idle for 10 s. Reproduced with Bun 1.4: an event stream quiet for 13 s is reset at 12 s (ECONNRESET, "Bun.serve() timed out a request after 10 seconds").
+- Only `packages/adapter-bun/src/handler.js:74` (`bun_server.timeout(request, 0)` for `text/event-stream`) keeps live streams open, and no test covers it through the binary.
+- `packages/telemetry/src/web.ts:33` names every span `${method} ${target}`, so every remote call is `POST /_app/remote/<hash>` in traces; a live stream's span ends when the response is returned, not when the stream ends.
+- `apps/web/src/lib/server/composition/request.ts:70` drops `kind: "validation"` errors without a log.
+- Nothing checks remote files: Kit serves a `.remote.ts` only when the server module graph imports it (see the workaround import in `hooks.server.ts`), so an unimported remote file fails silently.
+
+Impact: Every live screen (board, timelines, chat, badges) can drop and reconnect in a loop, and remote calls cannot be told apart in traces.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/web-remote-platform --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff web-remote-platform
+
+Context: change `web-remote-platform` of the livespec workbench, GitHub issue ttdua/livespec#103.
+Goal: Make the web server safe and observable for remote functions and live streams.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-shell-dialogs (#49), observability (#73).
+Capabilities (modified specs): app-daemon, observability, repo-scaffold; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Make the web server safe and observable for remote functions and live streams.
+
+### In scope (approved)
+
+- Today the binary's `Bun.serve` (`apps/web/src/main.ts`) sets no `idleTimeout`, so an idle response is cut after Bun's default 10 s; reproduced: an event stream quiet for 13 s is reset at 12 s. The adapter handler's `server.timeout(request, 0)` for `text/event-stream` saves it, but nothing tests that path.
+- Live streams: `idleTimeout` set on the daemon's server, a heartbeat comment on event streams every 15 s, and an end-to-end test through the compiled binary that a stream idle for 20 s stays open and that closing it aborts `request.signal`.
+- Guard tests: a remote `POST` and a live `GET` are refused without the URL token cookie, with a foreign `Origin` and with a foreign `Host`, and accepted with them.
+- Tracing: each remote call is a span `remote:<file>/<name>` (today one span per HTTP request named by the opaque `/_app/remote/<hash>` path); a live stream has a span that ends when the stream ends; validation failures are logged at `debug` without values.
+- Repository test for remote files: a `*.remote.ts` lives under `src/lib/features/<feature>/remote/` (or `src/routes/` for the existing dev files), exports only remote functions, and is imported by a page, a hook or `hooks.server.ts`.
+
+### Out of scope
+
+- Any change to `ui-shell-dialogs` code before it is merged; this change starts after it.
+
+### Acceptance criteria
+
+- A live stream quiet for 20 s through the compiled binary stays open.
+- Closing a live stream stops its server generator.
+- A remote call shows up in traces under its function name.
+- A remote file that no page or hook imports fails the repository test.
+
+### Provides to later changes
+
+The transport and tracing every `ui-*` live screen relies on.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-shell-dialogs` #49 (must be merged first)
+- `observability` #73 (must be merged first)
+
+Unblocks: `ui-shell-dialogs-remote-ready` #109.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [30-platform.md › Observability (Sentry protocol, Rustrak)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#observability-sentry-protocol-rustrak)
+- [30-platform.md › 1. Tech stack](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1-tech-stack)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `app-config-settings-view` (#104)
+
+**Change name:** `app-config-settings-view` · **Module:** `remote-functions` · **Wave:** 4
+
+### Follow-up of
+
+Revisits `app-config` #71 (PR #75). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/config/src/app-config.ts:10` holds `telemetry.dsn` in clear and the config store reads it as is; there is no read that hides it, so a settings page would send the DSN to the browser.
+- Write issues carry `path` (`packages/config/src/errors.ts:3`) with no documented field mapping, and an invalid TOML file gives `path: ""`.
+- No read says where a value comes from (file, env, argv, default), so the page cannot show which values it may change.
+
+Impact: `ui-settings-library`'s app settings page cannot be built safely.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/app-config-settings-view --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff app-config-settings-view
+
+Context: change `app-config-settings-view` of the livespec workbench, GitHub issue ttdua/livespec#104.
+Goal: A settings view of the app config that is safe to send to the browser.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: app-config (#71).
+Capabilities (modified specs): app-config; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+A settings view of the app config that is safe to send to the browser.
+
+### In scope (approved)
+
+- Today the config store reads `ConfigFileValues` with `telemetry.dsn` in clear, so a settings page that returned it would send the DSN to the browser (`30-platform.md` §1b).
+- `readSettingsView()`: every editable setting with its value, its source (`file`, `env`, `argv`, `default`) and whether the UI may change it (a value set by env or argv is read-only); secrets reported as `{ set: boolean }`, never their value.
+- Write issues carry a field name from a documented mapping (`telemetry.dsn` → `_dsn`, …); a TOML parse failure is a form-level issue, not `path: ""`.
+- Writing a secret: an empty value keeps the stored one; an explicit clear removes it.
+
+### Out of scope
+
+- The settings page (`ui-settings-library`).
+
+### Acceptance criteria
+
+- No value of `readSettingsView()` contains the DSN.
+- A value set through env is reported as read-only with source `env`.
+- Every write issue maps to a field name or to the form.
+
+### Provides to later changes
+
+The read and write API of the app settings page.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `app-config` #71 (must be merged first)
+
+Unblocks: `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [30-platform.md › Bootstrap config (`AppConfig`)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#bootstrap-config-appconfig)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `app-events` (#105)
+
+**Change name:** `app-events` · **Module:** `remote-functions` · **Wave:** 2
+
+### Follow-up of
+
+Revisits `domain-contracts` #18 (PR #69), `sqlite-store` #17 (PR #68). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- Every domain event carries a project: `packages/contracts/src/events/catalog.ts:77` (`readonly projectId: ProjectId`), so app-level data has no event at all.
+- App-level changes that a screen shows (pool edits, forge connections, app settings, usage prices) therefore cannot reach a `query.live`.
+
+Impact: `ui-settings-pools`, `ui-connections-projects`, `ui-settings-library` and `ui-usage` cannot update live; they would have to poll.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/app-events --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff app-events
+
+Context: change `app-events` of the livespec workbench, GitHub issue ttdua/livespec#105.
+Goal: Domain events for app-level data.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: domain-contracts (#18), sqlite-store (#17).
+Capabilities (modified specs): domain-contracts, sqlite-store; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Domain events for app-level data.
+
+### In scope (approved)
+
+- Today every domain event carries a `projectId`, so changes to app-level data (pools, forge connections, app settings, skill and MCP libraries) have no event a `query.live` can wait on (`30-platform.md` §1b).
+- App events: the same envelope without `projectId` (`id`, `type`, `occurredAt`, `payload`), a separate closed catalog `APP_EVENT_TYPES` with `app.settings-changed { version, changed }`, `pools.changed { scope: "orchestrator" | "worker", agentId?, modelId? }` and `forge.connection-changed { connectionKey }`.
+- `EventBus` delivers app events with the same ordering and failure rules; subscribers filter by type; the fake records them.
+- The store's transaction helper records app events and publishes them after commit, like project events.
+
+### Out of scope
+
+- Emitting the new events (the `*-remote-ready` changes do).
+
+### Acceptance criteria
+
+- An app event published after commit reaches a subscriber of its type, and a rolled-back unit publishes nothing.
+- Project events and app events cannot be mixed up by type (typecheck).
+- The EventBus contract suite covers app events for the fake and the system bus.
+
+### Provides to later changes
+
+App events that `project-settings-remote-ready`, `model-pools-remote-ready` and `forge-accounts-remote-ready` emit.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `domain-contracts` #18 (must be merged first)
+- `sqlite-store` #17 (must be merged first)
+
+Unblocks: `project-settings-remote-ready` #106, `forge-accounts-remote-ready` #99, `model-pools-remote-ready` #108, `usage-remote-ready` #100.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [30-platform.md › Composition root and DI container](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#composition-root-and-di-container)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `inputs-remote-ready` (#96)
+
+**Change name:** `inputs-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `inputs` #26 (PR #87). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/inputs/src/server/input-queue.ts:17` and `routing-log.ts:15` read one Input or one message per call; there is no list read on the services (the repository has `listBySession`).
+- Only `input.queued` is published (`packages/inputs/src/server/enqueue.ts:27`); delivery, read, acknowledgement, transfer and routing publish nothing.
+
+Impact: `ui-chat` and `ui-timelines` would call once per row and could not follow delivery and routing live.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/inputs-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff inputs-remote-ready
+
+Context: change `inputs-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#96.
+Goal: List reads and live signals for Inputs and routing records.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: inputs (#26).
+Capabilities (modified specs): inputs, domain-contracts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+List reads and live signals for Inputs and routing records.
+
+### In scope (approved)
+
+- Today `InputQueue` reads one Input (`get`, `history`) and `RoutingLog` one message (`get`), so a chat transcript or a session timeline would call once per row; and only `input.queued` is published, so delivery, read, acknowledgement, transfer and routing are invisible to a live screen (`30-platform.md` §1b).
+- `InputQueue.list({ sessionId } | { projectId }, { states? })`: Inputs in queue order with their state, one store query (reuses `InputRepository.listBySession`, adds a by-project query).
+- `RoutingLog.list(projectId, messageIds)`: each message's record with redirects and current routing, in input order, `undefined` for a message without a record; at most two store queries.
+- Events after commit: `input.state-changed { inputId, sessionId, state }` for delivered, read, acknowledged and transferred, and `message.routed { messageId, decision, changeId? }` for records and redirects; added to the catalog.
+- Spans `inputs.list` and `routing.list`; existing methods unchanged.
+
+### Out of scope
+
+- The chat and timeline screens (`ui-chat`, `ui-timelines`).
+- Paging (callers page by message id).
+
+### Acceptance criteria
+
+- `list` of 20 Inputs of one session runs one store query, in queue order.
+- `RoutingLog.list` of 20 messages runs at most two store queries and each entry equals `get`.
+- Every state transition and every routing record or redirect publishes exactly one event after commit.
+
+### Provides to later changes
+
+The list reads and live signals `ui-chat` and `ui-timelines` use.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `inputs` #26 (must be merged first)
+
+Unblocks: `ui-chat` #52, `ui-timelines` #56.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `references-remote-ready` (#97)
+
+**Change name:** `references-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `references-search` #27 (PR #86). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/references/src/server/reference-search.ts:17` `resolve` reads one reference; `packages/references/src/server/resolve.ts:41` loops over the chips of a text with one query per chip.
+
+Impact: `ui-chat` would run one query per chip and widget.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/references-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff references-remote-ready
+
+Context: change `references-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#97.
+Goal: Resolve many references at once.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: references-search (#27).
+Capabilities (modified specs): references-search; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Resolve many references at once.
+
+### In scope (approved)
+
+- Today `ReferenceSearch.resolve` reads one reference and `resolveText` loops over the chips of one text with one query per chip (`resolveChips` in `server/resolve.ts`), so a chat transcript or a board of chips costs one query per chip (`30-platform.md` §1b).
+- `resolveMany(projectId, refs)`: one `references` query per reference kind present (`kind = ? and id in (…)`), results in input order with the same `Resolution` (`current`, `changed`, `missing`) as `resolve`.
+- `resolveTexts(projectId, texts)`: the chips of every text resolved through one `resolveMany` call; `resolveText` becomes `resolveTexts` with one text.
+- Span `references.resolve-many` with the reference count.
+
+### Out of scope
+
+- Chat widgets and chips (`ui-chat`).
+- Changes to the reference format or the index (it already follows domain events).
+
+### Acceptance criteria
+
+- Resolving 50 references of 3 kinds runs at most 3 item queries.
+- Each result equals `resolve` for the same reference, including `changed` and `missing`.
+- `resolveText` keeps its behaviour and runs one query per kind instead of one per chip.
+
+### Provides to later changes
+
+`resolveMany` and `resolveTexts` for the `query.batch` remote functions of `ui-chat`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `references-search` #27 (must be merged first)
+
+Unblocks: `ui-chat` #52.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `durable-docs-remote-ready` (#98)
+
+**Change name:** `durable-docs-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `durable-docs` #20 (PR #85). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/durable-docs/src/services/durable-docs.ts:42` `delta(c)` reads one change, so "being changed by" badges need one call per open change.
+- `writeDelta` (`durable-docs.ts:99`), `discard` and lock changes publish nothing; `applyOnMerge` returns its `doc.version-created` events to the caller instead of publishing them.
+
+Impact: `ui-specs-view` and the Define gate would call per change and could not follow delta edits live.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/durable-docs-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff durable-docs-remote-ready
+
+Context: change `durable-docs-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#98.
+Goal: Open deltas in one read and live signals for durable docs.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: durable-docs (#20).
+Capabilities (modified specs): durable-docs, domain-contracts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Open deltas in one read and live signals for durable docs.
+
+### In scope (approved)
+
+- Today `DurableDocs.delta(changeId)` reads one change, so the Specs view's "being changed by <change>" badges would call once per open change; and delta writes, discards and lock changes publish nothing (`applyOnMerge` returns `doc.version-created` events), so an open Specs view or Define gate cannot follow them (`30-platform.md` §1b).
+- `openDeltas(projectId)`: the draft operations of every change with an unapplied, undiscarded delta, grouped by change, with the item ids each touches; one store query over `docs_delta_ops`; both repositories.
+- Events after commit: `doc.delta-changed { changeId, itemIds }` on a delta write or discard, and `doc.locks-changed` when spec locks change; `applyOnMerge`'s `doc.version-created` events published after commit by the service; added to the catalog.
+
+### Out of scope
+
+- The Specs view and Define gate (`ui-specs-view`, `ui-review-shaping-define`).
+
+### Acceptance criteria
+
+- Two open changes are read in one call and each group equals `delta(c)`.
+- A change whose delta was applied or discarded is absent.
+- Every delta write and discard publishes one `doc.delta-changed` after commit; a refused write publishes nothing.
+
+### Provides to later changes
+
+`openDeltas` and the docs live signals for `ui-specs-view` and `ui-review-shaping-define`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `durable-docs` #20 (must be merged first)
+
+Unblocks: `ui-review-shaping-define` #53, `ui-specs-view` #57.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Durable docs (project knowledge)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#durable-docs-project-knowledge)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `project-settings-remote-ready` (#106)
+
+**Change name:** `project-settings-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `project-settings` #19 (PR #79). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/projects/src/server/app-settings-service.ts:9`: `AppSettingsDeps = Omit<ProjectServiceDeps, "bus" | "ids">`, so app settings changes publish nothing (project settings do publish `project.settings-changed`).
+
+Impact: A screen showing app settings cannot follow a change made in another tab or by the application.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/project-settings-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff project-settings-remote-ready
+
+Context: change `project-settings-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#106.
+Goal: Publish app settings changes.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: project-settings (#19), app-events (#105).
+Capabilities (modified specs): project-settings; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Publish app settings changes.
+
+### In scope (approved)
+
+- Today `AppSettingsService.change` publishes nothing (its deps omit the bus), so a screen showing app settings cannot follow a change made elsewhere (`30-platform.md` §1b).
+- `change` publishes `app.settings-changed { version, changed }` after commit; the composition root passes the bus.
+
+### Out of scope
+
+- Project settings (they already publish `project.settings-changed`).
+
+### Acceptance criteria
+
+- A successful change publishes one `app.settings-changed` with the new version and the changed field names.
+- A refused change publishes nothing.
+
+### Provides to later changes
+
+The live signal for app settings screens.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `project-settings` #19 (must be merged first)
+- `app-events` #105 (must be merged first)
+
+Unblocks: `ui-settings-library` #64.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Project settings (so far)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#project-settings-so-far)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `repo-workspace-remote-ready` (#107)
+
+**Change name:** `repo-workspace-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `repo-workspace` #28 (PR #81). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/repo-git/src/git-cli/git-cli.ts:44` `clone(url, dir, auth): G<void>` has no progress and no `AbortSignal`; `packages/repo-git/src/workspace/project-clones.ts:50` awaits it as one call and publishes nothing.
+
+Impact: Adding a project in `ui-connections-projects` shows nothing for minutes and cannot be cancelled.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/repo-workspace-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff repo-workspace-remote-ready
+
+Context: change `repo-workspace-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#107.
+Goal: Clone with progress and cancel.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: repo-workspace (#28).
+Capabilities (modified specs): repo-workspace; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Clone with progress and cancel.
+
+### In scope (approved)
+
+- Today `GitPort.clone` and `ProjectClones` run one long call with no progress, no event and no cancel, so adding a project shows nothing for minutes and cannot be stopped (`30-platform.md` §1b).
+- `clone(url, dir, auth, { signal, onProgress })`: progress parsed from `git clone --progress` (phase and percent), cancel through `AbortSignal` that kills the process and removes the partial directory.
+- `ProjectClones` publishes `project.clone-progress { phase, percent }` (throttled) and `project.clone-finished { outcome }`; the events join the domain event catalog.
+- `GitPort` contract suite and `InMemoryGit` cover progress and cancel.
+
+### Out of scope
+
+- The add-project screen (`ui-connections-projects`).
+
+### Acceptance criteria
+
+- A cancelled clone leaves no directory and publishes `clone-finished` with outcome `cancelled`.
+- Progress events arrive at most once per 250 ms and end at 100 % on success.
+
+### Provides to later changes
+
+Live clone progress for `ui-connections-projects`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `repo-workspace` #28 (must be merged first)
+
+Unblocks: `ui-connections-projects` #50.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Projects](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#projects)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `forge-accounts-remote-ready` (#99)
+
+**Change name:** `forge-accounts-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `forge-accounts` #31 (PR #78). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/forge/src/services/scope-check.ts:14` `check(connection)` calls the forge for one connection and stores nothing; `forge-connections.ts:17` `list()` returns connections without any scope state.
+- Connecting an account publishes nothing.
+
+Impact: `ui-connections-projects` would make one network call per row on every render and could not follow a new connection live.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/forge-accounts-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff forge-accounts-remote-ready
+
+Context: change `forge-accounts-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#99.
+Goal: Show and follow the scope state of every forge connection without calling the forge per row.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: forge-accounts (#31), app-events (#105).
+Capabilities (modified specs): forge-accounts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Show and follow the scope state of every forge connection without calling the forge per row.
+
+### In scope (approved)
+
+- Today `ScopeCheck.check(connection)` calls GitHub or Gitea for one connection and stores nothing, so a connections list showing each scope state makes one network call per row on every render, and nothing is published when a connection or its scopes change (`30-platform.md` §1b).
+- Store the last `ScopeReport` of each connection with its check time (a `forge` migration); `check` stores the report it returns.
+- `ForgeConnections.list()` returns each connection with its stored report and check time, without calling `gh`, `tea` or the forge.
+- `ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit, each report is stored, one failure does not stop the others.
+- `connect` and every stored report publish the app event `forge.connection-changed` after commit.
+
+### Out of scope
+
+- The connections screen (`ui-connections-projects`).
+- Periodic background checks.
+
+### Acceptance criteria
+
+- Listing connections makes no `gh`, `tea` or forge call and includes the last report.
+- `checkAll` of 5 connections never runs more than the limit at once and stores 5 reports.
+- A token is still never written to disk or the database.
+
+### Provides to later changes
+
+Stored scope reports, `checkAll` and the connection live signal for `ui-connections-projects`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `forge-accounts` #31 (must be merged first)
+- `app-events` #105 (must be merged first)
+
+Unblocks: `ui-connections-projects` #50.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
+- [10-user-and-web-ui.md › Permission check](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#permission-check)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `model-pools-remote-ready` (#108)
+
+**Change name:** `model-pools-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `model-pools` #34 (PR #91). These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.
+
+Gaps (evidence on `main`):
+
+- `packages/model-pools/src/server/pools/model-edits.ts:29-30` `applyScoring` and `reportCacheLoss` change models in the background (called by the decider), and no pool mutation publishes an event (`packages/model-pools/src/server` has no bus).
+
+Impact: `ui-settings-pools` would show stale tiers and scores after the decider rescores a model.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/model-pools-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff model-pools-remote-ready
+
+Context: change `model-pools-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#108.
+Goal: Publish pool changes.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: model-pools (#34), app-events (#105).
+Capabilities (modified specs): model-pools; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Publish pool changes.
+
+### In scope (approved)
+
+- Today pool edits, decider scoring (`applyScoring`) and cache-loss reports (`reportCacheLoss`) publish nothing, so a pools screen cannot follow changes made by the decider in the background (`30-platform.md` §1b).
+- Every successful pool mutation publishes the app event `pools.changed { scope, agentId?, modelId? }` after commit.
+- `listModels()` already returns every model with its thinking levels; offered efforts are derived from them, not read per model.
+
+### Out of scope
+
+- The pools settings screen (`ui-settings-pools`).
+
+### Acceptance criteria
+
+- Adding an agent, editing a model, applying a scoring and reporting a cache loss each publish one `pools.changed`.
+- A refused mutation publishes nothing.
+
+### Provides to later changes
+
+The pools live signal for `ui-settings-pools`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `model-pools` #34 (must be merged first)
+- `app-events` #105 (must be merged first)
+
+Unblocks: `ui-settings-pools` #58.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [01-workflow.md › Pools and deciders](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#pools-and-deciders)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `usage-remote-ready` (#100)
+
+**Change name:** `usage-remote-ready` · **Module:** `remote-functions` · **Wave:** 6
+
+### Follow-up of
+
+Revisits `usage-metrics` #45. `usage-metrics` was built alongside the remote functions rules (`30-platform.md` §1b, PR #102) and is not reopened; its verify suggestions and the rules leave these gaps.
+
+Gaps (evidence on `main`):
+
+- `UsageQuery` filters by one `changeId`, so `packages/usage/src/server/usage-reports.ts:93` lists the records of each merged change with its own query (verify suggestion S1).
+- `invalid-price` (`packages/usage/src/domain/price-validation.ts:8`) and `invalid-settings` carry only a message, so a form cannot mark the field.
+- Price, alias and retention changes publish nothing.
+
+Impact: `ui-usage` would read per merged change and could not mark refused fields or follow settings changes.
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/usage-remote-ready --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff usage-remote-ready
+
+Context: change `usage-remote-ready` of the livespec workbench, GitHub issue ttdua/livespec#100.
+Goal: Read usage of many changes in one call, with field issues for usage settings.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: usage-metrics (#45), app-events (#105).
+Capabilities (modified specs): usage-metrics, domain-contracts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Read usage of many changes in one call, with field issues for usage settings.
+
+### In scope (approved)
+
+- Today `UsageQuery` filters by one `changeId`, so `UsageReports.workflow` reads each merged change's records with its own query (verify suggestion S1 of `usage-metrics`); and `invalid-price` / `invalid-settings` carry only a message, so a form cannot mark the field (`30-platform.md` §1b).
+- `UsageQuery.changeIds`: records of any of the given changes, combined with the other filters by AND; in `UsagePort`, `InMemoryUsage` and `describeUsageContract`; `SqliteUsage.list` uses one `change_id in (…)` query and `workflow` reads merged changes' records in one call.
+- `invalid-price` and `invalid-settings` carry issues `{ path, message }` (`rates.input`, `from`, `retentionDays`, …), as `projects` does.
+- Price, alias and retention changes publish the app event `usage.settings-changed` after commit (requires `app-events`).
+
+### Out of scope
+
+- Usage screens (`ui-usage`).
+- Other `UsageQuery` filters.
+
+### Acceptance criteria
+
+- The usage contract suite covers `changeIds` (alone, with other filters, empty list) for the fake and the SQLite adapter.
+- Cost per merged change over 20 merged changes reads the records in one call and equals the previous result.
+- Every refused price or setting names the field it refers to.
+
+### Provides to later changes
+
+Many-change usage reads, field issues and the usage settings live signal for `ui-usage`.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `usage-metrics` #45 (must be merged first)
+- `app-events` #105 (must be merged first)
+
+Unblocks: `ui-usage` #59.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Usage and metrics (proposal, modelled on t3code's Usage page)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#usage-and-metrics-proposal-modelled-on-t3codes-usage-page)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
 ## `ui-shell-dialogs-remote-ready` (#109)
 
-**Change name:** `ui-shell-dialogs-remote-ready` · **Module:** `web-ui` · **Wave:** 7
+**Change name:** `ui-shell-dialogs-remote-ready` · **Module:** `remote-functions` · **Wave:** 7
+
+### Follow-up of
+
+Revisits `ui-shell-dialogs` #49. `ui-shell-dialogs` is implemented but not merged and is not reopened; this change aligns it with `30-platform.md` §1b (PR #102) after it merges.
+
+Gaps (evidence on `main`):
+
+- `ui-shell-dialogs` (#49) is implemented but not merged; it was designed before §1b existed and is not reopened.
+- Its remote files (`features/dialogs/remote/{item,draft}.remote.ts`, `features/shell/remote/{attention,project}.remote.ts`) need the `web-remote-platform` checks (structure, tracing, idle streams) and a request-count test once both are merged.
+
+Impact: Every `ui-*` change extends the shell, so it must conform first.
 
 ### Start
 

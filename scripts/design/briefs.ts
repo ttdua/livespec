@@ -11,6 +11,13 @@ export type Brief = {
   external?: string[];
   /** Existing capabilities whose specs this change modifies; absent → a new spec named after the change. */
   modifies?: string[];
+  /** For a follow-up of shipped or in-progress work: what it revisits, why, and the gaps with evidence. */
+  followUpOf?: {
+    changes: { id: string; pr?: number }[];
+    why: string;
+    gaps: string[];
+    impact: string;
+  };
 };
 
 export const briefs: Record<string, Brief> = {
@@ -1090,6 +1097,19 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "app-events": {
+    followUpOf: {
+      changes: [
+        { id: "domain-contracts", pr: 69 },
+        { id: "sqlite-store", pr: 68 },
+      ],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "Every domain event carries a project: `packages/contracts/src/events/catalog.ts:77` (`readonly projectId: ProjectId`), so app-level data has no event at all.",
+        "App-level changes that a screen shows (pool edits, forge connections, app settings, usage prices) therefore cannot reach a `query.live`.",
+      ],
+      impact:
+        "`ui-settings-pools`, `ui-connections-projects`, `ui-settings-library` and `ui-usage` cannot update live; they would have to poll.",
+    },
     modifies: ["domain-contracts", "sqlite-store"],
     goal: "Domain events for app-level data.",
     scope: [
@@ -1112,6 +1132,23 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "web-remote-platform": {
+    followUpOf: {
+      changes: [
+        { id: "app-daemon", pr: 70 },
+        { id: "observability", pr: 82 },
+        { id: "repo-scaffold", pr: 65 },
+      ],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        '`apps/web/src/main.ts:17` serves the binary with `Bun.serve({ hostname, port, fetch })` and no `idleTimeout`; Bun closes a response idle for 10 s. Reproduced with Bun 1.4: an event stream quiet for 13 s is reset at 12 s (ECONNRESET, "Bun.serve() timed out a request after 10 seconds").',
+        "Only `packages/adapter-bun/src/handler.js:74` (`bun_server.timeout(request, 0)` for `text/event-stream`) keeps live streams open, and no test covers it through the binary.",
+        "`packages/telemetry/src/web.ts:33` names every span `${method} ${target}`, so every remote call is `POST /_app/remote/<hash>` in traces; a live stream's span ends when the response is returned, not when the stream ends.",
+        '`apps/web/src/lib/server/composition/request.ts:70` drops `kind: "validation"` errors without a log.',
+        "Nothing checks remote files: Kit serves a `.remote.ts` only when the server module graph imports it (see the workaround import in `hooks.server.ts`), so an unimported remote file fails silently.",
+      ],
+      impact:
+        "Every live screen (board, timelines, chat, badges) can drop and reconnect in a loop, and remote calls cannot be told apart in traces.",
+    },
     modifies: ["app-daemon", "observability", "repo-scaffold"],
     goal: "Make the web server safe and observable for remote functions and live streams.",
     scope: [
@@ -1138,6 +1175,16 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "app-config-settings-view": {
+    followUpOf: {
+      changes: [{ id: "app-config", pr: 75 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/config/src/app-config.ts:10` holds `telemetry.dsn` in clear and the config store reads it as is; there is no read that hides it, so a settings page would send the DSN to the browser.",
+        'Write issues carry `path` (`packages/config/src/errors.ts:3`) with no documented field mapping, and an invalid TOML file gives `path: ""`.',
+        "No read says where a value comes from (file, env, argv, default), so the page cannot show which values it may change.",
+      ],
+      impact: "`ui-settings-library`'s app settings page cannot be built safely.",
+    },
     modifies: ["app-config"],
     goal: "A settings view of the app config that is safe to send to the browser.",
     scope: [
@@ -1159,6 +1206,15 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "project-settings-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "project-settings", pr: 79 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        '`packages/projects/src/server/app-settings-service.ts:9`: `AppSettingsDeps = Omit<ProjectServiceDeps, "bus" | "ids">`, so app settings changes publish nothing (project settings do publish `project.settings-changed`).',
+      ],
+      impact:
+        "A screen showing app settings cannot follow a change made in another tab or by the application.",
+    },
     modifies: ["project-settings"],
     goal: "Publish app settings changes.",
     scope: [
@@ -1177,6 +1233,15 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "repo-workspace-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "repo-workspace", pr: 81 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/repo-git/src/git-cli/git-cli.ts:44` `clone(url, dir, auth): G<void>` has no progress and no `AbortSignal`; `packages/repo-git/src/workspace/project-clones.ts:50` awaits it as one call and publishes nothing.",
+      ],
+      impact:
+        "Adding a project in `ui-connections-projects` shows nothing for minutes and cannot be cancelled.",
+    },
     modifies: ["repo-workspace"],
     goal: "Clone with progress and cancel.",
     scope: [
@@ -1197,6 +1262,16 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "inputs-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "inputs", pr: 87 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/inputs/src/server/input-queue.ts:17` and `routing-log.ts:15` read one Input or one message per call; there is no list read on the services (the repository has `listBySession`).",
+        "Only `input.queued` is published (`packages/inputs/src/server/enqueue.ts:27`); delivery, read, acknowledgement, transfer and routing publish nothing.",
+      ],
+      impact:
+        "`ui-chat` and `ui-timelines` would call once per row and could not follow delivery and routing live.",
+    },
     modifies: ["inputs", "domain-contracts"],
     goal: "List reads and live signals for Inputs and routing records.",
     scope: [
@@ -1222,6 +1297,14 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "references-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "references-search", pr: 86 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/references/src/server/reference-search.ts:17` `resolve` reads one reference; `packages/references/src/server/resolve.ts:41` loops over the chips of a text with one query per chip.",
+      ],
+      impact: "`ui-chat` would run one query per chip and widget.",
+    },
     modifies: ["references-search"],
     goal: "Resolve many references at once.",
     scope: [
@@ -1247,6 +1330,16 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "durable-docs-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "durable-docs", pr: 85 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        '`packages/durable-docs/src/services/durable-docs.ts:42` `delta(c)` reads one change, so "being changed by" badges need one call per open change.',
+        "`writeDelta` (`durable-docs.ts:99`), `discard` and lock changes publish nothing; `applyOnMerge` returns its `doc.version-created` events to the caller instead of publishing them.",
+      ],
+      impact:
+        "`ui-specs-view` and the Define gate would call per change and could not follow delta edits live.",
+    },
     modifies: ["durable-docs", "domain-contracts"],
     goal: "Open deltas in one read and live signals for durable docs.",
     scope: [
@@ -1268,6 +1361,16 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "forge-accounts-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "forge-accounts", pr: 78 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/forge/src/services/scope-check.ts:14` `check(connection)` calls the forge for one connection and stores nothing; `forge-connections.ts:17` `list()` returns connections without any scope state.",
+        "Connecting an account publishes nothing.",
+      ],
+      impact:
+        "`ui-connections-projects` would make one network call per row on every render and could not follow a new connection live.",
+    },
     modifies: ["forge-accounts"],
     goal: "Show and follow the scope state of every forge connection without calling the forge per row.",
     scope: [
@@ -1292,6 +1395,15 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "model-pools-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "model-pools", pr: 91 }],
+      why: "These changes shipped before the remote functions rules (`30-platform.md` §1b, PR #102). The UI screens that build on them need these gaps closed first; the original issues stay closed.",
+      gaps: [
+        "`packages/model-pools/src/server/pools/model-edits.ts:29-30` `applyScoring` and `reportCacheLoss` change models in the background (called by the decider), and no pool mutation publishes an event (`packages/model-pools/src/server` has no bus).",
+      ],
+      impact:
+        "`ui-settings-pools` would show stale tiers and scores after the decider rescores a model.",
+    },
     modifies: ["model-pools"],
     goal: "Publish pool changes.",
     scope: [
@@ -1311,6 +1423,17 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "usage-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "usage-metrics" }],
+      why: "`usage-metrics` was built alongside the remote functions rules (`30-platform.md` §1b, PR #102) and is not reopened; its verify suggestions and the rules leave these gaps.",
+      gaps: [
+        "`UsageQuery` filters by one `changeId`, so `packages/usage/src/server/usage-reports.ts:93` lists the records of each merged change with its own query (verify suggestion S1).",
+        "`invalid-price` (`packages/usage/src/domain/price-validation.ts:8`) and `invalid-settings` carry only a message, so a form cannot mark the field.",
+        "Price, alias and retention changes publish nothing.",
+      ],
+      impact:
+        "`ui-usage` would read per merged change and could not mark refused fields or follow settings changes.",
+    },
     modifies: ["usage-metrics", "domain-contracts"],
     goal: "Read usage of many changes in one call, with field issues for usage settings.",
     scope: [
@@ -1333,6 +1456,15 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "ui-shell-dialogs-remote-ready": {
+    followUpOf: {
+      changes: [{ id: "ui-shell-dialogs" }],
+      why: "`ui-shell-dialogs` is implemented but not merged and is not reopened; this change aligns it with `30-platform.md` §1b (PR #102) after it merges.",
+      gaps: [
+        "`ui-shell-dialogs` (#49) is implemented but not merged; it was designed before §1b existed and is not reopened.",
+        "Its remote files (`features/dialogs/remote/{item,draft}.remote.ts`, `features/shell/remote/{attention,project}.remote.ts`) need the `web-remote-platform` checks (structure, tracing, idle streams) and a request-count test once both are merged.",
+      ],
+      impact: "Every `ui-*` change extends the shell, so it must conform first.",
+    },
     goal: "Align the merged shell and dialogs with the remote functions rules.",
     modifies: ["ui-shell-dialogs"],
     scope: [
