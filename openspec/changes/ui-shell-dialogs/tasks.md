@@ -77,7 +77,7 @@ Blocked by: 1, 6, 7
 
 Blocked by: 1, 5, 7, 8
 
-- [x] 9.1 `features/dev-fixture` (registered from `src/routes/dialog-kinds.ts` through `if (dev) await import(...)`; `fixture.remote.ts` imported dynamically from `hooks.server.ts` in dev): in-memory fixture source (items `a`…, related groups `Spec`, `Work`, `Origin`, version bump emitter), `editFixture` command reconnecting `watchItem`, main panel with scroll content, collapsible rows, notes and an option picker using the draft hook, `r` shortcut; registered only when `dev`
+- [x] 9.1 `features/dev-fixture` (registered through `#dev-extensions` / `#dev-adapters`, see group 10): in-memory fixture source (items `a`…, related groups `Spec`, `Work`, `Origin`, version bump emitter), `editFixture` command reconnecting `watchItem`, main panel with scroll content, collapsible rows, notes and an option picker using the draft hook, `r` shortcut; registered only when `dev`
 - [x] 9.2 Dev-only `command`s in `dev-fixture` for e2e tests: seed a project, set the attention count, bump, remove and reset fixtures, edit with reconnect, count live subscribers
 - [x] 9.3 E2E `tests/e2e/dialogs.e2e.ts`: stack, breadcrumb, `Esc`, Back, deep-linked close, state kept, inert lower dialog, related order and "None", not found (unknown kind, missing item), menu `Esc`
 - [x] 9.4 E2E `tests/e2e/deep-links.e2e.ts`: reload reopens the stack, new tab, malformed entries, history entries
@@ -91,6 +91,6 @@ Blocked by: 1, 5, 7, 8
 
 Blocked by: 9
 
-- [ ] 10.1 `#dev-extensions` import entry and resolver in `vite.config.ts` (`src/dev/extensions.ts` for `vite dev`, `src/dev/none.ts` otherwise) with the `DevExtensions` type (design D11)
-- [ ] 10.2 `routes/dialog-kinds.ts` and `hooks.server.ts` use `devExtensions`; remove `devOnly()`, the fixture `if (dev)` branches and the dynamic fixture imports; remove the now unneeded `draft.remote.ts` import from `hooks.server.ts`
-- [ ] 10.3 Test that the built server contains no fixture code (`tests/web/executable.test.ts` or a repository test on `apps/web/build/server`), keeping `binary.e2e.ts` and the dev e2e suite green
+- [x] 10.1 `#dev-extensions` import entry and resolver in `vite.config.ts` (`src/dev/extensions.ts` for `vite dev`, `src/dev/none.ts` otherwise) with the `DevExtensions` type (design D11)
+- [x] 10.2 `routes/dialog-kinds.ts` and `hooks.server.ts` use `devExtensions`; remove `devOnly()`, the fixture `if (dev)` branches and the dynamic fixture imports; remove the now unneeded `draft.remote.ts` import from `hooks.server.ts`
+- [x] 10.3 Test that the built server contains no fixture code (`tests/web/executable.test.ts` or a repository test on `apps/web/build/server`), keeping `binary.e2e.ts` and the dev e2e suite green
