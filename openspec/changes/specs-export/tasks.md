@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Tests in `packages/repo-git/src/workspace/repo-workspace.test.ts` for every scenario of "Directory commit in a change worktree" and "Directory commit refusals" on `InMemoryGit`, a CRLF/no-trailing-newline re-commit that is unchanged, and a serialisation test with a slowed git proxy asserting at most one in-flight git call per clone during concurrent `commitDirectory` and `mergeUnit`
-- [ ] 2.2 Extract the change worktree lookup of `WorktreeLifecycle` into a shared `findWorktree` helper (`packages/repo-git/src/workspace/find-worktree.ts`) and export `changeBranch` from `packages/repo-git/src/index.ts`
-- [ ] 2.3 Implement `RepoWorkspace.commitDirectory(ref, { dir, files, message })` returning `string | null` in a new `packages/repo-git/src/workspace/directory-commit.ts`, run through `Operation` as `repo.commitDirectory` in the clone queue; files use `WorkingFile` from `@livespec/contracts`
+- [x] 2.1 Tests in `packages/repo-git/src/workspace/repo-workspace.test.ts` for every scenario of "Directory commit in a change worktree" and "Directory commit refusals" on `InMemoryGit`, a CRLF/no-trailing-newline re-commit that is unchanged, and a serialisation test with a slowed git proxy asserting at most one in-flight git call per clone during concurrent `commitDirectory` and `mergeUnit`
+- [x] 2.2 Extract the change worktree lookup of `WorktreeLifecycle` into a shared `findWorktree` helper (`packages/repo-git/src/workspace/find-worktree.ts`) and export `changeBranch` from `packages/repo-git/src/index.ts`
+- [x] 2.3 Implement `RepoWorkspace.commitDirectory(ref, { dir, files, message })` returning `string | null` in a new `packages/repo-git/src/workspace/directory-commit.ts`, run through `Operation` as `repo.commitDirectory` in the clone queue; files use `WorkingFile` from `@livespec/contracts`
 
 ## 3. SpecsExport service
 
