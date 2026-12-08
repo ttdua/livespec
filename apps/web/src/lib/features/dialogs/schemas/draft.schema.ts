@@ -4,6 +4,7 @@ import { KIND_PATTERN } from "../domain.ts";
 
 export const MAX_DRAFT_BYTES = 65536;
 
+// Built from KIND_PATTERN's source so the kind rule has one definition.
 const KEY_PATTERN = new RegExp(`^${KIND_PATTERN.source.slice(1, -1)}:.+$`, "s");
 
 /** True when `value` survives a JSON round trip unchanged and fits the size limit. */
