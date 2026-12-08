@@ -119,6 +119,22 @@ describe("acknowledge", () => {
   });
 });
 
+describe("acknowledge guard", () => {
+  test("a repeat or a queued Input appends no transition", async () => {
+    const a = await put();
+    await repo.acknowledge(a.id, at(9));
+    expect((await repo.find(a.id))?.state).toBe("queued");
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.acknowledge(a.id, at(11));
+    await repo.acknowledge(a.id, at(12));
+    expect((await repo.history(a.id)).map((t) => t.kind)).toEqual([
+      "queued",
+      "delivered",
+      "acknowledged",
+    ]);
+  });
+});
+
 describe("transfer", () => {
   test("moves only queued and delivered, in position order, keeping history", async () => {
     const a = await put();
@@ -128,6 +144,7 @@ describe("transfer", () => {
     await repo.markDelivered(b.id, S1, "started", at(10));
     await repo.markDelivered(c.id, S1, "started", at(10));
     await repo.markRead([c.id], S1, at(11));
+    await repo.markDelivered(d.id, S1, "started", at(10));
     await repo.acknowledge(d.id, at(11));
     expect(await repo.transfer(S1, S2, at(20))).toEqual([a.id, b.id]);
     const moved = await repo.find(b.id);
@@ -163,6 +180,6 @@ describe("corrupt rows", () => {
   test("a stored unknown class throws naming the id", async () => {
     const a = await put();
     await store.db.updateTable("inputs").set({ class: "bogus" }).where("id", "=", a.id).execute();
-    expect(repo.find(a.id)).rejects.toThrow(a.id);
+    await expect(repo.find(a.id)).rejects.toThrow(a.id);
   });
 });

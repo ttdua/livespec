@@ -126,7 +126,13 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
         .where("id", "=", id)
         .executeTakeFirst();
       if (row === undefined) return;
-      await db.updateTable("inputs").set({ state: "acknowledged" }).where("id", "=", id).execute();
+      const updated = await db
+        .updateTable("inputs")
+        .set({ state: "acknowledged" })
+        .where("id", "=", id)
+        .where("state", "in", ["delivered", "read"])
+        .executeTakeFirst();
+      if (updated.numUpdatedRows === 0n) return;
       await appendTransition(db, id, "acknowledged", row.session_id, at);
     },
 
