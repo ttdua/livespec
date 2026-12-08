@@ -56,8 +56,8 @@ Blocked by: 3, 4, 5
 
 Blocked by: 1, 6
 
-- [ ] 7.1 Add `PoolsTables` to `AppDatabase` and `ModelPoolsToken` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/model-pools` to `apps/web/package.json`
-- [ ] 7.2 `composeApp` adds `poolsMigrations`; `wireApp` binds the service with the store, the ACP probe, the pi registry, a singleton ledger with `SessionLimits` from `AppSettingsToken`, the `Clock`, the `Logger` and the `Tracer`; fakes are injectable through `AppAdapters`
-- [ ] 7.3 Update `tests/web/composition/compose.test.ts` and `wire.test.ts`: pools migrations applied, token resolves, scenario "Model pools service uses the app store and limits"
-- [ ] 7.4 Update the design docs to the inverted trait `effort-change-breaks-cache` (default unset): `docs/design/workbench/01-workflow.md` (Pools and deciders), `20-agents.md` (Effort change and prompt cache rules), `scripts/design/briefs.ts` (the briefs source) and `04-change-briefs.md` hand-edited to match `briefs.ts`
-- [ ] 7.5 Run `bun run check`
+- [x] 7.1 Add `PoolsTables` to `AppDatabase` and `ModelPoolsToken` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/model-pools` to `apps/web/package.json`
+- [x] 7.2 `composeApp` adds `poolsMigrations`; `wireApp` binds the service with the store, the ACP probe, the pi registry, a singleton ledger with `SessionLimits` from `AppSettingsToken`, the `Clock`, the `Logger` and the `Tracer`; fakes are injectable through `AppAdapters`
+- [x] 7.3 Update `tests/web/composition/compose.test.ts` and `wire.test.ts`: pools migrations applied, token resolves, scenario "Model pools service uses the app store and limits"
+- [x] 7.4 Update the design docs to the inverted trait `effort-change-breaks-cache` (default unset): `docs/design/workbench/01-workflow.md` (Pools and deciders), `20-agents.md` (Effort change and prompt cache rules), `scripts/design/briefs.ts` (the briefs source) and `04-change-briefs.md` hand-edited to match `briefs.ts`
+- [x] 7.5 Run `bun run check`
