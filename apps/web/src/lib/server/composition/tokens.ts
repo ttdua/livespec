@@ -8,6 +8,7 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace } from "@livespec/repo-git";
@@ -19,7 +20,8 @@ export type AppDatabase = OutboxTables &
   ForgeTables &
   ProjectsTables &
   DocsTables &
-  ReferencesTables;
+  ReferencesTables &
+  PoolsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -42,3 +44,4 @@ export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
+export const ModelPoolsToken = token<ModelPools>("ModelPools");

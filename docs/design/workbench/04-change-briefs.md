@@ -1541,7 +1541,7 @@ The orchestrator pool and the worker pool of agents and models.
 
 - Orchestrator pool: models reachable through pi-ai.
 - Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.
-- Per model: tier, scores on the capability tags and traits, cost, `effort-change-keeps-cache` (initialised from pi's `supportsMidConvoEffort`), enabled.
+- Per model: tier, scores on the capability tags and traits, cost, `effort-change-breaks-cache` (unset by default; only models known to lose the cache are flagged), enabled.
 - Concurrency limits per agent and per model; slot accounting.
 
 ### Acceptance criteria
@@ -2061,7 +2061,7 @@ Agent sessions over ACP: creation, slots, Input delivery, effort, resume.
 - ACP client (`@agentclientprotocol/sdk`): spawn the agent, `initialize` without elicitation, file system or terminal capabilities; `session/new` with the worktree as cwd, `mcpServers` (livespec + project servers), `_meta` (tool allowlist, skills), model and `thought_level`.
 - Session creation through `DeciderPort`; slots (total, per agent, per model, one reserved for the user, wakes before launches, warm-cache preference).
 - Input delivery: steer at the next step, idempotent, delivered and read recorded.
-- Effort change between steps only for models with `effort-change-keeps-cache`.
+- Effort change between steps only for models not flagged `effort-change-breaks-cache`.
 - `session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.
 - Resume after restart; Interrupt; stop; usage capture.
 

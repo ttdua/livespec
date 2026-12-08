@@ -14,6 +14,14 @@ import {
   type ForgeAdapters,
 } from "@livespec/forge";
 import {
+  createAcpProbe,
+  createModelPools,
+  piModelRegistry,
+  sqlitePoolsRepository,
+  type AgentProbe,
+} from "@livespec/model-pools/server";
+import type { ModelRegistry } from "@livespec/model-pools";
+import {
   createAppSettingsService,
   createProjectService,
   sqliteRepositories,
@@ -42,6 +50,7 @@ import {
   GitToken,
   IdGeneratorToken,
   LoggerToken,
+  ModelPoolsToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -66,6 +75,10 @@ export interface AppAdapters {
   git: GitPort;
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource[];
+  /** Absent → the real ACP probe. */
+  agentProbe?: AgentProbe;
+  /** Absent → pi's model catalog. */
+  modelRegistry?: ModelRegistry;
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
 }
@@ -183,6 +196,20 @@ export function wireApp(a: AppAdapters): Scope {
           concurrency: fixedSpecConcurrency("lock"),
           clock: a.clock,
           ids: a.ids,
+          logger: a.logger,
+          tracer: a.tracer,
+        }),
+      ),
+    )
+    .bind(
+      ModelPoolsToken,
+      singleton((r) =>
+        createModelPools({
+          repo: sqlitePoolsRepository(a.store),
+          probe: a.agentProbe ?? createAcpProbe(),
+          registry: a.modelRegistry ?? piModelRegistry(),
+          limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
+          clock: a.clock,
           logger: a.logger,
           tracer: a.tracer,
         }),

@@ -307,7 +307,7 @@ applies the table.
   from each, concurrency limits per agent and per model. Each model has a
   **tier** (`basic` · `broad` · `deep` · `frontier`: depth of knowledge),
   **capability scores** on 14 tags and 4 operating traits, cost, and the trait
-  `effort-change-keeps-cache`. Jev assigns tier, scores and traits; the user can
+  `effort-change-breaks-cache`. Jev assigns tier, scores and traits; the user can
   edit them.
 - **Decider list (global):** Jev and any number of System One compatible
   deciders, used `ordered`, `round-robin` or `random`; a failing entry is
@@ -325,8 +325,8 @@ applies the table.
   after it.** Only an invalid answer moves to the next decider, then rules.
 - **Effort** depends on the work only; offered options are `low` … `xhigh`
   (ceiling). Inside a long session effort may change between steps, delivered
-  like a queued Input, **only when the model keeps its prompt cache on an effort
-  change**.
+  like a queued Input, **only when the model is not flagged
+  `effort-change-breaks-cache`**.
 - **Mode** (per project, applies to sessions opened afterwards): a target mix of
   tiers, `budget` 50/40/10/0 · `standard` 20/53/26/≤1 · `premium` 0/50/47/≤3
   (`basic`/`broad`/`deep`/`frontier`). **Frontier switch** per project, off by
