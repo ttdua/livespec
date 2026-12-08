@@ -301,12 +301,16 @@ export class GitCli implements GitPort {
     const args = ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--"];
     const listed = await this.#exec.run([...args, `:(literal)${prefix}`], { cwd: root.value });
     if (!listed.ok) return listed;
-    const present = await Promise.all(
-      parseLsFiles(listed.value.stdout).map(async (p) =>
-        (await isFileOrLink(root.value, p)) ? p : null,
-      ),
-    );
-    return ok(present.filter((p): p is string => p !== null));
+    try {
+      const present = await Promise.all(
+        parseLsFiles(listed.value.stdout).map(async (p) =>
+          (await isFileOrLink(root.value, p)) ? p : null,
+        ),
+      );
+      return ok(present.filter((p): p is string => p !== null));
+    } catch (error) {
+      return err(domainError("failed", `cannot list files: ${String(error)}`));
+    }
   }
 
   async writeFiles(dir: string, files: readonly WorkingFile[]): G<void> {
@@ -314,15 +318,15 @@ export class GitCli implements GitPort {
     if (bad !== undefined) return err(domainError("failed", `invalid path: ${bad.path}`));
     const root = await repositoryRoot(this.#exec, dir);
     if (!root.ok) return root;
-    for (const f of files) {
-      if (
-        (await hasSymlinkedAncestor(root.value, f.path)) ||
-        (await isSymlink(root.value, f.path))
-      ) {
-        return err(domainError("failed", `path is or is below a symlink: ${f.path}`));
-      }
-    }
     try {
+      for (const f of files) {
+        if (
+          (await hasSymlinkedAncestor(root.value, f.path)) ||
+          (await isSymlink(root.value, f.path))
+        ) {
+          return err(domainError("failed", `path is or is below a symlink: ${f.path}`));
+        }
+      }
       for (const f of files) {
         await mkdir(dirname(join(root.value, f.path)), { recursive: true });
         await Bun.write(join(root.value, f.path), f.content);
@@ -338,12 +342,12 @@ export class GitCli implements GitPort {
     if (bad !== undefined) return err(domainError("failed", `invalid path: ${bad}`));
     const root = await repositoryRoot(this.#exec, dir);
     if (!root.ok) return root;
-    for (const p of paths) {
-      if (await hasSymlinkedAncestor(root.value, p)) {
-        return err(domainError("failed", `path is below a symlink: ${p}`));
-      }
-    }
     try {
+      for (const p of paths) {
+        if (await hasSymlinkedAncestor(root.value, p)) {
+          return err(domainError("failed", `path is below a symlink: ${p}`));
+        }
+      }
       for (const p of paths) await rm(join(root.value, p), { force: true });
       return ok(undefined);
     } catch (error) {

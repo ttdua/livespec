@@ -60,6 +60,10 @@ export class DirectoryCommit {
     return ok(undefined);
   }
 
+  /**
+   * Not atomic: a failure after `removeFiles` leaves `dir` half-synced and uncommitted;
+   * the next call replaces it again.
+   */
   async #sync(path: string, opts: Opts): Out<void> {
     const listed = await this.#git.listFiles(path, `${opts.dir}/`);
     if (!listed.ok) return listed;

@@ -375,6 +375,38 @@ describe("GitCli working files", () => {
   });
 });
 
+describe("GitCli working files with a filesystem fault", () => {
+  // `specs/loop` links to itself, so any lstat through `specs/loop/sub` fails with ELOOP.
+  async function looped() {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    await s.writeFile(clone, "specs/loop/sub/x.md", "x");
+    must(await s.git.commitAll(clone, { message: "loop" }));
+    rmSync(join(clone, "specs", "loop"), { recursive: true, force: true });
+    symlinkSync("loop", join(clone, "specs", "loop"));
+    return { s, clone };
+  }
+
+  test("listFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const listed = await s.git.listFiles(clone, "specs/");
+    expect(!listed.ok && listed.error.code).toBe("failed");
+  });
+
+  test("writeFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const written = await s.git.writeFiles(clone, [{ path: "specs/loop/sub/y.md", content: "y" }]);
+    expect(!written.ok && written.error.code).toBe("failed");
+  });
+
+  test("removeFiles reports failed instead of throwing", async () => {
+    const { s, clone } = await looped();
+    const removed = await s.git.removeFiles(clone, ["specs/loop/sub/x.md"]);
+    expect(!removed.ok && removed.error.code).toBe("failed");
+  });
+});
+
 describe("GitCli working files outside the worktree", () => {
   async function linked(target: string, link: string) {
     const s = cliSubject();
