@@ -82,3 +82,16 @@ describe("fsSkillLinks", () => {
     expect(await links.isDirectory(join(wt, "f"))).toBe(false);
   });
 });
+
+describe("fsSkillLinks re-check", () => {
+  test("a parent swapped for a symlink after inspect is never written through", async () => {
+    const outside = join(dir, "outside");
+    await mkdir(outside);
+    const links = fsSkillLinks();
+    expect(await links.inspect(spec())).toBe("free");
+    await mkdir(join(wt, ".agents"));
+    await symlink(outside, join(wt, ".agents/skills"), "dir");
+    expect(await links.link(spec())).toBe("link-failed");
+    expect(await readdir(outside)).toEqual([]);
+  });
+});

@@ -83,3 +83,17 @@ describe("materialiser", () => {
     expect((await readdir(join(root, "v"))).filter((n) => n.startsWith(".tmp-"))).toEqual([]);
   });
 });
+
+describe("materialiser cleanup", () => {
+  test("a failed write leaves no temp folder and rethrows", async () => {
+    const clash = [
+      { path: "a", bytes: enc("file") },
+      { path: "a/b", bytes: enc("nested") },
+    ];
+    await expect(
+      createMaterialiser(root).ensure({ name: "x", contentHash: "h2", files: clash }),
+    ).rejects.toThrow();
+    const left = await readdir(join(root, "v"));
+    expect(left.filter((n) => n.startsWith(".tmp-"))).toEqual([]);
+  });
+});

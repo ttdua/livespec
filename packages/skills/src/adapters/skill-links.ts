@@ -37,6 +37,10 @@ async function link(spec: SkillLinkSpec): Promise<LinkResult> {
         if (error.code !== "EEXIST") throw error;
       });
     }
+    for (const parent of parentsOf(spec)) {
+      const s = await info(parent);
+      if (!s || s.isSymbolicLink() || !s.isDirectory()) return "link-failed";
+    }
     await symlink(spec.target, spec.linkPath, "dir");
     return "created";
   } catch {

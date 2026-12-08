@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
-import type { SkillCodec } from "../domain/values.ts";
+import { MAX_FRONT_MATTER_BYTES, type SkillCodec } from "../domain/values.ts";
 import { parseSkill } from "../domain/skill-format.ts";
 import type { AgentSkillScanner } from "../ports.ts";
 
@@ -10,7 +10,10 @@ const WORKTREE_DIRS = [".pi/skills", ".agents/skills", ".claude/skills"];
 const orNull = <T>(p: Promise<T>) => p.catch(() => null);
 
 async function frontMatterName(dir: string, codec: SkillCodec): Promise<string | null> {
-  const bytes = await orNull(readFile(join(dir, "SKILL.md")));
+  const file = join(dir, "SKILL.md");
+  const info = await orNull(stat(file));
+  if (!info?.isFile() || info.size > MAX_FRONT_MATTER_BYTES) return null;
+  const bytes = await orNull(readFile(file));
   if (!bytes) return null;
   const parsed = parseSkill(dir, [{ path: "SKILL.md", bytes: new Uint8Array(bytes) }], codec);
   return parsed.ok ? parsed.value.name : null;

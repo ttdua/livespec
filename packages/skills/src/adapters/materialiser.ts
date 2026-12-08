@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { makeWritable } from "../testing/make-writable.ts";
+import { makeWritable } from "./fs-util.ts";
 import type { SnapshotFile } from "../domain/values.ts";
 import type { Materialiser } from "../ports.ts";
 
@@ -37,7 +37,12 @@ export function createMaterialiser(root: string): Materialiser {
       const folder = join(versions, contentHash, name);
       if (await exists(folder)) return folder;
       const temp = join(versions, `.tmp-${contentHash}-${randomUUID()}`);
-      await writeFiles(join(temp, name), files);
+      try {
+        await writeFiles(join(temp, name), files);
+      } catch (error) {
+        await rm(temp, { recursive: true, force: true });
+        throw error;
+      }
       try {
         await rename(temp, join(versions, contentHash));
       } catch (error) {

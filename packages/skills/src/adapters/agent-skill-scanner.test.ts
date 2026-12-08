@@ -56,3 +56,13 @@ describe("fsAgentSkillScanner", () => {
     expect((await scanner().names({ worktreeDir: join(dir, "missing") })).size).toBe(0);
   });
 });
+
+describe("fsAgentSkillScanner SKILL.md limits", () => {
+  test("an oversized SKILL.md counts only the folder name", async () => {
+    const path = join(home, ".agents/skills/big");
+    await mkdir(path, { recursive: true });
+    const pad = "x".repeat(70 * 1024);
+    await writeFile(join(path, "SKILL.md"), `---\nname: big-fm\ndescription: ${pad}\n---\n`);
+    expect([...(await scanner().names({}))]).toEqual(["big"]);
+  });
+});
