@@ -1190,7 +1190,7 @@ Rules:
 
 - Every pool model has a trait **`effort-change-breaks-cache`**. It is unset by
   default, and only models known to lose the cache are flagged: first from pi's
-  registry (`supportsMidConvoEffort` explicitly false for a known provider), then
+  registry (a known provider whose `supportsMidConvoEffort` is not `true`; absent counts as losing), then
   confirmed or corrected by the decider when it scores the model, and the user
   can edit it. An agent other than pi, or a model outside the registry, stays
   unset.
