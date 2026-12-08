@@ -54,7 +54,7 @@ Blocked by: 2, 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 `compose.ts`: add `skillsMigrations`; pass the skills root `<dataDir>/skills` and `home` to `wireApp`
-- [ ] 6.2 `tokens.ts`: `SkillLibraryToken`; `AppDatabase` gains `SkillsTables`
-- [ ] 6.3 `wire.ts`: bind the skill library from the store, `createSourceFetcher()`, the materialiser, the file-system scanner, `gitLinkExcludes` over `GitToken`, `emptyPackSkills`, and the `Clock`, `Logger` and `Tracer`; `AppAdapters.skills` takes the root, the home and optional fetcher, pack skills and scanner overrides
-- [ ] 6.4 Update `tests/web/composition/wire.test.ts`, `forge-tokens.test.ts` and `compose.test.ts` for the new token, migrations and the scenario "Skill library service uses the app store and data dir"; run `bun run check`
+- [x] 6.1 `compose.ts`: add `skillsMigrations`; pass the skills root `<dataDir>/skills` and `home` to `wireApp`
+- [x] 6.2 `tokens.ts`: `SkillLibraryToken`; `AppDatabase` gains `SkillsTables`
+- [x] 6.3 `wire.ts`: bind the skill library from the store, `createSourceFetcher()`, the materialiser, the file-system scanner, `gitLinkExcludes` over `GitToken`, `emptyPackSkills`, and the `Clock`, `Logger` and `Tracer`; `AppAdapters.skills` takes the root, the home and optional fetcher, pack skills and scanner overrides
+- [x] 6.4 Update `tests/web/composition/wire.test.ts`, `forge-tokens.test.ts` and `compose.test.ts` for the new token, migrations and the scenario "Skill library service uses the app store and data dir"; run `bun run check`
