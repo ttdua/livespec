@@ -1,3 +1,4 @@
+import type { AppEvent } from "@livespec/contracts";
 import type { Kysely, Transaction } from "kysely";
 import type { Clock } from "./clock";
 import {
@@ -17,18 +18,20 @@ import { projectorsOf } from "./projectors";
 export interface UnitOfWork<DB, E> {
   readonly trx: Transaction<DB>;
   recordEvent(event: E): void;
+  recordAppEvent(event: AppEvent): void;
   enqueueEffect(effect: NewEffect): Promise<EnqueueResult>;
 }
 
-/** Value, events and newly added effects of a committed unit. */
+/** Value, domain events, app events and newly added effects of a committed unit. */
 export interface TransactResult<T, E> {
   readonly value: T;
   readonly events: readonly E[];
+  readonly appEvents: readonly AppEvent[];
   readonly enqueuedEffects: readonly EnqueuedEffect[];
 }
 
 /**
- * Runs `work` in one immediate transaction. Events and newly added effects are
+ * Runs `work` in one immediate transaction. Domain events, app events (separate list; projectors never see them) and newly added effects are
  * returned only after commit; any thrown error rolls everything back and propagates.
  * Callers annotate the unit parameter or pass `E` explicitly; otherwise `E` is `unknown`.
  */
@@ -39,11 +42,15 @@ export async function transact<DB extends OutboxTables, E, T>(
 ): Promise<TransactResult<T, E>> {
   return db.transaction().execute(async (trx) => {
     const events: E[] = [];
+    const appEvents: AppEvent[] = [];
     const enqueuedEffects: EnqueuedEffect[] = [];
     const uow: UnitOfWork<DB, E> = {
       trx,
       recordEvent: (event) => {
         events.push(event);
+      },
+      recordAppEvent: (event) => {
+        appEvents.push(event);
       },
       enqueueEffect: async (effect) => {
         const result = await enqueueEffect(
@@ -60,6 +67,6 @@ export async function transact<DB extends OutboxTables, E, T>(
     if (events.length > 0) {
       for (const projector of projectorsOf<DB, E>(db)) await projector.project(trx, events);
     }
-    return { value, events, enqueuedEffects };
+    return { value, events, appEvents, enqueuedEffects };
   });
 }
