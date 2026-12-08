@@ -1,0 +1,52 @@
+import { lstat, readFile, readdir, stat } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
+import { domainError, err, ok, type Async } from "@livespec/contracts";
+import type { SourceFetcher } from "../../ports.ts";
+import {
+  MAX_SOURCE_BYTES,
+  MAX_SOURCE_FILES,
+  type FetchErrorCode,
+  type Snapshot,
+  type SnapshotFile,
+} from "../../domain/values.ts";
+
+/** Reads regular files under `root` (a root symlink is followed once; nested links are skipped). */
+export async function readFolderFiles(
+  root: string,
+): Async<readonly SnapshotFile[], FetchErrorCode> {
+  const rootStat = await stat(root).catch(() => null);
+  if (rootStat === null) return err(domainError("not-found", `folder not found: ${root}`));
+  if (!rootStat.isDirectory()) return err(domainError("invalid-source", `not a folder: ${root}`));
+
+  const files: SnapshotFile[] = [];
+  let bytes = 0;
+  const tooLarge = () => err(domainError("too-large", "source exceeds the size or file limit"));
+  const pending: string[] = [""];
+  for (let rel = pending.pop(); rel !== undefined; rel = pending.pop()) {
+    const entries = await readdir(join(root, rel), { withFileTypes: true });
+    for (const entry of entries) {
+      const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (entry.name !== ".git") pending.push(path);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const info = await lstat(join(root, path));
+      if (!info.isFile()) continue;
+      bytes += info.size;
+      if (files.length + 1 > MAX_SOURCE_FILES || bytes > MAX_SOURCE_BYTES) return tooLarge();
+      files.push({ path, bytes: new Uint8Array(await readFile(join(root, path))) });
+    }
+  }
+  return ok(files);
+}
+
+export const folderFetcher: SourceFetcher = {
+  async fetch(spec): Async<Snapshot, FetchErrorCode> {
+    if (spec.kind !== "folder" || !isAbsolute(spec.path)) {
+      return err(domainError("invalid-source", "a folder source needs an absolute path"));
+    }
+    const files = await readFolderFiles(spec.path);
+    return files.ok ? ok({ revision: null, files: files.value }) : files;
+  },
+};

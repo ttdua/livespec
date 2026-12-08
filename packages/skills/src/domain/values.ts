@@ -5,6 +5,7 @@ import type { SkillDelivery } from "@livespec/model-pools";
 export const MAX_SKILL_FILES = 500;
 export const MAX_SKILL_BYTES = 5 * 1024 * 1024;
 export const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
+export const MAX_SOURCE_FILES = 10_000;
 export const MAX_NAME_LENGTH = 64;
 export const MAX_DESCRIPTION_LENGTH = 1024;
 export const MAX_FRONT_MATTER_BYTES = 64 * 1024;
