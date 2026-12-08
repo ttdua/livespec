@@ -5,7 +5,9 @@
   "type": "module",
   "imports": {
     "#lib": "./src/lib/index.ts",
-    "#lib/*": "./src/lib/*"
+    "#lib/*": "./src/lib/*",
+    "#dev-extensions": "./src/dev/none.ts",
+    "#dev-adapters": "./src/dev/adapters-none.server.ts"
   },
   "scripts": {
     "dev": "bun --bun vite dev",

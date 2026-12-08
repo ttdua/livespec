@@ -17,7 +17,12 @@ test("vite config enables runes, async and remote functions", async () => {
 
 test("#lib resolves through package imports", async () => {
   const pkg = await readJson<PackageJson>("apps/web/package.json");
-  expect(pkg.imports).toEqual({ "#lib": "./src/lib/index.ts", "#lib/*": "./src/lib/*" });
+  expect(pkg.imports).toEqual({
+    "#lib": "./src/lib/index.ts",
+    "#lib/*": "./src/lib/*",
+    "#dev-extensions": "./src/dev/none.ts",
+    "#dev-adapters": "./src/dev/adapters-none.server.ts",
+  });
 });
 
 test("apps/web/src never imports $lib", async () => {

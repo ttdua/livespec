@@ -458,3 +458,10 @@ test("second launch does not open the database", async () => {
   await second.drained();
   expect(second.capture.stderr).toBe("");
 });
+
+test("the built server contains no development fixture code", async () => {
+  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  for (const needle of ["bumpFixture", "createFixtureSource", "dev-fixture", "r pressed"]) {
+    expect(bytes.includes(needle), needle).toBe(false);
+  }
+});
