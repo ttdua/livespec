@@ -66,6 +66,25 @@ export type EventPayloads = {
   };
   "doc.version-created": { readonly docId: DocId; readonly version: number };
   "project.settings-changed": { readonly version: number; readonly changed: readonly string[] };
+  "review.finished": {
+    readonly changeId: ChangeId;
+    readonly unitId?: UnitId;
+    readonly phaseKind: PhaseKind;
+    readonly persona?: string;
+    readonly round: number;
+    readonly findings: number;
+  };
+  "unit.attempt-finished": {
+    readonly changeId: ChangeId;
+    readonly unitId: UnitId;
+    readonly round: number;
+    readonly outcome: "green" | "red";
+  };
+  "decider.decided": {
+    readonly decision: "session" | "effort" | "build-mode" | "scoring";
+    readonly entry: string;
+    readonly failedEntries: readonly string[];
+  };
 };
 
 export type EventType = keyof EventPayloads;
@@ -101,6 +120,9 @@ const EVENT_TYPE_KEYS = {
   "pull-request.checks-changed": true,
   "doc.version-created": true,
   "project.settings-changed": true,
+  "review.finished": true,
+  "unit.attempt-finished": true,
+  "decider.decided": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */
