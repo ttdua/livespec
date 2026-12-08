@@ -33,11 +33,11 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 4.1 Materialiser (`src/adapters/materialiser.ts`): `<root>/v/<hash>/<name>/` written through a temporary folder and a rename, then made read-only (`0444` files, `0555` folders); reused when present and rewritten when missing
-- [ ] 4.2 Skill links (`src/adapters/skill-links.ts`): directory check, `inspect` (free, ours, occupied, blocked by a symlinked or non-folder parent), and creating a symlink that returns `created`, `in-place`, `path-exists` or `link-failed`, never touching an existing path or writing through a symlinked parent
-- [ ] 4.3 Agent skill scanner (`src/adapters/agent-skill-scanner.ts`): the six conventional folders from the given home and worktree, folder names and `SKILL.md` front-matter names, ignoring links into the skills root
-- [ ] 4.4 `gitLinkExcludes(git: GitPort)` adapter (`src/adapters/link-excludes.ts`) over `GitPort.addExcludes`; test against `GitCli` and a fixture clone with a worktree
-- [ ] 4.5 `bunSkillCodec` (`src/adapters/codec.ts`): SHA-256 through `Bun.CryptoHasher` and YAML through `Bun.YAML.parse`
+- [x] 4.1 Materialiser (`src/adapters/materialiser.ts`): `<root>/v/<hash>/<name>/` written through a temporary folder and a rename, then made read-only (`0444` files, `0555` folders); reused when present and rewritten when missing
+- [x] 4.2 Skill links (`src/adapters/skill-links.ts`): directory check, `inspect` (free, ours, occupied, blocked by a symlinked or non-folder parent), and creating a symlink that returns `created`, `in-place`, `path-exists` or `link-failed`, never touching an existing path or writing through a symlinked parent
+- [x] 4.3 Agent skill scanner (`src/adapters/agent-skill-scanner.ts`): the six conventional folders from the given home and worktree, folder names and `SKILL.md` front-matter names, ignoring links into the skills root
+- [x] 4.4 `gitLinkExcludes(git: GitPort)` adapter (`src/adapters/link-excludes.ts`) over `GitPort.addExcludes`; test against `GitCli` and a fixture clone with a worktree
+- [x] 4.5 `bunSkillCodec` (`src/adapters/codec.ts`): SHA-256 through `Bun.CryptoHasher` and YAML through `Bun.YAML.parse`
 
 ## 5. Skill library service
 
