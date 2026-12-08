@@ -2,7 +2,7 @@ import { formatDialogRef, type DialogRef } from "./dialog-ref.ts";
 
 export type DialogStack = readonly DialogRef[];
 
-/** Most dialogs one live stream watches; deeper ones (below the top 32) get no change banner. */
+/** Most refs one live stream watches; a deeper stack is watched over several streams. */
 export const MAX_WATCHED_DIALOGS = 32;
 
 /** Pushes `ref`; opening the ref already on top returns the same stack. */
@@ -22,18 +22,13 @@ export function closeAbove(stack: DialogStack, index: number): DialogStack {
 }
 
 /**
- * The distinct refs of `stack` to watch for changes, bottom to top, at most `limit` of them; past
- * the limit the refs nearest the top win, since only the top dialog takes input.
+ * The distinct refs of `stack` (each at its first position, bottom to top) split into chunks of at
+ * most `size`, one live stream per chunk; an empty stack gives no chunks.
  */
-export function watchedRefs(stack: DialogStack, limit: number): DialogStack {
-  const seen = new Set<string>();
-  const picked: DialogRef[] = [];
-  for (let i = stack.length - 1; i >= 0 && picked.length < limit; i--) {
-    const ref = stack[i]!;
-    const key = formatDialogRef(ref);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    picked.push(ref);
-  }
-  return picked.reverse();
+export function chunkRefs(stack: DialogStack, size: number): DialogStack[] {
+  const distinct = [...new Map(stack.map((ref) => [formatDialogRef(ref), ref])).values()];
+  const chunks: DialogStack[] = [];
+  for (let start = 0; start < distinct.length; start += size)
+    chunks.push(distinct.slice(start, start + size));
+  return chunks;
 }

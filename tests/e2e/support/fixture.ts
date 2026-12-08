@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
+const DOMAIN = "/src/lib/features/dialogs/domain.ts";
 
 /** `page.evaluate` once the root layout has hydrated (`goto` resolves at `load`, before that). */
 async function evaluateReady<A, R>(page: Page, fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> {
@@ -28,16 +29,23 @@ export async function removeFixture(page: Page, id: string): Promise<void> {
   await evaluateReady(page, ([m, i]) => import(m!).then((x) => x.removeFixture(i)), [REMOTE, id]);
 }
 
-/** Bumps the item and reconnects the stream of a stack holding only that item via `.updates()`. */
+/** Bumps the item and reconnects, via `.updates()`, every chunk stream of the page's dialog stack. */
 export async function editFixture(page: Page, id: string): Promise<void> {
   await evaluateReady(
     page,
-    async ([m, item, i]) => {
+    async ([m, item, domainPath, i]) => {
       const fixture = await import(m!);
       const items = await import(item!);
-      await fixture.editFixture(i).updates(items.watchItems([{ kind: "fixture", id: i }]));
+      const domain = await import(domainPath!);
+      const chunks = domain.chunkRefs(
+        domain.stackFromUrl(new URL(location.href)),
+        domain.MAX_WATCHED_DIALOGS,
+      );
+      await fixture
+        .editFixture(i)
+        .updates(...chunks.map((chunk: unknown[]) => items.watchItems([...chunk])));
     },
-    [REMOTE, ITEM, id],
+    [REMOTE, ITEM, DOMAIN, id],
   );
 }
 

@@ -3,7 +3,7 @@ import {
   closeAbove,
   closeTop,
   openDialog,
-  watchedRefs,
+  chunkRefs,
   type DialogStack,
 } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
@@ -33,13 +33,24 @@ describe("dialog stack", () => {
   });
 });
 
-describe("watched refs", () => {
-  test("distinct refs bottom to top", () => {
-    expect(watchedRefs([a, b, a, c], 32)).toEqual([b, a, c]);
+describe("chunkRefs", () => {
+  const refs = (n: number) =>
+    Array.from({ length: n }, (_, k) => ({ kind: "fixture", id: `r${k}` }));
+  const sizes = (n: number) => chunkRefs(refs(n), 32).map((chunk) => chunk.length);
+
+  test("splits bottom to top into chunks of at most the size", () => {
+    expect(sizes(0)).toEqual([]);
+    expect(sizes(1)).toEqual([1]);
+    expect(sizes(32)).toEqual([32]);
+    expect(sizes(33)).toEqual([32, 1]);
+    expect(sizes(65)).toEqual([32, 32, 1]);
   });
 
-  test("keeps the refs nearest the top when over the limit", () => {
-    expect(watchedRefs([a, b, c], 2)).toEqual([b, c]);
-    expect(watchedRefs([], 2)).toEqual([]);
+  test("keeps every ref in stack order", () => {
+    expect(chunkRefs(refs(65), 32).flat()).toEqual(refs(65));
+  });
+
+  test("watches a repeated ref once, where it first appears", () => {
+    expect(chunkRefs([a, b, a, c], 2)).toEqual([[a, b], [c]]);
   });
 });

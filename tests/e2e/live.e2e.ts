@@ -139,3 +139,18 @@ test("eight stacked dialogs keep the app responsive", async ({ page }) => {
   await bumpFixture(page, "st0");
   await expect(dialogs(page).first().getByText("Content changed")).toBeAttached();
 });
+
+test("dialog deeper than 32 shows content changed", async ({ page }) => {
+  const ids = Array.from({ length: 34 }, (_, n) => `dp${n}`);
+  await page.goto(`/?${ids.map((id) => `d=fixture:${id}`).join("&")}`);
+  await expect(dialogs(page)).toHaveCount(34);
+  const bottom = dialogs(page).first();
+  await expect(bottom.getByTestId("version")).toHaveText("0");
+  await expect.poll(() => liveSubscribers(page)).toBeGreaterThanOrEqual(34);
+  await bumpFixture(page, "dp0");
+  // The stream that watches the bottom dialog flags it while it is still covered.
+  await expect(bottom.getByText("Content changed")).toBeAttached();
+  await top(page).getByRole("link", { name: "Fixture dp0" }).click();
+  await expect(dialogs(page)).toHaveCount(1);
+  await expect(banner(page)).toBeVisible();
+});
