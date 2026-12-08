@@ -18,6 +18,6 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Add `recordAppEvent(event: AppEvent)` to `UnitOfWork` and `appEvents: readonly AppEvent[]` to `TransactResult` in `packages/store/src/transaction.ts`, kept out of projectors
-- [ ] 3.2 Add tests to `packages/store/src/transaction.test.ts`: app events returned separately in order, rollback exposes none and publishes nothing, committed app event reaches its subscriber via `publishAfterCommit` and `InMemoryEventBus`, projectors not called for app events only, channels cannot be mixed up (`@ts-expect-error`)
-- [ ] 3.3 Run `bun run check` green
+- [x] 3.1 Add `recordAppEvent(event: AppEvent)` to `UnitOfWork` and `appEvents: readonly AppEvent[]` to `TransactResult` in `packages/store/src/transaction.ts`, kept out of projectors
+- [x] 3.2 Add tests to `packages/store/src/transaction.test.ts`: app events returned separately in order, rollback exposes none and publishes nothing, committed app event reaches its subscriber via `publishAfterCommit` and `InMemoryEventBus`, projectors not called for app events only, channels cannot be mixed up (`@ts-expect-error`)
+- [x] 3.3 Run `bun run check` green
