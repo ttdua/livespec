@@ -25,6 +25,7 @@ import {
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
+  ModelPoolsToken,
   ProjectsToken,
   ReferenceSearchToken,
   StoreToken,
@@ -91,6 +92,7 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(ModelPoolsToken);
     const migrations = await app
       .resolve(StoreToken)
       .selectFrom("kysely_migration" as never)
@@ -100,6 +102,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612080100_docs_create_tables");
     expect(applied).toContain("202612090000_references_create_tables");
     expect(applied).toContain("202612080100_inputs_create_tables");
+    expect(applied).toContain("202612100000_pools_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -137,6 +140,39 @@ describe("composeApp", () => {
     const rows = db.query("select version from docs_versions").all();
     db.close();
     expect(rows).toEqual([{ version: 1 }]);
+  });
+
+  test("Model pools service uses the app store and limits", async () => {
+    app = await compose(config());
+    const pools = app.resolve(ModelPoolsToken);
+    const added = await pools.addOrchestratorModel("anthropic/claude-opus-5");
+    expect(added.ok).toBe(true);
+    const agent = await pools.addAgent({
+      id: "pi",
+      command: "pi-acp",
+      args: [],
+      skillDelivery: "flag",
+      sessionLimit: 6,
+    });
+    expect(agent.ok).toBe(true);
+    const settings = app.resolve(AppSettingsToken);
+    const changed = await settings.change(1, { limits: { totalSessions: 1, shapingSessions: 1 } });
+    expect(changed.ok).toBe(true);
+    const req = (n: string) => ({
+      sessionId: idOf("session", n),
+      model: { agentId: idOf("agent", "pi"), modelId: "anthropic/claude-opus-5" },
+      role: "main" as const,
+      purpose: "work" as const,
+    });
+    expect((await pools.slots.acquire(req("s1"))).ok).toBe(true);
+    const second = await pools.slots.acquire(req("s2"));
+    expect(!second.ok && second.error.details).toEqual({ limit: "total" });
+    await app.dispose();
+    app = undefined;
+    const db = new Database(join(dir, "livespec.db"), { readonly: true });
+    const rows = db.query("select model_id from pool_orchestrator_models").all();
+    db.close();
+    expect(rows).toEqual([{ model_id: "anthropic/claude-opus-5" }]);
   });
 
   test("missing data directory is created with mode 0700", async () => {

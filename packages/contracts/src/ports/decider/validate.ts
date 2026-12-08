@@ -97,10 +97,15 @@ export function validateModelScoring(
       return invalid(`score ${key} must be in [0,1]`);
     scores[key] = v;
   }
-  const cache = a["effortChangeKeepsCache"];
-  if (cache !== true && cache !== false && cache !== "unknown") {
-    return invalid('effortChangeKeepsCache must be a boolean or "unknown"');
+  const breaks = a["effortChangeBreaksCache"];
+  if (breaks !== undefined && typeof breaks !== "boolean") {
+    return invalid("effortChangeBreaksCache must be a boolean when present");
   }
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");
-  return ok({ tier, scores, effortChangeKeepsCache: cache, reason: a["reason"] });
+  return ok({
+    tier,
+    scores,
+    ...(breaks === undefined ? {} : { effortChangeBreaksCache: breaks }),
+    reason: a["reason"],
+  });
 }

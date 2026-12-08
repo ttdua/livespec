@@ -446,12 +446,12 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Orchestrator pool: models reachable through pi-ai.",
       "Worker pool: ACP agents (command, args, skill delivery method), a start check (`initialize`), model discovery from `session/new` config options (category `model`) and thinking levels.",
-      "Per model: tier, scores on the capability tags and traits, cost, `effort-change-keeps-cache` (initialised from pi's `supportsMidConvoEffort`), enabled.",
+      "Per model: tier, scores on the capability tags and traits, cost, `effort-change-breaks-cache` (unset by default; only models known to lose the cache are flagged), enabled.",
       "Concurrency limits per agent and per model; slot accounting.",
     ],
     accept: [
       "Models are discovered from a fake ACP agent.",
-      "The cache trait is imported from pi's model registry.",
+      "The `effort-change-breaks-cache` flag is seeded from pi's model registry.",
       "Slot limits per agent and per model are enforced.",
     ],
     refs: [
@@ -743,14 +743,14 @@ export const briefs: Record<string, Brief> = {
       "ACP client (`@agentclientprotocol/sdk`): spawn the agent, `initialize` without elicitation, file system or terminal capabilities; `session/new` with the worktree as cwd, `mcpServers` (livespec + project servers), `_meta` (tool allowlist, skills), model and `thought_level`.",
       "Session creation through `DeciderPort`; slots (total, per agent, per model, one reserved for the user, wakes before launches, warm-cache preference).",
       "Input delivery: steer at the next step, idempotent, delivered and read recorded.",
-      "Effort change between steps only for models with `effort-change-keeps-cache`.",
+      "Effort change between steps only for models not flagged `effort-change-breaks-cache`.",
       "`session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.",
       "Resume after restart; Interrupt; stop; usage capture.",
     ],
     accept: [
       "Against a fake ACP agent: an Input reaches a running session at its next step.",
       "A restart resumes sessions and delivers unread Inputs once.",
-      "An effort change is not sent to a model without the cache trait.",
+      "An effort change is not sent to a model flagged `effort-change-breaks-cache`.",
     ],
     refs: [
       ["W", "10. Sessions and models"],

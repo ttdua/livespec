@@ -20,6 +20,7 @@ import {
 } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
+import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { GitCli } from "@livespec/repo-git";
@@ -82,6 +83,7 @@ export async function composeApp(
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
+      poolsMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {

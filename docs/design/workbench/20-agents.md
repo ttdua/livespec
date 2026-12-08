@@ -1170,7 +1170,7 @@ Cache misses re-bill the whole prompt, so sessions are designed to keep cache:
 - **Effort change inside a session breaks the message cache** on many models
   (Anthropic: changing thinking or effort invalidates cached messages unless
   the model supports per-message effort; OpenAI keeps the cache with
-  `supportsMidConvoEffort`). See the open question.
+  `supportsMidConvoEffort`). See "Effort change and prompt cache (decided)" below.
 
 ### Effort change and prompt cache (decided)
 
@@ -1188,12 +1188,14 @@ no cache loss, one run).
 
 Rules:
 
-- Every pool model has a trait **`effort-change-keeps-cache`**. It is filled
-  first from pi's `supportsMidConvoEffort` for the model (an agent other than pi,
-  or a model pi does not flag, starts as unknown), then confirmed or corrected by
-  the decider when it scores the model, and the user can edit it.
+- Every pool model has a trait **`effort-change-breaks-cache`**. It is unset by
+  default, and only models known to lose the cache are flagged: first from pi's
+  registry (a known provider whose `supportsMidConvoEffort` is not `true`; absent counts as losing), then
+  confirmed or corrected by the decider when it scores the model, and the user
+  can edit it. An agent other than pi, or a model outside the registry, stays
+  unset.
 - A long-lived session (change main session, Shaping) changes effort between
-  steps **only** when its model has the trait. Otherwise its effort is fixed at
+  steps **only** when its model is not flagged. Otherwise its effort is fixed at
   creation; the decider is asked once, when the session is created.
 - The fix loop's round 5 sets `max` regardless (last round).
 - Measured cache reads and writes per step confirm the trait in use; a cache
