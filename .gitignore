@@ -10,3 +10,5 @@ dist/
 .superpowers/
 *.log
 /target
+test-results/
+playwright-report/
