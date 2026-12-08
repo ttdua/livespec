@@ -12,7 +12,18 @@ afterEach(() => {
 });
 
 async function loadEnv(): Promise<Env> {
-	mock.module('#@sveltejs/adapter-bun', () => ({ env_prefix: 'LIVESPEC_' }));
+	mock.module('#@sveltejs/adapter-bun', () => ({
+		env_prefix: 'LIVESPEC_',
+		origin: undefined,
+		server: {},
+		app_dir: '_app',
+		base: '',
+		dir: '.',
+		embed: false,
+		assets: [],
+		redirects: [],
+		server_assets: []
+	}));
 	// a variable specifier keeps tsc from resolving the untyped vendored module
 	const specifier = '../src/env.js';
 	return (await import(specifier)) as Env;
