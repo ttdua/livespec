@@ -6,7 +6,7 @@ Forge accounts for the livespec workbench: domain types, ports and in-memory fak
 
 - `createGithubForge(options)` returns a `ForgePort` bound to one GitHub connection (`github.com` or an Enterprise host, which uses `https://<host>/api/v3`).
 - `createGithubForgeFactory(deps)` builds one adapter per connection through `forConnection(c)`; a non-GitHub connection returns `invalid`.
-- Every write carries the livespec marker line, so the adapter can recognise its own issues and pull requests.
+- Every body the adapter writes starts with the livespec marker line, which attributes the write to the connected user.
 - Rate limits: a limit that resets within 10 s is waited out once; a longer one fails at once as `rate-limited` with the reset time.
 - Tokens: read per request; a 401 triggers one token re-read and one retry, then `unauthorized`.
 
