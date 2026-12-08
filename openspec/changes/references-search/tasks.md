@@ -37,7 +37,7 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Add `ReferencesTables` to `AppDatabase` and `ReferenceSearchToken` in `apps/web/src/lib/server/composition/tokens.ts`
-- [ ] 5.2 `wireApp` attaches `createReferencesProjector(a.referenceSources ?? [])` to the store and binds the reference search service; `composeApp` adds `referencesMigrations`
-- [ ] 5.3 Update `tests/web/composition/wire.test.ts` and `compose.test.ts`: references migrations applied, token resolves, wired fake source feeds the index
-- [ ] 5.4 Run `bun run check`
+- [x] 5.1 Add `ReferencesTables` to `AppDatabase` and `ReferenceSearchToken` in `apps/web/src/lib/server/composition/tokens.ts`
+- [x] 5.2 `wireApp` attaches `createReferencesProjector(a.referenceSources ?? [])` to the store and binds the reference search service; `composeApp` adds `referencesMigrations`
+- [x] 5.3 Update `tests/web/composition/wire.test.ts` and `compose.test.ts`: references migrations applied, token resolves, wired fake source feeds the index
+- [x] 5.4 Run `bun run check`
