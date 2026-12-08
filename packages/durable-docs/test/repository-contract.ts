@@ -250,10 +250,8 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
       await tx.putOp(op(cap, 1));
     });
     await m.repo.transaction(async (tx) => {
-      const [v] = await tx.history(P1, cap);
-      (v?.content as { text: string }).text = "mutated";
-      const [o] = await tx.ops(C1);
-      (o?.content as { text: string }).text = "mutated";
+      for (const v of await tx.history(P1, cap)) (v.content as { text: string }).text = "mutated";
+      for (const o of await tx.ops(C1)) (o.content as { text: string }).text = "mutated";
     });
     const [v] = await m.repo.transaction((tx) => tx.history(P1, cap));
     const [o] = await m.repo.transaction((tx) => tx.ops(C1));
