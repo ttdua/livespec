@@ -11,7 +11,7 @@
 - **Branch**: `change/ui-shell-dialogs`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `PENDING`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/119`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PENDING`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/119#issuecomment-7518026275)
 
 ---
 
