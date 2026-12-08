@@ -21,6 +21,8 @@ export interface DaemonDeps {
   compose: (config: AppConfig) => Promise<Scope>;
   pid: number;
   handler: FetchHandler;
+  /** Sets the public origin the application sees. */
+  setOrigin: (origin: string) => void;
   serve: (port: number, fetch: FetchHandler) => Bun.Server<undefined>;
   spawn: Spawner;
   isAlive: (pid: number) => boolean;
@@ -103,6 +105,7 @@ async function serveFresh(
       return;
     }
     bound = server.port;
+    deps.setOrigin(`http://127.0.0.1:${bound}`);
     await instance.record(bound, token);
   } catch (error) {
     await server?.stop(true).catch(() => undefined);

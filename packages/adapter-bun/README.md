@@ -33,8 +33,8 @@ The entry module, `src/main.ts`, types its default export with `Entry`:
 ```ts
 import type { Entry } from '@livespec/adapter-bun';
 
-const start: Entry = ({ handler, routes }) => {
-	Bun.serve({
+const start: Entry = ({ handler, routes, setOrigin }) => {
+	const server = Bun.serve({
 		hostname: '127.0.0.1',
 		port: Number(process.env.LIVESPEC_PORT ?? 0),
 		routes: {
@@ -43,6 +43,7 @@ const start: Entry = ({ handler, routes }) => {
 		},
 		fetch: handler
 	});
+	setOrigin(`http://127.0.0.1:${server.port}`);
 };
 
 export default start;
@@ -51,20 +52,22 @@ export default start;
 ## Entry contract
 
 - `entry` is a module path, resolved against the Vite `root`; absolute paths are kept. A missing file fails the build.
-- The default export is called once at start-up with `{ handler, routes }`, where `handler` is the SvelteKit request handler and `routes` are the static asset routes.
+- The default export is called once at start-up with `{ handler, routes, setOrigin }`, where `handler` is the SvelteKit request handler, `routes` are the static asset routes, and `setOrigin(origin)` sets the public origin requests are rewritten onto.
+- Origin precedence: `paths.origin` (build time) > `setOrigin` > `ORIGIN` > the per-request `https` derivation. `setOrigin` accepts only `http:` or `https:` URLs, stores their canonical origin, and throws a `TypeError` for anything else, keeping the previous origin. It is ignored, with a warning, when `paths.origin` is set.
 - The entry owns `Bun.serve`, the signal handling (SIGINT, SIGTERM) and the `sveltekit:shutdown` event.
 - With `entry` set, the adapter does not call `Bun.serve`, and the upstream start-up variables (`SOCKET_PATH`, `HOST`, `PORT`, `REUSE_PORT`, `IPV6_ONLY`, `CONNECTION_IDLE_TIMEOUT`, `BODY_SIZE_LIMIT`, `SHUTDOWN_TIMEOUT`, `DEVELOPMENT`) and `serverOptions` are not read. Request-handling variables (`ORIGIN`, `XFF_DEPTH`, `*_HEADER`) are still read.
 - The runtime still requires Bun 1.4 or newer.
 
 ## Differences from upstream
 
-| File           | Change                                                                                                                                                                                                                                                                        | Reason                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `index.js`     | Adds the `entry` option and the `adapter-bun-entry` Vite plugin, which resolves the virtual module `virtual:adapter-bun/entry` to the entry path.                                                                                                                             | The application owns server start-up.                                                                  |
-| `index.d.ts`   | Adds `entry`, `EntryContext` and `Entry`.                                                                                                                                                                                                                                     | Types for the entry contract.                                                                          |
-| `src/entry.js` | New. Checks the Bun version, then calls the entry with `handler` and `routes`. It is the bundled start-up input in place of `src/index.js`; `src/index.js` stays unchanged on disk.                                                                                           | Bundled start-up input instead of `src/index.js` when `entry` is set.                                  |
-| `src/env.js`   | Removes the throw on unknown `${envPrefix}*` variables. The `env` and `*_env` parsers are unchanged.                                                                                                                                                                          | Application-specific `${envPrefix}*` names (not upstream names) were rejected at start-up.             |
-| `package.json` | Renamed to `@livespec/adapter-bun`, `private: true`, licence pointer to `LICENSE.md`, `engines.bun` dropped. Also removes `devDependencies`, `scripts`, `description`, `keywords`, `repository` and `homepage`. Pins `dependencies` and `peerDependencies` to exact versions. | Fork identity; the runtime guard in `src/entry.js` and `src/index.js` still enforces Bun 1.4 or newer. |
+| File             | Change                                                                                                                                                                                                                                                                        | Reason                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `index.js`       | Adds the `entry` option and the `adapter-bun-entry` Vite plugin, which resolves the virtual module `virtual:adapter-bun/entry` to the entry path.                                                                                                                             | The application owns server start-up.                                                                  |
+| `index.d.ts`     | Adds `entry`, `EntryContext` (with `setOrigin`) and `Entry`.                                                                                                                                                                                                                  | Types for the entry contract.                                                                          |
+| `src/entry.js`   | New. Checks the Bun version, then calls the entry with `handler`, `routes` and `setOrigin`. It is the bundled start-up input in place of `src/index.js`; `src/index.js` stays unchanged on disk.                                                                              | Bundled start-up input instead of `src/index.js` when `entry` is set.                                  |
+| `src/handler.js` | Adds `set_origin`, so the entry sets the public origin (`paths.origin` still takes precedence). Its origin is a module-level `let` instead of a `const`.                                                                                                                      | The daemon knows the real loopback port only after binding, so the application owns the public origin. |
+| `src/env.js`     | Removes the throw on unknown `${envPrefix}*` variables. The `env` and `*_env` parsers are unchanged.                                                                                                                                                                          | Application-specific `${envPrefix}*` names (not upstream names) were rejected at start-up.             |
+| `package.json`   | Renamed to `@livespec/adapter-bun`, `private: true`, licence pointer to `LICENSE.md`, `engines.bun` dropped. Also removes `devDependencies`, `scripts`, `description`, `keywords`, `repository` and `homepage`. Pins `dependencies` and `peerDependencies` to exact versions. | Fork identity; the runtime guard in `src/entry.js` and `src/index.js` still enforces Bun 1.4 or newer. |
 
 `README.md`, `test/`, `.oxfmtrc.json` and `.oxlintrc.json` are fork-only and not part of the upstream diff.
 
@@ -88,7 +91,7 @@ diff -rq -x test -x node_modules -x README.md -x .oxfmtrc.json -x .oxlintrc.json
 	"$dir/package" packages/adapter-bun
 ```
 
-The output lists only `index.js`, `index.d.ts`, `src/env.js`, `package.json` and `src/entry.js` (only in the fork). The `UPSTREAM_ORIGINAL` hashes in `packages/adapter-bun/test/upstream-data.ts` identify the pristine 1.0.3 files.
+The output lists only `index.js`, `index.d.ts`, `src/env.js`, `src/handler.js`, `package.json` and `src/entry.js` (only in the fork). The `UPSTREAM_ORIGINAL` hashes in `packages/adapter-bun/test/upstream-data.ts` identify the pristine 1.0.3 files.
 
 On the change branch, the baseline commit (`chore(adapter-bun): vendor @sveltejs/adapter-bun 1.0.3`) is a convenience. Squash merges remove it from `main`, so use the tarball as the primary method:
 
@@ -100,6 +103,6 @@ git diff "$(git log --grep='vendor @sveltejs/adapter-bun' --format=%H -1)" -- pa
 
 1. Download the new upstream tarball, verify its sha512 integrity, and extract it into a new empty directory.
 2. On a baseline commit, replace the pristine files (`LICENSE`, `index.js`, `index.d.ts`, `ambient.d.ts`, `src/*.js`) with the new release. Commit it as `chore(adapter-bun): vendor @sveltejs/adapter-bun <version>`.
-3. Re-apply the fork commits on top, resolving conflicts in `index.js`, `index.d.ts`, `src/env.js` and `src/entry.js`. Update `package.json` and this README if the version or the change list changes.
+3. Re-apply the fork commits on top, resolving conflicts in `index.js`, `index.d.ts`, `src/env.js`, `src/handler.js` and `src/entry.js`. Update `package.json` and this README if the version or the change list changes.
 4. Update `UPSTREAM_INTEGRITY`, `UNCHANGED_SHA256` and `UPSTREAM_ORIGINAL` in `packages/adapter-bun/test/upstream-data.ts` with the new hashes.
 5. Run `bun run check` from the repository root and fix any failure before merging.
