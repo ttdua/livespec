@@ -90,12 +90,36 @@ export async function closePullRequest(http: GithubHttp, repo: RepoRef, n: numbe
   return answer.ok ? ok(undefined) : answer;
 }
 
+/** Fails with conflict unless the pull is open and its head is the expected sha. */
+async function mergeGuard(
+  http: GithubHttp,
+  repo: RepoRef,
+  n: number,
+  expectedHeadSha: string,
+): F<void> {
+  const answer = await http.request<GhPull>({
+    op: "squashMerge",
+    method: "GET",
+    path: pullPath(repo, n),
+  });
+  if (!answer.ok) return answer;
+  const pull = toPullRequest(answer.value.body, []);
+  if (pull.state !== "open" || pull.headSha !== expectedHeadSha) {
+    return err(
+      domainError("conflict", "GitHub squashMerge: pull request is not open at the expected head"),
+    );
+  }
+  return ok(undefined);
+}
+
 export async function squashMerge(
   http: GithubHttp,
   repo: RepoRef,
   n: number,
   opts: { readonly expectedHeadSha: string; readonly title: string; readonly message: string },
 ): F<MergeResult> {
+  const guard = await mergeGuard(http, repo, n, opts.expectedHeadSha);
+  if (!guard.ok) return guard;
   const answer = await http.request<{ readonly sha: string }>({
     op: "squashMerge",
     method: "PUT",
