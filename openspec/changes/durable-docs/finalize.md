@@ -16,7 +16,7 @@
 - **Branch**: `change/durable-docs`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (to be filled after the push and the PR prompt)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/85`. Finalize opened this PR (step 11, user-approved) under the title `feat(durable-docs): versioned durable docs with draft deltas, validation, rendering and spec locks`; it closes #20.
 
 ---
 
@@ -33,7 +33,7 @@ Deviations from the closeout steps:
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`. Updated below if a PR is opened.
+- **PR comment status**: `posted`: https://github.com/ttdua/livespec/pull/85#issuecomment-7501734713
 
 ---
 
