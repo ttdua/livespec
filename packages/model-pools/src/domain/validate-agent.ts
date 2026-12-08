@@ -1,0 +1,78 @@
+import { isOneOf, parseId, type AgentId, type Result } from "@livespec/contracts";
+import { isPositiveInteger, isStringArray, nonEmpty } from "./fields.ts";
+import { IssueCollector, invalidAgent, type InvalidAgent } from "./issues.ts";
+import {
+  PI_AI_AGENT_ID,
+  SKILL_DELIVERIES,
+  type AgentPatch,
+  type NewAgentInput,
+  type SkillDelivery,
+  type WorkerAgent,
+} from "./values.ts";
+
+type AgentFields = {
+  command: unknown;
+  args: unknown;
+  skillDelivery: unknown;
+  sessionLimit: unknown;
+  enabled: unknown;
+};
+
+function checkId(c: IssueCollector, raw: unknown): AgentId | undefined {
+  if (raw === PI_AI_AGENT_ID) {
+    c.at("id", "is reserved for the orchestrator");
+    return undefined;
+  }
+  const parsed = typeof raw === "string" ? parseId("agent", raw) : undefined;
+  if (parsed !== undefined && parsed.ok) return parsed.value;
+  c.at("id", "must be a valid agent id");
+  return undefined;
+}
+
+/** Validates the editable fields. Values are only meaningful when no issue was reported. */
+function checkFields(c: IssueCollector, f: AgentFields) {
+  if (!nonEmpty(f.command)) c.at("command", "must be a non-empty string");
+  if (!isStringArray(f.args)) c.at("args", "must be an array of strings");
+  if (!isOneOf(SKILL_DELIVERIES, f.skillDelivery)) {
+    c.at("skillDelivery", `must be one of ${SKILL_DELIVERIES.join(", ")}`);
+  }
+  if (!isPositiveInteger(f.sessionLimit)) {
+    c.at("sessionLimit", "must be an integer of at least 1");
+  }
+  if (typeof f.enabled !== "boolean") c.at("enabled", "must be a boolean");
+  return {
+    command: f.command as string,
+    args: f.args as readonly string[],
+    skillDelivery: f.skillDelivery as SkillDelivery,
+    sessionLimit: f.sessionLimit as number,
+    enabled: f.enabled as boolean,
+  };
+}
+
+export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, InvalidAgent> {
+  const c = new IssueCollector();
+  const id = checkId(c, raw.id);
+  const fields = checkFields(c, {
+    command: raw.command,
+    args: raw.args ?? [],
+    skillDelivery: raw.skillDelivery,
+    sessionLimit: raw.sessionLimit,
+    enabled: raw.enabled ?? true,
+  });
+  return c.finish({ ...fields, id: id as AgentId }, invalidAgent);
+}
+
+export function validateAgentPatch(
+  agent: WorkerAgent,
+  patch: AgentPatch,
+): Result<WorkerAgent, InvalidAgent> {
+  const c = new IssueCollector();
+  const fields = checkFields(c, {
+    command: patch.command ?? agent.command,
+    args: patch.args ?? agent.args,
+    skillDelivery: patch.skillDelivery ?? agent.skillDelivery,
+    sessionLimit: patch.sessionLimit ?? agent.sessionLimit,
+    enabled: patch.enabled ?? agent.enabled,
+  });
+  return c.finish({ ...agent, ...fields }, invalidAgent);
+}

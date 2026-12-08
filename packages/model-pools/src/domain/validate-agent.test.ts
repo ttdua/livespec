@@ -1,0 +1,50 @@
+import { describe, expect, test } from "bun:test";
+import { idOf, type Result } from "@livespec/contracts";
+import type { InvalidAgent } from "./issues.ts";
+import { validateAgentPatch, validateNewAgent } from "./validate-agent.ts";
+import type { WorkerAgent } from "./values.ts";
+
+const VALID = { id: "pi", command: "pi-acp", skillDelivery: "flag", sessionLimit: 6 };
+
+function value<T>(r: Result<T, InvalidAgent>): T {
+  if (!r.ok) throw new Error(`expected ok, got ${r.error.message}`);
+  return r.value;
+}
+
+function issuePaths(r: Result<WorkerAgent, InvalidAgent>): string[] {
+  return r.ok ? [] : r.error.details.issues.map((i) => i.path);
+}
+
+describe("validateNewAgent", () => {
+  test("reserved id is refused", () => {
+    const r = validateNewAgent({ ...VALID, id: "pi-ai" });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error.code).toBe("invalid-agent");
+    expect(issuePaths(r)).toContain("id");
+  });
+
+  test("invalid fields are refused with their paths", () => {
+    const r = validateNewAgent({ ...VALID, command: "", skillDelivery: "copy", sessionLimit: 0 });
+    expect(issuePaths(r)).toEqual(
+      expect.arrayContaining(["command", "skillDelivery", "sessionLimit"]),
+    );
+  });
+
+  test("valid agent gets default args and enabled", () => {
+    const agent = value(validateNewAgent(VALID));
+    expect(agent.id).toBe(idOf("agent", "pi"));
+    expect(agent.args).toEqual([]);
+    expect(agent.enabled).toBe(true);
+    expect(agent.skillDelivery).toBe("flag");
+  });
+});
+
+describe("validateAgentPatch", () => {
+  test("limit and arguments are patched", () => {
+    const agent = value(validateNewAgent(VALID));
+    const next = value(validateAgentPatch(agent, { sessionLimit: 4, args: ["--verbose"] }));
+    expect(next.sessionLimit).toBe(4);
+    expect(next.args).toEqual(["--verbose"]);
+    expect(next.command).toBe("pi-acp");
+  });
+});
