@@ -2,22 +2,22 @@
 
 Blocked by: none
 
-- [ ] 1.1 Rewrite `tests/web/daemon/guard.test.ts` for the new rules:
+- [x] 1.1 Rewrite `tests/web/daemon/guard.test.ts` for the new rules:
   - no token: no 401 and no cookie
   - both hosts and both origins accepted; `Origin: null`, foreign hosts and origins, and the wrong port refused
   - GET/HEAD on `localhost` redirected with 307 to `127.0.0.1`, including `//evil.com/x`
   - health and `/mcp` served on `localhost` without a redirect
   - POST on `localhost` passes through
   - an old `?t=` link is served
-- [ ] 1.2 Rewrite `apps/web/src/lib/server/daemon/guard.ts`: drop the `token` option, the cookie and query handling and the `MCP_PATH` bypass; add the `localhost` allowance and the 307 redirect (design › Guard order)
+- [x] 1.2 Rewrite `apps/web/src/lib/server/daemon/guard.ts`: drop the `token` option, the cookie and query handling and the `MCP_PATH` bypass; add the `localhost` allowance and the 307 redirect (design › Guard order)
 - [ ] 1.3 Delete `apps/web/src/lib/server/daemon/token.ts` and `tests/web/daemon/token.test.ts`
 
 ## 2. Fixed port listener
 
 Blocked by: none
 
-- [ ] 2.1 Rewrite `tests/web/daemon/listen.test.ts`: without a port, only 4317 is tried; a busy 4317 throws an error naming it; any port in use throws naming that port; a non-`EADDRINUSE` error is rethrown
-- [ ] 2.2 Replace `PREFERRED_PORTS` and the OS-port fallback in `apps/web/src/lib/server/daemon/listen.ts` with `DEFAULT_PORT = 4317`
+- [x] 2.1 Rewrite `tests/web/daemon/listen.test.ts`: without a port, only 4317 is tried; a busy 4317 throws an error naming it; any port in use throws naming that port; a non-`EADDRINUSE` error is rethrown
+- [x] 2.2 Replace `PREFERRED_PORTS` and the OS-port fallback in `apps/web/src/lib/server/daemon/listen.ts` with `DEFAULT_PORT = 4317`
 
 ## 3. Daemon, instance file and plain URL
 
