@@ -14,3 +14,11 @@ export {
 } from "./ports.ts";
 export { docsMigrations, type DocsTables } from "./store/schema.ts";
 export { createDocsRepository } from "./store/docs-repository.ts";
+export { validate, type ValidationCode, type ValidationIssue } from "./domain/validate.ts";
+export {
+  createDurableDocs,
+  type ApplyResult,
+  type DeltaWrite,
+  type DurableDocs,
+  type DurableDocsDeps,
+} from "./services/durable-docs.ts";

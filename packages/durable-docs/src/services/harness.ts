@@ -1,0 +1,155 @@
+import { describe } from "bun:test";
+import { sql } from "kysely";
+import { idOf, type ChangeId, type DocId, type ProjectId } from "@livespec/contracts";
+import { ManualClock, SequentialIdGenerator, noopTracer } from "@livespec/contracts/fakes";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import type { DocKind, SpecConcurrency } from "../domain/records.ts";
+import type { DocsRepository, SpecConcurrencySource } from "../ports.ts";
+import { createDocsRepository } from "../store/docs-repository.ts";
+import { InMemoryDocsRepository } from "../store/in-memory-repository.ts";
+import { docsMigrations, type DocsTables } from "../store/schema.ts";
+import { recordingLogger, type LogRecord } from "../testing.ts";
+import { createDurableDocs, type DeltaWrite, type DurableDocs } from "./durable-docs.ts";
+
+export const P: ProjectId = idOf("project", "p1");
+export const SEED: ChangeId = idOf("change", "seed");
+export const change = (name: string): ChangeId => idOf("change", name);
+export const START = new Date("2026-12-07T00:00:00Z");
+
+type Backend = {
+  repo: DocsRepository;
+  failVersionInsertFor(itemId: DocId): Promise<void>;
+} & AsyncDisposable;
+
+type SeedItem = { kind: DocKind; content: unknown };
+
+export type Harness = {
+  readonly docs: DurableDocs;
+  readonly clock: ManualClock;
+  readonly logs: LogRecord[];
+  setMode(mode: SpecConcurrency): void;
+  failVersionInsertFor(itemId: DocId): Promise<void>;
+  /** Writes `w` and returns its item id; throws on a refusal. */
+  write(w: DeltaWrite): Promise<DocId>;
+  /** Applies a change's delta on merge; throws on a refusal. */
+  apply(c: ChangeId, p?: ProjectId): Promise<void>;
+  /** Adds the items as change `seed`, applies it and returns their ids in order. */
+  seed(items: readonly SeedItem[], p?: ProjectId): Promise<DocId[]>;
+} & AsyncDisposable;
+
+/** Value of a successful result; throws on a refusal. */
+export const unwrap = <T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T => {
+  if (!r.ok) throw new Error(`unexpected refusal: ${JSON.stringify(r.error)}`);
+  return r.value;
+};
+
+async function inMemory(): Promise<Backend> {
+  const repo = new InMemoryDocsRepository();
+  return {
+    repo,
+    failVersionInsertFor: async (id) => repo.failVersionInsertFor(id),
+    [Symbol.asyncDispose]: async () => {},
+  };
+}
+
+async function sqlite(): Promise<Backend> {
+  const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+  return {
+    repo: createDocsRepository(store.db, { now: () => new Date(0) }),
+    failVersionInsertFor: async (itemId) => {
+      await sql`
+        create trigger docs_test_fail before insert on docs_versions
+        when NEW.item_id = ${sql.lit(itemId)}
+        begin select raise(abort, 'injected'); end
+      `.execute(store.db);
+    },
+    [Symbol.asyncDispose]: store.dispose,
+  };
+}
+
+function mutableConcurrency(): SpecConcurrencySource & { set(mode: SpecConcurrency): void } {
+  let current: SpecConcurrency = "lock";
+  return {
+    mode: async () => current,
+    set: (mode) => {
+      current = mode;
+    },
+  };
+}
+
+async function build(backend: Backend): Promise<Harness> {
+  const clock = new ManualClock(START);
+  const concurrency = mutableConcurrency();
+  const { logger, records } = recordingLogger();
+  const docs = createDurableDocs({
+    repo: backend.repo,
+    concurrency,
+    clock,
+    ids: new SequentialIdGenerator(),
+    logger,
+    tracer: noopTracer,
+  });
+  const write = async (w: DeltaWrite) => unwrap(await docs.writeDelta(w)).itemId;
+  return {
+    docs,
+    clock,
+    logs: records,
+    setMode: concurrency.set,
+    failVersionInsertFor: backend.failVersionInsertFor,
+    write,
+    apply: async (c, p = P) => {
+      unwrap(await docs.applyOnMerge(p, c));
+    },
+    seed: async (items, p = P) => {
+      const ids: DocId[] = [];
+      for (const i of items) {
+        ids.push(await write({ projectId: p, changeId: SEED, op: "add", ...i }));
+      }
+      unwrap(await docs.applyOnMerge(p, SEED));
+      records.length = 0;
+      return ids;
+    },
+    [Symbol.asyncDispose]: () => backend[Symbol.asyncDispose](),
+  };
+}
+
+/** Runs `suite` once per repository: in-memory and SQLite. */
+export function forEachRepository(suite: (setup: () => Promise<Harness>) => void): void {
+  for (const [name, make] of [
+    ["in-memory", inMemory],
+    ["SQLite", sqlite],
+  ] as const) {
+    describe(name, () => suite(async () => build(await make())));
+  }
+}
+
+// oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
+const scenario = { name: "Over cap", when: ["a client exceeds"], then: ["it is refused"] };
+
+/** Valid write contents per kind. */
+export const content = {
+  capability: (name = "rate-limit", purpose = "Caps requests.") => ({ name, purpose, paths: [] }),
+  requirement: (
+    capabilityId: DocId,
+    name = "Per-IP cap",
+    text = "The API SHALL cap requests.",
+  ) => ({
+    capabilityId,
+    name,
+    text,
+    scenarios: [scenario],
+  }),
+  text: (text = "A product.") => ({ text }),
+  term: (term = "Unit", definition = "A piece of work.") => ({ term, definition }),
+  decision: (
+    title = "Use SQLite",
+    status: "accepted" | "superseded" = "accepted",
+    supersededBy: DocId | null = null,
+  ) => ({
+    title,
+    body: "Because.",
+    status,
+    supersededBy,
+  }),
+};

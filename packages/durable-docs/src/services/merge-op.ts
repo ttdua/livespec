@@ -1,0 +1,68 @@
+import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
+import type {
+  DecisionContent,
+  DeltaOp,
+  DocItem,
+  RequirementContent,
+  StoredContent,
+  WriteContent,
+} from "../domain/records.ts";
+import type { CheckedWrite, WriteContext } from "./checks.ts";
+
+/** Effect of one write on the change's delta. */
+export type Merged = { readonly put: DeltaOp } | { readonly drop: DocId };
+
+type Target = { projectId: ProjectId; changeId: ChangeId; itemId: DocId };
+
+function nextSeq(ops: readonly DeltaOp[]): number {
+  return Math.max(0, ...ops.map((o) => o.seq)) + 1;
+}
+
+function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
+  const positions = [
+    ...ctx.living.map((i) => i.content),
+    ...ctx.ops.filter((o) => o.op !== "remove").map((o) => o.content),
+  ]
+    .filter((c) => (c as RequirementContent | null)?.capabilityId === capabilityId)
+    .map((c) => (c as RequirementContent).position);
+  return Math.max(0, ...positions) + 1;
+}
+
+/** Position and number come from what the item already is; a new requirement goes last. */
+function storedContent(w: CheckedWrite, ctx: WriteContext): StoredContent<DeltaOp["kind"]> {
+  const content = w.content as WriteContent<DeltaOp["kind"]>;
+  const before: DocItem["content"] | undefined =
+    (w.own?.content as DocItem["content"] | null) ?? w.living?.content;
+  if (w.kind === "requirement") {
+    const c = content as WriteContent<"requirement">;
+    const position =
+      (before as RequirementContent | undefined)?.position ?? nextPosition(c.capabilityId, ctx);
+    return { ...c, position };
+  }
+  if (w.kind === "decision") {
+    const number = (before as Partial<DecisionContent> | undefined)?.number;
+    return number === undefined ? content : { ...content, number };
+  }
+  return content as StoredContent<DeltaOp["kind"]>;
+}
+
+function opKind(w: CheckedWrite): DeltaOp["op"] {
+  return w.own?.op === "add" ? "add" : w.op;
+}
+
+/** D3: one op per item; the first write's base version stays; own adds stay adds. */
+export function mergeOp(w: CheckedWrite, t: Target, ctx: WriteContext): Merged {
+  if (w.op === "remove" && w.own?.op === "add") return { drop: t.itemId };
+  const op = opKind(w);
+  return {
+    put: {
+      ...t,
+      kind: w.kind,
+      op,
+      baseVersion: op === "add" ? null : (w.own?.baseVersion ?? w.living?.version ?? null),
+      content: w.op === "remove" ? null : storedContent(w, ctx),
+      requirementBases: null,
+      seq: nextSeq(ctx.ops),
+    },
+  };
+}
