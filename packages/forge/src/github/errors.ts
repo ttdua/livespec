@@ -12,7 +12,7 @@ export function isRateLimited(status: number, headers: Headers): boolean {
 }
 
 function seconds(value: string | null): number | undefined {
-  if (value === null || value.trim() === "" || !Number.isFinite(Number(value))) return undefined;
+  if (value === null || !/^\d+$/.test(value)) return undefined;
   return Number(value);
 }
 

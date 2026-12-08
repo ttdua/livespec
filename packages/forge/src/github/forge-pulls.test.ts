@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MARKER, pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
+import { MARKER, next, pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
 const pull = (extra: object = {}) => ({
   number: 9,
@@ -137,6 +137,17 @@ describe("checks and merge", () => {
     );
   });
 
+  test("getChecks reads the combined status in one request despite a next link", async () => {
+    const t = setup([
+      { status: 200, body: pull() },
+      { status: 200, body: { total_count: 0, check_runs: [] } },
+      { status: 200, headers: next(2), body: { state: "pending", statuses: [] } },
+    ]);
+    const r = await t.forge.getChecks(REPO, 9);
+    expect(r.ok).toBe(true);
+    expect(t.requests).toHaveLength(3);
+  });
+
   test("getChecks without runs or statuses is none", async () => {
     const t = setup([
       { status: 200, body: pull() },
@@ -199,6 +210,17 @@ describe("checks and merge", () => {
       message: "M",
     });
     expect(!r.ok && r.error.code).toBe("conflict");
+    expect(t.requests).toHaveLength(1);
+  });
+
+  test("squashMerge guard read 404 is not-found without a merge request", async () => {
+    const t = setup([{ status: 404, body: { message: "Not Found" } }]);
+    const r = await t.forge.squashMerge(REPO, 9, {
+      expectedHeadSha: "abc",
+      title: "T",
+      message: "M",
+    });
+    expect(!r.ok && r.error.code).toBe("not-found");
     expect(t.requests).toHaveLength(1);
   });
 

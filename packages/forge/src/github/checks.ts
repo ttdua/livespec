@@ -27,9 +27,13 @@ export async function getChecks(
     { atCap: "fail", items: (b) => (b as { check_runs: readonly GhCheckRun[] }).check_runs },
   );
   if (!runs.ok) return runs;
-  const statuses = await http.all<GhStatus>(
-    { op: "getChecks", method: "GET", path: `${commit}/status` },
-    { atCap: "fail", items: (b) => (b as { statuses: readonly GhStatus[] }).statuses },
-  );
-  return statuses.ok ? ok(summarise(toCheckRuns(runs.value, statuses.value))) : statuses;
+  const statuses = await http.request<{ readonly statuses: readonly GhStatus[] }>({
+    op: "getChecks",
+    method: "GET",
+    path: `${commit}/status`,
+    query: { per_page: "100" },
+  });
+  return statuses.ok
+    ? ok(summarise(toCheckRuns(runs.value, statuses.value.body.statuses)))
+    : statuses;
 }

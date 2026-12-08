@@ -86,6 +86,7 @@ describe("github mapping", () => {
   test("isPullRequestItem", () => {
     expect(isPullRequestItem({ pull_request: {} })).toBe(true);
     expect(isPullRequestItem({})).toBe(false);
+    expect(isPullRequestItem({ pull_request: null })).toBe(false);
   });
 
   test("toPullRequest state", () => {
@@ -130,6 +131,9 @@ describe("github mapping", () => {
     expect(summarise(toCheckRuns([run("completed", "success")], [status("error")])).state).toBe(
       "failure",
     );
+    expect(
+      summarise(toCheckRuns([run("completed", "failure"), run("in_progress", null)], [])).state,
+    ).toBe("failure");
     expect(summarise(toCheckRuns([run("completed", "skipped")], [])).state).toBe("success");
   });
 });

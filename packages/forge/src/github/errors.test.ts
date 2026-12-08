@@ -57,4 +57,9 @@ describe("rateLimitWaitMs", () => {
     expect(rateLimitWaitMs(h({ "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" }), NOW)).toBe(
       60_000,
     ));
+  test.each(["0x10", "1e3"])("a non-decimal retry-after %s is unparsable → 60 s", (v) =>
+    expect(rateLimitWaitMs(h({ "retry-after": v }), NOW)).toBe(60_000),
+  );
+  test("a non-decimal reset is unparsable → 60 s", () =>
+    expect(rateLimitWaitMs(h({ "x-ratelimit-reset": "0x10" }), NOW)).toBe(60_000));
 });
