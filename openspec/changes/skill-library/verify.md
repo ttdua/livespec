@@ -206,6 +206,7 @@ The test paths below are under `packages/skills/src/` unless they start with `te
 **WARNING**
 
 1. **Flaky test outside this change.** `packages/forge/src/adapters/github-scopes.test.ts:64-71`, "closed port is unavailable", failed once in the full parallel run. It reuses a freed ephemeral port that another test server can take.
+   - **Tracked:** issue #112.
    - **Recommendation:** in a separate fix on `main`, point the test at a port that cannot be reached. Either bind a `net` server, keep it open, and refuse connections, or use an address that refuses connections, such as `http://127.0.0.1:1`. Do not fix it in this change: it lies outside the `skill-library` scope.
 2. **Undocumented cap (resolved after verify).** `MAX_SOURCE_FILES` (10 000) was enforced but not in the spec, design or plan. Added to the spec requirement "Source fetching is confined", design D3 and the plan's Global Constraints in a follow-up docs commit; no code change.
    - **Recommendation:** add "or more than 10 000 files" to the spec requirement "Source fetching is confined" and to the plan's Global Constraints before archive, so the living spec matches the code.
@@ -214,12 +215,11 @@ The test paths below are under `packages/skills/src/` unless they start with `te
 
 1. Scenarios "Fake passes the contract" and "Domain stays free of infrastructure" are covered by tests with different names. Rename or alias those tests after the scenario titles, so traceability can be checked by grep.
 2. Parked follow-ups recorded in apply.md:
-   - M3, the race between `lstat` and `readFile`;
-   - M6, stale `project-dir` links from older versions;
-   - M7, `emptyPackSkills` imported from `./fakes`, to be fixed with #61;
-   - M10, authorisation for `importSource`, belonging to #64.
-
-   Open issues for them when this change merges.
+   - M6, stale `project-dir` links from older versions: issue #113.
+   - M7, `emptyPackSkills` imported from `./fakes`: noted on #61.
+   - M10, authorisation for `importSource`: noted on #64.
+   - M3, the race between `lstat` and `readFile`: accepted, not tracked (local single-user app).
+   - Renaming the two tests after their scenarios: accepted, not tracked (this receipt maps them).
 
 ---
 
