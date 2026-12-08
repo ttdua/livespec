@@ -2,9 +2,17 @@ import { stat } from "node:fs/promises";
 import type { VerifyOutcome, VerifyPort, VerifyRequest } from "@livespec/contracts";
 import { inheritedEnv } from "../git-cli/runner.ts";
 import { OutputBuffer } from "./output-buffer.ts";
+import { OutputPump } from "./output-pump.ts";
 
 type Stopper = "timeout" | "cancelled";
 type Child = ReturnType<typeof spawnShell>;
+type ExitStatus = { readonly exitCode: number | null; readonly signal: string | null };
+type Outcome = VerifyOutcome extends infer O
+  ? O extends unknown
+    ? Omit<O, "durationMs" | "outputTail">
+    : never
+  : never;
+type EarlyFailure = "cancelled" | "no-directory" | "spawn-error";
 
 export type BunVerifyOptions = {
   /** Wait between SIGTERM and SIGKILL, and again before abandoning pipes. Default 500. */
@@ -30,41 +38,71 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
-/** Signals the whole process group; the group may already be gone. */
+/** Best effort: the group may be gone or unsignalable, which is never a reason to fail the run. */
 function signalGroup(pid: number, signal: NodeJS.Signals): void {
   try {
     process.kill(-pid, signal);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  } catch {
+    // ESRCH, EPERM and friends: nothing more we can do.
   }
 }
 
-async function readOutput(child: Child, buffer: OutputBuffer, req: VerifyRequest): Promise<void> {
-  for await (const chunk of child.stdout) {
-    buffer.append(chunk);
-    try {
-      req.onOutput?.(buffer.tail());
-    } catch {
-      // A failing progress listener must not affect the run.
-    }
+function hasExited(child: Child): boolean {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+function exitStatus(child: Child): ExitStatus {
+  return {
+    exitCode: child.exitCode,
+    signal: typeof child.signalCode === "string" ? child.signalCode : null,
+  };
+}
+
+function mapOutcome(status: ExitStatus, stopper: Stopper | null): Outcome {
+  if (stopper) return { kind: "cannot-run", reason: stopper };
+  if (status.exitCode === 0) return { kind: "green", exitCode: 0 };
+  if (status.exitCode === 127) return { kind: "cannot-run", reason: "not-found" };
+  return { kind: "red", exitCode: status.exitCode, signal: status.signal };
+}
+
+/** Stops a running child (SIGTERM, then SIGKILL) and decides when to stop waiting for its pipes. */
+class Supervision {
+  #stopper: Stopper | null = null;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #abandon: () => void = () => {};
+  /** Resolves when waiting for the output pipes should stop. */
+  readonly abandoned = new Promise<void>((resolve) => (this.#abandon = resolve));
+
+  constructor(
+    private readonly child: Child,
+    private readonly graceMs: number,
+  ) {}
+
+  /** Set only when we stopped a leader that was still running. */
+  get stopper(): Stopper | null {
+    return this.#stopper;
   }
-}
 
-/** SIGTERM, then SIGKILL, to the group; `abandon` fires if a descendant still holds the pipe. */
-function terminate(pid: number, graceMs: number, abandon: () => void): () => void {
-  signalGroup(pid, "SIGTERM");
-  let timer = setTimeout(() => {
-    signalGroup(pid, "SIGKILL");
-    timer = setTimeout(abandon, graceMs);
-  }, graceMs);
-  return () => clearTimeout(timer);
-}
+  stop(reason: Stopper): void {
+    if (this.#stopper || hasExited(this.child)) return;
+    this.#stopper = reason;
+    signalGroup(this.child.pid, "SIGTERM");
+    this.#timer = setTimeout(() => {
+      signalGroup(this.child.pid, "SIGKILL");
+      this.#timer = setTimeout(this.#abandon, this.graceMs);
+    }, this.graceMs);
+  }
 
-function mapOutcome(exitCode: number | null, signal: string | null, stopper: Stopper | null) {
-  if (stopper) return { kind: "cannot-run", reason: stopper } as const;
-  if (exitCode === 0) return { kind: "green", exitCode: 0 } as const;
-  if (exitCode === 127) return { kind: "cannot-run", reason: "not-found" } as const;
-  return { kind: "red", exitCode, signal } as const;
+  /** The leader is gone; a descendant holding the pipe gets a short grace to finish writing. */
+  leaderExited(): void {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(this.#abandon, this.graceMs);
+  }
+
+  dispose(): void {
+    clearTimeout(this.#timer);
+    signalGroup(this.child.pid, "SIGKILL");
+  }
 }
 
 /** Real `VerifyPort`: runs the command line with `/bin/sh -c` in its own process group. */
@@ -77,57 +115,48 @@ export class BunVerify implements VerifyPort {
 
   async run(req: VerifyRequest): Promise<VerifyOutcome> {
     const started = performance.now();
-    const finish = (
-      outcome:
-        | ReturnType<typeof mapOutcome>
-        | { kind: "cannot-run"; reason: "no-directory" | "spawn-error" },
-      outputTail = "",
-    ): VerifyOutcome => ({ ...outcome, durationMs: performance.now() - started, outputTail });
-
-    if (req.signal?.aborted) return finish({ kind: "cannot-run", reason: "cancelled" });
-    if (!(await isDirectory(req.cwd)))
-      return finish({ kind: "cannot-run", reason: "no-directory" });
-    let child: Child;
-    try {
-      child = spawnShell(req.command, req.cwd);
-    } catch {
-      return finish({ kind: "cannot-run", reason: "spawn-error" });
-    }
+    const done = (outcome: Outcome, outputTail = ""): VerifyOutcome => ({
+      ...outcome,
+      durationMs: performance.now() - started,
+      outputTail,
+    });
+    const failure = await this.#precheck(req);
+    if (failure.kind === "failed") return done({ kind: "cannot-run", reason: failure.reason });
     const buffer = new OutputBuffer(req.secrets);
-    const { stopper, outcome } = await this.#supervise(child, buffer, req);
-    return finish(mapOutcome(outcome.exitCode, outcome.signal, stopper), buffer.tail());
+    const { outcome } = await this.#supervise(failure.child, buffer, req);
+    return done(outcome, buffer.tail());
+  }
+
+  async #precheck(
+    req: VerifyRequest,
+  ): Promise<{ kind: "failed"; reason: EarlyFailure } | { kind: "ready"; child: Child }> {
+    if (req.signal?.aborted) return { kind: "failed", reason: "cancelled" };
+    if (!(await isDirectory(req.cwd))) return { kind: "failed", reason: "no-directory" };
+    try {
+      return { kind: "ready", child: spawnShell(req.command, req.cwd) };
+    } catch {
+      return { kind: "failed", reason: "spawn-error" };
+    }
   }
 
   async #supervise(child: Child, buffer: OutputBuffer, req: VerifyRequest) {
-    let stopper: Stopper | null = null;
-    let cancelKill: () => void = () => {};
-    let abandon: () => void = () => {};
-    const abandoned = new Promise<void>((resolve) => (abandon = resolve));
-    const stop = (reason: Stopper) => {
-      if (stopper) return;
-      stopper = reason;
-      cancelKill = terminate(child.pid, this.#graceMs, abandon);
-    };
-    const timer = setTimeout(() => stop("timeout"), req.timeoutMs);
-    const onAbort = () => stop("cancelled");
+    const supervision = new Supervision(child, this.#graceMs);
+    const pump = new OutputPump(child.stdout, buffer, req.onOutput);
+    const timer = setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
+    const onAbort = () => supervision.stop("cancelled");
     req.signal?.addEventListener("abort", onAbort, { once: true });
-    // The signal may have fired while the directory check and spawn were pending.
     if (req.signal?.aborted) onAbort();
+    void child.exited.then(() => supervision.leaderExited());
     try {
-      const finished = Promise.all([readOutput(child, buffer, req), child.exited]);
-      await Promise.race([finished, abandoned]);
-      return {
-        stopper: stopper as Stopper | null,
-        outcome: {
-          exitCode: child.exitCode,
-          signal: typeof child.signalCode === "string" ? child.signalCode : null,
-        },
-      };
+      await Promise.race([Promise.all([pump.run(), child.exited]), supervision.abandoned]);
+      await child.exited;
+      pump.close();
+      return { outcome: mapOutcome(exitStatus(child), supervision.stopper) };
     } finally {
       clearTimeout(timer);
-      cancelKill();
       req.signal?.removeEventListener("abort", onAbort);
-      signalGroup(child.pid, "SIGKILL");
+      pump.close();
+      supervision.dispose();
     }
   }
 }

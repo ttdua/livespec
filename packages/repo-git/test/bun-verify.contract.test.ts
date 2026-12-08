@@ -70,6 +70,56 @@ describe("BunVerify specifics", () => {
     expect(alive(pid)).toBe(false);
   });
 
+  test("a leftover background process does not turn a clean exit into a timeout", async () => {
+    const started = performance.now();
+    const outcome = await verify.run({
+      command: "sleep 30 & echo done; exit 0",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("green");
+    expect(outcome.outputTail).toContain("done");
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  test("a process ignoring TERM is killed and the pipe abandoned", async () => {
+    const cwd = makeTemp();
+    const started = performance.now();
+    const outcome = await verify.run({
+      command:
+        "trap '' TERM; (trap '' TERM; echo $$ > gc.pid; sleep 30) & echo $$ > leader.pid; wait",
+      cwd,
+      timeoutMs: 300,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("cannot-run");
+    if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("timeout");
+    expect(performance.now() - started).toBeLessThan(300 + 2 * 100 + 700);
+    for (const name of ["gc.pid", "leader.pid"]) {
+      const pid = Number(readFileSync(join(cwd, name), "utf8").trim());
+      for (let i = 0; i < 20 && alive(pid); i++) await Bun.sleep(50);
+      expect(alive(pid)).toBe(false);
+    }
+  });
+
+  test("no onOutput call after run resolves", async () => {
+    let resolved = false;
+    let late = 0;
+    await verify.run({
+      command: "echo a; sleep 30 & echo b",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+      onOutput: () => {
+        if (resolved) late++;
+      },
+    });
+    resolved = true;
+    await Bun.sleep(200);
+    expect(late).toBe(0);
+  });
+
   test("spawn error", async () => {
     const dir = makeTemp();
     const file = join(dir, "file");
