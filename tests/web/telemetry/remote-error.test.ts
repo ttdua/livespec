@@ -9,7 +9,6 @@ setDefaultTimeout(60_000);
 
 const SERVER_OUTPUT = resolve(ROOT, "apps/web/.svelte-kit/output/server");
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
-const TOKEN_URL = /http:\/\/127\.0\.0\.1:\d+\/\?t=([\w-]+)/;
 const TRACE_ID = "0123456789abcdef0123456789abcdef";
 const PARENT_SPAN = "0123456789abcdef";
 
@@ -97,6 +96,7 @@ test("remote error and request span reach the ingest with the caller's trace", a
     env: {
       PATH: process.env.PATH ?? "",
       LIVESPEC_DATA_DIR: data,
+      LIVESPEC_PORT: String(port),
       LIVESPEC_TELEMETRY_DSN: ingest.dsn,
       // adapter-bun assumes an `https` origin by default, so kit's remote same-origin check
       // rejects every POST from `http://127.0.0.1`; pin the real origin (pre-existing gap,
@@ -117,18 +117,10 @@ test("remote error and request span reach the ingest with the caller's trace", a
       "Listening on",
     );
     expect(base).toStartWith("http://");
-    const tokenMatch = await waitFor(() => TOKEN_URL.exec(out.stdout) ?? undefined, "token URL");
-    const token = tokenMatch[1] ?? "";
-
-    // The first request redeems the token; the 303 carries the session cookie.
-    const redirect = await fetch(tokenMatch[0], { redirect: "manual" });
-    expect(redirect.status).toBe(303);
-    const cookie = (redirect.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
     const response = await fetch(await remoteUrl(base, "telemetry.remote", "raiseTestError"), {
       method: "POST",
       headers: {
-        cookie,
         origin: new URL(base).origin,
         "content-type": "application/json",
         "sentry-trace": `${TRACE_ID}-${PARENT_SPAN}-1`,
@@ -160,8 +152,6 @@ test("remote error and request span reach the ingest with the caller's trace", a
     expect(traceIdOf(transaction?.payload ?? {})).toBe(TRACE_ID);
     expect(tagsOf(error?.payload ?? {}).service).toBe("daemon");
     expect(tagsOf(transaction?.payload ?? {}).service).toBe("daemon");
-    expect(token.length).toBeGreaterThan(0);
-    for (const envelope of envelopes) expect(envelope.raw).not.toContain(token);
   } finally {
     if (proc.exitCode === null) proc.kill("SIGKILL");
     await proc.exited;

@@ -15,7 +15,7 @@ describe("scrub vectors", () => {
 
 describe("scrub", () => {
   test("does not mutate input", () => {
-    const input = { request: { url: "/?t=S", cookies: { a: "b" } }, extra: { prompt: "p" } };
+    const input = { request: { url: "/?q=S", cookies: { a: "b" } }, extra: { prompt: "p" } };
     const copy = structuredClone(input);
     scrub(input);
     expect(input).toEqual(copy);

@@ -12,7 +12,6 @@ import {
   type ShutdownRegistry,
   type ShutdownReason,
 } from "./shutdown";
-import { createToken } from "./token";
 
 export interface DaemonDeps {
   /** Resolves the start-up settings; rejects with `ConfigError` when they are invalid. */
@@ -43,7 +42,7 @@ type Running = Extract<InstanceResult, { kind: "running" }>;
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const tokenedUrl = (port: number, token: string): string => `http://127.0.0.1:${port}/?t=${token}`;
+const appUrl = (port: number): string => `http://127.0.0.1:${port}/`;
 
 function present(url: string, config: AppConfig, deps: DaemonDeps): void {
   if (config.server.open) {
@@ -54,7 +53,7 @@ function present(url: string, config: AppConfig, deps: DaemonDeps): void {
 }
 
 function reportRunning(running: Running, config: AppConfig, deps: DaemonDeps): void {
-  present(tokenedUrl(running.port, running.token), config, deps);
+  present(appUrl(running.port), config, deps);
   deps.exit(0);
 }
 
@@ -69,12 +68,11 @@ async function serveFresh(
   deps: DaemonDeps,
   registry: ShutdownRegistry,
 ): Promise<void> {
-  const token = createToken();
   let bound = 0;
   let server: Bun.Server<undefined> | undefined;
   let stopping = false;
   let composing: Promise<Scope> | undefined;
-  const handler = guard({ port: () => bound, token, handler: deps.handler });
+  const handler = guard({ port: () => bound, handler: deps.handler });
 
   const shutdown = createShutdown({
     server: { stop: async (force) => void (await server?.stop(force)) },
@@ -106,7 +104,7 @@ async function serveFresh(
     }
     bound = server.port;
     deps.setOrigin(`http://127.0.0.1:${bound}`);
-    await instance.record(bound, token);
+    await instance.record(bound);
   } catch (error) {
     await server?.stop(true).catch(() => undefined);
     await disposeComposed(composing).catch(() => undefined);
@@ -114,8 +112,8 @@ async function serveFresh(
     throw error;
   }
   if (stopping) return;
-  deps.out(`Listening on http://127.0.0.1:${bound}/`);
-  present(tokenedUrl(bound, token), config, deps);
+  deps.out(`Listening on ${appUrl(bound)}`);
+  present(appUrl(bound), config, deps);
 }
 
 async function acquire(config: AppConfig, deps: DaemonDeps): Promise<InstanceResult> {

@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { guard, HEALTH_PATH, MCP_PATH } from "../../../apps/web/src/lib/server/daemon/guard";
 
-const T = "T";
 function setup() {
   let calls = 0;
   const handler = guard({
     port: () => 4317,
-    token: T,
     handler: () => {
       calls++;
       return new Response("app");
@@ -22,100 +20,108 @@ function setup() {
     ) as Promise<Response> | Response;
   return { send, calls: () => calls };
 }
-const COOKIE = { cookie: "livespec_token_4317=T" };
 
 describe("guard", () => {
-  test("no credentials → 401 with hint", async () => {
+  test("serves without any token or cookie", async () => {
     const { send, calls } = setup();
     for (const p of ["/", "/_app/immutable/x.js"]) {
       const r = await send(p);
-      expect(r.status).toBe(401);
-      expect(await r.text()).toContain("run livespec again");
-    }
-    expect(calls()).toBe(0);
-  });
-  test("query token → 303 + cookie, query stripped", async () => {
-    const { send, calls } = setup();
-    const r = await send("/changes?x=1&t=T");
-    expect(r.status).toBe(303);
-    expect(r.headers.get("location")).toBe("/changes?x=1");
-    const c = r.headers.get("set-cookie") ?? "";
-    for (const s of ["livespec_token_4317=T", "HttpOnly", "SameSite=Strict", "Path=/"])
-      expect(c).toContain(s);
-    expect((await send("/?t=T")).headers.get("location")).toBe("/");
-    expect((await send("/?t=T", {}, "HEAD")).status).toBe(303);
-    expect((await send("//evil.com/?t=T")).headers.get("location")).toBe("/evil.com/");
-    expect(calls()).toBe(0);
-  });
-  test("cookie", async () => {
-    const { send, calls } = setup();
-    expect((await send("/", COOKIE)).status).toBe(200);
-    expect(calls()).toBe(1);
-    expect((await send("/", { cookie: "livespec_token_9999=T" })).status).toBe(401);
-    expect((await send("/", { cookie: "livespec_token_4317=WRONG" })).status).toBe(401);
-    const r = await send("/?t=WRONG", COOKIE);
-    expect(r.status).toBe(200);
-    expect(r.headers.get("set-cookie")).toBeNull();
-  });
-  test("bad query tokens", async () => {
-    const { send } = setup();
-    expect((await send("/?t=T", {}, "POST")).headers.get("set-cookie")).toBeNull();
-    expect((await send("/?t=T", {}, "POST")).status).toBe(401);
-    for (const p of [
-      "/?t=WRONG",
-      "/?t=",
-      "/?t=T&t=T",
-      `/?t=${encodeURIComponent("é".repeat(43))}`,
-    ]) {
-      const r = await send(p);
-      expect(r.status).toBe(401);
+      expect(r.status).toBe(200);
       expect(r.headers.get("set-cookie")).toBeNull();
     }
-  });
-  test("health", async () => {
-    const { send } = setup();
-    expect(HEALTH_PATH).toBe("/_livespec/health");
-    const r = await send(HEALTH_PATH);
-    expect(r.status).toBe(200);
-    expect(await r.text()).toBe("ok");
-    expect((await send(HEALTH_PATH, { host: "evil.example:4317" })).status).toBe(403);
-  });
-  test("origin", async () => {
-    const { send } = setup();
-    expect((await send("/", { ...COOKIE, origin: "https://evil.example" })).status).toBe(403);
-    expect((await send("/", { ...COOKIE, origin: "null" })).status).toBe(403);
-    expect((await send("/", { ...COOKIE, origin: "http://127.0.0.1:4317" })).status).toBe(200);
-    expect((await send("/", COOKIE)).status).toBe(200);
-  });
-  test("host", async () => {
-    const { send } = setup();
-    for (const host of [
-      "evil.example:4317",
-      "localhost:4317",
-      "127.0.0.1.:4317",
-      "127.0.0.1:9999",
-    ]) {
-      expect((await send("/", { ...COOKIE, host })).status).toBe(403);
-    }
+    expect(calls()).toBe(2);
   });
 
-  test("MCP endpoint does not need the browser token", async () => {
-    const { send, calls } = setup();
-    expect(MCP_PATH).toBe("/mcp");
-    const r = await send("/mcp", {}, "POST");
+  test("old tokened link is served", async () => {
+    const { send } = setup();
+    const r = await send("/?t=abc");
     expect(r.status).toBe(200);
     expect(r.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("origin", async () => {
+    const { send } = setup();
+    expect((await send("/", { origin: "https://evil.example" })).status).toBe(403);
+    expect((await send("/", { origin: "null" })).status).toBe(403);
+    expect((await send("/", { origin: "http://127.0.0.1:4317" })).status).toBe(200);
+    expect((await send("/", { origin: "http://localhost:4317" })).status).toBe(200);
+    expect((await send("/")).status).toBe(200);
+    expect((await send("/", { origin: "http://localhost:9999" })).status).toBe(403);
+  });
+
+  test("host", async () => {
+    const { send, calls } = setup();
+    for (const host of [
+      "evil.example:4317",
+      "localhost:9999",
+      "127.0.0.1.:4317",
+      "localhost.:4317",
+      "127.0.0.1:9999",
+      "LOCALHOST:4317",
+    ]) {
+      expect((await send("/", { host }, "POST")).status).toBe(403);
+    }
+    expect(calls()).toBe(0);
+    expect((await send("/x", { host: "localhost:4317" }, "POST")).status).toBe(200);
+  });
+
+  test("localhost page load is redirected", async () => {
+    const { send, calls } = setup();
+    const r = await send("/changes?x=1", { host: "localhost:4317" });
+    expect(r.status).toBe(307);
+    expect(r.headers.get("location")).toBe("http://127.0.0.1:4317/changes?x=1");
+    const head = await send("/x", { host: "localhost:4317" }, "HEAD");
+    expect(head.status).toBe(307);
+    expect(head.headers.get("location")).toBe("http://127.0.0.1:4317/x");
+    expect(calls()).toBe(0);
+  });
+
+  test("redirect keeps the loopback origin", async () => {
+    const { send } = setup();
+    const r = await send("//evil.com/x", { host: "localhost:4317" });
+    expect(r.headers.get("location")).toBe("http://127.0.0.1:4317//evil.com/x");
+  });
+
+  test("health on both hosts", async () => {
+    const { send } = setup();
+    expect(HEALTH_PATH).toBe("/_livespec/health");
+    for (const host of ["127.0.0.1:4317", "localhost:4317"]) {
+      const r = await send(HEALTH_PATH, { host });
+      expect(r.status).toBe(200);
+      expect(await r.text()).toBe("ok");
+    }
+    expect((await send(HEALTH_PATH, { host: "evil.example:4317" })).status).toBe(403);
+  });
+
+  test("MCP on localhost is not redirected", async () => {
+    const { send, calls } = setup();
+    expect(MCP_PATH).toBe("/mcp");
+    expect((await send("/mcp", { host: "localhost:4317" })).status).toBe(200);
+    expect((await send("/mcp", { host: "localhost:4317" }, "POST")).status).toBe(200);
+    expect(calls()).toBe(2);
+    expect((await send("/mcp/x", { host: "localhost:4317" })).status).toBe(307);
+  });
+
+  test("localhost Origin passes the check", async () => {
+    const { send, calls } = setup();
+    const r = await send(
+      "/mcp",
+      { host: "localhost:4317", origin: "http://localhost:4317" },
+      "POST",
+    );
+    expect(r.status).toBe(200);
     expect(calls()).toBe(1);
   });
-  test("MCP endpoint keeps the Host and Origin checks", async () => {
+
+  test("MCP keeps the Host and Origin checks", async () => {
     const { send, calls } = setup();
     expect((await send("/mcp", { origin: "https://evil.example" }, "POST")).status).toBe(403);
     expect((await send("/mcp", { host: "evil.example" }, "POST")).status).toBe(403);
     expect(calls()).toBe(0);
   });
-  test("only the exact MCP path bypasses the cookie", async () => {
-    const { send, calls } = setup();
-    expect((await send("/mcp/x", {}, "POST")).status).toBe(401);
-    expect(calls()).toBe(0);
+
+  test("POST on localhost passes through", async () => {
+    const { send } = setup();
+    expect((await send("/x", { host: "localhost:4317" }, "POST")).status).toBe(200);
   });
 });

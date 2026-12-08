@@ -341,5 +341,5 @@ under the app data dir, and delivers it by the agent's **delivery method**:
   health go to the DSN, e.g. a self-hosted Rustrak server.
 - Trace context crosses process lines: daemon → pi-acp through ACP `_meta`
   (`sentry-trace`, `baggage`).
-- Scrubbing in `beforeSend`: URL token `?t=`, cookies, forge tokens, env values
+- Scrubbing in `beforeSend`: cookies, forge tokens, env values
   and prompt or file contents; `sendDefaultPii` off.

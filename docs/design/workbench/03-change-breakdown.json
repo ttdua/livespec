@@ -16,7 +16,7 @@
  [
   "app-shell",
   "app-daemon",
-  "Entry: argv, single instance, port, URL token, Host/Origin checks, browser open, app data dir, shutdown",
+  "Entry: argv, single instance, port, Host/Origin checks, browser open, app data dir, shutdown",
   [
    "adapter-bun-fork"
   ]

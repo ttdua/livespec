@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines DSN-gated telemetry for the livespec workbench: errors, traces, logs and performance data from the daemon, the browser and pi-acp go to a Sentry-protocol server such as a self-hosted Rustrak only when `telemetry.dsn` is set, with one shared DSN whose settings reach pi-acp through its spawn environment; release, environment and `service` tags; spans for HTTP requests, outbox effects and pi-acp turns and tool calls; trace propagation from the browser to the daemon and through ACP `_meta` to pi-acp; scrubbing of tokens, secrets and prompt, file and environment contents before send, with one vectors file shared by the TypeScript and Rust scrubbers; and a documented smoke check against a local Rustrak.
+Defines DSN-gated telemetry for the livespec workbench: errors, traces, logs and performance data from the daemon, the browser and pi-acp go to a Sentry-protocol server such as a self-hosted Rustrak only when `telemetry.dsn` is set, with one shared DSN whose settings reach pi-acp through its spawn environment; release, environment and `service` tags; spans for HTTP requests, outbox effects and pi-acp turns and tool calls; trace propagation from the browser to the daemon and through ACP `_meta` to pi-acp; scrubbing of cookies, authorization headers, forge tokens, secrets and prompt, file and environment contents before send, with one vectors file shared by the TypeScript and Rust scrubbers; and a documented smoke check against a local Rustrak.
 
 ## Requirements
 
@@ -88,7 +88,7 @@ With a DSN, every HTTP request served by the web application SHALL run in an `ht
 - **THEN** the SDK fake holds an error event and an `http.server` transaction, both with trace id `T`
 
 #### Scenario: Query string never recorded
-- **WHEN** a request to `/?t=SECRET` is served with telemetry on
+- **WHEN** a request to `/?q=SECRET` is served with telemetry on
 - **THEN** no span attribute, transaction field or event recorded by the SDK fake contains `SECRET`
 
 #### Scenario: Request without trace headers
@@ -136,19 +136,26 @@ The daemon SHALL provide a trace propagator that returns the `sentry-trace` and 
 - **WHEN** a turn started with trace `T` panics in the adapter (test-only panic trigger)
 - **THEN** the fake ingest endpoint receives a panic event whose trace id is `T`
 
-### Requirement: Scrubbing before send
-Every runtime SHALL scrub events, transactions, logs and breadcrumbs before sending, with `sendDefaultPii` off. Scrubbing MUST filter the URL token `t`, cookies, authorization headers, secrets, forge tokens and environment, prompt, file and tool contents. Both scrubbers SHALL pass one shared vectors file holding the exact rules.
+### Requirement: Local smoke check
+`AGENTS.md` SHALL document a smoke check against a local Rustrak server: where to get the DSN, how to start livespec with it, the action that raises a test error, and what to verify in Rustrak (error, transaction, log and shared trace id).
 
-#### Scenario: URL token is removed
-- **WHEN** an event whose request URL and a breadcrumb URL are `http://127.0.0.1:4000/?t=SECRET` is scrubbed
-- **THEN** no string in the result contains `SECRET` and both URLs read `t=[Filtered]`
+#### Scenario: Documented smoke check
+- **WHEN** the repository tests run
+- **THEN** `AGENTS.md` contains a Rustrak smoke check section naming `LIVESPEC_TELEMETRY_DSN`
+
+### Requirement: Scrubbing of secrets before send
+Every runtime SHALL scrub events, transactions, logs and breadcrumbs before sending, with `sendDefaultPii` off. Scrubbing MUST filter cookies, authorization headers, secrets, forge tokens and environment, prompt, file and tool contents. The application has no URL token, so scrubbing SHALL NOT treat the `t` query parameter as secret. Both scrubbers SHALL pass one shared vectors file holding the exact rules.
+
+#### Scenario: URL query parameter t is kept
+- **WHEN** an event whose request URL is `http://127.0.0.1:4317/path?t=abc&x=1` is scrubbed
+- **THEN** the request URL is unchanged
 
 #### Scenario: Forge token is removed
 - **WHEN** an event whose exception message contains `ghp_` followed by 36 characters and whose extra holds `{ forgeToken: "x" }` is scrubbed
 - **THEN** neither value appears in the result
 
 #### Scenario: Cookies and authorization are removed
-- **WHEN** an event whose request headers hold `cookie: livespec_token_4000=SECRET` and `authorization: Bearer SECRET` is scrubbed
+- **WHEN** an event whose request headers hold `cookie: session=SECRET` and `authorization: Bearer SECRET` is scrubbed
 - **THEN** no string in the result contains `SECRET`
 
 #### Scenario: Prompt and file contents are removed
@@ -156,12 +163,5 @@ Every runtime SHALL scrub events, transactions, logs and breadcrumbs before send
 - **THEN** those values are `[Filtered]` and the log message is kept
 
 #### Scenario: Shared vectors
-- **WHEN** the TypeScript and the Rust scrubber tests run over the shared vectors file, which covers the URL token, cookies, authorization, secret keys, forge tokens and content keys
+- **WHEN** the TypeScript and the Rust scrubber tests run over the shared vectors file, which covers a kept `t` parameter, cookies, authorization, secret keys, forge tokens and content keys
 - **THEN** both produce the expected output for every vector
-
-### Requirement: Local smoke check
-`AGENTS.md` SHALL document a smoke check against a local Rustrak server: where to get the DSN, how to start livespec with it, the action that raises a test error, and what to verify in Rustrak (error, transaction, log and shared trace id).
-
-#### Scenario: Documented smoke check
-- **WHEN** the repository tests run
-- **THEN** `AGENTS.md` contains a Rustrak smoke check section naming `LIVESPEC_TELEMETRY_DSN`

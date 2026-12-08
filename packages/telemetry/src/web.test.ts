@@ -51,7 +51,7 @@ describe("traceRequest", () => {
 
   test("query string never reaches recorded data", async () => {
     const { sentry, web } = setup();
-    await web.traceRequest(req("/?t=SECRET"), null, async () => 1, ok);
+    await web.traceRequest(req("/?q=SECRET"), null, async () => 1, ok);
     expect(JSON.stringify(sentry.spans)).not.toContain("SECRET");
   });
 
