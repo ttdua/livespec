@@ -9,6 +9,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/repo-git": "workspace:*",
@@ -68,6 +69,14 @@
     },
     "packages/forge": {
       "name": "@livespec/forge",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+    },
+    "packages/inputs": {
+      "name": "@livespec/inputs",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
@@ -203,6 +212,8 @@
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
+
+    "@livespec/inputs": ["@livespec/inputs@workspace:packages/inputs"],
 
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
