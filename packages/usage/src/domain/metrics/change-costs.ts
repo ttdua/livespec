@@ -11,8 +11,10 @@ export function costPerChange(
   records: readonly UsageRecord[],
   costOf: CostOf,
 ): { changeId: ChangeId; cost: CostSummary }[] {
-  const withChange = records.filter((r) => r.changeId !== undefined);
-  return [...groupBy(withChange, (r) => r.changeId as ChangeId)].map(([changeId, rs]) => ({
+  const withChange = records.filter(
+    (r): r is UsageRecord & { changeId: ChangeId } => r.changeId !== undefined,
+  );
+  return [...groupBy(withChange, (r) => r.changeId)].map(([changeId, rs]) => ({
     changeId,
     cost: summarize(rs, costOf),
   }));
@@ -28,16 +30,18 @@ export function costPerPhase(
   }));
 }
 
-/** Mean cost of the changes behind `mergedChangeRecords` (all retained records of merged changes), half up. */
+/** Mean cost over the merged changes (their retained records only), half up; `none` when no change merged. */
 export function costPerMergedChange(
   mergedChangeRecords: readonly UsageRecord[],
+  mergedChangeIds: ReadonlySet<ChangeId>,
   costOf: CostOf,
 ): CostSummary | "none" {
-  const changes = new Set<ChangeId>();
-  for (const r of mergedChangeRecords) if (r.changeId !== undefined) changes.add(r.changeId);
-  if (changes.size === 0) return "none";
-  const total = summarize(mergedChangeRecords, costOf);
+  const n = mergedChangeIds.size;
+  if (n === 0) return "none";
+  const total = summarize(
+    mergedChangeRecords.filter((r) => r.changeId !== undefined && mergedChangeIds.has(r.changeId)),
+    costOf,
+  );
   if (total.status === "unpriced") return total;
-  const n = changes.size;
   return { ...total, nanoUsd: Math.floor((2 * total.nanoUsd + n) / (2 * n)) };
 }

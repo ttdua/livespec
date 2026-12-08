@@ -49,7 +49,6 @@ describe("computeWorkflowMetrics", () => {
     });
     expect(m.costPerChange).toEqual([{ changeId: a, cost: { status: "priced", nanoUsd: 6 } }]);
     expect(m.costPerPhase[0]?.phaseKind).toBe("build");
-    expect(m.costPerMergedChange).toEqual({ status: "priced", nanoUsd: 6 });
     expect(m.units.firstAttemptGreenRate).toBe(1);
     expect(m.units.costPerRound[0]?.round).toBe(1);
     expect(m.stuckCount).toBe(1);
@@ -60,6 +59,37 @@ describe("computeWorkflowMetrics", () => {
     expect(m.tierMix.target).toEqual({ broad: 100 });
     expect(m.timePerPhaseMs).toEqual([{ phaseKind: "build", ms: 2 * HOUR }]);
     expect(m.waiting.open).toHaveLength(1);
+  });
+
+  test("merged-change mean is over the merged facts of the window", () => {
+    const b = change("B");
+    const m = computeWorkflowMetrics({
+      records,
+      mergedChangeRecords: records,
+      facts: {
+        ...facts,
+        changes: [
+          changeFact({ kind: "merged", changeId: a, at: at(1) }),
+          changeFact({ kind: "merged", changeId: b, at: at(1) }),
+        ],
+      },
+      unitAttempts: [attempt],
+      costOf: costByInput,
+      now: at(2 * HOUR),
+    });
+    expect(m.costPerMergedChange).toEqual({ status: "priced", nanoUsd: 3 });
+  });
+
+  test("no merged fact → none even with records", () => {
+    const m = computeWorkflowMetrics({
+      records,
+      mergedChangeRecords: records,
+      facts,
+      unitAttempts: [attempt],
+      costOf: costByInput,
+      now: at(2 * HOUR),
+    });
+    expect(m.costPerMergedChange).toBe("none");
   });
 
   test("empty input", () => {

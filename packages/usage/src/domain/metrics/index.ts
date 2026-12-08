@@ -49,6 +49,9 @@ export type WorkflowMetricsInput = {
   now: Date;
 };
 
+const mergedIds = (facts: WorkflowFacts): ReadonlySet<ChangeId> =>
+  new Set(facts.changes.filter((c) => c.kind === "merged").map((c) => c.changeId));
+
 export function computeWorkflowMetrics(input: WorkflowMetricsInput): WorkflowMetrics {
   const { records, facts, costOf, now } = input;
   const review = reviewsAndDecider(facts);
@@ -56,7 +59,7 @@ export function computeWorkflowMetrics(input: WorkflowMetricsInput): WorkflowMet
   return {
     costPerChange: costPerChange(records, costOf),
     costPerPhase: costPerPhase(records, costOf),
-    costPerMergedChange: costPerMergedChange(input.mergedChangeRecords, costOf),
+    costPerMergedChange: costPerMergedChange(input.mergedChangeRecords, mergedIds(facts), costOf),
     units: unitMetrics({
       records,
       attempts: facts.attempts,

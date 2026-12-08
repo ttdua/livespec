@@ -42,6 +42,19 @@ describe("first attempt green rate and rounds", () => {
     ]);
   });
 
+  test("the same model at two tiers gives two rows, independent of input order", () => {
+    const a = rec({ unitId: U1, role: "implementer", modelId: "m/M1", tier: "broad", at: at(1) });
+    const b = rec({ unitId: U2, role: "implementer", modelId: "m/M1", tier: "deep", at: at(1) });
+    const expected = [
+      { modelId: "m/M1", tier: "broad", firstAttemptGreenRate: 1, roundsPerUnit: 1 },
+      { modelId: "m/M1", tier: "deep", firstAttemptGreenRate: 0, roundsPerUnit: 1 },
+    ];
+    const sort = (x: readonly { tier: string | null }[]) =>
+      [...x].sort((p, q) => String(p.tier).localeCompare(String(q.tier)));
+    expect(sort(run([a, b], attempts.slice(0, 2)).byBuilder)).toEqual(expected);
+    expect(sort(run([b, a], attempts.slice(0, 2)).byBuilder)).toEqual(expected);
+  });
+
   test("a round without builder counts under no model", () => {
     const byBuilder = run([], attempts.slice(0, 1)).byBuilder;
     expect(byBuilder).toEqual([

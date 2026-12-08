@@ -99,8 +99,10 @@ export function unitMetrics(input: {
     };
   });
 
-  const byBuilder = [...groupBy(stats, (s) => s.builder?.modelId ?? null)].map(([modelId, ss]) => ({
-    modelId,
+  const byBuilder = [
+    ...groupBy(stats, (s) => `${s.builder?.modelId ?? ""}\u0000${s.builder?.tier ?? ""}`).values(),
+  ].map((ss) => ({
+    modelId: ss[0]?.builder?.modelId ?? null,
     tier: ss[0]?.builder?.tier ?? null,
     ...rates(ss),
   }));

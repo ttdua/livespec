@@ -1,6 +1,6 @@
 import type { ChangeId, PhaseKind, RequestId } from "@livespec/contracts";
 import type { ChangeFact, RequestFact } from "../facts.ts";
-import { groupBy } from "./order.ts";
+import { byInstantThenId, groupBy } from "./order.ts";
 
 export type TimeMetrics = {
   timePerPhaseMs: readonly { phaseKind: PhaseKind; ms: number }[];
@@ -13,9 +13,7 @@ export type TimeMetrics = {
 
 /** Phase spans of one change: each entry runs to the next entry, merge, abandon or `now`. */
 function phaseSpans(facts: readonly ChangeFact[], now: Date) {
-  const ordered = [...facts].sort(
-    (a, b) => a.at.getTime() - b.at.getTime() || (a.eventId < b.eventId ? -1 : 1),
-  );
+  const ordered = facts.map((f) => ({ ...f, id: f.eventId as string })).sort(byInstantThenId);
   const spans: { phaseKind: PhaseKind; ms: number }[] = [];
   let open: { phaseKind: PhaseKind; since: number } | undefined;
   const close = (end: number) => {
