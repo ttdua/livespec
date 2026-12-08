@@ -80,11 +80,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 7.1 Update the design docs:
+- [x] 7.1 Update the design docs:
   - D11 and the daemon line in `docs/design/workbench/00-overview.md`
   - Opening the app in `10-user-and-web-ui.md`
   - the port, token and 401 bullets and the scrubbing bullets in `scripts/design/briefs.ts` and the generated `04-change-briefs.md`
   - the scrubbing bullet in `30-platform.md`
   - "URL token" in `03-change-breakdown.md` and `03-change-breakdown.json`
-- [ ] 7.2 Add to `AGENTS.md` › Conventions: GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST)
-- [ ] 7.3 Record for sync and archive: update the Purpose lines of `openspec/specs/app-daemon/spec.md` (no per-run token; Host/Origin checks on loopback) and `openspec/specs/observability/spec.md` (no URL token in the scrubbing list). A delta cannot carry Purpose edits, so this is applied when the main specs are synced
+- [x] 7.2 Add to `AGENTS.md` › Conventions: GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST)
+- [x] 7.3 Record for sync and archive: update the Purpose lines of `openspec/specs/app-daemon/spec.md` (no per-run token; Host/Origin checks on loopback) and `openspec/specs/observability/spec.md` (no URL token in the scrubbing list). A delta cannot carry Purpose edits, so this is applied when the main specs are synced
