@@ -6,6 +6,7 @@ import type {
   PreparedSession,
 } from "../domain/values.ts";
 import { readRepos, type SkillLibraryDeps } from "./deps.ts";
+import { nonEmptyFiles } from "./source-support.ts";
 import {
   deliverFlag,
   deliverInline,
@@ -39,7 +40,7 @@ async function restorePaths(
   const repo = readRepos(deps.db);
   const out: PathedSkill[] = [];
   for (const item of items) {
-    const files = await repo.readFiles(item.contentHash);
+    const files = nonEmptyFiles(item.contentHash, await repo.readFiles(item.contentHash));
     const path = await deps.materialiser.ensure({
       name: item.name,
       contentHash: item.contentHash,
@@ -69,7 +70,10 @@ export async function reuseSession(
     const repo = readRepos(deps.db);
     const skills: FilesSkill[] = [];
     for (const i of delivered)
-      skills.push({ name: i.name, files: await repo.readFiles(i.contentHash) });
+      skills.push({
+        name: i.name,
+        files: nonEmptyFiles(i.contentHash, await repo.readFiles(i.contentHash)),
+      });
     return ok({ record, skillPaths: [], links: [], inlineText: deliverInline(skills).inlineText });
   }
   const paths = await restorePaths(deps, delivered);

@@ -99,6 +99,15 @@ describe("importSource", () => {
     expect(await library.listSources()).toHaveLength(1);
   });
 
+  test("Same source with reordered keys is source-exists", async () => {
+    const { library } = await setup();
+    const path = await folder({ "a/SKILL.md": skillMd("a") });
+    expect((await library.importSource({ kind: "folder", path })).ok).toBe(true);
+    const again = await library.importSource(JSON.parse(JSON.stringify({ path, kind: "folder" })));
+    expect(!again.ok && again.error.code).toBe("source-exists");
+    expect(await library.listSources()).toHaveLength(1);
+  });
+
   test("Fetch failures are named", async () => {
     const fetcher = new StaticSourceFetcher();
     const git = { kind: "git", url: "https://example.com/r.git", ref: "main" } as const;

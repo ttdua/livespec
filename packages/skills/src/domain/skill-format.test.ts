@@ -46,6 +46,16 @@ describe("parseSkill", () => {
     expect(issues(r).some((i) => i.message.includes("front matter"))).toBe(true);
   });
 
+  test("paths differing only by case collide", () => {
+    const r = parse([file("SKILL.md", skillMd("a")), file("A.md", "x"), file("a.md", "y")]);
+    expect(issues(r)).toEqual([{ path: "a.md", message: "path collides with A.md" }]);
+  });
+
+  test("a file path that is a folder of another path collides", () => {
+    const r = parse([file("SKILL.md", skillMd("a")), file("a", "x"), file("a/b", "y")]);
+    expect(issues(r)).toEqual([{ path: "a/b", message: "path collides with a" }]);
+  });
+
   test("a folder without SKILL.md is invalid", () => {
     expect(parse([file("a.md", "x")]).ok).toBe(false);
   });

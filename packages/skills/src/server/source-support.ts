@@ -1,5 +1,5 @@
 import type { DomainError } from "@livespec/contracts";
-import type { ParsedSkill, Snapshot, SourceSpec } from "../domain/values.ts";
+import type { ParsedSkill, Snapshot, SnapshotFile, SourceSpec } from "../domain/values.ts";
 import type { SkillsRepository } from "../store/index.ts";
 import type { SkillLibraryDeps, SkillsUnit } from "./deps.ts";
 import { reposFor } from "./deps.ts";
@@ -52,4 +52,20 @@ export async function storeVersion(
 ): Promise<void> {
   await repo.putFiles(skill.contentHash, skill.files);
   await repo.addVersion(skill.name, { contentHash: skill.contentHash, revision, at });
+}
+
+/** A pinned skill always has files; an empty set means the store lost them, which is a defect. */
+export function nonEmptyFiles(
+  contentHash: string,
+  files: readonly SnapshotFile[],
+): readonly SnapshotFile[] {
+  if (files.length === 0) throw new Error(`corrupt skill files ${contentHash}`);
+  return files;
+}
+
+/** Identity of a source, independent of object key order. */
+export function sourceKey(spec: SourceSpec): string {
+  return spec.kind === "git"
+    ? ["git", spec.url, spec.ref].join("\0")
+    : ["folder", spec.path].join("\0");
 }

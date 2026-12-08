@@ -67,6 +67,15 @@ describe("reuseSession", () => {
     expect(await exists(join(folder, "SKILL.md"))).toBe(true);
   });
 
+  test("reuse throws when the pinned skill has no stored files", async () => {
+    const { library, deps } = await setup();
+    const first = await library.prepareSession(request());
+    if (!first.ok) throw new Error("prepare failed");
+    const hash = first.value.record.items[0]!.contentHash;
+    await deps.db.deleteFrom("skill_files").where("content_hash", "=", hash).execute();
+    await expect(reuseSession(deps, first.value.record, request())).rejects.toThrow(hash);
+  });
+
   test("reuse of inline re-reads the text from the stored files", async () => {
     const { library, deps } = await setup();
     const req = request({ delivery: "inline" });

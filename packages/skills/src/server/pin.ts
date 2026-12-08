@@ -9,6 +9,7 @@ import type {
   SnapshotFile,
 } from "../domain/values.ts";
 import { readRepos, type SkillLibraryDeps } from "./deps.ts";
+import { nonEmptyFiles } from "./source-support.ts";
 
 export type Pinned = SetCandidate & { files: readonly SnapshotFile[] };
 
@@ -76,10 +77,12 @@ export async function pinSet(
   });
   const pinned: Pinned[] = [];
   for (const c of set.skills) {
-    const files =
+    const files = nonEmptyFiles(
+      c.contentHash,
       c.kind === "workflow"
         ? (pack.value.files.get(c.name) ?? [])
-        : await repo.readFiles(c.contentHash);
+        : await repo.readFiles(c.contentHash),
+    );
     pinned.push({ ...c, files });
   }
   return ok({ set, pinned });

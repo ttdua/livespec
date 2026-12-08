@@ -18,14 +18,18 @@ import { inUnit } from "./source-support.ts";
 
 type PrepareError = "pack-not-found" | "invalid-skill" | "invalid-request" | "exclude-failed";
 
+type Validated = { refused: string } | { worktreeDir: string | null };
+
 /** A project-dir request needs an existing worktree; the other methods need nothing. */
-async function validate(deps: SkillLibraryDeps, req: PrepareRequest): Promise<string | null> {
-  if (req.delivery !== "project-dir") return null;
-  if (req.worktreeDir === undefined) return "project-dir delivery needs a worktree directory";
-  if (!(await deps.links.isDirectory(req.worktreeDir))) {
-    return `the worktree directory ${req.worktreeDir} does not exist`;
+async function validate(deps: SkillLibraryDeps, req: PrepareRequest): Promise<Validated> {
+  if (req.delivery !== "project-dir") return { worktreeDir: null };
+  if (req.worktreeDir === undefined) {
+    return { refused: "project-dir delivery needs a worktree directory" };
   }
-  return null;
+  if (!(await deps.links.isDirectory(req.worktreeDir))) {
+    return { refused: `the worktree directory ${req.worktreeDir} does not exist` };
+  }
+  return { worktreeDir: req.worktreeDir };
 }
 
 async function deliver(
@@ -33,18 +37,21 @@ async function deliver(
   req: PrepareRequest,
   pinned: readonly Pinned[],
   paths: readonly PathedSkill[],
+  worktreeDir: string | null,
 ): Async<Delivered, "exclude-failed"> {
   if (req.delivery === "flag") return ok(deliverFlag(paths));
   if (req.delivery === "inline") return ok(deliverInline(pinned));
-  return deliverProjectDir(deps, req.worktreeDir ?? "", paths);
+  if (worktreeDir === null)
+    throw new Error("project-dir delivery reached without a validated worktree");
+  return deliverProjectDir(deps, worktreeDir, paths);
 }
 
 async function first(
   deps: SkillLibraryDeps,
   req: PrepareRequest,
 ): Async<PreparedSession, PrepareError> {
-  const refused = await validate(deps, req);
-  if (refused !== null) return err(domainError("invalid-request", refused));
+  const checked = await validate(deps, req);
+  if ("refused" in checked) return err(domainError("invalid-request", checked.refused));
   const pinnedSet = await pinSet(deps, req);
   if (!pinnedSet.ok) return pinnedSet;
   const { set, pinned } = pinnedSet.value;
@@ -52,7 +59,7 @@ async function first(
   const own = await deps.scanner.names(
     req.worktreeDir === undefined ? {} : { worktreeDir: req.worktreeDir },
   );
-  const delivered = await deliver(deps, req, pinned, paths);
+  const delivered = await deliver(deps, req, pinned, paths, checked.worktreeDir);
   if (!delivered.ok) return delivered;
   const d = delivered.value;
   const record = buildRecord(

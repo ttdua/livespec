@@ -84,7 +84,26 @@ describe("materialiser", () => {
   });
 });
 
+describe("materialiser reuse", () => {
+  test.skipIf(asRoot)("an existing unlocked folder is locked by ensure", async () => {
+    await mkdir(join(root, "v", "h1", "x"), { recursive: true });
+    await writeFile(join(root, "v", "h1", "x", "SKILL.md"), "hello");
+    const dir = await createMaterialiser(root).ensure({ name: "x", contentHash: "h1", files });
+    expect(await mode(join(dir, "SKILL.md"))).toBe(0o444);
+    expect(await mode(dir)).toBe(0o555);
+  });
+});
+
 describe("materialiser cleanup", () => {
+  test("a rename that fails for another reason leaves no temp folder", async () => {
+    await mkdir(join(root, "v"), { recursive: true });
+    await writeFile(join(root, "v", "h3"), "not a folder");
+    await expect(
+      createMaterialiser(root).ensure({ name: "x", contentHash: "h3", files }),
+    ).rejects.toThrow();
+    expect((await readdir(join(root, "v"))).filter((n) => n.startsWith(".tmp-"))).toEqual([]);
+  });
+
   test("a failed write leaves no temp folder and rethrows", async () => {
     const clash = [
       { path: "a", bytes: enc("file") },

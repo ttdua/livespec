@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { makeWritable } from "../adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
@@ -17,6 +17,17 @@ import {
   writeFolder,
   type BuiltLibrary,
 } from "./test-support.ts";
+
+/** Records the skill paths pi is created with, then delegates to the scripted session. */
+class RecordingSessions {
+  skillPaths: readonly string[] = [];
+  private readonly inner = new ScriptedAgentSession();
+
+  create(req: Parameters<ScriptedAgentSession["create"]>[0]) {
+    this.skillPaths = req.skillPaths;
+    return this.inner.create(req);
+  }
+}
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -47,7 +58,7 @@ describe("prepareSession", () => {
     const r = await library.prepareSession(request());
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const sessions = new ScriptedAgentSession();
+    const sessions = new RecordingSessions();
     const created = await sessions.create({
       sessionId: sessionId("s1"),
       agentId: agentId("ag"),
@@ -60,15 +71,17 @@ describe("prepareSession", () => {
       mcpServers: [],
     });
     expect(created.ok).toBe(true);
-    expect(r.value.skillPaths).toHaveLength(2);
-    expect(r.value.skillPaths.every((p) => p.startsWith("/"))).toBe(true);
-    expect(r.value.skillPaths.map((p) => p.split("/").at(-1))).toEqual(["a", "b"]);
-    for (const p of r.value.skillPaths)
+    const received = sessions.skillPaths;
+    expect(received).toEqual(r.value.skillPaths);
+    expect(received).toHaveLength(2);
+    expect(received.map((p) => p.split("/").at(-1))).toEqual(["a", "b"]);
+    for (const p of received) {
+      expect(isAbsolute(p)).toBe(true);
       expect((await stat(join(p, "SKILL.md"))).isFile()).toBe(true);
+    }
     expect(r.value.links).toEqual([]);
     expect(r.value.inlineText).toBe("");
   });
-
   test("Pack skills come first", async () => {
     const pack = recordingPack({
       v1: { define: { implementer: [packSkill("spec-driven-development")] } },

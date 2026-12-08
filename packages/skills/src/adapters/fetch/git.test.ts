@@ -115,6 +115,26 @@ describe("git fetcher", () => {
     expect(runner.calls).toEqual([]);
   });
 
+  test("git is told to allow only the configured transports", async () => {
+    const seen: Record<string, string>[] = [];
+    const runner = async (_args: readonly string[], opts: { env: Record<string, string> }) => {
+      seen.push(opts.env);
+      return { code: 1, stdout: "", stderr: "", timedOut: false };
+    };
+    await gitFetcher({ runner }).fetch({
+      kind: "git",
+      url: "https://example.com/s.git",
+      ref: "main",
+    });
+    expect(seen[0]).toMatchObject({ GIT_ALLOW_PROTOCOL: "https" });
+    await gitFetcher({ allowedSchemes: ["file:"], runner }).fetch({
+      kind: "git",
+      url: url(),
+      ref: "main",
+    });
+    expect(seen[1]).toMatchObject({ GIT_ALLOW_PROTOCOL: "file" });
+  });
+
   test("Temporary clone is removed", async () => {
     const tempDir = await mkdtemp(join(root, "tmp-"));
     const f = gitFetcher({ allowedSchemes: ["file:"], tempDir });

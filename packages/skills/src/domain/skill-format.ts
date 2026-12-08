@@ -98,6 +98,24 @@ function fileIssues(files: readonly SnapshotFile[]): SkillIssue[] {
   for (const f of files) {
     if (!isSafePath(f.path)) issues.push({ path: f.path, message: "invalid file path" });
   }
+  return [...issues, ...collisionIssues(files)];
+}
+
+/** A later path collides with an earlier one when they match case-insensitively or one is a folder of the other. */
+function collisionIssues(files: readonly SnapshotFile[]): SkillIssue[] {
+  const issues: SkillIssue[] = [];
+  const seen: string[] = [];
+  for (const f of files) {
+    const lower = f.path.toLowerCase();
+    const clash = seen.find((p) => {
+      const other = p.toLowerCase();
+      return other === lower || lower.startsWith(`${other}/`) || other.startsWith(`${lower}/`);
+    });
+    if (clash !== undefined) {
+      issues.push({ path: f.path, message: `path collides with ${clash}` });
+    }
+    seen.push(f.path);
+  }
   return issues;
 }
 

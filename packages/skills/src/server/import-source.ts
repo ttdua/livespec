@@ -2,7 +2,13 @@ import { domainError, err, ok, type Async } from "@livespec/contracts";
 import { discoverSkills } from "../domain/discover.ts";
 import type { SourceRecord, SourceSpec } from "../domain/values.ts";
 import { readRepos, type SkillLibraryDeps } from "./deps.ts";
-import { inUnit, logSourceFailure, sourceRevision, storeVersion } from "./source-support.ts";
+import {
+  inUnit,
+  logSourceFailure,
+  sourceKey,
+  sourceRevision,
+  storeVersion,
+} from "./source-support.ts";
 import type { ImportErrorCode } from "./skill-library.ts";
 
 type Imported = { source: SourceRecord; skills: readonly string[] };
@@ -19,8 +25,8 @@ export async function importSource(
 
 async function run(deps: SkillLibraryDeps, spec: SourceSpec): Async<Imported, ImportErrorCode> {
   const repo = readRepos(deps.db);
-  const key = JSON.stringify(spec);
-  const existing = (await repo.listSources()).find((s) => JSON.stringify(s.spec) === key);
+  const key = sourceKey(spec);
+  const existing = (await repo.listSources()).find((s) => sourceKey(s.spec) === key);
   if (existing !== undefined) {
     return err(
       domainError("source-exists", "this source is already imported; update it instead", {

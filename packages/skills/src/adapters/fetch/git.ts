@@ -43,6 +43,11 @@ function validUrl(raw: string, schemes: readonly string[]): boolean {
   }
 }
 
+/** Lets git use only the allowed transports, so `insteadOf` rewrites cannot reach others. */
+function protocolEnv(schemes: readonly string[]): Record<string, string> {
+  return { GIT_ALLOW_PROTOCOL: schemes.map((s) => s.replace(/:$/, "")).join(":") };
+}
+
 function failure(r: CommandResult) {
   const missingRef = r.stderr.includes("couldn't find remote ref");
   return err(
@@ -56,6 +61,7 @@ function failure(r: CommandResult) {
 export function gitFetcher(opts: GitFetcherOpts = {}): SourceFetcher {
   const schemes = opts.allowedSchemes ?? DEFAULT_SCHEMES;
   const runner = opts.runner ?? bunCommandRunner;
+  const env = protocolEnv(schemes);
   return {
     async fetch(spec): Async<Snapshot, FetchErrorCode> {
       if (spec.kind !== "git" || !validUrl(spec.url, schemes) || !validRef(spec.ref)) {
@@ -70,12 +76,12 @@ export function gitFetcher(opts: GitFetcherOpts = {}): SourceFetcher {
           ["checkout", "--detach", "FETCH_HEAD"],
         ];
         for (const args of steps) {
-          const r = await runner(args, { cwd: dir, env: {}, timeoutMs: TIMEOUT_MS });
+          const r = await runner(args, { cwd: dir, env, timeoutMs: TIMEOUT_MS });
           if (r.code !== 0 || r.timedOut) return failure(r);
         }
         const head = await runner(["rev-parse", "HEAD"], {
           cwd: dir,
-          env: {},
+          env,
           timeoutMs: TIMEOUT_MS,
         });
         if (head.code !== 0 || head.timedOut) return failure(head);

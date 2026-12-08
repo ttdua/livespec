@@ -35,25 +35,33 @@ export function createMaterialiser(root: string): Materialiser {
   return {
     async ensure({ name, contentHash, files }) {
       const folder = join(versions, contentHash, name);
-      if (await exists(folder)) return folder;
-      const temp = join(versions, `.tmp-${contentHash}-${randomUUID()}`);
-      try {
-        await writeFiles(join(temp, name), files);
-      } catch (error) {
-        await rm(temp, { recursive: true, force: true });
-        throw error;
-      }
-      try {
-        await rename(temp, join(versions, contentHash));
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code !== "EEXIST" && code !== "ENOTEMPTY") throw error;
-        await makeWritable(temp);
-        await rm(temp, { recursive: true, force: true });
+      // Re-locking is idempotent and covers a crash between rename and lock.
+      if (await exists(folder)) {
+        await lockTree(join(versions, contentHash));
         return folder;
       }
-      await lockTree(join(versions, contentHash));
-      return folder;
+      const temp = join(versions, `.tmp-${contentHash}-${randomUUID()}`);
+      let renamed = false;
+      try {
+        await writeFiles(join(temp, name), files);
+        try {
+          await rename(temp, join(versions, contentHash));
+          renamed = true;
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          if (code !== "EEXIST" && code !== "ENOTEMPTY") throw error;
+          // Another ensure won the race; its folder is the one to use.
+          await lockTree(join(versions, contentHash));
+          return folder;
+        }
+        await lockTree(join(versions, contentHash));
+        return folder;
+      } finally {
+        if (!renamed) {
+          await makeWritable(temp);
+          await rm(temp, { recursive: true, force: true });
+        }
+      }
     },
   };
 }
