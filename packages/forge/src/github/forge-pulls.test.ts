@@ -157,16 +157,20 @@ describe("checks and merge", () => {
   });
 
   test("squashMerge sends the expected head and returns the sha", async () => {
-    const t = setup([{ status: 200, body: { sha: "def", merged: true } }]);
+    const t = setup([
+      { status: 200, body: pull() },
+      { status: 200, body: { sha: "def", merged: true } },
+    ]);
     const r = await t.forge.squashMerge(REPO, 9, {
       expectedHeadSha: "abc",
       title: "T",
       message: "M",
     });
     expect(r).toEqual({ ok: true, value: { sha: "def" } });
-    expect(t.requests[0]!.method).toBe("PUT");
-    expect(urlOf(t.requests[0]!.url).pathname).toBe("/repos/acme/app/pulls/9/merge");
-    expect(json(t.requests[0]!)).toEqual({
+    expect(t.requests[0]!.method).toBe("GET");
+    expect(t.requests[1]!.method).toBe("PUT");
+    expect(urlOf(t.requests[1]!.url).pathname).toBe("/repos/acme/app/pulls/9/merge");
+    expect(json(t.requests[1]!)).toEqual({
       merge_method: "squash",
       sha: "abc",
       commit_title: "T",
@@ -174,8 +178,35 @@ describe("checks and merge", () => {
     });
   });
 
+  test("squashMerge already merged is conflict without a merge request", async () => {
+    const t = setup([
+      { status: 200, body: pull({ state: "closed", merged_at: "2026-10-21T07:00:00Z" }) },
+    ]);
+    const r = await t.forge.squashMerge(REPO, 9, {
+      expectedHeadSha: "abc",
+      title: "T",
+      message: "M",
+    });
+    expect(!r.ok && r.error.code).toBe("conflict");
+    expect(t.requests).toHaveLength(1);
+  });
+
+  test("squashMerge head differs is conflict without a merge request", async () => {
+    const t = setup([{ status: 200, body: pull() }]);
+    const r = await t.forge.squashMerge(REPO, 9, {
+      expectedHeadSha: "not-the-head",
+      title: "T",
+      message: "M",
+    });
+    expect(!r.ok && r.error.code).toBe("conflict");
+    expect(t.requests).toHaveLength(1);
+  });
+
   test.each([405, 409])("squashMerge %i is conflict", async (status) => {
-    const t = setup([{ status, body: { message: "x" } }]);
+    const t = setup([
+      { status: 200, body: pull() },
+      { status, body: { message: "x" } },
+    ]);
     const r = await t.forge.squashMerge(REPO, 9, {
       expectedHeadSha: "abc",
       title: "T",

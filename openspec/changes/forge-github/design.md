@@ -49,7 +49,7 @@ The shared `adapters/http.ts` `statusError` is left alone. It serves the scope c
 | `getPullRequest` | `GET …/pulls/{n}` plus issue comments, all pages. `state` is `merged` when `merged_at` is set |
 | `closePullRequest` | `PATCH …/pulls/{n}` `{state: "closed"}` |
 | `getChecks` | `GET …/pulls/{n}` for the head sha, then `GET …/commits/{sha}/check-runs?per_page=100` (all pages) and `GET …/commits/{sha}/status?per_page=100` (one page; its `statuses` are used and its combined `state` is ignored, because it reads `pending` when there are no statuses) |
-| `squashMerge` | `PUT …/pulls/{n}/merge` `{merge_method: "squash", sha, commit_title, commit_message}`. 405 or 409 → `conflict` |
+| `squashMerge` | `GET …/pulls/{n}` first: not `open`, or `head.sha` ≠ expected → `conflict` with no merge request. Then `PUT …/pulls/{n}/merge` `{merge_method: "squash", sha, commit_title, commit_message}`. 405 or 409 → `conflict`. The read is needed because recording showed GitHub answers a repeated merge with 200 and the old sha, and a sha that is not 40 hex characters with 422. The `sha` guard on the `PUT` still covers a head that moves between the two requests |
 `getChecks` makes several requests but is one adapter call. A per-row UI read never reaches it, because `ship-and-merge` stores the state.
 Search returns at most 50 hits with one request (§1b: one call per search text). A picker needs no more.
 

@@ -210,11 +210,19 @@ A check run not completed SHALL count as `pending`; a completed run with conclus
 - **THEN** the summary is `success`
 
 ### Requirement: GitHub squash merge
-The adapter SHALL squash-merge a pull request with the given title and message, guarded by the expected head sha, and return the merge commit sha from the answer's `sha`. A pull request that is not mergeable, already merged or closed, or whose head moved MUST fail with `conflict`.
+The adapter SHALL read the pull request before merging and MUST fail with `conflict`, without sending a merge request, when it is not open or its head is not the expected head sha. Otherwise it SHALL squash-merge it with the given title and message, guarded by the expected head sha, and return the merge commit sha from the answer's `sha`. A merge request answered 405 (not mergeable) or 409 (head moved) MUST fail with `conflict`.
 
 #### Scenario: Merge request is a guarded squash
-- **WHEN** a pull request is squash-merged with expected head `abc`, title `T` and message `M`
-- **THEN** the request is `PUT /pulls/<n>/merge` with `merge_method` `squash`, `sha` `abc`, `commit_title` `T` and `commit_message` `M`
+- **WHEN** an open pull request whose head is `abc` is squash-merged with expected head `abc`, title `T` and message `M`
+- **THEN** the merge request is `PUT /pulls/<n>/merge` with `merge_method` `squash`, `sha` `abc`, `commit_title` `T` and `commit_message` `M`
+
+#### Scenario: Already merged pull request
+- **WHEN** a pull request whose read answers `closed` with `merged_at` set is squash-merged
+- **THEN** the call fails with `conflict` and no merge request is sent
+
+#### Scenario: Expected head differs before merging
+- **WHEN** an open pull request whose head is `abc` is squash-merged with expected head `not-the-head`
+- **THEN** the call fails with `conflict` and no merge request is sent
 
 #### Scenario: Not mergeable
 - **WHEN** GitHub answers 405 to the merge request
