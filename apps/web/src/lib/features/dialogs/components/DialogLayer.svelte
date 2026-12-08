@@ -20,10 +20,10 @@
   }}
 >
   <Dialog.Content
-    showCloseButton={false}
+    showCloseButton={isTop}
     interactOutsideBehavior="ignore"
     inert={!isTop}
-    style="transform: translate(calc(-50% - {depth * OFFSET_PX}px), calc(-50% - {depth * OFFSET_PX}px));"
+    style="translate: calc(-50% - {depth * OFFSET_PX}px) calc(-50% - {depth * OFFSET_PX}px);"
     class="flex h-[80vh] w-[min(64rem,calc(100vw-2rem))] max-w-none flex-col gap-0 p-0 sm:max-w-none {isTop
       ? ''
       : 'opacity-90 brightness-95'}"
