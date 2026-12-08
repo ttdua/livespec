@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add failing tests `packages/contracts/src/app/traced.test.ts` (refusal sets `error.code`, success sets none) and `packages/contracts/src/app/publish.test.ts` (rejected publish, handler failure, empty events)
-- [ ] 1.2 Add `packages/contracts/src/app/traced.ts`, `publish.ts` and `index.ts` with today's implementation; add the `./app` export to `packages/contracts/package.json`
-- [ ] 1.3 Extend `tests/repo/contracts-guard.test.ts` entry list with `app/index.ts` and `tests/repo/contracts-entries.test.ts` with an `app` import and a root-entry check that `traced`/`publishAfterCommit` are absent
+- [x] 1.1 Add failing tests `packages/contracts/src/app/traced.test.ts` (refusal sets `error.code`, success sets none) and `packages/contracts/src/app/publish.test.ts` (rejected publish, handler failure, empty events)
+- [x] 1.2 Add `packages/contracts/src/app/traced.ts`, `publish.ts` and `index.ts` with today's implementation; add the `./app` export to `packages/contracts/package.json`
+- [x] 1.3 Extend `tests/repo/contracts-guard.test.ts` entry list with `app/index.ts` and `tests/repo/contracts-entries.test.ts` with an `app` import and a root-entry check that `traced`/`publishAfterCommit` are absent
 
 ## 2. Switch modules to the shared helpers
 
