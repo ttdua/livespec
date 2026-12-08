@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `usage-metrics`
-**Verified at**: `2026-12-08 08:18` (UTC)
-**Iteration**: `1`
-**Verifier**: parent session (checks 1, 2, 6 and the full gate) with independent evidence for checks 3–5 from `superspec.verifier` (read-only), re-checked by the parent
+**Verified at**: `2026-12-08 09:45` (UTC)
+**Iteration**: `2`
+**Verifier**: parent session. Iteration 2 re-runs checks 1, 2, 4 and 6 fresh on the merge of `origin/main` (`52e3eb9`) and re-checks 3 and 5 for the files the merge changed; the unchanged evidence of iteration 1 (independent `superspec.verifier` run) is kept below
 
 ---
 
@@ -65,7 +65,7 @@ Change 'usage-metrics' is valid
 | Usage settings | ADDED | Pass | `domain/settings.ts:9-26`, `store/settings-repository.ts`, `store/migrations.ts:138` (CHECK 1–3650) |
 | Retention | ADDED | Pass | `server/retention-sweep.ts:37-107` (one transaction, cutoff, reschedule, refusal of invalid stored retention) |
 | Domain event catalog | MODIFIED | Pass | `packages/contracts/src/events/catalog.ts:69-86` (payloads), `:102-126` (23 keys, order) |
-| Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire.ts:132` (projector), `:143-147` (usage deps), `:282-305` (tokens, sweep disposal); `compose.ts:88` (migrations), `:122` (`start()`); `tokens.ts:42` (`UsageTables`) |
+| Composition root | MODIFIED (rebuilt on the post-#94 baseline in iteration 2) | Pass | `apps/web/src/lib/server/composition/wire.ts:132` (projector), `:143-147` (usage deps), `:282-305` (tokens, sweep disposal); `compose.ts:88` (migrations), `:122` (`start()`); `tokens.ts:42` (`UsageTables`) |
 
 ---
 
@@ -74,8 +74,9 @@ Change 'usage-metrics' is valid
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run check` (cwd: worktree `/Users/naicoi/Projects/oss/livespec.usage-metrics`, HEAD `3acd68a`)
-**Result**: exit 0 — typecheck (svelte-check 0 errors, 0 warnings), lint, format:check, `bun test` **1998 pass, 0 fail** (237 files), web build exit 0.
+**Test command**: `bun run check` (cwd: `/Users/naicoi/Projects/oss/livespec.change-usage-metrics`, branch `change/usage-metrics`, HEAD `52e3eb9`, merge of `origin/main` `631c2ea`)
+**Result**: exit 0 — typecheck (svelte-check 0 errors, 0 warnings), lint, format:check, `bun test` **2100 pass, 0 fail** (249 files), web build exit 0.
+Iteration 1 (worktree `usage-metrics`, HEAD `3acd68a`): 1998 pass, 0 fail.
 Independent focused run by the verifier: `bun test packages/usage packages/contracts tests/web/composition tests/repo` → exit 0, 566 pass, 0 fail.
 
 Every `#### Scenario:` of the three delta specs resolves to a test (by name or behaviour; 95 lookups):
@@ -99,7 +100,7 @@ Every `#### Scenario:` of the three delta specs resolves to a test (by name or b
 | Records older than the retention are removed, Sweep repeats daily, Failed run does not stop the sweep, Shorter retention applies on the next run | `server/retention-sweep.test.ts:44-166` |
 | domain-contracts: Catalog is closed and complete, Payloads carry their subjects, Workflow outcome events | `packages/contracts/src/events/catalog.test.ts` |
 | domain-contracts: Handlers switch exhaustively | typecheck (`satisfies Record<EventType, true>`, `catalog.ts:126`; `@ts-expect-error` in `catalog.test.ts`) |
-| composition-root: Container from AppConfig, Usage from fakes, Retention sweep stops on dispose (+ all baseline scenarios) | `tests/web/composition/compose.test.ts`, `wire.test.ts:71, 115, 164` |
+| composition-root: Container from AppConfig, Usage from fakes, Retention sweep stops on dispose (+ all baseline scenarios, including the four MCP scenarios from `mcp-server` #94) | `tests/web/composition/compose.test.ts`, `wire.test.ts:71, 115, 164` |
 
 Paths without a prefix are under `packages/usage/src/`.
 
@@ -124,13 +125,13 @@ Paths without a prefix are under `packages/usage/src/`.
 | D10 Events | Matched | `packages/contracts/src/events/catalog.ts:69-86, 121-125` |
 | D11 Observability | **Warning W2** | spans in code: `usage.costs`, `usage.workflow`, `usage.set-price-override`, `usage.set-model-alias`, `usage.update-settings`; no `usage.retention` span |
 | plan.md Contracts rows (types, signatures, SQL, tokens, `AppAdapters`) | Matched, except W3 | `packages/usage/src/**`, `wire.ts:117-119`, `tokens.ts:42` |
-| `usageMigrations` row | **Warning W3** | plan.md:81 says `202612100000_usage_create_tables`; code `store/migrations.ts:7` is `202612100100` (Global Constraints and apply.md are correct) |
-| apply.md Contract deviations (6 entries) | Matched | each entry checked against the files named in it |
+| `usageMigrations` row | Matched (W3 fixed in iteration 2) | plan.md:81 and `store/migrations.ts:7` both `202612100100_usage_create_tables` |
+| apply.md Contract deviations (7 entries, iteration 2 reconcile included) | Matched | each entry checked against the files named in it; iteration 2: `packages/usage/src/server/traced.ts` gone and `usage-{prices,reports,settings}.ts` import `traced` from `@livespec/contracts/app`; `compose.ts:89-90` runs `usageMigrations` and `mcpMigrations`; `tests/web/mcp-route.test.ts` migrates `usageMigrations`; `tokens.ts` `AppDatabase` includes `McpTables` and `UsageTables` |
 
 **Drift warnings** (non-blocking):
 
 - W2: design.md D11 span names differ from the code and the sweep has no span.
-- W3: plan.md Contracts row `usageMigrations` shows the pre-rebase migration name.
+- W3: fixed in iteration 2.
 
 ---
 
@@ -138,7 +139,7 @@ Paths without a prefix are under `packages/usage/src/`.
 
 - [x] Working tree is clean (`git status --porcelain` → 0 lines before writing this receipt)
 
-**Commit range**: `b690f99..3acd68a` (apply receipt included; this receipt commit follows)
+**Commit range**: `b690f99..52e3eb9` on `change/usage-metrics` (iteration 1 `b690f99..2932e98` fast-forwarded at finalize, iteration 2 merge `52e3eb9`; this receipt commit follows)
 
 ---
 
@@ -152,13 +153,13 @@ None.
 
 - **W1** `packages/usage/src/server/retention-sweep.ts:48, 68`: after a run refused for an invalid stored retention (warn at :48), the timer path still logs `info "usage retention sweep finished" {records: 0, facts: 0}` at :68. Recommendation: have `run()` return a `{ skipped: true }` result (or throw a typed refusal) and log only the warn for a skipped run.
 - **W2** `design.md` D11 vs `server/usage-prices.ts:34, 45`, `server/usage-settings.ts:21`, `server/retention-sweep.ts`: span names differ and the sweep has none. Recommendation: wrap `RetentionSweep.run` in a `usage.retention` span (`traced` with the deleted counts as attributes) and update D11 to the actual names `usage.set-price-override`, `usage.set-model-alias`, `usage.update-settings`.
-- **W3** `plan.md:81`: replace `202612100000_usage_create_tables` with `202612100100_usage_create_tables` in the `usageMigrations` row.
+- ~~**W3**~~ fixed in iteration 2: `plan.md:81` now names `202612100100_usage_create_tables`.
 - **W4** `plan.md` Scenario → test list: some names are not the literal test titles (e.g. "Negative token count is rejected" → `sqlite-usage.test.ts:53` "negative or non-integer counts and durations are rejected, nothing stored"; "Tier threshold" → `cost.test.ts:28` "tier scenario"). Recommendation: update the list to the real titles, or rename the tests to the scenario names.
 - **W5** `domain/metrics/time.ts`: an open phase runs to `now` even when the queried window ended earlier, and requests opened before the window are not listed as open. Matches the spec wording; recommendation: decide in `ui-usage` (#59) whether historical windows cap at `to`, and amend the spec there if so.
 
 ### SUGGESTION
 
-- **S1** `server/usage-reports.ts:93`: merged-change records are listed one change at a time; add a `changeIds` batch filter if merged counts grow.
+- **S1** `server/usage-reports.ts:93`: merged-change records are listed one change at a time; tracked as `usage-remote-ready` (#100).
 - **S2** The web server bundle grew ~1.4 MB (pi-ai catalog, apply.md); consider a `/server` entry for `piPriceCatalog` before a client imports cost types.
 
 ---
@@ -166,12 +167,12 @@ None.
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: no CRITICAL issue, fresh gate green (1998 pass, 0 fail, build ok); five warnings (W1 misleading log line, W2/W3/W4 documentation drift, W5 spec-literal historical-window behaviour) and two suggestions remain.
+- [x] PASS_WITH_WARNINGS: proceed, noting: no CRITICAL issue, fresh gate green after the `main` reconcile (2100 pass, 0 fail, build ok); five warnings (W1 misleading log line, W2/W3/W4 documentation drift, W5 spec-literal historical-window behaviour) and two suggestions remain.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.
+Finalize resumes at the PR step (the code review gate was approved before the reconcile; the merge changed no usage behaviour, only wiring and imports).
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.

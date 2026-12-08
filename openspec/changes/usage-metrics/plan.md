@@ -78,7 +78,7 @@
 | SQL `usage_aliases` | new | `from_model_id text primary key, to_model_id text not null, updated_at integer not null` | no |
 | SQL `usage_settings` | new | `id integer primary key check (id = 1), retention_days integer not null, version integer not null, updated_at integer not null` | no |
 | `UsageTables` | new | Kysely table interfaces for the nine tables | yes |
-| `usageMigrations` | new | `ModuleMigrations` `{ module: "usage", migrations: { "202612100000_usage_create_tables": … } }` | yes |
+| `usageMigrations` | new | `ModuleMigrations` `{ module: "usage", migrations: { "202612100100_usage_create_tables": … } }` | yes |
 | `SqliteUsage` | new | `class implements UsagePort` — `constructor(db: Kysely<UsageTables>)`; `record` throws `RangeError` on a negative or non-integer count or duration | yes |
 | `FactRepository` | new | (apply: also exported `FactQuery` type) `createFactRepository(db: Kysely<UsageTables>)` (works on a handle or a transaction) → `list(q: { from: Date; to: Date; projectId?: ProjectId; changeId?: ChangeId }) => Promise<WorkflowFacts>` (all facts by instant, attempts included); `attemptsOfUnits(ids: readonly UnitId[]) => Promise<readonly AttemptFact[]>` (all retained, no window; used only for round attribution); `mergedChangeIds(q) => Promise<readonly ChangeId[]>`; `deleteBefore(cutoff: Date) => Promise<number>` | no |
 | `PriceRepository` | new | `book() => Promise<PriceBook>`; `setOverride(o: PriceOverride, at: Date)`; `removeOverride(modelId: string) => Promise<boolean>`; `setAlias(a: ModelAlias, at: Date)`; `removeAlias(from: string) => Promise<boolean>` | no |
