@@ -19,6 +19,7 @@ import {
   type KnownTokens,
 } from "@livespec/forge";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
+import { mcpMigrations } from "@livespec/mcp/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { GitCli } from "@livespec/repo-git";
@@ -80,6 +81,7 @@ export async function composeApp(
       projectsMigrations,
       referencesMigrations,
       docsMigrations,
+      mcpMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {

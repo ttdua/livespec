@@ -8,6 +8,8 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
+import type { McpTables } from "@livespec/mcp/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace } from "@livespec/repo-git";
@@ -19,7 +21,8 @@ export type AppDatabase = OutboxTables &
   ForgeTables &
   ProjectsTables &
   DocsTables &
-  ReferencesTables;
+  ReferencesTables &
+  McpTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -42,3 +45,7 @@ export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
+export const ToolRegistryToken = token<ToolRegistry>("ToolRegistry");
+export const SessionTokensToken = token<SessionTokens>("SessionTokens");
+export const ToolCallsToken = token<ToolCalls>("ToolCalls");
+export const McpHandlerToken = token<(request: Request) => Promise<Response>>("McpHandler");

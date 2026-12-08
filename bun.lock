@@ -33,6 +33,7 @@
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
+        "@livespec/mcp": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",

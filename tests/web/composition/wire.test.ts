@@ -9,6 +9,7 @@ import {
 } from "@livespec/contracts/fakes";
 import { idOf, type DomainEvent } from "@livespec/contracts";
 import { docsMigrations } from "@livespec/durable-docs";
+import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { projectsMigrations } from "@livespec/projects";
@@ -32,6 +33,10 @@ import {
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
+  McpHandlerToken,
+  SessionTokensToken,
+  ToolCallsToken,
+  ToolRegistryToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -41,10 +46,17 @@ import {
   ScopeCheckToken,
   TokenSourceToken,
   type AppDatabase,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
-const MODULES = [forgeMigrations, projectsMigrations, docsMigrations, referencesMigrations];
+const MODULES = [
+  forgeMigrations,
+  projectsMigrations,
+  docsMigrations,
+  referencesMigrations,
+  mcpMigrations,
+];
 
 describe("wireApp", () => {
   test("container from fakes", async () => {
@@ -255,6 +267,74 @@ describe("wireApp telemetry", () => {
     expect(app.resolve(TracerToken)).toBe(noopTracer);
     expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
     expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    await app.dispose();
+  });
+});
+
+describe("wireApp MCP bindings", () => {
+  const mainBinding = {
+    sessionId: idOf("session", "s1"),
+    projectId: idOf("project", "p1"),
+    subject: { kind: "change", id: idOf("change", "c1") },
+    role: "main",
+    taskId: "t1",
+  } as const;
+  const wire = (db: Store) =>
+    wireApp({
+      bus: new InMemoryEventBus(),
+      store: db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+    });
+  const auditCount = async (db: Store) =>
+    Number(
+      (
+        await db
+          .selectFrom("mcp_tool_calls")
+          .select((e) => e.fn.countAll().as("n"))
+          .executeTakeFirstOrThrow()
+      ).n,
+    );
+
+  test("the four tokens resolve", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db);
+    app.resolve(ToolRegistryToken);
+    app.resolve(SessionTokensToken);
+    app.resolve(ToolCallsToken);
+    expect(typeof app.resolve(McpHandlerToken)).toBe("function");
+    await app.dispose();
+  });
+  test("Shared read tools are registered", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db);
+    const names = app
+      .resolve(ToolRegistryToken)
+      .list("verifier")
+      .map((t) => t.name);
+    expect(names).toEqual(["get_status", "read_forge", "read_item", "search_project"]);
+    await app.dispose();
+  });
+  test("Unwired status reader answers unavailable", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db);
+    const r = await app.resolve(ToolCallsToken).call(mainBinding, "get_status", {});
+    expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
+    expect(await auditCount(ts.db)).toBe(1);
+    await app.dispose();
+  });
+  test("Unwired project forge answers unavailable", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db);
+    const r = await app
+      .resolve(ToolCallsToken)
+      .call(mainBinding, "read_forge", { item: "issue", number: 1 });
+    expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
+    expect(await auditCount(ts.db)).toBe(1);
     await app.dispose();
   });
 });

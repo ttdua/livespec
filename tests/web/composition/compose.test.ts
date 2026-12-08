@@ -23,9 +23,13 @@ import {
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
+  McpHandlerToken,
   ProjectsToken,
   ReferenceSearchToken,
+  SessionTokensToken,
   StoreToken,
+  ToolCallsToken,
+  ToolRegistryToken,
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
@@ -89,6 +93,14 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(ToolRegistryToken);
+    app.resolve(SessionTokensToken);
+    app.resolve(ToolCallsToken);
+    expect(typeof app.resolve(McpHandlerToken)).toBe("function");
+    expect(
+      await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute(),
+    ).toEqual([]);
+    expect(await exists(join(dir, "livespec.db"))).toBe(true);
     const migrations = await app
       .resolve(StoreToken)
       .selectFrom("kysely_migration" as never)
@@ -97,6 +109,7 @@ describe("composeApp", () => {
     const applied = migrations.map((m) => (m as { name: string }).name);
     expect(applied).toContain("202612080100_docs_create_tables");
     expect(applied).toContain("202612090000_references_create_tables");
+    expect(applied).toContain("202612100000_mcp_create_tables");
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
