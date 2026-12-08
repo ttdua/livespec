@@ -56,7 +56,7 @@ Blocked by: 2, 3, 4, 5
 
 Blocked by: 6
 
-- [ ] 7.1 Add `DurableDocsToken`, extend `AppDatabase` with `DocsTables` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/durable-docs` to `apps/web/package.json`
-- [ ] 7.2 `wireApp` binds the durable docs service as an app singleton with the SQLite repository and `fixedSpecConcurrency("lock")`; `composeApp` migrates `[storeMigrations, forgeMigrations, docsMigrations]`
-- [ ] 7.3 Update `tests/web/composition/wire.test.ts` and `compose.test.ts` for the composition-root scenarios (docs migration applied, token resolves, "Durable docs service uses the app store")
-- [ ] 7.4 Run `bun run check` and fix every failure
+- [x] 7.1 Add `DurableDocsToken`, extend `AppDatabase` with `DocsTables` in `apps/web/src/lib/server/composition/tokens.ts`; add `@livespec/durable-docs` to `apps/web/package.json`
+- [x] 7.2 `wireApp` binds the durable docs service as an app singleton with the SQLite repository and `fixedSpecConcurrency("lock")`; `composeApp` migrates `[storeMigrations, forgeMigrations, docsMigrations]`
+- [x] 7.3 Update `tests/web/composition/wire.test.ts` and `compose.test.ts` for the composition-root scenarios (docs migration applied, token resolves, "Durable docs service uses the app store")
+- [x] 7.4 Run `bun run check` and fix every failure
