@@ -22,10 +22,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `poolsMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`): `pool_orchestrator_models`, `pool_agents`, `pool_models` (primary key `agent_id, model_id`, JSON columns for scores, cost and levels); migration test
-- [ ] 3.2 `PoolsRepository` port (`src/server/ports.ts`) and the in-memory repository (`src/fakes/repository.ts`)
-- [ ] 3.3 SQLite repository (`src/store/pools-repository.ts`) whose reads throw on a corrupt row, naming the agent/model id
-- [ ] 3.4 Repository contract suite (`src/testing/repository-contract.ts`) run against both implementations
+- [x] 3.1 `poolsMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`): `pool_orchestrator_models`, `pool_agents`, `pool_models` (primary key `agent_id, model_id`, JSON columns for scores, cost and levels); migration test
+- [x] 3.2 `PoolsRepository` port (`src/server/ports.ts`) and the in-memory repository (`src/fakes/repository.ts`)
+- [x] 3.3 SQLite repository (`src/store/pools-repository.ts`) whose reads throw on a corrupt row, naming the agent/model id
+- [x] 3.4 Repository contract suite (`src/testing/repository-contract.ts`) run against both implementations
 
 ## 4. Agent probe and pi registry adapters
 
