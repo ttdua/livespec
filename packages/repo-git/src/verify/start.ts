@@ -26,8 +26,8 @@ type StartError = "invalid-request" | "busy";
 const busy = (runId: VerifyRunId) =>
   err(domainError("busy", "a run is already in flight", { runId }));
 
-const memoKey = (req: ValidRequest, baseSha: string): string =>
-  JSON.stringify([req.projectId, req.changeId, req.unitId ?? null, baseSha, req.command]);
+const memoKey = (req: ValidRequest, baseSha: string, command: string): string =>
+  JSON.stringify([req.projectId, req.changeId, req.unitId ?? null, baseSha, command]);
 
 function findBusy(ctx: RunnerContext, key: string): VerifyRunId | undefined {
   for (const [id, flight] of ctx.inflight) if (flight.busyKey === key) return id;
@@ -118,7 +118,14 @@ function launch(ctx: RunnerContext, run: VerifyRun, req: VerifyRunRequest, busyK
     done: Promise.resolve(run),
   };
   ctx.inflight.set(run.id, flight);
-  flight.done = executeRun(ctx, run, req, controller).finally(() => ctx.inflight.delete(run.id));
+  const release = (): void => void ctx.inflight.delete(run.id);
+  const done = executeRun(ctx, run, req, controller, release);
+  ctx.settling.set(run.id, done);
+  flight.done = done;
+  void done.then(() => {
+    release();
+    ctx.settling.delete(run.id);
+  });
 }
 
 async function startValid(ctx: RunnerContext, req: ValidRequest): Async<VerifyRun, StartError> {
@@ -129,14 +136,9 @@ async function startValid(ctx: RunnerContext, req: ValidRequest): Async<VerifyRu
   if (baseSha === undefined) {
     busyKey = targetDirectory(req.target);
   } else {
-    busyKey = memoKey(req, baseSha);
-    const memo = await ctx.repo.findMemo(
-      req.projectId,
-      req.changeId,
-      req.unitId,
-      baseSha,
-      req.command,
-    );
+    const command = redactAll(req.command, secretsOf(ctx, req.secrets));
+    busyKey = memoKey(req, baseSha, command);
+    const memo = await ctx.repo.findMemo(req.projectId, req.changeId, req.unitId, baseSha, command);
     if (memo !== undefined && !ctx.inflight.has(memo.id)) return ok(memo);
   }
   const other = findBusy(ctx, busyKey);

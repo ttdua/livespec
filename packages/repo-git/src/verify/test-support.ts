@@ -64,15 +64,28 @@ export class GatedVerify implements VerifyPort {
   }
 }
 
+/** Port that streams and returns the raw output, secrets included: the runner must redact. */
+export class LeakyVerify implements VerifyPort {
+  constructor(private readonly raw: string) {}
+
+  async run(req: VerifyRequest): Promise<VerifyOutcome> {
+    req.onOutput?.(this.raw);
+    return { kind: "green", exitCode: 0, durationMs: 1, outputTail: this.raw };
+  }
+}
+
 export type SignalMode = "ok" | "invalid" | "throw";
 
 /** Fake `SignalSink` that records its calls and can fail on demand. */
 export class FakeSignals implements SignalSink {
   readonly inputs: SignalInput[] = [];
   mode: SignalMode = "ok";
+  /** When set, `enqueue` waits for it. */
+  gate: Promise<void> | undefined;
 
   async enqueue(raw: SignalInput): Async<unknown, string> {
     this.inputs.push(raw);
+    await this.gate;
     if (this.mode === "throw") throw new Error("queue down");
     if (this.mode === "invalid") return err(domainError("invalid-input", "refused"));
     return ok(undefined);

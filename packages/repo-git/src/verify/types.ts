@@ -79,7 +79,7 @@ export interface VerifyRunner {
 }
 
 export type VerifyRunnerDeps = {
-  readonly db: Kysely<OutboxTables & VerifyTables>;
+  readonly db: Kysely<VerifyDb>;
   readonly workspace: Pick<RepoWorkspace, "resolveCommit" | "openVerifyBase" | "removeVerifyBase">;
   readonly verify: VerifyPort;
   readonly linker: DependencyLinker;

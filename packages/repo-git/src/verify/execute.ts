@@ -123,34 +123,43 @@ async function runCommand(
   }
 }
 
-/** Background job of one run; never rejects. */
+/** Background job of one run; never rejects. `onStored` fires once the result is stored. */
 export function executeRun(
   ctx: RunnerContext,
   run: VerifyRun,
   req: VerifyRunRequest,
   controller: AbortController,
+  onStored: () => void,
 ): Promise<VerifyRun> {
   return ctx.deps.tracer.span(
     "verify.run",
     async (span) => {
       const secrets = secretsOf(ctx, req.secrets);
-      let outcome: VerifyOutcome;
-      try {
-        outcome = await runCommand(ctx, run, req, controller.signal, secrets);
-      } catch {
-        ctx.deps.logger.error("verify run failed unexpectedly", { runId: run.id });
-        outcome = cannotRun("spawn-error");
-      }
       let finished = run;
       try {
-        finished = await finishRun(ctx, run, toRunResult(outcome, secrets, ctx.deps.clock.now()));
-        span.setAttribute("outcome", outcome.kind);
-        logFinished(ctx, finished);
-        await notify(ctx, finished);
-      } catch {
-        ctx.deps.logger.error("verify run not stored", { runId: run.id });
+        let outcome: VerifyOutcome;
+        try {
+          outcome = await runCommand(ctx, run, req, controller.signal, secrets);
+        } catch {
+          ctx.deps.logger.error("verify run failed unexpectedly", { runId: run.id });
+          outcome = cannotRun("spawn-error");
+        }
+        try {
+          const result = toRunResult(outcome, secrets, ctx.deps.clock.now());
+          const stored = await finishRun(ctx, run, result);
+          finished = stored.run;
+          onStored();
+          span.setAttribute("outcome", outcome.kind);
+          if (stored.applied) {
+            logFinished(ctx, finished);
+            await notify(ctx, finished);
+          }
+        } catch {
+          ctx.deps.logger.error("verify run not stored", { runId: run.id });
+        }
+      } finally {
+        await cleanupBase(ctx, run);
       }
-      await cleanupBase(ctx, run);
       return finished;
     },
     { runId: run.id, targetKind: run.targetKind },

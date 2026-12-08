@@ -23,8 +23,8 @@ import {
   type Harness,
 } from "./harness.ts";
 import { createRunRepository } from "./run-repository.ts";
-import { ChunkingVerify, GatedVerify } from "./test-support.ts";
-import type { VerifyDb, VerifyRun, VerifyRunnerDeps } from "./types.ts";
+import { ChunkingVerify, GatedVerify, LeakyVerify } from "./test-support.ts";
+import type { VerifyRun, VerifyRunnerDeps } from "./types.ts";
 
 const open: Harness[] = [];
 afterEach(async () => {
@@ -475,10 +475,160 @@ describe("signal Input", () => {
   });
 });
 
+async function storedFinished(h: Harness, id: VerifyRun["id"]): Promise<VerifyRun> {
+  for (let i = 0; i < 200; i++) {
+    const run = must(await h.runner.get(id));
+    if (run.state === "finished") return run;
+    await tick();
+  }
+  throw new Error("run never finished");
+}
+
+describe("fix round 1", () => {
+  const session = idOf("session", "s-1");
+
+  test("Known tokens are redacted by the runner itself", async () => {
+    const raw = "out ghp_known extra-1 end";
+    const h = await make({ port: () => new LeakyVerify(raw) });
+    const run = await runToEnd(h, {
+      command: "X=ghp_known run extra-1",
+      sessionId: session,
+      secrets: ["extra-1"],
+    });
+    expect(run.outputTail).toBe("out [redacted] [redacted] end");
+    const everything = JSON.stringify([
+      must(await h.runner.get(run.id)),
+      h.bus.published,
+      h.signals.inputs,
+      h.logger.entries,
+      h.tracer.spans,
+    ]);
+    expect(everything).not.toContain("ghp_known");
+    expect(everything).not.toContain("extra-1");
+  });
+
+  test("Same base and command are run once when the command holds a secret", async () => {
+    const port = new ChunkingVerify([], red());
+    const h = await make({ port: () => port });
+    const req = request({
+      target: target.base(),
+      command: "T=ghp_known bun test",
+      secrets: ["extra-1"],
+    });
+    const first = must(await h.runner.start(req));
+    await h.runner.wait(first.id);
+    const second = must(await h.runner.start(req));
+    expect(second.id).toBe(first.id);
+    expect(port.calls).toHaveLength(1);
+  });
+
+  test("memo key varies with command, unit and change", async () => {
+    const port = new ChunkingVerify([], red());
+    const h = await make({ port: () => port });
+    const base = { target: target.base() };
+    await runToEnd(h, base);
+    await runToEnd(h, { ...base, command: "other" });
+    await runToEnd(h, { target: target.base("main", "form") });
+    await runToEnd(h, { ...base, changeId: idOf("change", "c2") });
+    expect(port.calls).toHaveLength(4);
+  });
+
+  test("a finished run no longer blocks a new start while notify is pending", async () => {
+    const h = await make();
+    let release!: () => void;
+    h.signals.gate = new Promise<void>((r) => (release = r));
+    h.scripted.define("bun test", { durationMs: 1 });
+    const first = must(await h.runner.start(request({ sessionId: session })));
+    expect((await storedFinished(h, first.id)).state).toBe("finished");
+    const second = await h.runner.start(request());
+    expect(code(second)).toBe("ok");
+    release();
+    await h.runner.wait(must(second).id);
+  });
+
+  test("a finished base run is found as memo, not busy, while cleanup is pending", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const port = new ChunkingVerify([], red());
+    const h = await make({
+      port: () => port,
+      wrap: (ws, s) =>
+        passthrough(ws, s, {
+          removeVerifyBase: async (ref, o) => {
+            await gate;
+            return ws.removeVerifyBase(ref, o);
+          },
+        }),
+    });
+    const first = must(await h.runner.start(request({ target: target.base() })));
+    await storedFinished(h, first.id);
+    const second = must(await h.runner.start(request({ target: target.base() })));
+    expect(second.id).toBe(first.id);
+    release();
+    await h.runner.wait(first.id);
+  });
+
+  test("recover continues after a failing row", async () => {
+    let updates = 0;
+    const plugin: KyselyPlugin = {
+      transformQuery: ({ node }) => {
+        if (node.kind === "UpdateQueryNode" && ++updates === 2) throw new Error("db down");
+        return node;
+      },
+      transformResult: async ({ result }) => result,
+    };
+    const h = await make({
+      plugin,
+      wrap: (ws, s) =>
+        passthrough(ws, s, { removeVerifyBase: async () => err(domainError("failed", "locked")) }),
+    });
+    const repo = createRunRepository(h.db);
+    const sha = must(await h.ws.resolveCommit(REF, "main"));
+    const common = {
+      projectId: idOf("project", "p1"),
+      changeId: idOf("change", "c1"),
+      command: "bun test",
+      timeoutMs: 1000,
+      state: "running" as const,
+      outputTail: "",
+    };
+    await repo.insert({
+      ...common,
+      id: idOf("verify-run", "a"),
+      targetKind: "base",
+      target: target.base(),
+      baseSha: sha,
+      startedAt: new Date(1),
+    });
+    await repo.insert({
+      ...common,
+      id: idOf("verify-run", "b"),
+      targetKind: "change",
+      target: target.change(),
+      startedAt: new Date(2),
+    });
+    await repo.insert({
+      ...common,
+      id: idOf("verify-run", "c"),
+      targetKind: "change",
+      target: target.change(),
+      startedAt: new Date(3),
+    });
+    expect(await h.runner.recover()).toBe(2);
+    const states = await Promise.all(
+      ["a", "b", "c"].map(async (id) => must(await h.runner.get(idOf("verify-run", id))).state),
+    );
+    expect(states).toEqual(["finished", "running", "finished"]);
+    const errors = h.logger.entries.filter((e) => e.level === "error").map((e) => e.fields.runId);
+    expect(errors).toContain("a");
+    expect(errors).toContain("b");
+  });
+});
+
 describe("recover and observability", () => {
   test("Running rows are closed at start", async () => {
     const h = await make();
-    const repo = createRunRepository(h.db as import("kysely").Kysely<VerifyDb>);
+    const repo = createRunRepository(h.db);
     const sha = must(await h.ws.resolveCommit(REF, "main"));
     must(await h.ws.openVerifyBase(REF, { id: "old-2", sha }));
     const common = {

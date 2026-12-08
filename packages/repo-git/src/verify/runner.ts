@@ -1,45 +1,30 @@
-import { publishAfterCommit } from "@livespec/contracts/app";
-import { domainError, err, ok, type DomainEvent, type VerifyRunId } from "@livespec/contracts";
-import { transact } from "@livespec/store";
+import { domainError, err, ok, type VerifyRunId } from "@livespec/contracts";
 import { createSerialQueue } from "../workspace/serial.ts";
-import { createContext, verifyEvent, type RunnerContext } from "./context.ts";
+import { createContext, type RunnerContext } from "./context.ts";
+import { finishRun } from "./finish.ts";
 import { cleanupBase } from "./execute.ts";
 import { startRun } from "./start.ts";
-import { createRunRepository } from "./run-repository.ts";
-import type { VerifyDb, VerifyRun, VerifyRunner, VerifyRunnerDeps } from "./types.ts";
+import type { VerifyRun, VerifyRunner, VerifyRunnerDeps } from "./types.ts";
 
 const notFound = (id: VerifyRunId) => err(domainError("not-found", `verify run ${id} not found`));
 
 /** Closes one interrupted run as `cannot-run`/`cancelled`; true when it was closed. */
 async function recoverOne(ctx: RunnerContext, run: VerifyRun): Promise<boolean> {
-  const { deps } = ctx;
-  const committed = await transact<VerifyDb, DomainEvent, boolean>(
-    deps.db,
-    deps.clock,
-    async (uow) => {
-      const changed = await createRunRepository(uow.trx).finish(run.id, {
-        outcome: "cannot-run",
-        reason: "cancelled",
-        durationMs: 0,
-        outputTail: "",
-        finishedAt: deps.clock.now(),
-      });
-      if (changed) {
-        uow.recordEvent(
-          verifyEvent(ctx, "verify.finished", run.projectId, {
-            runId: run.id,
-            changeId: run.changeId,
-            ...(run.unitId === undefined ? {} : { unitId: run.unitId }),
-            outcome: "cannot-run",
-          }),
-        );
-      }
-      return changed;
-    },
-  );
-  await publishAfterCommit(deps.bus, committed.events, deps.logger);
-  await cleanupBase(ctx, run);
-  return committed.value;
+  try {
+    const result = {
+      outcome: "cannot-run" as const,
+      reason: "cancelled" as const,
+      durationMs: 0,
+      outputTail: "",
+      finishedAt: ctx.deps.clock.now(),
+    };
+    return (await finishRun(ctx, run, result)).applied;
+  } catch {
+    ctx.deps.logger.error("verify run not recovered", { runId: run.id });
+    return false;
+  } finally {
+    await cleanupBase(ctx, run);
+  }
 }
 
 export function createVerifyRunner(deps: VerifyRunnerDeps): VerifyRunner {
@@ -49,8 +34,8 @@ export function createVerifyRunner(deps: VerifyRunnerDeps): VerifyRunner {
     start: (req) => startRun(ctx, queue, req),
 
     async wait(id) {
-      const flight = ctx.inflight.get(id);
-      if (flight !== undefined) return ok(await flight.done);
+      const pending = ctx.inflight.get(id)?.done ?? ctx.settling.get(id);
+      if (pending !== undefined) return ok(await pending);
       const run = await ctx.repo.get(id);
       return run === undefined ? notFound(id) : ok(run);
     },

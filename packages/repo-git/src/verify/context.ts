@@ -16,6 +16,8 @@ export type RunnerContext = {
   readonly deps: VerifyRunnerDeps;
   readonly repo: RunRepository;
   readonly inflight: Map<VerifyRunId, InflightRun>;
+  /** Runs whose result is stored but whose cleanup still runs; `wait` joins them. */
+  readonly settling: Map<VerifyRunId, Promise<VerifyRun>>;
 };
 
 export type InflightRun = {
@@ -28,6 +30,7 @@ export const createContext = (deps: VerifyRunnerDeps): RunnerContext => ({
   deps,
   repo: createRunRepository(deps.db),
   inflight: new Map(),
+  settling: new Map(),
 });
 
 export function secretsOf(ctx: RunnerContext, extra: readonly string[] | undefined): string[] {

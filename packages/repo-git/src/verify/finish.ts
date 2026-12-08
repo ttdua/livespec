@@ -11,7 +11,7 @@ export async function finishRun(
   ctx: RunnerContext,
   run: VerifyRun,
   result: RunResult,
-): Promise<VerifyRun> {
+): Promise<{ readonly run: VerifyRun; readonly applied: boolean }> {
   const { deps } = ctx;
   const committed = await transact<VerifyDb, DomainEvent, boolean>(
     deps.db,
@@ -32,7 +32,7 @@ export async function finishRun(
     },
   );
   await publishAfterCommit(deps.bus, committed.events, deps.logger);
-  return (await ctx.repo.get(run.id)) ?? run;
+  return { run: (await ctx.repo.get(run.id)) ?? run, applied: committed.value };
 }
 
 /** Maps a run result into the stored shape, redacting the tail once more. */
