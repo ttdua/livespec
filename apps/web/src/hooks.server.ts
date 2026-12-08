@@ -7,17 +7,26 @@ import { createHandle, reportServerError } from "#lib/server/composition/request
 // Kit 3 emits a remote endpoint only for `.remote` files in the server module graph; no page
 // imports this one (D12: no page control), so it is pulled in here.
 import "./routes/telemetry.remote.ts";
-// Same for the draft remotes: only product kinds import `useDialogDraft`, and none exists yet.
+// Same for the draft remotes: only product kinds import `useDialogDraft`, and the only one is the
+// dev fixture kind, which the production build does not include.
 import "#lib/features/dialogs/remote/draft.remote.ts";
 
 async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
-  return composeApp(await loadAppConfig({ ...input, argv: [] }), { home: input.home });
+  const { devFixtureAdapters } = await import("#lib/features/dev-fixture/server/handles.ts");
+  return composeApp(await loadAppConfig({ ...input, argv: [] }), {
+    home: input.home,
+    ui: devFixtureAdapters(),
+  });
 }
 
-if (dev) setDevComposer(composeForDev);
+if (dev) {
+  setDevComposer(composeForDev);
+  // Dev-only e2e commands; dynamic so the fixture code stays out of the production graph.
+  await import("#lib/features/dev-fixture/remote/fixture.remote.ts");
+}
 
 export const handle: Handle = createHandle(appScope);
 
