@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { DomainEvent, EventType } from "../events/catalog.ts";
+import type { DomainEvent } from "../events/catalog.ts";
 import { InMemoryEventBus } from "../events/fake.ts";
 import type { EventBus } from "../events/port.ts";
 import type { LogFields, Logger } from "../ports/logger/port.ts";
@@ -73,7 +73,7 @@ describe("publishAfterCommit", () => {
         calls += 1;
         return Promise.resolve({ delivered: 0, failures: [] });
       },
-      subscribe: (_type: EventType | "*", _h: unknown) => () => {},
+      subscribe: () => () => {},
     } as unknown as EventBus;
     await publishAfterCommit(bus, [], logger);
     expect(calls).toBe(0);

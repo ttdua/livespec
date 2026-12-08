@@ -11,8 +11,7 @@ import {
   type ProjectSettings,
 } from "../domain/values.ts";
 import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
-import { publishAfterCommit } from "./publish.ts";
-import { traced } from "./traced.ts";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
 
 export type ProjectService = {
   add(input: unknown): Async<Project, ProjectErrorCode>;

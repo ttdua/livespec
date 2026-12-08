@@ -14,7 +14,7 @@ import type { Input } from "../domain/values.ts";
 import { reposFor, type InputsUnit } from "./deps.ts";
 import type { DeliveryError, DeliveryReport, InputDeliveryDeps } from "./input-delivery.ts";
 import type { SessionChains } from "./session-chain.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 type Delivered = DeliveryReport["delivered"][number];
 

@@ -21,7 +21,7 @@ import {
 import type { AgentProbe } from "../../adapters/ports.ts";
 import type { PoolsRepository } from "../ports.ts";
 import type { Serial } from "../serial.ts";
-import { traced } from "../traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type AgentPool = {
   listAgents(): Promise<readonly WorkerAgent[]>;
