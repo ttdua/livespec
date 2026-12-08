@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile, truncate } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_SOURCE_BYTES, MAX_SOURCE_FILES } from "../../domain/values.ts";
@@ -87,6 +87,30 @@ describe("folder fetcher", () => {
     }
     const r = await folderFetcher.fetch({ kind: "folder", path: dir });
     expect(!r.ok && r.error.code).toBe("too-large");
+  });
+
+  test.skipIf(process.getuid?.() === 0)("an unreadable root is unreachable", async () => {
+    await writeFile(join(dir, "f"), "x");
+    await chmod(dir, 0o000);
+    try {
+      const r = await folderFetcher.fetch({ kind: "folder", path: dir });
+      expect(!r.ok && r.error.code).toBe("unreachable");
+    } finally {
+      await chmod(dir, 0o755);
+    }
+  });
+
+  test.skipIf(process.getuid?.() === 0)("an unreadable nested folder is unreachable", async () => {
+    await mkdir(join(dir, "sub"));
+    await writeFile(join(dir, "sub/f"), "x");
+    await chmod(join(dir, "sub"), 0o000);
+    try {
+      const r = await folderFetcher.fetch({ kind: "folder", path: dir });
+      expect(!r.ok && r.error.code).toBe("unreachable");
+      expect(!r.ok && r.error.message).toContain("sub");
+    } finally {
+      await chmod(join(dir, "sub"), 0o755);
+    }
   });
 
   test("Fetch failures are named through the dispatcher", async () => {

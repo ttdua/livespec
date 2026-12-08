@@ -64,10 +64,10 @@ export function gitFetcher(opts: GitFetcherOpts = {}): SourceFetcher {
       const dir = await mkdtemp(join(opts.tempDir ?? tmpdir(), "skills-git-"));
       try {
         const steps = [
-          ["init", "-q"],
+          ["init"],
           ["remote", "add", "origin", spec.url],
-          ["fetch", "-q", "--depth", "1", "--no-tags", "origin", spec.ref],
-          ["checkout", "-q", "--detach", "FETCH_HEAD"],
+          ["fetch", "--depth", "1", "--no-tags", "origin", spec.ref],
+          ["checkout", "--detach", "FETCH_HEAD"],
         ];
         for (const args of steps) {
           const r = await runner(args, { cwd: dir, env: {}, timeoutMs: TIMEOUT_MS });

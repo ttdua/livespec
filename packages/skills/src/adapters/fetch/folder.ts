@@ -10,12 +10,21 @@ import {
   type SnapshotFile,
 } from "../../domain/values.ts";
 
+const unreadable = (path: string) => err(domainError("unreachable", `cannot read ${path}`));
+
 /** Reads regular files under `root` (a root symlink is followed once; nested links are skipped). */
 export async function readFolderFiles(
   root: string,
 ): Async<readonly SnapshotFile[], FetchErrorCode> {
-  const rootStat = await stat(root).catch(() => null);
-  if (rootStat === null) return err(domainError("not-found", `folder not found: ${root}`));
+  let rootStat;
+  try {
+    rootStat = await stat(root);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === "ENOENT" || code === "ENOTDIR"
+      ? err(domainError("not-found", `folder not found: ${root}`))
+      : unreadable(root);
+  }
   if (!rootStat.isDirectory()) return err(domainError("invalid-source", `not a folder: ${root}`));
 
   const files: SnapshotFile[] = [];
@@ -23,7 +32,12 @@ export async function readFolderFiles(
   const tooLarge = () => err(domainError("too-large", "source exceeds the size or file limit"));
   const pending: string[] = [""];
   for (let rel = pending.pop(); rel !== undefined; rel = pending.pop()) {
-    const entries = await readdir(join(root, rel), { withFileTypes: true });
+    let entries;
+    try {
+      entries = await readdir(join(root, rel), { withFileTypes: true });
+    } catch {
+      return unreadable(rel === "" ? root : rel);
+    }
     for (const entry of entries) {
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
       if (entry.isDirectory()) {
@@ -31,11 +45,15 @@ export async function readFolderFiles(
         continue;
       }
       if (!entry.isFile()) continue;
-      const info = await lstat(join(root, path));
-      if (!info.isFile()) continue;
-      bytes += info.size;
-      if (files.length + 1 > MAX_SOURCE_FILES || bytes > MAX_SOURCE_BYTES) return tooLarge();
-      files.push({ path, bytes: new Uint8Array(await readFile(join(root, path))) });
+      try {
+        const info = await lstat(join(root, path));
+        if (!info.isFile()) continue;
+        bytes += info.size;
+        if (files.length + 1 > MAX_SOURCE_FILES || bytes > MAX_SOURCE_BYTES) return tooLarge();
+        files.push({ path, bytes: new Uint8Array(await readFile(join(root, path))) });
+      } catch {
+        return unreadable(path);
+      }
     }
   }
   return ok(files);
