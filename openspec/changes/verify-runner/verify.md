@@ -1,9 +1,11 @@
 # Verification Report
 
 **Change**: `verify-runner`
-**Verified at**: `2026-12-08 23:35`
-**Iteration**: `1`
-**Verifier**: parent session (pi) with independent evidence from `superspec.verifier` (agent b5f96d8f), both run in the worktree `/Users/naicoi/Projects/oss/livespec.verify-runner`
+**Verified at**: `2026-12-09 00:20`
+**Iteration**: `2`
+**Verifier**: parent session (pi), in the worktree `/Users/naicoi/Projects/oss/livespec.verify-runner`.
+
+Iteration 2 re-ran checks 1, 2, 4 and 6 fresh and re-checked the requirements touched by the iteration 2 diff (`1aabee7..4367f7f`: `start.ts`, `runner.ts`, `context.ts`, `execute.ts`, `runner.test.ts`). The rest of checks 3 and 5 carries over from iteration 1, which `superspec.verifier` (agent b5f96d8f) checked independently. Iteration 2 does not change those files.
 
 ---
 
@@ -65,7 +67,7 @@ Change 'verify-runner' is valid
 | verify-runner › Runs of a change in one read | ADDED | Pass | `run-repository.ts` `listByChange` (one query) |
 | verify-runner › Recovery of interrupted runs | ADDED | Pass | `runner.ts:10-30,79-85` (per-row try/catch) |
 | verify-runner › Verify runner observability | ADDED | Pass | `execute.ts:135` (`verify.run` span), `finish.ts:70-71` (info vs warn) |
-| verify-runner › Verify runner shutdown | ADDED | Pass with warning | `runner.ts:55-72`, `start.ts:165`, `apps/web/src/lib/server/composition/wire.ts:318`. Known race: see WARNING 1 |
+| verify-runner › Verify runner shutdown | ADDED | Pass | `runner.ts:62-77` (`stop` joins `ctx.starting`, then drains `inflight`, bounded); `start.ts:116` (late run born aborted), `:166` (refusal before the queue), `:168-173` (in-queue check, `starting` tracking); `context.ts:22-25`; `execute.ts` (an aborted signal skips the port and the base worktree); `apps/web/src/lib/server/composition/wire.ts:318` |
 | verify-runner › Verify composition binding | ADDED | Pass | `compose.ts:30,60,109,136-150`; `wire.ts:300-320`; `tokens.ts:93-94` |
 
 ---
@@ -77,7 +79,9 @@ Change 'verify-runner' is valid
 
 **Test command**: `bun run test` (= `bun test`), cwd worktree root
 
-**Result**: final fresh serial run **exit 0, 2580 pass, 0 fail** (314 files, 54.43 s), log `/tmp/vr-verify-test2.log`.
+**Result (iteration 2)**: fresh serial run, exit 0, **2582 pass, 0 fail** (314 files, 52.85 s), log `/tmp/vr-verify3.log`. It includes `shutdown > Stop cancels in-flight runs`, `Stop during a pending start leaves no run behind` and `Stop is bounded when a pending start hangs`.
+
+Iteration 1 result for reference: exit 0, 2580 pass, 0 fail.
 
 Two earlier runs in this step failed only because they ran at the same time (my run and the verifier's run in parallel). Both spawn `vite build` on `apps/web`:
 - **My run:** exit 1, 2578 pass / 2 fail, in `tests/web/telemetry/bundle.test.ts:90,100`. The client output directory was empty mid-rebuild.
@@ -99,7 +103,7 @@ Then I checked again:
 | Red-on-base run does not touch the change worktree; Unresolvable base cannot run; Cancel during base setup; Dependencies are linked, not moved; Same base and command are run once; Cannot-run is retried; New base commit is run again; In-flight base run is not started twice | `runner.test.ts:288,303,316,324,349,363,372,382`; real stack: `test/verify-runner.e2e.test.ts` |
 | Finished run reaches its session; Failed enqueue keeps the run | `runner.test.ts:425,448`; real `InputQueue`: `tests/web/composition/wire.test.ts` "finished run queues a real signal Input" |
 | Known tokens never stored; List covers every run of the change; Running rows are closed at start; Cannot-run is logged as a warning | `runner.test.ts:460,191,630,675`; e2e "known token never stored" |
-| Stop cancels in-flight runs; Scope disposal stops the runner | `runner.test.ts:690`; `tests/web/composition/wire.test.ts:583` |
+| Stop cancels in-flight runs; Scope disposal stops the runner | `runner.test.ts` `shutdown > Stop cancels in-flight runs`, `Stop during a pending start leaves no run behind`, `Stop is bounded when a pending start hangs`; `tests/web/composition/wire.test.ts:583` |
 | Runner resolves from the app container; Interrupted runs are recovered at start | `tests/web/composition/wire.test.ts:577`; `compose.test.ts:436` |
 
 ---
@@ -132,15 +136,20 @@ Per entry:
 - **Not verified:** none.
 
 **Drift warnings** (non-blocking):
-- D13b says `stop()` leaves no run behind. The code drains only runs already registered in `inflight`, so a start mid-flight can still launch after `stop()` returns. See WARNING 1.
+- None. The D13b drift from iteration 1 is fixed in iteration 2: `stop()` now joins pending starts.
 
 ---
 
 ## 6. Clean Tree and Commit Range
 
-- [x] Working tree is clean (`git status --porcelain` printed nothing before this receipt)
+- [x] Working tree is clean (`git status --porcelain` printed 0 lines before this receipt)
 
-**Commit range**: `95a5d12..562b198`. That is 15 commits: implementation `95a5d12..ea87986`, then the apply receipt `2c31021` and its range pin `562b198`. This receipt is the next commit.
+**Commit range**: `95a5d12..19f18bb`:
+- iteration 1: `95a5d12..1aabee7`;
+- iteration 2 fixes: `3f93fea`, `86cb6be`, `4367f7f`;
+- apply receipt for iteration 2: `19f18bb`.
+
+This receipt is the next commit.
 
 ---
 
@@ -149,11 +158,7 @@ Per entry:
 **CRITICAL**: none.
 
 **WARNING**
-1. **Shutdown race against "Verify runner shutdown".** This was parked during apply, and the verifier confirmed it in code.
-   - **Where:** `packages/repo-git/src/verify/runner.ts:59-70` and `start.ts:101-125`.
-   - **Race:** a `start` that has passed the `stopped` check (`start.ts:165`) is still awaiting `resolveCommit`, `findMemo` or `insertStarted`. If `stop()` runs then and finds `inflight` empty, it returns.
-   - **Effect:** the run launches afterwards and is never aborted. Its process runs to its own timeout, and its row stays `running` until the next start's `recover()`.
-   - **Fix:** before `launch`, re-check `ctx.stopped` inside `startValid` and finish the inserted row as `cannot-run`/`cancelled`. Alternatively, have `stop()` await each project's start queue going idle before draining. Add a runner test that calls `stop()` while a gated `resolveCommit` is pending, then releases it, and asserts no port call and a `cancelled` row.
+1. **Resolved in iteration 2.** The `stop()`/`start` race from iteration 1 is closed by `3f93fea`, `86cb6be` and `4367f7f`, with tests that failed first (RED) and pass now (see section 4).
 2. **Test suite is not safe to run concurrently in one checkout.**
    - `tests/web/telemetry/bundle.test.ts`, `remote-error.test.ts` and `tests/web/executable.test.ts` each run `vite build` into `apps/web/build` and `.svelte-kit/output`. Two `bun test` runs in the same worktree collide.
    - This issue predates this change and only showed up during verification.
@@ -171,14 +176,13 @@ Per entry:
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
 - [x] PASS_WITH_WARNINGS: proceed, noting the following.
-  - All six checks pass, and the fresh serial test run is green: 2580/2580.
-  - WARNING 1 is a narrow shutdown race against one scenario-level guarantee. It loses no data and never misreports red or green.
-  - WARNING 2 is a pre-existing limitation of the test harness.
+  - All six checks pass, and the fresh serial test run is green: 2582/2582.
+  - The only remaining warning is WARNING 2, a test-harness limitation that predates this change: tests in one checkout cannot run concurrently.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive`. To fix WARNING 1 first, run `/opsx-apply` for a fix iteration (iteration 2), then `/opsx-verify`.
+Re-enter finalize at step 2b. The code review gate reopens, because the iteration 2 note changed behaviour. Then `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
