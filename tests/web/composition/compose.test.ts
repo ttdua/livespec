@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
@@ -42,6 +42,7 @@ import {
   ProjectsToken,
   ReferenceSearchToken,
   SessionTokensToken,
+  SkillLibraryToken,
   StoreToken,
   ToolCallsToken,
   ToolRegistryToken,
@@ -59,6 +60,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await app?.dispose();
   app = undefined;
+  // Materialised skills are read-only; make them removable.
+  await Bun.$`chmod -R u+w ${dir}`.quiet().nothrow();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -122,6 +125,7 @@ describe("composeApp", () => {
     app.resolve(UsageSettingsToken);
     app.resolve(RetentionSweepToken);
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
+    app.resolve(SkillLibraryToken);
     const migrations = await app
       .resolve(StoreToken)
       .selectFrom("kysely_migration" as never)
@@ -134,6 +138,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
     expect(applied).toContain("202612100100_usage_create_tables");
+    expect(applied).toContain("202612110000_skills_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -211,6 +216,37 @@ describe("composeApp", () => {
     const rows = db.query("select model_id from pool_orchestrator_models").all();
     db.close();
     expect(rows).toEqual([{ model_id: "anthropic/claude-opus-5" }]);
+  });
+
+  test("Skill library service uses the app store and data dir", async () => {
+    const src = join(dir, "src");
+    await mkdir(join(src, "a"), { recursive: true });
+    await writeFile(
+      join(src, "a", "SKILL.md"),
+      "---\nname: a\ndescription: Does a thing\n---\n# a\n",
+    );
+    app = await compose(config());
+    const skills = app.resolve(SkillLibraryToken);
+    const imported = await skills.importSource({ kind: "folder", path: src });
+    expect(imported.ok).toBe(true);
+    const prepared = await skills.prepareSession({
+      sessionId: idOf("session", "s1"),
+      projectId: idOf("project", "p1"),
+      agentId: idOf("agent", "pi"),
+      role: "scout",
+      delivery: "flag",
+    });
+    expect(prepared.ok).toBe(true);
+    expect((await skills.listSkills()).map((s) => s.name)).toContain("a");
+    expect(prepared.ok && prepared.value.skillPaths[0]?.startsWith(join(dir, "skills") + "/")).toBe(
+      true,
+    );
+    await app.dispose();
+    app = undefined;
+    const db = new Database(join(dir, "livespec.db"), { readonly: true });
+    const rows = db.query("select name from skills").all();
+    db.close();
+    expect(rows).toEqual([{ name: "a" }]);
   });
 
   test("missing data directory is created with mode 0700", async () => {

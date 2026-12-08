@@ -47,6 +47,17 @@ import {
   type ItemSource,
 } from "@livespec/references/server";
 import { RepoWorkspace } from "@livespec/repo-git";
+import { emptyPackSkills } from "@livespec/skills/fakes";
+import type { AgentSkillScanner, PackSkills, SourceFetcher } from "@livespec/skills";
+import {
+  bunSkillCodec,
+  createMaterialiser,
+  createSkillLibrary,
+  createSourceFetcher,
+  fsAgentSkillScanner,
+  fsSkillLinks,
+  gitLinkExcludes,
+} from "@livespec/skills/server";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -84,6 +95,7 @@ import {
   RetentionSweepToken,
   RoutingLogToken,
   ScopeCheckToken,
+  SkillLibraryToken,
   StoreToken,
   TokenSourceToken,
   TracePropagatorToken,
@@ -117,6 +129,14 @@ export interface AppAdapters {
   agentProbe?: AgentProbe;
   /** Absent → pi's model catalog. */
   modelRegistry?: ModelRegistry;
+  /** Skill library storage root, the user's home and optional overrides. */
+  skills: {
+    root: string;
+    home: string;
+    fetcher?: SourceFetcher;
+    pack?: PackSkills;
+    scanner?: AgentSkillScanner;
+  };
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
   /** Absent → pi's model catalog. */
@@ -306,6 +326,30 @@ export function wireApp(a: AppAdapters): Scope {
       singleton((r) => createRetentionSweep({ ...usageDeps(r), scheduler: a.scheduler }), {
         dispose: (s) => s.stop(),
       }),
+    )
+    .bind(
+      SkillLibraryToken,
+      singleton((r) =>
+        createSkillLibrary({
+          db: r.resolve(StoreToken),
+          fetcher: a.skills.fetcher ?? createSourceFetcher(),
+          materialiser: createMaterialiser(a.skills.root),
+          links: fsSkillLinks(),
+          excludes: gitLinkExcludes(r.resolve(GitToken)),
+          scanner:
+            a.skills.scanner ??
+            fsAgentSkillScanner({
+              home: a.skills.home,
+              skillsRoot: a.skills.root,
+              codec: bunSkillCodec,
+            }),
+          pack: a.skills.pack ?? emptyPackSkills,
+          codec: bunSkillCodec,
+          clock: r.resolve(ClockToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
     )
     .build();
 }

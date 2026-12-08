@@ -23,6 +23,7 @@ import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace } from "@livespec/repo-git";
+import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 import type {
@@ -42,7 +43,8 @@ export type AppDatabase = OutboxTables &
   McpTables &
   InputsTables &
   PoolsTables &
-  UsageTables;
+  UsageTables &
+  SkillsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -77,3 +79,4 @@ export const UsageReportsToken = token<UsageReports>("UsageReports");
 export const UsagePricesToken = token<UsagePrices>("UsagePrices");
 export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
+export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
