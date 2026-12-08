@@ -47,10 +47,10 @@ Blocked by: 2
 
 Blocked by: 3, 4, 5
 
-- [ ] 6.1 `createModelPools(deps)` (`src/server/model-pools.ts`, composing area modules in `src/server/pools/`, mutations serialised): orchestrator pool add, list and remove with registry check
-- [ ] 6.2 Worker agents: add, edit, list; `checkAgent` stores the result and applies rediscovery on success only
-- [ ] 6.3 Model edits, decider scoring, measured cache loss; `candidates({ role, frontierAllowed })` through the ledger
-- [ ] 6.4 Spans `pools.<command>` with `agent.id` and `error.code` (reuse the `traced` pattern); service tests with fakes and a recording tracer, plus one end-to-end test with the SQLite repository and the fake ACP agent covering the three acceptance criteria
+- [x] 6.1 `createModelPools(deps)` (`src/server/model-pools.ts`, composing area modules in `src/server/pools/`, mutations serialised): orchestrator pool add, list and remove with registry check
+- [x] 6.2 Worker agents: add, edit, list; `checkAgent` stores the result and applies rediscovery on success only
+- [x] 6.3 Model edits, decider scoring, measured cache loss; `candidates({ role, frontierAllowed })` through the ledger
+- [x] 6.4 Spans `pools.<command>` with `agent.id` and `error.code` (reuse the `traced` pattern); service tests with fakes and a recording tracer, plus one end-to-end test with the SQLite repository and the fake ACP agent covering the three acceptance criteria
 
 ## 7. Composition root wiring
 
