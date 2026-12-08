@@ -10,7 +10,7 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add daemon tests in `tests/web/daemon/daemon.test.ts`: fresh start calls `setOrigin('http://127.0.0.1:<bound>')` once, before the URL is printed; the second-launch path does not call it
-- [ ] 2.2 Add `setOrigin` to `DaemonDeps`, call it in `serveFresh` where `bound` is set, and wire the adapter's `setOrigin` in `apps/web/src/main.ts`
-- [ ] 2.3 Add an executable test in `tests/web/executable.test.ts`: an authenticated same-origin `POST` form submission without `LIVESPEC_ORIGIN` is not refused with 403
-- [ ] 2.4 Run `bun run check` and reproduce issue #77 on the built binary (expect no 403)
+- [x] 2.1 Add daemon tests in `tests/web/daemon/daemon.test.ts`: fresh start calls `setOrigin('http://127.0.0.1:<bound>')` once, before the URL is printed; the second-launch path does not call it
+- [x] 2.2 Add `setOrigin` to `DaemonDeps`, call it in `serveFresh` where `bound` is set, and wire the adapter's `setOrigin` in `apps/web/src/main.ts`
+- [x] 2.3 Add an executable test in `tests/web/executable.test.ts`: an authenticated same-origin `POST` form submission without `LIVESPEC_ORIGIN` is not refused with 403
+- [x] 2.4 Run `bun run check` and reproduce issue #77 on the built binary (expect no 403)
