@@ -4,6 +4,7 @@ export * from "./kernel/records.ts";
 export * from "./kernel/result.ts";
 export * from "./kernel/values.ts";
 export * from "./events/catalog.ts";
+export * from "./events/app-catalog.ts";
 export * from "./events/port.ts";
 export * from "./ports/agent-session/port.ts";
 export * from "./ports/clock/port.ts";
