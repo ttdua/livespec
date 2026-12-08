@@ -8,6 +8,7 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/projects": "workspace:*",
@@ -27,6 +28,7 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/di": "workspace:*",
+        "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/projects": "workspace:*",
@@ -65,6 +67,18 @@
     },
     "packages/di": {
       "name": "@livespec/di",
+    },
+    "packages/durable-docs": {
+      "name": "@livespec/durable-docs",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+      "devDependencies": {
+        "@livespec/forge": "workspace:*",
+        "@livespec/projects": "workspace:*",
+      },
     },
     "packages/forge": {
       "name": "@livespec/forge",
@@ -201,6 +215,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
+
+    "@livespec/durable-docs": ["@livespec/durable-docs@workspace:packages/durable-docs"],
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 

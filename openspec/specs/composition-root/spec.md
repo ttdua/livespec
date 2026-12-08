@@ -119,11 +119,11 @@ Each instance MUST be disposed by the scope that owns it: values and singletons 
 - **THEN** the service is not disposed until the `project` scope is disposed
 
 ### Requirement: Composition root
-The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations and the `projects` migrations, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, and the project and app settings services. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
+The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations and the `docs` migrations, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, and the durable docs service built from the SQLite docs repository with `specConcurrency` fixed to `lock`. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
 
 #### Scenario: Container from AppConfig
 - **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
-- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge` and `projects` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service and the app settings service tokens resolve
+- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects` and `docs` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service and the durable docs tokens resolve
 
 #### Scenario: App settings default from the home directory
 - **WHEN** the container is built for the first time on a new data directory with home `/home/u`
@@ -152,6 +152,10 @@ The web application SHALL build its app container from an `AppConfig` and the us
 #### Scenario: DSN binds the Sentry adapters
 - **WHEN** the container is built from an `AppConfig` with `telemetry.dsn` set and a recording SDK fake in place of the Sentry SDK
 - **THEN** resolving `Tracer` returns the Sentry tracer, and disposing the container flushes the telemetry client before the store is closed
+
+#### Scenario: Durable docs service uses the app store
+- **WHEN** through the resolved durable docs service of a container built from an `AppConfig`, change A adds the product doc, change B then adds the product doc, and A's delta is applied on merge
+- **THEN** B's write is refused with `spec-locked` (the default `lock` mode) and version 1 of the product is stored in `<data dir>/livespec.db`
 
 ### Requirement: Composition failure cleanup
 If building the app container fails, the composition root MUST close the adapters it already created and reject with the original error.

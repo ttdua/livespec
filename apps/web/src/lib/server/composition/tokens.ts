@@ -1,5 +1,6 @@
 import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { token } from "@livespec/di";
+import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
   ForgeConnections,
@@ -13,7 +14,7 @@ import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 
 /** Tables of the app database; modules extend it with their own tables. */
-export type AppDatabase = OutboxTables & ForgeTables & ProjectsTables;
+export type AppDatabase = OutboxTables & ForgeTables & ProjectsTables & DocsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -34,3 +35,4 @@ export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");
 export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
+export const DurableDocsToken = token<DurableDocs>("DurableDocs");

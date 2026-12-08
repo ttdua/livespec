@@ -1,0 +1,36 @@
+import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
+import type { DeltaOp, DocItem, ItemVersion, SpecConcurrency, SpecLock } from "./domain/records.ts";
+
+/** Operations available inside one repository transaction. */
+export interface DocsTx {
+  /** Latest non-removed version of each item of the project, sorted by id. */
+  living(p: ProjectId): Promise<readonly DocItem[]>;
+  /** All versions in version order; `[]` for an unknown item or another project's item. */
+  history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]>;
+  /** Ops of a change in `seq` order. */
+  ops(c: ChangeId): Promise<readonly DeltaOp[]>;
+  /** Upsert by change + item. */
+  putOp(op: DeltaOp): Promise<void>;
+  deleteOp(c: ChangeId, itemId: DocId): Promise<void>;
+  locks(p: ProjectId): Promise<readonly SpecLock[]>;
+  /** No-op when the same row exists for the same change; throws when another change holds it. */
+  addLock(l: SpecLock): Promise<void>;
+  /** Creates the item row at version 1. */
+  insertVersion(p: ProjectId, v: ItemVersion): Promise<void>;
+  /** Removes the ops and locks of a change. */
+  clearChange(c: ChangeId): Promise<void>;
+}
+
+export interface DocsRepository {
+  /** Atomic: a rejected `work` rolls back every write. */
+  transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T>;
+}
+
+export interface SpecConcurrencySource {
+  mode(p: ProjectId): Promise<SpecConcurrency>;
+}
+
+/** A source that answers `mode` for every project. */
+export function fixedSpecConcurrency(mode: SpecConcurrency): SpecConcurrencySource {
+  return { mode: async () => mode };
+}
