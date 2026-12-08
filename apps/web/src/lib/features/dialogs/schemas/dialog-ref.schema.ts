@@ -6,7 +6,4 @@ export const dialogRefSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
 });
 
-export const dialogRefsSchema = v.pipe(
-  v.array(dialogRefSchema),
-  v.maxLength(MAX_WATCHED_DIALOGS),
-);
+export const dialogRefsSchema = v.pipe(v.array(dialogRefSchema), v.maxLength(MAX_WATCHED_DIALOGS));
