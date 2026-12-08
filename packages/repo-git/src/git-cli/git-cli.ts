@@ -1,8 +1,9 @@
-import { rm } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, rm } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import {
   domainError,
   err,
+  isWorkingPath,
   ok,
   type CommitInfo,
   type GitAuth,
@@ -11,6 +12,7 @@ import {
   type GitStatus,
   type MergeOutcome,
   type Trailer,
+  type WorkingFile,
   type WorktreeInfo,
 } from "@livespec/contracts";
 import type { Async } from "@livespec/contracts";
@@ -20,6 +22,12 @@ import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath, pathExists } from "./paths.ts";
 import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
 import { repositoryRoot } from "./repo.ts";
+import {
+  hasSymlinkedAncestor,
+  isFileOrLink,
+  isWorkingPrefix,
+  parseLsFiles,
+} from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
 export type GitCliOptions = {
@@ -288,6 +296,55 @@ export class GitCli implements GitPort {
         network: true,
       }),
     );
+  }
+
+  async listFiles(dir: string, prefix: string): G<readonly string[]> {
+    if (!isWorkingPrefix(prefix)) return err(domainError("failed", `invalid prefix: ${prefix}`));
+    const root = await repositoryRoot(this.#exec, dir);
+    if (!root.ok) return root;
+    const args = ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--"];
+    const listed = await this.#exec.run([...args, `:(literal)${prefix}`], { cwd: root.value });
+    if (!listed.ok) return listed;
+    const present = await Promise.all(
+      parseLsFiles(listed.value.stdout).map(async (p) =>
+        (await isFileOrLink(root.value, p)) ? p : null,
+      ),
+    );
+    return ok(present.filter((p): p is string => p !== null));
+  }
+
+  async writeFiles(dir: string, files: readonly WorkingFile[]): G<void> {
+    const bad = files.find((f) => !isWorkingPath(f.path));
+    if (bad !== undefined) return err(domainError("failed", `invalid path: ${bad.path}`));
+    const root = await repositoryRoot(this.#exec, dir);
+    if (!root.ok) return root;
+    for (const f of files) {
+      if (await hasSymlinkedAncestor(root.value, f.path)) {
+        return err(domainError("failed", `path is below a symlink: ${f.path}`));
+      }
+    }
+    try {
+      for (const f of files) {
+        await mkdir(dirname(join(root.value, f.path)), { recursive: true });
+        await Bun.write(join(root.value, f.path), f.content);
+      }
+      return ok(undefined);
+    } catch (error) {
+      return err(domainError("failed", `cannot write files: ${String(error)}`));
+    }
+  }
+
+  async removeFiles(dir: string, paths: readonly string[]): G<void> {
+    const bad = paths.find((p) => !isWorkingPath(p));
+    if (bad !== undefined) return err(domainError("failed", `invalid path: ${bad}`));
+    const root = await repositoryRoot(this.#exec, dir);
+    if (!root.ok) return root;
+    try {
+      for (const p of paths) await rm(join(root.value, p), { force: true });
+      return ok(undefined);
+    } catch (error) {
+      return err(domainError("failed", `cannot remove files: ${String(error)}`));
+    }
   }
 
   #discard(result: GitResult<unknown>): GitResult<void> {

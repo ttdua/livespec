@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
@@ -351,3 +351,26 @@ describe("GitCli credentialed commands", () => {
 function unlinkMarker(path: string): void {
   rmSync(path, { force: true });
 }
+
+describe("GitCli working files", () => {
+  test("symlinked directory is not written through", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const wt = join(s.workDir, "wt-link");
+    must(await s.git.addWorktree(clone, { path: wt, branch: "link", from: "main" }));
+    mkdirSync(join(wt, "specs"));
+    symlinkSync("..", join(wt, "specs", "link"));
+    await s.writeFile(wt, "specs/a.md", "a");
+    must(await s.git.commitAll(wt, { message: "link" }));
+
+    const written = await s.git.writeFiles(wt, [{ path: "specs/link/x.md", content: "x" }]);
+    expect(!written.ok && written.error.code).toBe("failed");
+    expect(existsSync(join(wt, "x.md"))).toBe(false);
+
+    expect(must(await s.git.listFiles(wt, "specs/"))).toContain("specs/link");
+    must(await s.git.removeFiles(wt, ["specs/link"]));
+    expect(existsSync(join(wt, "specs", "link"))).toBe(false);
+    expect(existsSync(join(wt, "README.md"))).toBe(true);
+  });
+});

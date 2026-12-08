@@ -296,5 +296,68 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const clone = await cloneFresh(s, "clone");
       expect(codeOf(await s.git.resolveRef(clone, "refs/heads/nope"))).toBe("not-found");
     });
+
+    test("written files are listed and committed", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      must(
+        await s.git.writeFiles(wt, [
+          { path: "specs/b/c.md", content: "C" },
+          { path: "specs/a.md", content: "A" },
+        ]),
+      );
+      expect(must(await s.git.listFiles(wt, "specs/"))).toEqual(["specs/a.md", "specs/b/c.md"]);
+      must(await s.git.commitAll(wt, { message: "specs" }));
+      expect(await s.readFile(wt, "specs/a.md")).toBe("A");
+      expect(await s.readFile(wt, "specs/b/c.md")).toBe("C");
+    });
+
+    test("untracked files are listed", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "specs/x.md", "x");
+      expect(must(await s.git.listFiles(wt, "specs/"))).toContain("specs/x.md");
+    });
+
+    test("removed file leaves the next commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await commitFile(s, wt, "specs/a.md", "A");
+      must(await s.git.removeFiles(wt, ["specs/a.md", "specs/none.md"]));
+      must(await s.git.commitAll(wt, { message: "remove" }));
+      expect(await s.readFile(wt, "specs/a.md")).toBeNull();
+      expect(must(await s.git.status(wt)).clean).toBe(true);
+    });
+
+    test("path escape is refused", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const before = must(await s.git.status(wt));
+      const written = await s.git.writeFiles(wt, [
+        { path: "specs/ok.md", content: "ok" },
+        { path: "../x.md", content: "x" },
+      ]);
+      expect(codeOf(written)).toBe("failed");
+      expect(codeOf(await s.git.removeFiles(wt, ["/tmp/x.md"]))).toBe("failed");
+      expect(codeOf(await s.git.listFiles(wt, "specs"))).toBe("failed");
+      expect(must(await s.git.status(wt))).toEqual(before);
+    });
+
+    test("prefix does not match a sibling directory", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      must(
+        await s.git.writeFiles(wt, [
+          { path: "specs/a.md", content: "A" },
+          { path: "specs-old/b.md", content: "B" },
+        ]),
+      );
+      expect(must(await s.git.listFiles(wt, "specs/"))).toEqual(["specs/a.md"]);
+    });
   });
 }

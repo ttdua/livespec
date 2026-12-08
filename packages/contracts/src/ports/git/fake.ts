@@ -3,6 +3,7 @@ import { err, ok, type Result } from "../../kernel/result.ts";
 import { CommitGraph, type Commit, type Tree } from "./parts/commit-graph.ts";
 import { mergeTrees } from "./parts/merge-trees.ts";
 import { RemoteRegistry } from "./parts/remotes.ts";
+import { isWorkingPath } from "./parts/working-paths.ts";
 import { isExcluded, WorkingTree } from "./parts/working-tree.ts";
 import type {
   CommitInfo,
@@ -12,6 +13,7 @@ import type {
   GitStatus,
   MergeOutcome,
   Trailer,
+  WorkingFile,
   WorktreeInfo,
 } from "./port.ts";
 
@@ -319,6 +321,37 @@ export class InMemoryGit implements GitPort {
     return ok(undefined);
   }
 
+  // --- working files ---
+
+  async listFiles(dir: string, prefix: string): Promise<R<readonly string[]>> {
+    const at = this.#locate(dir);
+    if (!at.ok) return at;
+    if (!isWorkingPrefix(prefix)) return fail("failed", `invalid listing prefix ${prefix}`);
+    const { repo, wt } = at.value;
+    const paths = [...wt.files.keys()].filter(
+      (p) => p.startsWith(prefix) && !isExcluded(p, repo.excludes),
+    );
+    return ok(paths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+  }
+
+  async writeFiles(dir: string, files: readonly WorkingFile[]): Promise<R<void>> {
+    const at = this.#locate(dir);
+    if (!at.ok) return at;
+    const bad = files.find((f) => !isWorkingPath(f.path));
+    if (bad !== undefined) return fail("failed", `invalid working path ${bad.path}`);
+    for (const f of files) at.value.wt.files.set(f.path, f.content);
+    return ok(undefined);
+  }
+
+  async removeFiles(dir: string, paths: readonly string[]): Promise<R<void>> {
+    const at = this.#locate(dir);
+    if (!at.ok) return at;
+    const bad = paths.find((p) => !isWorkingPath(p));
+    if (bad !== undefined) return fail("failed", `invalid working path ${bad}`);
+    for (const p of paths) at.value.wt.files.delete(p);
+    return ok(undefined);
+  }
+
   // --- internals ---
 
   #locate(dir: string): R<Located> {
@@ -342,6 +375,11 @@ export class InMemoryGit implements GitPort {
   #changed(repo: Repo, wt: WorkingTree): string[] {
     return wt.status(this.#tree(repo, wt.head), repo.excludes);
   }
+}
+
+/** A listing prefix ends with `/` and names a working path. */
+function isWorkingPrefix(prefix: string): boolean {
+  return prefix.endsWith("/") && isWorkingPath(prefix.slice(0, -1));
 }
 
 /** Copy every remote branch's history and set `origin/<b>`. */
