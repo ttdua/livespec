@@ -84,7 +84,7 @@ export type ModelScoringRequest = {
 export type ModelScoring = {
   readonly tier: ModelTier;
   readonly scores: Readonly<Record<Scored, number>>;
-  readonly effortChangeKeepsCache: boolean | "unknown";
+  readonly effortChangeBreaksCache?: boolean;
   readonly reason: string;
 };
 

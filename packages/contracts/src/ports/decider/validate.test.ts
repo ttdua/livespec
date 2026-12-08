@@ -48,7 +48,7 @@ const scoreReq: ModelScoringRequest = { requestId: "r4", model: modelA };
 const allScores = Object.fromEntries(
   [...CAPABILITY_TAGS, ...OPERATING_TRAITS].map((k) => [k, 0.5]),
 );
-const scoring = { tier: "deep", scores: allScores, effortChangeKeepsCache: "unknown", reason: "r" };
+const scoring = { tier: "deep", scores: allScores, reason: "r" };
 
 function code(r: { ok: boolean; error?: { code: string } }) {
   return r.ok ? "ok" : r.error?.code;
@@ -116,21 +116,23 @@ describe("validateModelScoring", () => {
   test("complete scoring ok", () => {
     const r = validateModelScoring(scoreReq, { ...scoring, extra: 1 });
     expect(r.ok).toBe(true);
-    if (r.ok)
-      expect(Object.keys(r.value).sort()).toEqual([
-        "effortChangeKeepsCache",
-        "reason",
-        "scores",
-        "tier",
-      ]);
+    if (r.ok) expect(Object.keys(r.value).sort()).toEqual(["reason", "scores", "tier"]);
   });
-  test("true and false cache accepted", () => {
-    expect(code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: true }))).toBe(
-      "ok",
-    );
+  test("true and false cache-breaking trait accepted and kept", () => {
+    const t = validateModelScoring(scoreReq, { ...scoring, effortChangeBreaksCache: true });
+    expect(t.ok && t.value.effortChangeBreaksCache).toBe(true);
+    const f = validateModelScoring(scoreReq, { ...scoring, effortChangeBreaksCache: false });
+    expect(f.ok && f.value.effortChangeBreaksCache).toBe(false);
+  });
+  test("absent cache-breaking trait is ok and omitted", () => {
+    const r = validateModelScoring(scoreReq, scoring);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect("effortChangeBreaksCache" in r.value).toBe(false);
+  });
+  test("unknown cache-breaking trait value is invalid", () => {
     expect(
-      code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: false })),
-    ).toBe("ok");
+      code(validateModelScoring(scoreReq, { ...scoring, effortChangeBreaksCache: "unknown" })),
+    ).toBe("invalid-answer");
   });
   test("missing score", () => {
     const { speed: _drop, ...rest } = allScores;
@@ -150,7 +152,7 @@ describe("validateModelScoring", () => {
   });
   test("bad cache flag", () => {
     expect(
-      code(validateModelScoring(scoreReq, { ...scoring, effortChangeKeepsCache: "maybe" })),
+      code(validateModelScoring(scoreReq, { ...scoring, effortChangeBreaksCache: "maybe" })),
     ).toBe("invalid-answer");
   });
   test("missing reason", () => {
