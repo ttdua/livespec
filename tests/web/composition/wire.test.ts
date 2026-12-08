@@ -15,6 +15,7 @@ import { inputsMigrations } from "@livespec/inputs";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import { projectsMigrations } from "@livespec/projects";
+import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
 import { RepoWorkspace } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
@@ -30,6 +31,9 @@ import { createRecordingSentry } from "@livespec/telemetry/testing";
 import {
   AccountDirectoryToken,
   AppSettingsToken,
+  AttentionSourceToken,
+  DialogDraftsToken,
+  DialogItemSourcesToken,
   ClockToken,
   DurableDocsToken,
   ForgeConnectionsToken,
@@ -57,6 +61,7 @@ const MODULES = [
   referencesMigrations,
   inputsMigrations,
   poolsMigrations,
+  dialogsMigrations,
 ];
 
 describe("wireApp", () => {
@@ -85,6 +90,9 @@ describe("wireApp", () => {
     app.resolve(RoutingLogToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(DurableDocsToken);
+    app.resolve(DialogDraftsToken);
+    expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
+    expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
@@ -96,6 +104,31 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("UI ports from adapters", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const sources = new Map([
+      ["fixture", { kind: "fixture", load: async () => null, watch: () => () => undefined }],
+    ]);
+    const attention = { waitingCount: async () => 3 };
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      dialogItemSources: sources,
+      attention,
+    });
+    expect(app.resolve(DialogItemSourcesToken)).toBe(sources);
+    expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
 

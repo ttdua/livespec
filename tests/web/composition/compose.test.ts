@@ -15,6 +15,9 @@ import { composeApp } from "../../../apps/web/src/lib/server/composition/compose
 import {
   AccountDirectoryToken,
   AppSettingsToken,
+  AttentionSourceToken,
+  DialogDraftsToken,
+  DialogItemSourcesToken,
   ClockToken,
   DurableDocsToken,
   EventBusToken,
@@ -93,6 +96,9 @@ describe("composeApp", () => {
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
     app.resolve(ModelPoolsToken);
+    app.resolve(DialogDraftsToken);
+    app.resolve(DialogItemSourcesToken);
+    app.resolve(AttentionSourceToken);
     const migrations = await app
       .resolve(StoreToken)
       .selectFrom("kysely_migration" as never)
@@ -103,11 +109,19 @@ describe("composeApp", () => {
     expect(applied).toContain("202612090000_references_create_tables");
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
+    expect(applied).toContain("202612080100_dialogs_create_drafts");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
+  });
+
+  test("Default attention source reports nothing", async () => {
+    app = await compose(config());
+    expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "project-1"))).toBe(
+      0,
+    );
   });
 
   test("Durable docs service uses the app store", async () => {

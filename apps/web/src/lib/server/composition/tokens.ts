@@ -8,6 +8,10 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
+import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
+import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
@@ -23,7 +27,8 @@ export type AppDatabase = OutboxTables &
   DocsTables &
   ReferencesTables &
   InputsTables &
-  PoolsTables;
+  PoolsTables &
+  DialogDraftsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -49,3 +54,6 @@ export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
 export const ModelPoolsToken = token<ModelPools>("ModelPools");
+export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
+export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSources");
+export const AttentionSourceToken = token<AttentionSource>("AttentionSource");
