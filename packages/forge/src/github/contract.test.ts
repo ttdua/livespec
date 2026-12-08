@@ -1,4 +1,4 @@
-import { afterAll, test } from "bun:test";
+import { afterAll } from "bun:test";
 import { describeForgeContract } from "@livespec/contracts/testing";
 import { noopLogger, noopTracer, systemClock } from "@livespec/contracts/system";
 import type { RepoRef } from "@livespec/contracts";
@@ -51,7 +51,7 @@ function recordHarness(mode: Extract<ReturnType<typeof fixtureMode>, { kind: "re
     baseBranch: BASE_BRANCH,
   };
   const recorder = recordingFetch(globalThis.fetch, meta, () => knownTokens.list(), {
-    settleWritesMs: 3000,
+    settleWritesMs: 8000,
   });
   return {
     fetch: recorder.fetch,
@@ -78,20 +78,15 @@ function replayHarness(cassette: Cassette): Harness {
   };
 }
 
-async function openHarness(): Promise<Harness | undefined> {
+async function openHarness(): Promise<Harness> {
   const mode = fixtureMode(process.env);
   if (mode.kind === "record") return recordHarness(mode);
-  if (!(await Bun.file(CASSETTE).exists())) return undefined;
   return replayHarness(await loadCassette(CASSETTE));
 }
 
 const harness = await openHarness();
 
-if (harness === undefined) {
-  // Until contract.json is recorded and committed there is nothing to replay; once committed the
-  // contract always runs. fixture-scan.test.ts tracks the missing cassette as a todo.
-  test.skip("GitHub ForgePort contract: no recorded cassette (run the record command)", () => {});
-} else {
+{
   const { meta } = harness;
   const repo: RepoRef = {
     host: meta.host,

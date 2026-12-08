@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 const DIR = new URL("../fixtures/github/", import.meta.url).pathname;
 const TOKEN = /\b(ghp_|gho_|ghu_|ghs_|ghr_|github_pat_)[A-Za-z0-9_]+/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const ALLOWED_EMAIL = /^redacted@example\.invalid$|@users\.noreply\.github\.com$/;
+const ALLOWED_EMAIL = /^redacted@example\.invalid$|^git@github\.com$|@users\.noreply\.github\.com$/;
 
 function fixtureFiles(): string[] {
   try {
@@ -15,14 +15,9 @@ function fixtureFiles(): string[] {
 }
 
 describe("recorded GitHub fixtures hold no secrets", () => {
-  // Becomes a hard assertion once contract.json is recorded and committed.
-  if (fixtureFiles().includes("contract.json")) {
-    test("contract.json exists", () => {
-      expect(fixtureFiles()).toContain("contract.json");
-    });
-  } else {
-    test.todo("contract.json exists (not recorded yet)");
-  }
+  test("contract.json exists", () => {
+    expect(fixtureFiles()).toContain("contract.json");
+  });
 
   for (const file of fixtureFiles()) {
     test(`${file} has no authorization key, token or personal e-mail`, async () => {
