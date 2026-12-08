@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { idOf } from "@livespec/contracts";
@@ -27,6 +27,11 @@ import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp, seedBareRemote } from "
 
 afterAll(cleanupTemp);
 
+const stores: { dispose(): Promise<void> }[] = [];
+afterEach(async () => {
+  for (const store of stores.splice(0)) await store.dispose();
+});
+
 const SECRET = "ghp_known";
 
 async function subject() {
@@ -49,6 +54,7 @@ async function subject() {
   if (!change.ok) throw new Error(change.error.message);
 
   const store = await createTestStore<VerifyDb>({ modules: [verifyMigrations] });
+  stores.push(store);
   const bus = new InMemoryEventBus();
   const signals: SignalInput[] = [];
   const runner = createVerifyRunner({
@@ -124,19 +130,28 @@ describe("verify runner on real git and shell", () => {
     expect(pick(red)?.exit_code).toBe(3);
     expect(pick(missing)?.reason).toBe("not-found");
     expect(pick(slow)?.reason).toBe("timeout");
-    await s.store.dispose();
   });
 
   test("known token never stored", async () => {
     const s = await subject();
-    const result = await s.run(`X=${SECRET} sh -c 'echo $X'`, { secrets: [SECRET] });
+    const result = await s.run(`X=${SECRET} sh -c 'echo $X'`);
     expect(result.outcome).toBe("green");
     const rows = JSON.stringify(await s.store.db.selectFrom("verify_runs").selectAll().execute());
+    const signalText = s.signals.map((x) => x.text).join("\n");
     expect(rows).not.toContain(SECRET);
     expect(JSON.stringify(s.bus.published)).not.toContain(SECRET);
-    expect(s.signals.map((x) => x.text).join("\n")).not.toContain(SECRET);
-    expect(s.signals.length).toBeGreaterThan(0);
-    await s.store.dispose();
+    expect(signalText).not.toContain(SECRET);
+    expect(rows).toContain("[redacted]");
+    expect(signalText).toContain("[redacted]");
+  });
+
+  test("request secret never stored", async () => {
+    const s = await subject();
+    await s.run("echo extra-1", { secrets: ["extra-1"] });
+    const rows = JSON.stringify(await s.store.db.selectFrom("verify_runs").selectAll().execute());
+    expect(rows).not.toContain("extra-1");
+    expect(rows).toContain("[redacted]");
+    expect(s.signals.map((x) => x.text).join("\n")).not.toContain("extra-1");
   });
 
   test("red-on-base leaves the change worktree untouched", async () => {
@@ -153,15 +168,16 @@ describe("verify runner on real git and shell", () => {
     const before = snapshot();
 
     const result = await s.run(
-      "test -f node_modules/pkg/index.js && touch made && exit 1",
+      "test -f node_modules/pkg/index.js || exit 2; touch made; exit 1",
       {},
       { kind: "base", ref: s.changeRef, base: "main" },
     );
 
+    // exit 1 (not 2) proves node_modules was linked into the verify worktree.
     expect(result.outcome).toBe("red");
+    expect(result.exitCode).toBe(1);
     expect(snapshot()).toEqual(before);
     expect(existsSync(join(s.change, "node_modules/pkg/index.js"))).toBe(true);
-    expect(existsSync(join(s.change, "made"))).toBe(false);
     expect(existsSync(join(s.clone, ".worktrees"))).toBe(true);
     const leftovers = [
       ...new Bun.Glob(".worktrees/.verify-*").scanSync({
@@ -172,6 +188,5 @@ describe("verify runner on real git and shell", () => {
     ];
     expect(leftovers).toEqual([]);
     expect(gitSync(s.clone, s.env, "branch", "--list", "livespec-verify/*")).toBe("");
-    await s.store.dispose();
   });
 });
