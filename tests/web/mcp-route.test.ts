@@ -19,8 +19,8 @@ import { fakeItemSource } from "@livespec/references/testing";
 import { transact } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { createHandle } from "../../apps/web/src/lib/server/composition/request.ts";
+import { serveMcp } from "../../apps/web/src/lib/server/mcp/serve.ts";
 import {
-  McpHandlerToken,
   SessionTokensToken,
   type AppDatabase,
 } from "../../apps/web/src/lib/server/composition/tokens.ts";
@@ -104,10 +104,21 @@ async function setup() {
         }),
         route: { id: "/mcp" },
       },
-      // The route (`routes/mcp/+server.ts`) is this one line; root tsc cannot resolve its `./$types`.
-      resolve: (e) => e.locals.scope.resolve(McpHandlerToken)(e.request),
+      resolve: (e) => serveMcp(e),
     });
-  return { ts, app, tracer, rpc };
+  const get = () =>
+    handle({
+      event: {
+        locals: {} as { scope: Scope },
+        request: new Request("http://127.0.0.1/mcp", {
+          method: "GET",
+          headers: { authorization: `Bearer ${token.value}` },
+        }),
+        route: { id: "/mcp" },
+      },
+      resolve: (e) => serveMcp(e),
+    });
+  return { ts, app, tracer, rpc, get };
 }
 
 describe("/mcp route", () => {
@@ -145,6 +156,15 @@ describe("/mcp route", () => {
       "project.id": projectId,
       "mcp.outcome": "ok",
     });
+    await app.dispose();
+    await ts[Symbol.asyncDispose]();
+  });
+
+  test("GET through the route delegate answers 405", async () => {
+    const { ts, app, get } = await setup();
+    const response = await get();
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST");
     await app.dispose();
     await ts[Symbol.asyncDispose]();
   });

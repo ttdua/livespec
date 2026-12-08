@@ -1,10 +1,7 @@
-import { McpHandlerToken } from "#lib/server/composition/tokens.ts";
+import { serveMcp } from "#lib/server/mcp/serve.ts";
 import type { RequestHandler } from "./$types";
 
-// The handler answers 405 for anything but POST; the guard already bypassed the browser cookie.
-const serve: RequestHandler = ({ request, locals }) =>
-  locals.scope.resolve(McpHandlerToken)(request);
-
-export const POST = serve;
-export const GET = serve;
-export const DELETE = serve;
+// The handler answers 405 for anything but POST; the guard still checks Host and Origin.
+export const POST: RequestHandler = serveMcp;
+export const GET: RequestHandler = serveMcp;
+export const DELETE: RequestHandler = serveMcp;
