@@ -77,12 +77,12 @@ Blocked by: 1, 6, 7
 
 Blocked by: 1, 5, 7, 8
 
-- [ ] 9.1 `features/dev-fixture` (registered from `src/routes/dialog-kinds.ts` through `if (dev) await import(...)`; `fixture.remote.ts` imported dynamically from `hooks.server.ts` in dev): in-memory fixture source (items `a`…, related groups `Spec`, `Work`, `Origin`, version bump emitter), `editFixture` command reconnecting `watchItem`, main panel with scroll content, collapsible rows, notes and an option picker using the draft hook, `r` shortcut; registered only when `dev`
-- [ ] 9.2 Dev-only `command`s in `dev-fixture` for e2e tests: seed a project, set the attention count, bump, remove and reset fixtures, edit with reconnect, count live subscribers
-- [ ] 9.3 E2E `tests/e2e/dialogs.e2e.ts`: stack, breadcrumb, `Esc`, Back, deep-linked close, state kept, inert lower dialog, related order and "None", not found (unknown kind, missing item), menu `Esc`
-- [ ] 9.4 E2E `tests/e2e/deep-links.e2e.ts`: reload reopens the stack, new tab, malformed entries, history entries
-- [ ] 9.5 E2E `tests/e2e/drafts.e2e.ts`: close and reopen, reload, other tab, submit clears
-- [ ] 9.6 E2E `tests/e2e/live.e2e.ts`: content changed banner, reload, item removed, no polling (request log), command reconnect through `.updates()`, stream released after the page closes, badge live update and project filter, shortcuts top-scope and typing guard
-- [ ] 9.7 E2E `tests/e2e/shell.e2e.ts`: navigation order and current, switching, unknown and malformed project, badge hidden at 0
-- [ ] 9.8 Built-binary Playwright check that `d=fixture:a` shows "Not found" naming `fixture` and `a` (`tests/e2e/binary.e2e.ts`)
-- [ ] 9.9 `bun run check` and `bun run test:e2e` green
+- [x] 9.1 `features/dev-fixture` (registered from `src/routes/dialog-kinds.ts` through `if (dev) await import(...)`; `fixture.remote.ts` imported dynamically from `hooks.server.ts` in dev): in-memory fixture source (items `a`…, related groups `Spec`, `Work`, `Origin`, version bump emitter), `editFixture` command reconnecting `watchItem`, main panel with scroll content, collapsible rows, notes and an option picker using the draft hook, `r` shortcut; registered only when `dev`
+- [x] 9.2 Dev-only `command`s in `dev-fixture` for e2e tests: seed a project, set the attention count, bump, remove and reset fixtures, edit with reconnect, count live subscribers
+- [x] 9.3 E2E `tests/e2e/dialogs.e2e.ts`: stack, breadcrumb, `Esc`, Back, deep-linked close, state kept, inert lower dialog, related order and "None", not found (unknown kind, missing item), menu `Esc`
+- [x] 9.4 E2E `tests/e2e/deep-links.e2e.ts`: reload reopens the stack, new tab, malformed entries, history entries
+- [x] 9.5 E2E `tests/e2e/drafts.e2e.ts`: close and reopen, reload, other tab, submit clears
+- [x] 9.6 E2E `tests/e2e/live.e2e.ts`: content changed banner, reload, item removed, no polling (request log), command reconnect through `.updates()`, stream released after the page closes, badge live update and project filter, shortcuts top-scope and typing guard
+- [x] 9.7 E2E `tests/e2e/shell.e2e.ts`: navigation order and current, switching, unknown and malformed project, badge hidden at 0
+- [x] 9.8 Built-binary Playwright check that `d=fixture:a` shows "Not found" naming `fixture` and `a` (`tests/e2e/binary.e2e.ts`)
+- [x] 9.9 `bun run check` and `bun run test:e2e` green

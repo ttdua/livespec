@@ -1,4 +1,5 @@
-import type { DialogItemSource, ItemView, RelatedRow } from "#lib/features/dialogs/server/item-source.ts";
+import type { ItemView, RelatedRow } from "#lib/features/dialogs/domain.ts";
+import type { DialogItemSource } from "#lib/features/dialogs/server/item-source.ts";
 
 export interface FixtureSource extends DialogItemSource {
   bump(id: string): void;
@@ -24,7 +25,7 @@ export function createFixtureSource(): FixtureSource {
   const watchers = new Map<string, Set<() => void>>();
 
   const notify = (id: string): void => {
-    for (const onChange of [...(watchers.get(id) ?? [])]) onChange();
+    for (const onChange of watchers.get(id) ?? []) onChange();
   };
 
   return {

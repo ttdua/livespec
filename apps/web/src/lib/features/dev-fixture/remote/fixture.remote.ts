@@ -2,13 +2,19 @@ import { error } from "@sveltejs/kit";
 import { command, getRequestEvent, requested } from "$app/server";
 import { dev } from "$app/env";
 import { parseId } from "@livespec/contracts";
-import { integer, minValue, number, object, pipe, regex, string, minLength, maxValue } from "valibot";
-import { watchItem } from "#lib/features/dialogs/index.ts";
 import {
-  EventBusToken,
-  IdGeneratorToken,
-  ProjectsToken,
-} from "#lib/server/composition/tokens.ts";
+  integer,
+  minValue,
+  number,
+  object,
+  pipe,
+  regex,
+  string,
+  minLength,
+  maxValue,
+} from "valibot";
+import { watchItem } from "#lib/features/dialogs/index.ts";
+import { EventBusToken, IdGeneratorToken, ProjectsToken } from "#lib/server/composition/tokens.ts";
 import { fixtureHandles } from "../server/handles.ts";
 
 // Dev-only commands for the e2e tests; every one answers 404 outside `dev`.

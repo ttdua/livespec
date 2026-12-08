@@ -308,3 +308,4 @@
 ## Contract deviations
 
 - Task 8 (internal): `ProjectView` gains `loaded(): Promise<{ id: string; name: string }>`; hooks cannot top-level `await`, so the project layout awaits it to turn `error(404)` into the route error.
+- Task 9 (internal): `devFixtureAdapters()` and the remotes share handles through `fixtureHandles()` in `dev-fixture/server/handles.ts` (the plan only named `devFixtureAdapters`); `fixture.remote.ts` is still emitted into the production bundle (`if (dev)` is not folded away for the remote registration), so each command answers 404 outside dev, as specified.
