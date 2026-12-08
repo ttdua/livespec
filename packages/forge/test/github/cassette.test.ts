@@ -102,6 +102,22 @@ describe("recordingFetch", () => {
   });
 });
 
+describe("recordingFetch settleWritesMs", () => {
+  test("waits after a POST answer but not after a GET", async () => {
+    const waits: number[] = [];
+    const rec = recordingFetch(
+      async () => Response.json({}),
+      meta,
+      () => [],
+      { settleWritesMs: 3000, sleep: async (ms) => void waits.push(ms) },
+    );
+    await rec.fetch(url("/a"), auth);
+    expect(waits).toEqual([]);
+    await rec.fetch(url("/a"), { ...auth, method: "POST", body: "{}" });
+    expect(waits).toEqual([3000]);
+  });
+});
+
 describe("fixtureMode", () => {
   test("replays by default", () => {
     expect(fixtureMode({})).toEqual({ kind: "replay" });
