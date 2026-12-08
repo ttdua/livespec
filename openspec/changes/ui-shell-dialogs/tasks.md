@@ -13,10 +13,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `DialogRef` and kind/id validation in `src/lib/features/dialogs/domain/dialog-ref.ts` (kind `[a-z][a-z0-9-]*`, non-empty id) with tests
-- [ ] 2.2 `DialogStack` operations `open`, `closeTop`, `closeAbove` in `domain/stack.ts` with tests (open of the current top is a no-op)
-- [ ] 2.3 URL codec `stackFromUrl` / `stackToUrl` in `domain/stack-url.ts` with tests (repeated `d`, malformed entries dropped, path and other parameters kept)
-- [ ] 2.4 Pure `planClose(length, index, pushed)` and `isStale(renderedVersion, latestVersion)` in `domain/` with tests
+- [x] 2.1 `DialogRef` and kind/id validation in `src/lib/features/dialogs/domain/dialog-ref.ts` (kind `[a-z][a-z0-9-]*`, non-empty id) with tests
+- [x] 2.2 `DialogStack` operations `open`, `closeTop`, `closeAbove` in `domain/stack.ts` with tests (open of the current top is a no-op)
+- [x] 2.3 URL codec `stackFromUrl` / `stackToUrl` in `domain/stack-url.ts` with tests (repeated `d`, malformed entries dropped, path and other parameters kept)
+- [x] 2.4 Pure `planClose(length, index, pushed)` and `isStale(renderedVersion, latestVersion)` in `domain/` with tests
 
 ## 3. Keyboard shortcut registry
 
