@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `durable-docs`
-**Iteration**: `1`
-**Applied at**: `2026-12-08 07:34`
+**Iteration**: `2`
+**Applied at**: `2026-12-08`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`, final whole-branch review by `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `0f5b9ef..81c1281` (plus this receipt commit)
-- **Count**: `20`
+- **Range**: `0f5b9ef..b4d300d` (iteration 1: `0f5b9ef..81c1281` plus receipts `3ea4e18`, `9518b1b`; iteration 2: `9518b1b..b4d300d`), plus this receipt commit
+- **Count**: `23`
 
 ---
 
@@ -64,8 +64,20 @@ Rulings made during apply (from the SDD ledger):
 | 6 | sequential | `2297e29..2de0351` | Approved (minor fixes in round 1) | n/a |
 | 7 | sequential | `f3bfd17..572e147` | Approved | n/a |
 | final | sequential | `23105b7..81c1281` | Whole-branch: Ready with fixes → re-review Ready to merge | n/a |
+| iter 2 (W1, W2) | sequential | `9518b1b..b4d300d` | Approved (task + range review) | n/a |
 
 ---
+
+## Iteration 2
+
+The user authorised fixing the two warnings from verify iteration 1 (PASS_WITH_WARNINGS). This is outside the normal fix-iteration trigger, which needs a FAIL.
+- **W1:** `services/merge-op.ts` keeps an op's first-write `seq` when the same change rewrites it, so decisions are numbered in first-write order.
+  - New test: "Rewriting a pending decision keeps its write order".
+  - The expected `seq` in the existing `write-delta.test.ts` case "a change of an own addition stays an add" moved from 2 to 1, which matches the rule.
+- **W2:** `services/durable-docs.ts` logs a refused apply at `info` as "delta apply refused" with `{ projectId, changeId, code }`.
+  - New test: "A refused apply logs one info entry".
+
+No public contract changed. `bun run check` is green.
 
 ## Next step
 
