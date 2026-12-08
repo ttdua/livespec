@@ -614,7 +614,7 @@ the composition root. Internal units, which are not in the table:
     - `materialiser`: `createMaterialiser(root)`;
     - `links`: `fsSkillLinks()`;
     - `excludes`: `gitLinkExcludes(resolve(GitToken))`;
-    - `scanner`: `a.skills.scanner ?? fsAgentSkillScanner({ home, skillsRoot: root })`;
+    - `scanner`: `a.skills.scanner ?? fsAgentSkillScanner({ home, skillsRoot: root, codec: bunSkillCodec })`;
     - `pack`: `a.skills.pack ?? emptyPackSkills`;
     - `codec`: `bunSkillCodec`;
     - `Clock`, `Logger` and `Tracer`.
