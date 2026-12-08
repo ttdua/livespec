@@ -199,4 +199,65 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     expect(history.map((v) => v.version)).toEqual([1]);
     expect(await m.repo.transaction((tx) => tx.history(P1, cap))).toEqual([]);
   });
+
+  test("locks are ordered by key then scope", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.addLock(lock("b", C1));
+      await tx.addLock(lock("b", C1, { scope: "capability" }));
+      await tx.addLock(lock("Z", C1));
+      await tx.addLock(lock("a", C1));
+    });
+    const got = await m.repo.transaction((tx) => tx.locks(P1));
+    expect(got.map((l) => `${l.key}/${l.scope}`)).toEqual([
+      "Z/item",
+      "a/item",
+      "b/capability",
+      "b/item",
+    ]);
+  });
+
+  test("a duplicate item version is rejected", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.insertVersion(P1, version(cap, 1));
+      await tx.insertVersion(P1, version(cap, 2));
+    });
+    await expect(
+      m.repo.transaction((tx) => tx.insertVersion(P1, version(cap, 2))),
+    ).rejects.toThrow();
+  });
+
+  test("version 1 for an existing item is rejected", async () => {
+    await using m = await make();
+    await m.repo.transaction((tx) => tx.insertVersion(P1, version(cap, 1)));
+    await expect(
+      m.repo.transaction((tx) => tx.insertVersion(P1, version(cap, 1))),
+    ).rejects.toThrow();
+  });
+
+  test("a later version of an unknown item is rejected", async () => {
+    await using m = await make();
+    await expect(
+      m.repo.transaction((tx) => tx.insertVersion(P1, version(cap, 2))),
+    ).rejects.toThrow();
+  });
+
+  test("results cannot mutate stored state", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.insertVersion(P1, version(cap, 1));
+      await tx.putOp(op(cap, 1));
+    });
+    await m.repo.transaction(async (tx) => {
+      const [v] = await tx.history(P1, cap);
+      (v?.content as { text: string }).text = "mutated";
+      const [o] = await tx.ops(C1);
+      (o?.content as { text: string }).text = "mutated";
+    });
+    const [v] = await m.repo.transaction((tx) => tx.history(P1, cap));
+    const [o] = await m.repo.transaction((tx) => tx.ops(C1));
+    expect(v?.content).toEqual({ text: "v1" });
+    expect(o?.content).toEqual({ text: "x" });
+  });
 }

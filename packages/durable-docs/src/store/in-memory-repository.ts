@@ -35,13 +35,15 @@ class InMemoryTx implements DocsTx {
 
   async history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]> {
     if (this.state.items.get(itemId) !== p) return [];
-    return this.state.versions
-      .filter((v) => v.itemId === itemId)
-      .sort((a, b) => a.version - b.version);
+    return structuredClone(
+      this.state.versions.filter((v) => v.itemId === itemId).sort((a, b) => a.version - b.version),
+    );
   }
 
   async ops(c: ChangeId): Promise<readonly DeltaOp[]> {
-    return this.state.ops.filter((o) => o.changeId === c).sort((a, b) => a.seq - b.seq);
+    return structuredClone(
+      this.state.ops.filter((o) => o.changeId === c).sort((a, b) => a.seq - b.seq),
+    );
   }
 
   async putOp(op: DeltaOp): Promise<void> {
@@ -54,7 +56,9 @@ class InMemoryTx implements DocsTx {
   }
 
   async locks(p: ProjectId): Promise<readonly SpecLock[]> {
-    return this.state.locks.filter((l) => l.projectId === p);
+    return this.state.locks
+      .filter((l) => l.projectId === p)
+      .sort((a, b) => compareCodePoints(a.key, b.key) || compareCodePoints(a.scope, b.scope));
   }
 
   async addLock(l: SpecLock): Promise<void> {
@@ -69,6 +73,12 @@ class InMemoryTx implements DocsTx {
 
   async insertVersion(p: ProjectId, v: ItemVersion): Promise<void> {
     if (this.failFor.has(v.itemId)) throw new Error(`injected failure for ${v.itemId}`);
+    const known = this.state.items.has(v.itemId);
+    if (v.version === 1 && known) throw new Error(`item ${v.itemId} already exists`);
+    if (v.version > 1 && !known) throw new Error(`unknown item ${v.itemId}`);
+    if (this.state.versions.some((x) => x.itemId === v.itemId && x.version === v.version)) {
+      throw new Error(`duplicate version ${v.itemId}@${v.version}`);
+    }
     if (v.version === 1) this.state.items.set(v.itemId, p);
     this.state.versions.push(v);
   }

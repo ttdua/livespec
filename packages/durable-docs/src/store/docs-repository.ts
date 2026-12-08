@@ -38,7 +38,10 @@ const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => ({
   baseVersion: r.base_version,
   content:
     r.content === null ? null : decodeContent("docs_delta_ops", r.item_id, r.kind, r.content),
-  requirementBases: r.requirement_bases === null ? null : decodeBases(r.requirement_bases),
+  requirementBases:
+    r.requirement_bases === null
+      ? null
+      : decodeBases("docs_delta_ops", r.item_id, r.requirement_bases),
   seq: r.seq,
 });
 

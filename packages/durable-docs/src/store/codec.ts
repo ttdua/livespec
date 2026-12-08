@@ -33,6 +33,27 @@ export function decodeContent(
   return decoded.value;
 }
 
-export function decodeBases(json: string): readonly RequirementBase[] {
-  return JSON.parse(json) as readonly RequirementBase[];
+function isBase(x: unknown): x is RequirementBase {
+  if (typeof x !== "object" || x === null) return false;
+  const { itemId, version } = x as Record<string, unknown>;
+  return (
+    typeof itemId === "string" &&
+    itemId.length > 0 &&
+    typeof version === "number" &&
+    Number.isInteger(version) &&
+    version >= 1
+  );
+}
+
+/** Decodes requirement bases; a malformed value is a defect and throws, naming table and item. */
+export function decodeBases(
+  table: string,
+  itemId: DocId | string,
+  json: string,
+): readonly RequirementBase[] {
+  const raw: unknown = JSON.parse(json);
+  if (!Array.isArray(raw) || !raw.every(isBase)) {
+    throw new Error(`${table} ${itemId}: stored requirement bases are invalid`);
+  }
+  return raw;
 }
