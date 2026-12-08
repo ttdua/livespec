@@ -1,6 +1,7 @@
 import type { DomainEvent } from "@livespec/contracts";
 import type { Projector } from "@livespec/store";
 import type { Kysely } from "kysely";
+import type { ChangeFactKind } from "../domain/facts.ts";
 import type { UsageTables } from "./schema.ts";
 
 type Db = Kysely<UsageTables>;
@@ -9,7 +10,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
   const at = event.occurredAt.getTime();
   const project_id = event.projectId;
   const event_id = event.id;
-  const change = (kind: string, changeId: string, phaseKind?: string) =>
+  const change = (kind: ChangeFactKind, changeId: string, phaseKind?: string) =>
     db
       .insertInto("usage_change_events")
       .values({

@@ -157,11 +157,38 @@ test("mergedChangeIds", async () => {
 test("works on a transaction handle", async () => {
   const db = await setup();
   await seed(db);
-  const n = await db.transaction().execute(async (trx) => {
-    const f = await createFactRepository(trx as unknown as Kysely<UsageTables>).list({ ...W });
-    return f.changes.length;
+  const out = await db.transaction().execute(async (trx) => {
+    const repo = createFactRepository(trx as unknown as Kysely<UsageTables>);
+    return {
+      changes: (await repo.list({ ...W })).changes.length,
+      attempts: (await repo.attemptsOfUnits([u1])).length,
+      merged: (await repo.mergedChangeIds({ ...W, projectId: pA })).length,
+      deleted: await repo.deleteBefore(day(2, 0)),
+    };
   });
-  expect(n).toBe(3);
+  expect(out).toEqual({ changes: 3, attempts: 2, merged: 2, deleted: 2 });
+  expect(await createFactRepository(db).attemptsOfUnits([u1])).toHaveLength(1);
+  expect(
+    (await createFactRepository(db).list({ from: day(1, 0), to: day(2, 0) })).requests,
+  ).toEqual([]);
+});
+
+test("a corrupt failed_entries row names its table and id", async () => {
+  const db = await setup();
+  await db
+    .insertInto("usage_decisions")
+    .values({
+      event_id: "bad",
+      project_id: "pa",
+      decision: "session",
+      entry: "x",
+      failed_entries: '{"not":"an array"}',
+      at: day(5).getTime(),
+    })
+    .execute();
+  await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
+    "corrupt usage_decisions bad: unknown failed_entries",
+  );
 });
 
 test("deleteBefore removes old rows of all tables and counts them", async () => {

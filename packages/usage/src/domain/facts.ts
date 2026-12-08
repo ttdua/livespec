@@ -8,11 +8,14 @@ import type {
   UnitId,
 } from "@livespec/contracts";
 
+export const CHANGE_FACT_KINDS = ["created", "phase-entered", "merged", "abandoned"] as const;
+export type ChangeFactKind = (typeof CHANGE_FACT_KINDS)[number];
+
 export type ChangeFact = {
   eventId: EventId;
   projectId: ProjectId;
   changeId: ChangeId;
-  kind: "created" | "phase-entered" | "merged" | "abandoned";
+  kind: ChangeFactKind;
   phaseKind?: PhaseKind;
   at: Date;
 };
