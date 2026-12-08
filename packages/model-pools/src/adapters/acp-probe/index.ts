@@ -7,14 +7,14 @@ import { runProbeSession } from "./session.ts";
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** Probe that talks real ACP v1 to the agent's command over stdio. */
-export function createAcpProbe(): AgentProbe {
+export function createAcpProbe(internal: { onSpawn?: (cwd: string) => void } = {}): AgentProbe {
   return {
     async check(agent, options) {
       const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
       let proc: AgentProcess | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        proc = await startAgentProcess(agent);
+        proc = await startAgentProcess(agent, internal.onSpawn);
         const timeout = new Promise<never>((_, reject) => {
           timer = setTimeout(
             () =>

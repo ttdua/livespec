@@ -9,7 +9,10 @@ type Scenario = {
     | "hang-set-config"
     | "no-model-option"
     | "garbage-stdout"
-    | "exit-after-initialize";
+    | "exit-after-initialize"
+    | "close-and-exit"
+    | "partial-garbage"
+    | "noisy-exit";
   models: { id: string; levels: string[] }[];
   close?: boolean;
   record: string;
@@ -79,10 +82,17 @@ const app = agent()
   })
   .onRequest("session/close", async ({ params }) => {
     record({ method: "session/close", params });
+    if (mode === "close-and-exit") setImmediate(() => process.exit(0));
     return {};
   });
 
-if (mode === "garbage-stdout") {
+if (mode === "partial-garbage") {
+  process.stdout.write("not json at all");
+  process.exit(0);
+} else if (mode === "noisy-exit") {
+  process.stderr.write(`\u0007\u001b[31m${"x".repeat(3000)}\u001b[0m`);
+  process.exit(2);
+} else if (mode === "garbage-stdout") {
   process.stdout.write("this is not json\n");
   setInterval(() => {}, 1000);
 } else {

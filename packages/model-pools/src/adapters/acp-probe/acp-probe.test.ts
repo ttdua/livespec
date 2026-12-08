@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,10 +137,47 @@ describe("createAcpProbe", () => {
     expect(alive(await recordedPid())).toBe(false);
   });
 
+  test("agent that answers session/close and exits at once still succeeds", async () => {
+    for (let i = 0; i < 5; i++) {
+      const result = await createAcpProbe().check(
+        await agentFor({ mode: "close-and-exit", close: true }),
+        {
+          timeoutMs: 10_000,
+        },
+      );
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.models.map((m) => m.id)).toEqual(MODELS.map((m) => m.id));
+    }
+  });
+
+  test("temp dir is removed after success and after a spawn failure", async () => {
+    const dirs: string[] = [];
+    const probe = createAcpProbe({ onSpawn: (cwd) => dirs.push(cwd) });
+    await probe.check(await agentFor({ close: true }), { timeoutMs: 10_000 });
+    await probe.check({ ...(await agentFor({})), command: "/nonexistent/acp", args: [] });
+    expect(dirs).toHaveLength(2);
+    for (const d of dirs) expect(existsSync(d)).toBe(false);
+  });
+
+  test("partial non-JSON line at stdout end is a protocol error", async () => {
+    const error = await failure({ mode: "partial-garbage" }, 5_000);
+    expect(error.code).toBe("protocol-error");
+  });
+
+  test("stderr in messages is capped and stripped of control characters", async () => {
+    const error = await failure({ mode: "noisy-exit" }, 5_000);
+    expect(error.code).toBe("protocol-error");
+    const codes = [...error.message].map((c) => c.charCodeAt(0));
+    expect(codes.every((c) => c === 9 || c === 10 || (c >= 32 && c !== 127))).toBe(true);
+    expect(error.message).not.toContain("[31m");
+    expect(error.message.length).toBeLessThan(1_500);
+  });
+
   test("agent that exits after initialize", async () => {
     const started = Date.now();
     const error = await failure({ mode: "exit-after-initialize" }, 10_000);
     expect(error.code).toBe("protocol-error");
     expect(Date.now() - started).toBeLessThan(2_000);
+    expect(alive(await recordedPid())).toBe(false);
   });
 });

@@ -3,8 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WorkerAgent } from "../../domain/values.ts";
 import { ProbeFailure } from "./map-error.ts";
+import { fileSinkStream, guardJsonLines } from "./streams.ts";
 
 const STDERR_LIMIT = 4096;
+/** After exit, how long the session may still settle from output already buffered. */
+const EXIT_GRACE_MS = 100;
+const STDOUT_DRAIN_CAP_MS = 500;
 
 export type AgentProcess = {
   readonly cwd: string;
@@ -18,8 +22,12 @@ export type AgentProcess = {
 };
 
 /** Starts the agent in a fresh empty temp dir; spawn failures become `start-failed`. */
-export async function startAgentProcess(agent: WorkerAgent): Promise<AgentProcess> {
+export async function startAgentProcess(
+  agent: WorkerAgent,
+  onSpawn?: (cwd: string) => void,
+): Promise<AgentProcess> {
   const cwd = await mkdtemp(join(tmpdir(), "livespec-probe-"));
+  onSpawn?.(cwd);
   let proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
   try {
     proc = Bun.spawn([agent.command, ...agent.args], {
@@ -43,7 +51,11 @@ export async function startAgentProcess(agent: WorkerAgent): Promise<AgentProces
   const garbage = new Promise<never>((_, reject) => {
     reportGarbage = reject;
   });
-  const exited = proc.exited.then((code): never => {
+  const stdout = guardJsonLines(proc.stdout, reportGarbage);
+  // Exit is only a failure if the session has not settled from output the agent already wrote.
+  const exited = proc.exited.then(async (code): Promise<never> => {
+    await Promise.race([stdout.ended, sleep(STDOUT_DRAIN_CAP_MS)]);
+    await sleep(EXIT_GRACE_MS);
     throw new ProbeFailure("protocol-error", `agent exited with code ${code}`);
   });
   const failed = Promise.race([exited, garbage]);
@@ -52,7 +64,7 @@ export async function startAgentProcess(agent: WorkerAgent): Promise<AgentProces
   return {
     cwd,
     stdin: fileSinkStream(proc.stdin),
-    stdout: proc.stdout.pipeThrough(jsonLineGuard(reportGarbage)),
+    stdout: stdout.readable,
     failed,
     stderrTail: () => stderr,
     async dispose() {
@@ -63,6 +75,8 @@ export async function startAgentProcess(agent: WorkerAgent): Promise<AgentProces
   };
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 async function drainStderr(stream: ReadableStream<Uint8Array>, append: (text: string) => void) {
   const decoder = new TextDecoder();
   try {
@@ -70,42 +84,4 @@ async function drainStderr(stream: ReadableStream<Uint8Array>, append: (text: st
   } catch {
     // The process is gone; whatever was captured is enough.
   }
-}
-
-function fileSinkStream(sink: Bun.FileSink): WritableStream<Uint8Array> {
-  return new WritableStream<Uint8Array>({
-    async write(chunk) {
-      sink.write(chunk);
-      await sink.flush();
-    },
-    async close() {
-      await sink.end();
-    },
-  });
-}
-
-/** Passes bytes through and reports the first complete stdout line that is not JSON. */
-function jsonLineGuard(onGarbage: (failure: ProbeFailure) => void) {
-  const decoder = new TextDecoder();
-  let pending = "";
-  const check = (line: string) => {
-    const text = line.trim();
-    if (text === "") return;
-    try {
-      JSON.parse(text);
-    } catch {
-      onGarbage(
-        new ProbeFailure("protocol-error", `agent wrote non-JSON to stdout: ${text.slice(0, 200)}`),
-      );
-    }
-  };
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      pending += decoder.decode(chunk, { stream: true });
-      const lines = pending.split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) check(line);
-      controller.enqueue(chunk);
-    },
-  });
 }
