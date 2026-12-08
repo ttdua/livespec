@@ -7,7 +7,7 @@
 
 **Change**: `inputs`
 **Finalized at**: `2026-12-08 02:35`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/inputs`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A (set after push, see PR comment)`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/87`
 
 ---
 
@@ -33,7 +33,9 @@ Deviations from the finalize steps, per AGENTS.md:
 
 ## PR comment
 
-- **PR comment status**: `pending`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/87#issuecomment-7505280332)
+
+No PR existed at push time, so finalize step 11 created PR #87 (`Closes #26`). The outcome is therefore `pr-created`.
 
 ---
 
@@ -53,4 +55,4 @@ Deviations from the finalize steps, per AGENTS.md:
 
 ## Next step
 
-Wait for PR code review; the logic pre-review already happened at the plan gate. After approval, run `/opsx-archive` on `change/inputs`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into `main`.
+Wait for review of PR #87. After approval, run `/opsx-archive` on `change/inputs`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into `main`.
