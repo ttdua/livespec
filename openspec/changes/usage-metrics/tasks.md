@@ -50,10 +50,10 @@ Blocked by: 1, 4, 5
 
 Blocked by: 3, 4, 6
 
-- [ ] 7.1 `UsageDeps` and `traced` helper; `createUsagePrices` (set, remove, list overrides and aliases) and `createUsageSettings` (`get`, `update` with `settings-conflict`/`invalid-settings`)
-- [ ] 7.2 `createUsageReports` with `costs(query)` and `workflow(query)` over records, facts, prices and the catalog
-- [ ] 7.3 `createRetentionSweep` (`run`, `start`, `stop`) over `Scheduler` and `Clock`; daily repeat, failed run logged, shorter retention applied
-- [ ] 7.4 `piPriceCatalog()` adapter over `builtinModels()` with a test against known registry rates
+- [x] 7.1 `UsageDeps` and `traced` helper; `createUsagePrices` (set, remove, list overrides and aliases) and `createUsageSettings` (`get`, `update` with `settings-conflict`/`invalid-settings`)
+- [x] 7.2 `createUsageReports` with `costs(query)` and `workflow(query)` over records, facts, prices and the catalog
+- [x] 7.3 `createRetentionSweep` (`run`, `start`, `stop`) over `Scheduler` and `Clock`; daily repeat, failed run logged, shorter retention applied
+- [x] 7.4 `piPriceCatalog()` adapter over `builtinModels()` with a test against known registry rates
 
 ## 8. Composition root wiring
 
