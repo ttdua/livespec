@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `Projector<DB, E>` and `attachProjectors(db, projectors)` (append per handle, `WeakMap`) in `packages/store/src/projectors.ts`; export them from `packages/store/src/index.ts` and cover them in `public-api.test.ts`
-- [ ] 1.2 Run attached projectors in `transact` (`packages/store/src/transaction.ts`) after `work`, before commit, in attach order, with all recorded events; skip when none; a throwing projector rolls back (tests in `transaction.test.ts`: before commit, rollback, no events, per handle, attaching twice appends)
+- [x] 1.1 Add `Projector<DB, E>` and `attachProjectors(db, projectors)` (append per handle, `WeakMap`) in `packages/store/src/projectors.ts`; export them from `packages/store/src/index.ts` and cover them in `public-api.test.ts`
+- [x] 1.2 Run attached projectors in `transact` (`packages/store/src/transaction.ts`) after `work`, before commit, in attach order, with all recorded events; skip when none; a throwing projector rolls back (tests in `transaction.test.ts`: before commit, rollback, no events, per handle, attaching twice appends)
 
 ## 2. References package and pure core
 
