@@ -31,11 +31,11 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Define the `AgentProbe` port in `src/adapters/ports.ts` (the `ModelRegistry` type is in the domain)
-- [ ] 4.2 Fake ACP agent fixture (`test/fixtures/fake-acp-agent.ts`), a stdio script driven by a JSON scenario argument: models with levels, close capability, hang on `initialize`, no model option; it records the received methods to a file
-- [ ] 4.3 ACP probe adapter (`src/adapters/acp-probe/`: process lifecycle, protocol session, error mapping): spawn, `initialize`, `session/new` in a fresh temp dir, per-model `set_config_option`, `session/close`, kill; map failures to `start-failed`, `timeout`, `protocol-error`; tests against the fixture for each "Agent start check" and "Check outcome" scenario
-- [ ] 4.4 pi registry adapter (`src/adapters/pi-registry.ts`) over `@earendil-works/pi-ai/providers/all` built-ins; test "Seed against pi's real catalog"
-- [ ] 4.5 Scripted probe and static registry fakes (`src/fakes/probe.ts`, `src/fakes/registry.ts`), exported from `./fakes`
+- [x] 4.1 Define the `AgentProbe` port in `src/adapters/ports.ts` (the `ModelRegistry` type is in the domain)
+- [x] 4.2 Fake ACP agent fixture (`test/fixtures/fake-acp-agent.ts`), a stdio script driven by a JSON scenario argument: models with levels, close capability, hang on `initialize`, no model option; it records the received methods to a file
+- [x] 4.3 ACP probe adapter (`src/adapters/acp-probe/`: process lifecycle, protocol session, error mapping): spawn, `initialize`, `session/new` in a fresh temp dir, per-model `set_config_option`, `session/close`, kill; map failures to `start-failed`, `timeout`, `protocol-error`; tests against the fixture for each "Agent start check" and "Check outcome" scenario
+- [x] 4.4 pi registry adapter (`src/adapters/pi-registry.ts`) over `@earendil-works/pi-ai/providers/all` built-ins; test "Seed against pi's real catalog"
+- [x] 4.5 Scripted probe and static registry fakes (`src/fakes/probe.ts`, `src/fakes/registry.ts`), exported from `./fakes`
 
 ## 5. Slot ledger
 
