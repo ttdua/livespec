@@ -39,6 +39,7 @@
 | `BusEvent` | new | `DomainEvent \| AppEvent` | yes |
 | `EventBus` | modified | `subscribe<T extends EventType>(type: T, h: EventHandler<EventOf<T>>): () => void; subscribe<T extends AppEventType>(type: T, h: EventHandler<AppEventOf<T>>): () => void; subscribe(type: "*", h: EventHandler<DomainEvent>): () => void; publish(events: readonly BusEvent[]): Promise<PublishReport>` | yes |
 | `Subscriptions` | modified | `subscribe(type: EventType \| AppEventType \| "*", h: EventHandler<BusEvent>): () => void; deliver(events: readonly BusEvent[], onEach?: (e: BusEvent) => void): Promise<PublishReport>` | no (internal) |
+| `InMemoryEventBus.subscribe` / system bus `subscribe` (implementation signature) | modified | the three `EventBus` overloads, then `subscribe(type: EventType \| AppEventType \| "*", h: EventHandler<never>)` forwarding `h as EventHandler<BusEvent>` to `Subscriptions`. Deviation during apply: `EventHandler<BusEvent>` raises TS2394 against the overloads | no (internal) |
 | `InMemoryEventBus.published` | modified | `readonly BusEvent[]` | yes |
 | `EventBusSubject` | modified | adds `appEvent<T extends AppEventType>(type: T, payload: AppEventPayloads[T]): AppEventOf<T>` | yes (`testing` entry) |
 | `publishAfterCommit` | modified | `(bus: EventBus, events: readonly BusEvent[], logger: Logger) => Promise<void>` | yes (`app` entry) |
