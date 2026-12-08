@@ -112,6 +112,8 @@ async function startUnresolvedBase(ctx: RunnerContext, req: ValidRequest): Promi
 
 function launch(ctx: RunnerContext, run: VerifyRun, req: VerifyRunRequest, busyKey: string): void {
   const controller = new AbortController();
+  // A stop that began while this start was pending: finish as cancelled without running.
+  if (ctx.stopped) controller.abort();
   const flight: InflightRun = {
     controller,
     busyKey,
@@ -160,11 +162,15 @@ export function startRun(
   return traced(ctx.deps.tracer, "verify.start", { targetKind: raw.target.kind }, async (span) => {
     const valid = validateRequest(raw);
     if (!valid.ok) return valid;
-    const result = await queue.run(valid.value.projectId, () =>
-      ctx.stopped
-        ? Promise.resolve(err(domainError("stopped", "the verify runner is stopped")))
-        : startValid(ctx, valid.value),
-    );
+    const result = await queue.run(valid.value.projectId, () => {
+      if (ctx.stopped) {
+        return Promise.resolve(err(domainError("stopped", "the verify runner is stopped")));
+      }
+      const pending = startValid(ctx, valid.value);
+      const tracked = pending.catch(() => undefined).finally(() => ctx.starting.delete(tracked));
+      ctx.starting.add(tracked);
+      return pending;
+    });
     if (result.ok) span.setAttribute("runId", result.value.id);
     return result;
   });

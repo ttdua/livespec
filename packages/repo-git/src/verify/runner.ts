@@ -65,7 +65,9 @@ export function createVerifyRunner(deps: VerifyRunnerDeps): VerifyRunner {
         timer = setTimeout(resolve, deps.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS);
       });
       const drain = async (): Promise<void> => {
-        // A start already past the stopped check may still register a run: sweep until none is left.
+        // Starts past the stopped check register their run late (and it is born aborted):
+        // join them first, then abort and await whatever is in flight.
+        await Promise.allSettled(ctx.starting);
         while (ctx.inflight.size > 0) {
           const pending = [...ctx.inflight.values()];
           for (const flight of pending) flight.controller.abort();

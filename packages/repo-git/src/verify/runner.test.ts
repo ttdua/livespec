@@ -700,6 +700,49 @@ describe("shutdown", () => {
     expect(code(await h.runner.start(request()))).toBe("stopped");
   });
 
+  test("Stop during a pending start leaves no run behind", async () => {
+    let released!: () => void;
+    const gate = new Promise<void>((r) => (released = r));
+    let portCalls = 0;
+    const counting: VerifyPort = {
+      run: (req) => {
+        portCalls++;
+        return abortAware.run(req);
+      },
+    };
+    const h = await make({
+      port: () => counting,
+      wrap: (ws, s) =>
+        passthrough(ws, s, {
+          resolveCommit: async (ref, rev) => {
+            await gate;
+            return ws.resolveCommit(ref, rev);
+          },
+        }),
+    });
+    const starting = h.runner.start(request({ target: target.base() }));
+    await tick();
+    let stopped = false;
+    const stopping = h.runner.stop().then(() => (stopped = true));
+    await tick();
+    expect(stopped).toBe(false);
+    released();
+    const started = await starting;
+    await stopping;
+    if (started.ok) {
+      const stored = must(await h.runner.get(started.value.id));
+      expect([stored.state, stored.outcome, stored.reason]).toEqual([
+        "finished",
+        "cannot-run",
+        "cancelled",
+      ]);
+    }
+    expect(portCalls).toBe(0);
+    expect((await h.worktrees()).filter((w) => w.path.includes(".verify-"))).toEqual([]);
+    expect(h.types()).toEqual(started.ok ? ["verify.started", "verify.finished"] : []);
+    expect(code(await h.runner.start(request()))).toBe("stopped");
+  });
+
   test("Stop gives up after its timeout on a run that ignores the signal", async () => {
     const hung: VerifyPort = { run: () => new Promise(() => {}) };
     const h = await make({ port: () => hung, stopTimeoutMs: 20 });

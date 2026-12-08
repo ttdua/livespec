@@ -97,6 +97,7 @@ async function runCommand(
   signal: AbortSignal,
   secrets: readonly string[],
 ): Promise<VerifyOutcome> {
+  if (signal.aborted) return cannotRun("cancelled");
   const throttle = outputThrottle(ctx, run);
   try {
     let cwd: string;

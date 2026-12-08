@@ -19,6 +19,8 @@ export type RunnerContext = {
   readonly inflight: Map<VerifyRunId, InflightRun>;
   /** Runs whose result is stored but whose cleanup still runs; `wait` joins them. */
   readonly settling: Map<VerifyRunId, Promise<VerifyRun>>;
+  /** Starts past the stopped check that have not yet registered their run; `stop` joins them. */
+  readonly starting: Set<Promise<unknown>>;
   /** Set by `stop`; new starts are refused. */
   stopped: boolean;
 };
@@ -34,6 +36,7 @@ export const createContext = (deps: VerifyRunnerDeps): RunnerContext => ({
   repo: createRunRepository(deps.db),
   inflight: new Map(),
   settling: new Map(),
+  starting: new Set(),
   stopped: false,
 });
 
