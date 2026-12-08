@@ -26,10 +26,10 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 4.1 `locksFor(op, living)` in `domain/locks.ts`: lock keys and scope per op (requirement, capability header, whole capability for rename/removal, glossary term, decision, product/constraints project keys) per design D7
-- [ ] 4.2 `lockHolder(held, wanted, changeId)`: holder of a conflicting lock, including whole-capability vs header/requirement in both directions; own locks never conflict
-- [ ] 4.3 `findConflicts(ops, current)` in `domain/conflicts.ts`: base version vs current version, including removed items and capability-removal `requirementBases`
-- [ ] 4.4 Unit tests for the "Lock granularity" and "Conflict detection in detect mode" scenarios at the domain level
+- [x] 4.1 `locksFor(op, living)` in `domain/locks.ts`: lock keys and scope per op (requirement, capability header, whole capability for rename/removal, glossary term, decision, product/constraints project keys) per design D7
+- [x] 4.2 `lockHolder(held, wanted, changeId)`: holder of a conflicting lock, including whole-capability vs header/requirement in both directions; own locks never conflict
+- [x] 4.3 `findConflicts(ops, current)` in `domain/conflicts.ts`: base version vs current version, including removed items and capability-removal `requirementBases`
+- [x] 4.4 Unit tests for the "Lock granularity" and "Conflict detection in detect mode" scenarios at the domain level
 
 ## 5. Repository port, SQLite adapter and in-memory fake
 
