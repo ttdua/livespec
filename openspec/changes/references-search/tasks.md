@@ -19,10 +19,10 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `referencesMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`): `reference_items` and FTS5 `reference_items_fts` with the trigram tokenizer; test that the tables exist with the tokenizer
-- [ ] 3.2 Item index writer (`src/store/item-index.ts`): upsert replaces the row and its FTS row, remove is idempotent, text capped at 32 000 characters
-- [ ] 3.3 `ItemSource`, `IndexOp`, `IndexedItem` types and `createReferencesProjector(sources)` (`src/server/projector.ts`): dispatch by event type in source order, project from `event.projectId`, wrap source errors with the source name
-- [ ] 3.4 Fake item source in `src/testing/fake-source.ts` (configurable event → ops) and integration tests through `transact` with `attachProjectors`: commit together (with a later projector reading the item), rollback, failing source, removal
+- [x] 3.1 `referencesMigrations` (`src/store/migrations.ts`, `src/store/schema.ts`): `reference_items` and FTS5 `reference_items_fts` with the trigram tokenizer; test that the tables exist with the tokenizer
+- [x] 3.2 Item index writer (`src/store/item-index.ts`): upsert replaces the row and its FTS row, remove is idempotent, text capped at 32 000 characters
+- [x] 3.3 `ItemSource`, `IndexOp`, `IndexedItem` types and `createReferencesProjector(sources)` (`src/server/projector.ts`): dispatch by event type in source order, project from `event.projectId`, wrap source errors with the source name
+- [x] 3.4 Fake item source in `src/testing/fake-source.ts` (configurable event → ops) and integration tests through `transact` with `attachProjectors`: commit together (with a later projector reading the item), rollback, failing source, removal
 
 ## 4. Search and resolution service
 
