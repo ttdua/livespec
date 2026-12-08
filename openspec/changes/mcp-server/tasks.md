@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Scaffold `packages/mcp` from `packages/sample` as `@livespec/mcp` (entries `.`, `./server`, `./testing`). Declare every dependency here: `@livespec/contracts`, `@livespec/references` and `@livespec/store` (`workspace:*`), plus `valibot` `1.6.0`, `@valibot/to-json-schema` `1.8.1`, `kysely` `0.29.9` and `@modelcontextprotocol/sdk` `1.32.2`, all exact. Later groups then never edit `package.json` or `bun.lock`. Add a repo guard test `tests/repo/mcp-guard.test.ts`: the root entry imports nothing from `kysely`, `bun:sqlite`, `@livespec/store` or `@modelcontextprotocol/sdk`. Add an entries test.
-- [ ] 1.2 `defineTool` and the tool types (`src/domain/tool.ts`): name, description, roles, Valibot object `args`, optional `check`, `run`, `ToolContext` with the binding.
-- [ ] 1.3 Forbidden-parameter check (`src/domain/parameter-rules.ts`): split keys into words; walk the JSON Schema recursively through properties, items, unions and additional properties; apply the decision words and the scope keys. Cover every "No decision parameters" and "No scope parameters" scenario.
-- [ ] 1.4 `createToolRegistry()` (`src/services/registry.ts`):
+- [x] 1.1 Scaffold `packages/mcp` from `packages/sample` as `@livespec/mcp` (entries `.`, `./server`, `./testing`). Declare every dependency here: `@livespec/contracts`, `@livespec/references` and `@livespec/store` (`workspace:*`), plus `valibot` `1.6.0`, `@valibot/to-json-schema` `1.8.1`, `kysely` `0.29.9` and `@modelcontextprotocol/sdk` `1.32.2`, all exact. Later groups then never edit `package.json` or `bun.lock`. Add a repo guard test `tests/repo/mcp-guard.test.ts`: the root entry imports nothing from `kysely`, `bun:sqlite`, `@livespec/store` or `@modelcontextprotocol/sdk`. Add an entries test.
+- [x] 1.2 `defineTool` and the tool types (`src/domain/tool.ts`): name, description, roles, Valibot object `args`, optional `check`, `run`, `ToolContext` with the binding.
+- [x] 1.3 Forbidden-parameter check (`src/domain/parameter-rules.ts`): split keys into words; walk the JSON Schema recursively through properties, items, unions and additional properties; apply the decision words and the scope keys. Cover every "No decision parameters" and "No scope parameters" scenario.
+- [x] 1.4 `createToolRegistry()` (`src/services/registry.ts`):
   - `register` throws `ToolRegistrationError` for the name pattern, duplicates, empty or unknown roles, non-object schemas, and forbidden parameters.
   - `list(role)` returns the tools sorted by name.
   - Tests cover the "Tool registration", "Registration checks" and "Role-scoped tool listing" scenarios.
