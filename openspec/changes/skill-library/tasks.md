@@ -25,9 +25,9 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 Folder fetcher (`src/adapters/fetch/folder.ts`): absolute path only, regular files only, skip links and `.git/`, size cap, `not-found`
-- [ ] 3.2 Git fetcher (`src/adapters/fetch/git.ts`): allowed schemes, ref validation (no leading `-`, no whitespace or control characters), shallow fetch of a ref into a temporary folder through repo-git's `CommandRunner`, revision from `HEAD`, temporary folder removed, error mapping; tests against a local fixture repository with `file:` allowed
-- [ ] 3.3 `createSourceFetcher` dispatching by kind (`src/adapters/fetch/index.ts`), exported from `./server`
+- [x] 3.1 Folder fetcher (`src/adapters/fetch/folder.ts`): absolute path only, regular files only, skip links and `.git/`, size cap, `not-found`
+- [x] 3.2 Git fetcher (`src/adapters/fetch/git.ts`): allowed schemes, ref validation (no leading `-`, no whitespace or control characters), shallow fetch of a ref into a temporary folder through repo-git's `CommandRunner`, revision from `HEAD`, temporary folder removed, error mapping; tests against a local fixture repository with `file:` allowed
+- [x] 3.3 `createSourceFetcher` dispatching by kind (`src/adapters/fetch/index.ts`), exported from `./server`
 
 ## 4. File-system delivery adapters
 
