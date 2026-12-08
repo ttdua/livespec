@@ -20,10 +20,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `createInputQueue` with `enqueue` (validation, idempotency, `input.queued` after commit) and `get`/`history`
-- [ ] 3.2 `hasWakingInput(sessionId)`
-- [ ] 3.3 `acknowledge(inputId)` with its refusals and no-op repeat
-- [ ] 3.4 Spans and refusal codes through `traced`; test-support helpers in `src/testing.ts`
+- [x] 3.1 `createInputQueue` with `enqueue` (validation, idempotency, `input.queued` after commit) and `get`/`history`
+- [x] 3.2 `hasWakingInput(sessionId)`
+- [x] 3.3 `acknowledge(inputId)` with its refusals and no-op repeat
+- [x] 3.4 Spans and refusal codes through `traced`; test-support helpers in `src/testing.ts`
 
 ## 4. InputDelivery against the agent session port
 
