@@ -2,7 +2,7 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `review.finished`, `unit.attempt-finished` and `decider.decided` with their payloads to `packages/contracts/src/events/catalog.ts` (`EventPayloads`, `EVENT_TYPE_KEYS` in that order); extend `catalog.test.ts` (23 types, samples, the *Workflow outcome events* scenario)
+- [x] 1.1 Add `review.finished`, `unit.attempt-finished` and `decider.decided` with their payloads to `packages/contracts/src/events/catalog.ts` (`EventPayloads`, `EVENT_TYPE_KEYS` in that order); extend `catalog.test.ts` (23 types, samples, the *Workflow outcome events* scenario)
 
 ## 2. Package scaffold and pricing domain
 
