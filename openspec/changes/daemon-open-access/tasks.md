@@ -47,22 +47,22 @@ Blocked by: none
 
 Blocked by: 3, 4
 
-- [ ] 5.1 In `tests/web/executable.test.ts`:
+- [x] 5.1 In `tests/web/executable.test.ts`:
   - `spawnServer` passes `LIVESPEC_PORT=<freePort()>` unless the launch sets a port, so no test depends on 4317 being free
   - the `tokenUrl`/`authed` helpers are removed, and every test fetches the plain URL
-- [ ] 5.2 Replace the token tests with these tests:
+- [x] 5.2 Replace the token tests with these tests:
   - plain `GET /` is served with no cookie
   - `GET /?t=abc` is served with no cookie set
   - a `localhost` page load gets 307 to `127.0.0.1`
   - `localhost` health is `ok`
-- [ ] 5.3 Replace "skips a busy 4317" with "a busy default port is fatal" (skip when 4317 cannot be held), and "listens on some port by default" with "listens on 4317 by default" (same skip)
-- [ ] 5.4 Update the second-launch, browser-launch and stale-instance tests to expect the plain URL and an instance file without a token
-- [ ] 5.5 Extend the MCP executable test:
+- [x] 5.3 Replace "skips a busy 4317" with "a busy default port is fatal" (skip when 4317 cannot be held), and "listens on some port by default" with "listens on 4317 by default" (same skip)
+- [x] 5.4 Update the second-launch, browser-launch and stale-instance tests to expect the plain URL and an instance file without a token
+- [x] 5.5 Extend the MCP executable test:
   - `POST /mcp` without a bearer token gets 401 with `WWW-Authenticate: Bearer` on both hosts
   - `GET /mcp` on `localhost` is not redirected
   - a foreign Origin gets 403
   - Nothing in the executable issues session tokens yet, so the authenticated path is covered by `serveMcp` in group 4, the first option the issue offers
-- [ ] 5.6 Update `tests/web/telemetry/bundle.test.ts` and `tests/web/telemetry/remote-error.test.ts`:
+- [x] 5.6 Update `tests/web/telemetry/bundle.test.ts` and `tests/web/telemetry/remote-error.test.ts`:
   - pass a free port and fetch the plain URL without a cookie
   - in `remote-error`, drop the "token not in envelopes" assertion
 
