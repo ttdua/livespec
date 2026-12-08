@@ -119,7 +119,7 @@ Each instance MUST be disposed by the scope that owns it: values and singletons 
 - **THEN** the service is not disposed until the `project` scope is disposed
 
 ### Requirement: Composition root
-The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations and the `projects` migrations, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, the local file `Logger`, the no-op `Tracer`, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, and the project and app settings services. The store MUST be created first, so that it is disposed last. Tests SHALL run the same wiring with fakes.
+The web application SHALL build its app container from an `AppConfig` and the user's home directory in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations and the `projects` migrations, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, and the project and app settings services. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
 
 #### Scenario: Container from AppConfig
 - **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
@@ -144,6 +144,14 @@ The web application SHALL build its app container from an `AppConfig` and the us
 #### Scenario: Tea config path reaches the forge services
 - **WHEN** the container is built from an `AppConfig` whose `forge.teaConfigPaths` names a temporary tea config with login `work`
 - **THEN** listing accounts through the resolved account directory includes `work`
+
+#### Scenario: No DSN binds the no-op tracer
+- **WHEN** the container is built from an `AppConfig` without `telemetry.dsn`
+- **THEN** resolving `Tracer` returns the no-op tracer and no Sentry SDK module was evaluated
+
+#### Scenario: DSN binds the Sentry adapters
+- **WHEN** the container is built from an `AppConfig` with `telemetry.dsn` set and a recording SDK fake in place of the Sentry SDK
+- **THEN** resolving `Tracer` returns the Sentry tracer, and disposing the container flushes the telemetry client before the store is closed
 
 ### Requirement: Composition failure cleanup
 If building the app container fails, the composition root MUST close the adapters it already created and reject with the original error.

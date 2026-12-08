@@ -1,4 +1,10 @@
-## ADDED Requirements
+# observability Specification
+
+## Purpose
+
+Defines DSN-gated telemetry for the livespec workbench: errors, traces, logs and performance data from the daemon, the browser and pi-acp go to a Sentry-protocol server such as a self-hosted Rustrak only when `telemetry.dsn` is set, with one shared DSN whose settings reach pi-acp through its spawn environment; release, environment and `service` tags; spans for HTTP requests, outbox effects and pi-acp turns and tool calls; trace propagation from the browser to the daemon and through ACP `_meta` to pi-acp; scrubbing of tokens, secrets and prompt, file and environment contents before send, with one vectors file shared by the TypeScript and Rust scrubbers; and a documented smoke check against a local Rustrak.
+
+## Requirements
 
 ### Requirement: Telemetry is off without a DSN
 The system SHALL send telemetry only when `telemetry.dsn` is set in the app config. Without a DSN, the daemon MUST NOT load or initialise a Sentry SDK, the served page MUST NOT carry telemetry settings, the browser MUST NOT start a Sentry SDK, the pi-acp spawn environment MUST carry no telemetry settings, and no telemetry network call MUST be made by any of the three runtimes.
