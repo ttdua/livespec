@@ -1,0 +1,104 @@
+import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
+import type { DeltaOp, DocItem, ItemVersion, SpecLock } from "../domain/records.ts";
+import { compareCodePoints } from "../domain/text.ts";
+import type { DocsRepository, DocsTx } from "../ports.ts";
+
+type State = {
+  items: Map<DocId, ProjectId>;
+  versions: ItemVersion[];
+  ops: DeltaOp[];
+  locks: SpecLock[];
+};
+
+const emptyState = (): State => ({ items: new Map(), versions: [], ops: [], locks: [] });
+
+class InMemoryTx implements DocsTx {
+  constructor(
+    private readonly state: State,
+    private readonly failFor: ReadonlySet<DocId>,
+  ) {}
+
+  async living(p: ProjectId): Promise<readonly DocItem[]> {
+    const latest = new Map<DocId, ItemVersion>();
+    for (const v of this.state.versions) {
+      if (this.state.items.get(v.itemId) !== p) continue;
+      const current = latest.get(v.itemId);
+      if (current === undefined || v.version > current.version) latest.set(v.itemId, v);
+    }
+    return [...latest.values()]
+      .filter((v) => !v.removed)
+      .sort((a, b) => compareCodePoints(a.itemId, b.itemId))
+      .map(
+        (v) => ({ id: v.itemId, kind: v.kind, version: v.version, content: v.content }) as DocItem,
+      );
+  }
+
+  async history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]> {
+    if (this.state.items.get(itemId) !== p) return [];
+    return this.state.versions
+      .filter((v) => v.itemId === itemId)
+      .sort((a, b) => a.version - b.version);
+  }
+
+  async ops(c: ChangeId): Promise<readonly DeltaOp[]> {
+    return this.state.ops.filter((o) => o.changeId === c).sort((a, b) => a.seq - b.seq);
+  }
+
+  async putOp(op: DeltaOp): Promise<void> {
+    const rest = this.state.ops.filter((o) => o.changeId !== op.changeId || o.itemId !== op.itemId);
+    this.state.ops = [...rest, op];
+  }
+
+  async deleteOp(c: ChangeId, itemId: DocId): Promise<void> {
+    this.state.ops = this.state.ops.filter((o) => o.changeId !== c || o.itemId !== itemId);
+  }
+
+  async locks(p: ProjectId): Promise<readonly SpecLock[]> {
+    return this.state.locks.filter((l) => l.projectId === p);
+  }
+
+  async addLock(l: SpecLock): Promise<void> {
+    const held = this.state.locks.find(
+      (x) => x.projectId === l.projectId && x.key === l.key && x.scope === l.scope,
+    );
+    if (held === undefined) this.state.locks.push(l);
+    else if (held.changeId !== l.changeId) {
+      throw new Error(`lock ${l.key} is held by ${held.changeId}`);
+    }
+  }
+
+  async insertVersion(p: ProjectId, v: ItemVersion): Promise<void> {
+    if (this.failFor.has(v.itemId)) throw new Error(`injected failure for ${v.itemId}`);
+    if (v.version === 1) this.state.items.set(v.itemId, p);
+    this.state.versions.push(v);
+  }
+
+  async clearChange(c: ChangeId): Promise<void> {
+    this.state.ops = this.state.ops.filter((o) => o.changeId !== c);
+    this.state.locks = this.state.locks.filter((l) => l.changeId !== c);
+  }
+}
+
+/** In-memory `DocsRepository`: serialised transactions on a copy, committed on success. */
+export class InMemoryDocsRepository implements DocsRepository {
+  #state = emptyState();
+  #failFor = new Set<DocId>();
+  #chain: Promise<unknown> = Promise.resolve();
+
+  /** Makes `insertVersion` for this item throw. */
+  failVersionInsertFor(itemId: DocId): void {
+    this.#failFor.add(itemId);
+  }
+
+  transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      const copy = structuredClone(this.#state);
+      const value = await work(new InMemoryTx(copy, this.#failFor));
+      this.#state = copy;
+      return value;
+    };
+    const result = this.#chain.then(run, run);
+    this.#chain = result.catch(() => undefined);
+    return result;
+  }
+}

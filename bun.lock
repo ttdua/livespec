@@ -66,6 +66,9 @@
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
       },
+      "devDependencies": {
+        "@livespec/forge": "workspace:*",
+      },
     },
     "packages/forge": {
       "name": "@livespec/forge",

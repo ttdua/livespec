@@ -106,3 +106,15 @@ export type Conflict = {
   readonly baseVersion: number;
   readonly currentVersion: number;
 };
+
+export type ItemVersion = {
+  readonly itemId: DocId;
+  readonly kind: DocKind;
+  readonly version: number;
+  readonly content: ContentOf<DocKind>;
+  readonly removed: boolean;
+  readonly changeId: ChangeId;
+  readonly createdAt: Date;
+};
+
+export type SpecConcurrency = "lock" | "detect";
