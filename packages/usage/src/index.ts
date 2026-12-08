@@ -18,9 +18,13 @@ export {
   type Versioned,
 } from "./domain/settings.ts";
 export {
+  createFactRepository,
+  createUsageFactsProjector,
   PriceRepository,
   SettingsRepository,
   SqliteUsage,
   usageMigrations,
+  type FactQuery,
+  type FactRepository,
   type UsageTables,
 } from "./store/index.ts";
