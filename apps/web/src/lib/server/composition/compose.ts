@@ -19,10 +19,19 @@ import {
 } from "@livespec/forge";
 import { createFileLogger } from "@livespec/logging";
 import { projectsMigrations } from "@livespec/projects";
+import { GitCli } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { ensureDataDir } from "../daemon/data-dir.ts";
 import { AppSettingsToken, type AppDatabase, type Store } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
+
+/** Identity of merge commits the app creates itself; agents commit with their own. */
+const APP_GIT_IDENTITY = {
+  GIT_AUTHOR_NAME: "livespec",
+  GIT_AUTHOR_EMAIL: "livespec@localhost",
+  GIT_COMMITTER_NAME: "livespec",
+  GIT_COMMITTER_EMAIL: "livespec@localhost",
+};
 
 /** Creates the data directory, opens the real adapters from `config`, wires them and ensures app settings for `home`; closes what was opened on failure. */
 export async function composeApp(
@@ -70,6 +79,7 @@ export async function composeApp(
       logger,
       tracer: noopTracer,
       forge,
+      git: new GitCli({ env: APP_GIT_IDENTITY }),
     });
     store = undefined; // the scope owns it now
     try {

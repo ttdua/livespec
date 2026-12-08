@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import {
   InMemoryEventBus,
+  InMemoryGit,
   ManualClock,
   noopLogger,
   noopTracer,
@@ -38,6 +39,7 @@ describe("forge tokens", () => {
       logger: noopLogger,
       tracer: noopTracer,
       forge,
+      git: new InMemoryGit(),
     });
     const connections = app.resolve(ForgeConnectionsToken);
     expect((await connections.connect("github:github.com:bob")).ok).toBe(true);

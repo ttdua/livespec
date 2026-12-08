@@ -4,19 +4,23 @@ import {
   noopLogger,
   InMemoryEventBus,
   noopTracer,
+  InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { projectsMigrations } from "@livespec/projects";
+import { RepoWorkspace } from "@livespec/repo-git";
 import { createTestStore } from "@livespec/store/testing";
 import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
   ForgeConnectionsToken,
+  GitToken,
   IdGeneratorToken,
   ProjectsToken,
+  RepoWorkspaceToken,
   ScopeCheckToken,
   TokenSourceToken,
   type AppDatabase,
@@ -38,6 +42,7 @@ describe("wireApp", () => {
       logger: noopLogger,
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
     });
     expect(app.resolve(ClockToken)).toBe(clock);
     app.resolve(AccountDirectoryToken);
@@ -57,6 +62,26 @@ describe("wireApp", () => {
     await app.dispose();
   });
 
+  test("repo workspace resolves once from the bound git", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const git = new InMemoryGit();
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git,
+    });
+    const workspace = app.resolve(RepoWorkspaceToken);
+    expect(workspace).toBeInstanceOf(RepoWorkspace);
+    expect(app.resolve(RepoWorkspaceToken)).toBe(workspace);
+    expect(app.resolve(GitToken)).toBe(git);
+    await app.dispose();
+  });
+
   test("store is closed last", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const order: string[] = [];
@@ -73,6 +98,7 @@ describe("wireApp", () => {
       logger: { ...noopLogger, close: () => void order.push("logger") },
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
     });
     await app.dispose();
     expect(order).toEqual(["logger", "store"]);
@@ -91,6 +117,7 @@ describe("wireApp", () => {
       logger: noopLogger,
       tracer: noopTracer,
       forge,
+      git: new InMemoryGit(),
     });
     const conn = {
       ref: "github:github.com:bob",

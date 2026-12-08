@@ -20,6 +20,7 @@ describeGitContract("InMemoryGit", () => {
     workDir: "/w",
     writeFile: (dir, path, content) => git.writeFile(dir, path, content),
     readFile: (dir, path) => git.readFile(dir, path),
+    readExcludes: (dir) => git.readExcludes(dir),
   };
 });
 
