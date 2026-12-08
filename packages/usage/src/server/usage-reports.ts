@@ -18,7 +18,7 @@ import { resolvePrice, type PriceCatalog, type ResolvedPrice } from "../domain/p
 import { createFactRepository, PriceRepository, SqliteUsage } from "../store/index.ts";
 import type { UsageDeps } from "./deps.ts";
 import { validateWindow } from "./query-validation.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type CostsQuery = {
   from: Date;

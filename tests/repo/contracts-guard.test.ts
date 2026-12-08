@@ -119,7 +119,7 @@ describe("findViolations", () => {
   });
 });
 
-const ENTRIES = ["index.ts", "fakes/index.ts", "system/index.ts"];
+const ENTRIES = ["index.ts", "fakes/index.ts", "system/index.ts", "app/index.ts"];
 
 function reachable(files: SourceFile[], entry: string): SourceFile[] {
   const byPath = new Map(files.map((file) => [file.path, file]));

@@ -34,6 +34,8 @@ const MODULE_TEXT: Record<string, string> = {
   usage: "Usage records, prices and workflow metrics.",
   flows: "End-to-end flows: ship and merge, fix without spec change, spec init.",
   "web-ui": "The SvelteKit UI: board, dialogs, chat, review dialogs, timelines, settings, usage.",
+  "remote-functions":
+    "Follow-up changes that bring merged or in-progress work in line with the remote functions rules (`30-platform.md` §1b): batch reads, live events, field issues, safe settings reads, live stream transport and tracing. Each issue names the change it revisits and the gaps on `main`.",
 };
 
 const state: {

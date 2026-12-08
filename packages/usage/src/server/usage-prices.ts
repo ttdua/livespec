@@ -3,7 +3,7 @@ import { validateAlias, validateOverride } from "../domain/price-validation.ts";
 import type { ModelAlias, PriceOverride } from "../domain/prices.ts";
 import { PriceRepository } from "../store/index.ts";
 import type { UsageDeps } from "./deps.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type UsagePrices = {
   list(): Promise<{ overrides: readonly PriceOverride[]; aliases: readonly ModelAlias[] }>;

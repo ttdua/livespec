@@ -34,6 +34,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - English for code, docs, comments and commits.
 - Follow the `coding-standards` skill; use `ddd-standards` for business logic and `svelte-coding-standards` for Svelte code.
 - TDD: write the failing test first.
+- GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.

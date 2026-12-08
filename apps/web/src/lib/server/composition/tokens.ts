@@ -16,6 +16,8 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
+import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
+import type { McpTables } from "@livespec/mcp/server";
 import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
@@ -37,6 +39,7 @@ export type AppDatabase = OutboxTables &
   ProjectsTables &
   DocsTables &
   ReferencesTables &
+  McpTables &
   InputsTables &
   PoolsTables &
   UsageTables;
@@ -64,6 +67,10 @@ export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
+export const ToolRegistryToken = token<ToolRegistry>("ToolRegistry");
+export const SessionTokensToken = token<SessionTokens>("SessionTokens");
+export const ToolCallsToken = token<ToolCalls>("ToolCalls");
+export const McpHandlerToken = token<(request: Request) => Promise<Response>>("McpHandler");
 export const ModelPoolsToken = token<ModelPools>("ModelPools");
 export const UsageToken = token<UsagePort>("Usage");
 export const UsageReportsToken = token<UsageReports>("UsageReports");

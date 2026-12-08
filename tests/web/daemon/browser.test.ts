@@ -5,7 +5,7 @@ import {
   type Spawner,
 } from "../../../apps/web/src/lib/server/daemon/browser.ts";
 
-const URL_UNDER_TEST = "http://127.0.0.1:4317/?t=abc";
+const URL_UNDER_TEST = "http://127.0.0.1:4317/";
 
 function fakeChild() {
   const listeners: Record<string, ((arg: unknown) => void)[]> = {};

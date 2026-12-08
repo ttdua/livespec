@@ -1,15 +1,15 @@
 {
   "vectors": [
     {
-      "name": "filters the t parameter in request.url and breadcrumb urls",
+      "name": "keeps the t query parameter",
       "kind": "event",
       "input": {
-        "request": { "url": "http://127.0.0.1:5000/path?t=SECRET&x=1" },
-        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:5000/?a=1&t=SECRET#h" } }]
+        "request": { "url": "http://127.0.0.1:4317/path?t=abc&x=1" },
+        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:4317/?a=1&t=abc#h" } }]
       },
       "expected": {
-        "request": { "url": "http://127.0.0.1:5000/path?t=[Filtered]&x=1" },
-        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:5000/?a=1&t=[Filtered]#h" } }]
+        "request": { "url": "http://127.0.0.1:4317/path?t=abc&x=1" },
+        "breadcrumbs": [{ "data": { "url": "http://127.0.0.1:4317/?a=1&t=abc#h" } }]
       }
     },
     {
@@ -95,7 +95,7 @@
           "cookies": { "a": "b" },
           "data": "payload",
           "env": { "REMOTE_ADDR": "1.2.3.4" },
-          "query_string": "t=SECRET"
+          "query_string": "q=1"
         }
       },
       "expected": { "request": { "url": "http://h/", "method": "GET" } }
@@ -129,7 +129,7 @@
         "exception": {
           "values": [
             {
-              "value": "GET /?t=SECRET failed",
+              "value": "GET /x failed",
               "stacktrace": { "frames": [{ "vars": { "token": "x" } }] }
             }
           ]
@@ -139,7 +139,7 @@
         "exception": {
           "values": [
             {
-              "value": "GET /?t=[Filtered] failed",
+              "value": "GET /x failed",
               "stacktrace": { "frames": [{ "vars": { "token": "[Filtered]" } }] }
             }
           ]
@@ -152,12 +152,12 @@
       "input": {
         "level": "info",
         "body": "pushed with ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8",
-        "attributes": { "prompt": "secret prompt", "route": "/x?t=SECRET", "count": 2 }
+        "attributes": { "prompt": "secret prompt", "route": "/x?q=1", "count": 2 }
       },
       "expected": {
         "level": "info",
         "body": "pushed with [Filtered]",
-        "attributes": { "prompt": "[Filtered]", "route": "/x?t=[Filtered]", "count": 2 }
+        "attributes": { "prompt": "[Filtered]", "route": "/x?q=1", "count": 2 }
       }
     },
     {

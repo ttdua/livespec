@@ -40,6 +40,7 @@ import {
   createProjectService,
   sqliteRepositories,
 } from "@livespec/projects";
+import type { ProjectForge, StatusReader } from "@livespec/mcp";
 import {
   createReferenceSearch,
   createReferencesProjector,
@@ -95,6 +96,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { bindMcp } from "./wire-mcp.ts";
 
 export interface AppAdapters {
   store: Store;
@@ -107,6 +109,10 @@ export interface AppAdapters {
   git: GitPort;
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource[];
+  /** Absent → `unavailable` answers from `get_status`. */
+  statusReader?: StatusReader;
+  /** Absent → `unavailable` answers from `read_forge`. */
+  projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
   agentProbe?: AgentProbe;
   /** Absent → pi's model catalog. */
@@ -147,7 +153,7 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
-  return createRegistry()
+  const base = createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
       WebTelemetryToken,
@@ -238,7 +244,8 @@ export function wireApp(a: AppAdapters): Scope {
       singleton((r) =>
         createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
       ),
-    )
+    );
+  return bindMcp(base, a)
     .bind(GitToken, value(a.git))
     .bind(
       RepoWorkspaceToken,

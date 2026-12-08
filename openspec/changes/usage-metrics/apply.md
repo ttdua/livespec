@@ -5,15 +5,15 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `usage-metrics`
-**Iteration**: `1`
-**Applied at**: `2026-12-08T08:11Z`
+**Iteration**: `2`
+**Applied at**: `2026-12-08T09:40Z` (iteration 2: reconcile with `main`)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`, one combined spec+quality review per task, final whole-branch review by `superspec.task-reviewer` with the `requesting-code-review` method; parallel writer lanes for tasks 1–2 and 3–5)
 
 ---
 
 ## Workspace
 
-- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.usage-metrics`
+- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.usage-metrics` (iteration 1; removed at finalize). Iteration 2 ran on the feature branch in `/Users/naicoi/Projects/oss/livespec.change-usage-metrics`
 - **Worktree branch**: `usage-metrics`
 - **Feature branch**: `change/usage-metrics`
 - **Base branch**: `main`
@@ -22,7 +22,7 @@
 
 ## Commits
 
-- **Range**: `b690f99..3fbdfcf` (this receipt commit follows)
+- **Range**: `b690f99..2932e98` (iteration 1, worktree branch `usage-metrics`); iteration 2 is the merge of `origin/main` into `change/usage-metrics` (this receipt is part of it)
 - **Count**: `28` (lane merges included)
 
 ---
@@ -42,6 +42,7 @@
 - `usage_settings.retention_days` has `check (retention_days between 1 and 3650)` (final review; migration unreleased, edited in place).
 - Extra exported types: `FactQuery`, `RecordedEntry`, `StaticPriceEntry`, `UsageTestbed`; extra internal file `server/query-validation.ts`; test fixtures moved to `src/test-support/metrics-fixtures.ts`. Internal.
 - `costPerMergedChange` divides by the merged facts' change ids (not the records' ids); a merged change with no retained record counts as `priced 0` (task 4 review, matches the spec text). Internal.
+- Iteration 2 (reconcile with `main` before the PR): `main` gained `mcp-server` (#94), the shared helpers (#88, `traced`/`publishAfterCommit` in `@livespec/contracts/app`), open daemon access (#90) and the remote functions docs (#102). Conflicts in `compose.ts`, `wire.ts` and `compose.test.ts` were additive (usage and MCP bindings both kept; usage bindings follow `bindMcp`). `packages/usage/src/server/traced.ts` removed; services import `traced` from `@livespec/contracts/app`. The `composition-root` delta was rebuilt on the new baseline (mcp migrations and services, four MCP scenarios); the `domain-contracts` delta is unchanged (catalog baseline unchanged). `tests/web/mcp-route.test.ts` migrates `usageMigrations`, because the usage facts projector is attached to every wired store. `AppDatabase` includes `McpTables`. Internal.
 
 ---
 

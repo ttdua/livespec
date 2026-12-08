@@ -1,0 +1,20 @@
+{
+  "name": "@livespec/mcp",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*",
+    "@livespec/references": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@valibot/to-json-schema": "1.8.1",
+    "kysely": "0.29.9",
+    "valibot": "1.6.0"
+  }
+}

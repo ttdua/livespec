@@ -8,8 +8,8 @@ final design.** Only the listed decisions are binding once approved.
 ## Opening the app
 
 - `livespec` starts the background app and opens the browser at
-  `http://127.0.0.1:<port>/?t=<token>`; the token becomes a cookie. If the app is
-  already running, the command opens a new tab on that instance.
+  `http://127.0.0.1:<port>/` (port 4317 unless configured; `localhost` works too).
+  If the app is already running, the command opens a new tab on that instance.
 - Several tabs are kept live over SSE. Closing every tab does not stop the app or
   its workers.
 - First run: environment check (`git`, `pi`, `pi-acp`), then **Connections**,

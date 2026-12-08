@@ -1,4 +1,6 @@
-import type { DomainError, Result, Span, SpanAttributes, Tracer } from "@livespec/contracts";
+import type { DomainError } from "../kernel/errors.ts";
+import type { Result } from "../kernel/result.ts";
+import type { Span, SpanAttributes, Tracer } from "../ports/tracer/port.ts";
 
 /** Runs `fn` in a span; a refused result is recorded as `error.code` on the span. */
 export function traced<T, C extends string>(

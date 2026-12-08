@@ -4,7 +4,7 @@ import { changeAppSettings, defaultAppSettings } from "../domain/app-settings.ts
 import { validateAppSettingsPatch } from "../domain/validate-settings.ts";
 import type { AppSettings, HistoryEntry, Versioned } from "../domain/values.ts";
 import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type AppSettingsDeps = Omit<ProjectServiceDeps, "bus" | "ids">;
 

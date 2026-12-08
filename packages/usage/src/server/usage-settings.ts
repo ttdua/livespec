@@ -2,7 +2,7 @@ import { domainError, err, ok, type Async } from "@livespec/contracts";
 import { validateUsageSettings, type UsageSettings, type Versioned } from "../domain/settings.ts";
 import { SettingsRepository } from "../store/index.ts";
 import type { UsageDeps } from "./deps.ts";
-import { traced } from "./traced.ts";
+import { traced } from "@livespec/contracts/app";
 
 export type UsageSettingsService = {
   get(): Promise<Versioned<UsageSettings>>;

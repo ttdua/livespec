@@ -96,7 +96,7 @@
 | `createRetentionSweep` | new | `(deps: UsageDeps & { scheduler?: Scheduler; beforeDelete?: () => Promise<void> }) => RetentionSweep` (default scheduler `setTimeout`; `beforeDelete` is a `/** test hook */`, run after the settings read and before the transaction opens, used to hold or fail a run; as `DispatchLoop.onRun`). Apply deviation: also `settings?: Pick<SettingsRepository, "get">` (test hook, final review: the new `retention_days` CHECK makes an invalid row impossible to insert, so the sweep's refusal of an invalid stored retention is tested by injection); `run()` refuses to delete and logs `warn` when the stored retention fails `validateUsageSettings` | yes |
 | `piPriceCatalog` | new | `() => PriceCatalog` over pi-ai's built-in catalog (`getBuiltinProviders`/`getBuiltinModels`, as `model-pools`' `piModelRegistry`; apply deviation from `builtinModels()`: same data without constructing providers) | yes |
 | `@livespec/usage/testing` | new | `StaticPriceCatalog` (`new StaticPriceCatalog(entries: readonly { provider: string; modelId: string; rates: ModelRates }[])`); `ManualScheduler implements Scheduler` (`advance(ms): void` fires due callbacks synchronously, `pending(): number`); `recordingLogger(): Logger & { entries: RecordedEntry[] }` (apply: `RecordedEntry` and `StaticPriceEntry`, `UsageTestbed` types exported); `usageRecord(overrides?: Partial<UsageRecord>): UsageRecord`; `setupUsage(opts?: { catalog?: PriceCatalog; start?: Date }) => Promise<{ store: TestStore<OutboxTables & UsageTables>; db; deps: UsageDeps; clock: ManualClock; logger; scheduler: ManualScheduler; usage: SqliteUsage; reports: UsageReports; prices: UsagePrices; settings: UsageSettingsService; sweep: RetentionSweep; emit(events: readonly DomainEvent[]): Promise<void> /* one transact recording them */; dispose(): Promise<void> }>` | yes |
-| `AppDatabase` (web) | modified | `... & InputsTables & PoolsTables & UsageTables` | no |
+| `AppDatabase` (web) | modified | `... & InputsTables & PoolsTables & McpTables & UsageTables` (apply: `mcp-server` #94 merged first) | no |
 | `UsageToken`, `UsageReportsToken`, `UsagePricesToken`, `UsageSettingsToken`, `RetentionSweepToken` (web) | new | `token<UsagePort>("Usage")`, `token<UsageReports>("UsageReports")`, `token<UsagePrices>("UsagePrices")`, `token<UsageSettingsService>("UsageSettings")`, `token<RetentionSweep>("RetentionSweep")` | no |
 | `AppAdapters.priceCatalog` / `AppAdapters.scheduler` (web) | modified | `priceCatalog?: PriceCatalog` (absent → `piPriceCatalog()`); `scheduler?: Scheduler` (absent → default) | no |
 
@@ -352,6 +352,7 @@
 - Container from fakes → `wire.test.ts` › "container from fakes"
 - Wired item sources feed the index → `wire.test.ts` (unchanged)
 - Model pools service uses the app store and limits → `compose.test.ts` (unchanged)
+- Data directory from before the mcp migrations, Shared read tools are registered, Unwired status reader answers unavailable, Unwired project forge answers unavailable → `compose.test.ts` / `wire.test.ts` (from `mcp-server` #94, unchanged)
 - Input queue from fakes → `wire.test.ts` (unchanged)
 - Tea config path reaches the forge services → `compose.test.ts` (unchanged)
 - No DSN binds the no-op tracer → `compose.test.ts` (unchanged)
