@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
+import { idOf } from "@livespec/contracts";
 import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
@@ -15,6 +16,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
+  DurableDocsToken,
   EventBusToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
@@ -78,6 +80,7 @@ describe("composeApp", () => {
     app.resolve(ForgeConnectionsToken);
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
+    app.resolve(DurableDocsToken);
     app.resolve(ClockToken);
     app.resolve(IdGeneratorToken);
     app.resolve(TracerToken);
@@ -91,12 +94,44 @@ describe("composeApp", () => {
       .selectFrom("kysely_migration" as never)
       .select("name" as never)
       .execute();
-    expect(migrations.map((m) => (m as { name: string }).name)).toContain(
-      "202612090000_references_create_tables",
-    );
+    const applied = migrations.map((m) => (m as { name: string }).name);
+    expect(applied).toContain("202612080100_docs_create_tables");
+    expect(applied).toContain("202612090000_references_create_tables");
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
+  });
+
+  test("Durable docs service uses the app store", async () => {
+    app = await compose(config());
+    const docs = app.resolve(DurableDocsToken);
+    const project = idOf("project", "project-1");
+    const a = idOf("change", "a");
+    const b = idOf("change", "b");
+    const added = await docs.writeDelta({
+      projectId: project,
+      changeId: a,
+      op: "add",
+      kind: "product",
+      content: { text: "P" },
+    });
+    expect(added.ok).toBe(true);
+    const refused = await docs.writeDelta({
+      projectId: project,
+      changeId: b,
+      op: "add",
+      kind: "product",
+      content: { text: "P" },
+    });
+    expect(!refused.ok && refused.error.code).toBe("spec-locked");
+    expect(!refused.ok && refused.error.message).toBe("spec item locked by a");
+    expect((await docs.applyOnMerge(project, a)).ok).toBe(true);
+    await app.dispose();
+    app = undefined;
+    const db = new Database(join(dir, "livespec.db"), { readonly: true });
+    const rows = db.query("select version from docs_versions").all();
+    db.close();
+    expect(rows).toEqual([{ version: 1 }]);
   });
 
   test("missing data directory is created with mode 0700", async () => {

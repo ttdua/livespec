@@ -8,6 +8,7 @@ import {
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
 import { idOf, type DomainEvent } from "@livespec/contracts";
+import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { projectsMigrations } from "@livespec/projects";
@@ -27,6 +28,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
+  DurableDocsToken,
   ForgeConnectionsToken,
   GitToken,
   IdGeneratorToken,
@@ -42,7 +44,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
-const MODULES = [forgeMigrations, projectsMigrations, referencesMigrations];
+const MODULES = [forgeMigrations, projectsMigrations, docsMigrations, referencesMigrations];
 
 describe("wireApp", () => {
   test("container from fakes", async () => {
@@ -65,6 +67,7 @@ describe("wireApp", () => {
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(DurableDocsToken);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
     const added = await app.resolve(ProjectsToken).add({

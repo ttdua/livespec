@@ -1,6 +1,11 @@
 import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Scope } from "@livespec/di";
 import {
+  createDocsRepository,
+  createDurableDocs,
+  fixedSpecConcurrency,
+} from "@livespec/durable-docs";
+import {
   createAccountDirectory,
   createConnectionRepository,
   createForgeConnections,
@@ -31,6 +36,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ClockToken,
+  DurableDocsToken,
   EventBusToken,
   ForgeConnectionsToken,
   GitToken,
@@ -167,6 +173,19 @@ export function wireApp(a: AppAdapters): Scope {
             logger: r.resolve(LoggerToken),
             tracer: r.resolve(TracerToken),
           }),
+      ),
+    )
+    .bind(
+      DurableDocsToken,
+      singleton(() =>
+        createDurableDocs({
+          repo: createDocsRepository(a.store, a.clock),
+          concurrency: fixedSpecConcurrency("lock"),
+          clock: a.clock,
+          ids: a.ids,
+          logger: a.logger,
+          tracer: a.tracer,
+        }),
       ),
     )
     .build();

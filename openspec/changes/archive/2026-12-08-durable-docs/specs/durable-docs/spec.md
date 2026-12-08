@@ -1,0 +1,268 @@
+## ADDED Requirements
+
+### Requirement: Durable doc records
+The system SHALL store a project's durable docs as items of six kinds: capability (name, purpose, owned paths), requirement (capability, name, text, position, scenarios with WHEN and THEN lines), product (free text), constraints (free text), glossary term (term, definition) and decision (number, title, body, status `accepted` or `superseded`, successor decision when superseded). Names, titles, terms and scenario WHEN and THEN lines are single lines.
+
+#### Scenario: Living docs list every kind
+- **WHEN** a project has one living item of each kind and its living docs are read
+- **THEN** the result holds that capability with its requirement and scenarios, the product text, the constraints text, the glossary term and the decision
+
+### Requirement: Single product and constraints
+A project SHALL have at most one product item and one constraints item. An add of the product or constraints MUST be refused with `invalid-op` when the project already has one, and SHALL take the project's product or constraints lock rather than a lock on the new item only.
+
+#### Scenario: Second product add refused
+- **WHEN** the project has a product item and a change writes an add of the product
+- **THEN** the write fails with `invalid-op`
+
+#### Scenario: Second product add fails on apply in detect mode
+- **WHEN** in `detect` mode changes A and B each add the product and A is applied on merge
+- **THEN** applying B fails with `invalid-docs`
+
+#### Scenario: Concurrent product adds conflict
+- **WHEN** a project has no product, change A writes an add of the product, and change B then writes an add of the product in `lock` mode
+- **THEN** B's write fails with `spec-locked` naming A
+
+### Requirement: Stable item identity
+Each item MUST have a stable id that does not change when its name changes, so a rename keeps the item's history and lock.
+
+#### Scenario: Rename keeps the item id
+- **WHEN** a merged delta changes the name of capability `rate-limit` to `request-limits`
+- **THEN** the capability has the same id as before and its history lists both names
+
+### Requirement: Item versions
+Every accepted edit of an item SHALL create a new version of that item: version 1 for a new item, the previous version plus one otherwise. A version MUST hold the full content of the item, whether it is removed, and the change that produced it. Earlier versions SHALL stay readable. The living docs SHALL be the latest version of each item that is not removed.
+
+#### Scenario: History keeps old versions
+- **WHEN** a requirement is added by one merged change and changed by a second merged change
+- **THEN** its history has version 1 with the first text and version 2 with the second, each naming its change
+
+#### Scenario: Removed item leaves the living docs
+- **WHEN** a merged delta removes a glossary term
+- **THEN** the term is absent from the living docs and its history ends with a removed version
+
+### Requirement: Capability removal removes its requirements
+Removing a capability SHALL also remove every requirement of that capability: the change's own operations on those requirements are dropped, the docs with the delta applied hold none of them, and applying the delta on merge SHALL create a removed version of each living requirement of the capability at that time. In `detect` mode a requirement whose version differs from the one it had when the removal was written, or that was added since, SHALL be reported as a conflict.
+
+#### Scenario: Requirement added since the removal conflicts
+- **WHEN** in `detect` mode change B removes capability `rate-limit`, and change A then adds requirement `Burst` to it and is applied on merge
+- **THEN** B's conflicts list `Burst` with base version 0 and current version 1
+
+#### Scenario: Requirements go with their capability
+- **WHEN** a delta removes capability `rate-limit`, which has requirements `Per-IP cap` and `Burst`, and is applied on merge
+- **THEN** neither requirement is in the living docs, each history ends with a removed version, and `specs/rate-limit/spec.md` is no longer rendered
+
+### Requirement: Draft delta
+Each change SHALL have a draft delta with at most one operation per item: add a new item, change an existing item, or remove an existing item. A change or remove operation MUST record the item's living version at the change's first write of it (its base version); an add records none. Writing a delta MUST NOT change the living docs.
+
+#### Scenario: Base version recorded
+- **WHEN** a change writes a change operation for a requirement whose living version is 3
+- **THEN** the delta holds that operation with base version 3 and the living docs still show version 3
+
+### Requirement: Repeated delta writes
+A later write by the same change to an item in its delta SHALL replace the operation's content and keep its base version. A change of an item added by the same delta SHALL stay an add, and a removal of such an item SHALL delete the operation.
+
+#### Scenario: Second write keeps the base version
+- **WHEN** in `detect` mode, the same change writes that requirement again after another change merged version 4 of it
+- **THEN** the operation holds the new content and base version 3
+
+#### Scenario: Removing an own addition drops it
+- **WHEN** a change adds a glossary term and then removes the same term
+- **THEN** its delta has no operation for that term
+
+### Requirement: Write validation
+A delta write SHALL be refused with `invalid-op` when the content is malformed (unknown kind or operation, wrong field type, a line break in a single-line field, a capability name that is not kebab-case), a changed or removed item is missing from the project or already removed (also by the same delta), or a requirement names a capability that exists neither in the project nor in the delta or that the delta removes. A remove of a decision, product or constraints MUST be refused.
+
+#### Scenario: Decision removal refused
+- **WHEN** a change writes a remove operation for a decision
+- **THEN** the write fails with `invalid-op` and the delta is unchanged
+
+#### Scenario: Change of a missing item refused
+- **WHEN** a change writes a change operation for an item id that does not exist in the project
+- **THEN** the write fails with `invalid-op`
+
+### Requirement: Write check order
+The `invalid-op` checks SHALL run before the lock check. A write that passes them SHALL be accepted even when the docs with the delta applied are invalid; validity is enforced on apply.
+
+#### Scenario: Invalid draft is accepted
+- **WHEN** a change writes an add of a requirement with no scenario
+- **THEN** the write succeeds and validating the change's docs reports the missing scenario
+
+### Requirement: Requirement validation
+The validator SHALL check the living docs, or the living docs with a change's delta applied, and return one error per problem with a code, the rendered file path and the item id. It MUST report a requirement whose text has neither `SHALL` nor `MUST` as a whole, upper-case word, a requirement without a scenario, a scenario without a WHEN line or without a THEN line, and two requirements with the same name in one capability. Docs with no problem SHALL give an empty list.
+
+#### Scenario: Requirement without a scenario fails
+- **WHEN** a delta adds a requirement with text "The API SHALL cap requests." and no scenario, and the change's docs are validated
+- **THEN** the result has an error for that requirement saying it has no scenario
+
+#### Scenario: Requirement without SHALL or MUST fails
+- **WHEN** a requirement text is "The API caps requests."
+- **THEN** validation reports an error for that requirement
+
+#### Scenario: Duplicate requirement names fail
+- **WHEN** two requirements of one capability are both named `Per-IP cap`
+- **THEN** validation reports an error naming the capability
+
+#### Scenario: Valid docs give no errors
+- **WHEN** a capability has one requirement with SHALL text and one scenario with a WHEN and a THEN line, and the glossary term has a definition
+- **THEN** validation returns an empty list
+
+### Requirement: Name and reference validation
+The validator MUST report an empty name, two capabilities with the same name, two glossary terms whose names are equal ignoring case, more than one product or constraints item, a glossary term with an empty definition, two decisions with the same number, and a superseded decision whose successor does not exist.
+
+#### Scenario: Undefined glossary term fails
+- **WHEN** a glossary term `Unit` has an empty definition
+- **THEN** validation reports an error for that term
+
+#### Scenario: Missing successor fails
+- **WHEN** decision 2 is superseded with no successor, or by an id that is not a decision of the project or the delta
+- **THEN** validation reports an error for decision 2
+
+#### Scenario: Superseding keeps the decision number
+- **WHEN** a merged delta changes decision 2 to `superseded` by a new decision
+- **THEN** decision 2 keeps number 2 and the new decision gets the next free number
+
+### Requirement: Rendered file layout
+The renderer SHALL turn the living docs, or the living docs with one change's delta applied, into a list of `specs/` files with path and content, in path order: `specs/<capability>/spec.md` per capability, `specs/product.md` and `specs/constraints.md` when present, `specs/glossary.md` when a term exists (lines `- **<term>**: <definition>`, terms in code-point order), and one decision file per decision.
+
+#### Scenario: Capability spec layout
+- **WHEN** capability `rate-limit` with paths `src/limits/**`, purpose "Caps requests." and requirement `Per-IP cap` with scenario `rejects 101st request` is rendered
+- **THEN** `specs/rate-limit/spec.md` equals the expected fixture byte for byte, with front matter `paths`, `## Purpose`, `## Requirements`, `### Requirement: Per-IP cap` and `#### Scenario: rejects 101st request` with its WHEN and THEN lines
+
+#### Scenario: Delta preview
+- **WHEN** a change's delta adds a requirement and the change's docs are rendered
+- **THEN** the capability's file contains the new requirement and a rendering of the living docs does not
+
+### Requirement: Decision files
+Each decision SHALL be rendered to `specs/decisions/NNNN-<slug>.md` with the number zero-padded to four digits and front matter `status` and, when superseded, `superseded_by`. The slug SHALL be the title in lower case with each run of characters outside `a-z0-9` replaced by `-` and leading and trailing `-` removed, or `decision` when that is empty. Pending decisions SHALL be rendered with the numbers they would get on merge.
+
+#### Scenario: Decision file layout
+- **WHEN** decision 2 titled "Use SQLite, not files!" is superseded by decision 5 and rendered
+- **THEN** its file is `specs/decisions/0002-use-sqlite-not-files.md` and its front matter holds `status: superseded` and `superseded_by: 5`
+
+#### Scenario: Pending decision gets its merge number
+- **WHEN** the living docs have decisions 1 and 2 and a change's delta adds one decision
+- **THEN** the change's rendering has `specs/decisions/0003-<slug>.md` for it
+
+### Requirement: Deterministic rendering
+The same records MUST always render to the same bytes: the output MUST NOT depend on storage or insertion order, time, locale or platform. Text SHALL use LF line endings and each file SHALL end with exactly one newline.
+
+#### Scenario: Rendering twice gives identical bytes
+- **WHEN** the same docs are rendered twice
+- **THEN** both results have the same paths and byte-identical contents
+
+#### Scenario: Insertion order does not matter
+- **WHEN** two stores receive the same glossary terms and capabilities in different orders and each renders its living docs
+- **THEN** the two renderings are byte-identical
+
+#### Scenario: CRLF input is normalised
+- **WHEN** a product text written with CRLF line endings is rendered
+- **THEN** `specs/product.md` has LF line endings and one trailing newline
+
+### Requirement: Spec locks in lock mode
+When the project's `specConcurrency` is `lock` (the default), a change's first write for an item SHALL take a lock for that change. A write by another change that needs a lock held by a different change MUST be refused with `spec-locked` and the message `spec item locked by <change>`, and MUST NOT change any delta or lock. A change writing an item it already holds SHALL not be refused.
+
+#### Scenario: Second change refused with the holder named
+- **WHEN** change `add-cache` has written requirement `Per-IP cap` and change `fix-limits` writes the same requirement in `lock` mode
+- **THEN** the write fails with `spec-locked`, the message names `add-cache`, and `fix-limits` has no operation for that requirement
+
+#### Scenario: Refused write changes nothing
+- **WHEN** a write is refused with `spec-locked`
+- **THEN** the refused change's delta and locks are the same as before the write
+
+### Requirement: Lock lifetime
+A lock SHALL stay held when the change's operation for the item is later deleted, and SHALL be released only when the change is merged or its delta is discarded.
+
+#### Scenario: Lock outlives a dropped operation
+- **WHEN** change A writes an add of glossary term `Unit` and then a remove of the same term
+- **THEN** A's delta has no operation for `Unit` and the project's locks still list A on that item
+
+#### Scenario: Lock released after discard
+- **WHEN** change A holds a lock on a glossary term, A's delta is discarded, and change B then writes that term
+- **THEN** B's write succeeds
+
+#### Scenario: Lock released after merge
+- **WHEN** change A holds the product doc lock, A's delta is applied on merge, and change B then writes the product doc
+- **THEN** B's write succeeds with base version equal to A's new version
+
+### Requirement: Lock granularity
+A lock SHALL cover one requirement with its scenarios; the capability header for a change of purpose or paths; the whole capability for a rename or removal of the capability; one glossary term; one decision; the product doc; or the constraints doc. Adding a new item, other than the product or constraints, SHALL lock only that item. A whole-capability lock MUST conflict with another change's lock on that capability's header or any of its requirements, and the reverse.
+
+#### Scenario: Different requirements do not conflict
+- **WHEN** two changes write two different requirements of the same capability in `lock` mode
+- **THEN** both writes succeed
+
+#### Scenario: Capability rename blocked by a requirement lock
+- **WHEN** change A holds a lock on a requirement of `rate-limit` and change B writes a rename of `rate-limit`
+- **THEN** B's write fails with `spec-locked` naming A
+
+#### Scenario: Rename blocked by a pending requirement add
+- **WHEN** change A adds a new requirement to `rate-limit` and change B writes a rename of `rate-limit`
+- **THEN** B's write fails with `spec-locked` naming A
+
+#### Scenario: Requirement write blocked by a capability lock
+- **WHEN** change A has written the removal of capability `rate-limit` and change B writes a requirement of `rate-limit`
+- **THEN** B's write fails with `spec-locked` naming A
+
+### Requirement: Conflict detection in detect mode
+When the project's `specConcurrency` is `detect`, delta writes SHALL take no lock. The system SHALL report, on request and before applying a delta, every operation whose item's current version differs from its base version, or whose item was removed since, as a conflict with the item id, the base version and the current version.
+
+#### Scenario: Moved base version is reported
+- **WHEN** changes A and B both write requirement `Per-IP cap` at base version 1 in `detect` mode and A is applied on merge
+- **THEN** the conflicts of B list `Per-IP cap` with base version 1 and current version 2
+
+#### Scenario: No conflict when nothing moved
+- **WHEN** change B's operations all have base versions equal to the current versions
+- **THEN** B's conflict list is empty
+
+#### Scenario: Removed item is reported
+- **WHEN** in `detect` mode change B changes a glossary term at base version 1 and change A's merged delta removes that term
+- **THEN** B's conflicts list the term with base version 1 and current version 2
+
+#### Scenario: Detect mode takes no lock
+- **WHEN** two changes write the same requirement in `detect` mode
+- **THEN** both writes succeed and the project holds no lock
+
+### Requirement: Apply on merge
+Applying a change's delta on merge SHALL, in one transaction, create the next version of every item in the delta (version 1 for adds, a removed version for removals), give added decisions the next free numbers in write order, delete the delta, release the change's locks, and return one `doc.version-created` event per new version. Applying an empty delta SHALL succeed with no versions and no events.
+
+#### Scenario: Empty delta releases locks
+- **WHEN** change A adds and then removes a glossary term and its empty delta is applied on merge
+- **THEN** the apply succeeds with no versions and A holds no lock
+
+#### Scenario: Merge produces new versions
+- **WHEN** a delta that changes requirement `Per-IP cap` (version 2) and adds glossary term `Cap` is applied on merge
+- **THEN** the requirement has version 3, the term has version 1, the change's delta is empty, and two `doc.version-created` events are returned with those item ids and versions
+
+#### Scenario: Decisions numbered in write order
+- **WHEN** the living docs have decision 1 and a delta adds decision `B` and then decision `C` and is applied on merge
+- **THEN** `B` is decision 2 and `C` is decision 3
+
+#### Scenario: Rendering after merge equals the preview
+- **WHEN** a change's docs are rendered, then its delta is applied on merge, then the living docs are rendered
+- **THEN** both renderings are byte-identical
+
+### Requirement: Refused apply
+Applying a delta MUST be refused with `spec-conflict` when the delta has conflicts, and with `invalid-docs` when the docs with the delta applied fail validation. A refused apply MUST write nothing.
+
+#### Scenario: Conflicting delta is not applied
+- **WHEN** a delta has a conflict and is applied on merge
+- **THEN** the apply fails with `spec-conflict` listing the conflict and no version is created
+
+#### Scenario: Invalid delta is not applied
+- **WHEN** a delta adds a requirement without a scenario and is applied on merge
+- **THEN** the apply fails with `invalid-docs` and no version is created
+
+### Requirement: Durable docs storage
+The durable docs SHALL be stored in SQLite tables of module `docs`, created by migration `202612080100_docs_create_tables`. A SQLite repository and an in-memory repository SHALL pass the same repository contract tests. Each delta write with its locks, each apply and each discard MUST be atomic.
+
+#### Scenario: Migration applies after earlier modules
+- **WHEN** a database that already ran the store, `forge` and `projects` migrations is migrated with the `docs` migrations
+- **THEN** the four `docs_` tables exist and the earlier tables are unchanged
+
+#### Scenario: Repositories behave the same
+- **WHEN** the same sequence of delta writes, applies and discards runs on the SQLite repository and on the in-memory repository
+- **THEN** both return the same living docs, histories, deltas and locks
+
+#### Scenario: Failed apply rolls back
+- **WHEN** the repository fails while writing the second version of an apply
+- **THEN** no version of that apply exists and the delta and locks are unchanged
