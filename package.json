@@ -14,6 +14,7 @@
     "format:check": "oxfmt --check",
     "test": "bun test",
     "build": "bun run --filter @livespec/web build",
+    "test:e2e": "playwright test",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "@livespec/repo-git": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",
+    "@playwright/test": "1.65.2",
     "@types/bun": "1.4.5",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
