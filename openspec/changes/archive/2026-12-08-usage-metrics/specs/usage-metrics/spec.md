@@ -1,3 +1,7 @@
+## Purpose
+
+Defines `@livespec/usage`: the store of per-step usage records behind `UsagePort`, model prices from pi's model registry with user overrides and aliases, exact cost and token aggregates in which an unpriced model is never counted as zero, workflow facts projected from domain events in the same transaction, the workflow metrics computed from records and facts (cost per change, phase, merged change, unit and round; unit rounds; reviews, stuck requests and decider fallbacks; cache hit rate and cache loss after effort changes; tier mix; time per phase and waiting for the user), and the usage settings with the retention sweep.
+
 ## ADDED Requirements
 
 ### Requirement: Usage package
