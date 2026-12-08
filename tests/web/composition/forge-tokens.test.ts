@@ -40,6 +40,7 @@ describe("forge tokens", () => {
       tracer: noopTracer,
       forge,
       git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     });
     const connections = app.resolve(ForgeConnectionsToken);
     expect((await connections.connect("github:github.com:bob")).ok).toBe(true);

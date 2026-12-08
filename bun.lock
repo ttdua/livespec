@@ -17,6 +17,7 @@
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
         "@livespec/usage": "workspace:*",
@@ -43,6 +44,7 @@
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
         "@livespec/usage": "workspace:*",
@@ -169,6 +171,16 @@
     },
     "packages/sample": {
       "name": "@livespec/sample",
+    },
+    "packages/skills": {
+      "name": "@livespec/skills",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/model-pools": "workspace:*",
+        "@livespec/repo-git": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
     },
     "packages/store": {
       "name": "@livespec/store",
@@ -315,6 +327,8 @@
     "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
+
+    "@livespec/skills": ["@livespec/skills@workspace:packages/skills"],
 
     "@livespec/store": ["@livespec/store@workspace:packages/store"],
 

@@ -29,6 +29,7 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { GitCli } from "@livespec/repo-git";
 import { usageMigrations } from "@livespec/usage";
+import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -92,6 +93,7 @@ export async function composeApp(
       poolsMigrations,
       usageMigrations,
       mcpMigrations,
+      skillsMigrations,
       dialogsMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -119,6 +121,7 @@ export async function composeApp(
       tracer: noopTracer,
       forge,
       git: new GitCli({ env: APP_GIT_IDENTITY }),
+      skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
       dialogItemSources: deps.ui?.dialogItemSources,
       attention: deps.ui?.attention,

@@ -492,7 +492,7 @@
  [
   "platform",
   "skill-library",
-  "App-level skill library: import from git, URL or folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records",
+  "App-level skill library: import from a git repository or a folder, versions, update from source, on by default with per-project disable; per-session skill set and delivery (flag, project-dir, inline), delivery records",
   [
    "sqlite-store",
    "domain-contracts",

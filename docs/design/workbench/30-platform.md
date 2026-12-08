@@ -368,13 +368,13 @@ change that owns the data runs the check.
 
 | Table | Holds |
 |---|---|
-| `skill_source` | git repository and ref, URL, local folder, or bundled |
+| `skill_source` | git repository and ref, or local folder |
 | `skill_version` | source, commit or content hash, files stored under the app data dir, fetched at; immutable |
 | `skill` | name, description, kind (`workflow` from a pack, `shared` such as coding-standards or a UI style), version |
 | `project_skill_setting` | per project: a shared skill **disabled**, or limited to roles or phases. Shared skills in the app library are **enabled in every project by default** (decided); a project turns one off in its settings |
 
 Workflow skills come with the pack version. Shared skills live in an **app-level
-library** (import from a git repository, a URL or a folder, like Multica) and
+library** (import from a git repository or a local folder) and
 apply to every project unless the project disables them. (MCP servers differ:
 a project opts in, because they reach external systems.) **Update from source** creates a new version; new sessions use it,
 running sessions keep theirs (stable prompt prefix, reproducible runs).

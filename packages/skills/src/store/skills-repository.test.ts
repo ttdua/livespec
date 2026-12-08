@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { AgentId, ProjectId, SessionId } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { sql } from "kysely";
+import type { DeliveryRecord } from "../domain/values.ts";
+import { skillsMigrations } from "./migrations.ts";
+import type { SkillsTables } from "./schema.ts";
+import { skillsRepository } from "./skills-repository.ts";
+
+type Db = OutboxTables & SkillsTables;
+const AT = new Date("2026-12-11T10:00:00.000Z");
+const GIT = { kind: "git", url: "https://example.com/r.git", ref: "main" } as const;
+
+describe("skills repository", () => {
+  let store: TestStore<Db>;
+  let repo: ReturnType<typeof skillsRepository>;
+  beforeEach(async () => {
+    store = await createTestStore<Db>({ modules: [skillsMigrations] });
+    repo = skillsRepository(store.db);
+  });
+  afterEach(() => store.dispose());
+
+  const seedSkill = async (name: string) => {
+    const id = await repo.insertSource(GIT, "r1", AT);
+    await repo.insertSkill({
+      name,
+      description: "d",
+      kind: "shared",
+      sourceId: id,
+      latestVersion: 0,
+      orphaned: false,
+    });
+    return id;
+  };
+
+  test("source round trip", async () => {
+    const id = await repo.insertSource(GIT, "r1", AT);
+    expect(await repo.findSource(id)).toEqual({ id, spec: GIT, revision: "r1", fetchedAt: AT });
+    await repo.setSourceRevision(id, "r2", new Date(AT.getTime() + 1000));
+    expect((await repo.listSources())[0]?.revision).toBe("r2");
+  });
+
+  test("version numbers run 1 then 2 and latestVersions follows", async () => {
+    await seedSkill("a");
+    expect(await repo.addVersion("a", { contentHash: "h1", revision: "r", at: AT })).toBe(1);
+    expect(await repo.addVersion("a", { contentHash: "h2", revision: "r", at: AT })).toBe(2);
+    expect((await repo.listVersions("a")).map((v) => v.version)).toEqual([1, 2]);
+    expect(await repo.latestVersions()).toEqual([{ name: "a", version: 2, contentHash: "h2" }]);
+    expect((await repo.findSkill("a"))?.latestVersion).toBe(2);
+  });
+
+  test("orphaned flag and skills of a source", async () => {
+    const id = await seedSkill("a");
+    await repo.setOrphaned("a", true);
+    expect((await repo.listSkillsOfSource(id)).map((s) => s.orphaned)).toEqual([true]);
+  });
+
+  test("putFiles twice stores one row per path and bytes round trip", async () => {
+    const files = [
+      { path: "SKILL.md", bytes: new Uint8Array([0, 1, 255]) },
+      { path: "a/b.txt", bytes: new Uint8Array([7]) },
+    ];
+    await repo.putFiles("h", files);
+    await repo.putFiles("h", files);
+    const back = await repo.readFiles("h");
+    expect(back).toEqual([
+      { path: "SKILL.md", bytes: new Uint8Array([0, 1, 255]) },
+      { path: "a/b.txt", bytes: new Uint8Array([7]) },
+    ]);
+    expect(back[0]?.bytes.constructor).toBe(Uint8Array);
+  });
+
+  test("settings: none gives [], put replaces, delete removes", async () => {
+    const p = "project_1" as ProjectId;
+    expect(await repo.settings(p)).toEqual([]);
+    await repo.putSetting(p, {
+      name: "a",
+      enabled: true,
+      roles: ["implementer"],
+      phaseKinds: null,
+    });
+    await repo.putSetting(p, { name: "a", enabled: false, roles: null, phaseKinds: null });
+    expect(await repo.settings(p)).toEqual([
+      { name: "a", enabled: false, roles: null, phaseKinds: null },
+    ]);
+    await repo.deleteSetting(p, "a");
+    expect(await repo.settings(p)).toEqual([]);
+  });
+
+  test("delivery record round trip keeps item order and warnings", async () => {
+    const record: DeliveryRecord = {
+      sessionId: "session_1" as SessionId,
+      projectId: "project_1" as ProjectId,
+      agentId: "agent_1" as AgentId,
+      role: "implementer",
+      phaseKind: null,
+      packVersionId: null,
+      method: "project-dir",
+      worktreeDir: "/wt",
+      createdAt: AT,
+      items: [
+        {
+          position: 1,
+          name: "b",
+          kind: "shared",
+          version: 1,
+          contentHash: "h",
+          path: null,
+          outcome: "not-delivered",
+          reason: "path-exists",
+        },
+        {
+          position: 0,
+          name: "a",
+          kind: "workflow",
+          version: null,
+          contentHash: "g",
+          path: "/p",
+          outcome: "delivered",
+          reason: null,
+        },
+      ],
+      warnings: [
+        { code: "path-exists", skill: "b", path: ".claude/skills/b" },
+        { code: "skill-collision", skill: "a" },
+      ],
+    };
+    expect(await repo.findDelivery(record.sessionId)).toBeUndefined();
+    await repo.insertDelivery(record);
+    const got = await repo.findDelivery(record.sessionId);
+    expect(got?.items.map((i) => i.position)).toEqual([0, 1]);
+    expect(got?.warnings).toEqual(record.warnings);
+    expect(got).toEqual({ ...record, items: [record.items[1]!, record.items[0]!] });
+  });
+
+  test("a corrupt spec throws and names the source id", async () => {
+    const id = await repo.insertSource(GIT, "r1", AT);
+    await sql`update skill_sources set spec = '{nope' where id = ${id}`.execute(store.db);
+    await expect(repo.findSource(id)).rejects.toThrow(`source ${id}`);
+  });
+});

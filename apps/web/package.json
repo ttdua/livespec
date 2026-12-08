@@ -29,6 +29,7 @@
     "@livespec/projects": "workspace:*",
     "@livespec/references": "workspace:*",
     "@livespec/repo-git": "workspace:*",
+    "@livespec/skills": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",
     "@livespec/usage": "workspace:*",
