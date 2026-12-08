@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `258b1fd..<this receipt commit>`. This is every commit on `skill-library` after the step 0 commits on the feature branch: `d3b8d6d` scaffolds the change and `258b1fd` narrows the design docs.
-- **Count**: 18 commits, `6c01de5`..`d8008cd`, plus this receipt commit.
+- **Range**: `258b1fd..249e69d`. This is every commit on `skill-library` after the step 0 commits on the feature branch: `d3b8d6d` scaffolds the change and `258b1fd` narrows the design docs.
+- **Count**: 18 commits, `6c01de5`..`d8008cd`, plus the receipt commit 249e69d.
 - **Gate**: `bun run check` at `d8008cd` exits 0, with 2023 tests passing and 0 failing across 241 files. Typecheck, lint, format and build also pass.
 
 ---
