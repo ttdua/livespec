@@ -1,0 +1,177 @@
+import { describe, expect, test } from "bun:test";
+import type { AppSettings } from "./values.ts";
+import {
+  validateAppSettings,
+  validateAppSettingsPatch,
+  validateProjectSettings,
+  validateProjectSettingsPatch,
+} from "./validate-settings.ts";
+
+function projectPaths(patch: unknown): string[] {
+  const r = validateProjectSettingsPatch(patch);
+  if (r.ok) throw new Error("expected failure");
+  expect(r.error.code).toBe("invalid-settings");
+  return r.error.details.issues.map((i) => i.path);
+}
+
+const current: AppSettings = {
+  projectsRoot: "/home/u/ls_projects",
+  limits: { totalSessions: 8, shapingSessions: 2 },
+};
+
+function appPaths(patch: unknown): string[] {
+  const r = validateAppSettingsPatch(patch, current);
+  if (r.ok) throw new Error("expected failure");
+  expect(r.error.code).toBe("invalid-settings");
+  return r.error.details.issues.map((i) => i.path);
+}
+
+describe("validateProjectSettingsPatch", () => {
+  test("valid patch is returned", () => {
+    const r = validateProjectSettingsPatch({ mode: "premium", frontier: true });
+    expect(r.ok && r.value).toEqual({ mode: "premium", frontier: true });
+  });
+  test("bad enum values", () => {
+    const p = projectPaths({ planGate: "sometimes", mode: "turbo" });
+    expect(p).toContain("settings.planGate");
+    expect(p).toContain("settings.mode");
+  });
+  test("unknown key", () => {
+    expect(projectPaths({ colour: "red" })).toEqual(["settings.colour"]);
+  });
+  test("wrong type", () => {
+    expect(projectPaths({ frontier: "yes" })).toEqual(["settings.frontier"]);
+  });
+  test("non-object", () => {
+    expect(projectPaths("x")).toEqual(["settings"]);
+  });
+  test("prototype keys are unknown settings, not crashes", () => {
+    expect(projectPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(projectPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+  });
+  test("unknown nested model key", () => {
+    const orchestratorModel = { agentId: "a", modelId: "m", extra: 1 };
+    expect(projectPaths({ orchestratorModel })).toEqual(["settings.orchestratorModel.extra"]);
+  });
+  test("output is built from validated fields", () => {
+    const r = validateProjectSettingsPatch({ orchestratorModel: { agentId: "a", modelId: "m" } });
+    expect(r.ok && (r.value as object)).toEqual({
+      orchestratorModel: { agentId: "a", modelId: "m" },
+    });
+  });
+  test("both model fields required", () => {
+    expect(projectPaths({ orchestratorModel: { modelId: "m" } })).toEqual([
+      "settings.orchestratorModel.agentId",
+    ]);
+  });
+});
+
+describe("validateAppSettingsPatch", () => {
+  test("valid patch", () => {
+    const r = validateAppSettingsPatch({ limits: { totalSessions: 12 } }, current);
+    expect(r.ok && r.value).toEqual({ limits: { totalSessions: 12 } });
+  });
+  test("zero total", () => {
+    expect(appPaths({ limits: { totalSessions: 0 } })).toEqual(["settings.limits.totalSessions"]);
+  });
+  test("relative root", () => {
+    expect(appPaths({ projectsRoot: "projects" })).toEqual(["settings.projectsRoot"]);
+  });
+  test("shaping above total", () => {
+    expect(appPaths({ limits: { shapingSessions: 9 } })).toEqual([
+      "settings.limits.shapingSessions",
+    ]);
+  });
+  test("lowering total below current shaping", () => {
+    expect(appPaths({ limits: { totalSessions: 1 } })).toEqual(["settings.limits.shapingSessions"]);
+  });
+  test("prototype keys and unknown limits keys", () => {
+    expect(appPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+    expect(appPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(appPaths({ limits: JSON.parse('{"__proto__":1}') })).toEqual([
+      "settings.limits.__proto__",
+    ]);
+    expect(appPaths({ limits: { extra: 1 } })).toEqual(["settings.limits.extra"]);
+  });
+  test("null limits", () => {
+    expect(appPaths({ limits: null })).toEqual(["settings.limits"]);
+  });
+});
+
+describe("validateProjectSettings", () => {
+  const full = {
+    connection: "main",
+    orchestratorModel: { agentId: "claude", modelId: "opus" },
+    mode: "budget",
+    frontier: true,
+    planGate: "on-escalation",
+    dependencyBlock: "build",
+    specConcurrency: "detect",
+    workflowPack: "superpowers",
+  };
+  const paths = (v: unknown): string[] => {
+    const r = validateProjectSettings(v);
+    if (r.ok) throw new Error("expected failure");
+    return r.error.details.issues.map((i) => i.path);
+  };
+  test("complete value is returned", () => {
+    const r = validateProjectSettings(full);
+    expect(r.ok && (r.value as unknown)).toEqual(full);
+  });
+  test("missing key is required", () => {
+    const { workflowPack: _omit, ...partial } = full;
+    const r = validateProjectSettings(partial);
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.workflowPack", message: "required" },
+    ]);
+  });
+  test("bad value and unknown key are reported", () => {
+    expect(paths({ ...full, mode: "turbo", colour: "red" })).toEqual([
+      "settings.mode",
+      "settings.colour",
+    ]);
+  });
+  test("non-object", () => {
+    expect(paths(null)).toEqual(["settings"]);
+  });
+});
+
+describe("validateAppSettings", () => {
+  const full = { projectsRoot: "/data", limits: { totalSessions: 8, shapingSessions: 2 } };
+  const paths = (v: unknown): string[] => {
+    const r = validateAppSettings(v);
+    if (r.ok) throw new Error("expected failure");
+    return r.error.details.issues.map((i) => i.path);
+  };
+  test("complete value is returned", () => {
+    const r = validateAppSettings(full);
+    expect(r.ok && r.value).toEqual(full);
+  });
+  test("missing keys are required", () => {
+    expect(paths({})).toEqual(["settings.projectsRoot", "settings.limits"]);
+    expect(paths({ projectsRoot: "/d", limits: { totalSessions: 8 } })).toEqual([
+      "settings.limits.shapingSessions",
+    ]);
+  });
+  test("shaping above total and relative root", () => {
+    expect(
+      paths({ projectsRoot: "rel", limits: { totalSessions: 2, shapingSessions: 5 } }),
+    ).toEqual(["settings.projectsRoot", "settings.limits.shapingSessions"]);
+  });
+  test("non-object", () => {
+    expect(paths("x")).toEqual(["settings"]);
+  });
+});
+
+describe("validateAppSettings unknown keys", () => {
+  test("an unknown top-level key is reported", () => {
+    const r = validateAppSettings({
+      projectsRoot: "/d",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+      extra: 1,
+    });
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.extra", message: "unknown setting" },
+    ]);
+  });
+});

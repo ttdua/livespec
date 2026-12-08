@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Kysely } from "kysely";
+import {
+  SETTINGS,
+  describeRepositoryContract,
+  historyOf,
+  projectOf,
+} from "../testing/repository-contract.ts";
+import { createTestStore } from "@livespec/store/testing";
+import { projectsMigrations } from "./migrations.ts";
+import { sqliteRepositories } from "./index.ts";
+import type { ProjectsTables } from "./schema.ts";
+import type { OutboxTables } from "@livespec/store";
+
+describeRepositoryContract("sqlite", async () => {
+  const store = await createTestStore<OutboxTables & ProjectsTables>({
+    modules: [projectsMigrations],
+  });
+  return { repos: sqliteRepositories(store.db), dispose: () => store.dispose() };
+});
+
+describe("sqlite specifics", () => {
+  let store: Awaited<ReturnType<typeof createTestStore<OutboxTables & ProjectsTables>>>;
+  beforeEach(async () => {
+    store = await createTestStore<OutboxTables & ProjectsTables>({ modules: [projectsMigrations] });
+  });
+  afterEach(() => store.dispose());
+
+  const seed = async () => {
+    const repos = sqliteRepositories(store.db);
+    await repos.projects.insert(projectOf("p1", "api", 1000), historyOf(1, SETTINGS));
+    return repos;
+  };
+  const overwrite = (settings: string) =>
+    store.db.updateTable("projects").set({ settings }).where("id", "=", "p1").execute();
+
+  test("a bad stored value makes the read throw naming the project", async () => {
+    const repos = await seed();
+    await overwrite(JSON.stringify({ mode: "turbo" }));
+    await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(/p1/);
+  });
+
+  test("a stored value missing a key makes the read throw naming the project", async () => {
+    const repos = await seed();
+    const { workflowPack: _omit, ...partial } = SETTINGS;
+    await overwrite(JSON.stringify(partial));
+    await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(
+      /p1.*workflowPack/,
+    );
+    await expect(repos.projects.list()).rejects.toThrow(/p1/);
+  });
+
+  test("corrupt app settings make get reject", async () => {
+    const repos = sqliteRepositories(store.db);
+    await store.db
+      .insertInto("app_settings")
+      .values({ id: 1, version: 1, settings: "not json" })
+      .execute();
+    await expect(repos.appSettings.get()).rejects.toThrow(/app settings/);
+  });
+
+  test("a new repository instance on the same db reads equal settings", async () => {
+    const project = projectOf("p1", "api", 1000);
+    await seed();
+    expect(await sqliteRepositories(store.db).projects.findById(project.id)).toEqual(project);
+  });
+
+  test("a duplicate id rejects instead of mapping to project-exists", async () => {
+    const repos = await seed();
+    await expect(
+      repos.projects.insert(projectOf("p1", "other", 2000), historyOf(1, SETTINGS)),
+    ).rejects.toThrow();
+  });
+
+  test("the unique index maps a repeated repository inserted in a later transaction", async () => {
+    await seed();
+    const result = await store.db
+      .transaction()
+      .execute((trx) =>
+        sqliteRepositories(trx as unknown as Kysely<ProjectsTables>).projects.insert(
+          projectOf("p2", "api", 2000),
+          historyOf(1, SETTINGS),
+        ),
+      );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("project-exists");
+  });
+});

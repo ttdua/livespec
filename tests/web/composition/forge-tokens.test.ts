@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import {
+  InMemoryEventBus,
+  InMemoryGit,
   ManualClock,
   noopLogger,
   noopTracer,
@@ -30,12 +32,14 @@ describe("forge tokens", () => {
     forge.gh.setToken("github.com", "bob", GH);
     forge.tea.set([{ name: "work", url: "https://git.example", user: "dana", token: GITEA }]);
     const app = wireApp({
+      bus: new InMemoryEventBus(),
       store: ts.db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),
       logger: noopLogger,
       tracer: noopTracer,
       forge,
+      git: new InMemoryGit(),
     });
     const connections = app.resolve(ForgeConnectionsToken);
     expect((await connections.connect("github:github.com:bob")).ok).toBe(true);

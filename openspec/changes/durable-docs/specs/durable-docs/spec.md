@@ -253,10 +253,10 @@ Applying a delta MUST be refused with `spec-conflict` when the delta has conflic
 - **THEN** the apply fails with `invalid-docs` and no version is created
 
 ### Requirement: Durable docs storage
-The durable docs SHALL be stored in SQLite tables of module `docs`, created by migration `202612070200_docs_create_tables`. A SQLite repository and an in-memory repository SHALL pass the same repository contract tests. Each delta write with its locks, each apply and each discard MUST be atomic.
+The durable docs SHALL be stored in SQLite tables of module `docs`, created by migration `202612080100_docs_create_tables`. A SQLite repository and an in-memory repository SHALL pass the same repository contract tests. Each delta write with its locks, each apply and each discard MUST be atomic.
 
 #### Scenario: Migration applies after earlier modules
-- **WHEN** a database that already ran the store and `forge` migrations is migrated with the `docs` migrations
+- **WHEN** a database that already ran the store, `forge` and `projects` migrations is migrated with the `docs` migrations
 - **THEN** the four `docs_` tables exist and the earlier tables are unchanged
 
 #### Scenario: Repositories behave the same

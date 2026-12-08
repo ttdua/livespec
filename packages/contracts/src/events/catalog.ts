@@ -65,6 +65,7 @@ export type EventPayloads = {
     readonly state: "pending" | "success" | "failure";
   };
   "doc.version-created": { readonly docId: DocId; readonly version: number };
+  "project.settings-changed": { readonly version: number; readonly changed: readonly string[] };
 };
 
 export type EventType = keyof EventPayloads;
@@ -99,6 +100,7 @@ const EVENT_TYPE_KEYS = {
   "session.ended": true,
   "pull-request.checks-changed": true,
   "doc.version-created": true,
+  "project.settings-changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

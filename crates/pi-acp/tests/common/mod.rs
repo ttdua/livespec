@@ -5,6 +5,8 @@
 // Each test binary links this module but uses a different subset.
 #![allow(dead_code)]
 
+pub mod ingest;
+
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;

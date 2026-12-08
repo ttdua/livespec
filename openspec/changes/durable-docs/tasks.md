@@ -36,7 +36,7 @@ Blocked by: 1
 Blocked by: 1
 
 - [x] 5.1 `DocsRepository` / `DocsTx` ports and `SpecConcurrencySource` port in `src/ports.ts` (design D8, D9)
-- [x] 5.2 `docsMigrations` (module `docs`, migration `202612070200_docs_create_tables`) and `DocsTables` in `src/store/schema.ts` (design D11)
+- [x] 5.2 `docsMigrations` (module `docs`, migration `202612080100_docs_create_tables`) and `DocsTables` in `src/store/schema.ts` (design D11)
 - [x] 5.3 Kysely `createDocsRepository(db, clock)` in `src/store/docs-repository.ts` using `transact`; canonical JSON content encoding
 - [x] 5.4 `InMemoryDocsRepository` (copy-on-write transactions, serialised), `fixedSpecConcurrency` and `recordingLogger` in `src/testing.ts`
 - [x] 5.5 Shared repository contract suite in `packages/durable-docs/test/repository-contract.ts` (forge precedent) run against both repositories, plus migration-after-forge test and fault-injection rollback test

@@ -1,0 +1,198 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type IdGenerator } from "@livespec/contracts";
+import { apiRepo, setupServices } from "./test-support.ts";
+
+let current: Awaited<ReturnType<typeof setupServices>> | undefined;
+const setup = async (options?: Parameters<typeof setupServices>[0]) =>
+  (current = await setupServices(options));
+afterEach(() => current?.dispose());
+
+const must = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
+  if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
+  return r.value;
+};
+
+describe("add", () => {
+  test("adds a project with defaults and a clone path", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    expect(p.clonePath).toBe("/home/u/ls_projects/acme/api");
+    expect(p.settings.version).toBe(1);
+    expect(p.settings.value.mode).toBe("standard");
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+    expect(s.bus.published[0]).toMatchObject({ type: "project.added", projectId: p.id });
+  });
+
+  test("refuses the same repository twice", async () => {
+    const s = await setup();
+    must(await s.projects.add(apiRepo()));
+    const second = await s.projects.add(apiRepo());
+    expect(!second.ok && second.error.code).toBe("project-exists");
+    expect(s.bus.published).toHaveLength(1);
+  });
+
+  test("projects root change affects only later projects", async () => {
+    const s = await setup();
+    const first = must(await s.projects.add(apiRepo()));
+    must(await s.appSettings.change(1, { projectsRoot: "/data/projects" }));
+    const second = must(await s.projects.add(apiRepo("web")));
+    expect(second.clonePath.startsWith("/data/projects/")).toBe(true);
+    expect(must(await s.projects.get(first.id)).clonePath).toBe("/home/u/ls_projects/acme/api");
+  });
+
+  test("invalid add is refused and stores nothing", async () => {
+    const s = await setup();
+    const r = await s.projects.add({ ...apiRepo(), connection: "" });
+    expect(!r.ok && r.error.code).toBe("invalid-settings");
+    expect(s.bus.published).toHaveLength(0);
+    expect(await s.projects.list()).toEqual([]);
+  });
+
+  test("without app settings add throws", async () => {
+    const s = await setup({ ensure: false });
+    await expect(s.projects.add(apiRepo())).rejects.toThrow("app settings missing");
+  });
+});
+
+describe("changeSettings", () => {
+  const added = async () => {
+    const s = await setup();
+    return { s, p: must(await s.projects.add(apiRepo())) };
+  };
+
+  test("mode change emits an event", async () => {
+    const { s, p } = await added();
+    const changed = must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    expect(changed.settings.version).toBe(2);
+    expect(s.bus.published[1]).toMatchObject({
+      type: "project.settings-changed",
+      payload: { version: 2, changed: ["mode"] },
+    });
+  });
+
+  test("only the event leaves the change", async () => {
+    const { s, p } = await added();
+    const seen: string[] = [];
+    s.bus.subscribe("*", (e) => void seen.push(e.type));
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    expect(seen).toEqual(["project.settings-changed"]);
+  });
+
+  test("unchanged values store nothing", async () => {
+    const { s, p } = await added();
+    const same = must(await s.projects.changeSettings(p.id, 1, { mode: "standard" }));
+    expect(same.settings.version).toBe(1);
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+  });
+
+  test("stale version is refused", async () => {
+    const { s, p } = await added();
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    const stale = await s.projects.changeSettings(p.id, 1, { frontier: true });
+    expect(!stale.ok && stale.error.code).toBe("settings-conflict");
+    expect(must(await s.projects.get(p.id)).settings.version).toBe(2);
+  });
+
+  test("every invalid field is reported", async () => {
+    const { s, p } = await added();
+    const r = await s.projects.changeSettings(p.id, 1, { planGate: "sometimes", mode: "turbo" });
+    const paths =
+      !r.ok && r.error.code === "invalid-settings"
+        ? (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path)
+        : [];
+    expect(paths).toContain("settings.planGate");
+    expect(paths).toContain("settings.mode");
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+  });
+
+  test("history lists every version newest first", async () => {
+    const { s, p } = await added();
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    must(await s.projects.changeSettings(p.id, 2, { frontier: true }));
+    const h = must(await s.projects.history(p.id));
+    expect(h.map((e) => e.version)).toEqual([3, 2, 1]);
+    expect(h[2]?.changed).toEqual([]);
+  });
+});
+
+describe("unknown project", () => {
+  test("is refused", async () => {
+    const s = await setup();
+    const id = idOf("project", "nope");
+    for (const r of [
+      await s.projects.changeSettings(id, 1, { mode: "premium" }),
+      await s.projects.get(id),
+      await s.projects.history(id),
+    ]) {
+      expect(!r.ok && r.error.code).toBe("project-not-found");
+    }
+  });
+});
+
+describe("list", () => {
+  test("projects are listed in creation order, not id order", async () => {
+    const projectIds = ["project-z", "project-a"];
+    let n = 0;
+    let e = 0;
+    const ids = {
+      next: (kind: string) => (kind === "project" ? projectIds[n++] : `${kind}-${++e}`),
+    } as IdGenerator;
+    const s = await setup({ ids });
+    const a = must(await s.projects.add(apiRepo()));
+    s.clock.advance(1);
+    const b = must(await s.projects.add(apiRepo("web")));
+    expect([a.id as string, b.id as string]).toEqual(["project-z", "project-a"]);
+    expect((await s.projects.list()).map((p) => p.id)).toEqual([a.id, b.id]);
+  });
+
+  test("empty list", async () => {
+    const s = await setup();
+    expect(await s.projects.list()).toEqual([]);
+  });
+});
+
+describe("tracing and publishing", () => {
+  test("mode change is traced", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    s.tracer.spans.length = 0;
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    expect(s.tracer.spans).toEqual([
+      { name: "projects.change-settings", attributes: { "project.id": p.id } },
+    ]);
+  });
+
+  test("add span carries the new project id", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    expect(s.tracer.spans.at(-1)).toEqual({
+      name: "projects.add-project",
+      attributes: { "project.id": p.id },
+    });
+  });
+
+  test("refusal is visible on the span", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    await s.projects.changeSettings(p.id, 1, { frontier: true });
+    expect(s.tracer.spans.at(-1)?.attributes["error.code"]).toBe("settings-conflict");
+  });
+
+  test("publish failure is logged and the change still succeeds", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    s.bus.subscribe("project.settings-changed", () => {
+      throw new Error("boom");
+    });
+    const r = await s.projects.changeSettings(p.id, 1, { mode: "premium" });
+    expect(r.ok).toBe(true);
+    const warns = s.logger.logs.filter((l) => l.level === "warn");
+    expect(warns).toHaveLength(1);
+    expect(warns[0]?.msg).toBe("event handler failed");
+    expect(warns[0]?.fields?.["eventId"]).toBe(s.bus.published[1]?.id);
+  });
+});

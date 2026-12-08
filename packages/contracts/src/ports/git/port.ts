@@ -60,6 +60,8 @@ export interface GitPort {
   ): G<WorktreeInfo>;
   listWorktrees(repoDir: string): G<readonly WorktreeInfo[]>;
   removeWorktree(repoDir: string, path: string, opts?: { readonly force?: boolean }): G<void>;
+  /** Force-delete a local branch; refuses a branch checked out in a worktree. */
+  deleteBranch(repoDir: string, branch: string): G<void>;
   status(dir: string): G<GitStatus>;
   commitAll(
     dir: string,

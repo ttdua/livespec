@@ -1,0 +1,39 @@
+import { describe, expect, test } from "bun:test";
+import { mapGitError } from "./errors.ts";
+
+const table: [string, string][] = [
+  ["fatal: a branch named 'x' already exists", "exists"],
+  ["fatal: destination path 'd' already exists and is not an empty directory.", "exists"],
+  ["fatal: not a git repository", "not-found"],
+  ["fatal: invalid reference: x", "not-found"],
+  ["fatal: Authentication failed for 'http://h/r.git'", "unauthorized"],
+  ["The requested URL returned error: 401", "unauthorized"],
+  ["The requested URL returned error: 403", "unauthorized"],
+  ["could not read Username for 'http://h': terminal prompts disabled", "unauthorized"],
+  [" ! [rejected] x -> x (non-fast-forward)", "rejected"],
+  ["remote: Repository not found.", "not-found"],
+  ["The requested URL returned error: 404", "not-found"],
+  ["fatal: something odd", "failed"],
+];
+
+describe("mapGitError", () => {
+  for (const [stderr, code] of table) {
+    test(`${stderr} -> ${code}`, () => {
+      expect(mapGitError(stderr)).toBe(code as never);
+    });
+  }
+
+  test("uses the fallback for unknown text", () => {
+    expect(mapGitError("boom", "dirty")).toBe("dirty");
+  });
+
+  test("matches case-insensitively", () => {
+    expect(mapGitError("FATAL: ALREADY EXISTS")).toBe("exists");
+  });
+});
+
+describe("mapGitError ordering", () => {
+  test("a fast-forward refusal is not a rejected push", () => {
+    expect(mapGitError("fatal: Not possible to fast-forward, aborting.")).toBe("not-fast-forward");
+  });
+});

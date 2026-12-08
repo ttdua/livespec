@@ -51,7 +51,7 @@ export interface DocsTables {
 export const docsMigrations: ModuleMigrations = {
   module: "docs",
   migrations: {
-    "202612070200_docs_create_tables": {
+    "202612080100_docs_create_tables": {
       up: async (trx) => {
         await sql`
           create table docs_items (

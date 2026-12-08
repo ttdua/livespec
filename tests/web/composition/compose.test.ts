@@ -6,21 +6,29 @@ import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { idOf } from "@livespec/contracts";
+import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import { createTeaLogins, type ForgeAdapters, type KnownTokens } from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
+  AppSettingsToken,
   ClockToken,
   DurableDocsToken,
+  EventBusToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
   ScopeCheckToken,
   TokenSourceToken,
   LoggerToken,
+  ProjectsToken,
   StoreToken,
+  TracePropagatorToken,
   TracerToken,
+  WebTelemetryToken,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir: string;
@@ -50,8 +58,8 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   giteaProbe: new FakeGiteaProbe(),
   knownTokens,
 });
-const compose = (c: AppConfig, deps: Parameters<typeof composeApp>[1] = {}) =>
-  composeApp(c, { forge: forgeDeps, ...deps });
+const compose = (c: AppConfig, deps: Partial<Parameters<typeof composeApp>[1]> = {}) =>
+  composeApp(c, { home: "/home/u", forge: forgeDeps, ...deps });
 const config = (overrides: DeepPartial<AppConfig> = {}) =>
   testAppConfig({
     ...overrides,
@@ -78,11 +86,15 @@ describe("composeApp", () => {
       .select("name" as never)
       .execute();
     expect(migrations.map((m) => (m as { name: string }).name)).toContain(
-      "202612070200_docs_create_tables",
+      "202612080100_docs_create_tables",
     );
     app.resolve(ClockToken);
     app.resolve(IdGeneratorToken);
     app.resolve(TracerToken);
+    app.resolve(EventBusToken);
+    expect(await app.resolve(ProjectsToken).list()).toEqual([]);
+    expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
+    app.resolve(AppSettingsToken);
     app.resolve(LoggerToken).info("hello");
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     expect(await exists(join(dir, "logs", "livespec.log"))).toBe(true);
@@ -120,6 +132,37 @@ describe("composeApp", () => {
     expect(rows).toEqual([{ version: 1 }]);
   });
 
+  test("missing data directory is created with mode 0700", async () => {
+    const dataDir = join(dir, "missing", "livespec");
+    app = await compose(
+      testAppConfig({ dataDir, storage: { databasePath: join(dataDir, "livespec.db") } }),
+    );
+    expect((await stat(dataDir)).mode & 0o777).toBe(0o700);
+    expect(await exists(join(dataDir, "livespec.db"))).toBe(true);
+  });
+
+  test("app settings default from the home directory", async () => {
+    app = await compose(config());
+    expect(await app.resolve(AppSettingsToken).get()).toEqual({
+      version: 1,
+      value: {
+        projectsRoot: "/home/u/ls_projects",
+        limits: { totalSessions: 8, shapingSessions: 2 },
+      },
+    });
+  });
+
+  test("failed app settings closes the store once", async () => {
+    await expect(compose(config(), { home: "home/u" })).rejects.toThrow(/home/);
+    const path = join(dir, "livespec.db");
+    const reader = new Database(path);
+    expect(reader.query("select count(*) as n from app_settings").get()).toEqual({ n: 0 });
+    reader.close();
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
+    probe.close();
+  });
+
   test("settings reach the adapters", async () => {
     app = await compose(config({ storage: { busyTimeoutMs: 7000 }, log: { level: "warn" } }));
     const res = await app.resolve(StoreToken).executeQuery(rawQuery("pragma busy_timeout"));
@@ -135,7 +178,7 @@ describe("composeApp", () => {
 
   test("failed build closes what was opened", async () => {
     await writeFile(join(dir, "logs"), "not a directory");
-    await expect(composeApp(config())).rejects.toThrow();
+    await expect(compose(config())).rejects.toThrow();
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     // Leaving WAL mode needs exclusive access, so it only succeeds when no connection is left open.
     const probe = new Database(join(dir, "livespec.db"));
@@ -163,7 +206,7 @@ describe("composeApp", () => {
     );
     seed.run("insert into kysely_migration values ('unknown-migration', '2020-01-01')");
     seed.close();
-    await expect(composeApp(config())).rejects.toThrow(/unknown-migration/);
+    await expect(compose(config())).rejects.toThrow(/unknown-migration/);
     const probe = new Database(path);
     expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
     probe.close();
@@ -171,7 +214,7 @@ describe("composeApp", () => {
 
   test("compose rejects when databasePath directory is missing", async () => {
     await expect(
-      composeApp(config({ storage: { databasePath: join(dir, "missing", "livespec.db") } })),
+      compose(config({ storage: { databasePath: join(dir, "missing", "livespec.db") } })),
     ).rejects.toThrow();
   });
 
@@ -212,5 +255,102 @@ describe("composeApp", () => {
     app = await compose(cfg);
     const got = await app.resolve(ForgeConnectionsToken).get("gitea:git.example:work");
     expect(got.ok && got.value.user).toBe("dana");
+  });
+});
+
+/** A stand-in for `@sentry/bun` recording init and close; spans just run their callback. */
+function fakeSentry(onClose: () => Promise<void> | void = () => {}) {
+  const calls = { load: 0, init: 0, close: 0 };
+  const mod = {
+    init: () => void calls.init++,
+    startSpan: (_o: unknown, fn: (s: unknown) => unknown) =>
+      fn({ setAttribute() {}, setStatus() {} }),
+    captureException: () => "id",
+    continueTrace: (_o: unknown, fn: () => unknown) => fn(),
+    getTraceData: () => ({}),
+    logger: { debug() {}, info() {}, warn() {}, error() {} },
+    close: async () => {
+      calls.close++;
+      await onClose();
+      return true;
+    },
+  } as unknown as SentryBunModule;
+  const loadSentry = async () => {
+    calls.load++;
+    return mod;
+  };
+  return { calls, loadSentry };
+}
+
+const DSN = "http://public@127.0.0.1:9/1";
+
+describe("composeApp telemetry gate", () => {
+  test("No DSN binds the no-op tracer", async () => {
+    const { calls, loadSentry } = fakeSentry();
+    app = await compose(config(), { loadSentry });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    expect(calls.load).toBe(0);
+  });
+
+  test("SDK start failure degrades to no telemetry", async () => {
+    const messages: string[] = [];
+    const loadSentry = async (): Promise<SentryBunModule> => {
+      throw new Error("sdk import failed");
+    };
+    app = await compose(config({ telemetry: { dsn: DSN } }), {
+      loadSentry,
+      err: (m) => messages.push(m),
+    });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    expect(messages).toEqual(["livespec: telemetry disabled: sdk import failed"]);
+  });
+
+  test("DSN binds the Sentry adapters", async () => {
+    let storeOpenAtClose: boolean | undefined;
+    let store: Store | undefined;
+    const { calls, loadSentry } = fakeSentry(async () => {
+      storeOpenAtClose = await (store as Store)
+        .selectFrom("store_effects")
+        .selectAll()
+        .execute()
+        .then(
+          () => true,
+          () => false,
+        );
+    });
+    const built = await compose(config({ telemetry: { dsn: DSN } }), { loadSentry });
+    store = built.resolve(StoreToken);
+    expect(calls.init).toBe(1);
+    expect(built.resolve(TracerToken)).not.toBe(noopTracer);
+    expect(built.resolve(WebTelemetryToken).enabled).toBe(true);
+    await built.dispose();
+    expect(calls.close).toBe(1);
+    expect(storeOpenAtClose).toBe(true);
+    await expect(
+      (store as Store).selectFrom("store_effects").selectAll().execute(),
+    ).rejects.toThrow();
+  });
+
+  test("composition failure closes telemetry", async () => {
+    const path = join(dir, "livespec.db");
+    const seed = new Database(path);
+    seed.run("pragma journal_mode = wal");
+    seed.run(
+      "create table kysely_migration (name varchar(255) primary key, timestamp varchar(255) not null)",
+    );
+    seed.run("insert into kysely_migration values ('unknown-migration', '2020-01-01')");
+    seed.close();
+    const { calls, loadSentry } = fakeSentry();
+    await expect(compose(config({ telemetry: { dsn: DSN } }), { loadSentry })).rejects.toThrow(
+      /unknown-migration/,
+    );
+    expect(calls.close).toBe(1);
+    const probe = new Database(path);
+    expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
+    probe.close();
   });
 });

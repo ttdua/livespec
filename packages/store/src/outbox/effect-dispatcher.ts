@@ -1,3 +1,4 @@
+import type { Tracer } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import type { Clock } from "../clock";
 import { DEFAULT_BACKOFF, type BackoffPolicy } from "./backoff";
@@ -17,6 +18,8 @@ export interface EffectDispatcherOptions {
   onError: (error: unknown) => void;
   backoff?: BackoffPolicy;
   scheduler?: Scheduler;
+  /** Wraps each handler attempt in an `outbox.effect` span when set. */
+  tracer?: Tracer;
 }
 
 /** Runs stored effects in order, with retries, recovery and a timer-driven loop. */
@@ -42,6 +45,7 @@ export function createEffectDispatcher(options: EffectDispatcherOptions): Effect
     clock,
     onFailed,
     backoff: options.backoff ?? DEFAULT_BACKOFF,
+    ...(options.tracer === undefined ? {} : { tracer: options.tracer }),
   });
   const loop = new DispatchLoop({
     recover: runner.recover,

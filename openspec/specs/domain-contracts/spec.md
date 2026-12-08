@@ -156,18 +156,18 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 
 #### Scenario: Catalog is closed and complete
 - **WHEN** `EVENT_TYPES` is read
-- **THEN** it lists exactly these 19 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`
+- **THEN** it lists exactly these 20 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`, `project.settings-changed`
 
 #### Scenario: Payloads carry their subjects
 - **WHEN** the payload types are read
-- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`
+- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`; `project.settings-changed` has `version` (the new project settings version) and `changed` (the names of the changed project settings, such as `mode` or `planGate`)
 
 #### Scenario: Handlers switch exhaustively
 - **WHEN** a function switches over `DomainEvent["type"]` with an exhaustiveness check and one catalog type is not handled
 - **THEN** the typecheck fails
 
 ### Requirement: EventBus delivery
-`EventBus` SHALL expose `subscribe(type | "*", handler)`, returning a function that removes the subscription, and `publish(events)`, which delivers the events in array order to every matching handler in subscription order, awaiting each handler before the next. The fake `InMemoryEventBus` SHALL also record every published event in order.
+`EventBus` SHALL expose `subscribe(type | "*", handler)`, returning a function that removes the subscription, and `publish(events)`, which delivers the events in array order to every matching handler in subscription order, awaiting each handler before the next. The fake `InMemoryEventBus` SHALL also record every published event in order. The `system` entry SHALL provide `createEventBus()`, an in-process bus with the same delivery and failure behaviour that does not retain published events, and it SHALL pass the `EventBus` contract suite.
 
 #### Scenario: Delivery follows order
 - **WHEN** handlers A and B subscribe to `change.started` in that order and two `change.started` events are published together
@@ -180,6 +180,10 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 #### Scenario: Unsubscribed handler receives nothing
 - **WHEN** a handler's unsubscribe function is called before an event is published
 - **THEN** the handler is not called
+
+#### Scenario: System bus passes the contract suite
+- **WHEN** `bun run test` runs
+- **THEN** the `EventBus` contract suite runs against the bus returned by `createEventBus()` and passes
 
 ### Requirement: EventBus handler failures
 A handler that throws or rejects MUST NOT stop delivery to other handlers or of later events. `publish` SHALL resolve with the number of handler calls that completed without error and one failure entry (event id and error) per failed call.
@@ -269,7 +273,7 @@ A `ForgePort` adapter SHALL be constructed with the application's marker line an
 - **THEN** the result is an error with code `not-found`
 
 ### Requirement: GitPort repositories and worktrees
-`GitPort` SHALL clone a URL into a directory, read and set a repository config value, append patterns to the local exclude file, fetch from `origin`, add a worktree on a new branch cut from a ref, list worktrees, and remove a worktree, refusing a dirty one unless forced. Credentials SHALL be passed per call and MUST NOT be persisted in the repository config.
+`GitPort` SHALL clone a URL into a directory, read and set a repository config value, append patterns to the local exclude file without repeating a pattern already listed, fetch from `origin`, add a worktree on a new branch cut from a ref, list worktrees, remove a worktree, refusing a dirty one unless forced, and delete a local branch whether or not it is merged, refusing a branch checked out in a worktree. Credentials SHALL be passed per call and MUST NOT be persisted in the repository config. The contract suite's subject SHALL provide a required `readExcludes(repoDir)` fixture hook returning the exclude file's patterns, implemented by every subject of `describeGitContract`.
 
 #### Scenario: Clone checks out the default branch
 - **WHEN** the fixture remote is cloned into an empty directory
@@ -298,6 +302,18 @@ A `ForgePort` adapter SHALL be constructed with the application's marker line an
 #### Scenario: Removing a dirty worktree needs force
 - **WHEN** a worktree with uncommitted changes is removed without `force`, then with `force`
 - **THEN** the first is an error with code `dirty` and the second removes it from the worktree list
+
+#### Scenario: Exclude patterns are not repeated
+- **WHEN** the pattern `.pi/skills/` is appended to the local exclude file twice
+- **THEN** the fixture's reading of the exclude file lists it once
+
+#### Scenario: Unmerged branch is deleted
+- **WHEN** a commit is made on branch `livespec/x` in a worktree, the worktree is removed and branch `livespec/x` is deleted
+- **THEN** the deletion succeeds and resolving `livespec/x` is an error with code `not-found`
+
+#### Scenario: Checked-out or unknown branch is not deleted
+- **WHEN** a branch checked out in a worktree is deleted, then a branch that does not exist is deleted
+- **THEN** the first is an error with code `failed` leaving the branch in place, and the second is an error with code `not-found`
 
 ### Requirement: GitPort commits and history
 `GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), resolve a ref to a sha, and test whether one commit is an ancestor of another.

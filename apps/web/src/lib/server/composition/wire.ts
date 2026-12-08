@@ -1,4 +1,4 @@
-import type { Clock, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Scope } from "@livespec/di";
 import {
   createDocsRepository,
@@ -14,16 +14,36 @@ import {
   type ForgeAdapters,
 } from "@livespec/forge";
 import {
+  createAppSettingsService,
+  createProjectService,
+  sqliteRepositories,
+} from "@livespec/projects";
+import { RepoWorkspace } from "@livespec/repo-git";
+import {
+  noopPropagator,
+  noopWebTelemetry,
+  type DaemonTelemetry,
+  type TracePropagator,
+  type WebTelemetry,
+} from "@livespec/telemetry";
+import {
   AccountDirectoryToken,
+  AppSettingsToken,
   ClockToken,
   DurableDocsToken,
+  EventBusToken,
   ForgeConnectionsToken,
+  GitToken,
   IdGeneratorToken,
   LoggerToken,
+  ProjectsToken,
+  RepoWorkspaceToken,
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
+  TracePropagatorToken,
   TracerToken,
+  WebTelemetryToken,
   type Store,
 } from "./tokens.ts";
 
@@ -31,20 +51,61 @@ export interface AppAdapters {
   store: Store;
   clock: Clock;
   ids: IdGenerator;
+  bus: EventBus;
   logger: Logger & { close?(): void };
   tracer: Tracer;
   forge: ForgeAdapters;
+  git: GitPort;
+  /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
+  telemetry?: DaemonTelemetry;
 }
 
-/** Binds the adapters; the store is bound first so it is disposed last. */
+/**
+ * Binds the adapters and services. Disposal runs in reverse binding order: the store is bound first
+ * so it is disposed last, and telemetry right after it so it flushes after every adapter that logs
+ * or traces.
+ */
 export function wireApp(a: AppAdapters): Scope {
+  const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   return createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
+    .bind(
+      WebTelemetryToken,
+      value<WebTelemetry>(t?.web ?? noopWebTelemetry, { dispose: () => t?.close() }),
+    )
+    .bind(TracePropagatorToken, value<TracePropagator>(t?.propagator ?? noopPropagator))
     .bind(ClockToken, value(a.clock))
     .bind(IdGeneratorToken, value(a.ids))
+    .bind(EventBusToken, value(a.bus))
     .bind(LoggerToken, value<Logger>(a.logger, { dispose: () => a.logger.close?.() }))
-    .bind(TracerToken, value(a.tracer))
+    .bind(TracerToken, value(t?.tracer ?? a.tracer))
+    .bind(
+      ProjectsToken,
+      singleton((r) =>
+        createProjectService({
+          db: r.resolve(StoreToken),
+          repos: sqliteRepositories,
+          clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          bus: r.resolve(EventBusToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
+    .bind(
+      AppSettingsToken,
+      singleton((r) =>
+        createAppSettingsService({
+          db: r.resolve(StoreToken),
+          repos: sqliteRepositories,
+          clock: r.resolve(ClockToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
     .bind(
       AccountDirectoryToken,
       singleton(() => createAccountDirectory({ gh: a.forge.gh, tea: a.forge.tea })),
@@ -83,6 +144,18 @@ export function wireApp(a: AppAdapters): Scope {
           giteaProbe: a.forge.giteaProbe,
           logger: a.logger,
         }),
+      ),
+    )
+    .bind(GitToken, value(a.git))
+    .bind(
+      RepoWorkspaceToken,
+      singleton(
+        (r) =>
+          new RepoWorkspace({
+            git: r.resolve(GitToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
       ),
     )
     .bind(

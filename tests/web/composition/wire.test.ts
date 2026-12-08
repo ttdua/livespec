@@ -2,38 +2,59 @@ import { describe, expect, test } from "bun:test";
 import {
   ManualClock,
   noopLogger,
+  InMemoryEventBus,
   noopTracer,
+  InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
+import { projectsMigrations } from "@livespec/projects";
+import { RepoWorkspace } from "@livespec/repo-git";
 import { createTestStore } from "@livespec/store/testing";
 import {
+  createSentryTracer,
+  noopPropagator,
+  noopWebTelemetry,
+  type DaemonTelemetry,
+} from "@livespec/telemetry";
+import { createRecordingSentry } from "@livespec/telemetry/testing";
+import {
   AccountDirectoryToken,
+  AppSettingsToken,
   ClockToken,
   DurableDocsToken,
   ForgeConnectionsToken,
+  GitToken,
   IdGeneratorToken,
+  TracePropagatorToken,
+  TracerToken,
+  WebTelemetryToken,
+  ProjectsToken,
+  RepoWorkspaceToken,
   ScopeCheckToken,
   TokenSourceToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
+const MODULES = [forgeMigrations, projectsMigrations, docsMigrations];
+
 describe("wireApp", () => {
   test("container from fakes", async () => {
-    await using ts = await createTestStore<AppDatabase>({
-      modules: [forgeMigrations, docsMigrations],
-    });
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const clock = new ManualClock(new Date(0));
+    const bus = new InMemoryEventBus();
     const app = wireApp({
+      bus,
       store: ts.db,
       clock,
       ids: new SequentialIdGenerator(),
       logger: noopLogger,
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
     });
     expect(app.resolve(ClockToken)).toBe(clock);
     app.resolve(AccountDirectoryToken);
@@ -42,13 +63,40 @@ describe("wireApp", () => {
     app.resolve(ScopeCheckToken);
     app.resolve(DurableDocsToken);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    expect(added.ok).toBe(true);
+    expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("repo workspace resolves once from the bound git", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const git = new InMemoryGit();
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git,
+    });
+    const workspace = app.resolve(RepoWorkspaceToken);
+    expect(workspace).toBeInstanceOf(RepoWorkspace);
+    expect(app.resolve(RepoWorkspaceToken)).toBe(workspace);
+    expect(app.resolve(GitToken)).toBe(git);
     await app.dispose();
   });
 
   test("store is closed last", async () => {
-    await using ts = await createTestStore<AppDatabase>({
-      modules: [forgeMigrations, docsMigrations],
-    });
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const order: string[] = [];
     const destroy = ts.db.destroy.bind(ts.db);
     ts.db.destroy = async () => {
@@ -56,12 +104,14 @@ describe("wireApp", () => {
       await destroy();
     };
     const app = wireApp({
+      bus: new InMemoryEventBus(),
       store: ts.db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),
       logger: { ...noopLogger, close: () => void order.push("logger") },
       tracer: noopTracer,
       forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
     });
     await app.dispose();
     expect(order).toEqual(["logger", "store"]);
@@ -69,18 +119,18 @@ describe("wireApp", () => {
   });
 
   test("token cache and known tokens are cleared on dispose", async () => {
-    await using ts = await createTestStore<AppDatabase>({
-      modules: [forgeMigrations, docsMigrations],
-    });
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const forge = fakeForgeAdapters();
     forge.gh.setToken("github.com", "bob", "ghp_X");
     const app = wireApp({
+      bus: new InMemoryEventBus(),
       store: ts.db,
       clock: new ManualClock(new Date(0)),
       ids: new SequentialIdGenerator(),
       logger: noopLogger,
       tracer: noopTracer,
       forge,
+      git: new InMemoryGit(),
     });
     const conn = {
       ref: "github:github.com:bob",
@@ -93,5 +143,63 @@ describe("wireApp", () => {
     expect(forge.knownTokens.list()).toEqual(["ghp_X"]);
     await app.dispose();
     expect(forge.knownTokens.list()).toEqual([]);
+  });
+});
+
+describe("wireApp telemetry", () => {
+  const fakeTelemetry = (order: string[]): DaemonTelemetry => {
+    const api = createRecordingSentry();
+    return {
+      api,
+      tracer: createSentryTracer(api),
+      web: { ...noopWebTelemetry, enabled: true },
+      propagator: { inject: () => ({ "sentry-trace": "x" }) },
+      close: async () => void order.push("telemetry"),
+    };
+  };
+
+  test("telemetry is closed after the logger and before the store", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const order: string[] = [];
+    const destroy = ts.db.destroy.bind(ts.db);
+    ts.db.destroy = async () => {
+      order.push("store");
+      await destroy();
+    };
+    const telemetry = fakeTelemetry(order);
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: { ...noopLogger, close: () => void order.push("logger") },
+      tracer: noopTracer,
+      telemetry,
+    });
+    expect(app.resolve(TracerToken)).toBe(telemetry.tracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(telemetry.web);
+    expect(app.resolve(TracePropagatorToken)).toBe(telemetry.propagator);
+    await app.dispose();
+    expect(order).toEqual(["logger", "telemetry", "store"]);
+  });
+
+  test("without telemetry the web telemetry and propagator are no-ops", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+    });
+    expect(app.resolve(TracerToken)).toBe(noopTracer);
+    expect(app.resolve(WebTelemetryToken)).toBe(noopWebTelemetry);
+    expect(app.resolve(TracePropagatorToken)).toBe(noopPropagator);
+    await app.dispose();
   });
 });

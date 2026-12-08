@@ -1,0 +1,13 @@
+{
+  "name": "@livespec/repo-git",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*"
+  }
+}

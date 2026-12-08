@@ -32,7 +32,14 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "session.ended": { sessionId: idOf("session", "session-1"), reason: "closed" },
   "pull-request.checks-changed": { changeId, number: 1, state: "success" },
   "doc.version-created": { docId: idOf("doc", "doc-1"), version: 1 },
+  "project.settings-changed": { version: 2, changed: ["mode"] },
 };
+
+const settingsPayload: EventPayloads["project.settings-changed"] = {
+  version: 2,
+  changed: ["mode"],
+};
+void settingsPayload;
 
 function build<T extends EventType>(type: T): EventOf<T> {
   return {
@@ -77,7 +84,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 19 types in catalog order without duplicates", () => {
+  test("lists the 20 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -98,8 +105,9 @@ describe("event catalog", () => {
       "session.ended",
       "pull-request.checks-changed",
       "doc.version-created",
+      "project.settings-changed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(19);
+    expect(new Set(EVENT_TYPES).size).toBe(20);
   });
 
   test("one payload sample per type builds an event of that type", () => {

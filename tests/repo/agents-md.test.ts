@@ -31,3 +31,9 @@ test("names layout and conventions", () => {
     expect(agents).toContain(text);
   }
 });
+
+test("documents the Rustrak telemetry smoke check", () => {
+  const start = agents.indexOf("## Telemetry smoke check (Rustrak)");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(agents.slice(start)).toContain("LIVESPEC_TELEMETRY_DSN");
+});
