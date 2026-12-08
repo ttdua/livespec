@@ -757,11 +757,9 @@ describe("shutdown", () => {
     const began = performance.now();
     await h.runner.stop();
     expect(performance.now() - began).toBeLessThan(1000);
-    // The serial queue holds a later start of the same project behind the hung one (see report).
-    const later = h.runner.start(request());
+    expect(code(await h.runner.start(request()))).toBe("stopped");
     released();
     await starting;
-    expect(code(await later)).toBe("stopped");
   });
 
   test("Stop gives up after its timeout on a run that ignores the signal", async () => {

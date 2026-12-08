@@ -162,6 +162,8 @@ export function startRun(
   return traced(ctx.deps.tracer, "verify.start", { targetKind: raw.target.kind }, async (span) => {
     const valid = validateRequest(raw);
     if (!valid.ok) return valid;
+    // Refuse at once after stop; starts already queued are re-checked inside the queue.
+    if (ctx.stopped) return err(domainError("stopped", "the verify runner is stopped"));
     const result = await queue.run(valid.value.projectId, () => {
       if (ctx.stopped) {
         return Promise.resolve(err(domainError("stopped", "the verify runner is stopped")));
