@@ -8,7 +8,7 @@ export type DialogDraftsTables = {
 export const dialogsMigrations: ModuleMigrations = {
   module: "dialogs",
   migrations: {
-    "202612080100_dialogs_create_drafts": {
+    "202612120000_dialogs_create_drafts": {
       up: async (trx) => {
         await trx.schema
           .createTable("dialog_drafts")

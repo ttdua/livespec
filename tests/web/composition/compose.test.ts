@@ -14,10 +14,12 @@ import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/tes
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
+import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { usageMigrations } from "@livespec/usage";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
@@ -140,7 +142,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612080100_inputs_create_tables");
     expect(applied).toContain("202612100000_pools_create_tables");
     expect(applied).toContain("202612100100_usage_create_tables");
-    expect(applied).toContain("202612080100_dialogs_create_drafts");
+    expect(applied).toContain("202612120000_dialogs_create_drafts");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -350,6 +352,26 @@ describe("composeApp", () => {
     app = await compose(cfg);
     const got = await app.resolve(ForgeConnectionsToken).get("gitea:git.example:work");
     expect(got.ok && got.value.user).toBe("dana");
+  });
+
+  test("a data directory migrated before the dialogs module still starts", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
+      [],
+    );
   });
 
   test("a data directory migrated before the mcp module still starts", async () => {

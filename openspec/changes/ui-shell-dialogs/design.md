@@ -56,7 +56,7 @@ Tailwind CSS 4 through `@tailwindcss/vite`; shadcn-svelte initialised with `comp
 - "Content changed": the dialog keeps the version it rendered; when `watchItems` yields another version for it it shows the banner and a Reload action (`getItem(ref).refresh()` and adopt the new version); the dialog exposes `stale` to its main panel so request dialogs can disable their answer buttons.
 
 ### D7 Drafts
-- Table `dialog_drafts (key text primary key, value text not null, updated_at integer not null)`, migration module `dialogs`, migration `202612080100_dialogs_create_drafts` (the store's migration names allow only `[a-z][a-z0-9]*` module names). `key` is `<kind>:<id>`.
+- Table `dialog_drafts (key text primary key, value text not null, updated_at integer not null)`, migration module `dialogs`, migration `202612120000_dialogs_create_drafts` (the store's migration names allow only `[a-z][a-z0-9]*` module names). `key` is `<kind>:<id>`.
 - `DialogDrafts { get(key), save(key, value), clear(key) }` repository in `features/dialogs/server/`, bound as `DialogDraftsToken`; the drafts module adds `DialogDraftsTables` to `AppDatabase`.
 - Remote: `getDraft(key)` (`query`), `saveDraft({ key, value })` and `clearDraft(key)` (`command`). Valibot: key pattern as D3, value any JSON whose serialised size is at most 64 KiB (trust boundary).
 - Hook `useDialogDraft(key)` loads once, saves 500 ms after the last change, and flushes a pending save in its own teardown (the dialog unmounting on close); `saveDraft` updates the client cache with `getDraft(key).set(value)`. The kind decides when to `clear()` (after submit).

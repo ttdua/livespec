@@ -38,7 +38,7 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [x] 5.1 `dialogs` migration `202612080100_dialogs_create_drafts` and `DialogDraftsTables` in `src/lib/features/dialogs/server/drafts.store.ts`
+- [x] 5.1 `dialogs` migration `202612120000_dialogs_create_drafts` and `DialogDraftsTables` in `src/lib/features/dialogs/server/drafts.store.ts`
 - [x] 5.2 `DialogDrafts` repository (`get`, `save`, `clear`) in `server/drafts.repository.ts`, tested on a test store
 - [x] 5.3 Valibot draft schemas in `schemas/draft.schema.ts` (key pattern, 64 KiB serialised UTF-8 limit) with tests
 - [x] 5.4 `DialogItemSource` and `DialogItemSources` in `src/lib/features/dialogs/server/item-source.ts` (`ItemView`, `RelatedRow` live in `domain/item-view.ts` from group 2); `AttentionSource` and `noAttention` in `src/lib/features/shell/server/attention.ts`
