@@ -35,9 +35,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 Schema types `UsageTables` and migration module `usage` (records, five fact tables, prices, aliases, settings); migration test on `createTestStore`
-- [ ] 5.2 `SqliteUsage` implementing `UsagePort` (insert-or-compare, throw on bad counts, indexed list, `deleteBefore`); run `describeUsageContract`; restart test on a file store
-- [ ] 5.3 Price repository (overrides, aliases) and settings repository (default row, versioned update)
+- [x] 5.1 Schema types `UsageTables` and migration module `usage` (records, five fact tables, prices, aliases, settings); migration test on `createTestStore`
+- [x] 5.2 `SqliteUsage` implementing `UsagePort` (insert-or-compare, throw on bad counts, indexed list, `deleteBefore`); run `describeUsageContract`; restart test on a file store
+- [x] 5.3 Price repository (overrides, aliases) and settings repository (default row, versioned update)
 
 ## 6. Store: facts projector and retention queries
 
