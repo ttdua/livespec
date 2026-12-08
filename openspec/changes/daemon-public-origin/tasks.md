@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add handler tests in `packages/adapter-bun/test/handler.test.ts` for `set_origin`: rewrite onto the set origin, precedence over `ORIGIN`, `paths.origin` stays in effect, invalid values throw and leave the origin unchanged, upstream `https` derivation without a set origin
-- [ ] 1.2 Implement `set_origin` in `packages/adapter-bun/src/handler.js` and pass it as `setOrigin` from `src/entry.js`; add `setOrigin` to `EntryContext` in `index.d.ts`
-- [ ] 1.3 Move `src/handler.js` from `UNCHANGED_SHA256` to the changed set in `test/upstream-data.ts` (pristine hash kept in `UPSTREAM_ORIGINAL`); update the README entry contract, differences table and diff listing
+- [x] 1.1 Add handler tests in `packages/adapter-bun/test/handler.test.ts` for `set_origin`: rewrite onto the set origin, precedence over `ORIGIN`, `paths.origin` stays in effect, invalid values throw and leave the origin unchanged, upstream `https` derivation without a set origin
+- [x] 1.2 Implement `set_origin` in `packages/adapter-bun/src/handler.js` and pass it as `setOrigin` from `src/entry.js`; add `setOrigin` to `EntryContext` in `index.d.ts`
+- [x] 1.3 Move `src/handler.js` from `UNCHANGED_SHA256` to the changed set in `test/upstream-data.ts` (pristine hash kept in `UPSTREAM_ORIGINAL`); update the README entry contract, differences table and diff listing
 
 ## 2. Daemon sets the loopback origin
 
