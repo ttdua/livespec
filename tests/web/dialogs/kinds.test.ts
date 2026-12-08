@@ -14,8 +14,14 @@ describe("dialog kinds", () => {
     expect(dialogKind("fixture")).toBe(fixture);
   });
 
-  test("registering the same kind again throws", () => {
-    expect(() => registerDialogKinds([fixture])).toThrow();
+  test("registering the same kind object again is a no-op", () => {
+    // The layout module re-evaluates on HMR and registers the same objects again.
+    expect(() => registerDialogKinds([fixture])).not.toThrow();
+    expect(dialogKind("fixture")).toBe(fixture);
+  });
+
+  test("registering another object under a taken kind throws", () => {
+    expect(() => registerDialogKinds([{ ...fixture }])).toThrow();
   });
 
   test("an unknown kind is undefined", () => {
