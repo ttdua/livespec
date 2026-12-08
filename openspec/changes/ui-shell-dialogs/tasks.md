@@ -29,10 +29,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 4.1 `signalStream(subscribe, abort)` in `src/lib/server/live/signal-stream.ts` with tests: coalescing, unsubscribe on `return()`, abort while `next()` is pending ends it and unsubscribes
-- [ ] 4.2 `watchEvents(bus, types, concerns)` adapter from `EventBus` to the signal subscription, tested with `InMemoryEventBus`
-- [ ] 4.3 `liveValue(read, subscribe, abort)` async generator: subscribe first, yield first value, re-read per signal, yield only when changed; tests
-- [ ] 4.4 `appScope()` in `src/lib/server/composition/app-scope.ts` (installed app or the dev holder moved from `hooks.server.ts`) with a test
+- [x] 4.1 `signalStream(subscribe, abort)` in `src/lib/server/live/signal-stream.ts` with tests: coalescing, unsubscribe on `return()`, abort while `next()` is pending ends it and unsubscribes
+- [x] 4.2 `watchEvents(bus, types, concerns)` adapter from `EventBus` to the signal subscription, tested with `InMemoryEventBus`
+- [x] 4.3 `liveValue(read, subscribe, abort)` async generator: subscribe first, yield first value, re-read per signal, yield only when changed; tests
+- [x] 4.4 `appScope()` in `src/lib/server/composition/app-scope.ts` (installed app or the dev holder moved from `hooks.server.ts`) with a test
 
 ## 5. Drafts storage and composition wiring
 
