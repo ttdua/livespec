@@ -70,11 +70,11 @@ Blocked by: 3, 4
 
 Blocked by: none
 
-- [ ] 6.1 Update `packages/telemetry/src/scrub.vectors.json`:
+- [x] 6.1 Update `packages/telemetry/src/scrub.vectors.json`:
   - replace the `t`-parameter vector with "keeps the t query parameter" (URL unchanged)
   - replace `?t=SECRET` in the other vectors with neutral text
-- [ ] 6.2 Remove the `[?&;]t=` pattern from `packages/telemetry/src/scrub.ts`, and adjust `scrub.test.ts` and `web.test.ts` (`/?q=SECRET`)
-- [ ] 6.3 Remove the `t=` pattern from `crates/pi-acp/src/scrub.rs`, and adjust the idempotence test and the `crates/pi-acp/src/telemetry.rs` transport test to use a forge-token string
+- [x] 6.2 Remove the `[?&;]t=` pattern from `packages/telemetry/src/scrub.ts`, and adjust `scrub.test.ts` and `web.test.ts` (`/?q=SECRET`)
+- [x] 6.3 Remove the `t=` pattern from `crates/pi-acp/src/scrub.rs`, and adjust the idempotence test and the `crates/pi-acp/src/telemetry.rs` transport test to use a forge-token string
 
 ## 7. Docs, convention and main-spec Purpose lines
 
