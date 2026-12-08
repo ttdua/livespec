@@ -11,3 +11,7 @@ export function installApp(scope: Scope): void {
 export function currentApp(): Scope | undefined {
   return (globalThis as Holder)[KEY];
 }
+
+export function uninstallApp(): void {
+  delete (globalThis as Holder)[KEY];
+}
