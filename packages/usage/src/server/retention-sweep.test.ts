@@ -103,9 +103,13 @@ function gate() {
 
 test("a slow run delays the next schedule", async () => {
   const g = gate();
-  const b = await bed(() => g.opened);
+  let held = false;
+  const b = await bed(() => {
+    held = true;
+    return g.opened;
+  });
   b.sweep.start();
-  await Promise.resolve();
+  while (!held) await new Promise((r) => setTimeout(r, 0));
   expect(b.scheduler.pending()).toBe(0);
   g.release();
   await b.sweep.settled();
@@ -129,5 +133,32 @@ test("stop cancels the pending timer", async () => {
   await b.sweep.settled();
   expect(b.scheduler.pending()).toBe(1);
   await b.sweep.stop();
+  expect(b.scheduler.pending()).toBe(0);
+});
+
+test("start while running or scheduled does not create a second loop", async () => {
+  const g = gate();
+  let calls = 0;
+  const b = await bed(() => {
+    calls += 1;
+    return g.opened;
+  });
+  b.sweep.start();
+  b.sweep.start();
+  g.release();
+  await b.sweep.settled();
+  b.sweep.start();
+  await b.sweep.settled();
+  expect(calls).toBe(1);
+  expect(b.scheduler.pending()).toBe(1);
+  await b.sweep.stop();
+});
+
+test("setupUsage dispose stops the sweep", async () => {
+  const b = await setupUsage();
+  b.sweep.start();
+  await b.sweep.settled();
+  expect(b.scheduler.pending()).toBe(1);
+  await b.dispose();
   expect(b.scheduler.pending()).toBe(0);
 });

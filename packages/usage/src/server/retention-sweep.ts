@@ -81,7 +81,7 @@ export function createRetentionSweep(deps: RetentionSweepDeps): RetentionSweep {
     run,
     start() {
       stopped = false;
-      if (inProgress === undefined) begin();
+      if (inProgress === undefined && cancelTimer === undefined) begin();
     },
     async stop() {
       stopped = true;

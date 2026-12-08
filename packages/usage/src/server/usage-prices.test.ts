@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { StaticPriceCatalog, setupUsage, usageRecord } from "../testing.ts";
 
 const rates = (input: number) => ({ input, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -41,10 +42,18 @@ test("override, alias and removal change costs of records stored before", async 
   expect((await b.prices.list()).overrides[0]?.modelId).toBe("p/m");
   expect(await b.prices.removeOverride("p/m")).toBe(true);
   expect(await total(b)).toEqual({ status: "priced", nanoUsd: 1_000_000_000 });
-  await b.usage.record(usageRecord({ id: "u2" as never, modelId: "unknown", tokens }));
+  await b.usage.record(usageRecord({ id: idOf("usage-record", "u2"), modelId: "unknown", tokens }));
   expect((await total(b)).status).toBe("partial");
   await b.prices.setAlias({ from: "unknown", to: "p/m" });
   expect(await total(b)).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
   expect(await b.prices.removeAlias("unknown")).toBe(true);
   expect((await total(b)).status).toBe("partial");
+});
+
+test("removal trims ids", async () => {
+  const b = await bed();
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(3) });
+  await b.prices.setAlias({ from: "x", to: "p/m" });
+  expect(await b.prices.removeOverride(" p/m ")).toBe(true);
+  expect(await b.prices.removeAlias(" x ")).toBe(true);
 });

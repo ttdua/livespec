@@ -124,6 +124,7 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
     logger,
     tracer: noopTracer,
   };
+  const sweep = createRetentionSweep({ ...deps, scheduler });
   return {
     store,
     db,
@@ -135,13 +136,16 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
     reports: createUsageReports(deps),
     prices: createUsagePrices(deps),
     settings: createUsageSettings(deps),
-    sweep: createRetentionSweep({ ...deps, scheduler }),
+    sweep,
     emit: async (events: readonly DomainEvent[]): Promise<void> => {
       await transact(db, clock, async (uow) => {
         for (const e of events) uow.recordEvent(e);
       });
     },
-    dispose: () => store.dispose(),
+    dispose: async () => {
+      await sweep.stop();
+      await store.dispose();
+    },
   };
 }
 

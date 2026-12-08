@@ -1,4 +1,4 @@
-import { err, ok, type Async } from "@livespec/contracts";
+import { err, ok, type Async, type Tracer } from "@livespec/contracts";
 import { validateAlias, validateOverride } from "../domain/price-validation.ts";
 import type { ModelAlias, PriceOverride } from "../domain/prices.ts";
 import { PriceRepository } from "../store/index.ts";
@@ -12,6 +12,9 @@ export type UsagePrices = {
   setAlias(raw: unknown): Async<ModelAlias, "invalid-price">;
   removeAlias(from: string): Promise<boolean>;
 };
+
+const tracedFlag = (tracer: Tracer, name: string, fn: () => Promise<boolean>) =>
+  tracer.span(name, fn);
 
 export function createUsagePrices(deps: UsageDeps): UsagePrices {
   const repo = new PriceRepository(deps.db);
@@ -34,7 +37,10 @@ export function createUsagePrices(deps: UsageDeps): UsagePrices {
         await repo.setOverride(checked.value, deps.clock.now());
         return ok(checked.value);
       }),
-    removeOverride: (modelId) => repo.removeOverride(modelId),
+    removeOverride: (modelId) =>
+      tracedFlag(deps.tracer, "usage.remove-price-override", () =>
+        repo.removeOverride(modelId.trim()),
+      ),
     setAlias: (raw) =>
       traced(deps.tracer, "usage.set-model-alias", {}, async () => {
         const checked = validateAlias(raw);
@@ -42,6 +48,7 @@ export function createUsagePrices(deps: UsageDeps): UsagePrices {
         await repo.setAlias(checked.value, deps.clock.now());
         return ok(checked.value);
       }),
-    removeAlias: (from) => repo.removeAlias(from),
+    removeAlias: (from) =>
+      tracedFlag(deps.tracer, "usage.remove-model-alias", () => repo.removeAlias(from.trim())),
   };
 }

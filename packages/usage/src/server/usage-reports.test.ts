@@ -84,3 +84,39 @@ test("workflow reports cost per merged change and first-attempt green rate", asy
     { changeId: C1, cost: { status: "priced", nanoUsd: 1_000_000_000 } },
   ]);
 });
+
+const from3 = { from: day(3), to: day(10) };
+
+test("a record is attributed to the round using attempts finished before the window", async () => {
+  const b = await bed();
+  await b.usage.record(rec("r-in", { projectId: P1, changeId: C1, unitId: U1, at: day(4) }));
+  await b.emit([
+    ev(
+      "unit.attempt-finished",
+      "a1",
+      { changeId: C1, unitId: U1, round: 1, outcome: "red" },
+      day(2),
+    ),
+    ev(
+      "unit.attempt-finished",
+      "a2",
+      { changeId: C1, unitId: U1, round: 2, outcome: "green" },
+      day(5),
+    ),
+  ]);
+  const r = await b.reports.workflow({ ...from3, projectId: P1 });
+  if (!r.ok) throw new Error("refused");
+  expect(r.value.units.costPerRound).toEqual([
+    { unitId: U1, round: 2, cost: { status: "priced", nanoUsd: 1_000_000_000 } },
+  ]);
+});
+
+test("cost per merged change includes records before the window", async () => {
+  const b = await bed();
+  await b.usage.record(rec("m-out", { projectId: P1, changeId: C2, at: day(1) }));
+  await b.usage.record(rec("m-in", { projectId: P1, changeId: C2, at: day(4) }));
+  await b.emit([ev("change.merged", "m1", { changeId: C2, sha: "abc" }, day(5))]);
+  const r = await b.reports.workflow({ ...from3, projectId: P1 });
+  if (!r.ok) throw new Error("refused");
+  expect(r.value.costPerMergedChange).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
+});
