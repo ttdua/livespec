@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { docsMigrations } from "@livespec/durable-docs";
 import {
   createGhCli,
   createGiteaProbe,
@@ -31,7 +32,7 @@ export async function composeApp(
     store = openStore<AppDatabase>(config.storage.databasePath, {
       busyTimeoutMs: config.storage.busyTimeoutMs,
     });
-    await migrateToLatest(store, [storeMigrations, forgeMigrations]);
+    await migrateToLatest(store, [storeMigrations, forgeMigrations, docsMigrations]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
       gh: createGhCli({ knownTokens }),

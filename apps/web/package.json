@@ -18,6 +18,7 @@
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/di": "workspace:*",
+    "@livespec/durable-docs": "workspace:*",
     "@livespec/forge": "workspace:*",
     "@livespec/logging": "workspace:*",
     "@livespec/store": "workspace:*",

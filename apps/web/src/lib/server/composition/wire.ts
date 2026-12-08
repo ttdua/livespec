@@ -1,6 +1,11 @@
 import type { Clock, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Scope } from "@livespec/di";
 import {
+  createDocsRepository,
+  createDurableDocs,
+  fixedSpecConcurrency,
+} from "@livespec/durable-docs";
+import {
   createAccountDirectory,
   createConnectionRepository,
   createForgeConnections,
@@ -11,6 +16,7 @@ import {
 import {
   AccountDirectoryToken,
   ClockToken,
+  DurableDocsToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
   LoggerToken,
@@ -76,6 +82,19 @@ export function wireApp(a: AppAdapters): Scope {
           githubScopes: a.forge.githubScopes,
           giteaProbe: a.forge.giteaProbe,
           logger: a.logger,
+        }),
+      ),
+    )
+    .bind(
+      DurableDocsToken,
+      singleton(() =>
+        createDurableDocs({
+          repo: createDocsRepository(a.store, a.clock),
+          concurrency: fixedSpecConcurrency("lock"),
+          clock: a.clock,
+          ids: a.ids,
+          logger: a.logger,
+          tracer: a.tracer,
         }),
       ),
     )

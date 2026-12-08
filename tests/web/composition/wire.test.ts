@@ -5,12 +5,14 @@ import {
   noopTracer,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
+import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { createTestStore } from "@livespec/store/testing";
 import {
   AccountDirectoryToken,
   ClockToken,
+  DurableDocsToken,
   ForgeConnectionsToken,
   IdGeneratorToken,
   ScopeCheckToken,
@@ -21,7 +23,9 @@ import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
 describe("wireApp", () => {
   test("container from fakes", async () => {
-    await using ts = await createTestStore<AppDatabase>({ modules: [forgeMigrations] });
+    await using ts = await createTestStore<AppDatabase>({
+      modules: [forgeMigrations, docsMigrations],
+    });
     const clock = new ManualClock(new Date(0));
     const app = wireApp({
       store: ts.db,
@@ -36,12 +40,15 @@ describe("wireApp", () => {
     app.resolve(ForgeConnectionsToken);
     app.resolve(TokenSourceToken);
     app.resolve(ScopeCheckToken);
+    app.resolve(DurableDocsToken);
     expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
     await app.dispose();
   });
 
   test("store is closed last", async () => {
-    await using ts = await createTestStore<AppDatabase>({ modules: [forgeMigrations] });
+    await using ts = await createTestStore<AppDatabase>({
+      modules: [forgeMigrations, docsMigrations],
+    });
     const order: string[] = [];
     const destroy = ts.db.destroy.bind(ts.db);
     ts.db.destroy = async () => {
@@ -62,7 +69,9 @@ describe("wireApp", () => {
   });
 
   test("token cache and known tokens are cleared on dispose", async () => {
-    await using ts = await createTestStore<AppDatabase>({ modules: [forgeMigrations] });
+    await using ts = await createTestStore<AppDatabase>({
+      modules: [forgeMigrations, docsMigrations],
+    });
     const forge = fakeForgeAdapters();
     forge.gh.setToken("github.com", "bob", "ghp_X");
     const app = wireApp({
