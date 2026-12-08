@@ -122,6 +122,11 @@ Indexes are `(change_id, started_at)` and `(project_id, base_sha, command)`. The
 ### D13. Recovery at start (brainstorm call 4)
 `recover()` finds every `running` row and finishes it as `cannot-run`/`cancelled` with `duration_ms` 0 and an empty tail, recording `verify.finished` in the same transaction. For base rows, it calls `removeVerifyBase` from the stored target, and errors there are logged. It enqueues no Input: the session gets state on its next read, and a restart is not a Verify result. The composition root calls it once after wiring, before the app serves requests.
 
+### D13b. Shutdown (added after the final review)
+`stop()` aborts every in-flight controller and awaits the `done` promises, bounded at 10 s, then refuses new starts with `stopped`. `wire.ts` binds the runner with `dispose: (r) => r.stop()`, and the runner is bound after the store, so it is disposed first. Without this, `detached` process groups would outlive the app and rows would stay `running` until the next `recover()`.
+
+**Trust note.** The command inherits `HOME` and `PATH`, so a Verify command can read user credentials (for example `~/.config/gh`). Redaction protects stored output, events, Inputs and logs; it does not stop a command that deliberately exfiltrates secrets. Verify commands are written by agents of the user's own change and run with the user's rights, as in pi-livespec.
+
 ### D14. Catalog change
 `verify.started { runId, changeId, unitId? }` and `verify.output { runId, changeId, tail }` are added to `EventPayloads` and `EVENT_TYPE_KEYS`, giving 25 types. The only exhaustive switch today (`usage/store/facts-projector.ts`) has a default branch, so no other code changes.
 

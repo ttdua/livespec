@@ -191,6 +191,17 @@ Each run SHALL redact the app's known tokens and the request's extra secrets: th
 - **WHEN** a run of a missing command finishes with a recording logger and tracer
 - **THEN** one `warn` entry carries the run id and reason `not-found`, and a `verify.run` span has attribute outcome `cannot-run`
 
+### Requirement: Verify runner shutdown
+`stop()` SHALL abort every in-flight run and wait for each to finish, bounded by a time limit, so each is stored as `cannot-run` with reason `cancelled` and its command's process group and temporary worktree are gone. After `stop`, `start` MUST fail with `stopped`. Disposing the app scope SHALL call `stop()` before the store closes.
+
+#### Scenario: Stop cancels in-flight runs
+- **WHEN** a slow run is in flight and `stop` is called, then a run is started
+- **THEN** the first run is `finished` as `cannot-run` with reason `cancelled`, and the start is an error with code `stopped`
+
+#### Scenario: Scope disposal stops the runner
+- **WHEN** the app scope is disposed while a run is in flight
+- **THEN** the run is stored as `cannot-run` with reason `cancelled` before the store closes
+
 ### Requirement: Verify composition binding
 The composition root SHALL:
 - add the `verify` migrations to the store;
