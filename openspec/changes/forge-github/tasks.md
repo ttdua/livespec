@@ -34,8 +34,8 @@ Blocked by: 1
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Add `packages/forge/src/github/contract.test.ts` running `describeForgeContract` against the GitHub adapter in replay mode, plus the fixture token and e-mail scan test, and exclude the fixtures from `oxfmt`
-- [ ] 5.2 Record `packages/forge/test/fixtures/github/contract.json` against a sandbox repository the user provides (manual, needs network and a `gh` login), review it for private data, and confirm the replay passes offline
+- [x] 5.1 Add `packages/forge/src/github/contract.test.ts` running `describeForgeContract` against the GitHub adapter in replay mode, plus the fixture token and e-mail scan test, and exclude the fixtures from `oxfmt`
+- [x] 5.2 Record `packages/forge/test/fixtures/github/contract.json` against a sandbox repository the user provides (manual, needs network and a `gh` login), review it for private data, and confirm the replay passes offline
 
 ## 6. Composition root
 
