@@ -45,12 +45,12 @@ Blocked by: 1
 
 Blocked by: 2, 3, 4, 5
 
-- [ ] 6.1 `createDurableDocs(deps)` in `src/services/durable-docs.ts`: `living`, `preview`, `history` (project-scoped), `delta`, `locks`, `validate`, `render`, `conflicts` (design D10)
-- [ ] 6.2 `writeDelta` split into `checks.ts`, `merge-op.ts`, `cascade.ts` orchestrated by `write-delta.ts`: every check (shape, `invalid-op`, locks in `lock` mode) before the first write, then op merge (D3) and cascade (D10b), atomically
-- [ ] 6.3 `applyOnMerge` (conflicts → validity → versions, decision numbering, delete ops and locks, `doc.version-created` events) and `discard`
-- [ ] 6.4 `Tracer` spans and `Logger` entries for refusals and applies
-- [ ] 6.5 Service tests for every remaining `durable-docs` scenario (records, versions, delta, write validation, lock lifetime, apply, refused apply, render after merge equals preview), run against both repositories
-- [ ] 6.6 Barrel exports in `src/index.ts` and `src/testing.ts`
+- [x] 6.1 `createDurableDocs(deps)` in `src/services/durable-docs.ts`: `living`, `preview`, `history` (project-scoped), `delta`, `locks`, `validate`, `render`, `conflicts` (design D10)
+- [x] 6.2 `writeDelta` split into `checks.ts`, `merge-op.ts`, `cascade.ts` orchestrated by `write-delta.ts`: every check (shape, `invalid-op`, locks in `lock` mode) before the first write, then op merge (D3) and cascade (D10b), atomically
+- [x] 6.3 `applyOnMerge` (conflicts → validity → versions, decision numbering, delete ops and locks, `doc.version-created` events) and `discard`
+- [x] 6.4 `Tracer` spans and `Logger` entries for refusals and applies
+- [x] 6.5 Service tests for every remaining `durable-docs` scenario (records, versions, delta, write validation, lock lifetime, apply, refused apply, render after merge equals preview), run against both repositories
+- [x] 6.6 Barrel exports in `src/index.ts` and `src/testing.ts`
 
 ## 7. Composition root wiring
 
