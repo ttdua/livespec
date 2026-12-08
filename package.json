@@ -22,6 +22,7 @@
     "@livespec/di": "workspace:*",
     "@livespec/durable-docs": "workspace:*",
     "@livespec/forge": "workspace:*",
+    "@livespec/inputs": "workspace:*",
     "@livespec/logging": "workspace:*",
     "@livespec/model-pools": "workspace:*",
     "@livespec/projects": "workspace:*",

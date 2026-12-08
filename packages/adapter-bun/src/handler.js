@@ -10,7 +10,7 @@ if (origin && env('ORIGIN') !== undefined) {
 	);
 }
 
-const public_origin = origin || origin_env('ORIGIN');
+let public_origin = origin || origin_env('ORIGIN');
 
 const address_header = env('ADDRESS_HEADER', '').toLowerCase();
 const protocol_header = env('PROTOCOL_HEADER', '').toLowerCase();
@@ -22,6 +22,32 @@ await server.init({
 	env: Bun.env,
 	read: (file) => server_assets.get(file)?.stream() ?? null
 });
+
+/**
+ * Sets the public origin requests are rewritten onto. The `paths.origin` setting takes precedence.
+ * @param {string} value
+ * @returns {void}
+ */
+export function set_origin(value) {
+	/** @type {URL} */
+	let url;
+	try {
+		url = new URL(value.trim());
+	} catch {
+		throw new TypeError(`Invalid origin: ${JSON.stringify(value)}`);
+	}
+	if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+		throw new TypeError(`Invalid origin: ${JSON.stringify(value)}`);
+	}
+
+	if (origin) {
+		console.warn(
+			`set origin is ignored because the SvelteKit configuration \`paths.origin\` setting was set to ${origin}`
+		);
+		return;
+	}
+	public_origin = url.origin;
+}
 
 /**
  * The Bun-native SvelteKit request handler used by the generated server.

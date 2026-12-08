@@ -6,13 +6,14 @@ import { runDaemon } from "#lib/server/daemon/daemon.ts";
 import { isAlive, probe } from "#lib/server/daemon/process.ts";
 
 /** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
-const start: Entry = ({ handler }) => {
+const start: Entry = ({ handler, setOrigin }) => {
   const input = readProcessInput();
   return runDaemon({
     compose: (config) => composeApp(config, { home: input.home }),
     loadConfig: () => loadAppConfig(input),
     pid: process.pid,
     handler,
+    setOrigin,
     serve: (port, fetch) => Bun.serve({ hostname: "127.0.0.1", port, fetch }),
     spawn: spawnDetached,
     isAlive,

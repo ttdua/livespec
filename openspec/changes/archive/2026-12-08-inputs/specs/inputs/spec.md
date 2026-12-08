@@ -1,0 +1,188 @@
+## ADDED Requirements
+
+### Requirement: Inputs package
+The system SHALL provide a workspace package `@livespec/inputs` that owns the Input queue and the routing records. It MUST store them in its own tables, added by a migration module named `inputs`, and its domain rules MUST import nothing but `@livespec/contracts` and perform no I/O, clock or randomness calls.
+
+#### Scenario: Migrations create the tables
+- **WHEN** a new test store is migrated with the `inputs` migration module
+- **THEN** the Input, Input transition, routing record and routing redirect tables exist and the migration is recorded under the `inputs` module
+
+#### Scenario: Domain stays pure
+- **WHEN** the repository guard scans `packages/inputs/src/domain/`
+- **THEN** it finds no import other than `@livespec/contracts` and relative paths, and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
+
+### Requirement: Enqueue an Input
+Enqueueing SHALL store an Input for one agent session with its project, class (`answer`, `instruction`, `signal` or `notice`), text and a producer-supplied idempotency key, in state `queued`, and SHALL publish `input.queued` with the input id and session id after the store commits. The service MUST validate before anything else and refuse with `invalid-input`, storing nothing, an unknown class, text that is empty or only whitespace, or a key that is empty, longer than 200 characters or contains control characters.
+
+#### Scenario: New Input is queued
+- **WHEN** an `instruction` with key `chat:m-1` is enqueued for session `s-1`
+- **THEN** the result reports it added, the Input is `queued` for `s-1`, a `queued` transition is recorded, and one `input.queued` event with that input id and `s-1` is published
+
+#### Scenario: Unknown class is refused
+- **WHEN** an Input of class `chat` is enqueued
+- **THEN** the result is `invalid-input`, nothing is stored and no event is published
+
+#### Scenario: Invalid key or text is refused
+- **WHEN** Inputs are enqueued with an empty key, a key of 201 characters, a key containing a newline, and text of only spaces
+- **THEN** each result is `invalid-input` and nothing is stored
+
+### Requirement: Enqueue is idempotent by key
+Idempotency keys MUST be unique across the whole store, not per session or project. Enqueueing a valid Input with a key that is already stored MUST return the stored Input, report it as not added, store nothing and publish no event, whatever its other fields hold. The queue MUST NOT check that the addressed session exists or is open; an Input for a closed or unknown session stays `queued` until it is transferred.
+
+#### Scenario: Repeated key returns the first Input
+- **WHEN** an Input with key `verify:run-7` is enqueued twice, the second time with different text and another session
+- **THEN** both calls return the same input id, the first text and the first session, the second reports not added, and one `input.queued` event was published in total
+
+### Requirement: Per-session order
+A session SHALL take its Inputs in their original enqueue order, across all classes. Inputs transferred to a replacement session MUST keep that original order, interleaved by enqueue order with the replacement's own Inputs.
+
+#### Scenario: Inputs are delivered in enqueue order
+- **WHEN** a `signal`, an `answer` and an `instruction` are enqueued in that order for a running session and delivery runs
+- **THEN** the session receives them in that order
+
+#### Scenario: Transferred Inputs keep enqueue order
+- **WHEN** Input A is enqueued for `s-1`, Input B for `s-2`, Input C for `s-1`, and `s-1` is replaced by `s-2` before any delivery
+- **THEN** delivery to `s-2` hands A, B, C in that order
+
+### Requirement: Input states
+An Input SHALL be in one of the states `queued`, `delivered`, `read` or `acknowledged`; `acknowledged` MUST apply to `instruction` Inputs only. Every change SHALL be appended to the Input's history as a transition of kind `queued`, `delivered`, `read`, `acknowledged` or `transferred`, with the session it concerns and the time from the `Clock`. A transfer sets the state back to `queued` and records a `transferred` transition; earlier transitions are kept.
+
+#### Scenario: Transitions form the history
+- **WHEN** an instruction is enqueued, delivered to a running session, read when the turn completes, and acknowledged
+- **THEN** its history lists `queued`, `delivered`, `read` and `acknowledged` in order, each with the session id and the clock time of the change
+
+### Requirement: Delivery to a running session
+Delivering to a running session SHALL hand every `queued` Input of that session to `AgentSessionPort.deliver`, in order, so the running turn takes it at its next step, and SHALL mark each one `delivered` after the port accepts it. Inputs of every class, `notice` included, MUST be delivered to a running session.
+
+#### Scenario: Running session is steered
+- **WHEN** a `notice` and a `signal` are queued for a session whose turn is running and delivery runs
+- **THEN** both are handed to the port in order, the port reports `steered` for each, both are `delivered`, and no new turn is started
+
+### Requirement: Waking an idle session
+Delivering to an idle session with waking allowed SHALL start a turn when at least one queued Input of that session is not a `notice`, and SHALL then deliver every queued Input of the session, notices included, in order. When every queued Input is a `notice`, or waking is not allowed, delivery MUST hand nothing to the port and leave the Inputs `queued`. Delivering to a closed session MUST hand nothing to the port. The service SHALL tell whether a session has a queued Input that would wake it.
+
+#### Scenario: Notice does not wake an idle session
+- **WHEN** only a `notice` is queued for an idle session and delivery runs with waking allowed
+- **THEN** nothing is handed to the port, the session stays idle and the notice stays `queued`
+
+#### Scenario: Notice is delivered with the next turn
+- **WHEN** a `notice` and then an `answer` are queued for an idle session and delivery runs with waking allowed
+- **THEN** the notice is handed to the port first and starts the turn, the answer is steered into it, and both are `delivered`
+
+#### Scenario: Waking not allowed
+- **WHEN** an `answer` is queued for an idle session and delivery runs with waking not allowed
+- **THEN** nothing is handed to the port and the answer stays `queued`
+
+#### Scenario: Closed session receives nothing
+- **WHEN** an `answer` is queued for a closed session and delivery runs with waking allowed
+- **THEN** nothing is handed to the port and the answer stays `queued`
+
+#### Scenario: Waking input is reported
+- **WHEN** a session has only a queued `notice`, and then a `signal` is enqueued for it
+- **THEN** the service reports no waking Input before the `signal` and a waking Input after it
+
+### Requirement: No Input is delivered twice
+An Input MUST NOT be handed to the same session twice, and a `read` or `acknowledged` Input MUST NOT be handed to any session again. Delivery MUST hand only `queued` Inputs, and deliveries and transfers touching one session MUST NOT interleave. An Input whose port call succeeded but whose `delivered` record was not stored stays `queued` for the same session, and handing it again MUST rely on the port's idempotency by input id, which returns the first result without a second delivery.
+
+#### Scenario: Repeated delivery hands nothing new
+- **WHEN** delivery runs twice for a running session with one queued Input
+- **THEN** the agent session fake records that Input once
+
+#### Scenario: Concurrent deliveries do not duplicate
+- **WHEN** two deliveries for the same session start at the same time with two queued Inputs
+- **THEN** the agent session fake records each Input once, in order
+
+#### Scenario: Crash between send and record
+- **WHEN** the port accepted an Input but the repository failed to record `delivered`, and delivery runs again for the same session with a working repository
+- **THEN** the first delivery returns the failure, the port returns its first result on the retry, the agent session fake records the Input once, and the Input is `delivered`
+
+#### Scenario: Port failure stops the batch
+- **WHEN** the port refuses the second of three queued Inputs
+- **THEN** delivery returns the port's error, the first Input is `delivered`, and the second and third stay `queued`
+
+### Requirement: Read from session updates
+Read SHALL be recorded only for watched sessions; the caller that owns a live session (the session pool) MUST watch it. While a session is watched, an Input SHALL become `read` when a turn starts with its id among the started input ids, and every Input of the session that is `delivered` when a turn ends `completed` SHALL become `read`. A turn that ends `interrupted` or `failed` MUST leave its delivered Inputs `delivered`; they become `read` when a later turn of the same session completes, since the agent's inbox keeps them. Calling the unsubscribe function returned by watching MUST stop read recording for that session. Delivered-but-unread Inputs MUST NOT be handed again to the same session. A failure while recording a read MUST be logged as a warning and MUST NOT be thrown to the port.
+
+#### Scenario: Waking Input is read at turn start
+- **WHEN** an `answer` wakes an idle watched session
+- **THEN** the answer is `read` once the turn starts
+
+#### Scenario: Steered Input is read when the turn completes
+- **WHEN** a `signal` is steered into a running watched session and the turn then completes
+- **THEN** the signal is `delivered` before the turn ends and `read` after it
+
+#### Scenario: Interrupted turn leaves Inputs unread
+- **WHEN** a `signal` is steered into a running watched session and the turn is interrupted
+- **THEN** the signal stays `delivered`, and a later delivery to the same session does not hand it again
+
+#### Scenario: Unwatched session records no read
+- **WHEN** an `answer` wakes an idle session that is not watched, or whose watch was unsubscribed, and the turn completes
+- **THEN** the answer stays `delivered`
+
+#### Scenario: Read failure is logged, not thrown
+- **WHEN** the repository fails while a completed turn's Inputs are marked read
+- **THEN** the port's listener returns normally and a warning naming the session is logged
+
+### Requirement: Acknowledge an instruction
+Acknowledging SHALL move a `delivered` or `read` instruction to `acknowledged`. It MUST refuse, checked in this order, an unknown input id with `input-not-found`, an Input that is not an instruction with `not-an-instruction`, and an instruction still `queued` with `not-delivered`. Acknowledging an already acknowledged instruction MUST succeed without recording another transition. A delivered instruction that was transferred is `queued` again and MUST be refused with `not-delivered` until it is delivered to the replacement.
+
+#### Scenario: Instruction acknowledged after delivery
+- **WHEN** a delivered instruction is acknowledged twice
+- **THEN** it is `acknowledged` with one `acknowledged` transition
+
+#### Scenario: Answer cannot be acknowledged
+- **WHEN** a delivered `answer` is acknowledged
+- **THEN** the result is `not-an-instruction` and the answer's state is unchanged
+
+#### Scenario: Queued instruction cannot be acknowledged
+- **WHEN** a still-queued instruction is acknowledged
+- **THEN** the result is `not-delivered` and its state is unchanged
+
+#### Scenario: Unknown input cannot be acknowledged
+- **WHEN** an input id that was never enqueued is acknowledged
+- **THEN** the result is `input-not-found`
+
+### Requirement: Unread Inputs move to a replacement session
+Transferring from one session to its replacement SHALL move every Input of the old session that is `queued` or `delivered` to the new session in state `queued`, in one transaction, recording a `transferred` transition and keeping earlier transitions, and SHALL return the moved input ids. `read` and `acknowledged` Inputs MUST stay with the old session. Delivery to the replacement MUST hand each moved Input once. Transferring a session onto itself MUST be refused with `same-session`.
+
+#### Scenario: Unread Inputs reach the replacement session
+- **WHEN** session `s-1` has a read Input, a delivered-but-unread Input and a queued Input, it is replaced by `s-2`, and delivery runs for `s-2` with waking allowed
+- **THEN** `s-2` receives the delivered-but-unread Input and the queued Input once each, in their original order, the read Input stays with `s-1`, and the moved delivered Input's history keeps its `delivered` transition followed by `transferred`
+
+#### Scenario: Restart keeps the queue
+- **WHEN** Inputs are queued, the store is closed and reopened by new services, and the session is replaced by a new one
+- **THEN** the replacement receives every unread Input once
+
+#### Scenario: Transfer onto the same session is refused
+- **WHEN** session `s-1` is transferred onto `s-1`
+- **THEN** the result is `same-session` and nothing moves
+
+### Requirement: Routing records
+The routing log SHALL record, for one chat message of a project, the orchestrator's decision (`reply`, `command`, `attach` or `shape`), its reason, the quoted evidence from the message, the time from the `Clock`, and for `attach` the target change and optionally the Input created for it; for other decisions it MUST store no change and no Input. It MUST refuse with `invalid-routing` an unknown decision, an empty reason, empty evidence or an empty quote, and an `attach` without a change; and with `already-routed` a second record for the same message.
+
+#### Scenario: Attach is recorded
+- **WHEN** message `m-1` is recorded as `attach` to change `c-1` with reason "explicit reference" and evidence `["@c-1 please also cover the CLI"]`
+- **THEN** reading the record returns that decision, reason, evidence, change, input and time, with `current` equal to the original decision
+
+#### Scenario: Invalid routing is refused
+- **WHEN** a message is recorded as `attach` with no change, then with an empty reason, then with no evidence, then with an empty quote
+- **THEN** each result is `invalid-routing` and nothing is stored
+
+#### Scenario: Second record is refused
+- **WHEN** message `m-1` is recorded twice
+- **THEN** the second result is `already-routed` and the first record is unchanged
+
+### Requirement: Routing redirects
+Redirecting a routed message SHALL append a redirect with the new decision, the time from the `Clock`, and for `attach` the target change and optionally an Input; for other decisions it MUST store no change and no Input. A redirect MUST be validated first and refused with `invalid-routing` for an unknown decision or an `attach` without a change, and only then refused with `routing-not-found` when the message has no record. The record's `current` routing MUST be the latest redirect, or the original decision when there is none.
+
+#### Scenario: Redirects are kept in order
+- **WHEN** a message routed `reply` is redirected to `shape` and then to `attach` on change `c-2`
+- **THEN** the record lists both redirects in order and `current` is `attach` on `c-2`
+
+#### Scenario: Redirect without a record is refused
+- **WHEN** message `m-9`, never recorded, is redirected
+- **THEN** the result is `routing-not-found`
+
+#### Scenario: Redirect to attach needs a change
+- **WHEN** a recorded message is redirected to `attach` with no change
+- **THEN** the result is `invalid-routing` and no redirect is stored

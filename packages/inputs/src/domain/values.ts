@@ -1,0 +1,68 @@
+import type { ChangeId, DeliverResult, InputId, ProjectId, SessionId } from "@livespec/contracts";
+
+export const INPUT_CLASSES = ["answer", "instruction", "signal", "notice"] as const;
+export type InputClass = (typeof INPUT_CLASSES)[number];
+
+export const INPUT_STATES = ["queued", "delivered", "read", "acknowledged"] as const;
+export type InputState = (typeof INPUT_STATES)[number];
+
+export type TransitionKind = InputState | "transferred";
+
+export type Input = {
+  readonly id: InputId;
+  readonly projectId: ProjectId;
+  readonly sessionId: SessionId;
+  readonly class: InputClass;
+  readonly text: string;
+  readonly idempotencyKey: string;
+  readonly state: InputState;
+  readonly position: number;
+  readonly enqueuedAt: Date;
+};
+
+export type InputTransition = {
+  readonly kind: TransitionKind;
+  readonly sessionId: SessionId;
+  readonly at: Date;
+  /** Only on `delivered`. */
+  readonly delivery?: DeliverResult;
+};
+
+export type NewInput = {
+  projectId: ProjectId;
+  sessionId: SessionId;
+  class: InputClass;
+  text: string;
+  idempotencyKey: string;
+};
+
+export type InputErrorCode =
+  | "invalid-input"
+  | "input-not-found"
+  | "not-an-instruction"
+  | "not-delivered"
+  | "same-session";
+
+export const ROUTING_DECISIONS = ["reply", "command", "attach", "shape"] as const;
+export type RoutingDecision = (typeof ROUTING_DECISIONS)[number];
+
+export type Routing = {
+  readonly decision: RoutingDecision;
+  /** Only for `attach`. */
+  readonly changeId?: ChangeId;
+  /** Only for `attach`. */
+  readonly inputId?: InputId;
+};
+
+export type RoutingRecord = {
+  readonly projectId: ProjectId;
+  readonly messageId: string;
+  readonly routing: Routing;
+  readonly reason: string;
+  readonly evidence: readonly string[];
+  readonly at: Date;
+  readonly redirects: readonly (Routing & { readonly at: Date })[];
+  readonly current: Routing;
+};
+
+export type RoutingErrorCode = "invalid-routing" | "already-routed" | "routing-not-found";
