@@ -24,7 +24,7 @@ Table `docs_versions` keeps one row per (item, version) with the full content as
 
 ### D4. Ordering and numbering
 
-Requirements and scenarios keep an explicit order: a requirement has a `position` within its capability; a new requirement goes after the last living or pending one (`max + 1`); scenarios are an array. Positions of other changes' pending requirements may collide; ties sort by id, which stays deterministic. Decision numbers are assigned by `applyDelta` (`max + 1` in op `seq` order), so preview and apply give the same numbers against the same living docs. Rendering sorts capabilities and glossary terms by code-point order of their name, decisions by number, requirements by `position` then id.
+Requirements and scenarios keep an explicit order: a requirement has a `position` within its capability; a new requirement goes after the last living or pending one (`max + 1`); scenarios are an array. Positions of other changes' pending requirements may collide; ties sort by id, which stays deterministic. In particular, two changes that each add a requirement to one capability can get equal positions and then sort by id. Decision numbers are assigned by `applyDelta` (`max + 1` in op `seq` order), so preview and apply give the same numbers against the same living docs. Rendering sorts capabilities and glossary terms by code-point order of their name, decisions by number, requirements by `position` then id.
 
 ### D5. Rendering format
 

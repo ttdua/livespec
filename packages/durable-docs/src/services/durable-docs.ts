@@ -58,10 +58,16 @@ export type DurableDocsDeps = {
   readonly tracer: Tracer;
 };
 
-/** Living docs, or living docs with the change's delta applied. */
+/**
+ * Living docs, or living docs with the change's delta applied. Ops whose target
+ * was removed by another change are dropped (they show up as conflicts instead).
+ */
 async function docsOf(tx: DocsTx, p: ProjectId, c?: ChangeId): Promise<readonly DocItem[]> {
   const living = await tx.living(p);
-  return c === undefined ? living : applyDelta(living, await tx.ops(c));
+  if (c === undefined) return living;
+  const ids = new Set(living.map((i) => i.id));
+  const ops = (await tx.ops(c)).filter((o) => o.op === "add" || ids.has(o.itemId));
+  return applyDelta(living, ops);
 }
 
 export function createDurableDocs(d: DurableDocsDeps): DurableDocs {

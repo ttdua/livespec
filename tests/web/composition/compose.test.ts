@@ -110,7 +110,7 @@ describe("composeApp", () => {
       content: { text: "P" },
     });
     expect(!refused.ok && refused.error.code).toBe("spec-locked");
-    expect(!refused.ok && refused.error.message).toContain("a");
+    expect(!refused.ok && refused.error.message).toBe("spec item locked by a");
     expect((await docs.applyOnMerge(project, a)).ok).toBe(true);
     await app.dispose();
     app = undefined;

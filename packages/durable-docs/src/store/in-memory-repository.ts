@@ -29,7 +29,13 @@ class InMemoryTx implements DocsTx {
       .filter((v) => !v.removed)
       .sort((a, b) => compareCodePoints(a.itemId, b.itemId))
       .map(
-        (v) => ({ id: v.itemId, kind: v.kind, version: v.version, content: v.content }) as DocItem,
+        (v) =>
+          ({
+            id: v.itemId,
+            kind: v.kind,
+            version: v.version,
+            content: structuredClone(v.content),
+          }) as DocItem,
       );
   }
 
@@ -48,7 +54,7 @@ class InMemoryTx implements DocsTx {
 
   async putOp(op: DeltaOp): Promise<void> {
     const rest = this.state.ops.filter((o) => o.changeId !== op.changeId || o.itemId !== op.itemId);
-    this.state.ops = [...rest, op];
+    this.state.ops = [...rest, structuredClone(op)];
   }
 
   async deleteOp(c: ChangeId, itemId: DocId): Promise<void> {
@@ -65,7 +71,7 @@ class InMemoryTx implements DocsTx {
     const held = this.state.locks.find(
       (x) => x.projectId === l.projectId && x.key === l.key && x.scope === l.scope,
     );
-    if (held === undefined) this.state.locks.push(l);
+    if (held === undefined) this.state.locks.push(structuredClone(l));
     else if (held.changeId !== l.changeId) {
       throw new Error(`lock ${l.key} is held by ${held.changeId}`);
     }
@@ -80,7 +86,7 @@ class InMemoryTx implements DocsTx {
       throw new Error(`duplicate version ${v.itemId}@${v.version}`);
     }
     if (v.version === 1) this.state.items.set(v.itemId, p);
-    this.state.versions.push(v);
+    this.state.versions.push(structuredClone(v));
   }
 
   async clearChange(c: ChangeId): Promise<void> {

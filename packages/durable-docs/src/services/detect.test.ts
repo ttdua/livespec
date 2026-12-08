@@ -66,6 +66,28 @@ forEachRepository((setup) => {
     ]);
   });
 
+  test("Preview survives a target removed by another change", async () => {
+    await using h = await setup();
+    h.setMode("detect");
+    const [term] = await h.seed([{ kind: "glossary-term", content: content.term() }]);
+    await h.write({
+      projectId: P,
+      changeId: B,
+      op: "change",
+      itemId: term!,
+      content: content.term("Unit", "x"),
+    });
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: term! });
+    await h.apply(A);
+
+    expect(await h.docs.preview(P, B)).toEqual([]);
+    expect(await h.docs.validate(P, B)).toBeDefined();
+    expect(await h.docs.render(P, B)).toBeDefined();
+    expect(await h.docs.conflicts(P, B)).toEqual([
+      { itemId: term!, kind: "glossary-term", baseVersion: 1, currentVersion: 2 },
+    ]);
+  });
+
   test("Detect mode takes no lock", async () => {
     await using h = await setup();
     h.setMode("detect");

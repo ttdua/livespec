@@ -112,6 +112,15 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     expect(ops).toEqual([op(cap, 2, { content: { text: "y" } })]);
   });
 
+  test("mutating an input after putOp does not change stored ops", async () => {
+    await using m = await make();
+    const o = op(cap, 1, { content: { text: "x" } });
+    await m.repo.transaction((tx) => tx.putOp(o));
+    (o.content as { text: string }).text = "mutated";
+    const ops = await m.repo.transaction((tx) => tx.ops(C1));
+    expect(ops).toEqual([op(cap, 1, { content: { text: "x" } })]);
+  });
+
   test("ops come in seq order and deleteOp removes one", async () => {
     await using m = await make();
     await m.repo.transaction(async (tx) => {
