@@ -83,6 +83,18 @@ function setup() {
   const logger = recordingLogger();
   const tracer = recordingTracer();
   const clock = new ManualClock(new Date("2026-12-08T00:00:00Z"));
+  registry.register(
+    defineTool({
+      name: "slow",
+      description: "d",
+      roles: ["main"],
+      args: v.strictObject({}),
+      run: async () => {
+        clock.set(new Date(clock.now().getTime() + 250));
+        return ok(null);
+      },
+    }),
+  );
   const calls = createToolCalls({ registry, audit, logger, tracer, clock });
   return { calls, audit, logger, tracer, checkSpy, runSpy };
 }
@@ -180,6 +192,14 @@ describe("createToolCalls", () => {
       data: { text: "a" },
     });
     expect(logger.logs.some((l) => l.level === "error")).toBe(true);
+  });
+
+  test("duration is measured with the clock", async () => {
+    const { calls, audit, logger } = setup();
+    await calls.call(binding(), "slow", {});
+    expect(audit.records[0]?.durationMs).toBe(250);
+    expect(audit.records[0]?.calledAt).toEqual(new Date("2026-12-08T00:00:00Z"));
+    expect(logger.logs.find((l) => l.level === "debug")?.fields["durationMs"]).toBe(250);
   });
 
   test("span and debug log per call", async () => {

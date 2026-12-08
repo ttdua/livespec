@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { SessionBinding } from "../domain/binding.ts";
 import { createSessionTokens } from "./session-tokens.ts";
@@ -52,5 +52,25 @@ describe("createSessionTokens", () => {
     expect(token.startsWith("AQEB")).toBe(true);
     const digest = new Bun.CryptoHasher("sha256").update(token).digest("hex");
     expect(tokens.resolve(digest)).toBeUndefined();
+  });
+
+  test("the token is hashed with SHA-256 before it is kept", () => {
+    const tokens = createSessionTokens({ random: (bytes) => bytes.fill(1) });
+    const update = spyOn(Bun.CryptoHasher.prototype, "update");
+    try {
+      const token = issue(tokens);
+      expect(update.mock.calls.some(([input]) => input === token)).toBe(true);
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  test("mutating the caller's binding after issue does not change the resolved one", () => {
+    const tokens = createSessionTokens();
+    const caller = { ...binding(), subject: { ...binding().subject } };
+    const token = issue(tokens, caller);
+    (caller as { taskId: string }).taskId = "changed";
+    (caller.subject as { id: string }).id = "other";
+    expect(tokens.resolve(token)).toEqual(binding());
   });
 });

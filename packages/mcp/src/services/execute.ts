@@ -1,7 +1,16 @@
 import * as v from "valibot";
 import type { SessionBinding } from "../domain/binding.ts";
 import type { ToolRegistry } from "./registry.ts";
-import type { ToolCallResult } from "./tool-calls.ts";
+
+export type CallOutcome = "ok" | "invalid" | "refused" | "unavailable" | "failed" | "error";
+
+export type ToolCallResult =
+  | { outcome: "ok"; data: unknown }
+  | { outcome: "invalid"; issues: readonly { path: string; message: string }[] }
+  | { outcome: "refused"; message: string }
+  | { outcome: "unavailable"; message: string }
+  | { outcome: "failed"; code: string; message: string }
+  | { outcome: "error"; message: string };
 
 export const unavailable = (name: string): ToolCallResult => ({
   outcome: "unavailable",

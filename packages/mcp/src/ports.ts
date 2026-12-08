@@ -1,6 +1,5 @@
+import type { CallOutcome } from "./services/execute.ts";
 import type { ProjectId, SessionId, SessionRole } from "@livespec/contracts";
-
-export type CallOutcome = "ok" | "invalid" | "refused" | "unavailable" | "failed" | "error";
 
 export type AuditRecord = Readonly<{
   sessionId: SessionId;

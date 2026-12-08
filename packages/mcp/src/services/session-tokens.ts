@@ -35,7 +35,7 @@ export function createSessionTokens(
       random(bytes);
       const token = Buffer.from(bytes).toString("base64url");
       const key = digest(token);
-      byDigest.set(key, b);
+      byDigest.set(key, { ...b, subject: { ...b.subject } });
       bySession.set(b.sessionId, key);
       return ok(token);
     },

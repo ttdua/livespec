@@ -1,18 +1,8 @@
 import type { Clock, Logger, Tracer } from "@livespec/contracts";
 import type { SessionBinding } from "../domain/binding.ts";
-import type { AuditLog, CallOutcome } from "../ports.ts";
-import { execute } from "./execute.ts";
+import type { AuditLog } from "../ports.ts";
+import { execute, type ToolCallResult } from "./execute.ts";
 import type { ToolRegistry } from "./registry.ts";
-
-export type { CallOutcome };
-
-export type ToolCallResult =
-  | { outcome: "ok"; data: unknown }
-  | { outcome: "invalid"; issues: readonly { path: string; message: string }[] }
-  | { outcome: "refused"; message: string }
-  | { outcome: "unavailable"; message: string }
-  | { outcome: "failed"; code: string; message: string }
-  | { outcome: "error"; message: string };
 
 export type ToolCalls = {
   call(binding: SessionBinding, name: string, rawArgs: unknown): Promise<ToolCallResult>;
