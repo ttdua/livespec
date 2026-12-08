@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `ui-shell-dialogs`
-**Verified at**: `2026-12-08 11:25Z`
-**Iteration**: `1`
-**Verifier**: parent session (checks 1, 2, 6 and the full `bun run check`) + `superspec.verifier` (checks 3–5, fresh `bun run test:e2e`); parent re-checked the cited files and re-ran the binary e2e.
+**Verified at**: `2026-12-08 12:47Z`
+**Iteration**: `2`
+**Verifier**: parent session (checks 1, 2, 6, the full `bun run check`, three fresh dev e2e runs) + `superspec.verifier` (checks 3–5, fresh `bun run build` and `bun run test:e2e`, fixture-string grep on the binary); parent re-checked the cited files.
 
 ---
 
@@ -23,7 +23,7 @@ Change 'ui-shell-dialogs' is valid   (exit 0, cwd = worktree)
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-44 of 44 ticked (`grep -c "^- \[x\]"` = 44, `"^- \[ \]"` = 0; `openspec instructions apply` progress `{"total":44,"complete":44,"remaining":0}`).
+47 of 47 ticked (`openspec instructions apply` progress `{"total":47,"complete":47,"remaining":0}`; group 10 added in iteration 2).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -45,7 +45,7 @@ Paths under `apps/web/src/` unless stated.
 | Project navigation | ADDED | Pass | `lib/features/shell/components/ProjectNav.svelte:7-23`; `routes/projects/[project]/+layout.svelte:7-15`; `routes/+error.svelte:6-7`; `lib/features/shell/remote/project.remote.ts:9-10` |
 | Waiting-for-you badge | ADDED | Pass | `WaitingBadge.svelte:10-12`; `attention.remote.ts:9-21`; `attention.service.ts:7-18`; `lib/server/composition/wire.ts:256` |
 | Two-panel dialog layout | ADDED | Pass | `DialogFrame.svelte:24-47`; `RelatedPanel.svelte:15-28`; `RelatedRow.svelte:13-15` |
-| Dialog kinds are registered | ADDED | Pass | `lib/features/dialogs/kinds.ts:6-18`; `dialog-kind.ts`; `DialogFrame.svelte:28-46`; `routes/dialog-kinds.ts:10` |
+| Dialog kinds are registered | ADDED | Pass | `lib/features/dialogs/kinds.ts:6-18`; `dialog-kind.ts`; `DialogFrame.svelte:28-46`; `routes/dialog-kinds.ts` (`devExtensions.dialogKinds`); `apps/web/vite.config.ts:9-26` resolver; `apps/web/package.json:7-10` |
 | Dialog stack | ADDED | Pass | `domain/stack.ts:9-13`; `DialogLayer.svelte:28-35` (`inert`, dim, offset, `interactOutsideBehavior="ignore"`) |
 | Breadcrumb | ADDED | Pass | `DialogBreadcrumb.svelte:12-35`; `hooks/use-dialog-title.svelte.ts` |
 | Escape and Back close the top dialog | ADDED | Pass | `DialogLayer.svelte:24-26`; `hooks/use-dialog-stack.svelte.ts:57-69`; `domain/close-plan.ts:7-11` |
@@ -56,7 +56,7 @@ Paths under `apps/web/src/` unless stated.
 | Live data over SSE | ADDED | Pass | `lib/server/live/signal-stream.ts:7-64`; `live-value.ts:7-26`; `remote/item.remote.ts:17-22`; `dev-fixture/remote/fixture.remote.ts:79` |
 | Content changed banner | ADDED | Pass | `hooks/use-dialog-item.svelte.ts:34-36`; `ContentChangedBanner.svelte`; `DialogFrame.svelte:29-35` |
 | Keyboard shortcuts | ADDED | Pass | `lib/shared/utils/shortcuts.ts:85-113`; `lib/shared/hooks/use-shortcuts.svelte.ts:13-35` |
-| Composition root (composition-root) | MODIFIED | Pass | `composition/compose.ts` (`dialogsMigrations`, `deps.ui`); `wire.ts:253-257`; `tokens.ts`; `hooks.server.ts:21` |
+| Composition root (composition-root) | MODIFIED | Pass | `composition/compose.ts` (`dialogsMigrations`, `deps.ui`); `wire.ts:253-257`; `tokens.ts`; `hooks.server.ts` (`ui: devAdapters.adapters()`); production adapters empty (`src/dev/adapters-none.server.ts`) |
 
 ---
 
@@ -65,10 +65,11 @@ Paths under `apps/web/src/` unless stated.
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`):
-- `bun run check` → exit 0; typecheck, lint, format, `bun test` (1897 pass, 0 fail, 230 files), build OK
-- `bun run test:e2e` → exit 0; 46 passed (45 dev, 1 binary), 0 failed
-- `bunx playwright test --project binary` (re-run on the build produced by the `check` above, newer than HEAD) → exit 0; 1 passed
+**Test command** (cwd `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`, HEAD `58c388f`):
+- `bun run check` → exit 0; typecheck, lint, format, `bun test` (1898 pass, 0 fail, 230 files), build OK (parent)
+- `bunx playwright test --project dev` ×3 → exit 0, 45 passed each run (parent)
+- `bun run build` then `bun run test:e2e` → exit 0, 46 passed (45 dev, 1 binary) on the verifier's final run; earlier verifier runs failed once on the binary test (build dir removed by a concurrent build in a sibling worktree) and once on `deep-links.e2e.ts:67` (see WARNING 4)
+- `apps/web/build/server`: `bumpFixture`, `createFixtureSource`, `dev-fixture`, `r pressed` → 0 each; guarded by `tests/web/executable.test.ts:463-468`
 
 **Result**: all green.
 
@@ -88,7 +89,7 @@ Paths under `apps/web/src/` unless stated.
 | Related row content | `dialogs.e2e.ts:28` |
 | Unknown kind | `dialogs.e2e.ts:36` |
 | Missing item | `dialogs.e2e.ts:43` |
-| Development fixture kind | `dialogs.e2e.ts:13` + `tests/e2e/binary.e2e.ts:21` |
+| Development fixture kind | `dialogs.e2e.ts:13` + `tests/e2e/binary.e2e.ts:21` + `tests/web/executable.test.ts:463` (no fixture code in the binary) |
 | Related item stacks on top | `dialogs.e2e.ts:52` |
 | Lower dialogs are inert | `dialogs.e2e.ts:62` |
 | Crumbs list the stack | `dialogs.e2e.ts:74` |
@@ -107,7 +108,7 @@ Paths under `apps/web/src/` unless stated.
 | Reloading a deep link reopens the stack | `deep-links.e2e.ts:12` |
 | Shared link in another tab | `deep-links.e2e.ts:23` |
 | Malformed entries are ignored | `tests/web/dialogs/stack-url.test.ts:13` + `deep-links.e2e.ts:32` |
-| Opening adds a history entry | `deep-links.e2e.ts:38` |
+| Opening adds a history entry | `deep-links.e2e.ts:38` (plus `deep-links.e2e.ts:67` "back after leaving the page keeps closing in the app", added by the final-review fix) |
 | Update arrives without polling | `live.e2e.ts:30` |
 | Mutation reconnects live queries | `live.e2e.ts:42` |
 | Disconnect releases the subscription | `tests/web/live/signal-stream.test.ts:43` + `live.e2e.ts:49` |
@@ -135,24 +136,22 @@ Paths under `apps/web/src/` unless stated.
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code (two text drifts, below)
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code (unrecorded internal additions, below)
+- [ ] Decisions in design.md match the code (D1 and D3 text drift, below)
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-Contracts entries: `DialogRef`, `DialogStack`/`chunkRefs`, Stack URL format, `RelatedRow`, `ItemView`, `DialogItemSource(s)`, `planClose`, `isStale`, `appScope`, `DialogKind`/`MainPanelProps`, Kind registration point, `registerDialogKinds`, `DialogDrafts`, `dialog_drafts` table, draft schemas, `AttentionSource`, `signalStream`, `watchEvents`, `liveValue`, Remote functions, Shortcut registry, Dialog stack context, Composition tokens, `AppDatabase`, Scripts / CI, `components.json`, Dev fixture commands: matched against the files in section 3 (with the recorded deviations). `scripts/check-web-structure.ts` (Task 1 interface, not a Contracts row): not verified — a local pre-commit tool depending on a skill outside the repo.
+Matched: D2, D4–D11; Contracts rows `DialogRef`, `DialogStack`/`chunkRefs`, Stack URL format, `RelatedRow`, `ItemView`, `DialogItemSource(s)`, `planClose`, `isStale`, `appScope`, `DialogKind`/`MainPanelProps`, Kind registration point, `#dev-extensions` (with the `#dev-adapters` split recorded in apply.md), `registerDialogKinds`, `DialogDrafts`, `dialog_drafts` table, draft schemas, `AttentionSource`, `signalStream`, `watchEvents`, `liveValue`, Remote functions (`watchItems`, chunks of 32), Shortcut registry, Dialog stack context, Composition tokens, `AppDatabase`, Scripts / CI, `components.json`. `scripts/check-web-structure.ts`: not verified (local tool depending on a skill outside the repo).
 
 **Drift warnings** (non-blocking):
 
-- design.md D1 / Risks says the fixture is not in the production bundle; the kind is not, but `fixture.remote.ts` is emitted into the binary and every command answers 404 outside dev (`apps/web/src/hooks.server.ts:28`, `fixture.remote.ts:25-27`). Recorded in apply.md, design text not updated.
-- design.md:34 (D3) still names `noScroll`/`keepFocus`/`replaceState` and a pushed count; code uses kit 3 `replace`/`reset: false` and `dialogsPushed` in `page.state` (`use-dialog-stack.svelte.ts:36,48-69`). Both recorded in apply.md, design text not updated.
-- Internal additions not listed in apply.md "Contract deviations": `DialogItem.ready`, hooks `use-dialog-title` and `use-hydration-marker`, component `DialogLayer`, domain export `DraftBuffer`, `registerDialogKinds` idempotent for the same kind object, static import of `draft.remote.ts` in `hooks.server.ts:12`.
-
----
+- `design.md:34` (D3) still names kit 2 `goto` options (`noScroll`, `keepFocus`, `replaceState`) and a pushed counter; code uses `replace` / `reset: false` and `dialogsPushed` in `page.state` (`use-dialog-stack.svelte.ts`). Recorded in apply.md; design text not updated.
+- `design.md:24` (D1) still says the dev fixture kind is registered when `dev` is true; D5/D11 and the code select it at build time.
+- Dev fixture commands row and `plan.md` Task 7 step 2 / Task 9 (`plan.md:200,235,242`) still describe `devOnly()` 404 guards, `if (dev)` dynamic fixture imports and kit 2 `goto` options as the instructions of those tasks; Task 10 and the deviations mark them superseded.
 
 ## 6. Clean Tree and Commit Range
 
 - [x] Working tree is clean (`git status --porcelain` empty before writing this receipt)
 
-**Commit range**: `8bb2d65..6489e9e` (implementation `8bb2d65..f1af561`, plus the apply receipt)
+**Commit range**: `8bb2d65..58c388f` (implementation and artifacts through iteration 2, plus the apply receipt)
 
 ---
 
@@ -164,22 +163,22 @@ None.
 
 ### WARNING
 
-1. design.md D1 and D3 text drift (see section 5). Recommendation: at finalize, edit design.md D1/Risks to "fixture kind not bundled; fixture remote commands present and 404 outside dev" and D3 to kit 3 `goto` options and `page.state` `dialogsPushed`.
-2. Unrecorded internal additions (see section 5). Recommendation: append them to apply.md "Contract deviations" in the next apply iteration or at finalize; none is public.
+1. `design.md:34` (D3) text drift. Recommendation: replace the `goto` options with kit 3 `replace` / `reset: false` and describe `dialogsPushed` in `page.state` instead of a pushed counter.
+2. `design.md:24` (D1) text drift. Recommendation: say the `dev-fixture` kind is selected at build time through `#dev-extensions` (D11).
+3. `plan.md:200,235,242` and the Dev fixture commands Contracts row describe superseded mechanics. Recommendation: add "superseded by Task 10 (D11)" to those steps and drop "throws `error(404)` unless `dev`" from the row.
+4. `tests/e2e/deep-links.e2e.ts:67` "back after leaving the page keeps closing in the app" failed once in one full-suite run while a sibling worktree was building and running Playwright at the same time; it passed in 3 full dev runs by the parent and 8/8 isolated repeats by the verifier. Not reproduced; no failure trace kept. Recommendation: if it recurs, run with `--trace on` and replace the synchronous `page.url()` reads after `Escape` with `await expect(page).toHaveURL(...)`.
 
 ### SUGGESTION
 
-1. `tests/repo/web.test.ts:23-31` only matches `from "$lib…"`; broaden to `import("$lib` and bare `import "$lib`.
-2. `schemas/draft.schema.ts:6` caps draft keys at 256 characters, beyond the spec's "non-empty id"; add the cap to the "Draft input validation" requirement before archive, or keep it as a documented extension.
-3. `tests/e2e/live.e2e.ts:49` "stream released after the page closes" asserts `<= baseline` with a 5 s poll; assert the closed page's own watcher count instead if it flakes.
-4. Follow-ups already tracked: #109 (§1b alignment, request-count test) and #103 (binary `idleTimeout`/heartbeat for streams idle over 10 s).
-
----
+1. Run builds and e2e of sibling worktrees sequentially (shared machine): concurrent builds removed `apps/web/build` mid-run once.
+2. `tests/repo/web.test.ts` `$lib` check only matches `from "$lib…"`; broaden to `import("$lib` and bare `import "$lib`.
+3. `schemas/draft.schema.ts` caps draft keys at 256 characters, beyond the spec's "non-empty id"; add the cap to "Draft input validation" before archive, or keep it as a documented extension.
+4. Follow-ups already tracked: #109 (§1b alignment, request-count test) and #103 (binary `idleTimeout`/heartbeat).
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: design.md text drift in D1/D3 and unrecorded internal additions (both non-blocking); all six checks pass, fresh tests green.
+- [x] PASS_WITH_WARNINGS: proceed, noting: design/plan text drift (D1, D3, superseded Task 7/9 steps) and one unreproduced e2e failure under concurrent load; all six checks pass, fresh tests green, binary free of fixture code.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
