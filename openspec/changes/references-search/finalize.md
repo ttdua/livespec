@@ -51,4 +51,4 @@ Notes: the feature branch had no upstream, so step 3's `git pull` was skipped; t
 
 ## Next step
 
-Wait for PR code-review once a PR is opened. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI). That single merge lands the implementation and the archive in main.
+Wait for review of PR #86. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI). That single merge lands the implementation and the archive in main.
