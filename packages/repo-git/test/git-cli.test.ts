@@ -1,0 +1,353 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
+import type { DomainError } from "@livespec/contracts";
+import { GitCli } from "../src/index.ts";
+import type { CommandRunner } from "../src/index.ts";
+import { recordingCommandRunner } from "../src/testing.ts";
+import { cliSubject, nonCommentLines } from "./support/subject.ts";
+import { cleanupTemp, makeTemp } from "./support/temp.ts";
+
+afterAll(cleanupTemp);
+
+function must<T>(result: Result<T, DomainError<GitErrorCode>>): T {
+  if (!result.ok) throw new Error(`expected ok, got ${result.error.code}: ${result.error.message}`);
+  return result.value;
+}
+
+describe("GitCli", () => {
+  test("token is not in the process arguments", async () => {
+    const runner = recordingCommandRunner();
+    const s = cliSubject({ runner });
+    must(
+      await s.git.clone(s.remoteUrl, join(s.workDir, "c"), {
+        username: "u",
+        token: "secret-token",
+      }),
+    );
+    expect(runner.calls.length).toBeGreaterThan(0);
+    expect(runner.calls.flatMap((c) => c.args).join(" ")).not.toContain("secret-token");
+  });
+
+  test("merge after a conflict still works", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const add = async (name: string, branch: string) => {
+      const path = join(s.workDir, `wt-${name}`);
+      must(await s.git.addWorktree(clone, { path, branch, from: "main" }));
+      return path;
+    };
+    const a = await add("a", "a");
+    const b = await add("b", "b");
+    const c = await add("c", "c");
+    await s.writeFile(a, "same.txt", "from a");
+    must(await s.git.commitAll(a, { message: "a" }));
+    await s.writeFile(b, "same.txt", "from b");
+    must(await s.git.commitAll(b, { message: "b" }));
+    await s.writeFile(c, "c.txt", "c");
+    must(await s.git.commitAll(c, { message: "c" }));
+    const conflict = await s.git.merge(b, "a", { message: "merge a" });
+    expect(!conflict.ok && conflict.error.code).toBe("conflict");
+    must(await s.git.merge(b, "c", { message: "merge c" }));
+    expect(await s.readFile(b, "c.txt")).toBe("c");
+  });
+
+  test("merge and fast-forward refuse a dirty worktree", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    await s.writeFile(clone, "x.txt", "x");
+    const merged = await s.git.merge(clone, "origin/main", { message: "m" });
+    expect(!merged.ok && merged.error.code).toBe("dirty");
+    const forwarded = await s.git.fastForward(clone, "origin/main");
+    expect(!forwarded.ok && forwarded.error.code).toBe("dirty");
+  });
+
+  test("failed clone leaves no directory", async () => {
+    const s = cliSubject();
+    const dir = join(s.workDir, "gone");
+    const result = await s.git.clone(`file://${s.workDir}/missing.git`, dir);
+    expect(result.ok).toBe(false);
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  test("a failed clone keeps a directory that already existed", async () => {
+    const s = cliSubject();
+    const dir = join(s.workDir, "kept");
+    await Bun.write(join(dir, "mine.txt"), "mine");
+    const result = await s.git.clone(`file://${s.workDir}/missing.git`, dir);
+    expect(result.ok).toBe(false);
+    expect(existsSync(join(dir, "mine.txt"))).toBe(true);
+  });
+
+  test("a folder nested in a repository is not a repository", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    await Bun.write(join(clone, "sub", "f.txt"), "f");
+    const result = await s.git.status(join(clone, "sub"));
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
+  test("a missing config key is null", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    expect(must(await s.git.getConfig(clone, "livespec.nothing"))).toBeNull();
+  });
+
+  test("the main worktree is not removed", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const result = await s.git.removeWorktree(clone, clone, { force: true });
+    expect(!result.ok && result.error.code).toBe("failed");
+  });
+
+  test("a worktree path behind a symlink compares equal", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const link = join(makeTemp(), "link");
+    await Bun.$`ln -s ${s.workDir} ${link}`.quiet();
+    const viaLink = join(link, "wt");
+    const info = must(await s.git.addWorktree(clone, { path: viaLink, branch: "w", from: "main" }));
+    expect(info.path).toBe(join(s.workDir, "wt"));
+    must(await s.git.removeWorktree(clone, viaLink));
+  });
+});
+
+describe("readExcludes fixture", () => {
+  test("drops the comment lines of a fresh clone", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    must(await s.git.addExcludes(clone, [".pi/skills/"]));
+    expect(await s.readExcludes(clone)).toEqual([".pi/skills/"]);
+  });
+
+  test("nonCommentLines keeps patterns only", () => {
+    expect(nonCommentLines("# c\n\na\n#b\nc\n")).toEqual(["a", "c"]);
+  });
+});
+
+describe("environment and version", () => {
+  const spawnLike =
+    (version: string, seen: { env: Readonly<Record<string, string>>[] }): CommandRunner =>
+    async (args, opts) => {
+      seen.env.push(opts.env);
+      if (args[0] === "--version") return { code: 0, stdout: version, stderr: "", timedOut: false };
+      return { code: 0, stdout: "", stderr: "", timedOut: false };
+    };
+
+  test("git older than 2.32 is refused", async () => {
+    const seen = { env: [] };
+    const git = new GitCli({ runner: spawnLike("git version 2.31.0\n", seen) });
+    const result = await git.getConfig(makeTemp(), "a.b");
+    expect(!result.ok && result.error).toEqual(
+      domainError("failed", "git 2.32 or later is required"),
+    );
+  });
+
+  test("the version is checked once", async () => {
+    const seen = { env: [] };
+    const runner = recordingCommandRunner(spawnLike("git version 2.40.0\n", seen));
+    const git = new GitCli({ runner });
+    await git.getConfig(makeTemp(), "a.b");
+    await git.getConfig(makeTemp(), "a.b");
+    expect(runner.calls.filter((c) => c.args[0] === "--version")).toHaveLength(1);
+  });
+
+  test("prompts are disabled in every command environment", async () => {
+    const seen: { env: Readonly<Record<string, string>>[] } = { env: [] };
+    const git = new GitCli({ runner: spawnLike("git version 2.40.0\n", seen) });
+    await git.getConfig(makeTemp(), "a.b");
+    expect(seen.env.length).toBeGreaterThan(0);
+    for (const env of seen.env) {
+      expect(env).toMatchObject({ GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" });
+    }
+  });
+
+  test("a runner that throws becomes a failed result", async () => {
+    const runner: CommandRunner = async () => {
+      throw new Error("spawn exploded");
+    };
+    const result = await new GitCli({ runner }).getConfig(makeTemp(), "a.b");
+    expect(result).toEqual(err(domainError("failed", "git is not available: spawn exploded")));
+  });
+});
+
+describe("hardening", () => {
+  const stub =
+    (
+      reply: (args: readonly string[]) => {
+        code: number | null;
+        stdout?: string;
+        stderr?: string;
+        timedOut?: boolean;
+      },
+    ): CommandRunner =>
+    async (args) => {
+      const r = reply(args);
+      return {
+        code: r.code,
+        stdout: r.stdout ?? "",
+        stderr: r.stderr ?? "",
+        timedOut: r.timedOut ?? false,
+      };
+    };
+
+  test("values that look like options are refused before git runs", async () => {
+    const runner = recordingCommandRunner(
+      stub(() => ({ code: 0, stdout: "git version 2.40.0\n" })),
+    );
+    const git = new GitCli({ runner });
+    const dir = makeTemp();
+    const bad = "--upload-pack=x";
+    const results = await Promise.all([
+      git.clone(bad, join(dir, "c")),
+      git.resolveRef(dir, bad),
+      git.isAncestor(dir, bad, "main"),
+      git.isAncestor(dir, "main", bad),
+      git.merge(dir, bad, { message: "m" }),
+      git.fastForward(dir, bad),
+      git.readCommit(dir, bad),
+      git.addWorktree(dir, { path: join(dir, "w"), branch: bad, from: "main" }),
+      git.addWorktree(dir, { path: join(dir, "w"), branch: "b", from: bad }),
+      git.deleteBranch(dir, bad),
+      git.push(dir, { url: bad, branch: "b" }),
+      git.push(dir, { url: "file:///x", branch: bad }),
+      git.getConfig(dir, bad),
+      git.setConfig(dir, bad, "v"),
+    ]);
+    for (const r of results) expect(!r.ok && r.error.code).toBe("failed");
+    expect(runner.calls).toHaveLength(0);
+  });
+
+  test("a top level that cannot be resolved is not-found, not a throw", async () => {
+    const dir = makeTemp();
+    const runner = stub((args) =>
+      args[0] === "--version"
+        ? { code: 0, stdout: "git version 2.40.0\n" }
+        : { code: 0, stdout: "/definitely/missing/top\n" },
+    );
+    const result = await new GitCli({ runner }).status(dir);
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
+  test("a timed-out version check reports the cause and is retried", async () => {
+    let calls = 0;
+    const runner = stub((args) => {
+      if (args[0] !== "--version") return { code: 1 };
+      calls++;
+      return calls === 1
+        ? { code: null, timedOut: true }
+        : { code: 0, stdout: "git version 2.40.0\n" };
+    });
+    const git = new GitCli({ runner });
+    const first = await git.getConfig(makeTemp(), "a.b");
+    expect(!first.ok && first.error.message).toContain("timed out");
+    expect(!first.ok && first.error.message).not.toContain("2.32 or later");
+    await git.getConfig(makeTemp(), "a.b");
+    expect(calls).toBe(2);
+  });
+
+  test("a failing version check reports its stderr", async () => {
+    const runner = stub(() => ({ code: 127, stderr: "git: command not found" }));
+    const result = await new GitCli({ runner }).getConfig(makeTemp(), "a.b");
+    expect(!result.ok && result.error.message).toContain("command not found");
+  });
+
+  test("a too-old version stays cached", async () => {
+    let calls = 0;
+    const runner = stub(() => {
+      calls++;
+      return { code: 0, stdout: "git version 2.31.0\n" };
+    });
+    const git = new GitCli({ runner });
+    await git.getConfig(makeTemp(), "a.b");
+    await git.getConfig(makeTemp(), "a.b");
+    expect(calls).toBe(1);
+  });
+});
+
+describe("GitCli credentialed commands", () => {
+  test("planted hooks and fsmonitor do not run with a token", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const hooks = join(s.workDir, "hooks");
+    const marker = join(s.workDir, "marker");
+    const monitor = join(s.workDir, "monitor.sh");
+    await Bun.write(join(hooks, "pre-push"), `#!/bin/sh\nenv > "${marker}"\n`);
+    await Bun.write(monitor, `#!/bin/sh\nenv > "${marker}"\n`);
+    Bun.spawnSync(["chmod", "+x", join(hooks, "pre-push"), monitor]);
+    must(await s.git.setConfig(clone, "core.hooksPath", hooks));
+    must(await s.git.setConfig(clone, "core.fsmonitor", monitor));
+    must(await s.git.setConfig(clone, "user.name", "t"));
+    await s.writeFile(clone, "x.txt", "x");
+    must(await s.git.commitAll(clone, { message: "x" }));
+    must(await s.git.setConfig(clone, "core.fsmonitor", monitor));
+    unlinkMarker(marker);
+    must(
+      await s.git.push(clone, {
+        url: s.remoteUrl,
+        branch: "main",
+        auth: { username: "u", token: "tok-123" },
+      }),
+    );
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  test("a failed merge leaves no MERGE_HEAD and needs no identity", async () => {
+    const bare = cliSubject({ runner: undefined });
+    const clone = join(bare.workDir, "clone");
+    must(await bare.git.clone(bare.remoteUrl, clone));
+    const mk = async (name: string, content: string) => {
+      const path = join(bare.workDir, `wt-${name}`);
+      must(await bare.git.addWorktree(clone, { path, branch: name, from: "main" }));
+      await bare.writeFile(path, `${name}.txt`, content);
+      must(await bare.git.commitAll(path, { message: name }));
+      return path;
+    };
+    const a = await mk("a", "a");
+    await mk("b", "b");
+    const noIdentity = new GitCli({
+      env: {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: join(bare.workDir, "h"),
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "user.useConfigOnly",
+        GIT_CONFIG_VALUE_0: "true",
+      },
+    });
+    const failed = await noIdentity.merge(a, "b", { message: "m" });
+    expect(failed.ok).toBe(false);
+    const probe = Bun.spawnSync(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: a });
+    expect(probe.exitCode).not.toBe(0);
+    const status = await noIdentity.status(a);
+    expect(status.ok && status.value.clean).toBe(true);
+    const withId = new GitCli({
+      env: {
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        HOME: join(bare.workDir, "h"),
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "user.useConfigOnly",
+        GIT_CONFIG_VALUE_0: "true",
+        GIT_AUTHOR_NAME: "livespec",
+        GIT_AUTHOR_EMAIL: "livespec@localhost",
+        GIT_COMMITTER_NAME: "livespec",
+        GIT_COMMITTER_EMAIL: "livespec@localhost",
+      },
+    });
+    must(await withId.merge(a, "b", { message: "m" }));
+  });
+});
+
+function unlinkMarker(path: string): void {
+  rmSync(path, { force: true });
+}

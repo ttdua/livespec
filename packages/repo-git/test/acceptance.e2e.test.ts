@@ -1,0 +1,255 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import type { Result } from "@livespec/contracts";
+import { noopLogger, noopTracer } from "@livespec/contracts/fakes";
+import { GitCli, RepoWorkspace, type RepoRef } from "../src/index.ts";
+import { type GitServer, startGitServer } from "./support/http-git-server.ts";
+import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "./support/temp.ts";
+
+const USER = "alice";
+const TOKEN = "s3cret-token-value";
+const auth = { username: USER, token: TOKEN };
+const GUARD = "disabled://agents-cannot-push";
+
+function must<T>(result: Result<T, { code: string; message: string }>): T {
+  if (!result.ok) throw new Error(`expected ok, got ${result.error.code}: ${result.error.message}`);
+  return result.value;
+}
+
+function codeOf(result: Result<unknown, { code: string }>): string {
+  if (result.ok) throw new Error("expected an error");
+  return result.error.code;
+}
+
+function readTree(dir: string): string {
+  let all = "";
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    all += name + "\n";
+    all += statSync(path).isDirectory() ? readTree(path) : readFileSync(path).toString("latin1");
+  }
+  return all;
+}
+
+let server: GitServer;
+let base: string;
+let env: Record<string, string>;
+let git: GitCli;
+let ws: RepoWorkspace;
+let ref: RepoRef;
+let clone: string;
+let counter = 0;
+
+beforeAll(async () => {
+  base = makeTemp();
+  const home = join(base, "home");
+  mkdirSync(home);
+  env = isolatedGitEnv(home);
+  git = new GitCli({ env });
+  server = await startGitServer({ root: join(base, "srv"), username: USER, token: TOKEN });
+});
+
+afterAll(async () => {
+  await server.stop();
+  cleanupTemp();
+});
+
+async function setup(root: string, repo: string): Promise<void> {
+  await server.seed(`acme/${repo}`, { "README.md": "# app\n" });
+  ws = new RepoWorkspace({ git, logger: noopLogger, tracer: noopTracer, schemes: ["http:"] });
+  ref = { root, owner: "acme", repo };
+  const opened = must(await ws.openProject(ref, { url: server.url(`acme/${repo}`), auth }));
+  clone = opened.path;
+}
+
+const url = () => server.url(`acme/${ref.repo}`);
+const reopen = () => ws.openProject(ref, { url: url(), auth });
+const repoName = () => `app${counter}`;
+
+function commit(dir: string, file: string, content: string): string {
+  mkdirSync(join(dir, file, ".."), { recursive: true });
+  writeFileSync(join(dir, file), content);
+  gitSync(dir, env, "add", "-A");
+  gitSync(dir, env, "commit", "-m", `edit ${file}`);
+  return gitSync(dir, env, "rev-parse", "HEAD").trim();
+}
+
+const head = (dir: string, rev = "HEAD") => gitSync(dir, env, "rev-parse", rev).trim();
+const status = (dir: string) => gitSync(dir, env, "status", "--porcelain").trim();
+
+describe("RepoWorkspace with real git over authenticated HTTP", () => {
+  beforeEach(async () => {
+    counter += 1;
+    await setup(join(makeTemp(), "ls_projects"), repoName());
+  });
+
+  test("plain push fails with the disabled URL", async () => {
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    commit(change.path, "login.ts", "x\n");
+    const proc = Bun.spawnSync(["git", "push", "origin", "HEAD"], {
+      cwd: change.path,
+      env: { ...process.env, ...env },
+    });
+    expect(proc.exitCode).not.toBe(0);
+    expect(proc.stderr.toString()).toContain("disabled");
+    expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBeNull();
+  }, 30_000);
+
+  test("application push succeeds despite the guard", async () => {
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    const sha = commit(change.path, "login.ts", "x\n");
+    must(await ws.push(ref, { branch: "livespec/add-login", auth }));
+    expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBe(sha);
+    expect(must(await git.getConfig(clone, "remote.origin.pushurl"))).toBe(GUARD);
+    expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);
+  }, 30_000);
+
+  test("diverged push is rejected", async () => {
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    commit(change.path, "login.ts", "x\n");
+    must(await ws.push(ref, { branch: "livespec/add-login", auth }));
+    const remote = await server.addCommit(`acme/${ref.repo}`, "livespec/add-login", {
+      "other.ts": "y\n",
+    });
+    commit(change.path, "more.ts", "z\n");
+    const result = await ws.push(ref, { branch: "livespec/add-login", auth });
+    expect(codeOf(result)).toBe("rejected");
+    if (!result.ok) expect(result.error.message).not.toContain(TOKEN);
+    expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBe(remote);
+  }, 30_000);
+
+  test("conflict is reported, not resolved", async () => {
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    const a = must(await ws.openUnit({ ...ref, change: "add-login", unit: "a" }));
+    const b = must(await ws.openUnit({ ...ref, change: "add-login", unit: "b" }));
+    commit(a.path, "x.ts", "a\n");
+    commit(b.path, "x.ts", "b\n");
+    must(await ws.mergeUnit({ ...ref, change: "add-login", unit: "a" }));
+    const before = head(change.path);
+    const result = await ws.mergeUnit({ ...ref, change: "add-login", unit: "b" });
+    expect(codeOf(result)).toBe("conflict");
+    if (!result.ok) expect(result.error.details?.["paths"]).toEqual(["x.ts"]);
+    expect(head(change.path)).toBe(before);
+    expect(status(change.path)).toBe("");
+  }, 30_000);
+
+  test("main clone follows the remote after a merge", async () => {
+    const sha = await server.addCommit(`acme/${ref.repo}`, "main", { "new.txt": "n\n" });
+    expect(must(await ws.fastForwardMain(ref, { branch: "main", auth }))).toBe(sha);
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    expect(change.head).toBe(sha);
+    expect(existsSync(join(clone, "new.txt"))).toBe(true);
+    expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);
+  }, 30_000);
+
+  test("main clone on another branch", async () => {
+    const main = head(clone, "main");
+    gitSync(clone, env, "checkout", "-b", "tmp");
+    await server.addCommit(`acme/${ref.repo}`, "main", { "new.txt": "n\n" });
+    const result = await ws.fastForwardMain(ref, { branch: "main", auth });
+    expect(codeOf(result)).toBe("failed");
+    expect(head(clone, "main")).toBe(main);
+    expect(head(clone, "tmp")).toBe(main);
+  }, 30_000);
+
+  test("dirty main clone is refused", async () => {
+    const before = head(clone);
+    await server.addCommit(`acme/${ref.repo}`, "main", { "new.txt": "n\n" });
+    writeFileSync(join(clone, "README.md"), "changed\n");
+    const result = await ws.fastForwardMain(ref, { branch: "main", auth });
+    expect(codeOf(result)).toBe("dirty");
+    expect(head(clone)).toBe(before);
+  }, 30_000);
+
+  test("symlinked projects root reopens worktrees", async () => {
+    const real = makeTemp();
+    const link = join(makeTemp(), "ls_projects");
+    symlinkSync(real, link);
+    await setup(link, `${repoName()}-link`);
+    const first = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    const second = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    expect(second.path).toBe(first.path);
+  }, 30_000);
+
+  test("concurrent unit opens succeed", async () => {
+    must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    const results = await Promise.all(
+      ["a", "b", "c"].map((unit) => ws.openUnit({ ...ref, change: "add-login", unit })),
+    );
+    for (const r of results) must(r);
+    const listed = must(await git.listWorktrees(clone));
+    expect(listed.filter((w) => w.branch?.startsWith("livespec/add-login--"))).toHaveLength(3);
+  }, 30_000);
+
+  test("main clone stays clean with open worktrees", async () => {
+    must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    must(await ws.openUnit({ ...ref, change: "add-login", unit: "form" }));
+    expect(status(clone)).toBe("");
+    await server.addCommit(`acme/${ref.repo}`, "main", { "new.txt": "n\n" });
+    must(await ws.fastForwardMain(ref, { branch: "main", auth }));
+    expect(status(clone)).toBe("");
+  }, 30_000);
+
+  test("exclude is restored on reuse", async () => {
+    const file = join(clone, ".git", "info", "exclude");
+    writeFileSync(file, readFileSync(file, "utf8").replace(".worktrees/\n", ""));
+    must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    must(await reopen());
+    const lines = readFileSync(file, "utf8")
+      .split("\n")
+      .filter((l) => l === ".worktrees/");
+    expect(lines).toHaveLength(1);
+    expect(status(clone)).toBe("");
+  }, 30_000);
+
+  test("plain folder is refused", async () => {
+    const plain = { ...ref, repo: `${repoName()}-plain` };
+    const dir = join(ref.root, "acme", plain.repo);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "note.txt"), "keep\n");
+    const result = await ws.openProject(plain, { url: url(), auth });
+    expect(codeOf(result)).toBe("exists");
+    expect(readdirSync(dir)).toEqual(["note.txt"]);
+  }, 30_000);
+
+  test("skill links stay out of status", async () => {
+    const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
+    must(await ws.excludeSkillLinks(ref, [".agents/skills/"]));
+    mkdirSync(join(change.path, ".agents", "skills"), { recursive: true });
+    writeFileSync(join(change.path, ".agents", "skills", "link.md"), "s\n");
+    expect(status(change.path)).toBe("");
+  }, 30_000);
+
+  test("stored origin holds no token", async () => {
+    expect(must(await git.getConfig(clone, "remote.origin.url"))).toBe(url());
+    expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);
+  }, 30_000);
+
+  test("wrong token leaves no clone", async () => {
+    const other = { ...ref, repo: `${repoName()}-bad` };
+    await server.seed(`acme/${other.repo}`, { "README.md": "x\n" });
+    const result = await ws.openProject(other, {
+      url: server.url(`acme/${other.repo}`),
+      auth: { username: USER, token: "wrong-token-xyz" },
+    });
+    expect(codeOf(result)).toBe("unauthorized");
+    if (!result.ok) expect(result.error.message).not.toContain("wrong-token-xyz");
+    expect(existsSync(join(ref.root, "acme", other.repo))).toBe(false);
+  }, 30_000);
+
+  test("guard is set on clone and reuse", async () => {
+    expect(must(await git.getConfig(clone, "remote.origin.pushurl"))).toBe(GUARD);
+    gitSync(clone, env, "config", "--unset", "remote.origin.pushurl");
+    must(await reopen());
+    expect(must(await git.getConfig(clone, "remote.origin.pushurl"))).toBe(GUARD);
+  }, 30_000);
+});

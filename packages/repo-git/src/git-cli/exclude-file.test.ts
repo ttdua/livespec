@@ -1,0 +1,44 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { appendExcludes } from "./exclude-file.ts";
+
+let dir = "";
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "exclude-"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+const file = () => join(dir, "info", "exclude");
+
+describe("appendExcludes", () => {
+  test("creates info/ and the file", async () => {
+    await appendExcludes(dir, ["a/", "b"]);
+    expect(readFileSync(file(), "utf8")).toBe("a/\nb\n");
+  });
+
+  test("skips lines already present", async () => {
+    await appendExcludes(dir, ["a/"]);
+    await appendExcludes(dir, ["a/", "b"]);
+    expect(readFileSync(file(), "utf8")).toBe("a/\nb\n");
+  });
+
+  test("skips repeats within one call", async () => {
+    await appendExcludes(dir, ["a/", "a/"]);
+    expect(readFileSync(file(), "utf8")).toBe("a/\n");
+  });
+
+  test("keeps comments and adds a missing final newline", async () => {
+    mkdirSync(join(dir, "info"));
+    writeFileSync(file(), "# note\nold");
+    await appendExcludes(dir, ["new"]);
+    expect(readFileSync(file(), "utf8")).toBe("# note\nold\nnew\n");
+  });
+
+  test("leaves the file untouched when nothing is new", async () => {
+    mkdirSync(join(dir, "info"));
+    writeFileSync(file(), "a");
+    await appendExcludes(dir, ["a"]);
+    expect(readFileSync(file(), "utf8")).toBe("a");
+  });
+});

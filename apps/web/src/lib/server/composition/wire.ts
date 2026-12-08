@@ -1,4 +1,4 @@
-import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Scope } from "@livespec/di";
 import {
   createAccountDirectory,
@@ -13,6 +13,7 @@ import {
   createProjectService,
   sqliteRepositories,
 } from "@livespec/projects";
+import { RepoWorkspace } from "@livespec/repo-git";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -26,9 +27,11 @@ import {
   ClockToken,
   EventBusToken,
   ForgeConnectionsToken,
+  GitToken,
   IdGeneratorToken,
   LoggerToken,
   ProjectsToken,
+  RepoWorkspaceToken,
   ScopeCheckToken,
   StoreToken,
   TokenSourceToken,
@@ -46,6 +49,7 @@ export interface AppAdapters {
   logger: Logger & { close?(): void };
   tracer: Tracer;
   forge: ForgeAdapters;
+  git: GitPort;
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
 }
@@ -134,6 +138,18 @@ export function wireApp(a: AppAdapters): Scope {
           giteaProbe: a.forge.giteaProbe,
           logger: a.logger,
         }),
+      ),
+    )
+    .bind(GitToken, value(a.git))
+    .bind(
+      RepoWorkspaceToken,
+      singleton(
+        (r) =>
+          new RepoWorkspace({
+            git: r.resolve(GitToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
       ),
     )
     .build();

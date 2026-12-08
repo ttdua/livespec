@@ -1,4 +1,4 @@
-import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { Clock, EventBus, GitPort, IdGenerator, Logger, Tracer } from "@livespec/contracts";
 import { token } from "@livespec/di";
 import type {
   AccountDirectory,
@@ -8,6 +8,7 @@ import type {
   TokenSource,
 } from "@livespec/forge";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
+import type { RepoWorkspace } from "@livespec/repo-git";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 
@@ -31,3 +32,5 @@ export const AccountDirectoryToken = token<AccountDirectory>("AccountDirectory")
 export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections");
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");
+export const GitToken = token<GitPort>("Git");
+export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");

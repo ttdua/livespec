@@ -1,0 +1,270 @@
+# repo-workspace Specification
+
+## Purpose
+
+Defines `@livespec/repo-git`, the workbench's local checkouts:
+
+- one main clone per project under the projects root, cloned over HTTPS with a token passed per call and reused when its `origin` names the same repository;
+- the push guard (`disabled://agents-cannot-push`), so agents cannot push;
+- change and unit worktrees under `.worktrees/`, the merge of a unit into its change with conflicts reported rather than resolved, and cleanup;
+- the fast-forward of the main clone after a merge, and the application's guarded push of `livespec/*` branches;
+- skill-link excludes.
+
+It also covers the git CLI adapter of `GitPort`, which keeps credentials out of arguments, URLs, config and repository hooks.
+
+## Requirements
+
+### Requirement: Repo workspace package
+The repository SHALL contain the package `@livespec/repo-git` with a `RepoWorkspace` service and a git CLI adapter of `GitPort`. The service MUST depend only on `GitPort`, `Logger` and `Tracer` from `@livespec/contracts` and MUST NOT import the git CLI adapter.
+
+#### Scenario: Service is built from ports
+- **WHEN** a `RepoWorkspace` is constructed with an `InMemoryGit`, a no-op logger and a no-op tracer
+- **THEN** opening a project, a change and a unit, merging the unit, removing both worktrees, fast-forwarding the main clone, pushing a change branch and excluding skill links all succeed against it
+
+Scenarios that name the system git, the authenticated test server, a plain directory or the clone's files run with the git CLI adapter against real repositories; the others run against `InMemoryGit`.
+
+#### Scenario: Service does not import the adapter
+- **WHEN** the import graph of the service sources is inspected
+- **THEN** no module of the service imports a module of the git CLI adapter
+
+### Requirement: Main clone location
+The service SHALL place the main clone of repository `<owner>/<repo>` at `<projects root>/<owner>/<repo>`, where the projects root is supplied by the caller. Owner and repository names MUST match `^[A-Za-z0-9][A-Za-z0-9._-]*$` and MUST NOT end in `.git`; other names MUST be refused with `invalid-name` before any git call.
+
+#### Scenario: Clone path from owner and repository
+- **WHEN** project `acme/app` is opened with projects root `/p`
+- **THEN** the returned clone path is `/p/acme/app` and that directory is a clone of the given URL on its default branch
+
+#### Scenario: Path escape is refused
+- **WHEN** a project is opened with owner `..` or repository `a/b`
+- **THEN** the result is an error with code `invalid-name` and no directory is created
+
+### Requirement: Clone with per-call credentials
+The service SHALL clone over a URL whose scheme is allowed (`https:` by default) using credentials passed for that call only. The clone URL MUST NOT contain credentials and the stored `remote.origin.url` MUST equal the given URL. Credentials MUST NOT be written to any file in the clone, and MUST NOT appear in an error message or log field.
+
+#### Scenario: Stored origin holds no token
+- **WHEN** a project is cloned from the authenticated test server with a token
+- **THEN** `remote.origin.url` equals the server URL without credentials and no file under the clone's `.git` directory contains the token
+
+#### Scenario: URL with credentials is refused
+- **WHEN** a project is opened with a URL of the form `https://user:token@host/acme/app.git`
+- **THEN** the result is an error with code `invalid-name` and nothing is cloned
+
+#### Scenario: Scheme outside the allowed set is refused
+- **WHEN** a project is opened with `ssh://host/acme/app.git` or `file:///srv/acme/app.git` and the default allowed schemes
+- **THEN** the result is an error with code `invalid-name` and nothing is cloned
+
+#### Scenario: Wrong token is unauthorized
+- **WHEN** a project is cloned from the authenticated test server with a wrong token
+- **THEN** the result is an error with code `unauthorized`, its message does not contain the token and no clone directory remains
+
+### Requirement: Reuse of an existing clone
+When the clone path already holds a repository whose `origin` names the same repository, the service SHALL reuse it without cloning. Two URLs name the same repository when they are equal after removing credentials, a trailing `/` and a trailing `.git`, and lower-casing the host. A repository with another `origin` MUST be refused with `origin-mismatch`, and a non-empty directory that is not a repository with `exists`; neither MUST be modified. An empty directory is cloned into.
+
+#### Scenario: Same origin is reused
+- **WHEN** a project is opened twice, the second time with the same URL plus a trailing `.git`
+- **THEN** the second call succeeds without cloning and returns the same path and head
+
+#### Scenario: Different origin is refused
+- **WHEN** the clone path holds a clone of `https://host/acme/other` and project `acme/app` is opened from `https://host/acme/app`
+- **THEN** the result is an error with code `origin-mismatch` and the folder's origin is unchanged
+
+#### Scenario: Plain folder is refused
+- **WHEN** the clone path is an existing non-empty directory that is not a git repository
+- **THEN** the result is an error with code `exists` and the directory's contents are unchanged
+
+### Requirement: Worktree folder excluded in the main clone
+After every clone or reuse, the service SHALL add `.worktrees/` to the clone's `.git/info/exclude`, so worktrees under the clone never make the main clone dirty.
+
+#### Scenario: Main clone stays clean with open worktrees
+- **WHEN** a project is cloned with the git CLI adapter and change `add-login` with unit `form` is opened
+- **THEN** the main clone's status is clean and fast-forwarding it succeeds
+
+#### Scenario: Exclude is restored on reuse
+- **WHEN** a project is cloned with the git CLI adapter, the `.worktrees/` line is removed from its exclude file, a change is opened and the project is opened again
+- **THEN** the exclude file lists `.worktrees/` once and the main clone's status is clean
+
+### Requirement: Push guard
+After every clone or reuse, the service SHALL set `remote.origin.pushurl` of the clone to `disabled://agents-cannot-push`. An ordinary `git push` from the clone or any of its worktrees MUST fail without contacting the remote.
+
+#### Scenario: Guard is set on clone and reuse
+- **WHEN** a project is cloned, its `pushurl` is removed by hand and the project is opened again
+- **THEN** after each call `remote.origin.pushurl` is `disabled://agents-cannot-push`
+
+#### Scenario: Plain push fails with the disabled URL
+- **WHEN** a commit is made in a change worktree and `git push origin HEAD` is run there with the system git
+- **THEN** the command exits non-zero, its stderr contains `disabled`, and the remote branch does not exist
+
+### Requirement: Change and unit names
+Change and unit names SHALL each match `^[a-z0-9]+(-[a-z0-9]+)*$` (kebab-case, so never containing `--`) and be at most 41 characters each. The service MUST refuse any other name with `invalid-name` before any git call.
+
+#### Scenario: Invalid unit name
+- **WHEN** unit `Form` of change `add-login` is opened
+- **THEN** the result is an error with code `invalid-name`
+
+### Requirement: Change worktree
+The service SHALL open the worktree of change `<change>` at `<clone>/.worktrees/<change>` on the new branch `livespec/<change>`, cut from the clone's integration branch supplied by the caller. Opening a change whose worktree already exists on its branch MUST return that worktree unchanged. When the branch exists without that worktree, or the path holds a worktree on another branch, the result MUST be `exists` and nothing is changed.
+
+#### Scenario: New change worktree
+- **WHEN** change `add-login` is opened on integration branch `main`
+- **THEN** a worktree exists at `<clone>/.worktrees/add-login` on branch `livespec/add-login` at the head of `main`, and its status is clean
+
+#### Scenario: Reopening returns the existing worktree
+- **WHEN** change `add-login` is opened, a commit is made in it, and it is opened again
+- **THEN** the second call returns the same path at the new commit
+
+#### Scenario: Invalid change name
+- **WHEN** a change named `Add_Login`, `add--login` or a 42-character name is opened
+- **THEN** the result is an error with code `invalid-name`
+
+#### Scenario: Orphan change branch is refused
+- **WHEN** branch `livespec/add-login` exists but no worktree is at `<clone>/.worktrees/add-login`, and change `add-login` is opened
+- **THEN** the result is an error with code `exists` and no worktree is added
+
+### Requirement: Unit worktree
+The service SHALL open the worktree of unit `<unit>` of change `<change>` at `<clone>/.worktrees/<change>--<unit>` on the new branch `livespec/<change>--<unit>`, cut from the current head of the change branch. The change worktree MUST exist, otherwise the result is `not-found`. Reopening an existing unit worktree MUST return it unchanged; an existing unit branch without that worktree MUST be refused with `exists`.
+
+#### Scenario: Unit branches from the change
+- **WHEN** change `add-login` has a commit `C` and unit `form` is opened
+- **THEN** a worktree exists at `<clone>/.worktrees/add-login--form` on branch `livespec/add-login--form` at `C`
+
+#### Scenario: Unit of an unknown change
+- **WHEN** unit `form` of a change that was never opened is opened
+- **THEN** the result is an error with code `not-found`
+
+### Requirement: Unit merge into the change
+The service SHALL merge the unit branch into the change branch in the change worktree with a merge commit whose message is `Merge unit <change>--<unit>`. A merge conflict MUST be returned as an error with code `conflict` listing the conflicting paths, and the change worktree's head, files and status MUST be unchanged; the service MUST NOT resolve a conflict. A change or unit worktree with uncommitted changes MUST be refused with `dirty`.
+
+#### Scenario: Clean unit merge
+- **WHEN** unit `form` adds `form.ts` and is merged into change `add-login`
+- **THEN** the change branch head is a merge commit with message `Merge unit add-login--form` whose parents are the previous change head and the unit head, and the change worktree contains `form.ts`
+
+#### Scenario: Conflict is reported, not resolved
+- **WHEN** units `a` and `b` both change `x.ts` differently, `a` is merged, then `b` is merged
+- **THEN** the second result is an error with code `conflict` whose paths contain `x.ts`, the change head is still the merge of `a`, and the change worktree is clean
+
+#### Scenario: Dirty unit is refused
+- **WHEN** a unit with uncommitted changes is merged
+- **THEN** the result is an error with code `dirty` and the change branch is unchanged
+
+### Requirement: Worktree cleanup
+The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
+
+#### Scenario: Unit cleanup
+- **WHEN** unit `form` is merged and then removed
+- **THEN** no worktree is listed at `<clone>/.worktrees/add-login--form` and branch `livespec/add-login--form` does not resolve
+
+#### Scenario: Change cleanup removes its units
+- **WHEN** change `add-login` with an open unit `form` is removed with `force`
+- **THEN** neither worktree is listed, and neither `livespec/add-login` nor `livespec/add-login--form` resolves
+
+#### Scenario: Dirty cleanup needs force
+- **WHEN** a unit worktree with uncommitted changes is removed without `force`
+- **THEN** the result is an error with code `dirty` and the worktree and branch still exist
+
+#### Scenario: Dirty unit blocks change cleanup
+- **WHEN** change `add-login` has a clean change worktree and a dirty unit `form`, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and both worktrees and branches still exist
+
+#### Scenario: Cleanup is repeatable
+- **WHEN** a unit that was already removed is removed again
+- **THEN** the result is success
+
+### Requirement: Main clone fast-forward
+The service SHALL fetch `origin` with per-call credentials and fast-forward the main clone's integration branch to `origin/<integration branch>`, returning the new head. When the main clone has diverged or has uncommitted changes, the result MUST be an error (`not-fast-forward` or `dirty`); when it is checked out on another branch, the result MUST be `failed`. On error the main clone's branches, head and working tree MUST be unchanged; only remote-tracking refs may have moved.
+
+#### Scenario: Main clone follows the remote after a merge
+- **WHEN** a commit is added to `main` on the remote after the clone was made and the main clone is fast-forwarded
+- **THEN** the main clone's `main` and working tree are at that commit, and a change opened afterwards starts from it
+
+#### Scenario: Diverged main clone is refused
+- **WHEN** the main clone has a local commit on `main` that the remote does not have and it is fast-forwarded
+- **THEN** the result is an error with code `not-fast-forward` and its head is unchanged
+
+#### Scenario: Dirty main clone is refused
+- **WHEN** a tracked file of the main clone is modified and it is fast-forwarded with the git CLI adapter
+- **THEN** the result is an error with code `dirty` and its head is unchanged
+
+#### Scenario: Main clone on another branch
+- **WHEN** with the git CLI adapter, the main clone is checked out on branch `tmp` and it is fast-forwarded with integration branch `main`
+- **THEN** the result is an error with code `failed` and `tmp` and `main` are unchanged
+
+### Requirement: Guarded application push
+The service SHALL push a change or unit branch to the clone's `remote.origin.url` with credentials passed for that call, ignoring `remote.origin.pushurl`. The branch MUST be `livespec/<change>` or `livespec/<change>--<unit>` with names valid for a change and a unit; any other value, including refspecs, `..` or whitespace, MUST be refused with `push-refused` before any git call. A non-fast-forward update MUST be refused with `rejected` leaving the remote branch unchanged.
+
+#### Scenario: Application push succeeds despite the guard
+- **WHEN** a commit is made on change `add-login` and the application pushes `livespec/add-login` with the token to the authenticated test server
+- **THEN** the push succeeds, the remote branch `livespec/add-login` is at that commit, and the clone's `pushurl` is still `disabled://agents-cannot-push`
+
+#### Scenario: Integration branch cannot be pushed
+- **WHEN** the application is asked to push `main`, then `livespec/x:main`
+- **THEN** both results are errors with code `push-refused` and the remote is unchanged
+
+#### Scenario: Diverged push is rejected
+- **WHEN** on the authenticated test server, the remote branch `livespec/add-login` has a commit the change branch does not have and the application pushes the change branch
+- **THEN** the result is an error with code `rejected` and the remote branch is unchanged
+
+### Requirement: Origin re-check before credentialed calls
+Before any credentialed fetch or push, the service SHALL check `remote.origin.url` again with the clone URL rules and MUST refuse a URL that fails them with `invalid-name`, sending no credentials.
+
+#### Scenario: Rewritten origin is refused
+- **WHEN** `remote.origin.url` of a clone is changed to `ssh://evil.example/x.git` and the application pushes a change branch with the default allowed schemes
+- **THEN** the result is an error with code `invalid-name` and no git push runs
+
+### Requirement: Skill link excludes
+The service SHALL add the given path patterns for delivered skill links to the clone's shared `.git/info/exclude`, without adding a pattern that is already listed, so files under them never show as changes in the clone or any of its worktrees.
+
+#### Scenario: Skill links stay out of status
+- **WHEN** `.agents/skills/` is excluded and a file under it is written in a change worktree
+- **THEN** the change worktree's status is clean
+
+#### Scenario: Excludes are not duplicated
+- **WHEN** the same pattern is excluded twice
+- **THEN** the clone's excludes list it once
+
+### Requirement: Git CLI adapter
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository.
+
+#### Scenario: Adapter passes the contract suite
+- **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote
+- **THEN** every contract test passes
+
+#### Scenario: Token is not in the process arguments
+- **WHEN** the adapter clones with a token through a recording command runner
+- **THEN** no recorded argument of any git command contains the token
+
+#### Scenario: Planted hook does not see the token
+- **WHEN** a `pre-push` hook and a `core.hooksPath` pointing to it that write their environment to a file are added to a clone, and the adapter pushes with a token
+- **THEN** the push succeeds and the hook did not run
+
+#### Scenario: No prompt without credentials
+- **WHEN** the adapter fetches from the authenticated test server without credentials
+- **THEN** it returns an error with code `unauthorized` instead of waiting for input
+
+### Requirement: Workspace serialisation per clone
+Operations of the service on the same clone SHALL run one at a time; operations on different clones MAY run concurrently.
+
+#### Scenario: Concurrent unit opens succeed
+- **WHEN** units `a`, `b` and `c` of the same change are opened concurrently with the git CLI adapter
+- **THEN** all three succeed and three unit worktrees are listed
+
+### Requirement: Workspace observability
+Each operation of the service SHALL run in a span named `repo.<operation>` and log its outcome through the `Logger` port. A unit merge conflict MUST be logged at `warn` with the conflicting paths, and a failed main clone fast-forward at `error`. No log field or span attribute MUST contain a token.
+
+#### Scenario: Conflict is logged
+- **WHEN** a unit merge conflicts on `x.ts` with a recording logger
+- **THEN** one `warn` entry carries the change, the unit and the path `x.ts`
+
+#### Scenario: Failed fast-forward is logged
+- **WHEN** a diverged main clone is fast-forwarded with a recording logger
+- **THEN** one `error` entry carries the owner, the repository and the code `not-fast-forward`
+
+#### Scenario: Token never logged
+- **WHEN** a project is cloned and pushed with token `secret-token` using a recording logger and tracer
+- **THEN** no recorded message, field or attribute contains `secret-token`
+
+### Requirement: Composition binding
+The composition root SHALL bind `GitPort` to the git CLI adapter and `RepoWorkspace` to a singleton built from the bound `GitPort`, `Logger` and `Tracer`.
+
+#### Scenario: Workspace resolves from the app container
+- **WHEN** the app container is built with test adapters and `RepoWorkspaceToken` is resolved twice
+- **THEN** the same `RepoWorkspace` instance is returned, built from the bound git port
