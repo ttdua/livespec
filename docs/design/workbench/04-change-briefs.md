@@ -1164,7 +1164,7 @@ Open a worktree for the change (`wt switch -c change/inputs-batch-reads --no-cd`
 /opsx-ff inputs-batch-reads
 
 Context: change `inputs-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#96.
-Goal: List reads for Inputs and routing records, so the chat and timelines render without one call per row.
+Goal: List reads for Inputs and routing records.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
@@ -1175,18 +1175,29 @@ Use the ports and in-memory fakes from domain-contracts for anything owned by an
 
 ### Goal
 
-List reads for Inputs and routing records, so the chat and timelines render without one call per row.
+List reads for Inputs and routing records.
 
 ### In scope (approved)
 
-- `InputQueue.list(filter)` with `{ sessionId }` or `{ projectId }` and an optional state set, in queue order, one store query (the repository's `listBySession` already exists).
-- `RoutingLog.list(projectId, messageIds)`: the record and current routing of each message, redirects included, one store query.
-- Spans and refusal codes as the existing methods; existing methods unchanged.
+- Today `InputQueue` reads one Input (`get`, `history`) and `RoutingLog` one message (`get`), so a chat transcript or a session timeline would call once per row (`30-platform.md` §1b).
+- `InputQueue.list({ sessionId } | { projectId }, { states? })`: the Inputs of one session or one project in queue order, with their state, one store query; it reuses `InputRepository.listBySession` and adds a by-project query.
+- `RoutingLog.list(projectId, messageIds)`: the routing record of each given message, with its redirects and current routing, in input order, `undefined` for a message without a record; one query for the records and one for the redirects.
+- Spans `inputs.list` and `routing.list`; the existing methods and their behaviour stay unchanged.
+
+### Out of scope
+
+- The chat and timeline screens (`ui-chat`, `ui-timelines`).
+- Paging (the callers page by message id).
 
 ### Acceptance criteria
 
-- Listing 20 Inputs of a session runs one store query.
-- The routing of 20 messages is read in one call and equals `get` for each message.
+- `list` of 20 Inputs of one session runs one store query and returns them in queue order.
+- `RoutingLog.list` of 20 messages runs at most two store queries, and each entry equals `get` for that message.
+- A message without a routing record yields `undefined` in its position, not an error.
+
+### Provides to later changes
+
+The list reads `ui-chat` and `ui-timelines` use behind their remote functions.
 
 ### Open questions for the brainstorm
 
@@ -1222,7 +1233,7 @@ Open a worktree for the change (`wt switch -c change/references-batch-reads --no
 /opsx-ff references-batch-reads
 
 Context: change `references-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#97.
-Goal: Resolve many references at once, so chat chips and widgets render without one call per chip.
+Goal: Resolve many references at once.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
@@ -1233,17 +1244,29 @@ Use the ports and in-memory fakes from domain-contracts for anything owned by an
 
 ### Goal
 
-Resolve many references at once, so chat chips and widgets render without one call per chip.
+Resolve many references at once.
 
 ### In scope (approved)
 
-- `ReferenceSearch.resolveMany(projectId, refs)`: one store query per item kind present, results in input order, the same `Resolution` shape and staleness rule as `resolve`.
-- `resolveTexts(projectId, texts)`: every chip of many texts resolved through `resolveMany`.
+- Today `ReferenceSearch.resolve` reads one reference and `resolveText` loops over the chips of one text with one query per chip (`resolveChips` in `server/resolve.ts`), so a chat transcript or a board of chips costs one query per chip (`30-platform.md` §1b).
+- `resolveMany(projectId, refs)`: one `references` query per reference kind present (`kind = ? and id in (…)`), results in input order with the same `Resolution` (`current`, `changed`, `missing`) as `resolve`.
+- `resolveTexts(projectId, texts)`: the chips of every text resolved through one `resolveMany` call; `resolveText` becomes `resolveTexts` with one text.
+- Span `references.resolve-many` with the reference count.
+
+### Out of scope
+
+- Chat widgets and chips (`ui-chat`).
+- Changes to the reference format or the index.
 
 ### Acceptance criteria
 
 - Resolving 50 references of 3 kinds runs at most 3 item queries.
-- Each result equals `resolve` for the same reference.
+- Each result equals `resolve` for the same reference, including `changed` and `missing`.
+- `resolveText` keeps its behaviour and now runs one query per kind instead of one per chip.
+
+### Provides to later changes
+
+`resolveMany` and `resolveTexts` for the `query.batch` remote functions of `ui-chat`.
 
 ### Open questions for the brainstorm
 
@@ -1279,7 +1302,7 @@ Open a worktree for the change (`wt switch -c change/durable-docs-batch-reads --
 /opsx-ff durable-docs-batch-reads
 
 Context: change `durable-docs-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#98.
-Goal: Read the open deltas of a project at once, so the Specs view shows what is being changed without one call per change.
+Goal: Read the open deltas of a project in one call.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
@@ -1290,17 +1313,29 @@ Use the ports and in-memory fakes from domain-contracts for anything owned by an
 
 ### Goal
 
-Read the open deltas of a project at once, so the Specs view shows what is being changed without one call per change.
+Read the open deltas of a project in one call.
 
 ### In scope (approved)
 
-- `DurableDocs.openDeltas(projectId)`: the draft delta operations of every open change of the project, grouped by change, in one store query.
-- The item ids each open change touches, for the "being changed by" badges.
+- Today `DurableDocs.delta(changeId)` reads one change, so the Specs view's "being changed by <change>" badges would call once per open change (`30-platform.md` §1b).
+- `openDeltas(projectId)`: the draft delta operations of every change of the project that has an unapplied, undiscarded delta, grouped by change, one store query over `docs_delta_ops`.
+- For each open change, the item ids its operations touch, so a caller maps item → changing changes without reading the operations itself.
+- Supported by both the SQLite repository and the in-memory repository.
+
+### Out of scope
+
+- The Specs view (`ui-specs-view`).
+- Lock and conflict reads (`locks` and `conflicts` already exist).
 
 ### Acceptance criteria
 
-- Two open changes are read in one call and match `delta(c)` for each.
-- Merged and discarded changes are absent.
+- Two open changes are read in one call, and each group equals `delta(c)` for that change.
+- A change whose delta was applied on merge or discarded is absent.
+- A project with no open delta returns an empty list.
+
+### Provides to later changes
+
+`openDeltas` for the Specs view's badges.
 
 ### Open questions for the brainstorm
 
@@ -1707,7 +1742,7 @@ Open a worktree for the change (`wt switch -c change/forge-accounts-batch-reads 
 /opsx-ff forge-accounts-batch-reads
 
 Context: change `forge-accounts-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#99.
-Goal: Show the scope state of every forge connection without one forge call per row.
+Goal: Show the scope state of every forge connection without calling the forge per row.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
@@ -1718,18 +1753,29 @@ Use the ports and in-memory fakes from domain-contracts for anything owned by an
 
 ### Goal
 
-Show the scope state of every forge connection without one forge call per row.
+Show the scope state of every forge connection without calling the forge per row.
 
 ### In scope (approved)
 
-- Store the last `ScopeReport` of each connection with its check time; `ForgeConnections.list()` returns each connection with its stored report.
-- `ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit and each report is stored; a single `check` stores its report too.
-- Listing never calls `gh` or `tea`.
+- Today `ScopeCheck.check(connection)` calls GitHub or Gitea for one connection, so a connections list that shows each scope state would make one network call per row on every render (`30-platform.md` §1b).
+- Store the last `ScopeReport` of each connection with its check time (a `forge` migration adding columns or a table); `check` stores the report it returns.
+- `ForgeConnections.list()` returns each connection with its stored report and check time, without calling `gh`, `tea` or the forge.
+- `ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit, each report is stored, and one failing connection does not stop the others.
+
+### Out of scope
+
+- The connections screen (`ui-connections-projects`).
+- Periodic background checks.
 
 ### Acceptance criteria
 
-- Listing connections makes no `gh` or `tea` call.
-- Checking 5 connections runs at most the limit at once and stores 5 reports.
+- Listing connections makes no `gh`, `tea` or forge call and includes the last report.
+- `checkAll` of 5 connections never runs more than the limit at once and stores 5 reports.
+- A token is still never written to disk or the database.
+
+### Provides to later changes
+
+Stored scope reports and `checkAll` for `ui-connections-projects`.
 
 ### Open questions for the brainstorm
 
@@ -1745,6 +1791,7 @@ Unblocks: `ui-connections-projects` #50.
 
 - [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
 - [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
+- [10-user-and-web-ui.md › Permission check](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#permission-check)
 
 ### Conventions
 
@@ -2577,13 +2624,23 @@ Read the usage records of many changes in one call.
 
 ### In scope (approved)
 
-- `UsageQuery.changeIds` in `domain-contracts` (port, `InMemoryUsage`, contract suite): records of any of the given changes; the SQLite adapter uses one `in` query.
-- `UsageReports.workflow` reads the merged changes' records with one call instead of one per change.
+- Today `UsageQuery` filters by one `changeId`, so `UsageReports.workflow` reads the records of each merged change with its own query (verify suggestion S1 of `usage-metrics`).
+- `UsageQuery.changeIds`: records of any of the given changes, combined with the other filters by AND; added to `UsagePort`, `InMemoryUsage` and `describeUsageContract` in `domain-contracts`.
+- `SqliteUsage.list` uses one `change_id in (…)` query; `UsageReports.workflow` reads the merged changes' records with one call.
+
+### Out of scope
+
+- Usage screens (`ui-usage`).
+- Other `UsageQuery` filters.
 
 ### Acceptance criteria
 
-- Cost per merged change over 20 merged changes reads the records once.
-- The usage contract suite covers `changeIds` for the fake and the SQLite adapter.
+- The usage contract suite covers `changeIds` (with and without other filters, and an empty list) for the fake and the SQLite adapter.
+- Cost per merged change over 20 merged changes reads the records in one call and equals the previous result.
+
+### Provides to later changes
+
+A many-change usage read for `ui-usage`'s batched per-change cost.
 
 ### Open questions for the brainstorm
 
