@@ -11,7 +11,7 @@
 - **Branch**: `refactor/issue-88`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A (set after PR step)`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/101`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
