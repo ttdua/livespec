@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import {
+  idOf,
+  type AppEvent,
+  type AppEventPayloads,
+  type AppEventType,
+  type DomainEvent,
+} from "@livespec/contracts";
+import { publishAfterCommit } from "@livespec/contracts/app";
+import { InMemoryEventBus, noopLogger } from "@livespec/contracts/fakes";
 import { sql, type Generated, type Kysely } from "kysely";
 import type { Clock } from "./clock";
 import type { ModuleMigrations } from "./migrations";
@@ -197,4 +206,76 @@ test("projectors are per handle", async () => {
   } finally {
     await other.dispose();
   }
+});
+
+function appEvent<T extends AppEventType>(type: T, payload: AppEventPayloads[T]): AppEvent {
+  return { id: idOf("event", `event-${type}`), type, occurredAt: new Date(0), payload } as AppEvent;
+}
+
+const a1 = appEvent("pools.changed", { scope: "orchestrator" });
+const a2 = appEvent("forge.connection-changed", { connectionKey: "k" });
+
+async function commitAndPublish(
+  bus: InMemoryEventBus,
+  work: (uow: UnitOfWork<Database, TestEvent>) => Promise<void>,
+): Promise<void> {
+  const r = await transact(db, clock, work);
+  await publishAfterCommit(bus, r.appEvents, noopLogger);
+}
+
+test("returns app events separately in recording order", async () => {
+  const result = await transact(db, clock, async (uow: UnitOfWork<Database, TestEvent>) => {
+    uow.recordEvent({ type: "a" });
+    uow.recordAppEvent(a1);
+    uow.recordAppEvent(a2);
+  });
+  expect(result.events).toHaveLength(1);
+  expect(result.appEvents).toEqual([a1, a2]);
+});
+
+test("rollback discards app events and publishes nothing", async () => {
+  const bus = new InMemoryEventBus();
+  const handler = mock(() => {});
+  bus.subscribe("pools.changed", handler);
+  await expect(
+    commitAndPublish(bus, async (uow) => {
+      uow.recordAppEvent(a1);
+      throw new Error("boom");
+    }),
+  ).rejects.toThrow("boom");
+  expect(handler).not.toHaveBeenCalled();
+  expect(bus.published).toEqual([]);
+});
+
+test("committed app event reaches its subscriber", async () => {
+  const bus = new InMemoryEventBus();
+  const handler = mock((_event: unknown) => {});
+  bus.subscribe("pools.changed", handler);
+  await commitAndPublish(bus, async (uow) => {
+    uow.recordAppEvent(a1);
+  });
+  expect(handler.mock.calls.map((c) => c[0])).toEqual([a1]);
+});
+
+test("app events do not reach projectors", async () => {
+  const project = mock(async () => {});
+  attachProjectors<Database, TestEvent>(db, [{ name: "spy", project }]);
+  const result = await transact(db, clock, async (uow: UnitOfWork<Database, TestEvent>) => {
+    uow.recordAppEvent(a1);
+  });
+  expect(project).not.toHaveBeenCalled();
+  expect(result.events).toEqual([]);
+});
+
+test("channels cannot be mixed up", async () => {
+  const domainEvent = {} as DomainEvent;
+  await expect(
+    transact(db, clock, async (uow: UnitOfWork<Database, DomainEvent>) => {
+      // @ts-expect-error an app event is not a domain event
+      uow.recordEvent(a1);
+      // @ts-expect-error a domain event is not an app event
+      uow.recordAppEvent(domainEvent);
+      throw new Error("rollback");
+    }),
+  ).rejects.toThrow("rollback");
 });

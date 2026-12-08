@@ -1,11 +1,11 @@
-import type { DomainEvent } from "../events/catalog.ts";
+import type { BusEvent } from "../events/app-catalog.ts";
 import type { EventBus } from "../events/port.ts";
 import type { Logger } from "../ports/logger/port.ts";
 
 /** Publishes committed events; handler failures are logged, never thrown. */
 export async function publishAfterCommit(
   bus: EventBus,
-  events: readonly DomainEvent[],
+  events: readonly BusEvent[],
   logger: Logger,
 ): Promise<void> {
   if (events.length === 0) return;

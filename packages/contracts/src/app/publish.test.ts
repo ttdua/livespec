@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { BusEvent } from "../events/app-catalog.ts";
 import type { DomainEvent } from "../events/catalog.ts";
 import { InMemoryEventBus } from "../events/fake.ts";
 import type { EventBus } from "../events/port.ts";
@@ -63,6 +64,24 @@ describe("publishAfterCommit", () => {
     await publishAfterCommit(bus, [event], logger);
     expect(bus.published).toHaveLength(1);
     expect(logger.logs).toEqual([]);
+  });
+
+  test("app events are published", async () => {
+    const logger = recordingLogger();
+    const bus = new InMemoryEventBus();
+    const seen: string[] = [];
+    bus.subscribe("pools.changed", (e) => {
+      seen.push(e.id);
+    });
+    const app = {
+      id: "a1",
+      type: "pools.changed",
+      occurredAt: new Date(),
+      payload: { scope: "worker" },
+    } as unknown as BusEvent;
+    await publishAfterCommit(bus, [app], logger);
+    expect(seen).toEqual(["a1"]);
+    expect(logger.logs.filter((l) => l.level === "warn")).toEqual([]);
   });
 
   test("no events publish nothing", async () => {

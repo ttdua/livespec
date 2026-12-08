@@ -8,6 +8,15 @@ function subject(bus = new InMemoryEventBus()): EventBusSubject {
   let n = 0;
   return {
     bus,
+    appEvent: (type, payload) => {
+      n += 1;
+      return {
+        id: idOf("event", `event-${n}`),
+        type,
+        occurredAt: new Date("2026-01-01T00:00:00Z"),
+        payload,
+      };
+    },
     event: (type, payload) => {
       n += 1;
       return {
@@ -33,6 +42,18 @@ describe("InMemoryEventBus", () => {
     await s.bus.publish([e1]);
     await s.bus.publish([e2]);
     expect((s.bus as InMemoryEventBus).published).toEqual([e1, e2]);
+  });
+
+  test("records app events", async () => {
+    const s = subject();
+    const d = s.event("change.started", { changeId });
+    const a = s.appEvent("pools.changed", { scope: "orchestrator" });
+    await s.bus.publish([d, a]);
+    expect((s.bus as InMemoryEventBus).published).toEqual([d, a]);
+  });
+
+  test("subscribe on the concrete class keeps precise handler types", () => {
+    new InMemoryEventBus().subscribe("project.added", (e) => void e.projectId);
   });
 
   test("same calls give same results", async () => {
