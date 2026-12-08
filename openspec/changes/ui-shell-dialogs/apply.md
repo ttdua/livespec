@@ -1,0 +1,77 @@
+# Apply Receipt
+
+**Change**: `ui-shell-dialogs`
+**Iteration**: `1`
+**Applied at**: `2026-12-08T09:40Z`
+**Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task reviewer and final whole-branch reviewer: `superspec.task-reviewer`)
+
+---
+
+## Workspace
+
+- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.ui-shell-dialogs`
+- **Worktree branch**: `ui-shell-dialogs`
+- **Feature branch**: `change/ui-shell-dialogs`
+- **Base branch**: `main`
+
+---
+
+## Commits
+
+- **Range**: `8bb2d65..f1af561` (excluding this receipt commit)
+- **Count**: `36`
+
+---
+
+## Tasks
+
+- **Completed**: `44 of 44` checkboxes in tasks.md flipped to `- [x]`
+- **Remaining**: none
+
+Fresh validation in the worktree before this receipt: `bun run check` exit 0 (1897 pass, 0 fail); `bun run test:e2e` exit 0 (46 passed: 45 dev, 1 binary).
+
+---
+
+## Contract deviations
+
+- `Shortcut registry` (internal, Task 3): `matches(spec: KeySpec, e: KeyboardEventLike)` and `new ShortcutTable(isMac)`; structural subset of `KeyboardEvent` so the pure part is testable without a DOM.
+- `playwright.config.ts` (internal, Task 1): webServer command `bun run --cwd apps/web dev ...` (Bun 1.4.5 rejects `bun --cwd ... run`); readiness URL `/` because the dev server has no daemon guard or health route.
+- `draft.schema.ts` (internal, Task 5): extra `isSaveDraft(input): boolean` so tests (which cannot import valibot) can check the schema.
+- `Kit 3 goto options` (internal, Task 7): `replace` and `reset: false` instead of `noScroll`/`keepFocus`/`replaceState`, which do not exist in kit 3.
+- `ProjectView` (internal, Task 8): adds `loaded(): Promise<{ id: string; name: string }>`; hooks cannot top-level `await`, so the project layout awaits it.
+- `Dev fixture` (internal, Task 9): `fixtureHandles()` shared by `devFixtureAdapters()` and the remotes; `fixture.remote.ts` and its server modules are emitted into the binary, every command answers 404 outside dev (design D1 "not in the production bundle" met for the kind, not for the remote file).
+- `Remote functions` (internal, final review): `watchItem(ref)` → `watchItems(refs)`, one `query.live` stream per chunk of 32 dialogs (`chunkRefs`), `stackVersions` replaces `itemVersions`, `useDialogItem` takes `latest`; per-dialog streams exhausted HTTP/1.1 connections. Chunking (instead of a 32 cap) by user decision, to keep "without limit".
+- `Dialog stack history` (internal, final review): `dialogsPushed` kept in `page.state` per pushed entry instead of a counter with popstate deltas.
+- `draftKeySchema` (internal, final review): key capped at 256 characters.
+
+No public contract changed shape.
+
+---
+
+## Lanes
+
+| Task | Lane branch | Lane range | Review | Merge commit |
+|---|---|---|---|---|
+| 1 | `ui-shell-dialogs--task-1` | `8bb2d65..37e0311` | spec ✅, quality approved (1 minor parked) | `43a727c` |
+| 2 | `ui-shell-dialogs--task-2` | `8bb2d65..45b5994` | spec ✅, quality approved | `1caaf79` |
+| 3 | `ui-shell-dialogs--task-3` | `8bb2d65..29977d0` | spec ✅, quality approved | `80cd4d5` |
+| 4 | `ui-shell-dialogs--task-4` | `b244104..b45ecb7` | spec ✅, quality approved (3 minors parked) | `5081323` |
+| 5 | sequential | `31e6924..ae7c66a` | approved after 1 fix round | — |
+| 6 | sequential | `a5e5210..d62352a` | spec ✅, quality approved | — |
+| 7 | sequential | `a178ba5..39b28ce` | approved after 1 fix round | — |
+| 8 | sequential | `ed3a93a..d8df25e` | spec ✅, quality approved | — |
+| 9 | sequential | `7f9053c..527e032` | approved after 1 fix round | — |
+| Final review | sequential | `527e032..f1af561` | ready with fixes → fix wave (I1, I2, M1–M3, T7) + chunking fix; scoped re-reviews PASS | — |
+
+---
+
+## Follow-ups (out of scope, tracked elsewhere)
+
+- #109 `ui-shell-dialogs-remote-ready`: aligns these remotes with `30-platform.md` §1b after merge (request-count test, remote-file repository test).
+- #103 `web-remote-platform`: binary `idleTimeout` / heartbeat for live streams idle over 10 s, `remote:<file>/<name>` spans.
+
+---
+
+## Next step
+
+Run `/opsx-verify`.
