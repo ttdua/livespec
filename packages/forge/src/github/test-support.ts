@@ -1,0 +1,61 @@
+/** A scripted answer: a status with optional headers and body, or `"hang"`. */
+export type ScriptedAnswer =
+  | {
+      readonly status: number;
+      readonly headers?: Readonly<Record<string, string>>;
+      /** A string is sent as is; anything else is sent as JSON. */
+      readonly body?: unknown;
+    }
+  | "hang";
+
+export type RecordedRequest = {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly redirect: RequestRedirect | undefined;
+  readonly body: string | undefined;
+};
+
+function record(input: string | URL | Request, init: RequestInit | undefined): RecordedRequest {
+  const headers: Record<string, string> = {};
+  new Headers(init?.headers).forEach((value, key) => {
+    headers[key] = value;
+  });
+  return {
+    url: input instanceof Request ? input.url : String(input),
+    method: init?.method ?? "GET",
+    headers,
+    redirect: init?.redirect,
+    body: typeof init?.body === "string" ? init.body : undefined,
+  };
+}
+
+function hang(signal: AbortSignal | null | undefined): Promise<Response> {
+  return new Promise((_, reject) => {
+    if (signal?.aborted) reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
+function respond(answer: Exclude<ScriptedAnswer, "hang">): Response {
+  const body =
+    answer.body === undefined
+      ? null
+      : typeof answer.body === "string"
+        ? answer.body
+        : JSON.stringify(answer.body);
+  return new Response(body, { status: answer.status, headers: answer.headers });
+}
+
+/** A `fetch` that answers from a queue and records every request. An empty queue throws. */
+export function scriptedFetch(answers: readonly ScriptedAnswer[]) {
+  const queue = [...answers];
+  const requests: RecordedRequest[] = [];
+  const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    requests.push(record(input, init));
+    const answer = queue.shift();
+    if (answer === undefined) throw new Error("scriptedFetch: no answer left");
+    return answer === "hang" ? hang(init?.signal) : respond(answer);
+  };
+  return { fetch, requests };
+}
