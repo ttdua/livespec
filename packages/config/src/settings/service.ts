@@ -3,7 +3,7 @@ import type { ConfigPatch, PartialSettings, ProcessInput } from "../app-config.t
 import { defaults } from "../defaults.ts";
 import { ConfigError, type ConfigIssue } from "../errors.ts";
 import type { ConfigFileStore } from "../file-store.ts";
-import { readProcessLayers } from "../load.ts";
+import { readProcessLayers } from "../process-layers.ts";
 import { fileToSettings } from "../merge.ts";
 import { buildSettingsView } from "./view.ts";
 import { toConfigPatch } from "./patch.ts";

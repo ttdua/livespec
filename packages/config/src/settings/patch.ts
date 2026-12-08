@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "@livespec/contracts";
 import type { ConfigPatch, Scalar } from "../app-config.ts";
-import { FIELDS, SETTING_FIELDS, type Field, type SettingField } from "../fields.ts";
+import { FIELDS, SETTING_FIELDS, fieldPath, type Field, type SettingField } from "../fields.ts";
 import type { SettingsIssue, SettingsPatch, SettingsView } from "./types.ts";
 
 const isScalar = (value: unknown): value is Scalar =>
@@ -50,8 +50,7 @@ export function toConfigPatch(
     }
     if (entry.value === "skip") continue;
     const { field, value: next } = entry.value;
-    // Named fields always have a fileKey (Task 1 invariant); this guard narrows the type.
-    if (field.fileKey === undefined) continue;
+    if (field.fileKey === undefined) throw new Error(`field ${fieldPath(field)} has no fileKey`);
     (configPatch[field.section] ??= {})[field.fileKey] = next;
   }
   return issues.length > 0 ? err(issues) : ok(configPatch);
