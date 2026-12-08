@@ -70,8 +70,8 @@ Blocked by: 1, 2, 3, 6
 
 Blocked by: 1, 6, 7
 
-- [ ] 8.1 Components `ProjectHeader`, `ProjectNav` (`aria-current`), `WaitingBadge` with hooks `use-project.svelte.ts`, `use-waiting-for-you.svelte.ts`
-- [ ] 8.2 Routes `/projects/[project]` (Changes placeholder), `/shapings`, `/specs` and the project layout; 404 "Project not found"
+- [x] 8.1 Components `ProjectHeader`, `ProjectNav` (`aria-current`), `WaitingBadge` with hooks `use-project.svelte.ts`, `use-waiting-for-you.svelte.ts`
+- [x] 8.2 Routes `/projects/[project]` (Changes placeholder), `/shapings`, `/specs` and the project layout; 404 "Project not found"
 
 ## 9. Development fixture kind and end-to-end acceptance
 
