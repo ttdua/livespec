@@ -50,6 +50,7 @@ export function toConfigPatch(
     }
     if (entry.value === "skip") continue;
     const { field, value: next } = entry.value;
+    // Named fields always have a fileKey (Task 1 invariant); this guard narrows the type.
     if (field.fileKey === undefined) continue;
     (configPatch[field.section] ??= {})[field.fileKey] = next;
   }

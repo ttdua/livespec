@@ -116,8 +116,14 @@ describe("settings service", () => {
   });
 
   test("Arguments and environment are fixed at creation", async () => {
-    const env: Record<string, string> = { LIVESPEC_LOG_LEVEL: "debug" };
-    const { settings } = create("", { env });
+    const env: Record<string, string | undefined> = {
+      LIVESPEC_DATA_DIR: "/d",
+      LIVESPEC_LOG_LEVEL: "debug",
+    };
+    const settings = createConfigSettings({
+      input: { argv: [], env, platform: "linux", home: "/h" },
+      store: createMemoryConfigFileStore(""),
+    });
     env.LIVESPEC_LOG_LEVEL = "warn";
     expect((await settings.readSettingsView()).level).toMatchObject({
       value: "debug",

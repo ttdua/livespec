@@ -24,11 +24,13 @@ export function createConfigSettings(deps: {
 }): ConfigSettings {
   const { input, store } = deps;
   const layers = readProcessLayers(input);
-  const issues: ConfigIssue[] = [
-    ...(layers.env.ok ? [] : layers.env.error),
-    ...(layers.argv.ok ? [] : layers.argv.error),
-  ];
-  if (!layers.env.ok || !layers.argv.ok) throw new ConfigError(issues);
+  if (!layers.env.ok || !layers.argv.ok) {
+    const issues: ConfigIssue[] = [
+      ...(layers.env.ok ? [] : layers.env.error),
+      ...(layers.argv.ok ? [] : layers.argv.error),
+    ];
+    throw new ConfigError(issues);
+  }
 
   const base = defaults(input.platform, layers.dataDir);
   const processLayers = { env: layers.env.value, argv: layers.argv.value };
