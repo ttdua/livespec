@@ -16,7 +16,7 @@ import { inputsMigrations } from "@livespec/inputs";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import { projectsMigrations } from "@livespec/projects";
-import { RepoWorkspace } from "@livespec/repo-git";
+import { RepoWorkspace, SpecsExport } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -63,6 +63,7 @@ import {
   UsageSettingsToken,
   UsageToken,
   SkillLibraryToken,
+  SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
   type Store,
@@ -345,6 +346,27 @@ describe("wireApp", () => {
     expect(workspace).toBeInstanceOf(RepoWorkspace);
     expect(app.resolve(RepoWorkspaceToken)).toBe(workspace);
     expect(app.resolve(GitToken)).toBe(git);
+    await app.dispose();
+  });
+
+  test("export resolves from the app container", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const specsExport = app.resolve(SpecsExportToken);
+    expect(specsExport).toBeInstanceOf(SpecsExport);
+    expect(app.resolve(SpecsExportToken)).toBe(specsExport);
     await app.dispose();
   });
 
