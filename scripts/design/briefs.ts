@@ -9,6 +9,8 @@ export type Brief = {
   provides?: string;
   open?: string[];
   external?: string[];
+  /** Existing capabilities whose specs this change modifies; absent → a new spec named after the change. */
+  modifies?: string[];
 };
 
 export const briefs: Record<string, Brief> = {
@@ -289,6 +291,7 @@ export const briefs: Record<string, Brief> = {
       "Bundled `agent-skills` pack (addyosmani/agent-skills, pinned commit) as the default.",
       "Resolve the project's `workflowPack` setting to the pack's current version, for the pin taken at Start and at Shaping open.",
       "Pack switch guard in the project settings change: refused while a holder exists, the holders named from a holder-source port (in-memory fake until `change-lifecycle` and `shaping` provide theirs).",
+      "List reads for the UI (`30-platform.md` §1b): packs with their versions and holders in one call.",
     ],
     out: [
       "Other packs (superpowers, mattpocock-skills): later, same contract.",
@@ -500,6 +503,7 @@ export const briefs: Record<string, Brief> = {
       "Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.",
       "Decisions recorded with the entry that answered; every decision emits `decider.decided` (`decision` `session`, `effort`, `build-mode` or `scoring`, the answering `entry` or `rules`, and `failedEntries`), filled by the application (catalog event added by `usage-metrics` #45).",
       "Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.",
+      "List reads for the UI (`30-platform.md` §1b): the decider list with its strategy and the recorded decisions of a change in one call each.",
     ],
     accept: [
       "A timeout falls through to the next entry, then to rules.",
@@ -566,6 +570,7 @@ export const briefs: Record<string, Brief> = {
       "Per-session skill set (pack skills for the role and phase + project shared skills), materialised read-only in the app data dir.",
       "Delivery per agent: `flag` (pi `--skill`), `project-dir` (links in the worktree, excluded from git), `inline` (text in the task).",
       "Collision warning with the agent's own skills; delivery recorded per session.",
+      "List reads for the UI (`30-platform.md` §1b): skills with versions and per-project state in one call.",
     ],
     accept: [
       "A pi session receives the skills through `--skill`.",
@@ -608,6 +613,7 @@ export const briefs: Record<string, Brief> = {
       "Priority; `dependsOn` with cycle refusal and the `dependencyBlock` setting.",
       "Scope rule table (class + state → amend, new change or ask); change-iterations cap.",
       "Context package; timeline step records (repeated phases as new rows).",
+      "List reads for the UI (`30-platform.md` §1b): `listChanges(projectId)` returns every change with its derived status and reasons in one call (no per-change status read), and a project board version that every change event bumps.",
     ],
     accept: [
       "A taken name gets the next suffix.",
@@ -634,6 +640,7 @@ export const briefs: Record<string, Brief> = {
       "Structured brief; Shaping review request; on approval: changes created not started with context packages and final names; forge effects queued (labels and one comment on related issues, a new issue for each change without one).",
       "Decline; derived status; concurrency limit (`queued`); pack version pinned at open (`shaping.workflow_pack_version_id`).",
       "Pack holder source for open Shapings (blocks a project pack switch).",
+      "List reads for the UI (`30-platform.md` §1b): `listShapings(projectId)` returns every Shaping with its derived status in one call.",
     ],
     accept: [
       "Approval creates every proposed change with its dependencies.",
@@ -656,6 +663,7 @@ export const briefs: Record<string, Brief> = {
       "Briefing claims linked to evidence (unsupported claims flagged).",
       "Answers only from the user; the recommended option is never preselected; staleness by content version; draft answers kept; a discussion thread that never answers.",
       "Request changes becomes an Input to the asking session; answers emit events that move the workflow.",
+      "List reads for the UI (`30-platform.md` §1b): `listWaiting(projectId)` and `listByItem(ref)` in one call each; a request with its evidence and briefing in one read.",
     ],
     accept: [
       "A request without evidence is refused.",
@@ -676,6 +684,7 @@ export const briefs: Record<string, Brief> = {
       "Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.",
       "Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.",
       "Every finish receipt emits `unit.attempt-finished` (`changeId`, `unitId`, `round`, `outcome` `green` or `red`; round 1 is the first attempt), filled by the application (catalog event added by `usage-metrics` #45).",
+      "List reads for the UI (`30-platform.md` §1b): `listUnits(changeId)` returns every unit with status, receipts and coverage in one call, for the Plan gate and timelines.",
     ],
     accept: [
       "A green-on-base unit fails the plan check.",
@@ -697,6 +706,7 @@ export const briefs: Record<string, Brief> = {
       "`complete_review` closes a round with no verdict; the application derives `review-clean` from the findings, verdicts and rebuttals, and emits `review.finished` (ids from the dispatch, `unitId` only for unit-scoped reviews, findings recorded in the round).",
       "Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.",
       "Rebuttals; the `review-clean` check; review-round cap 3.",
+      "List reads for the UI (`30-platform.md` §1b): `listFindings(changeId)` returns rounds and findings with verdicts and rebuttals in one call, for the Ship gate.",
     ],
     accept: [
       "Routing matches the rules for each finding kind.",
@@ -741,6 +751,7 @@ export const briefs: Record<string, Brief> = {
       "Per project: opt in, and limit to roles and phases.",
       "Start check and tool listing.",
       "Runtime-owned tools and MCP servers listed per agent, with a deny list per project or role; servers with forge or git names flagged.",
+      "List reads for the UI (`30-platform.md` §1b): servers with per-project opt-ins, roles and phases in one call.",
     ],
     accept: [
       "A secret value never reaches the database.",
@@ -758,6 +769,7 @@ export const briefs: Record<string, Brief> = {
       "Effort change between steps only for models not flagged `effort-change-breaks-cache`.",
       "`session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.",
       "Resume after restart; Interrupt; stop; usage capture.",
+      "List reads for the UI (`30-platform.md` §1b): sessions of a change or Shaping with their state in one call from the store (the UI never calls `AgentSessionPort.state` per session), and an activity cursor per session for live views.",
     ],
     accept: [
       "Against a fake ACP agent: an Input reaches a running session at its next step.",
@@ -799,6 +811,7 @@ export const briefs: Record<string, Brief> = {
       "Routing skill: `reply`, `command`, `attach` (explicit reference, verbatim), `shape`; similar topic never attaches.",
       "Woken by user messages and change reports (relays); notices injected without waking; never waits.",
       "Writes every chat message to the user; main agents only acknowledge.",
+      "List reads for the UI (`30-platform.md` §1b): chat messages of a project paged by cursor, with their routing records and widget references, in one call.",
     ],
     accept: [
       "Every user message gets exactly one routing record.",
@@ -819,6 +832,7 @@ export const briefs: Record<string, Brief> = {
       "Watch CI; the Merge command is enabled when every required check passed, with a warning when there is no CI; confirmation required; always squash.",
       "After merge: new durable doc versions, issues whose changes are all merged closed with one comment, branch and worktrees removed, main clone fast-forwarded, dependent changes `ready`.",
       "Abandon: close the PR, remove labels from issues with a one-line comment.",
+      "PR and CI state per change is stored from `pull-request.checks-changed`, so the board and the Ship gate read it from the store in one query, never through per-PR forge calls (`30-platform.md` §1b).",
     ],
     accept: [
       "Merge is refused while a required check is failing or pending.",
@@ -883,6 +897,7 @@ export const briefs: Record<string, Brief> = {
       "Environment check (`git`, `pi`, `pi-acp`) with fix commands.",
       'Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".',
       "Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.",
+      "Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-batch-reads`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.",
     ],
     accept: [
       "A missing scope shows the exact fix command.",
@@ -900,6 +915,7 @@ export const briefs: Record<string, Brief> = {
       "Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.",
       "Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.",
       'Start and Pause actions; "Init specs".',
+      "Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start, Pause and Init specs are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.",
     ],
     accept: ["Rows update live.", "Rows waiting for the user come first in their group."],
     refs: [
@@ -912,6 +928,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.",
       "Related panel: waiting for you, running now, items referenced in the conversation.",
+      "Remote functions (`30-platform.md` §1b): `getMessages(projectId, cursor)` is one paged `query` with each message's routing record (`RoutingLog.list`, `inputs-batch-reads`); one `query.live` per project yields the latest message id and widget versions; widgets and `@` chips resolve through one `query.batch` over `ReferenceSearch.resolveMany` (`references-batch-reads`); sending is a `form` that refreshes the page in the same request; a redirect is a `command` with `withOverride`; `@` search is a `query` per search text.",
     ],
     accept: [
       "Widgets show the current state of their item.",
@@ -929,6 +946,7 @@ export const briefs: Record<string, Brief> = {
       "Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.",
       "Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.",
       "Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.",
+      "Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; the Define gate delta is one query per change, never one per requirement; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands; inline comments are `command`s with `withOverride`.",
     ],
     accept: [
       "The recommended option is marked and never preselected.",
@@ -945,6 +963,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.",
       "Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).",
+      "Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers follow the request frame rules (`form.for`, preflight, `invalid`, `.set`, reconnect).",
     ],
     accept: ["Coverage gaps are highlighted.", "Edits on the Plan gate are part of the answer."],
     refs: [
@@ -958,6 +977,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.",
       "Merge button gated on CI, warning without CI, confirmation.",
+      "Remote functions (`30-platform.md` §1b): `getShipGate(changeId)` is one `query` (review summary, durable docs table, diff by file, spec diff, PR preview); CI state comes from one `query.live` per change reading the stored checks; Merge is a `command` that refreshes the change and reconnects the board in the same request; follow-up issues are created with a `form`.",
     ],
     accept: [
       "Merge is disabled while a required check is not green.",
@@ -974,6 +994,7 @@ export const briefs: Record<string, Brief> = {
       "Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.",
       "Live session activity (messages, tool calls, diffs) for the main session and subagents.",
       "Pause, Interrupt, stop a subagent, open a new session; the Cost group.",
+      "Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-batch-reads`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.",
     ],
     accept: [
       "A loop shows as new rows, never overwriting history.",
@@ -990,6 +1011,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.",
       '"Being changed by <change>" badges.',
+      'Remote functions (`30-platform.md` §1b): `getSpecs(projectId)` is one `query` built from `living`, `locks` and `openDeltas` (`durable-docs-batch-reads`), so the "being changed by" badges need no per-item or per-change call; one `query.live` per project yields the docs version; an item\'s history loads on demand in its dialog.',
     ],
     accept: ["Every item opens its own dialog.", "Badges reflect the current locks and deltas."],
     refs: [["U", "Durable docs (project knowledge)"]],
@@ -999,6 +1021,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).",
       "Decider list and strategy; per-project mode and frontier switch.",
+      "Remote functions (`30-platform.md` §1b): `getPools()` is one `query` returning both pools with every model, tier, scores, traits and offered efforts (computed with `offeredEfforts` from the listed models, never one call per model); score, tier and concurrency edits are `form.for(modelId)` with preflight schemas that `.set` the pools query; the agent start check is a `command`; the decider list and strategy are one `query` and one `form`.",
     ],
     accept: [
       "A user edit of a model score overrides the decider's score.",
@@ -1016,6 +1039,7 @@ export const briefs: Record<string, Brief> = {
       "Skill library: import, update, versions, per-project disable.",
       "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
       'App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.',
+      "Remote functions (`30-platform.md` §1b): one `query` per settings page (packs with holders, skills with versions and per-project state, MCP servers with roles and phases) returns every row; each edit is a `form.for(id)` that `.set`s the page query; the config page is a `form` whose DSN field is named `_dsn` (never echoed back), with field issues through `invalid` and the restart notice from the result.",
     ],
     accept: [
       "The pack switch shows why it is disabled.",
@@ -1035,6 +1059,7 @@ export const briefs: Record<string, Brief> = {
       "Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.",
       "The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.",
       'Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.',
+      "Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.",
     ],
     accept: ["Totals equal the sum of the chart.", "Unpriced models are labelled."],
     refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
@@ -1044,6 +1069,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Desktop notifications (`osascript`, `notify-send`) only for requests waiting for the user and blocking system problems; tab badge; browser notifications while a tab is open.",
       "A notification carries the ask and the why-now line; clicking opens the request dialog's deep link.",
+      "Remote functions (`30-platform.md` §1b): the tab badge reuses the shell's `waitingForYou` `query.live`; browser notifications come from one `query.live` per project yielding newly waiting requests (id, ask, why-now), so the client never polls or fetches per request; desktop notifications run on the server from domain events.",
     ],
     accept: [
       "Finished work and passing CI never notify.",
@@ -1052,6 +1078,88 @@ export const briefs: Record<string, Brief> = {
     refs: [
       ["U", "Notifications"],
       ["U", "4. Notifications and chat carry the ask"],
+    ],
+  },
+  "inputs-batch-reads": {
+    modifies: ["inputs"],
+    goal: "List reads for Inputs and routing records, so the chat and timelines render without one call per row.",
+    scope: [
+      "`InputQueue.list(filter)` with `{ sessionId }` or `{ projectId }` and an optional state set, in queue order, one store query (the repository's `listBySession` already exists).",
+      "`RoutingLog.list(projectId, messageIds)`: the record and current routing of each message, redirects included, one store query.",
+      "Spans and refusal codes as the existing methods; existing methods unchanged.",
+    ],
+    accept: [
+      "Listing 20 Inputs of a session runs one store query.",
+      "The routing of 20 messages is read in one call and equals `get` for each message.",
+    ],
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["W", "9. Messages and Inputs"],
+    ],
+  },
+  "references-batch-reads": {
+    modifies: ["references-search"],
+    goal: "Resolve many references at once, so chat chips and widgets render without one call per chip.",
+    scope: [
+      "`ReferenceSearch.resolveMany(projectId, refs)`: one store query per item kind present, results in input order, the same `Resolution` shape and staleness rule as `resolve`.",
+      "`resolveTexts(projectId, texts)`: every chip of many texts resolved through `resolveMany`.",
+    ],
+    accept: [
+      "Resolving 50 references of 3 kinds runs at most 3 item queries.",
+      "Each result equals `resolve` for the same reference.",
+    ],
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["A", "References and search"],
+    ],
+  },
+  "durable-docs-batch-reads": {
+    modifies: ["durable-docs"],
+    goal: "Read the open deltas of a project at once, so the Specs view shows what is being changed without one call per change.",
+    scope: [
+      "`DurableDocs.openDeltas(projectId)`: the draft delta operations of every open change of the project, grouped by change, in one store query.",
+      'The item ids each open change touches, for the "being changed by" badges.',
+    ],
+    accept: [
+      "Two open changes are read in one call and match `delta(c)` for each.",
+      "Merged and discarded changes are absent.",
+    ],
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "Durable docs (project knowledge)"],
+    ],
+  },
+  "forge-accounts-batch-reads": {
+    modifies: ["forge-accounts"],
+    goal: "Show the scope state of every forge connection without one forge call per row.",
+    scope: [
+      "Store the last `ScopeReport` of each connection with its check time; `ForgeConnections.list()` returns each connection with its stored report.",
+      "`ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit and each report is stored; a single `check` stores its report too.",
+      "Listing never calls `gh` or `tea`.",
+    ],
+    accept: [
+      "Listing connections makes no `gh` or `tea` call.",
+      "Checking 5 connections runs at most the limit at once and stores 5 reports.",
+    ],
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "Connections (forge accounts)"],
+    ],
+  },
+  "usage-batch-reads": {
+    modifies: ["usage-metrics", "domain-contracts"],
+    goal: "Read the usage records of many changes in one call.",
+    scope: [
+      "`UsageQuery.changeIds` in `domain-contracts` (port, `InMemoryUsage`, contract suite): records of any of the given changes; the SQLite adapter uses one `in` query.",
+      "`UsageReports.workflow` reads the merged changes' records with one call instead of one per change.",
+    ],
+    accept: [
+      "Cost per merged change over 20 merged changes reads the records once.",
+      "The usage contract suite covers `changeIds` for the fake and the SQLite adapter.",
+    ],
+    refs: [
+      ["P", "1b. Remote functions (decided)"],
+      ["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"],
     ],
   },
 };

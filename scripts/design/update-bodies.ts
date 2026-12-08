@@ -73,7 +73,9 @@ function body([module, id, , depIds]: Row): string {
     depIds.length
       ? `Merged dependencies to build on: ${depIds.map((d) => `${d} (#${num(d)})`).join(", ")}.`
       : "No dependencies.",
-    `Capability (new spec): ${id}.`,
+    b.modifies?.length
+      ? `Capabilities (modified specs): ${b.modifies.join(", ")}; no new capability.`
+      : `Capability (new spec): ${id}.`,
     "Use the ports and in-memory fakes from domain-contracts for anything owned by another change.",
   ].join("\n");
   return [

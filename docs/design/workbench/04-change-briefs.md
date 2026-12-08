@@ -677,7 +677,7 @@ Durable docs as versioned records in SQLite, with draft deltas, validation, dete
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57.
+Unblocks: `durable-docs-batch-reads` #98, `specs-export` #30, `mcp-tools-change` #40, `spec-init` #48, `ui-review-shaping-define` #53, `ui-specs-view` #57.
 
 ### Design references
 
@@ -730,6 +730,7 @@ The Change aggregate: lifecycle, status, priority, dependencies and the scope ru
 - Priority; `dependsOn` with cycle refusal and the `dependencyBlock` setting.
 - Scope rule table (class + state → amend, new change or ask); change-iterations cap.
 - Context package; timeline step records (repeated phases as new rows).
+- List reads for the UI (`30-platform.md` §1b): `listChanges(projectId)` returns every change with its derived status and reasons in one call (no per-change status read), and a project board version that every change event bumps.
 
 ### Acceptance criteria
 
@@ -799,6 +800,7 @@ The Shaping aggregate: from ideas and issues to approved changes.
 - Structured brief; Shaping review request; on approval: changes created not started with context packages and final names; forge effects queued (labels and one comment on related issues, a new issue for each change without one).
 - Decline; derived status; concurrency limit (`queued`); pack version pinned at open (`shaping.workflow_pack_version_id`).
 - Pack holder source for open Shapings (blocks a project pack switch).
+- List reads for the UI (`30-platform.md` §1b): `listShapings(projectId)` returns every Shaping with its derived status in one call.
 
 ### Acceptance criteria
 
@@ -863,6 +865,7 @@ The Request aggregate behind every review dialog.
 - Briefing claims linked to evidence (unsupported claims flagged).
 - Answers only from the user; the recommended option is never preselected; staleness by content version; draft answers kept; a discussion thread that never answers.
 - Request changes becomes an Input to the asking session; answers emit events that move the workflow.
+- List reads for the UI (`30-platform.md` §1b): `listWaiting(projectId)` and `listByItem(ref)` in one call each; a request with its evidence and briefing in one read.
 
 ### Acceptance criteria
 
@@ -925,6 +928,7 @@ Units, the plan lock and red/green evidence.
 - Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.
 - Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.
 - Every finish receipt emits `unit.attempt-finished` (`changeId`, `unitId`, `round`, `outcome` `green` or `red`; round 1 is the first attempt), filled by the application (catalog event added by `usage-metrics` #45).
+- List reads for the UI (`30-platform.md` §1b): `listUnits(changeId)` returns every unit with status, receipts and coverage in one call, for the Plan gate and timelines.
 
 ### Acceptance criteria
 
@@ -992,6 +996,7 @@ Review rounds, findings, verification and routing.
 - `complete_review` closes a round with no verdict; the application derives `review-clean` from the findings, verdicts and rebuttals, and emits `review.finished` (ids from the dispatch, `unitId` only for unit-scoped reviews, findings recorded in the round).
 - Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.
 - Rebuttals; the `review-clean` check; review-round cap 3.
+- List reads for the UI (`30-platform.md` §1b): `listFindings(changeId)` returns rounds and findings with verdicts and rebuttals in one call, for the Ship gate.
 
 ### Acceptance criteria
 
@@ -1072,7 +1077,7 @@ The per-session Input queue that makes the workflow non-blocking.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `session-pool` #42, `orchestrator` #44.
+Unblocks: `inputs-batch-reads` #96, `session-pool` #42, `orchestrator` #44.
 
 ### Design references
 
@@ -1133,12 +1138,184 @@ References to any project item and a fuzzy search over all of them.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `mcp-tools-shaping` #39, `ui-chat` #52.
+Unblocks: `references-batch-reads` #97, `mcp-tools-shaping` #39, `ui-chat` #52.
 
 ### Design references
 
 - [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
 - [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `inputs-batch-reads` (#96)
+
+**Change name:** `inputs-batch-reads` · **Module:** `workflow-core` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/inputs-batch-reads --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff inputs-batch-reads
+
+Context: change `inputs-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#96.
+Goal: List reads for Inputs and routing records, so the chat and timelines render without one call per row.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: inputs (#26).
+Capabilities (modified specs): inputs; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+List reads for Inputs and routing records, so the chat and timelines render without one call per row.
+
+### In scope (approved)
+
+- `InputQueue.list(filter)` with `{ sessionId }` or `{ projectId }` and an optional state set, in queue order, one store query (the repository's `listBySession` already exists).
+- `RoutingLog.list(projectId, messageIds)`: the record and current routing of each message, redirects included, one store query.
+- Spans and refusal codes as the existing methods; existing methods unchanged.
+
+### Acceptance criteria
+
+- Listing 20 Inputs of a session runs one store query.
+- The routing of 20 messages is read in one call and equals `get` for each message.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `inputs` #26 (must be merged first)
+
+Unblocks: `ui-chat` #52, `ui-timelines` #56.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [01-workflow.md › 9. Messages and Inputs](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/01-workflow.md#9-messages-and-inputs)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `references-batch-reads` (#97)
+
+**Change name:** `references-batch-reads` · **Module:** `workflow-core` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/references-batch-reads --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff references-batch-reads
+
+Context: change `references-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#97.
+Goal: Resolve many references at once, so chat chips and widgets render without one call per chip.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: references-search (#27).
+Capabilities (modified specs): references-search; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Resolve many references at once, so chat chips and widgets render without one call per chip.
+
+### In scope (approved)
+
+- `ReferenceSearch.resolveMany(projectId, refs)`: one store query per item kind present, results in input order, the same `Resolution` shape and staleness rule as `resolve`.
+- `resolveTexts(projectId, texts)`: every chip of many texts resolved through `resolveMany`.
+
+### Acceptance criteria
+
+- Resolving 50 references of 3 kinds runs at most 3 item queries.
+- Each result equals `resolve` for the same reference.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `references-search` #27 (must be merged first)
+
+Unblocks: `ui-chat` #52.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [20-agents.md › References and search](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/20-agents.md#references-and-search)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `durable-docs-batch-reads` (#98)
+
+**Change name:** `durable-docs-batch-reads` · **Module:** `workflow-core` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/durable-docs-batch-reads --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff durable-docs-batch-reads
+
+Context: change `durable-docs-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#98.
+Goal: Read the open deltas of a project at once, so the Specs view shows what is being changed without one call per change.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: durable-docs (#20).
+Capabilities (modified specs): durable-docs; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Read the open deltas of a project at once, so the Specs view shows what is being changed without one call per change.
+
+### In scope (approved)
+
+- `DurableDocs.openDeltas(projectId)`: the draft delta operations of every open change of the project, grouped by change, in one store query.
+- The item ids each open change touches, for the "being changed by" badges.
+
+### Acceptance criteria
+
+- Two open changes are read in one call and match `delta(c)` for each.
+- Merged and discarded changes are absent.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `durable-docs` #20 (must be merged first)
+
+Unblocks: `ui-specs-view` #57.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Durable docs (project knowledge)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#durable-docs-project-knowledge)
 
 ### Conventions
 
@@ -1382,7 +1559,7 @@ Forge accounts taken from `gh` and `tea`, with tokens read on demand and scopes 
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `forge-github` #32, `forge-gitea` #33, `ui-connections-projects` #50.
+Unblocks: `forge-github` #32, `forge-gitea` #33, `forge-accounts-batch-reads` #99, `ui-connections-projects` #50.
 
 ### Design references
 
@@ -1510,6 +1687,64 @@ Unblocks: nothing.
 Other references:
 
 - Reuse pi-livespec `src/forge/gitea*.ts`.
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `forge-accounts-batch-reads` (#99)
+
+**Change name:** `forge-accounts-batch-reads` · **Module:** `forge` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/forge-accounts-batch-reads --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff forge-accounts-batch-reads
+
+Context: change `forge-accounts-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#99.
+Goal: Show the scope state of every forge connection without one forge call per row.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: forge-accounts (#31).
+Capabilities (modified specs): forge-accounts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Show the scope state of every forge connection without one forge call per row.
+
+### In scope (approved)
+
+- Store the last `ScopeReport` of each connection with its check time; `ForgeConnections.list()` returns each connection with its stored report.
+- `ScopeCheck.checkAll(connections)`: checks run concurrently up to a named limit and each report is stored; a single `check` stores its report too.
+- Listing never calls `gh` or `tea`.
+
+### Acceptance criteria
+
+- Listing connections makes no `gh` or `tea` call.
+- Checking 5 connections runs at most the limit at once and stores 5 reports.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `forge-accounts` #31 (must be merged first)
+
+Unblocks: `ui-connections-projects` #50.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Connections (forge accounts)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#connections-forge-accounts)
 
 ### Conventions
 
@@ -1677,6 +1912,7 @@ The global decider list (Jev and System One compatible deciders) in front of the
 - Answer validation (an offered candidate and an offered effort); otherwise the next entry, then rules.
 - Decisions recorded with the entry that answered; every decision emits `decider.decided` (`decision` `session`, `effort`, `build-mode` or `scoring`, the answering `entry` or `rules`, and `failedEntries`), filled by the application (catalog event added by `usage-metrics` #45).
 - Model scoring requests (tier, tag scores, traits), overridable by the user; build-mode questions per unit; effort re-decision for long sessions.
+- List reads for the UI (`30-platform.md` §1b): the decider list with its strategy and the recorded decisions of a change in one call each.
 
 ### Acceptance criteria
 
@@ -2073,6 +2309,7 @@ Agent sessions over ACP: creation, slots, Input delivery, effort, resume.
 - Effort change between steps only for models not flagged `effort-change-breaks-cache`.
 - `session/request_permission` answered by policy (allow inside the worktree, deny otherwise), recorded.
 - Resume after restart; Interrupt; stop; usage capture.
+- List reads for the UI (`30-platform.md` §1b): sessions of a change or Shaping with their state in one call from the store (the UI never calls `AgentSessionPort.state` per session), and an activity cursor per session for live views.
 
 ### Acceptance criteria
 
@@ -2207,6 +2444,7 @@ The per-project orchestrator on pi-durable.
 - Routing skill: `reply`, `command`, `attach` (explicit reference, verbatim), `shape`; similar topic never attaches.
 - Woken by user messages and change reports (relays); notices injected without waking; never waits.
 - Writes every chat message to the user; main agents only acknowledge.
+- List reads for the UI (`30-platform.md` §1b): chat messages of a project paged by cursor, with their routing records and widget references, in one call.
 
 ### Acceptance criteria
 
@@ -2295,7 +2533,7 @@ Usage records, prices and workflow metrics.
 - `domain-contracts` #18 (must be merged first)
 - `composition-root` #72 (must be merged first)
 
-Unblocks: `ui-usage` #59.
+Unblocks: `usage-batch-reads` #100, `ui-usage` #59.
 
 ### Design references
 
@@ -2304,6 +2542,63 @@ Unblocks: `ui-usage` #59.
 Other references:
 
 - t3code Usage: https://t3.codes/docs/usage
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `usage-batch-reads` (#100)
+
+**Change name:** `usage-batch-reads` · **Module:** `usage` · **Wave:** 6
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/usage-batch-reads --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff usage-batch-reads
+
+Context: change `usage-batch-reads` of the livespec workbench, GitHub issue ttdua/livespec#100.
+Goal: Read the usage records of many changes in one call.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: usage-metrics (#45).
+Capabilities (modified specs): usage-metrics, domain-contracts; no new capability.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Read the usage records of many changes in one call.
+
+### In scope (approved)
+
+- `UsageQuery.changeIds` in `domain-contracts` (port, `InMemoryUsage`, contract suite): records of any of the given changes; the SQLite adapter uses one `in` query.
+- `UsageReports.workflow` reads the merged changes' records with one call instead of one per change.
+
+### Acceptance criteria
+
+- Cost per merged change over 20 merged changes reads the records once.
+- The usage contract suite covers `changeIds` for the fake and the SQLite adapter.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `usage-metrics` #45 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [30-platform.md › 1b. Remote functions (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#1b-remote-functions-decided)
+- [10-user-and-web-ui.md › Usage and metrics (proposal, modelled on t3code's Usage page)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#usage-and-metrics-proposal-modelled-on-t3codes-usage-page)
 
 ### Conventions
 
@@ -2343,6 +2638,7 @@ Ship gate to merged change, end to end.
 - Watch CI; the Merge command is enabled when every required check passed, with a warning when there is no CI; confirmation required; always squash.
 - After merge: new durable doc versions, issues whose changes are all merged closed with one comment, branch and worktrees removed, main clone fast-forwarded, dependent changes `ready`.
 - Abandon: close the PR, remove labels from issues with a one-line comment.
+- PR and CI state per change is stored from `pull-request.checks-changed`, so the board and the Ship gate read it from the store in one query, never through per-PR forge calls (`30-platform.md` §1b).
 
 ### Acceptance criteria
 
@@ -2561,7 +2857,7 @@ Unblocks: `ui-connections-projects` #50, `ui-board` #51, `ui-chat` #52, `ui-revi
 
 ## `ui-connections-projects` (#50)
 
-**Change name:** `ui-connections-projects` · **Module:** `web-ui` · **Wave:** 6
+**Change name:** `ui-connections-projects` · **Module:** `web-ui` · **Wave:** 7
 
 ### Start
 
@@ -2575,7 +2871,7 @@ Goal: First run, connections and projects.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), project-settings (#19), forge-accounts (#31), repo-workspace (#28).
+Merged dependencies to build on: ui-shell-dialogs (#49), project-settings (#19), forge-accounts (#31), repo-workspace (#28), forge-accounts-batch-reads (#99).
 Capability (new spec): ui-connections-projects.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2589,6 +2885,7 @@ First run, connections and projects.
 - Environment check (`git`, `pi`, `pi-acp`) with fix commands.
 - Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".
 - Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.
+- Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-batch-reads`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.
 
 ### Acceptance criteria
 
@@ -2605,6 +2902,7 @@ First run, connections and projects.
 - `project-settings` #19 (must be merged first)
 - `forge-accounts` #31 (must be merged first)
 - `repo-workspace` #28 (must be merged first)
+- `forge-accounts-batch-reads` #99 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2651,6 +2949,7 @@ The project board: Shapings and Changes lists.
 - Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.
 - Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.
 - Start and Pause actions; "Init specs".
+- Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start, Pause and Init specs are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.
 
 ### Acceptance criteria
 
@@ -2697,7 +2996,7 @@ Goal: The project chat dialog.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), references-search (#27), orchestrator (#44).
+Merged dependencies to build on: ui-shell-dialogs (#49), references-search (#27), orchestrator (#44), inputs-batch-reads (#96), references-batch-reads (#97).
 Capability (new spec): ui-chat.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2710,6 +3009,7 @@ The project chat dialog.
 
 - Main panel: conversation, live widgets, `@` references with fuzzy search, where each message was routed with a one-action redirect, an issues picker to send open issues.
 - Related panel: waiting for you, running now, items referenced in the conversation.
+- Remote functions (`30-platform.md` §1b): `getMessages(projectId, cursor)` is one paged `query` with each message's routing record (`RoutingLog.list`, `inputs-batch-reads`); one `query.live` per project yields the latest message id and widget versions; widgets and `@` chips resolve through one `query.batch` over `ReferenceSearch.resolveMany` (`references-batch-reads`); sending is a `form` that refreshes the page in the same request; a redirect is a `command` with `withOverride`; `@` search is a `query` per search text.
 
 ### Acceptance criteria
 
@@ -2725,6 +3025,8 @@ The project chat dialog.
 - `ui-shell-dialogs` #49 (must be merged first)
 - `references-search` #27 (must be merged first)
 - `orchestrator` #44 (must be merged first)
+- `inputs-batch-reads` #96 (must be merged first)
+- `references-batch-reads` #97 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2771,6 +3073,7 @@ The common request frame, the Shaping review and the Define gate dialogs.
 - Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.
 - Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.
 - Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.
+- Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; the Define gate delta is one query per change, never one per requirement; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands; inline comments are `command`s with `withOverride`.
 
 ### Acceptance criteria
 
@@ -2832,6 +3135,7 @@ The Plan gate and the build-time request dialogs.
 
 - Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.
 - Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).
+- Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers follow the request frame rules (`form.for`, preflight, `invalid`, `.set`, reconnect).
 
 ### Acceptance criteria
 
@@ -2892,6 +3196,7 @@ The Ship gate dialog and the Merge action.
 
 - Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.
 - Merge button gated on CI, warning without CI, confirmation.
+- Remote functions (`30-platform.md` §1b): `getShipGate(changeId)` is one `query` (review summary, durable docs table, diff by file, spec diff, PR preview); CI state comes from one `query.live` per change reading the stored checks; Merge is a `command` that refreshes the change and reconnects the board in the same request; follow-up issues are created with a `form`.
 
 ### Acceptance criteria
 
@@ -2939,7 +3244,7 @@ Goal: Change and Shaping dialogs with their timelines and live sessions.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), change-lifecycle (#21), session-pool (#42).
+Merged dependencies to build on: ui-shell-dialogs (#49), change-lifecycle (#21), session-pool (#42), inputs-batch-reads (#96).
 Capability (new spec): ui-timelines.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2953,6 +3258,7 @@ Change and Shaping dialogs with their timelines and live sessions.
 - Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.
 - Live session activity (messages, tool calls, diffs) for the main session and subagents.
 - Pause, Interrupt, stop a subagent, open a new session; the Cost group.
+- Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-batch-reads`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.
 
 ### Acceptance criteria
 
@@ -2968,6 +3274,7 @@ Change and Shaping dialogs with their timelines and live sessions.
 - `ui-shell-dialogs` #49 (must be merged first)
 - `change-lifecycle` #21 (must be merged first)
 - `session-pool` #42 (must be merged first)
+- `inputs-batch-reads` #96 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2986,7 +3293,7 @@ Unblocks: nothing.
 
 ## `ui-specs-view` (#57)
 
-**Change name:** `ui-specs-view` · **Module:** `web-ui` · **Wave:** 6
+**Change name:** `ui-specs-view` · **Module:** `web-ui` · **Wave:** 7
 
 ### Start
 
@@ -3000,7 +3307,7 @@ Goal: The Specs view of the durable docs.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), durable-docs (#20).
+Merged dependencies to build on: ui-shell-dialogs (#49), durable-docs (#20), durable-docs-batch-reads (#98).
 Capability (new spec): ui-specs-view.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -3013,6 +3320,7 @@ The Specs view of the durable docs.
 
 - Capabilities with requirements and scenarios, owned paths and change history; product, constraints, glossary (searchable), decisions with status.
 - "Being changed by <change>" badges.
+- Remote functions (`30-platform.md` §1b): `getSpecs(projectId)` is one `query` built from `living`, `locks` and `openDeltas` (`durable-docs-batch-reads`), so the "being changed by" badges need no per-item or per-change call; one `query.live` per project yields the docs version; an item's history loads on demand in its dialog.
 
 ### Acceptance criteria
 
@@ -3027,6 +3335,7 @@ The Specs view of the durable docs.
 
 - `ui-shell-dialogs` #49 (must be merged first)
 - `durable-docs` #20 (must be merged first)
+- `durable-docs-batch-reads` #98 (must be merged first)
 
 Unblocks: nothing.
 
@@ -3070,6 +3379,7 @@ Settings for pools, models and deciders.
 
 - Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).
 - Decider list and strategy; per-project mode and frontier switch.
+- Remote functions (`30-platform.md` §1b): `getPools()` is one `query` returning both pools with every model, tier, scores, traits and offered efforts (computed with `offeredEfforts` from the listed models, never one call per model); score, tier and concurrency edits are `form.for(modelId)` with preflight schemas that `.set` the pools query; the agent start check is a `command`; the decider list and strategy are one `query` and one `form`.
 
 ### Acceptance criteria
 
@@ -3129,6 +3439,7 @@ The usage page and the cost in the change dialog.
 - Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.
 - The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.
 - Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.
+- Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.
 
 ### Acceptance criteria
 
@@ -3186,6 +3497,7 @@ Tell the user when an answer is needed.
 
 - Desktop notifications (`osascript`, `notify-send`) only for requests waiting for the user and blocking system problems; tab badge; browser notifications while a tab is open.
 - A notification carries the ask and the why-now line; clicking opens the request dialog's deep link.
+- Remote functions (`30-platform.md` §1b): the tab badge reuses the shell's `waitingForYou` `query.live`; browser notifications come from one `query.live` per project yielding newly waiting requests (id, ask, why-now), so the client never polls or fetches per request; desktop notifications run on the server from domain events.
 
 ### Acceptance criteria
 
@@ -3248,6 +3560,7 @@ Workflow packs on top of the livespec core, with `agent-skills` as the bundled d
 - Bundled `agent-skills` pack (addyosmani/agent-skills, pinned commit) as the default.
 - Resolve the project's `workflowPack` setting to the pack's current version, for the pin taken at Start and at Shaping open.
 - Pack switch guard in the project settings change: refused while a holder exists, the holders named from a holder-source port (in-memory fake until `change-lifecycle` and `shaping` provide theirs).
+- List reads for the UI (`30-platform.md` §1b): packs with their versions and holders in one call.
 
 ### Out of scope
 
@@ -3327,6 +3640,7 @@ livespec ships skills and delivers them to every agent runtime without manual in
 - Per-session skill set (pack skills for the role and phase + project shared skills), materialised read-only in the app data dir.
 - Delivery per agent: `flag` (pi `--skill`), `project-dir` (links in the worktree, excluded from git), `inline` (text in the task).
 - Collision warning with the agent's own skills; delivery recorded per session.
+- List reads for the UI (`30-platform.md` §1b): skills with versions and per-project state in one call.
 
 ### Acceptance criteria
 
@@ -3394,6 +3708,7 @@ An app-level MCP server library with per-project opt-in.
 - Per project: opt in, and limit to roles and phases.
 - Start check and tool listing.
 - Runtime-owned tools and MCP servers listed per agent, with a deny list per project or role; servers with forge or git names flagged.
+- List reads for the UI (`30-platform.md` §1b): servers with per-project opt-ins, roles and phases in one call.
 
 ### Acceptance criteria
 
@@ -3453,6 +3768,7 @@ Settings for workflow packs, skills and MCP servers.
 - Skill library: import, update, versions, per-project disable.
 - MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.
 - App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.
+- Remote functions (`30-platform.md` §1b): one `query` per settings page (packs with holders, skills with versions and per-project state, MCP servers with roles and phases) returns every row; each edit is a `form.for(id)` that `.set`s the page query; the config page is a `form` whose DSN field is named `_dsn` (never echoed back), with field issues through `invalid` and the restart notice from the result.
 
 ### Acceptance criteria
 

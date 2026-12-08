@@ -26,8 +26,8 @@ same wave are independent of each other.
 - **Wave 3** (1): `app-config`
 - **Wave 4** (1): `composition-root`
 - **Wave 5** (12): `observability`, `project-settings`, `durable-docs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`, `ui-shell-dialogs`
-- **Wave 6** (10): `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `ui-connections-projects`, `ui-specs-view`, `ui-usage`
-- **Wave 7** (5): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-settings-library`
+- **Wave 6** (13): `workflow-packs`, `inputs-batch-reads`, `references-batch-reads`, `durable-docs-batch-reads`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `forge-accounts-batch-reads`, `decider-rules`, `mcp-library`, `usage-batch-reads`, `ui-usage`
+- **Wave 7** (7): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-connections-projects`, `ui-specs-view`, `ui-settings-library`
 - **Wave 8** (4): `shaping`, `requests`, `ui-timelines`, `ui-settings-pools`
 - **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`
 - **Wave 10** (3): `review-findings`, `ui-chat`, `ui-review-plan-build`
@@ -67,6 +67,9 @@ same wave are independent of each other.
 | `review-findings` | 10 | Review rounds, findings, routing, verifier verdicts, caps, review-clean | `units-and-evidence` |
 | `inputs` | 5 | Per-session Input queue: classes, order, delivered/read, idempotency; routing records | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `references-search` | 5 | Reference format with versions; FTS5 trigram index fed by domain events; fuzzy search | `sqlite-store`, `domain-contracts`, `composition-root` |
+| `inputs-batch-reads` | 6 | List reads for Inputs per session or project and routing records per message | `inputs` |
+| `references-batch-reads` | 6 | Resolve many references and the chips of many texts at once | `references-search` |
+| `durable-docs-batch-reads` | 6 | Open deltas of a project grouped by change in one read | `durable-docs` |
 
 ### Module `repo-git`
 
@@ -83,6 +86,7 @@ same wave are independent of each other.
 | `forge-accounts` | 5 | gh/tea accounts, token on demand, scope check with fix commands, marker line | `domain-contracts`, `composition-root` |
 | `forge-github` | 6 | GitHub adapter: repos, issues (search, create, label, comment, close), PR, CI checks, squash merge | `forge-accounts` |
 | `forge-gitea` | 6 | Gitea adapter, same surface as GitHub | `forge-accounts` |
+| `forge-accounts-batch-reads` | 6 | Stored scope reports per connection, bounded concurrent check of all connections | `forge-accounts` |
 
 ### Module `decider`
 
@@ -120,6 +124,7 @@ same wave are independent of each other.
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `usage-metrics` | 5 | Per-step usage records, prices with overrides and aliases, aggregates, workflow metrics, retention | `sqlite-store`, `domain-contracts`, `composition-root` |
+| `usage-batch-reads` | 6 | Usage records of many changes in one read (UsageQuery.changeIds) | `usage-metrics` |
 
 ### Module `flows`
 
@@ -134,14 +139,14 @@ same wave are independent of each other.
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `ui-shell-dialogs` | 5 | Layout, two-panel dialog stack, breadcrumb, deep links, SSE, design system | `app-daemon`, `composition-root` |
-| `ui-connections-projects` | 6 | Connections, add project, project list | `ui-shell-dialogs`, `project-settings`, `forge-accounts`, `repo-workspace` |
+| `ui-connections-projects` | 7 | Connections, add project, project list | `ui-shell-dialogs`, `project-settings`, `forge-accounts`, `repo-workspace`, `forge-accounts-batch-reads` |
 | `ui-board` | 9 | Shapings and Changes lists grouped by status and phase | `ui-shell-dialogs`, `shaping`, `change-lifecycle` |
-| `ui-chat` | 10 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator` |
+| `ui-chat` | 10 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator`, `inputs-batch-reads`, `references-batch-reads` |
 | `ui-review-shaping-define` | 9 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs` |
 | `ui-review-plan-build` | 10 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence` |
 | `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge` |
-| `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool` |
-| `ui-specs-view` | 6 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs` |
+| `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-batch-reads` |
+| `ui-specs-view` | 7 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs`, `durable-docs-batch-reads` |
 | `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one` |
 | `ui-usage` | 6 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics` |
 | `notifications` | 9 | Desktop notifications and tab badge | `requests`, `app-daemon` |

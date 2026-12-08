@@ -147,6 +147,30 @@
   ]
  ],
  [
+  "workflow-core",
+  "inputs-batch-reads",
+  "List reads for Inputs per session or project and routing records per message",
+  [
+   "inputs"
+  ]
+ ],
+ [
+  "workflow-core",
+  "references-batch-reads",
+  "Resolve many references and the chips of many texts at once",
+  [
+   "references-search"
+  ]
+ ],
+ [
+  "workflow-core",
+  "durable-docs-batch-reads",
+  "Open deltas of a project grouped by change in one read",
+  [
+   "durable-docs"
+  ]
+ ],
+ [
   "repo-git",
   "repo-workspace",
   "Clone to ~/ls_projects, pushurl guard, change and unit worktrees, unit merge, main fast-forward, cleanup, guarded push",
@@ -193,6 +217,14 @@
   "forge",
   "forge-gitea",
   "Gitea adapter, same surface as GitHub",
+  [
+   "forge-accounts"
+  ]
+ ],
+ [
+  "forge",
+  "forge-accounts-batch-reads",
+  "Stored scope reports per connection, bounded concurrent check of all connections",
   [
    "forge-accounts"
   ]
@@ -313,6 +345,14 @@
   ]
  ],
  [
+  "usage",
+  "usage-batch-reads",
+  "Usage records of many changes in one read (UsageQuery.changeIds)",
+  [
+   "usage-metrics"
+  ]
+ ],
+ [
   "flows",
   "ship-and-merge",
   "Push, PR, CI watch, squash merge, post-merge (doc version, issues, cleanup, main fast-forward, dependents ready)",
@@ -358,7 +398,8 @@
    "ui-shell-dialogs",
    "project-settings",
    "forge-accounts",
-   "repo-workspace"
+   "repo-workspace",
+   "forge-accounts-batch-reads"
   ]
  ],
  [
@@ -378,7 +419,9 @@
   [
    "ui-shell-dialogs",
    "references-search",
-   "orchestrator"
+   "orchestrator",
+   "inputs-batch-reads",
+   "references-batch-reads"
   ]
  ],
  [
@@ -420,7 +463,8 @@
   [
    "ui-shell-dialogs",
    "change-lifecycle",
-   "session-pool"
+   "session-pool",
+   "inputs-batch-reads"
   ]
  ],
  [
@@ -429,7 +473,8 @@
   "Specs view of the durable docs",
   [
    "ui-shell-dialogs",
-   "durable-docs"
+   "durable-docs",
+   "durable-docs-batch-reads"
   ]
  ],
  [
