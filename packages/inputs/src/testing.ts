@@ -25,6 +25,7 @@ import { createTestStore } from "@livespec/store/testing";
 import type { Kysely } from "kysely";
 import { createInputDelivery } from "./server/input-delivery.ts";
 import { createInputQueue } from "./server/input-queue.ts";
+import { createRoutingLog } from "./server/routing-log.ts";
 import {
   inputsMigrations,
   sqliteInputsRepositories,
@@ -222,6 +223,7 @@ export async function setupInputs(
     port,
     queue: createInputQueue(deps),
     delivery: createInputDelivery({ ...deps, port }),
+    routing: createRoutingLog(deps),
     openSession: (id: string, state?: SessionState) => openSession(port, id, state),
     dispose: () => store?.dispose(),
   };
