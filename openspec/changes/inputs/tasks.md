@@ -12,9 +12,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Schema types and migration module `inputs` (`inputs`, `input_transitions`, `routing_records`, `routing_redirects`); migration test on `createTestStore`
-- [ ] 2.2 `InputRepository` (insert-or-get by key, find, list by session and state in position order, set state with transition, transfer, history) with tests on the real test store
-- [ ] 2.3 `RoutingRepository` (insert, find with redirects, append redirect) with tests on the real test store
+- [x] 2.1 Schema types and migration module `inputs` (`inputs`, `input_transitions`, `routing_records`, `routing_redirects`); migration test on `createTestStore`
+- [x] 2.2 `InputRepository` (insert-or-get by key, find, list by session and state in position order, set state with transition, transfer, history) with tests on the real test store
+- [x] 2.3 `RoutingRepository` (insert, find with redirects, append redirect) with tests on the real test store
 
 ## 3. InputQueue service
 
