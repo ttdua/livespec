@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Define the `Work` union (shaping, main, scout, implementer, reviewer, verifier) in `packages/decider/src/rules/work.ts`
-- [ ] 2.2 Table-driven tests and `inferUnitTags(files)` in `packages/decider/src/rules/profile.ts` (frontend, data, infrastructure, none)
-- [ ] 2.3 Table-driven tests and `workProfile(work)` for every kind, including retry `debugging`, UI main `ui-design`, personas, Shaping sources as `useful`, and duplicate tags keeping their highest weight and first position
-- [ ] 2.4 Table-driven tests and `fit(scores, needs)` with `FIT_THRESHOLD = 0.6` in `packages/decider/src/rules/fit.ts` (weighted, missing score 0, empty profile 0, 3-decimal rounding)
+- [x] 2.1 Define the `Work` union (shaping, main, scout, implementer, reviewer, verifier) in `packages/decider/src/rules/work.ts`
+- [x] 2.2 Table-driven tests and `inferUnitTags(files)` in `packages/decider/src/rules/profile.ts` (frontend, data, infrastructure, none)
+- [x] 2.3 Table-driven tests and `workProfile(work)` for every kind, including retry `debugging`, UI main `ui-design`, personas, Shaping sources as `useful`, and duplicate tags keeping their highest weight and first position
+- [x] 2.4 Table-driven tests and `fit(scores, needs)` with `FIT_THRESHOLD = 0.6` in `packages/decider/src/rules/fit.ts` (weighted, missing score 0, empty profile 0, 3-decimal rounding)
 
 ## 3. Knowledge score, cut points and tier
 
