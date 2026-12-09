@@ -1,22 +1,9 @@
 import { isOneOf } from "@livespec/contracts";
 import type { Kysely } from "kysely";
-import type {
-  CheckOutcome,
-  ServerCheck,
-  ServerDefinition,
-  ServerTransport,
-  ToolInfo,
-} from "../domain/values.ts";
+import { CHECK_OUTCOMES } from "../domain/values.ts";
+import type { ServerCheck, ServerDefinition, ServerTransport, ToolInfo } from "../domain/values.ts";
 import { isRecord, isStrings, parseJson } from "./json.ts";
 import type { McpLibraryTables, McpServersTable } from "./schema.ts";
-
-const CHECK_OUTCOMES = [
-  "ok",
-  "missing-variable",
-  "start-failed",
-  "timeout",
-  "protocol-error",
-] as const satisfies readonly CheckOutcome[];
 
 export type StoredServer = ServerDefinition & { check: ServerCheck | null };
 
@@ -38,20 +25,20 @@ function toCheck(r: McpServersTable): ServerCheck | null {
   if (!isOneOf(CHECK_OUTCOMES, r.check_outcome)) {
     throw new Error(`corrupt ${owner} check_outcome: ${r.check_outcome}`);
   }
-  for (const [column, value] of [
-    ["check_message", r.check_message],
-    ["check_missing", r.check_missing],
-    ["check_tools", r.check_tools],
-    ["checked_at", r.checked_at],
-  ] as const) {
+  const required = (column: string, value: string | null): string => {
     if (value === null) throw new Error(`corrupt ${owner} ${column}: missing`);
-  }
+    return value;
+  };
+  const message = required("check_message", r.check_message);
+  const missing = required("check_missing", r.check_missing);
+  const tools = required("check_tools", r.check_tools);
+  const checkedAt = required("checked_at", r.checked_at);
   return {
     outcome: r.check_outcome,
-    message: r.check_message ?? "",
-    missing: parseJson(r.check_missing ?? "", `${owner} check_missing`, isStrings),
-    tools: parseJson(r.check_tools ?? "", `${owner} check_tools`, isTools),
-    checkedAt: r.checked_at ?? "",
+    message,
+    missing: parseJson(missing, `${owner} check_missing`, isStrings),
+    tools: parseJson(tools, `${owner} check_tools`, isTools),
+    checkedAt,
   };
 }
 

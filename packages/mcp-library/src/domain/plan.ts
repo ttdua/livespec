@@ -1,6 +1,6 @@
 import type { McpServerSpec, PhaseKind, SessionRole } from "@livespec/contracts";
 import { admits } from "./limits.ts";
-import { substitutePlaceholders } from "./server-definition.ts";
+import { substitutePlaceholders } from "./placeholders.ts";
 import {
   type Denial,
   type Limits,
@@ -32,8 +32,6 @@ export function missingVariables(
   return d.variables.filter((v) => !values.has(v));
 }
 
-const substitute = substitutePlaceholders;
-
 export function resolveServer(
   d: ServerDefinition,
   values: ReadonlyMap<string, string>,
@@ -44,7 +42,7 @@ export function resolveServer(
     return { transport: "stdio", name: d.name, command: t.command, args: t.args, env };
   }
   const headers = Object.fromEntries(
-    Object.entries(t.headers).map(([k, v]) => [k, substitute(v, values)]),
+    Object.entries(t.headers).map(([k, v]) => [k, substitutePlaceholders(v, values)]),
   );
   return { transport: "http", name: d.name, url: t.url, headers };
 }

@@ -1,4 +1,5 @@
 import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { placeholders } from "./placeholders.ts";
 import {
   MAX_NAME_LENGTH,
   MAX_VARIABLES,
@@ -7,16 +8,6 @@ import {
   type ServerDefinition,
   type ServerTransport,
 } from "./values.ts";
-
-const PLACEHOLDER = /\$\{([^}]*)\}/g;
-
-/** Names of the `${NAME}` placeholders in a template, in order. */
-export const placeholders = (template: string): string[] =>
-  [...template.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "");
-
-/** Replaces each `${NAME}` placeholder with its value, or "" when unknown. */
-export const substitutePlaceholders = (template: string, values: ReadonlyMap<string, string>) =>
-  template.replace(PLACEHOLDER, (_m, name: string) => values.get(name) ?? "");
 
 type Invalid = DomainError<"invalid-server">;
 type Checked<T> = Result<T, Invalid>;

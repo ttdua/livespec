@@ -7,14 +7,10 @@ import {
   type DomainError,
   type Result,
 } from "@livespec/contracts";
+import { isValidToolName } from "./tool-name.ts";
 import type { Denial } from "./values.ts";
 
 const invalid = (message: string) => err(domainError("invalid-setting", message));
-const FORBIDDEN_START = /^[+-]/;
-
-/** A name a denial may hold: non-empty, no comma or wildcard, no leading + or -. */
-export const isValidToolName = (name: string): boolean =>
-  name !== "" && !/[*,]/.test(name) && !FORBIDDEN_START.test(name);
 
 export function validateDenial(d: unknown): Result<Denial, DomainError<"invalid-setting">> {
   if (typeof d !== "object" || d === null) return invalid("denial must be an object");

@@ -21,12 +21,14 @@ export type ServerDefinition = {
   variables: readonly string[];
 };
 
-export type CheckOutcome =
-  | "ok"
-  | "missing-variable"
-  | "start-failed"
-  | "timeout"
-  | "protocol-error";
+export const CHECK_OUTCOMES = [
+  "ok",
+  "missing-variable",
+  "start-failed",
+  "timeout",
+  "protocol-error",
+] as const;
+export type CheckOutcome = (typeof CHECK_OUTCOMES)[number];
 export type ToolInfo = { name: string; description: string };
 export type ServerCheck = {
   outcome: CheckOutcome;

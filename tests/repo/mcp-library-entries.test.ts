@@ -10,6 +10,17 @@ describe("@livespec/mcp-library entries", () => {
   test("root entry hides the placeholder pattern", async () => {
     expect("PLACEHOLDER" in (await import("@livespec/mcp-library"))).toBe(false);
   });
+  test("root entry hides package-internal helpers", async () => {
+    const root = await import("@livespec/mcp-library");
+    for (const name of [
+      "placeholders",
+      "substitutePlaceholders",
+      "isValidToolName",
+      "sanitizeReport",
+    ]) {
+      expect(name in root).toBe(false);
+    }
+  });
   test("server entry hides the repository factory", async () => {
     expect("mcpLibraryRepository" in (await import("@livespec/mcp-library/server"))).toBe(false);
   });

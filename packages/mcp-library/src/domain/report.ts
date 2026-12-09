@@ -1,4 +1,4 @@
-import { isValidToolName } from "./denials.ts";
+import { isValidToolName } from "./tool-name.ts";
 import type { RuntimeReport } from "./values.ts";
 
 /**
