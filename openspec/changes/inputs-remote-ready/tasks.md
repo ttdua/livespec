@@ -9,11 +9,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add a query-counting helper to `packages/inputs/src/testing.ts` (a `KyselyPlugin` counter on `db.withPlugin`, as in `packages/mcp-library/src/server/queries.test.ts`), and let `setupInputs` accept the counted db
-- [ ] 2.2 Tests then `InputRepository.listByProject(p, states)` in `packages/inputs/src/store/input-repository.ts` (one query, position order, empty states → no query)
-- [ ] 2.3 Tests then `InputQueue.list(scope, { states? })` in `packages/inputs/src/server/input-queue.ts`, span `inputs.list` with `inputs.count`: the four "List Inputs of a scope" scenarios
-- [ ] 2.4 Move the record row mapping of `RoutingRepository.find` into one helper and add `findMany(p, messageIds)` (records query, then redirects query only if a record matched) in `packages/inputs/src/store/routing-repository.ts`
-- [ ] 2.5 Tests then `RoutingLog.list(p, messageIds)` in `packages/inputs/src/server/routing-log.ts`, span `routing.list`: the three "List routing records" scenarios
+- [x] 2.1 Add a query-counting helper to `packages/inputs/src/testing.ts` (a `KyselyPlugin` counter on `db.withPlugin`, as in `packages/mcp-library/src/server/queries.test.ts`), and let `setupInputs` accept the counted db
+- [x] 2.2 Tests then `InputRepository.listByProject(p, states)` in `packages/inputs/src/store/input-repository.ts` (one query, position order, empty states → no query)
+- [x] 2.3 Tests then `InputQueue.list(scope, { states? })` in `packages/inputs/src/server/input-queue.ts`, span `inputs.list` with `inputs.count`: the four "List Inputs of a scope" scenarios
+- [x] 2.4 Move the record row mapping of `RoutingRepository.find` into one helper and add `findMany(p, messageIds)` (records query, then redirects query only if a record matched) in `packages/inputs/src/store/routing-repository.ts`
+- [x] 2.5 Tests then `RoutingLog.list(p, messageIds)` in `packages/inputs/src/server/routing-log.ts`, span `routing.list`: the three "List routing records" scenarios
 
 ## 3. Routing events
 
