@@ -21,6 +21,8 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "change.merged": { changeId, sha: "abc" },
   "request.opened": { requestId: idOf("request", "request-1"), kind: "question" },
   "request.answered": { requestId: idOf("request", "request-1"), optionId: "o1" },
+  "verify.started": { runId: idOf("verify-run", "run-1"), changeId },
+  "verify.output": { runId: idOf("verify-run", "run-1"), changeId, tail: "out" },
   "verify.finished": { runId: idOf("verify-run", "run-1"), changeId, outcome: "green" },
   "input.queued": { inputId: idOf("input", "input-1"), sessionId: idOf("session", "session-1") },
   "session.created": {
@@ -90,6 +92,8 @@ function describeType(e: DomainEvent): string {
     case "change.merged":
     case "request.opened":
     case "request.answered":
+    case "verify.started":
+    case "verify.output":
     case "verify.finished":
     case "input.queued":
     case "session.created":
@@ -103,7 +107,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 24 types in catalog order without duplicates", () => {
+  test("lists the 26 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -118,6 +122,8 @@ describe("event catalog", () => {
       "change.merged",
       "request.opened",
       "request.answered",
+      "verify.started",
+      "verify.output",
       "verify.finished",
       "input.queued",
       "session.created",
@@ -130,7 +136,7 @@ describe("event catalog", () => {
       "decider.decided",
       "specs.exported",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(24);
+    expect(new Set(EVENT_TYPES).size).toBe(26);
   });
 
   test("workflow outcome events", () => {

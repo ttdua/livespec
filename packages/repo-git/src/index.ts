@@ -3,6 +3,20 @@ export { bunCommandRunner, type CommandResult, type CommandRunner } from "./git-
 export type { RepoWorkspaceErrorCode } from "./workspace/errors.ts";
 export type { ChangeRef, ProjectClone, RepoRef, UnitRef } from "./workspace/refs.ts";
 export { RepoWorkspace, type RepoWorkspaceDeps } from "./workspace/repo-workspace.ts";
+export { BunVerify, type BunVerifyOptions } from "./verify/bun-verify.ts";
+export { createVerifyRunner } from "./verify/runner.ts";
+export type {
+  VerifyRun,
+  VerifyRunRequest,
+  VerifyRunner,
+  VerifyRunnerDeps,
+  VerifyRunnerErrorCode,
+  VerifyTarget,
+} from "./verify/types.ts";
+export type { SignalInput, SignalSink } from "./verify/signal.ts";
+export { fsDependencyLinker, type DependencyLinker } from "./verify/dependency-links.ts";
+export { verifyMigrations } from "./verify/migrations.ts";
+export type { VerifyTables } from "./verify/schema.ts";
 export { changeBranch } from "./workspace/names.ts";
 export type { SpecsExportErrorCode } from "./specs-export/errors.ts";
 export {

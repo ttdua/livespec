@@ -6,6 +6,7 @@ import type {
   Logger,
   Tracer,
   UsagePort,
+  VerifyPort,
 } from "@livespec/contracts";
 import { token } from "@livespec/di";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
@@ -26,7 +27,7 @@ import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
-import type { RepoWorkspace, SpecsExport } from "@livespec/repo-git";
+import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
@@ -49,7 +50,8 @@ export type AppDatabase = OutboxTables &
   PoolsTables &
   UsageTables &
   SkillsTables &
-  DialogDraftsTables;
+  DialogDraftsTables &
+  VerifyTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -89,3 +91,5 @@ export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
 export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSources");
 export const AttentionSourceToken = token<AttentionSource>("AttentionSource");
+export const VerifyToken = token<VerifyPort>("Verify");
+export const VerifyRunnerToken = token<VerifyRunner>("VerifyRunner");

@@ -6,8 +6,11 @@ import {
   isName,
   isOwnerOrRepo,
   isPushBranch,
+  isVerifyId,
   sameRepository,
   unitPath,
+  verifyBaseBranch,
+  verifyBasePath,
 } from "./names.ts";
 
 describe("isName", () => {
@@ -79,5 +82,21 @@ describe("paths", () => {
     expect(clonePath({ ...ref, root: "/p/" })).toBe("/p/acme/app");
     expect(changePath({ ...ref, change: "c" })).toBe("/p/acme/app/.worktrees/c");
     expect(unitPath({ ...ref, change: "c", unit: "u" })).toBe("/p/acme/app/.worktrees/c--u");
+  });
+});
+
+describe("verify base helpers", () => {
+  const repo = { root: "/p", owner: "acme", repo: "app" };
+  test("path and branch", () => {
+    expect(verifyBasePath(repo, "r1")).toBe("/p/acme/app/.worktrees/.verify-r1");
+    expect(verifyBaseBranch("r1")).toBe("livespec-verify/r1");
+  });
+  test("id validation", () => {
+    expect(isVerifyId("r1")).toBe(true);
+    expect(isVerifyId("../x")).toBe(false);
+    expect(isVerifyId("")).toBe(false);
+  });
+  test("verify branches are never push branches", () => {
+    expect(isPushBranch("livespec-verify/r1")).toBe(false);
   });
 });

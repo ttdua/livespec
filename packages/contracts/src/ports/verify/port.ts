@@ -4,6 +4,8 @@ export type VerifyRequest = {
   readonly timeoutMs: number;
   readonly secrets: readonly string[];
   readonly signal?: AbortSignal;
+  /** Receives the redacted output tail (at most `OUTPUT_TAIL_BYTES`) while the command runs. */
+  readonly onOutput?: (tail: string) => void;
 };
 
 export type VerifyOutcome = (

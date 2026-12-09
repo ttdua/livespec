@@ -167,6 +167,8 @@
       "name": "@livespec/repo-git",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/sample": {

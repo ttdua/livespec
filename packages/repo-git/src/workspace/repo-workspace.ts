@@ -60,6 +60,15 @@ export class RepoWorkspace {
   removeChange(ref: ChangeRef, opts?: { force?: boolean }): Out<void> {
     return this.#worktrees.removeChange(ref, opts);
   }
+  resolveCommit(ref: RepoRef, rev: string): Out<string> {
+    return this.#worktrees.resolveCommit(ref, rev);
+  }
+  openVerifyBase(ref: RepoRef, opts: { id: string; sha: string }): Out<WorktreeInfo> {
+    return this.#worktrees.openVerifyBase(ref, opts);
+  }
+  removeVerifyBase(ref: RepoRef, opts: { id: string }): Out<void> {
+    return this.#worktrees.removeVerifyBase(ref, opts);
+  }
   /** Make `dir` hold exactly `files` and commit; `null` when nothing changed. */
   commitDirectory(
     ref: ChangeRef,

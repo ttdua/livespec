@@ -1,0 +1,174 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describeVerifyContract } from "@livespec/contracts/testing";
+import { BunVerify } from "../src/verify/bun-verify.ts";
+import { cleanupTemp, makeTemp } from "./support/temp.ts";
+
+afterAll(cleanupTemp);
+
+const quote = (text: string) => text.replaceAll("'", "'\\''");
+
+describeVerifyContract("BunVerify", () => ({
+  verify: new BunVerify({ killGraceMs: 100 }),
+  cwd: makeTemp(),
+  commands: {
+    pass: "true",
+    exit3: "exit 3",
+    slow: "sleep 2",
+    slowMs: 2000,
+    print: (text) => `printf '%s\\n' '${quote(text)}'`,
+    printLong: (bytes, last) =>
+      `head -c ${bytes} /dev/zero | tr '\\0' x; printf '\\n%s\\n' '${quote(last)}'`,
+  },
+}));
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("BunVerify specifics", () => {
+  const verify = new BunVerify({ killGraceMs: 100 });
+
+  test("Parent environment stays out", async () => {
+    process.env.LIVESPEC_TEST_SECRET = "s3cret";
+    try {
+      const outcome = await verify.run({
+        command: "env",
+        cwd: makeTemp(),
+        timeoutMs: 5000,
+        secrets: [],
+      });
+      expect(outcome.outputTail).not.toContain("s3cret");
+      expect(outcome.outputTail).not.toContain("LC_ALL");
+      expect(outcome.outputTail).not.toContain("GIT_TERMINAL_PROMPT");
+    } finally {
+      delete process.env.LIVESPEC_TEST_SECRET;
+    }
+  });
+
+  test("Descendants are stopped on timeout", async () => {
+    const cwd = makeTemp();
+    const started = performance.now();
+    const outcome = await verify.run({
+      command: "(sleep 30 & echo $! > grandchild.pid; wait) & sleep 30",
+      cwd,
+      timeoutMs: 300,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("cannot-run");
+    if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("timeout");
+    expect(performance.now() - started).toBeLessThan(4000);
+    const pid = Number(readFileSync(join(cwd, "grandchild.pid"), "utf8").trim());
+    expect(pid).toBeGreaterThan(1);
+    for (let i = 0; i < 20 && alive(pid); i++) await Bun.sleep(50);
+    expect(alive(pid)).toBe(false);
+  });
+
+  test("a leftover background process does not turn a clean exit into a timeout", async () => {
+    const started = performance.now();
+    const outcome = await verify.run({
+      command: "sleep 30 & echo done; exit 0",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("green");
+    expect(outcome.outputTail).toContain("done");
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
+  test("a process ignoring TERM is killed and the pipe abandoned", async () => {
+    const cwd = makeTemp();
+    const started = performance.now();
+    const outcome = await verify.run({
+      command:
+        "trap '' TERM; (trap '' TERM; echo $$ > gc.pid; sleep 30) & echo $$ > leader.pid; wait",
+      cwd,
+      timeoutMs: 300,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("cannot-run");
+    if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("timeout");
+    expect(performance.now() - started).toBeLessThan(5000);
+    for (const name of ["gc.pid", "leader.pid"]) {
+      const pid = Number(readFileSync(join(cwd, name), "utf8").trim());
+      for (let i = 0; i < 20 && alive(pid); i++) await Bun.sleep(50);
+      expect(alive(pid)).toBe(false);
+    }
+  });
+
+  test("no onOutput call after run resolves", async () => {
+    let resolved = false;
+    let late = 0;
+    await verify.run({
+      command: "echo a; sleep 30 & echo b",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+      onOutput: () => {
+        if (resolved) late++;
+      },
+    });
+    resolved = true;
+    await Bun.sleep(200);
+    expect(late).toBe(0);
+  });
+
+  test("spawn error", async () => {
+    const dir = makeTemp();
+    const file = join(dir, "file");
+    writeFileSync(file, "x");
+    const outcome = await verify.run({ command: "true", cwd: file, timeoutMs: 5000, secrets: [] });
+    expect(outcome.kind).toBe("cannot-run");
+    if (outcome.kind === "cannot-run")
+      expect(["no-directory", "spawn-error"]).toContain(outcome.reason);
+  });
+
+  test("already aborted", async () => {
+    const cwd = makeTemp();
+    mkdirSync(join(cwd, "d"));
+    const controller = new AbortController();
+    controller.abort();
+    const outcome = await verify.run({
+      command: "touch spawned",
+      cwd,
+      timeoutMs: 5000,
+      secrets: [],
+      signal: controller.signal,
+    });
+    expect(outcome.kind).toBe("cannot-run");
+    if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("cancelled");
+    expect(await Bun.file(join(cwd, "spawned")).exists()).toBe(false);
+  });
+
+  test("stderr is in the tail", async () => {
+    const outcome = await verify.run({
+      command: "echo out; echo err >&2",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+    });
+    expect(outcome.outputTail.indexOf("out")).toBeGreaterThanOrEqual(0);
+    expect(outcome.outputTail.indexOf("err")).toBeGreaterThan(outcome.outputTail.indexOf("out"));
+  });
+
+  test("signal not sent by us is red", async () => {
+    const outcome = await verify.run({
+      command: "kill -9 $$",
+      cwd: makeTemp(),
+      timeoutMs: 5000,
+      secrets: [],
+    });
+    expect(outcome.kind).toBe("red");
+    if (outcome.kind === "red") {
+      expect(outcome.exitCode).toBeNull();
+      expect(outcome.signal).toBe("SIGKILL");
+    }
+  });
+});

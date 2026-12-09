@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { verifyFakes } from "./composition/verify-fakes.ts";
 import type { Scope } from "@livespec/di";
 import { idOf, type DomainEvent } from "@livespec/contracts";
 import {
@@ -58,6 +59,7 @@ async function setup() {
     tracer,
     forge: fakeForgeAdapters(),
     git: new InMemoryGit(),
+    ...verifyFakes(),
     referenceSources: [
       fakeItemSource("fake", {
         "change.created": () => [

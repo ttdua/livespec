@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
-import { GitCli } from "../src/index.ts";
+import { noopLogger, noopTracer } from "@livespec/contracts/fakes";
+import { GitCli, RepoWorkspace, type RepoWorkspaceErrorCode } from "../src/index.ts";
 import type { CommandRunner } from "../src/index.ts";
 import { recordingCommandRunner } from "../src/testing.ts";
 import { cliSubject, nonCommentLines } from "./support/subject.ts";
@@ -11,7 +12,7 @@ import { cleanupTemp, makeTemp } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
 
-function must<T>(result: Result<T, DomainError<GitErrorCode>>): T {
+function must<T>(result: Result<T, DomainError<GitErrorCode | RepoWorkspaceErrorCode>>): T {
   if (!result.ok) throw new Error(`expected ok, got ${result.error.code}: ${result.error.message}`);
   return result.value;
 }
@@ -351,6 +352,39 @@ describe("GitCli credentialed commands", () => {
 function unlinkMarker(path: string): void {
   rmSync(path, { force: true });
 }
+
+describe("verify worktree", () => {
+  test("verify worktree on a real clone", async () => {
+    const s = cliSubject();
+    const ws = new RepoWorkspace({
+      git: s.git,
+      logger: noopLogger,
+      tracer: noopTracer,
+      schemes: ["file:"],
+    });
+    const ref = { root: join(s.workDir, "projects"), owner: "acme", repo: "app" };
+    const project = must(await ws.openProject(ref, { url: s.remoteUrl }));
+    const clone = project.path;
+    const changeRef = { ...ref, change: "add-login" };
+    const change = must(await ws.openChange(changeRef, { from: "main" }));
+    await s.writeFile(change.path, "wip.txt", "uncommitted");
+    const before = must(await s.git.status(change.path));
+
+    const sha = must(await ws.resolveCommit(ref, "main"));
+    expect(sha).toMatch(/^[0-9a-f]{40}$/);
+    const verify = must(await ws.openVerifyBase(ref, { id: "r1", sha }));
+    expect(must(await s.git.resolveRef(verify.path, "HEAD"))).toBe(sha);
+    await s.writeFile(verify.path, "junk.txt", "dirty");
+    must(await ws.removeVerifyBase(ref, { id: "r1" }));
+    must(await ws.removeVerifyBase(ref, { id: "r1" }));
+
+    expect(must(await s.git.status(change.path))).toEqual(before);
+    expect(must(await s.git.listWorktrees(clone)).some((w) => w.path.endsWith(".verify-r1"))).toBe(
+      false,
+    );
+    expect(await Bun.$`git -C ${clone} branch --list 'livespec-verify/*'`.text()).toBe("");
+  });
+});
 
 describe("GitCli working files", () => {
   test("symlinked directory is not written through", async () => {

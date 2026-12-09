@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { verifyFakes } from "./verify-fakes.ts";
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import {
@@ -40,6 +41,7 @@ describe("forge tokens", () => {
       tracer: noopTracer,
       forge,
       git: new InMemoryGit(),
+      ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     });
     const connections = app.resolve(ForgeConnectionsToken);

@@ -10,10 +10,20 @@ import {
   type WorktreeInfo,
 } from "@livespec/contracts";
 import { invalidName, type RepoWorkspaceErrorCode } from "./errors.ts";
-import { changeBranch, changePath, clonePath, isName, unitBranch, unitPath } from "./names.ts";
+import {
+  changeBranch,
+  changePath,
+  clonePath,
+  isName,
+  isVerifyId,
+  unitBranch,
+  unitPath,
+  verifyBaseBranch,
+  verifyBasePath,
+} from "./names.ts";
 import { findWorktree } from "./find-worktree.ts";
 import type { Operation } from "./operation.ts";
-import type { ChangeRef, UnitRef } from "./refs.ts";
+import type { ChangeRef, RepoRef, UnitRef } from "./refs.ts";
 
 type Out<T> = Async<T, RepoWorkspaceErrorCode>;
 type Target = { readonly path: string; readonly branch: string };
@@ -114,6 +124,41 @@ export class WorktreeLifecycle {
     });
   }
 
+  async resolveCommit(ref: RepoRef, rev: string): Out<string> {
+    return this.#op.run("resolve-commit", clonePath(ref), repoAttrs(ref), () =>
+      this.#git.resolveRef(clonePath(ref), rev),
+    );
+  }
+
+  async openVerifyBase(
+    ref: RepoRef,
+    opts: { readonly id: string; readonly sha: string },
+  ): Out<WorktreeInfo> {
+    if (!isVerifyId(opts.id)) return err(invalidName("invalid verify id"));
+    return this.#op.run("open-verify-base", clonePath(ref), repoAttrs(ref), () =>
+      this.#git.addWorktree(clonePath(ref), {
+        path: verifyBasePath(ref, opts.id),
+        branch: verifyBaseBranch(opts.id),
+        from: opts.sha,
+      }),
+    );
+  }
+
+  /** Forced and repeatable: a missing worktree or branch is fine. */
+  async removeVerifyBase(ref: RepoRef, opts: { readonly id: string }): Out<void> {
+    if (!isVerifyId(opts.id)) return err(invalidName("invalid verify id"));
+    return this.#op.run("remove-verify-base", clonePath(ref), repoAttrs(ref), async () => {
+      const clone = clonePath(ref);
+      const removed = await this.#git.removeWorktree(clone, verifyBasePath(ref, opts.id), {
+        force: true,
+      });
+      if (!removed.ok && removed.error.code !== "not-found") return removed;
+      const deleted = await this.#git.deleteBranch(clone, verifyBaseBranch(opts.id));
+      if (!deleted.ok && deleted.error.code !== "not-found") return deleted;
+      return ok(undefined);
+    });
+  }
+
   async #open(clone: string, target: Target, from: string): Out<WorktreeInfo> {
     const existing = await findWorktree(this.#git, clone, target);
     if (!existing.ok) return existing;
@@ -164,4 +209,8 @@ function checkUnit(ref: UnitRef) {
 function attrs(ref: ChangeRef | UnitRef): SpanAttributes {
   const base = { owner: ref.owner, repo: ref.repo, change: ref.change };
   return "unit" in ref ? { ...base, unit: ref.unit } : base;
+}
+
+function repoAttrs(ref: RepoRef): SpanAttributes {
+  return { owner: ref.owner, repo: ref.repo };
 }

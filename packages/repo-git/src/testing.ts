@@ -10,3 +10,4 @@ export function recordingCommandRunner(inner: CommandRunner = bunCommandRunner):
   };
   return Object.assign(runner, { calls });
 }
+export { RecordingDependencyLinker } from "./verify/dependency-links.ts";

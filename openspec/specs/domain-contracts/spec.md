@@ -156,11 +156,11 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 
 #### Scenario: Catalog is closed and complete
 - **WHEN** `EVENT_TYPES` is read
-- **THEN** it lists exactly these 24 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`, `project.settings-changed`, `review.finished`, `unit.attempt-finished`, `decider.decided`, `specs.exported`
+- **THEN** it lists exactly these 26 types, with no duplicates: `project.added`, `shaping.opened`, `shaping.approved`, `change.created`, `change.started`, `change.paused`, `change.resumed`, `change.interrupted`, `change.phase-entered`, `change.abandoned`, `change.merged`, `request.opened`, `request.answered`, `verify.started`, `verify.output`, `verify.finished`, `input.queued`, `session.created`, `session.ended`, `pull-request.checks-changed`, `doc.version-created`, `project.settings-changed`, `review.finished`, `unit.attempt-finished`, `decider.decided`, `specs.exported`
 
 #### Scenario: Payloads carry their subjects
 - **WHEN** the payload types are read
-- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`; `project.settings-changed` has `version` (the new project settings version) and `changed` (the names of the changed project settings, such as `mode` or `planGate`); `review.finished` has `changeId`, optional `unitId`, `phaseKind`, optional `persona`, `round` and `findings` (the number of findings recorded in the round); `unit.attempt-finished` has `changeId`, `unitId`, `round` (1 for the first attempt) and `outcome` (`green` or `red`); `decider.decided` has `decision` (`session`, `effort`, `build-mode` or `scoring`), `entry` (the answering decider entry, or `rules`) and `failedEntries` (the entries that failed before it, in order); `specs.exported` has `changeId` and `sha` (the export commit)
+- **THEN** `project.added` has `repo`; `shaping.opened` has `shapingId`; `shaping.approved` has `shapingId` and `changeIds`; `change.created` has `changeId`, `name` and optional `shapingId`; `change.started`, `change.paused`, `change.resumed`, `change.interrupted` and `change.abandoned` have `changeId`; `change.phase-entered` has `changeId`, `phaseId` and `phaseKind`; `change.merged` has `changeId` and `sha`; `request.opened` has `requestId`, `kind` and optional `changeId` and `shapingId`; `request.answered` has `requestId` and `optionId`; `verify.started` has `runId`, `changeId` and optional `unitId`; `verify.output` has `runId`, `changeId` and `tail` (the current redacted output tail of a running Verify); `verify.finished` has `runId`, `changeId`, optional `unitId` and `outcome` (`green`, `red` or `cannot-run`); `input.queued` has `inputId` and `sessionId`; `session.created` has `sessionId`, `role`, `model` and `effort`; `session.ended` has `sessionId` and `reason` (`closed`, `exited` or `failed`); `pull-request.checks-changed` has `changeId`, `number` and `state` (`pending`, `success` or `failure`); `doc.version-created` has `docId` and `version`; `project.settings-changed` has `version` (the new project settings version) and `changed` (the names of the changed project settings, such as `mode` or `planGate`); `review.finished` has `changeId`, optional `unitId`, `phaseKind`, optional `persona`, `round` and `findings` (the number of findings recorded in the round); `unit.attempt-finished` has `changeId`, `unitId`, `round` (1 for the first attempt) and `outcome` (`green` or `red`); `decider.decided` has `decision` (`session`, `effort`, `build-mode` or `scoring`), `entry` (the answering decider entry, or `rules`) and `failedEntries` (the entries that failed before it, in order); `specs.exported` has `changeId` and `sha` (the export commit)
 
 #### Scenario: Handlers switch exhaustively
 - **WHEN** a function switches over `DomainEvent["type"]` with an exhaustiveness check and one catalog type is not handled
@@ -412,7 +412,7 @@ A `ForgePort` adapter SHALL be constructed with the application's marker line an
 - **THEN** the outcome is `cannot-run` with reason `no-directory`
 
 ### Requirement: Verify output tail
-Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of the combined output, in which every occurrence of a non-empty secret MUST be replaced by `[redacted]` before truncation.
+Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of the combined output, in which every occurrence of a non-empty secret MUST be replaced by `[redacted]` before truncation. A `VerifyRequest` MAY carry an `onOutput(tail)` callback; while the command runs, the port SHALL call it with the current output tail under the same redaction and size rules, and a callback that throws MUST NOT change the outcome. `ScriptedVerify` SHALL call it once with its scripted tail before it resolves.
 
 #### Scenario: Secrets are redacted
 - **WHEN** a command prints a secret passed in the secrets list
@@ -421,6 +421,14 @@ Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of
 #### Scenario: Output is truncated to its tail
 - **WHEN** a command prints more than 8192 bytes ending with a known line
 - **THEN** the output tail is at most 8192 bytes long and ends with that line
+
+#### Scenario: Progress tail is redacted
+- **WHEN** a command prints a secret passed in the secrets list, with an `onOutput` callback
+- **THEN** the callback is called at least once, and no tail it receives contains the secret
+
+#### Scenario: Throwing progress callback is ignored
+- **WHEN** the passing command runs with an `onOutput` callback that throws
+- **THEN** the outcome is `green`
 
 ### Requirement: Decider decisions
 `DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason; an effort decision for a running session; a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-breaks-cache` trait (true, false, or absent when the decider gives no opinion) and a reason.
