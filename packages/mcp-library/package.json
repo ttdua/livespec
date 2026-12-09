@@ -1,0 +1,17 @@
+{
+  "name": "@livespec/mcp-library",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./fakes": "./src/fakes/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "kysely": "0.29.9"
+  }
+}

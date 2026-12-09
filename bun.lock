@@ -14,6 +14,7 @@
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
+        "@livespec/mcp-library": "workspace:*",
         "@livespec/model-pools": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
@@ -41,6 +42,7 @@
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
+        "@livespec/mcp-library": "workspace:*",
         "@livespec/model-pools": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
@@ -141,6 +143,14 @@
         "@valibot/to-json-schema": "1.8.1",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
+      },
+    },
+    "packages/mcp-library": {
+      "name": "@livespec/mcp-library",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/model-pools": {
@@ -328,6 +338,8 @@
     "@livespec/logging": ["@livespec/logging@workspace:packages/logging"],
 
     "@livespec/mcp": ["@livespec/mcp@workspace:packages/mcp"],
+
+    "@livespec/mcp-library": ["@livespec/mcp-library@workspace:packages/mcp-library"],
 
     "@livespec/model-pools": ["@livespec/model-pools@workspace:packages/model-pools"],
 
