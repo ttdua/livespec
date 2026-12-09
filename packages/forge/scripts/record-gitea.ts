@@ -77,6 +77,9 @@ async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean>
   return found && typeof message === "string";
 }
 
+/** The running `bun test` child, so cleanup can stop it. */
+let testProc: ReturnType<typeof Bun.spawn> | undefined;
+
 async function record(container: string, port: number): Promise<number> {
   const baseUrl = `http://127.0.0.1:${port}`;
   await waitForGitea(baseUrl);
@@ -130,15 +133,20 @@ async function record(container: string, port: number): Promise<number> {
       LIVESPEC_GITEA_TOKEN: token,
     },
   });
+  testProc = test;
   const code = await test.exited;
   if (code !== 0) {
     await rm(TMP, { force: true });
     return code;
   }
   const titleOk = await checkMergeTitle(baseUrl, token);
-  if (!titleOk) console.error("merge-title check FAILED");
+  if (!titleOk) {
+    console.error("merge-title check FAILED");
+    await rm(TMP, { force: true });
+    return 2;
+  }
   await rename(TMP, FIXTURE);
-  return titleOk ? 0 : 2;
+  return 0;
 }
 
 async function main(): Promise<number> {
@@ -149,11 +157,17 @@ async function main(): Promise<number> {
 
   const container = `livespec-gitea-rec-${Date.now().toString(36)}`;
   const port = await freePort();
-  let cleaned = false;
-  const cleanup = async () => {
-    if (cleaned) return;
-    cleaned = true;
-    await docker(["rm", "-f", container]);
+  let launching: Promise<unknown> = Promise.resolve();
+  let cleaning: Promise<void> | undefined;
+  const cleanup = (): Promise<void> => {
+    cleaning ??= (async () => {
+      testProc?.kill();
+      await rm(TMP, { force: true });
+      // A signal during `docker run` must wait for the container to exist before removing it.
+      await launching.catch(() => undefined);
+      await docker(["rm", "-f", container]);
+    })();
+    return cleaning;
   };
   const onSignal = () => void cleanup().finally(() => process.exit(130));
   process.on("SIGINT", onSignal);
@@ -163,7 +177,7 @@ async function main(): Promise<number> {
     void cleanup().finally(() => process.exit(1));
   }, TIMEOUT_MS);
   try {
-    const run = await docker([
+    const starting = docker([
       "run",
       "-d",
       "--rm",
@@ -181,6 +195,8 @@ async function main(): Promise<number> {
       "GITEA__service__DISABLE_REGISTRATION=true",
       IMAGE,
     ]);
+    launching = starting;
+    const run = await starting;
     if (run.code !== 0) throw new Error("docker run failed");
     return await record(container, port);
   } finally {
