@@ -20,6 +20,20 @@ class Failure extends Error {
 }
 
 const TIMED_OUT = Symbol("timed-out");
+const CLOSE_CAP_MS = 2000;
+
+/** Closes the client, giving up after `capMs`; the cap timer is always cleared. */
+async function closeWithin(client: Client, capMs: number): Promise<void> {
+  let cap: ReturnType<typeof setTimeout> | undefined;
+  const capped = new Promise<void>((resolve) => {
+    cap = setTimeout(resolve, capMs);
+  });
+  try {
+    await Promise.race([client.close().catch(() => undefined), capped]);
+  } finally {
+    clearTimeout(cap);
+  }
+}
 
 async function listAll(client: Client): Promise<ToolInfo[]> {
   const tools: ToolInfo[] = [];
@@ -36,15 +50,33 @@ function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Classifies a failure raised by connect/listTools once the child has started. */
-function classify(e: unknown, spec: McpServerSpec, stderrTail: string): Failure {
+const CONNECTION_CLOSED = -32000;
+const REQUEST_TIMEOUT = -32001;
+
+/**
+ * Classifies a failure raised by connect/listTools.
+ * - RequestTimeout (-32001) → timeout.
+ * - ConnectionClosed (-32000) → start-failed: the child/endpoint went away.
+ * - After a successful connect, any other error (JSON-RPC error, raw ZodError from a
+ *   malformed result) → protocol-error.
+ * - Before connect, a JSON-RPC error → protocol-error; anything else (spawn, network) → start-failed.
+ */
+function classify(
+  e: unknown,
+  spec: McpServerSpec,
+  stderrTail: string,
+  connected: boolean,
+): Failure {
   if (e instanceof Failure) return e;
   const detail = stderrTail === "" ? "" : `: ${stderrTail}`;
-  if (e instanceof McpError && e.code !== -32000) {
-    return new Failure("protocol-error", `${spec.name}: ${e.message}`);
+  if (e instanceof McpError && e.code === REQUEST_TIMEOUT) {
+    return new Failure("timeout", `${spec.name} did not answer in time`);
   }
-  if (e instanceof McpError) {
+  if (e instanceof McpError && e.code === CONNECTION_CLOSED) {
     return new Failure("start-failed", `${spec.name} exited before answering${detail}`);
+  }
+  if (e instanceof McpError || connected) {
+    return new Failure("protocol-error", `${spec.name}: ${describe(e)}`);
   }
   if (spec.transport === "stdio") {
     return new Failure("start-failed", `cannot start ${spec.command}: ${describe(e)}${detail}`);
@@ -61,8 +93,10 @@ async function run(
 ): Promise<readonly ToolInfo[]> {
   const client = new Client({ name: "livespec-check", version: "1.0.0" });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let connected = false;
   const work = (async () => {
     await client.connect(transport);
+    connected = true;
     return listAll(client);
   })();
   work.catch(() => undefined);
@@ -77,10 +111,10 @@ async function run(
     }
     return result;
   } catch (e) {
-    throw classify(e, spec, tail());
+    throw classify(e, spec, tail(), connected);
   } finally {
     clearTimeout(timer);
-    await Promise.race([client.close().catch(() => undefined), Bun.sleep(2000)]);
+    await closeWithin(client, CLOSE_CAP_MS);
   }
 }
 

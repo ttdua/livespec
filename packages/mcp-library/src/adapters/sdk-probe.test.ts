@@ -60,6 +60,16 @@ describe("sdkMcpProbe stdio", () => {
     expect(alive).toBe(false);
   }, 10_000);
 
+  test.each(["malformed", "rpc-error"])(
+    "tools/list failure (%s) is protocol-error",
+    async (mode) => {
+      const r = await sdkMcpProbe().listTools(stdio("raw-server.ts", { FIXTURE_MODE: mode }), {
+        timeoutMs: 8000,
+      });
+      expect(r.ok === false && r.error.code).toBe("protocol-error");
+    },
+  );
+
   test("Command that cannot start", async () => {
     const r = await sdkMcpProbe().listTools(
       { transport: "stdio", name: "nx", command: "/nonexistent/mcp-cmd", args: [], env: {} },
