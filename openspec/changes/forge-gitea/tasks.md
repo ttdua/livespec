@@ -10,15 +10,15 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `packages/forge/src/gitea/http.ts` `GiteaHttp.request`: API root `<baseUrl>/api/v1`, `Authorization: token`, `Accept: application/json`, 30 s timeout, `redirect: "error"`, JSON parsing, failure mapping via `rest/failures.ts`, redacted messages, debug logs without headers, query or bodies (design D3, D8), with unit tests over the scripted `fetch`
-- [ ] 2.2 Add the 401 → `tokens.fresh` single retry and the rate-limit wait-and-retry-once, at most three sends (design D3), with unit tests using a manual clock and recorded `sleep`
-- [ ] 2.3 Add `GiteaHttp.all`: `page`/`limit=50` on the base URL, continue only on a `rel="next"` link, never request the link URL, 10-page cap with `truncate` or `fail` (design D4), with unit tests
+- [x] 2.1 Add `packages/forge/src/gitea/http.ts` `GiteaHttp.request`: API root `<baseUrl>/api/v1`, `Authorization: token`, `Accept: application/json`, 30 s timeout, `redirect: "error"`, JSON parsing, failure mapping via `rest/failures.ts`, redacted messages, debug logs without headers, query or bodies (design D3, D8), with unit tests over the scripted `fetch`
+- [x] 2.2 Add the 401 → `tokens.fresh` single retry and the rate-limit wait-and-retry-once, at most three sends (design D3), with unit tests using a manual clock and recorded `sleep`
+- [x] 2.3 Add `GiteaHttp.all`: `page`/`limit=50` on the base URL, continue only on a `rel="next"` link, never request the link URL, 10-page cap with `truncate` or `fail` (design D4), with unit tests
 
 ## 3. Gitea response mapping
 
 Blocked by: 1
 
-- [ ] 3.1 Add `packages/forge/src/gitea/mapping.ts`: repository, issue, issue summary, comment and pull request mappers (`merged` flag → `merged`), the `pull_request` filter predicate, and the commit-status → `CheckRun` mapping including `warning` and `skipped` (design D7), with unit tests on sample payloads
+- [x] 3.1 Add `packages/forge/src/gitea/mapping.ts`: repository, issue, issue summary, comment and pull request mappers (`merged` flag → `merged`), the `pull_request` filter predicate, and the commit-status → `CheckRun` mapping including `warning` and `skipped` (design D7), with unit tests on sample payloads
 
 ## 4. Gitea ForgePort adapter
 
