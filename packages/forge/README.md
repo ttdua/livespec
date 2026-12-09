@@ -28,3 +28,27 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 - The run writes to the sandbox: issues, pull requests, branches and squash merges. It waits 8 s after each write because GitHub listings lag.
 - On a red run, delete `contract.json.tmp` and keep the committed cassette.
 - Review the cassette for personal data (emails, logins, IDs you do not want public) before committing. Tokens are scrubbed by the recorder.
+
+## Gitea adapter
+
+- `createGiteaForge(options)` returns a `ForgePort` bound to one Gitea connection; the API root is `<baseUrl>/api/v1` (a port or path prefix in the base URL is kept). `createGiteaForgeFactory(deps)` builds one adapter per connection; a connection that is not Gitea or has no base URL returns `invalid`.
+- Requests send `Authorization: token <token>`; every written body starts with the livespec marker line.
+- Labels are resolved to ids by name and created with colour `#ededed` when missing.
+- After merging, the merge commit sha is read back from the pull request.
+- `getChecks` is built from commit statuses; `warning` counts as a failure.
+- Pagination uses `page` and `limit=50` on the base URL; the `Link` header URL is never followed.
+- Policies are shared with the GitHub adapter: one token re-read on a 401, one short rate-limit wait (up to 10 s), a 10-page cap, no redirects and a 30 s timeout.
+
+## Re-recording the Gitea contract fixture
+
+`gitea/contract.test.ts` replays `test/fixtures/gitea/contract.json` by default. Re-record it against a throwaway Gitea:
+
+```sh
+bun packages/forge/scripts/record-gitea.ts
+```
+
+- Needs Docker (the Kiri context works) and pulls `gitea/gitea:1.27.3`.
+- It writes only to a throwaway container bound to `127.0.0.1`, which is always removed, also on a signal or after 15 minutes.
+- The cassette is promoted only after a green run and the merge-title check (the squash commit on `main` carries the recorded title).
+- On a red run the temporary cassette is deleted and the committed one stays.
+- Review the cassette before committing. Tokens are scrubbed by the recorder.

@@ -6,7 +6,8 @@ import {
   type RepoRef,
 } from "@livespec/contracts";
 import type { GithubHttp } from "./http.ts";
-import { summarise, toCheckRuns, type GhCheckRun, type GhPull, type GhStatus } from "./mapping.ts";
+import { summarise } from "../rest/summary.ts";
+import { toCheckRuns, type GhCheckRun, type GhPull, type GhStatus } from "./mapping.ts";
 import { repoPath } from "./paths.ts";
 
 /** Check runs and commit statuses of the head commit of a pull request. */
