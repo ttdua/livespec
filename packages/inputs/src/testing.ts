@@ -157,9 +157,12 @@ export function gatedPort(port: AgentSessionPort): { port: AgentSessionPort; rel
   return { port: gated, release: () => release() };
 }
 
-/** Repositories whose first `markDelivered` throws; later calls work. */
-export function failOnceMarkDelivered(repos: InputsRepositories): InputsRepositories {
-  let failed = false;
+/** Repositories whose `failOnCall`-th `markDelivered` (1-based) throws; other calls work. */
+export function failOnceMarkDelivered(
+  repos: InputsRepositories,
+  failOnCall = 1,
+): InputsRepositories {
+  let calls = 0;
   return (db) => {
     const bound = repos(db);
     return {
@@ -167,8 +170,8 @@ export function failOnceMarkDelivered(repos: InputsRepositories): InputsReposito
       inputs: {
         ...bound.inputs,
         markDelivered: async (...args) => {
-          if (!failed) {
-            failed = true;
+          calls += 1;
+          if (calls === failOnCall) {
             throw new Error("scripted markDelivered failure");
           }
           return bound.inputs.markDelivered(...args);

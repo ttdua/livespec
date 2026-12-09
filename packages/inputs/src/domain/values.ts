@@ -78,3 +78,6 @@ export type RoutingRecord = {
 };
 
 export type RoutingErrorCode = "invalid-routing" | "already-routed" | "routing-not-found";
+
+/** The identity of an Input and the Project it belongs to. */
+export type InputRef = { readonly id: InputId; readonly projectId: ProjectId };

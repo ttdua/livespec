@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   ok,
+  type DomainEvent,
   type DeliverResult,
   type Result,
   type SessionId,
@@ -14,7 +15,8 @@ import type { Input } from "../domain/values.ts";
 import { reposFor, type InputsUnit } from "./deps.ts";
 import type { DeliveryError, DeliveryReport, InputDeliveryDeps } from "./input-delivery.ts";
 import type { SessionChains } from "./session-chain.ts";
-import { traced } from "@livespec/contracts/app";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
+import { inputStateChanged } from "./input-events.ts";
 
 type Delivered = DeliveryReport["delivered"][number];
 
@@ -25,9 +27,15 @@ export function deliverQueued(
   s: SessionId,
   opts: { wake: boolean },
 ): Promise<Result<DeliveryReport, DeliveryError>> {
-  return traced(deps.tracer, "inputs.deliver", { "session.id": s }, (span) =>
-    chains.run([s], () => deliverBatch(deps, span, s, opts)),
-  );
+  return traced(deps.tracer, "inputs.deliver", { "session.id": s }, async (span) => {
+    const events: DomainEvent[] = [];
+    try {
+      return await chains.run([s], () => deliverBatch(deps, span, s, opts, events));
+    } finally {
+      // Outside the session chain, so a handler may deliver on this session again (design D5).
+      await publishAfterCommit(deps.bus, events, deps.logger);
+    }
+  });
 }
 
 async function deliverBatch(
@@ -35,6 +43,7 @@ async function deliverBatch(
   span: Span,
   s: SessionId,
   opts: { wake: boolean },
+  events: DomainEvent[],
 ): Promise<Result<DeliveryReport, DeliveryError>> {
   const fail = failureFor(deps, s);
   const state = await fail.port(() => deps.port.state(s));
@@ -51,7 +60,7 @@ async function deliverBatch(
         deps.port.deliver(s, { inputId: input.id, text: input.text }),
       );
       if (!sent.ok) return sent;
-      const recorded = await recordDelivered(deps, input, s, sent.value);
+      const recorded = await recordDelivered(deps, input, s, sent.value, events);
       if (!recorded.ok) return recorded;
       if (!recorded.value) break; // moved away by a transfer; nothing left for this session
       delivered.push({ inputId: input.id, result: sent.value });
@@ -74,11 +83,20 @@ function recordDelivered(
   input: Input,
   s: SessionId,
   result: DeliverResult,
+  published: DomainEvent[],
 ): Promise<Result<boolean, DeliveryError>> {
   return failureFor(deps, s, input).store(async () => {
-    const { value } = await transact(deps.db, deps.clock, (uow: InputsUnit) =>
-      reposFor(deps.repos, uow).inputs.markDelivered(input.id, s, result, deps.clock.now()),
-    );
+    const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
+      const moved = await reposFor(deps.repos, uow).inputs.markDelivered(
+        input.id,
+        s,
+        result,
+        deps.clock.now(),
+      );
+      if (moved) uow.recordEvent(inputStateChanged(deps, input, s, "delivered"));
+      return moved;
+    });
+    published.push(...events);
     return ok(value);
   });
 }
