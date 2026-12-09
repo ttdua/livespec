@@ -16,7 +16,7 @@
 - **Branch**: `change/decider-rules`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR when this was written; see the PR comment section)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/125` (opened at finalize, title `feat(decider-rules): pure rules fallback for model, effort and build-mode decisions`, closes #35)
 
 ---
 
@@ -31,7 +31,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`. This is updated below if a PR is opened in this session.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/125#issuecomment-7539816344)
 
 ---
 
