@@ -1,0 +1,129 @@
+import { describe, expect, test } from "bun:test";
+import { pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
+
+const issue = (number: number, extra: object = {}) => ({
+  number,
+  title: `t${number}`,
+  body: "b",
+  state: "open",
+  labels: [{ name: "bug" }],
+  html_url: `https://github.com/acme/app/issues/${number}`,
+  ...extra,
+});
+const comment = (id: number) => ({
+  id,
+  user: { login: "bob" },
+  body: "c",
+  created_at: "2026-10-21T07:00:00Z",
+});
+const repoJson = (name: string) => ({
+  owner: { login: "acme" },
+  name,
+  default_branch: "main",
+  private: true,
+});
+
+describe("issue reads", () => {
+  test("listRepositories merges pages and maps them", async () => {
+    const t = setup(pages(2, (p) => [repoJson(`r${p}`)]));
+    const r = await t.forge.listRepositories();
+    expect(r).toEqual({
+      ok: true,
+      value: [
+        {
+          repo: { host: "github.com", owner: "acme", name: "r1" },
+          defaultBranch: "main",
+          private: true,
+        },
+        {
+          repo: { host: "github.com", owner: "acme", name: "r2" },
+          defaultBranch: "main",
+          private: true,
+        },
+      ],
+    });
+    const u = urlOf(t.requests[0]!.url);
+    expect(u.pathname).toBe("/user/repos");
+    expect(u.searchParams.get("per_page")).toBe("100");
+    expect(u.searchParams.get("sort")).toBe("full_name");
+  });
+
+  test("listRepositories truncates at ten pages", async () => {
+    const t = setup(pages(11, (p) => [repoJson(`r${p}`)]));
+    const r = await t.forge.listRepositories();
+    expect(r.ok && r.value.length).toBe(10);
+    expect(t.requests).toHaveLength(10);
+  });
+
+  test("listOpenIssues merges pages and drops pull requests", async () => {
+    const t = setup(pages(2, (p) => [issue(p), issue(p + 10, { pull_request: {} })]));
+    const r = await t.forge.listOpenIssues(REPO);
+    expect(r.ok && r.value.map((i) => i.number)).toEqual([1, 2]);
+    const u = urlOf(t.requests[0]!.url);
+    expect(u.pathname).toBe("/repos/acme/app/issues");
+    expect(u.searchParams.get("state")).toBe("open");
+    expect(u.searchParams.get("per_page")).toBe("100");
+  });
+
+  test("searchIssues sends one request and drops pull requests", async () => {
+    const t = setup([
+      {
+        status: 200,
+        body: { items: [issue(1), issue(2, { pull_request: {} })] },
+        headers: { link: '<https://api.github.com/p?page=2>; rel="next"' },
+      },
+    ]);
+    const r = await t.forge.searchIssues(REPO, 'login "x"');
+    expect(r.ok && r.value.map((i) => i.number)).toEqual([1]);
+    expect(t.requests).toHaveLength(1);
+    const u = urlOf(t.requests[0]!.url);
+    expect(u.pathname).toBe("/search/issues");
+    expect(u.searchParams.get("q")).toBe('login "x" repo:acme/app is:issue');
+    expect(u.searchParams.get("per_page")).toBe("50");
+  });
+
+  test("getIssue reads the issue and every comment page", async () => {
+    const t = setup([{ status: 200, body: issue(7) }, ...pages(2, (p) => [comment(p)])]);
+    const r = await t.forge.getIssue(REPO, 7);
+    expect(r.ok && r.value.comments.map((c) => c.id)).toEqual(["1", "2"]);
+    expect(r.ok && r.value.labels).toEqual(["bug"]);
+    expect(urlOf(t.requests[1]!.url).pathname).toBe("/repos/acme/app/issues/7/comments");
+  });
+
+  test("getIssue with eleven comment pages is unavailable", async () => {
+    const t = setup([{ status: 200, body: issue(7) }, ...pages(11, (p) => [comment(p)])]);
+    const r = await t.forge.getIssue(REPO, 7);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+  });
+
+  test("getIssue of a pull request is not-found", async () => {
+    const t = setup([{ status: 200, body: issue(7, { pull_request: {} }) }]);
+    const r = await t.forge.getIssue(REPO, 7);
+    expect(!r.ok && r.error.code).toBe("not-found");
+  });
+
+  test("getIssue 404 is not-found and the span records it", async () => {
+    const t = setup([{ status: 404, body: { message: "Not Found" } }]);
+    const r = await t.forge.getIssue(REPO, 7);
+    expect(!r.ok && r.error.code).toBe("not-found");
+    expect(t.tracer.spans).toEqual([
+      {
+        name: "forge.github.getIssue",
+        attributes: {
+          "forge.host": "github.com",
+          "forge.repo": "acme/app",
+          "error.code": "not-found",
+        },
+      },
+    ]);
+  });
+
+  test("a malformed answer is unavailable", async () => {
+    const t = setup([{ status: 200, body: { items: "nope" } }]);
+    const r = await t.forge.searchIssues(REPO, "x");
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    const t2 = setup([{ status: 200, body: [{ nonsense: true }] }]);
+    const r2 = await t2.forge.listRepositories();
+    expect(!r2.ok && r2.error.code).toBe("unavailable");
+  });
+});

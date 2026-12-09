@@ -14,6 +14,7 @@ import type {
   AccountDirectory,
   ForgeConnections,
   ForgeTables,
+  GithubForgeFactory,
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
@@ -71,6 +72,7 @@ export const RoutingLogToken = token<RoutingLog>("RoutingLog");
 export const AccountDirectoryToken = token<AccountDirectory>("AccountDirectory");
 export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections");
 export const TokenSourceToken = token<TokenSource>("TokenSource");
+export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");
 export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");

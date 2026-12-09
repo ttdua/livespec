@@ -3,6 +3,7 @@
     "docs/**",
     "openspec/**",
     "LICENSE.md",
-    "packages/durable-docs/src/domain/fixtures/**"
+    "packages/durable-docs/src/domain/fixtures/**",
+    "packages/forge/test/fixtures/**"
   ]
 }
