@@ -7,6 +7,7 @@
       "devDependencies": {
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
+        "@livespec/decider": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
@@ -86,6 +87,12 @@
     },
     "packages/contracts": {
       "name": "@livespec/contracts",
+    },
+    "packages/decider": {
+      "name": "@livespec/decider",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+      },
     },
     "packages/di": {
       "name": "@livespec/di",
@@ -307,6 +314,8 @@
     "@livespec/config": ["@livespec/config@workspace:packages/config"],
 
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
+
+    "@livespec/decider": ["@livespec/decider@workspace:packages/decider"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
