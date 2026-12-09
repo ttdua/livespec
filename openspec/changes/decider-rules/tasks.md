@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/decider` (`@livespec/decider`) from `packages/sample`, with `"license": "SEE LICENSE IN LICENSE.md"`, the root export `./src/index.ts`, and the dependency `@livespec/contracts` `workspace:*`
-- [ ] 1.2 Add `@livespec/decider` to the root `devDependencies` and run `bun install` so `bun.lock` links the workspace
-- [ ] 1.3 Add `tests/repo/decider-guard.test.ts`, modelled on `model-pools-guard.test.ts`: in `packages/decider/src` (tests excluded), only `@livespec/contracts` and relative imports, and no `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`; include a self-test that an impure file is reported
+- [x] 1.1 Create `packages/decider` (`@livespec/decider`) from `packages/sample`, with `"license": "SEE LICENSE IN LICENSE.md"`, the root export `./src/index.ts`, and the dependency `@livespec/contracts` `workspace:*`
+- [x] 1.2 Add `@livespec/decider` to the root `devDependencies` and run `bun install` so `bun.lock` links the workspace
+- [x] 1.3 Add `tests/repo/decider-guard.test.ts`, modelled on `model-pools-guard.test.ts`: in `packages/decider/src` (tests excluded), only `@livespec/contracts` and relative imports, and no `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`; include a self-test that an impure file is reported
 
 ## 2. Work types, profiles, file inference and fit
 
