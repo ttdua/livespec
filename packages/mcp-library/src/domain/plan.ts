@@ -49,7 +49,10 @@ export function resolveServer(
 }
 
 function admittedServers(i: PlanInput): ServerDefinition[] {
-  return i.servers.filter((s) => admits(s.limits, i.role, i.phaseKind)).map((s) => s.def);
+  return i.servers
+    .filter((s) => admits(s.limits, i.role, i.phaseKind))
+    .map((s) => s.def)
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 function appliesTo(d: Denial, role: SessionRole, kind: Denial["kind"]): boolean {

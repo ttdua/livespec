@@ -125,3 +125,18 @@ describe("buildPlan", () => {
     expect(buildPlan(base({ servers: s, values, role: "reviewer" })).skipped).toEqual([]);
   });
 });
+
+describe("buildPlan ordering", () => {
+  test("passed servers and their allowlist entries are sorted by name", () => {
+    const p = buildPlan(
+      base({
+        servers: [
+          { def: stdio("b"), limits: none },
+          { def: stdio("a"), limits: none },
+        ],
+      }),
+    );
+    expect(p.mcpServers.map((s) => s.name)).toEqual(["a", "b"]);
+    expect(p.tools).toEqual(["mcp__a__*", "mcp__b__*"]);
+  });
+});

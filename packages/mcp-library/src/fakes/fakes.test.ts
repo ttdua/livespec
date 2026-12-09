@@ -19,7 +19,7 @@ describe("fakes", () => {
     expect(await k.get({ service: "svc", name: "n" })).toBe("v");
     expect(await k.get({ service: "svc", name: "x" })).toBeNull();
     const bad = new InMemoryKeychain({}, { throws: true });
-    expect(bad.get({ service: "a", name: "b" })).rejects.toThrow();
+    await expect(bad.get({ service: "a", name: "b" })).rejects.toThrow();
   });
   test("scripted probe records calls", async () => {
     const p = new ScriptedProbe();
