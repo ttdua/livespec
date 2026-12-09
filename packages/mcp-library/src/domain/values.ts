@@ -1,3 +1,4 @@
+import type { CheckOutcome } from "./check-outcomes.ts";
 import type {
   AgentId,
   McpServerSpec,
@@ -21,14 +22,7 @@ export type ServerDefinition = {
   variables: readonly string[];
 };
 
-export const CHECK_OUTCOMES = [
-  "ok",
-  "missing-variable",
-  "start-failed",
-  "timeout",
-  "protocol-error",
-] as const;
-export type CheckOutcome = (typeof CHECK_OUTCOMES)[number];
+export type { CheckOutcome } from "./check-outcomes.ts";
 export type ToolInfo = { name: string; description: string };
 export type ServerCheck = {
   outcome: CheckOutcome;

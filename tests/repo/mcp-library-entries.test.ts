@@ -17,6 +17,7 @@ describe("@livespec/mcp-library entries", () => {
       "substitutePlaceholders",
       "isValidToolName",
       "sanitizeReport",
+      "CHECK_OUTCOMES",
     ]) {
       expect(name in root).toBe(false);
     }

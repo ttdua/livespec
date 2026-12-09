@@ -1,6 +1,6 @@
 import { isOneOf } from "@livespec/contracts";
 import type { Kysely } from "kysely";
-import { CHECK_OUTCOMES } from "../domain/values.ts";
+import { CHECK_OUTCOMES } from "../domain/check-outcomes.ts";
 import type { ServerCheck, ServerDefinition, ServerTransport, ToolInfo } from "../domain/values.ts";
 import { isRecord, isStrings, parseJson } from "./json.ts";
 import type { McpLibraryTables, McpServersTable } from "./schema.ts";
