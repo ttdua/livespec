@@ -61,9 +61,9 @@ Blocked by: 4, 5, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Narrow the public surface: root entry stops exporting `PLACEHOLDER`; `./server` exports only `mcpLibraryMigrations` and `McpLibraryTables` from the store
-- [ ] 8.2 Runtime report validation: drop invalid reported names with one `warn` each, keep the valid ones
-- [ ] 8.3 Keychain failure warns at most once per variable per source
-- [ ] 8.4 Stale-check comparison uses only `name`, `transport` and `variables`, so concurrent checks of one server both store
-- [ ] 8.5 Store read hardening: no silent defaults in `toCheck`; checked reads of `outcome`, `role`, `kind`; URL host check uses `hostname`; single-pass masking; `as never` cast removed from the store test
-- [ ] 8.6 Probe tests for an HTTP 401 response (`start-failed`) and the `-32001` mapping (`timeout`); rename the five env/guard/contract tests to their scenario names
+- [x] 8.1 Narrow the public surface: root entry stops exporting `PLACEHOLDER`; `./server` exports only `mcpLibraryMigrations` and `McpLibraryTables` from the store
+- [x] 8.2 Runtime report validation: drop invalid reported names with one `warn` each, keep the valid ones
+- [x] 8.3 Keychain failure warns at most once per variable per source
+- [x] 8.4 Stale-check comparison uses only `name`, `transport` and `variables`, so concurrent checks of one server both store
+- [x] 8.5 Store read hardening: no silent defaults in `toCheck`; checked reads of `outcome`, `role`, `kind`; URL host check uses `hostname`; single-pass masking; `as never` cast removed from the store test
+- [x] 8.6 Probe tests for an HTTP 401 response (`start-failed`) and the `-32001` mapping (`timeout`); rename the five env/guard/contract tests to their scenario names

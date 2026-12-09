@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `mcp-library`
-**Iteration**: `1`
-**Applied at**: `2026-12-09 07:34 UTC`
+**Iteration**: `2`
+**Applied at**: `2026-12-09 08:10 UTC`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task and final reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,14 +22,14 @@
 
 ## Commits
 
-- **Range**: `06a0eb6..<receipt commit>` (implementation `06a0eb6..92acac8`, then this receipt)
-- **Count**: `19` (18 before the receipt)
+- **Range**: `06a0eb6..<receipt commit>` (iteration 1 `06a0eb6..6b5c22e` incl. its apply and verify receipts; iteration 2 `6b5c22e..5c2113b` incl. the Task 8 artifact commit `4df138e` and the tasks tick; then this receipt)
+- **Count**: `31` (30 before the receipt)
 
 ---
 
 ## Tasks
 
-- **Completed**: `24 of 24` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `30 of 30` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
@@ -38,7 +38,9 @@
 
 - none (all public and internal contracts match `plan.md` Contracts; `ProbeErrorCode` was added in `ports.ts` as a named alias of the existing `McpProbe` error union, with no change in shape)
 
-Spec wording change during apply (no behaviour change): scenario "Server that never answers" timeout raised from 200 ms to 1500 ms so the fixture can record its pid before the kill (commit `92acac8`).
+Spec changes during apply:
+- Iteration 2 (approved at the gate after verify iteration 1): requirement "Environment then keychain" now warns at most once per variable; new requirement "Runtime report validation"; Task 8 added to tasks.md and plan.md (commit `4df138e`).
+- Iteration 1, wording only (no behaviour change): scenario "Server that never answers" timeout raised from 200 ms to 1500 ms so the fixture can record its pid before the kill (commit `92acac8`).
 
 ---
 
@@ -54,10 +56,16 @@ Spec wording change during apply (no behaviour change): scenario "Server that ne
 | 6 | sequential | `cbc8fdd..0544fa5` | approved | n/a |
 | 7 | sequential | `312dbc6..6e038d5` | approved | n/a |
 | final | sequential | `820a0f6..92acac8` | whole-branch review "with fixes" → fix wave, re-review all addressed | n/a |
+| 8 (iteration 2) | sequential | `4df138e..5c2113b` | approved after 2 fix rounds (root export surface) | n/a |
+| final (iteration 2) | sequential | `06a0eb6..5c2113b` | whole-branch review: ready to merge, 4 cosmetic minors parked | n/a |
 
-Full gate at `92acac8`: `bun run check` exit 0 (3137 tests pass, build ok).
+Full gate at `5c2113b`: `bun run check` exit 0 (3151 tests pass, build ok).
 
-Deferred follow-ups (not blocking): exported `PLACEHOLDER` global regex and `mcpLibraryRepository` widen the public surface; `test-support.ts` lives in `src/`; `reportRuntimeTools` does not validate reported names; declared variables may name daemon variables; keychain failure warns on every plan; no HTTP 401 / -32001 probe tests; concurrent checks of one server may drop the later result.
+Verify iteration 1 follow-ups resolved in iteration 2 (Task 8): public surface narrowed, runtime report validation, keychain warn-once, stale-check comparison, store read guards, hostname check, single-pass masking, probe 401 / -32001 tests, scenario-named tests.
+
+Carried to other issues (bodies updated on GitHub): #42 `session-pool` (filter servers by agent MCP capabilities and map `transport` → ACP `type`; never log resolved plans; report runtime tools before planning; surface skipped servers); #64 `ui-settings-library` (stored-text hints for args and header templates; show where variables resolve and warn on `LIVESPEC_*` names; forge/git flag as advice).
+
+Parked (cosmetic, no follow-up): `test-support.ts` lives in `src/` (not exported); comments for fail-loud denial reads and `JSON.stringify` key order in `check.ts`; denial message wording for empty names.
 
 ---
 
