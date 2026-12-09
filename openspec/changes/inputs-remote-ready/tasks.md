@@ -26,10 +26,10 @@ Blocked by: 1, 2
 
 Blocked by: 1, 2
 
-- [ ] 4.1 Add the `input.state-changed` event builder in `packages/inputs/src/server/input-events.ts`
-- [ ] 4.2 Tests then events for `acknowledge` (`packages/inputs/src/server/acknowledge.ts`), none for a repeat or a refusal
-- [ ] 4.3 Tests then events for delivery (`packages/inputs/src/server/deliver.ts`), collected through the chain step and published after it, including the partial-failure case and a throwing handler (design D5)
-- [ ] 4.4 Test that a handler starting a delivery on the same session completes ("Handler may deliver again")
+- [x] 4.1 Add the `input.state-changed` event builder in `packages/inputs/src/server/input-events.ts`
+- [x] 4.2 Tests then events for `acknowledge` (`packages/inputs/src/server/acknowledge.ts`), none for a repeat or a refusal
+- [x] 4.3 Tests then events for delivery (`packages/inputs/src/server/deliver.ts`), collected through the chain step and published after it, including the partial-failure case and a throwing handler (design D5)
+- [x] 4.4 Test that a handler starting a delivery on the same session completes ("Handler may deliver again")
 
 ## 5. Read and transfer events
 
