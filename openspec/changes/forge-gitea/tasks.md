@@ -40,16 +40,16 @@ Blocked by: 1, 2
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Add `packages/forge/src/gitea/contract.test.ts` running `describeForgeContract` against the Gitea adapter in replay mode, and the Gitea fixture scan test (no `authorization`, no recording token, no e-mail but `redacted@example.invalid`)
-- [ ] 6.2 Add `packages/forge/scripts/record-gitea.ts`: start `gitea/gitea:1.27.3` on Docker (Kiri) on a free port, create user, token and `livespec/sandbox` repo, run the contract test in record mode, promote `contract.json.tmp` only on a green run, always remove the container (design D9)
-- [ ] 6.3 Record `packages/forge/test/fixtures/gitea/contract.json` with the script, review it for secrets, and confirm the replay passes offline
+- [x] 6.1 Add `packages/forge/src/gitea/contract.test.ts` running `describeForgeContract` against the Gitea adapter in replay mode, and the Gitea fixture scan test (no `authorization`, no recording token, no e-mail but `redacted@example.invalid`)
+- [x] 6.2 Add `packages/forge/scripts/record-gitea.ts`: start `gitea/gitea:1.27.3` on Docker (Kiri) on a free port, create user, token and `livespec/sandbox` repo, run the contract test in record mode, promote `contract.json.tmp` only on a green run, always remove the container (design D9)
+- [x] 6.3 Record `packages/forge/test/fixtures/gitea/contract.json` with the script, review it for secrets, and confirm the replay passes offline
 
 ## 7. Composition root
 
 Blocked by: 4
 
-- [ ] 7.1 Add `GiteaForgeFactoryToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` from the token source, clock, logger, tracer and known tokens
-- [ ] 7.2 Add `tests/web/composition/gitea-forge.test.ts`: the wired factory builds a forge for a connected Gitea account whose writes carry that account's marker and go to its base URL, and refuses a GitHub connection
+- [x] 7.1 Add `GiteaForgeFactoryToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` from the token source, clock, logger, tracer and known tokens
+- [x] 7.2 Add `tests/web/composition/gitea-forge.test.ts`: the wired factory builds a forge for a connected Gitea account whose writes carry that account's marker and go to its base URL, and refuses a GitHub connection
 
 ## 8. Gate
 
