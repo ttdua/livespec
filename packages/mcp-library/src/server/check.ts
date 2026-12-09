@@ -64,7 +64,8 @@ export async function checkServer(
     const current = await repo.servers.serverByName(name);
     if (current === undefined) return "removed";
     // A definition changed during the probe: the result describes the old one, so it is not stored.
-    if (JSON.stringify(definitionOf(current)) !== JSON.stringify(definitionOf(stored))) return "stale";
+    if (JSON.stringify(definitionOf(current)) !== JSON.stringify(definitionOf(stored)))
+      return "stale";
     await repo.servers.saveCheck(name, check);
     return "saved";
   });

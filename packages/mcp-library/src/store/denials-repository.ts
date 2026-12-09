@@ -1,4 +1,4 @@
-import type { SessionRole } from "@livespec/contracts";
+import { isOneOf, SESSION_ROLES, type SessionRole } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import type { Denial } from "../domain/values.ts";
 import type { McpLibraryTables } from "./schema.ts";
@@ -35,11 +35,17 @@ export function denialsRepository(db: Kysely<McpLibraryTables>) {
         .orderBy("kind")
         .orderBy("name")
         .execute();
-      return rows.map((r) => ({
-        role: r.role === ALL_ROLES ? null : (r.role as SessionRole),
-        kind: r.kind as Denial["kind"],
-        name: r.name,
-      }));
+      return rows.map((r) => {
+        const owner = `runtime_tool_denials ${r.project_id}/${r.name}`;
+        if (r.role !== ALL_ROLES && !isOneOf(SESSION_ROLES, r.role)) {
+          throw new Error(`corrupt ${owner} role: ${r.role}`);
+        }
+        if (r.kind !== "server" && r.kind !== "tool") {
+          throw new Error(`corrupt ${owner} kind: ${r.kind}`);
+        }
+        const role: SessionRole | null = r.role === ALL_ROLES ? null : (r.role as SessionRole);
+        return { role, kind: r.kind, name: r.name };
+      });
     },
   };
 }

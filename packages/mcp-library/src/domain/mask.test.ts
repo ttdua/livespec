@@ -8,6 +8,9 @@ describe("maskSecrets", () => {
   test("masks short values", () => {
     expect(maskSecrets("xaby ab", ["ab"])).toBe("x***y ***");
   });
+  test("masks values that hold regex or mask characters in one pass", () => {
+    expect(maskSecrets("a* *", ["*", "a*"])).toBe("*** ***");
+  });
   test("ignores empty values and masks longest first", () => {
     expect(maskSecrets("abc", [""])).toBe("abc");
     expect(maskSecrets("abcd", ["ab", "abcd"])).toBe("***");

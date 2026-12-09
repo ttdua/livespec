@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import type { SessionRole } from "@livespec/contracts";
+import type { PhaseKind, SessionRole } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
@@ -69,7 +69,7 @@ test("deleteServer returns the opted-in projects and removes their opt-ins", asy
 test("upsertOptIn replaces limits and deleteOptIn removes", async () => {
   await repo.servers.insertServer(def("a"));
   await repo.optIns.upsertOptIn("p1", "a", open);
-  await repo.optIns.upsertOptIn("p1", "a", { roles: null, phaseKinds: ["review" as never] });
+  await repo.optIns.upsertOptIn("p1", "a", { roles: null, phaseKinds: ["review" as PhaseKind] });
   expect((await repo.optIns.optInsFor("p1"))[0]?.phaseKinds).toEqual(["review"]);
   await repo.optIns.deleteOptIn("p1", "a");
   expect(await repo.optIns.optInsFor("p1")).toEqual([]);
@@ -103,4 +103,30 @@ test("a corrupt JSON column throws naming the table and key", async () => {
   await repo.servers.insertServer(def("a"));
   await sql`update mcp_servers set variables = '{' where name = 'a'`.execute(store.db);
   await expect(repo.servers.serverByName("a")).rejects.toThrow(/mcp_servers a variables/);
+});
+
+test("a check outcome without checked_at throws naming the column", async () => {
+  await repo.servers.insertServer(def("a"));
+  await repo.servers.saveCheck("a", check);
+  await sql`update mcp_servers set checked_at = null where name = 'a'`.execute(store.db);
+  await expect(repo.servers.serverByName("a")).rejects.toThrow(/mcp_servers a checked_at/);
+});
+
+test("an unknown check outcome throws naming the column", async () => {
+  await repo.servers.insertServer(def("a"));
+  await repo.servers.saveCheck("a", check);
+  await sql`update mcp_servers set check_outcome = 'bogus' where name = 'a'`.execute(store.db);
+  await expect(repo.servers.serverByName("a")).rejects.toThrow(/check_outcome/);
+});
+
+test("a denial row with an unknown role or kind throws", async () => {
+  const insert = (role: string, kind: string) =>
+    sql`insert into runtime_tool_denials (project_id, role, kind, name) values ('p1', ${role}, ${kind}, 'x')`.execute(
+      store.db,
+    );
+  await insert("designer", "tool");
+  await expect(repo.denials.denials("p1")).rejects.toThrow(/role/);
+  await sql`delete from runtime_tool_denials`.execute(store.db);
+  await insert("*", "bogus");
+  await expect(repo.denials.denials("p1")).rejects.toThrow(/kind/);
 });

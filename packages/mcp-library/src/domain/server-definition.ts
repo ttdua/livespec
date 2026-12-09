@@ -79,7 +79,7 @@ function checkUrl(url: unknown): Checked<string> {
     return invalid("url", "url must not hold credentials");
   }
   const secure = parsed.protocol === "https:";
-  const local = parsed.protocol === "http:" && LOCAL_HOSTS.has(parsed.host.replace(/:\d+$/, ""));
+  const local = parsed.protocol === "http:" && LOCAL_HOSTS.has(parsed.hostname);
   if (!secure && !local) return invalid("url", "url must use https, or http on a local host");
   return ok(url);
 }

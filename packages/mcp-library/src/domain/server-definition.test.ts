@@ -56,6 +56,7 @@ describe("validateServer", () => {
       "http://localhost:3000/mcp",
       "http://127.0.0.1/mcp",
       "http://[::1]/mcp",
+      "http://[::1]:8080/mcp",
     ]) {
       expect(fieldOf(http(u))).toBe("ok");
     }

@@ -12,7 +12,8 @@ export async function reportRuntimeTools(
 ): Promise<void> {
   const at = deps.clock.now().toISOString();
   const { report: clean, dropped } = sanitizeReport(report);
-  for (const name of dropped) deps.logger.warn("dropped invalid runtime name", { agent: agentId, name });
+  for (const name of dropped)
+    deps.logger.warn("dropped invalid runtime name", { agent: agentId, name });
   await inUnit(deps, (repo) => repo.reports.saveReport(agentId, at, clean));
 }
 
