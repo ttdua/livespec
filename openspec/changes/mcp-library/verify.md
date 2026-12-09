@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `mcp-library`
-**Verified at**: `2026-12-09 06:40 UTC`
-**Iteration**: `1`
-**Verifier**: parent session (fresh runs) with independent evidence from `superspec.verifier` (agent 2b78529a), both in `/Users/naicoi/Projects/oss/livespec.mcp-library`
+**Verified at**: `2026-12-09 07:40 UTC`
+**Iteration**: `2`
+**Verifier**: parent session (fresh runs) with independent evidence from `superspec.verifier` (agent a12a8e98), both in `/Users/naicoi/Projects/oss/livespec.mcp-library`
 
 ---
 
@@ -30,7 +30,7 @@ exit 0
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-24 of 24 checkboxes are ticked (`grep -c "^- \[x\]"` gives 24, `grep -c "^- \[ \]"` gives 0).
+`openspec instructions apply` reports progress `{"total":30,"complete":30,"remaining":0}`. The verifier counted 30 `[x]` and 0 `[ ]`.
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -46,29 +46,30 @@ exit 0
 
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
-| MCP library package | ADDED | Pass | `packages/mcp-library/package.json` (4 entries); guard `tests/repo/mcp-library-guard.test.ts:75`; migrations `packages/mcp-library/src/store/migrations.ts:4` |
-| Server definition | ADDED | Pass | `packages/mcp-library/src/domain/server-definition.ts` (`validateServer`, absolute command, name rules, variables) |
-| HTTP server URL and headers | ADDED | Pass | `packages/mcp-library/src/domain/server-definition.ts` (URL, header token, CRLF, placeholder checks); substitution `packages/mcp-library/src/domain/plan.ts` (function replacer) |
-| Server lifecycle | ADDED | Pass | `packages/mcp-library/src/server/servers.ts` (add/update/remove; remove in one unit); `packages/mcp-library/src/store/servers-repository.ts` (`updateServer` SQL UPDATE) |
-| Secret values are never stored | ADDED | Pass | names only in `mcp_servers.variables`; masking `packages/mcp-library/src/domain/mask.ts`, `packages/mcp-library/src/server/check.ts`; span attributes `packages/mcp-library/src/server/traced.ts:9` |
-| Environment then keychain | ADDED | Pass | `packages/mcp-library/src/adapters/env-then-keychain.ts:14-22`; `packages/mcp-library/src/adapters/bun-keychain.ts` |
-| Project opt-in | ADDED | Pass | `packages/mcp-library/src/server/opt-ins.ts`; limits `packages/mcp-library/src/domain/limits.ts` |
-| Start check | ADDED | Pass | `packages/mcp-library/src/server/check.ts`; probe `packages/mcp-library/src/adapters/sdk-probe.ts`, `packages/mcp-library/src/adapters/sdk-probe-stdio.ts` |
-| Check with a missing variable | ADDED | Pass | `packages/mcp-library/src/server/check.ts` (short-circuit before probe) |
-| Probe environment is confined | ADDED | Pass | `packages/mcp-library/src/adapters/sdk-probe-stdio.ts:17-31` (`getDefaultEnvironment()` + spec env) |
+| MCP library package | ADDED | Pass | `packages/mcp-library/package.json` (entries `.`, `./server`, `./fakes`, `./testing`); `tests/repo/mcp-library-guard.test.ts`; `packages/mcp-library/src/store/migrations.ts` (module `mcplibrary`) |
+| Server definition | ADDED | Pass | `packages/mcp-library/src/domain/server-definition.ts` (`validateServer`, absolute stdio command) |
+| HTTP server URL and headers | ADDED | Pass | `packages/mcp-library/src/domain/server-definition.ts` (`URL.hostname` local check, header token, CRLF, placeholders); `packages/mcp-library/src/domain/placeholders.ts` (function replacer) |
+| Server lifecycle | ADDED | Pass | `packages/mcp-library/src/server/servers.ts`; `packages/mcp-library/src/store/servers-repository.ts` (`updateServer` SQL UPDATE) |
+| Secret values are never stored | ADDED | Pass | `packages/mcp-library/src/domain/mask.ts` (single-pass masking); `packages/mcp-library/src/server/check.ts`; `packages/mcp-library/src/server/traced.ts` |
+| Environment then keychain | ADDED | Pass | `packages/mcp-library/src/adapters/env-then-keychain.ts:14` (`warned` set), `:22-25` (warn once per variable); `packages/mcp-library/src/adapters/bun-keychain.ts` |
+| Project opt-in | ADDED | Pass | `packages/mcp-library/src/server/opt-ins.ts`; `packages/mcp-library/src/domain/limits.ts` |
+| Start check | ADDED | Pass | `packages/mcp-library/src/server/check.ts` (stale check compares `name`, `transport`, `variables`); `packages/mcp-library/src/adapters/sdk-probe.ts` |
+| Check with a missing variable | ADDED | Pass | `packages/mcp-library/src/server/check.ts`, `packages/mcp-library/src/server/variables.ts` |
+| Probe environment is confined | ADDED | Pass | `packages/mcp-library/src/adapters/sdk-probe-stdio.ts` (`getDefaultEnvironment()` + spec env) |
 | Runtime tool inventory | ADDED | Pass | `packages/mcp-library/src/server/runtime.ts`; `packages/mcp-library/src/store/reports-repository.ts` |
-| Forge and git flag | ADDED | Pass | `packages/mcp-library/src/domain/flags.ts` (`isForgeName`); read-time flag in `packages/mcp-library/src/server/queries.ts` |
-| Runtime deny list | ADDED | Pass | `packages/mcp-library/src/server/runtime.ts` (deny/allow); `packages/mcp-library/src/store/denials-repository.ts` |
-| Denial validation | ADDED | Pass | `packages/mcp-library/src/domain/denials.ts` (`validateDenial`) |
-| Session plan servers | ADDED | Pass | `packages/mcp-library/src/domain/plan.ts` (`admittedServers` sorted, `serversToResolve`); `packages/mcp-library/src/server/plan.ts:20-24` |
+| Runtime report validation | ADDED (iteration 2) | Pass | `packages/mcp-library/src/server/runtime.ts:8-18` (`sanitizeReport`, one `warn` per dropped name); `packages/mcp-library/src/domain/report.ts`; `packages/mcp-library/src/domain/tool-name.ts` (`isValidToolName`, shared with `validateDenial`) |
+| Forge and git flag | ADDED | Pass | `packages/mcp-library/src/domain/flags.ts` |
+| Runtime deny list | ADDED | Pass | `packages/mcp-library/src/server/runtime.ts` (`deny`, `allow`); `packages/mcp-library/src/store/denials-repository.ts` (checked role and kind reads) |
+| Denial validation | ADDED | Pass | `packages/mcp-library/src/domain/denials.ts` |
+| Session plan servers | ADDED | Pass | `packages/mcp-library/src/domain/plan.ts` (`admittedServers` sorted, `serversToResolve`); `packages/mcp-library/src/server/plan.ts` |
 | Skipped project servers | ADDED | Pass | `packages/mcp-library/src/domain/plan.ts` (`skipDenied`, `resolveOrSkip`) |
 | Session plan tool lists | ADDED | Pass | `packages/mcp-library/src/domain/plan.ts` (`toolLists`) |
-| Library list read | ADDED | Pass | `packages/mcp-library/src/server/queries.ts` (`listServers`) |
-| Runtime tools list read | ADDED | Pass | `packages/mcp-library/src/server/queries.ts` (`runtimeTools`) |
-| Traced library commands | ADDED | Pass | `packages/mcp-library/src/server/traced.ts`; warn log in `packages/mcp-library/src/server/check.ts` |
-| Persistence and fakes | ADDED | Pass | `packages/mcp-library/src/store/*`; `packages/mcp-library/src/fakes/*`; `packages/mcp-library/src/testing/secret-source-contract.ts:5` |
-| Agent session lifecycle (domain-contracts) | MODIFIED | Pass | `packages/contracts/src/ports/agent-session/port.ts:8-20` (union with required `transport`); `packages/contracts/src/ports/agent-session/fake.ts:120` (`requestOf`) |
-| Composition root (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/compose.ts:114,146-149` (env, keychain, migrations, `envThenKeychain`); `apps/web/src/lib/server/composition/wire.ts:450-455` (`McpLibraryToken` binding); `apps/web/src/lib/server/composition/tokens.ts:97`; callers `apps/web/src/main.ts:12`, `apps/web/src/hooks.server.ts:16` |
+| Library list read | ADDED | Pass | `packages/mcp-library/src/server/queries.ts` |
+| Runtime tools list read | ADDED | Pass | `packages/mcp-library/src/server/queries.ts` |
+| Traced library commands | ADDED | Pass | `packages/mcp-library/src/server/traced.ts` |
+| Persistence and fakes | ADDED | Pass | `packages/mcp-library/src/store/*` (row guards throw naming table and key); `packages/mcp-library/src/fakes/*`; `packages/mcp-library/src/testing/secret-source-contract.ts` |
+| Agent session lifecycle (domain-contracts) | MODIFIED | Pass | `packages/contracts/src/ports/agent-session/port.ts:8-20`; `packages/contracts/src/ports/agent-session/fake.ts:120` |
+| Composition root (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/compose.ts:33,114,146-153`; `apps/web/src/lib/server/composition/wire.ts:170,450-460`; `apps/web/src/lib/server/composition/tokens.ts:97`; `apps/web/src/main.ts:12`; `apps/web/src/hooks.server.ts:16` |
 
 ---
 
@@ -77,48 +78,49 @@ exit 0
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run test` (cwd: worktree, run in this verify step; log `/tmp/mcp-verify-test.log`)
-**Result**: exit 0, 3137 pass, 0 fail, 377 files. The verifier's independent scoped run (`bun test packages/mcp-library packages/contracts tests/web/composition tests/repo/mcp-library-*.test.ts`) gave exit 0, 480 pass, 0 fail. `bun run typecheck`, `bun run lint` and `bun run format:check` were also run fresh, all exit 0.
+**Test command**: `bun run check` (typecheck, lint, format:check, test, build; cwd: worktree, run in this verify step, log `/tmp/mcp-verify2.log`)
+**Result**: exit 0, 3151 pass, 0 fail, 378 files, build ok. The verifier's independent scoped run (`bun test packages/mcp-library packages/contracts tests/web/composition tests/repo/mcp-library-entries.test.ts tests/repo/mcp-library-guard.test.ts`) gave exit 0, 494 pass, 0 fail, 61 files.
 
-Of the 51 `mcp-library` scenarios, 46 have a test that carries the scenario name, found by literal grep under `packages/mcp-library` and `tests/repo`. The other 5 are covered by tests with different names:
+Of the 83 scenarios in the three delta specs, 68 have a test with the exact quoted name (grep `"<scenario>"` under `packages/mcp-library`, `packages/contracts`, `tests/`). Every scenario added in iteration 2 is among them. The remaining 15 map as follows:
 
 | Scenario | Test |
 |---|---|
-| Domain stays free of infrastructure | `tests/repo/mcp-library-guard.test.ts:76` "invariant holds on the repository" (+ negative cases :85-:129) |
-| Environment wins | `packages/mcp-library/src/adapters/env-then-keychain.test.ts:33` "environment wins over the keychain" |
-| Keychain fallback | `packages/mcp-library/src/adapters/env-then-keychain.test.ts:42` "keychain is the fallback under service livespec" |
-| Locked keychain is missing | `packages/mcp-library/src/adapters/env-then-keychain.test.ts:60` "a locked keychain is missing and warns once without a value" |
-| Secret sources behave alike | `describeSecretSourceContract` run at `packages/mcp-library/src/adapters/env-then-keychain.test.ts:28` and `packages/mcp-library/src/fakes/secret-source.test.ts` |
-| All other mcp-library scenarios | same-name tests in `packages/mcp-library/src/server/{servers,opt-ins,check,runtime,plan,queries,secrets,traced,rebuild}.test.ts`, `src/adapters/sdk-probe.test.ts`, `src/store/migrations.test.ts` (mapping in `plan.md` › Scenario → test) |
-| Session with stdio and HTTP MCP servers (domain-contracts) | `packages/contracts/src/ports/agent-session/fake.test.ts:74` |
-| Interrupt / Resume / Unknown session / Close / Effort (domain-contracts, unchanged) | `describeAgentSessionContract` in `packages/contracts/src/testing/agent-session.ts:119,168,177,136,159` |
-| Container from AppConfig (composition-root) | `tests/web/composition/compose.test.ts` (extended to resolve `McpLibraryToken` and to expect the `mcplibrary` migration) |
-| Data directory from before the mcplibrary migrations | `tests/web/composition/compose.test.ts:447` |
-| MCP library service reads variables from the process environment | `tests/web/composition/compose.test.ts:470` |
-| Other composition-root scenarios (unchanged) | existing tests in `tests/web/composition/` (the pre-existing "mcp migrations" scenario is `compose.test.ts:559`) |
+| Value never reaches the database | `packages/mcp-library/src/server/secrets.test.ts:20` "Value never reaches the database, logs or spans" |
+| Value in server output is masked | `packages/mcp-library/src/server/check.test.ts:115` "Value in server output is masked, failure stores no tools and logs a warn" |
+| Secret sources behave alike | suite `Secret sources behave alike: <label>` in `packages/mcp-library/src/testing/secret-source-contract.ts:9`, run for the fake and for `envThenKeychain` |
+| Interrupt ends the turn (domain-contracts, unchanged) | `packages/contracts/src/testing/agent-session.ts:119` |
+| Resume keeps the agent session (unchanged) | `packages/contracts/src/testing/agent-session.ts:69` |
+| Unknown session is not found (unchanged) | `packages/contracts/src/testing/agent-session.ts:177` "an unknown session is not found" |
+| Close ends the session (unchanged) | `packages/contracts/src/testing/agent-session.ts:136` |
+| Effort can be set on an open session (unchanged) | `packages/contracts/src/testing/agent-session.ts:60` |
+| Container from AppConfig (composition-root, extended) | `tests/web/composition/compose.test.ts:130` (resolves `McpLibraryToken`, expects the `mcplibrary` migration) |
+| App settings default from the home directory (unchanged) | `tests/web/composition/compose.test.ts:310` |
+| Settings reach the adapters (unchanged) | `tests/web/composition/compose.test.ts:332` |
+| Store is closed last (unchanged) | `tests/web/composition/wire.test.ts:429` |
+| Container from fakes (unchanged) | `tests/web/composition/wire.test.ts:92` |
+| Wired item sources feed the index (unchanged) | `tests/web/composition/wire.test.ts:330` |
+| Data directory from before the mcp migrations (unchanged) | `tests/web/composition/compose.test.ts:559` |
 
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code (D1–D14; D6 stderr tail and SIGKILL on timeout, D9 lazy resolution, D12 `mcplibrary` module and UPDATE semantics, D14 env/keychain injection verified at the cited lines)
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md (none), match the code
+- [x] Decisions in design.md match the code. D1–D14 were checked in iteration 1; iteration 2 changes kept D2 (placeholders, now in internal `domain/placeholders.ts`), D5 (warn once per variable), D9 (lazy resolution through `serversToResolve`) and D12 (fail-loud reads).
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md (none), match the code, with one undocumented internal addition (warning below).
 
 | Contract | Result | Compared with |
 |---|---|---|
-| `McpServerSpec` | matched | `packages/contracts/src/ports/agent-session/port.ts:8-20` |
-| `ScriptedAgentSession.requestOf` | matched | `packages/contracts/src/ports/agent-session/fake.ts:120` |
-| `ServerTransport`, `ServerDefinition`, `CheckOutcome`, `ToolInfo`, `ServerCheck`, `Limits`, `LibraryServerView`, `RuntimeReport`, `Denial`, `RuntimeView`, `PlanRequest`, `SessionPlan`, `McpLibraryErrorCode` | matched | `packages/mcp-library/src/domain/values.ts:15-97` |
-| `McpLibrary`, `SecretSource`, `Keychain`, `McpProbe`, `ProjectDirectory` | matched (`ProbeErrorCode` is a named alias of the same union) | `packages/mcp-library/src/ports.ts:15-44` |
-| `McpLibraryDeps` (default 15000 ms), `createMcpLibrary` | matched | `packages/mcp-library/src/server/deps.ts:11-22`, `packages/mcp-library/src/server/mcp-library.ts` |
-| `mcpLibraryMigrations` | matched | `packages/mcp-library/src/store/migrations.ts:4-7` |
-| `envThenKeychain`, `bunKeychain`, `sdkMcpProbe`, `describeSecretSourceContract` | matched | `packages/mcp-library/src/adapters/*.ts`, `packages/mcp-library/src/testing/secret-source-contract.ts:5` |
-| Tables | matched | `packages/mcp-library/src/store/migrations.ts` |
-| `composeApp` deps, `AppAdapters.mcpLibrary?`, `McpLibraryToken` | matched | `apps/web/src/lib/server/composition/compose.ts:69-80`, `wire.ts:170`, `tokens.ts:97` |
+| `McpServerSpec`, `ScriptedAgentSession.requestOf` | matched | `packages/contracts/src/ports/agent-session/port.ts:8-20`, `fake.ts:120` |
+| Domain types (`ServerTransport` … `McpLibraryErrorCode`) | matched; `CheckOutcome` is derived from internal `CHECK_OUTCOMES` with the same members | `packages/mcp-library/src/domain/values.ts`, `packages/mcp-library/src/domain/check-outcomes.ts` |
+| `McpLibrary`, `SecretSource`, `Keychain`, `McpProbe`, `ProjectDirectory` | matched | `packages/mcp-library/src/ports.ts` |
+| `McpLibraryDeps`, `createMcpLibrary`, `mcpLibraryMigrations`, `envThenKeychain`, `bunKeychain`, `sdkMcpProbe`, `describeSecretSourceContract` | matched | `packages/mcp-library/src/server/*.ts`, `src/adapters/*.ts`, `src/testing/secret-source-contract.ts` |
+| Task 8 Interfaces (entry surface) | matched: `./server` runtime keys are `bunKeychain`, `createMcpLibrary`, `envThenKeychain`, `mcpLibraryMigrations`, `sdkMcpProbe`. Root runtime keys are the domain functions plus `MASK` and the four validation constants (ledger ruling, iteration 2). | `bun -e` key listing (verifier) |
+| Tables, `composeApp` deps, `AppAdapters.mcpLibrary?`, `McpLibraryToken` | matched | `packages/mcp-library/src/store/migrations.ts`; `apps/web/src/lib/server/composition/compose.ts:69-80`, `wire.ts:170`, `tokens.ts:97` |
 
 **Drift warnings** (non-blocking):
 
-- None.
+- `serversToResolve` (`packages/mcp-library/src/domain/plan.ts`) is a public root export added in the iteration 1 final fix wave. It is not listed in `plan.md` Contracts or in Task 2's Interfaces, and `apply.md` records "Contract deviations: none".
+- The four validation constants (`MAX_NAME_LENGTH`, `MAX_VARIABLES`, `NAME_PATTERN`, `RESERVED_NAMES`) are public by a ledger ruling but are not listed in Contracts.
 
 ---
 
@@ -126,14 +128,14 @@ Of the 51 `mcp-library` scenarios, 46 have a test that carries the scenario name
 
 - [x] Working tree is clean (`git status --porcelain` is empty before this receipt)
 
-**Commit range**: `06a0eb6..7d055a7` (19 commits), plus this receipt commit
+**Commit range**: `06a0eb6..8d2c6c8` (31 commits by `git log --oneline 06a0eb6..HEAD | wc -l`; `apply.md` says 30, which predates its own correction commit), plus this receipt commit
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: no CRITICAL issues and all six checks pass. Two warnings and two suggestions remain (below).
+- [x] PASS_WITH_WARNINGS: proceed, noting: all six checks pass and fresh tests are green; one contract-documentation warning and one count mismatch remain (below)
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 ### Issues
@@ -141,16 +143,14 @@ Of the 51 `mcp-library` scenarios, 46 have a test that carries the scenario name
 **CRITICAL**: none.
 
 **WARNING**
-- `packages/mcp-library/src/index.ts` / `src/domain/values.ts`: the root entry re-exports the global regex `PLACEHOLDER`, and `./server` exports the raw `mcpLibraryRepository`. Together these widen the public surface beyond the plan's Contracts. Recommendation: in a follow-up, stop exporting `PLACEHOLDER` (or export a factory) and export only the migrations and table types from `./server`, before `session-pool` (#42) starts importing the package.
-- `packages/mcp-library/src/server/runtime.ts`: `reportRuntimeTools` stores agent-reported names without validation, and those names become `mcp__<name>__*` allowlist entries. Recommendation: when `session-pool` adds the reporter, validate names with the same rules as `validateDenial` (non-empty, no `*` or `,`, no leading `+`/`-`) and add a spec scenario.
+- `openspec/changes/mcp-library/plan.md` › Contracts / `apply.md` › Contract deviations: `serversToResolve` and the four validation constants are public exports of `@livespec/mcp-library` that neither Contracts nor the deviations list record. Recommendation: before finalize, add a Contracts row for `serversToResolve(i: PlanInput): readonly ServerDefinition[]` and for the validation constants, and an `apply.md` deviation entry naming the iteration-1 final fix wave (internal, added to share the admission and denial predicate) and the iteration-2 ruling (constants kept for #64 client preflight).
 
 **SUGGESTION**
-- `packages/mcp-library/src/server/check.ts`: the stale-check comparison includes the stored `check`, so the later of two concurrent checks of one server is not stored. Compare only `name`, `transport` and `variables`.
-- `packages/mcp-library/src/adapters/sdk-probe.test.ts`: add tests for an HTTP 401 response (`start-failed`) and for the -32001 → `timeout` mapping. Rename the five differently named tests to their scenario names so a literal grep finds them.
+- `openspec/changes/mcp-library/apply.md` › Commits: the count says `30`, but `git log` gives 31 commits because the count-fix commit comes after it. Recommendation: describe the range as "up to the receipt" without a fixed count, or update the count when the deviation entry above is added.
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.
+Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`. Fix the contract-documentation warning in the same commit as finalize's artifact updates or before it.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
