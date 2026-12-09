@@ -27,8 +27,8 @@ Blocked by: 2
 
 Blocked by: 1
 
-- [ ] 4.1 Table-driven tests and `fixLoopStep(fixRound)` in `packages/decider/src/rules/fix-loop.ts` (rounds 1–3, 4, 5, ≥ 6; `RangeError` below 1 or non-integer)
-- [ ] 4.2 Tests and `roundFourOffer(candidates, implementerTier, frontierAllowed)`: higher tiers with `low…xhigh`, or the highest allowed tier with `xhigh` only
+- [x] 4.1 Table-driven tests and `fixLoopStep(fixRound)` in `packages/decider/src/rules/fix-loop.ts` (rounds 1–3, 4, 5, ≥ 6; `RangeError` below 1 or non-integer)
+- [x] 4.2 Tests and `roundFourOffer(candidates, implementerTier, frontierAllowed)`: higher tiers with `low…xhigh`, or the highest allowed tier with `xhigh` only
 
 ## 5. Build mode
 
