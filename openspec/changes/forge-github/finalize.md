@@ -16,7 +16,7 @@
 - **Branch**: `change/forge-github`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR exists yet. The branch had no upstream, so `git pull` was skipped and the push creates the remote branch.)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/123` (created after the push. The branch had no upstream, so `git pull` was skipped.)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: pending; set in step 12.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/123#issuecomment-7535766896)
 
 ---
 
