@@ -14,7 +14,7 @@
 - Bun only; exact versions; no new dependency; no migration.
 - Existing method signatures and results of `InputQueue`, `InputDelivery` and `RoutingLog` stay unchanged (only additions).
 - Events are recorded in the unit of work and published only after commit with `publishAfterCommit(deps.bus, events, deps.logger)`; event ids come from `deps.ids.next("event")`, `occurredAt` from `deps.clock.now()`.
-- Spans go through `traced(deps.tracer, name, attrs, fn)` from `@livespec/contracts/app`.
+- Spans go through `traced(deps.tracer, name, attrs, fn)` from `@livespec/contracts/app` for operations returning a `Result`; reads that return plain values (the `list` methods) use `deps.tracer.span(name, fn, attrs)` directly.
 - TDD: each step writes the failing test first. Follow `coding-standards` and `ddd-standards`.
 - Gate: `bun run check` passes at the end of every task.
 

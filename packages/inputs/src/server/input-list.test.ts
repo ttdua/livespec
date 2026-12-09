@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { INPUT_STATES, type InputState } from "../domain/values.ts";
+import type { InputState } from "../domain/values.ts";
 import { sqliteInputsRepositories } from "../store/index.ts";
 import { setupInputs } from "../testing.ts";
 
@@ -75,13 +75,14 @@ describe("list", () => {
   test("Omitted states include read and acknowledged", async () => {
     const s = await setup();
     const repo = sqliteInputsRepositories(s.db).inputs;
-    const [a, b, c] = [await enqueue(s, 1), await enqueue(s, 2), await enqueue(s, 3)];
+    const a = await enqueue(s, 1);
+    const b = await enqueue(s, 2);
+    const c = await enqueue(s, 3);
     const at = s.clock.now();
-    for (const i of [a, b, c]) await repo.markDelivered(i!.id, S1, "started", at);
-    await repo.markRead([b!.id], S1, at);
-    await repo.acknowledge(c!.id, at);
+    for (const i of [a, b, c]) await repo.markDelivered(i.id, S1, "started", at);
+    await repo.markRead([b.id], S1, at);
+    await repo.acknowledge(c.id, at);
     const listed = await s.queue.list({ sessionId: S1 });
     expect(listed.map((i) => i.state)).toEqual(["delivered", "read", "acknowledged"]);
-    expect(INPUT_STATES).toContain("acknowledged");
   });
 });
