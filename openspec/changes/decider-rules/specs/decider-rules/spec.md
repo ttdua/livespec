@@ -1,0 +1,369 @@
+## ADDED Requirements
+
+### Requirement: Decider rules package
+The workspace SHALL provide `@livespec/decider`. Its root entry SHALL export the rules as pure functions. Its source files other than tests MUST import only `@livespec/contracts` and relative modules. They MUST NOT call `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`. A repository guard test SHALL enforce both rules on the code with comments stripped.
+
+#### Scenario: Rules stay pure
+- **WHEN** the repository guard scans `packages/decider/src`
+- **THEN** it reports no import other than `@livespec/contracts` and relative paths, and no impure call
+
+#### Scenario: Guard catches an impure call
+- **WHEN** the guard checks a source file of the package that contains `Date.now()`
+- **THEN** it reports that file
+
+### Requirement: Work profiles
+The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (weight 1.0) or `useful` (weight 0.5), by its session kind. A tag listed twice MUST keep its highest weight and its first position.
+
+#### Scenario: Profile table
+
+| Work | `core` | `useful` |
+|---|---|---|
+| Shaping | `investigation`, `specification`, `verification`, `writing` | `long-context`, plus the tags of its sources |
+| change main session | `specification`, `planning`, `writing`, `investigation`, plus the brief's implementation areas | `long-context`, plus `ui-design` for a UI change |
+| scout | `investigation` | `speed` |
+| implementer | the unit's tags, the tags inferred from its files, `testing`, plus `debugging` when the fix round is at least 1 | none |
+| reviewer | `code-review`, plus `security-review` for the security persona and `ui-design` for the UI persona | none |
+| verifier | `verification` | none |
+
+- **WHEN** the needs of each kind of work are derived
+- **THEN** they hold the tags of its row with the weights of their column, `core` first
+
+#### Scenario: Implementer profile from the unit
+- **WHEN** an implementer works on a unit tagged `backend`, with files `src/app.svelte` and `db/migrations/001.sql`, on its first attempt
+- **THEN** its needs are `backend`, `frontend`, `data` and `testing`, all `core`, in that order
+
+#### Scenario: Retry adds debugging
+- **WHEN** the same implementer runs fix round 1
+- **THEN** its needs also include `debugging` as `core`
+
+#### Scenario: Main session of a UI change
+- **WHEN** a main session's brief lists the area `frontend` and marks the change as UI
+- **THEN** its needs are `specification`, `planning`, `writing`, `investigation` and `frontend` as `core`, and `long-context` and `ui-design` as `useful`
+
+#### Scenario: Security reviewer
+- **WHEN** a reviewer has the persona `security`
+- **THEN** its needs are `code-review` and `security-review`, both `core`
+
+#### Scenario: UI reviewer
+- **WHEN** a reviewer has the persona `ui`
+- **THEN** its needs are `code-review` and `ui-design`, both `core`
+
+#### Scenario: Duplicate tag keeps the highest weight
+- **WHEN** a Shaping's sources add the tag `investigation`
+- **THEN** its needs hold `investigation` once, as `core`, in its first position
+
+### Requirement: Unit tags inferred from files
+The rules SHALL add implementation tags from a unit's file paths:
+- `frontend` for files ending `.svelte`, `.css`, `.scss`, `.tsx`, `.jsx` or `.html`;
+- `data` for files ending `.sql` or with a path segment `migrations`;
+- `infrastructure` for a file named `Dockerfile`, a path under `.github/workflows/`, or a file ending `.sh`.
+
+Other files MUST add no tag.
+
+#### Scenario: Inference table
+
+| File | Tag |
+|---|---|
+| `web/Button.tsx` | `frontend` |
+| `styles/app.scss` | `frontend` |
+| `schema.sql` | `data` |
+| `db/migrations/002_add.ts` | `data` |
+| `Dockerfile` | `infrastructure` |
+| `.github/workflows/ci.yml` | `infrastructure` |
+| `scripts/release.sh` | `infrastructure` |
+| `src/domain/order.ts` | none |
+
+- **WHEN** each file is inferred
+- **THEN** it adds the tag in its row
+
+### Requirement: Fit
+The fit of a model for a profile SHALL be `Σ weight(tag) × score(model, tag) / Σ weight(tag)`, rounded to 3 decimals. A missing score MUST count as 0, and an empty profile MUST have fit 0. The fit threshold SHALL be 0.6.
+
+#### Scenario: Weighted fit
+- **WHEN** a profile needs `backend` as `core` and `speed` as `useful`, and a model scores `backend` 0.9 and `speed` 0.3
+- **THEN** its fit is 0.7
+
+#### Scenario: Missing score counts as zero
+- **WHEN** a profile needs `backend` and `frontend` as `core`, and a model scores only `backend` 0.8
+- **THEN** its fit is 0.4
+
+#### Scenario: Fit is rounded to 3 decimals
+- **WHEN** a profile needs `backend`, `frontend` and `data` as `core`, and a model scores only `backend` 1
+- **THEN** its fit is 0.333
+
+#### Scenario: Empty profile
+- **WHEN** a profile has no needs
+- **THEN** every model's fit is 0
+
+### Requirement: Knowledge score
+The rules SHALL give each launch a knowledge score from its work:
+
+| Work | Score |
+|---|---|
+| scout, verifier | 0.5 |
+| implementer, difficulty low | 0.8 |
+| implementer, difficulty medium; reviewer | 1.3 |
+| implementer, difficulty high; main session; Shaping | 1.8 |
+
+0.2 SHALL be added when the core needs include `security-review` or `data`. The score MUST NOT depend on risk, effort, attempts or the fix round.
+
+#### Scenario: Scores by work
+- **WHEN** knowledge scores are computed for a scout, a low unit, a medium unit, a reviewer, a high unit and a main session
+- **THEN** they are 0.5, 0.8, 1.3, 1.3, 1.8 and 1.8
+
+#### Scenario: Specialist depth
+- **WHEN** a high-difficulty unit is tagged `data`
+- **THEN** its knowledge score is 2.0
+
+#### Scenario: Security reviewer depth
+- **WHEN** a reviewer has the persona `security`
+- **THEN** its knowledge score is 1.5
+
+#### Scenario: Risk and retries do not move the score
+- **WHEN** a medium unit is marked risky and runs fix round 2
+- **THEN** its knowledge score is still 1.3
+
+### Requirement: Cut points
+The rules SHALL compute cut points `basicMax`, `broadMax` and `frontierMin` for the project mode from the last 200 given knowledge scores, following pi-jev-pilot ADR 0008/0010. The mode targets SHALL be, in percent `basic`/`broad`/`deep` with a frontier cap: `budget` 50/40/10, cap 0; `standard` 20/53/26, cap 1; `premium` 0/50/47, cap 3. With fewer than 100 scores, the seed MUST apply: `budget` 1.36 / 1.868 / none; `standard` 1.045 / 1.636 / 2.055; `premium` none / 1.36 / 1.984.
+
+#### Scenario: Seed below 100 scores
+- **WHEN** 99 scores are given and the mode is `standard`
+- **THEN** the cut points are 1.045, 1.636 and 2.055, reported as `seed`
+
+### Requirement: Cut point computation
+For `n` sorted window scores, a cut at a cumulative target share of `p` percent SHALL be the score at the 1-based position `floor((p × n + 50) / 100)`, clamped to 1…n (`basicMax` is unreachable when the `basic` share is 0). `frontierMin` SHALL be the lowest distinct score above `broadMax` with at most `floor(cap × n / 100)` scores at or above it, and MUST be unreachable when that limit is 0 or no such score exists.
+
+#### Scenario: Positions in a window of 200
+- **WHEN** the cut points of 200 scores are computed in `standard` mode
+- **THEN** `basicMax` is the 40th lowest score and `broadMax` the 146th lowest
+
+### Requirement: Tier of a knowledge score
+A score SHALL map to:
+- `frontier` when it is at or above `frontierMin`;
+- otherwise `basic` at or below `basicMax`;
+- otherwise `broad` at or below `broadMax`;
+- otherwise `deep`.
+
+When the project's frontier switch is off, `frontierMin` MUST be unreachable.
+
+#### Scenario: Seed in standard mode
+- **WHEN** fewer than 100 scores are given and the mode is `standard`
+- **THEN** a score of 0.8 maps to `basic`, 1.3 to `broad` and 1.8 to `deep`, and the cut points are reported as `seed`
+
+#### Scenario: Seed in budget and premium modes
+- **WHEN** fewer than 100 scores are given and the frontier switch is on
+- **THEN** in `budget` 1.3 maps to `basic` and 2.0 to `deep`; in `premium` 0.5 maps to `broad` and 2.0 to `frontier`
+
+#### Scenario: Frontier switch off
+- **WHEN** the mode is `premium`, the switch is off and the score is 2.5
+- **THEN** the tier is `deep`
+
+#### Scenario: Window cut points send ties to the lower tier
+- **WHEN** 200 scores are given, 100 of 1.0, 60 of 1.5 and 40 of 2.0, and the mode is `standard`
+- **THEN** the cut points are reported as `window`, 1.0 maps to `basic`, 1.5 to `broad` and 2.0 to `deep`
+
+#### Scenario: Window frontier cap
+- **WHEN** 200 scores are given, 100 of 1.0, 94 of 1.5 and 6 of 2.5, the mode is `premium` and the frontier switch is on
+- **THEN** 2.5 maps to `frontier`, 1.5 to `deep` and 1.0 to `broad`
+
+#### Scenario: Only the latest 200 scores count
+- **WHEN** 300 scores are given in `standard` mode, first 100 of 0.1, then 100 of 1.0, 60 of 1.5 and 40 of 2.0
+- **THEN** the cut points equal those of the last 200 scores alone: 1.0 maps to `basic`, 1.5 to `broad` and 2.0 to `deep`
+
+### Requirement: Model choice by rules
+The rules SHALL choose the best usable candidate (fit at least 0.6) of the tier from the cut points. If that tier has none, the nearest lower tier with one is used, then the nearest higher; a move MUST NOT go to `frontier`. If none is usable, the same tier order applies ignoring the threshold. The result MUST name its rule (`cut`, `frontier`, `fallback`, `below-threshold`, `fix-round-four`); no candidate gives error `no-candidate`.
+
+#### Scenario: Best fit in the cut tier
+- **WHEN** the cut gives `broad`, and the `broad` candidates have fits 0.7 and 0.9
+- **THEN** the one with fit 0.9 is chosen with rule `cut`
+
+#### Scenario: Tier moves down, never to frontier
+- **WHEN** the cut gives `deep`, no `deep` candidate is usable, a `frontier` candidate fits 0.9 and a `broad` one fits 0.7
+- **THEN** the `broad` candidate is chosen with rule `fallback`
+
+#### Scenario: Cut gives frontier
+- **WHEN** the cut gives `frontier` and a usable `frontier` candidate exists
+- **THEN** it is chosen with rule `frontier`
+
+#### Scenario: Only frontier candidates outside a frontier cut
+- **WHEN** the cut gives `broad` and every candidate is `frontier`
+- **THEN** the result is an error with code `no-candidate`
+
+#### Scenario: Tier moves up when nothing below fits
+- **WHEN** the cut gives `basic` and the only usable candidate is `deep`
+- **THEN** the `deep` candidate is chosen with rule `fallback`
+
+#### Scenario: Nothing reaches the threshold
+- **WHEN** every candidate has fit below 0.6
+- **THEN** the best candidate in tier order is chosen with rule `below-threshold`
+
+### Requirement: Reviewer avoids the implementer's model
+For a reviewer or verifier, the rules MUST remove the model that implemented the work from the candidates when any other candidate remains.
+
+#### Scenario: Reviewer avoids the implementer's model
+- **WHEN** a reviewer's best candidate is the model that implemented the work and another usable candidate exists
+- **THEN** the other candidate is chosen
+
+#### Scenario: Verifier avoids the implementer's model even below the threshold
+- **WHEN** a verifier's candidates are the implementer's model with fit 0.9 and another model with fit 0.4
+- **THEN** the other model is chosen with rule `below-threshold`
+
+#### Scenario: Reviewer keeps the only model
+- **WHEN** the implementer's model is the reviewer's only candidate
+- **THEN** it is chosen
+
+#### Scenario: No candidate
+- **WHEN** the candidate list is empty
+- **THEN** the result is an error with code `no-candidate`
+
+### Requirement: Frontier only by the cut
+A `frontier` candidate SHALL be chosen only when the cut gives `frontier` (or in fix round 4); every tier move, with or without the threshold, MUST skip `frontier`.
+
+#### Scenario: Frontier is not a move target
+- **WHEN** the cut gives `deep` and the only candidates are one `frontier` model with fit 0.9 and one `broad` model with fit 0.4
+- **THEN** the `broad` candidate is chosen with rule `below-threshold`
+
+### Requirement: Peer ranking
+Among candidates of one tier, the rules SHALL rank by fit descending, then by cost per million tokens ascending with a missing cost last, then by the given candidate order.
+
+#### Scenario: Cheaper peer on equal fit
+- **WHEN** two `broad` candidates have fit 0.8, one costing 6 and one costing 3 per million tokens
+- **THEN** the one costing 3 is chosen
+
+#### Scenario: Given order breaks a full tie
+- **WHEN** two `broad` candidates have fit 0.8 and no cost
+- **THEN** the first one given is chosen
+
+### Requirement: Effort by rules
+The rules SHALL derive effort from the care the work needs, not from the model or the mode:
+
+| Work | Effort |
+|---|---|
+| scout, reviewer, verifier | `high` |
+| Shaping | `xhigh` |
+| main session in `specify` or `plan` | `xhigh` |
+| main session in `build`, `review` or `ship` | `high` |
+| implementer, difficulty low / medium / high | `medium` / `high` / `xhigh` |
+| implementer, fix round at least 1 | `xhigh` |
+
+#### Scenario: Scout works with care
+- **WHEN** the rules decide a scout launch on a model offering every effort
+- **THEN** the effort is `high` with rule `work`
+
+#### Scenario: Efforts by work
+- **WHEN** the rules decide a low unit, a medium unit, a high unit, a main session in `plan` and a main session in `ship`
+- **THEN** the efforts are `medium`, `high`, `xhigh`, `xhigh` and `high`
+
+### Requirement: Effort adjustments
+After the work effort, the rules SHALL apply in order: risky work is raised to at least `high`; a model chosen by rule `fallback` or `below-threshold` raises effort to `xhigh`; effort is capped at `xhigh`. The rules MUST NOT produce `low` except by the clamp to the model. The result MUST name the last step that changed the effort: `risk-floor`, `fallback-move` or `clamp`, or `work` when none did.
+
+#### Scenario: Risk floor
+- **WHEN** a low unit is marked risky
+- **THEN** the effort is `high` with rule `risk-floor`
+
+#### Scenario: Fallback move raises effort
+- **WHEN** a medium unit's model is chosen by rule `fallback`
+- **THEN** the effort is `xhigh` with rule `fallback-move`
+
+#### Scenario: Never max
+- **WHEN** any work is decided by the rules outside fix round 5 on a model that offers `xhigh`
+- **THEN** the effort is not `max`
+
+#### Scenario: Risk floor that changes nothing
+- **WHEN** a high unit is marked risky
+- **THEN** the effort is `xhigh` with rule `work`
+
+### Requirement: Effort clamp to the model
+When the chosen model offers efforts, the rules SHALL clamp the effort to them: the highest offered level at or below the target, else the lowest offered level above it. Only a clamp that changes the effort MUST be recorded; a model offering no effort list leaves the effort unchanged. A clamp is the only way the rules produce `low` or, outside fix round 5, `max`.
+
+#### Scenario: Clamp up when nothing lower is offered
+- **WHEN** a medium unit's chosen model offers only `xhigh` and `max`
+- **THEN** the effort is `xhigh` with rule `clamp`
+
+#### Scenario: Clamp to the model
+- **WHEN** a high unit's chosen model offers only `low`, `medium` and `high`
+- **THEN** the effort is `high`, with rule `clamp` and the clamp recorded
+
+### Requirement: Rules session decision
+A rules session decision SHALL return:
+- the chosen model, the effort, and a reason starting with `rules:`;
+- the model rule and the effort rule;
+- the chosen candidate's tier and fit;
+- the launch's knowledge score;
+- whether the cut points came from the `seed` or the `window`;
+- whether the effort was clamped.
+
+It MUST be computed from its inputs only, so the same inputs always give the same decision.
+
+#### Scenario: Decision is complete and repeatable
+- **WHEN** the same implementer launch is decided twice with the same candidates and score window
+- **THEN** both decisions are equal and carry model, effort, rule, effort rule, tier, fit, knowledge score, cut-point source and clamp flag
+
+### Requirement: Build mode by rules
+The build mode setting SHALL be `auto`, `inline` or `subagent`. For a unit the first match MUST win: a unit override (`unit-override`); a change setting of `inline` or `subagent` (`change-setting`); under `auto`, `subagent` on a retry (`retry`), with 3 or more units (`unit-count`), with difficulty medium or high (`difficulty`), with main context at least 60% full (`context`), or with the main model's fit on the unit's needs below 0.6 (`main-fit`); otherwise `inline` (`inline`).
+
+#### Scenario: Build mode table
+
+| Setting | Override | Units | Difficulty | Context | Main fit | Fix round | Result |
+|---|---|---|---|---|---|---|---|
+| auto | – | 2 | low | 0.3 | 0.8 | 0 | `inline`, rule `inline` |
+| auto | – | 3 | low | 0.3 | 0.8 | 0 | `subagent`, rule `unit-count` |
+| auto | – | 2 | medium | 0.3 | 0.8 | 0 | `subagent`, rule `difficulty` |
+| auto | – | 2 | low | 0.6 | 0.8 | 0 | `subagent`, rule `context` |
+| auto | – | 2 | low | 0.3 | 0.5 | 0 | `subagent`, rule `main-fit` |
+| auto | – | 2 | low | 0.3 | 0.8 | 1 | `subagent`, rule `retry` |
+| inline | – | 5 | high | 0.9 | 0.2 | 0 | `inline`, rule `change-setting` |
+| subagent | inline | 5 | high | 0.9 | 0.2 | 0 | `inline`, rule `unit-override` |
+
+- **WHEN** each row is decided
+- **THEN** the result matches the row
+
+### Requirement: Fix loop steps
+The rules SHALL give the step of a unit's fix round, where round 1 is the first fix after the first failed attempt:
+- rounds 1–3: resume the implementer session;
+- round 4: a fresh implementer session;
+- round 5: resume the round-4 session with effort `max`;
+- any later round: stuck.
+
+A round below 1 or not an integer MUST be refused.
+
+#### Scenario: Steps by round
+- **WHEN** the steps of rounds 1, 3, 4, 5 and 6 are asked
+- **THEN** they are resume, resume, fresh, resume with `max`, and stuck
+
+#### Scenario: Invalid round
+- **WHEN** the step of round 0 is asked
+- **THEN** it is refused
+
+### Requirement: Fix round four offer
+For round 4, the offer SHALL hold only candidates whose tier is above the implementer's tier, with efforts `low` to `xhigh`; `frontier` candidates count only when the frontier switch is on. When no allowed candidate is above the implementer's tier (it is already at the highest allowed tier), the offer MUST hold the candidates of the highest allowed tier present, with effort `xhigh` only.
+
+#### Scenario: Round four goes to a higher tier
+- **WHEN** the implementer used a `broad` model and the candidates are `basic`, `broad`, `deep` and `deep`
+- **THEN** the offer holds the two `deep` candidates with efforts `low` to `xhigh`, and the rules choose the better-fitting `deep` one at `xhigh` with rule `fix-round-four`
+
+#### Scenario: Round four at the highest allowed tier
+- **WHEN** the implementer used a `deep` model, the frontier switch is off, and the candidates are `broad`, `deep` and `frontier`
+- **THEN** the offer holds the `deep` candidate with effort `xhigh` only
+
+#### Scenario: No frontier model with the switch on
+- **WHEN** the implementer used a `deep` model, the frontier switch is on, and no `frontier` candidate exists
+- **THEN** the offer holds the `deep` candidates with effort `xhigh` only
+
+### Requirement: Fix round four by rules
+Deciding round 4, the rules SHALL choose the best candidate of the offer's lowest tier that has a usable one, else the best of the whole offer, with rule `fix-round-four` and effort `xhigh`. An empty offer, which happens only with no candidate at all, MUST give `no-candidate`.
+
+#### Scenario: Round four with no candidate
+- **WHEN** round 4 is decided with an empty candidate list
+- **THEN** the rules decision is an error with code `no-candidate`
+
+### Requirement: Rules run only without a decider answer
+The rules SHALL be reached through one caller helper. The helper MUST return a valid decider answer unchanged, with source `decider`, without invoking the rules. Only a failed answer SHALL invoke the rules, with source `rules`.
+
+#### Scenario: Decider answered
+- **WHEN** the helper gets a successful decider answer
+- **THEN** it returns that answer with source `decider`, and the rules function is never called
+
+#### Scenario: Decider failed
+- **WHEN** the helper gets a failure with code `timeout`
+- **THEN** it calls the rules once and returns their result with source `rules`
