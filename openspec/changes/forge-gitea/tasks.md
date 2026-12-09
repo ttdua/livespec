@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Move `statusCode`, `isRateLimited`, `rateLimitWaitMs` and `SHORT_WAIT_MS` from `packages/forge/src/github/errors.ts` to `packages/forge/src/rest/failures.ts` with their tests; repoint `github/http.ts` (design D1)
-- [ ] 1.2 Extract `parseJson`, `messageOf` (`rest/json.ts`) and `nextLink` (`rest/links.ts`) from `github/http.ts`, and `summarise` from `github/mapping.ts` to `rest/summary.ts`, with unit tests; repoint `github/`
-- [ ] 1.3 Move the scripted `fetch` from `github/test-support.ts` to `rest/test-support.ts` and repoint the GitHub tests; `bun test packages/forge` stays green, including the GitHub contract replay
+- [x] 1.1 Move `statusCode`, `isRateLimited`, `rateLimitWaitMs` and `SHORT_WAIT_MS` from `packages/forge/src/github/errors.ts` to `packages/forge/src/rest/failures.ts` with their tests; repoint `github/http.ts` (design D1)
+- [x] 1.2 Extract `parseJson`, `messageOf` (`rest/json.ts`) and `nextLink` (`rest/links.ts`) from `github/http.ts`, and `summarise` from `github/mapping.ts` to `rest/summary.ts`, with unit tests; repoint `github/`
+- [x] 1.3 Move the scripted `fetch` from `github/test-support.ts` to `rest/test-support.ts` and repoint the GitHub tests; `bun test packages/forge` stays green, including the GitHub contract replay
 
 ## 2. Gitea HTTP transport
 
