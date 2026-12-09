@@ -1,0 +1,198 @@
+// Records packages/forge/test/fixtures/gitea/contract.json against a throwaway Gitea container.
+// Usage: bun packages/forge/scripts/record-gitea.ts   (needs Docker; writes only to the container)
+import { randomBytes } from "node:crypto";
+import { rename, rm } from "node:fs/promises";
+
+const IMAGE = "gitea/gitea:1.27.3";
+const USER = "livespec";
+const REPO = "sandbox";
+const TIMEOUT_MS = 15 * 60_000;
+const FIXTURE = new URL("../test/fixtures/gitea/contract.json", import.meta.url).pathname;
+const TMP = `${FIXTURE}.tmp`;
+const TEST_FILE = new URL("../src/gitea/contract.test.ts", import.meta.url).pathname;
+const ROOT = new URL("../../..", import.meta.url).pathname;
+
+type Run = { readonly code: number; readonly out: string };
+
+async function docker(args: readonly string[], inherit = false): Promise<Run> {
+  const proc = Bun.spawn(["docker", ...args], {
+    stdout: inherit ? "inherit" : "pipe",
+    stderr: inherit ? "inherit" : "pipe",
+  });
+  const out = inherit ? "" : await new Response(proc.stdout).text();
+  const code = await proc.exited;
+  return { code, out: out.trim() };
+}
+
+async function freePort(): Promise<number> {
+  const server = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+  const port = server.port;
+  server.stop(true);
+  return port;
+}
+
+async function waitForGitea(baseUrl: string): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    try {
+      if ((await fetch(`${baseUrl}/api/v1/version`)).status === 200) return;
+    } catch {
+      // not up yet
+    }
+    await Bun.sleep(500);
+  }
+  throw new Error("Gitea did not become ready within 60 s");
+}
+
+async function api(baseUrl: string, token: string, path: string, init?: RequestInit) {
+  return fetch(`${baseUrl}/api/v1${path}`, {
+    ...init,
+    headers: { Authorization: `token ${token}`, "Content-Type": "application/json" },
+  });
+}
+
+/** Squash commit on main must carry the recorded merge title. */
+async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean> {
+  const cassette = (await Bun.file(TMP).json()) as {
+    exchanges: { request: { method: string; path: string; body?: Record<string, unknown> } }[];
+  };
+  const merge = cassette.exchanges.find(
+    (e) => e.request.method === "POST" && /\/pulls\/\d+\/merge$/.test(e.request.path),
+  );
+  const title = merge?.request.body?.merge_title_field;
+  const message = merge?.request.body?.merge_message_field;
+  if (typeof title !== "string") {
+    console.error("merge-title check: no recorded merge request with merge_title_field");
+    return false;
+  }
+  console.log(
+    `merge-title check: request carries merge_title_field=${JSON.stringify(title)}, merge_message_field ${typeof message === "string" ? "present" : "MISSING"}`,
+  );
+  const res = await api(baseUrl, token, `/repos/${USER}/${REPO}/commits?sha=main&limit=50`);
+  const commits = (await res.json()) as { commit: { message: string } }[];
+  const found = commits.some((c) => c.commit.message.split("\n")[0] === title);
+  console.log(
+    `merge-title check: squash commit on main with title ${JSON.stringify(title)}: ${found ? "FOUND" : "NOT FOUND"}`,
+  );
+  return found && typeof message === "string";
+}
+
+async function record(container: string, port: number): Promise<number> {
+  const baseUrl = `http://127.0.0.1:${port}`;
+  await waitForGitea(baseUrl);
+  const password = randomBytes(18).toString("hex");
+  const exec = (args: string[]) => docker(["exec", "-u", "git", container, "gitea", ...args]);
+  const created = await exec([
+    "admin",
+    "user",
+    "create",
+    "--username",
+    USER,
+    "--password",
+    password,
+    "--email",
+    `${USER}@example.invalid`,
+    "--admin",
+    "--must-change-password=false",
+  ]);
+  if (created.code !== 0) throw new Error("gitea admin user create failed");
+  const minted = await exec([
+    "admin",
+    "user",
+    "generate-access-token",
+    "--username",
+    USER,
+    "--token-name",
+    "rec",
+    "--scopes",
+    "all",
+    "--raw",
+  ]);
+  const token = minted.out.split("\n").pop()?.trim() ?? "";
+  if (minted.code !== 0 || token === "") throw new Error("gitea generate-access-token failed");
+  const repo = await api(baseUrl, token, "/user/repos", {
+    method: "POST",
+    body: JSON.stringify({ name: REPO, auto_init: true, default_branch: "main" }),
+  });
+  if (repo.status !== 201)
+    throw new Error(`creating the sandbox repository answered ${repo.status}`);
+
+  const test = Bun.spawn(["bun", "test", "--timeout", "180000", TEST_FILE], {
+    cwd: ROOT,
+    stdout: "inherit",
+    stderr: "inherit",
+    env: {
+      ...process.env,
+      LIVESPEC_GITEA_RECORD: "1",
+      LIVESPEC_GITEA_BASE_URL: baseUrl,
+      LIVESPEC_GITEA_USER: USER,
+      LIVESPEC_GITEA_REPO: `${USER}/${REPO}`,
+      LIVESPEC_GITEA_TOKEN: token,
+    },
+  });
+  const code = await test.exited;
+  if (code !== 0) {
+    await rm(TMP, { force: true });
+    return code;
+  }
+  const titleOk = await checkMergeTitle(baseUrl, token);
+  if (!titleOk) console.error("merge-title check FAILED");
+  await rename(TMP, FIXTURE);
+  return titleOk ? 0 : 2;
+}
+
+async function main(): Promise<number> {
+  if ((await docker(["info"])).code !== 0)
+    throw new Error("docker info failed: is Docker running?");
+  const pull = await docker(["pull", IMAGE]);
+  if (pull.code !== 0) throw new Error(`docker pull ${IMAGE} failed`);
+
+  const container = `livespec-gitea-rec-${Date.now().toString(36)}`;
+  const port = await freePort();
+  let cleaned = false;
+  const cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
+    await docker(["rm", "-f", container]);
+  };
+  const onSignal = () => void cleanup().finally(() => process.exit(130));
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
+  const timer = setTimeout(() => {
+    console.error("record-gitea: aborted after 15 minutes");
+    void cleanup().finally(() => process.exit(1));
+  }, TIMEOUT_MS);
+  try {
+    const run = await docker([
+      "run",
+      "-d",
+      "--rm",
+      "--name",
+      container,
+      "-p",
+      `127.0.0.1:${port}:3000`,
+      "-e",
+      "GITEA__security__INSTALL_LOCK=true",
+      "-e",
+      "GITEA__database__DB_TYPE=sqlite3",
+      "-e",
+      `GITEA__server__ROOT_URL=http://127.0.0.1:${port}/`,
+      "-e",
+      "GITEA__service__DISABLE_REGISTRATION=true",
+      IMAGE,
+    ]);
+    if (run.code !== 0) throw new Error("docker run failed");
+    return await record(container, port);
+  } finally {
+    clearTimeout(timer);
+    await cleanup();
+  }
+}
+
+main().then(
+  (code) => process.exit(code),
+  (e: unknown) => {
+    console.error(e instanceof Error ? e.message : "record-gitea failed");
+    process.exit(1);
+  },
+);
