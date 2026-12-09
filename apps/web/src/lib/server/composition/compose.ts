@@ -29,6 +29,8 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
 import { usageMigrations } from "@livespec/usage";
+import type { Keychain } from "@livespec/mcp-library";
+import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -70,6 +72,10 @@ export async function composeApp(
   config: AppConfig,
   deps: {
     home: string;
+    /** Process environment; the first source of MCP server variables. */
+    env: Readonly<Record<string, string | undefined>>;
+    /** Fallback source of MCP server variables; absent → the user keychain. */
+    keychain?: Keychain;
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
     loadSentry?: () => Promise<SentryBunModule>;
@@ -105,6 +111,7 @@ export async function composeApp(
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
+      mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
     ]);
@@ -136,6 +143,13 @@ export async function composeApp(
       verify: new BunVerify(),
       linker: fsDependencyLinker,
       knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
+      mcpLibrary: {
+        secrets: envThenKeychain({
+          env: deps.env,
+          keychain: deps.keychain ?? bunKeychain,
+          logger,
+        }),
+      },
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
       dialogItemSources: deps.ui?.dialogItemSources,

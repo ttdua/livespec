@@ -58,6 +58,9 @@ import {
   SpecsExport,
   type DependencyLinker,
 } from "@livespec/repo-git";
+import { InMemorySecretSource } from "@livespec/mcp-library/fakes";
+import type { McpProbe, SecretSource } from "@livespec/mcp-library";
+import { createMcpLibrary, sdkMcpProbe } from "@livespec/mcp-library/server";
 import { emptyPackSkills } from "@livespec/skills/fakes";
 import type { AgentSkillScanner, PackSkills, SourceFetcher } from "@livespec/skills";
 import {
@@ -104,6 +107,7 @@ import {
   IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
+  McpLibraryToken,
   ModelPoolsToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -162,6 +166,8 @@ export interface AppAdapters {
     pack?: PackSkills;
     scanner?: AgentSkillScanner;
   };
+  /** Absent secrets → none resolve; absent probe → the SDK probe. */
+  mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Absent → no-op web telemetry and propagator; present → its `tracer` replaces `tracer`. */
   telemetry?: DaemonTelemetry;
   /** Absent → pi's model catalog. */
@@ -434,6 +440,20 @@ export function wireApp(a: AppAdapters): Scope {
             }),
           pack: a.skills.pack ?? emptyPackSkills,
           codec: bunSkillCodec,
+          clock: r.resolve(ClockToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
+    .bind(
+      McpLibraryToken,
+      singleton((r) =>
+        createMcpLibrary({
+          db: r.resolve(StoreToken),
+          secrets: a.mcpLibrary?.secrets ?? new InMemorySecretSource({}),
+          probe: a.mcpLibrary?.probe ?? sdkMcpProbe(),
+          projects: { exists: async (id) => (await r.resolve(ProjectsToken).get(id)).ok },
           clock: r.resolve(ClockToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
