@@ -42,12 +42,12 @@ Blocked by: 2
 
 Blocked by: 2, 3, 5
 
-- [ ] 6.1 Service factory and deps; server lifecycle commands (add, update clearing check, remove cascading opt-ins)
-- [ ] 6.2 Opt-in commands with project directory check
-- [ ] 6.3 Start check command (missing-variable short-circuit, masked message, stored outcome, warn log), also tested at service level with `sdkMcpProbe` and the Task 5 fixtures
-- [ ] 6.4 Runtime inventory report, deny / allow commands
-- [ ] 6.5 Session plan command and the two list reads
-- [ ] 6.6 Traced wrapper (`mcp_library.<command>`); secret-never-stored test over SQLite with recording logger and tracer; state-survives-rebuild test
+- [x] 6.1 Service factory and deps; server lifecycle commands (add, update clearing check, remove cascading opt-ins)
+- [x] 6.2 Opt-in commands with project directory check
+- [x] 6.3 Start check command (missing-variable short-circuit, masked message, stored outcome, warn log), also tested at service level with `sdkMcpProbe` and the Task 5 fixtures
+- [x] 6.4 Runtime inventory report, deny / allow commands
+- [x] 6.5 Session plan command and the two list reads
+- [x] 6.6 Traced wrapper (`mcp_library.<command>`); secret-never-stored test over SQLite with recording logger and tracer; state-survives-rebuild test
 
 ## 7. Composition root wiring
 
