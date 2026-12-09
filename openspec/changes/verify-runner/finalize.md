@@ -2,7 +2,7 @@
 
 **Change**: `verify-runner`
 **Finalized at**: `2026-12-09 00:33`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/verify-runner`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (the feature branch is pushed; see PR URL)
-- **PR URL**: `N/A (no PR yet; see PR comment)`
+- **Final state**: `pr-open`. The feature branch was pushed, and PR #122 was opened at finalize step 11.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/122` (title `feat(verify-runner): background Verify runs with red/green/cannot-run evidence, memoised base runs and live events`, body `Closes #29.`)
 
 ---
 
@@ -26,7 +26,7 @@ Deviation (AGENTS.md overrides): the worktree was removed with Worktrunk, not `g
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (to be updated if a PR is opened at step 11)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/122#issuecomment-7535695811)
 
 ---
 
@@ -46,4 +46,4 @@ Deviation (AGENTS.md overrides): the worktree was removed with Worktrunk, not `g
 
 ## Next step
 
-Wait for PR code review. After approval, run `/opsx-archive` on `change/verify-runner`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands both the implementation and the archive in main.
+Wait for PR review. After approval, run `/opsx-archive` on `change/verify-runner`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands both the implementation and the archive in main.
