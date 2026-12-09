@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `mcp-library`
-**Verified at**: `2026-12-09 07:40 UTC`
-**Iteration**: `2`
-**Verifier**: parent session (fresh runs) with independent evidence from `superspec.verifier` (agent a12a8e98), both in `/Users/naicoi/Projects/oss/livespec.mcp-library`
+**Verified at**: `2026-12-09 08:45 UTC`
+**Iteration**: `3`
+**Verifier**: parent session, fresh runs in `/Users/naicoi/Projects/oss/livespec.mcp-library` at `f36371b`. Iteration 3 only changes the root entry exports (`611cb49..7e1282b`); requirement and contract evidence carried from the iteration 2 verifier (agent a12a8e98) was re-checked against that diff.
 
 ---
 
@@ -30,7 +30,7 @@ exit 0
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-`openspec instructions apply` reports progress `{"total":30,"complete":30,"remaining":0}`. The verifier counted 30 `[x]` and 0 `[ ]`.
+`openspec instructions apply` reports progress `{"total":30,"complete":30,"remaining":0}` (fresh run, iteration 3).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -78,10 +78,10 @@ exit 0
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run check` (typecheck, lint, format:check, test, build; cwd: worktree, run in this verify step, log `/tmp/mcp-verify2.log`)
-**Result**: exit 0, 3151 pass, 0 fail, 378 files, build ok. The verifier's independent scoped run (`bun test packages/mcp-library packages/contracts tests/web/composition tests/repo/mcp-library-entries.test.ts tests/repo/mcp-library-guard.test.ts`) gave exit 0, 494 pass, 0 fail, 61 files.
+**Test command**: `bun run test` (cwd: worktree, run in this verify step, log `/tmp/mcp-verify3.log`)
+**Result**: exit 0, 3152 pass, 0 fail, 378 files. The apply gate `bun run check` at `7e1282b` (typecheck, lint, format:check, test, build) also exited 0.
 
-Of the 83 scenarios in the three delta specs, 68 have a test with the exact quoted name (grep `"<scenario>"` under `packages/mcp-library`, `packages/contracts`, `tests/`). Every scenario added in iteration 2 is among them. The remaining 15 map as follows:
+Of the 83 scenarios in the three delta specs, 80 have a test whose name contains the scenario name (case-insensitive grep under `packages/mcp-library`, `packages/contracts`, `tests/`). The other 3 are unchanged baseline scenarios mapped by content in the table below. The table keeps the full mapping for scenarios whose test name differs:
 
 | Scenario | Test |
 |---|---|
@@ -114,13 +114,12 @@ Of the 83 scenarios in the three delta specs, 68 have a test with the exact quot
 | Domain types (`ServerTransport` … `McpLibraryErrorCode`) | matched; `CheckOutcome` is derived from internal `CHECK_OUTCOMES` with the same members | `packages/mcp-library/src/domain/values.ts`, `packages/mcp-library/src/domain/check-outcomes.ts` |
 | `McpLibrary`, `SecretSource`, `Keychain`, `McpProbe`, `ProjectDirectory` | matched | `packages/mcp-library/src/ports.ts` |
 | `McpLibraryDeps`, `createMcpLibrary`, `mcpLibraryMigrations`, `envThenKeychain`, `bunKeychain`, `sdkMcpProbe`, `describeSecretSourceContract` | matched | `packages/mcp-library/src/server/*.ts`, `src/adapters/*.ts`, `src/testing/secret-source-contract.ts` |
-| Task 8 Interfaces (entry surface) | matched: `./server` runtime keys are `bunKeychain`, `createMcpLibrary`, `envThenKeychain`, `mcpLibraryMigrations`, `sdkMcpProbe`. Root runtime keys are the domain functions plus `MASK` and the four validation constants (ledger ruling, iteration 2). | `bun -e` key listing (verifier) |
+| Task 8 Interfaces (entry surface) | matched: `./server` runtime keys are `bunKeychain`, `createMcpLibrary`, `envThenKeychain`, `mcpLibraryMigrations`, `sdkMcpProbe`. Root runtime keys are exactly `MASK`, `admits`, `buildPlan`, `isForgeName`, `maskSecrets`, `missingVariables`, `resolveServer`, `validateDenial`, `validateLimits`, `validateServer` (domain functions plus `MASK`); types stay public through `export type *` | fresh `bun -e` key listing; `packages/mcp-library/src/index.ts`; `tests/repo/mcp-library-entries.test.ts` (exact key list) |
 | Tables, `composeApp` deps, `AppAdapters.mcpLibrary?`, `McpLibraryToken` | matched | `packages/mcp-library/src/store/migrations.ts`; `apps/web/src/lib/server/composition/compose.ts:69-80`, `wire.ts:170`, `tokens.ts:97` |
 
 **Drift warnings** (non-blocking):
 
-- `serversToResolve` (`packages/mcp-library/src/domain/plan.ts`) is a public root export added in the iteration 1 final fix wave. It is not listed in `plan.md` Contracts or in Task 2's Interfaces, and `apply.md` records "Contract deviations: none".
-- The four validation constants (`MAX_NAME_LENGTH`, `MAX_VARIABLES`, `NAME_PATTERN`, `RESERVED_NAMES`) are public by a ledger ruling but are not listed in Contracts.
+- None. The iteration 2 warning (undocumented public `serversToResolve` and validation constants) is resolved in iteration 3 by making them package-internal (`packages/mcp-library/src/index.ts` explicit export lists, `packages/mcp-library/src/domain/definition-limits.ts`).
 
 ---
 
@@ -128,29 +127,29 @@ Of the 83 scenarios in the three delta specs, 68 have a test with the exact quot
 
 - [x] Working tree is clean (`git status --porcelain` is empty before this receipt)
 
-**Commit range**: `06a0eb6..8d2c6c8` (31 commits by `git log --oneline 06a0eb6..HEAD | wc -l`; `apply.md` says 30, which predates its own correction commit), plus this receipt commit
+**Commit range**: `06a0eb6..f36371b` (`apply.md` no longer states a fixed count), plus this receipt commit
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: all six checks pass and fresh tests are green; one contract-documentation warning and one count mismatch remain (below)
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting: n/a
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
+
+All six checks pass with evidence collected in this run, and the fresh test run is green.
 
 ### Issues
 
 **CRITICAL**: none.
 
-**WARNING**
-- `openspec/changes/mcp-library/plan.md` › Contracts / `apply.md` › Contract deviations: `serversToResolve` and the four validation constants are public exports of `@livespec/mcp-library` that neither Contracts nor the deviations list record. Recommendation: before finalize, add a Contracts row for `serversToResolve(i: PlanInput): readonly ServerDefinition[]` and for the validation constants, and an `apply.md` deviation entry naming the iteration-1 final fix wave (internal, added to share the admission and denial predicate) and the iteration-2 ruling (constants kept for #64 client preflight).
+**WARNING**: none. (Iteration 2's contract-documentation warning and commit-count suggestion are resolved in iteration 3.)
 
-**SUGGESTION**
-- `openspec/changes/mcp-library/apply.md` › Commits: the count says `30`, but `git log` gives 31 commits because the count-fix commit comes after it. Recommendation: describe the range as "up to the receipt" without a fixed count, or update the count when the deviation entry above is added.
+**SUGGESTION**: none.
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`. Fix the contract-documentation warning in the same commit as finalize's artifact updates or before it.
+Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
