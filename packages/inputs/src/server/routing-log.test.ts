@@ -110,3 +110,30 @@ describe("routing redirects", () => {
     );
   });
 });
+
+describe("routing events", () => {
+  const routed = (s: Awaited<ReturnType<typeof setupInputs>>) =>
+    s.bus.published.filter((e) => e.type === "message.routed");
+
+  test("Record and redirect publish", async () => {
+    const s = await setup();
+    must(await s.routing.record(base({ routing: { decision: "reply" } })));
+    must(await s.routing.redirect(P1, "m-1", { decision: "attach", changeId: "c-2" }));
+    const events = routed(s);
+    expect(events).toMatchObject([
+      { projectId: P1, payload: { messageId: "m-1", decision: "reply" } },
+      { projectId: P1, payload: { messageId: "m-1", decision: "attach", changeId: C2 } },
+    ]);
+    expect("changeId" in (events[0]?.payload ?? {})).toBe(false);
+  });
+
+  test("Refused routing publishes nothing", async () => {
+    const s = await setup();
+    must(await s.routing.record(base()));
+    expect(code(await s.routing.record(base()))).toBe("already-routed");
+    expect(code(await s.routing.redirect(P1, "m-9", { decision: "shape" }))).toBe(
+      "routing-not-found",
+    );
+    expect(routed(s)).toHaveLength(1);
+  });
+});

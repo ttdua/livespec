@@ -1,9 +1,16 @@
-import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
 import { transact } from "@livespec/store";
 import { validateRecord, validateRouting } from "../domain/routing.ts";
-import type { RoutingRecord } from "../domain/values.ts";
+import type { Routing, RoutingRecord } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
-import { traced } from "@livespec/contracts/app";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
 
 export type RoutingLog = {
   record(raw: unknown): Async<RoutingRecord, "invalid-routing" | "already-routed">;
@@ -20,7 +27,20 @@ export type RoutingLog = {
   ): Promise<readonly (RoutingRecord | undefined)[]>;
 };
 
-type RoutingDeps = Pick<InputsDeps, "db" | "repos" | "clock" | "logger" | "tracer">;
+type RoutingDeps = Pick<InputsDeps, "db" | "repos" | "clock" | "ids" | "bus" | "logger" | "tracer">;
+
+const messageRouted = (
+  deps: RoutingDeps,
+  projectId: ProjectId,
+  messageId: string,
+  { decision, changeId }: Routing,
+): DomainEvent => ({
+  id: deps.ids.next("event"),
+  type: "message.routed",
+  occurredAt: deps.clock.now(),
+  projectId,
+  payload: { messageId, decision, ...(changeId === undefined ? {} : { changeId }) },
+});
 
 const notFound = (p: ProjectId, m: string) =>
   err(
@@ -37,7 +57,7 @@ async function record(
   const valid = validateRecord(raw);
   if (!valid.ok) return err(valid.error);
   const { projectId, messageId } = valid.value;
-  const { value } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
     const { routing } = reposFor(deps.repos, uow);
     const added = await routing.insert({ ...valid.value, at: deps.clock.now() });
     if (!added) {
@@ -48,8 +68,10 @@ async function record(
         }),
       );
     }
+    uow.recordEvent(messageRouted(deps, projectId, messageId, valid.value.routing));
     return ok((await routing.find(projectId, messageId)) as RoutingRecord);
   });
+  await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
 
@@ -61,11 +83,13 @@ async function redirect(
 ): Async<RoutingRecord, "invalid-routing" | "routing-not-found"> {
   const valid = validateRouting(raw);
   if (!valid.ok) return err(valid.error);
-  const { value } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
     const { routing } = reposFor(deps.repos, uow);
     if (!(await routing.appendRedirect(p, m, valid.value, deps.clock.now()))) return notFound(p, m);
+    uow.recordEvent(messageRouted(deps, p, m, valid.value));
     return ok((await routing.find(p, m)) as RoutingRecord);
   });
+  await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
 

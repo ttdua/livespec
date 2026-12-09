@@ -1,4 +1,11 @@
-import type { ChangeId, DeliverResult, InputId, ProjectId, SessionId } from "@livespec/contracts";
+import type {
+  ChangeId,
+  DeliverResult,
+  InputId,
+  ProjectId,
+  RoutedDecision,
+  SessionId,
+} from "@livespec/contracts";
 
 export const INPUT_CLASSES = ["answer", "instruction", "signal", "notice"] as const;
 export type InputClass = (typeof INPUT_CLASSES)[number];
@@ -45,6 +52,11 @@ export type InputErrorCode =
 
 export const ROUTING_DECISIONS = ["reply", "command", "attach", "shape"] as const;
 export type RoutingDecision = (typeof ROUTING_DECISIONS)[number];
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+// Compile-time guard: the inputs vocabulary must match the contracts event vocabulary.
+const routedDecisionMatches: Same<RoutingDecision, RoutedDecision> = true;
+void routedDecisionMatches;
 
 export type Routing = {
   readonly decision: RoutingDecision;
