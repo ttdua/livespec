@@ -77,6 +77,7 @@ All entries are new, `public` (exported from `@livespec/decider`), and immutable
 | `fixLoopStep` | new | `(fixRound: number) => FixLoopStep`. Throws `RangeError` when the round is below 1 or not an integer | yes |
 | `RoundFourOffer` | new | `{ candidates: readonly RuleCandidate[]; efforts: readonly Effort[] }` | yes |
 | `roundFourOffer` | new | `(candidates: readonly RuleCandidate[], implementerTier: ModelTier, frontierAllowed: boolean) => RoundFourOffer` | yes |
+| `ChooseModelInput`, `BuildModeInput` | new (added in apply, final review) | the named parameter types of `chooseModel` and `decideBuildMode`, unchanged shapes as above; exported so callers need not use `Parameters<>` | yes |
 | `RuleOutcome` | new | `<T, R> = { source: 'decider'; value: T } \| { source: 'rules'; value: R }` | yes |
 | `orRules` | new | `<T, R>(answer: Result<T, DomainError<string>>, rules: () => R) => RuleOutcome<T, R>` | yes |
 
