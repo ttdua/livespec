@@ -19,8 +19,8 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Tests then record one `message.routed` in the unit on a successful record and redirect, published with `publishAfterCommit` (`packages/inputs/src/server/routing-log.ts`); add `ids` and `bus` to `RoutingDeps`
-- [ ] 3.2 Cover the "Routing events" scenarios; existing routing tests still pass
+- [x] 3.1 Tests then record one `message.routed` in the unit on a successful record and redirect, published with `publishAfterCommit` (`packages/inputs/src/server/routing-log.ts`); add `ids` and `bus` to `RoutingDeps`
+- [x] 3.2 Cover the "Routing events" scenarios; existing routing tests still pass
 
 ## 4. Acknowledge and delivery events
 
