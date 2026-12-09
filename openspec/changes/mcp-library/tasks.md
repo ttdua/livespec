@@ -20,8 +20,8 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `mcplibrary` migration set creating `mcp_servers`, `project_mcp_servers`, `runtime_tool_reports`, `runtime_tool_denials`, with schema types
-- [ ] 3.2 Repository: servers (with check), opt-ins (cascade on server removal), inventory reports, denials, and the one-query-per-table reads
+- [x] 3.1 `mcplibrary` migration set creating `mcp_servers`, `project_mcp_servers`, `runtime_tool_reports`, `runtime_tool_denials`, with schema types
+- [x] 3.2 Repository: servers (with check), opt-ins (cascade on server removal), inventory reports, denials, and the one-query-per-table reads
 
 ## 4. Environment-then-keychain secret source
 
