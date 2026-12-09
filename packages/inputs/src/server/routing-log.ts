@@ -13,6 +13,11 @@ export type RoutingLog = {
     raw: unknown,
   ): Async<RoutingRecord, "invalid-routing" | "routing-not-found">;
   get(p: ProjectId, m: string): Async<RoutingRecord, "routing-not-found">;
+  /** One entry per id, in order; `undefined` where no record exists. */
+  list(
+    p: ProjectId,
+    messageIds: readonly string[],
+  ): Promise<readonly (RoutingRecord | undefined)[]>;
 };
 
 type RoutingDeps = Pick<InputsDeps, "db" | "repos" | "clock" | "logger" | "tracer">;
@@ -70,6 +75,16 @@ export function createRoutingLog(deps: RoutingDeps): RoutingLog {
     redirect: (p, m, raw) =>
       traced(deps.tracer, "routing.redirect", { "project.id": p, "message.id": m }, () =>
         redirect(deps, p, m, raw),
+      ),
+    list: (p, messageIds) =>
+      deps.tracer.span(
+        "routing.list",
+        async () => {
+          if (messageIds.length === 0) return [];
+          const found = await deps.repos(deps.db).routing.findMany(p, messageIds);
+          return messageIds.map((m) => found.get(m));
+        },
+        { "project.id": p, "messages.count": messageIds.length },
       ),
     get: async (p, m) => {
       const found = await deps.repos(deps.db).routing.find(p, m);

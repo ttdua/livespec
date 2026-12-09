@@ -22,7 +22,7 @@ import {
 } from "@livespec/contracts/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { Kysely } from "kysely";
+import type { Kysely, KyselyPlugin } from "kysely";
 import { createInputDelivery } from "./server/input-delivery.ts";
 import { createInputQueue } from "./server/input-queue.ts";
 import { createRoutingLog } from "./server/routing-log.ts";
@@ -194,6 +194,31 @@ export function failingMarkRead(repos: InputsRepositories): InputsRepositories {
   };
 }
 
+/** Counts every query run through the db it is attached to. */
+function queryCounter(): {
+  plugin: KyselyPlugin;
+  queries: { readonly count: number; reset(): void };
+} {
+  let count = 0;
+  return {
+    plugin: {
+      transformQuery: (a) => {
+        count += 1;
+        return a.node;
+      },
+      transformResult: async (a) => a.result,
+    },
+    queries: {
+      get count() {
+        return count;
+      },
+      reset: () => {
+        count = 0;
+      },
+    },
+  };
+}
+
 /** A migrated store (unless `db` is given), fakes, recording collaborators and the services. */
 export async function setupInputs(
   opts: { repos?: InputsRepositories; db?: Kysely<OutboxTables & InputsTables> } = {},
@@ -202,7 +227,9 @@ export async function setupInputs(
     opts.db === undefined
       ? await createTestStore<OutboxTables & InputsTables>({ modules: [inputsMigrations] })
       : undefined;
-  const db = (opts.db ?? store?.db) as Kysely<OutboxTables & InputsTables>;
+  const counter = queryCounter();
+  const base = (opts.db ?? store?.db) as Kysely<OutboxTables & InputsTables>;
+  const db = base.withPlugin(counter.plugin);
   const repos = opts.repos ?? sqliteInputsRepositories;
   const clock = new ManualClock(new Date("2026-12-08T00:00:00Z"));
   const ids = new SequentialIdGenerator();
@@ -214,6 +241,7 @@ export async function setupInputs(
   return {
     store,
     db,
+    queries: counter.queries,
     deps,
     clock,
     ids,

@@ -1,4 +1,4 @@
-import type { DeliverResult, InputId, SessionId } from "@livespec/contracts";
+import type { DeliverResult, InputId, ProjectId, SessionId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
 import { TRANSFERABLE_STATES } from "../domain/rules.ts";
 import type { Input, InputState, InputTransition, TransitionKind } from "../domain/values.ts";
@@ -13,6 +13,8 @@ export interface InputRepository {
   find(id: InputId): Promise<Input | undefined>;
   /** Position order. */
   listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
+  /** Position order across the project's sessions. */
+  listByProject(p: ProjectId, states: readonly InputState[]): Promise<readonly Input[]>;
   /** True if `s` has a queued Input that wakes (any class but `notice`). */
   hasQueuedWaking(s: SessionId): Promise<boolean>;
   /** Only if the Input is still `queued` for `s`. */
@@ -85,6 +87,18 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
         .selectFrom("inputs")
         .selectAll()
         .where("session_id", "=", s)
+        .where("state", "in", [...states])
+        .orderBy("position")
+        .execute();
+      return rows.map(rowToInput);
+    },
+
+    async listByProject(p, states) {
+      if (states.length === 0) return [];
+      const rows = await db
+        .selectFrom("inputs")
+        .selectAll()
+        .where("project_id", "=", p)
         .where("state", "in", [...states])
         .orderBy("position")
         .execute();

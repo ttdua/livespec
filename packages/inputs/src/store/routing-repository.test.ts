@@ -70,3 +70,21 @@ test("redirects come back in seq order and current is the last", async () => {
   expect(found?.current).toEqual(currentRouting(found!));
   expect(found?.current).toEqual({ decision: "attach", changeId: C, inputId: I });
 });
+
+test("findMany returns records with redirects, keyed by message id", async () => {
+  const other = idOf("project", "p2");
+  await repo.insert({ ...base, messageId: "m1" });
+  await repo.insert({ ...base, messageId: "m2" });
+  await repo.insert({ ...base, messageId: "m3" });
+  await repo.insert({ ...base, projectId: other, messageId: "m4" });
+  await repo.appendRedirect(P, "m2", { decision: "command" }, new Date(6000));
+  await repo.appendRedirect(P, "m2", { decision: "shape" }, new Date(7000));
+  const found = await repo.findMany(P, ["m1", "m2", "m3", "absent", "m4"]);
+  expect([...found.keys()].sort()).toEqual(["m1", "m2", "m3"]);
+  for (const m of ["m1", "m2", "m3"]) expect(found.get(m)).toEqual(await repo.find(P, m));
+  expect(found.get("m2")?.redirects).toHaveLength(2);
+});
+
+test("findMany with no ids returns an empty map", async () => {
+  expect((await repo.findMany(P, [])).size).toBe(0);
+});

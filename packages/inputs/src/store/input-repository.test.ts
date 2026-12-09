@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { Input } from "../domain/values.ts";
+import { INPUT_STATES, type Input } from "../domain/values.ts";
 import { sqliteInputsRepositories } from "./index.ts";
 import type { NewInputRecord } from "./input-repository.ts";
 import { inputsMigrations } from "./migrations.ts";
@@ -66,6 +66,19 @@ describe("listBySession", () => {
       b.id,
       c.id,
     ]);
+  });
+});
+
+describe("listByProject", () => {
+  const P1 = idOf("project", "p-1");
+  const P2 = idOf("project", "p-2");
+
+  test("returns the project's Inputs in position order", async () => {
+    const a = await put({ projectId: P1, sessionId: S1 });
+    await put({ projectId: P2, sessionId: S1 });
+    const c = await put({ projectId: P1, sessionId: S2 });
+    expect((await repo.listByProject(P1, INPUT_STATES)).map((i) => i.id)).toEqual([a.id, c.id]);
+    expect(await repo.listByProject(P1, [])).toEqual([]);
   });
 });
 

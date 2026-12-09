@@ -4,18 +4,32 @@ import {
   ok,
   type Async,
   type InputId,
+  type ProjectId,
   type SessionId,
+  type SpanAttributes,
 } from "@livespec/contracts";
-import type { Input, InputTransition } from "../domain/values.ts";
+import {
+  INPUT_STATES,
+  type Input,
+  type InputState,
+  type InputTransition,
+} from "../domain/values.ts";
 import { acknowledge } from "./acknowledge.ts";
 import type { InputsDeps } from "./deps.ts";
 import { enqueue } from "./enqueue.ts";
 import { traced } from "@livespec/contracts/app";
 
+export type InputListScope = { readonly sessionId: SessionId } | { readonly projectId: ProjectId };
+
 export type InputQueue = {
   enqueue(raw: unknown): Async<{ input: Input; added: boolean }, "invalid-input">;
   get(id: InputId): Async<Input, "input-not-found">;
   history(id: InputId): Async<readonly InputTransition[], "input-not-found">;
+  /** Position order; `states` defaults to every state. */
+  list(
+    scope: InputListScope,
+    opts?: { readonly states?: readonly InputState[] },
+  ): Promise<readonly Input[]>;
   hasWakingInput(s: SessionId): Promise<boolean>;
   acknowledge(
     id: InputId,
@@ -37,6 +51,26 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
       const repo = read();
       if ((await repo.find(id)) === undefined) return notFound(id);
       return ok(await repo.history(id));
+    },
+    list: (scope, opts) => {
+      const attrs: SpanAttributes =
+        "sessionId" in scope
+          ? { "session.id": scope.sessionId }
+          : { "project.id": scope.projectId };
+      return deps.tracer.span(
+        "inputs.list",
+        async (span) => {
+          const states = opts?.states ?? INPUT_STATES;
+          const repo = read();
+          const found =
+            "sessionId" in scope
+              ? await repo.listBySession(scope.sessionId, states)
+              : await repo.listByProject(scope.projectId, states);
+          span.setAttribute("inputs.count", found.length);
+          return found;
+        },
+        attrs,
+      );
     },
     hasWakingInput: (s) => read().hasQueuedWaking(s),
     acknowledge: (id) =>
