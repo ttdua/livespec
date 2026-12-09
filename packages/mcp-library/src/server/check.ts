@@ -43,6 +43,13 @@ async function runCheck(
   return { outcome: "ok", message: "", missing: [], tools, checkedAt };
 }
 
+/** What a probe depends on; excludes the stored check, which a concurrent check may rewrite. */
+const definitionOf = (s: { name: string; transport: unknown; variables: readonly string[] }) => ({
+  name: s.name,
+  transport: s.transport,
+  variables: s.variables,
+});
+
 /** Probes outside any unit (a check can take seconds), then stores the result in one unit. */
 export async function checkServer(
   deps: McpLibraryDeps,
@@ -57,7 +64,7 @@ export async function checkServer(
     const current = await repo.servers.serverByName(name);
     if (current === undefined) return "removed";
     // A definition changed during the probe: the result describes the old one, so it is not stored.
-    if (JSON.stringify(current) !== JSON.stringify(stored)) return "stale";
+    if (JSON.stringify(definitionOf(current)) !== JSON.stringify(definitionOf(stored))) return "stale";
     await repo.servers.saveCheck(name, check);
     return "saved";
   });

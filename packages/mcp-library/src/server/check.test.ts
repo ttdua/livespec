@@ -36,6 +36,28 @@ describe("check", () => {
     expect((await library.listServers())[0]?.check).toBeNull();
   });
 
+  test("concurrent checks of one server both store", async () => {
+    const { library, deps } = await setup();
+    await library.addServer(stdioServer("docs"));
+    let calls = 0;
+    let racer: ReturnType<typeof createMcpLibrary>;
+    const nested: McpProbe = {
+      async listTools() {
+        calls += 1;
+        if (calls === 1) {
+          const inner = await racer.checkServer("docs");
+          expect(inner.ok).toBe(true);
+          return ok([{ name: "first", description: "" }]);
+        }
+        return ok([{ name: "second", description: "" }]);
+      },
+    };
+    racer = createMcpLibrary({ ...deps, probe: nested });
+    const r = await racer.checkServer("docs");
+    expect(r.ok && r.value.tools.map((t) => t.name)).toEqual(["first"]);
+    expect((await library.listServers())[0]?.check?.tools.map((t) => t.name)).toEqual(["first"]);
+  });
+
   test("Check lists tools", async () => {
     const { library, probe, clock } = await setup();
     await library.addServer(stdioServer("docs"));
