@@ -5,9 +5,8 @@ import {
   MAX_VARIABLES,
   NAME_PATTERN,
   RESERVED_NAMES,
-  type ServerDefinition,
-  type ServerTransport,
-} from "./values.ts";
+} from "./definition-limits.ts";
+import type { ServerDefinition, ServerTransport } from "./values.ts";
 
 type Invalid = DomainError<"invalid-server">;
 type Checked<T> = Result<T, Invalid>;

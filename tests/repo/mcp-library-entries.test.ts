@@ -22,6 +22,20 @@ describe("@livespec/mcp-library entries", () => {
       expect(name in root).toBe(false);
     }
   });
+  test("root entry exposes exactly the public runtime surface", async () => {
+    expect(Object.keys(await import("@livespec/mcp-library")).sort()).toEqual([
+      "MASK",
+      "admits",
+      "buildPlan",
+      "isForgeName",
+      "maskSecrets",
+      "missingVariables",
+      "resolveServer",
+      "validateDenial",
+      "validateLimits",
+      "validateServer",
+    ]);
+  });
   test("server entry hides the repository factory", async () => {
     expect("mcpLibraryRepository" in (await import("@livespec/mcp-library/server"))).toBe(false);
   });
