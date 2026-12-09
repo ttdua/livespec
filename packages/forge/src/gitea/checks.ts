@@ -26,7 +26,7 @@ export async function getChecks(
   const sha = encodeURIComponent(pull.value.body.head.sha);
   const statuses = await http.all<GtStatus>(
     { op: "getChecks", method: "GET", path: `${repoPath(repo)}/commits/${sha}/status` },
-    { atCap: "fail", items: (b) => (b as { statuses: readonly GtStatus[] }).statuses },
+    { atCap: "fail", items: (b) => (b as { statuses: readonly GtStatus[] | null }).statuses ?? [] },
   );
   return statuses.ok ? ok(summarise(statuses.value.map(toCheckRun))) : statuses;
 }

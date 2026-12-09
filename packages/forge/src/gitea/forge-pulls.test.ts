@@ -100,6 +100,21 @@ describe("Gitea pull requests", () => {
     expect(rp.ok && rp.value.state).toBe("pending");
   });
 
+  test("getChecks treats null statuses as none and a non-list as unavailable", async () => {
+    const nul = setup([
+      { status: 200, body: pull() },
+      { status: 200, body: { state: "pending", statuses: null } },
+    ]);
+    const r = await nul.forge.getChecks(REPO, 9);
+    expect(r.ok && r.value).toEqual({ state: "none", checks: [] });
+    const bad = setup([
+      { status: 200, body: pull() },
+      { status: 200, body: { state: "pending", statuses: "x" } },
+    ]);
+    const rb = await bad.forge.getChecks(REPO, 9);
+    expect(!rb.ok && rb.error.code).toBe("unavailable");
+  });
+
   test("getChecks with eleven status pages is unavailable", async () => {
     const t = setup([
       { status: 200, body: pull() },
