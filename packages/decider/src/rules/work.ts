@@ -1,0 +1,55 @@
+import type { Difficulty, ModelTier, ModelRef, PhaseKind, Scored } from "@livespec/contracts";
+
+export type ReviewerPersona = "security" | "ui";
+
+export type ShapingWork = {
+  readonly kind: "shaping";
+  readonly sourceTags?: readonly Scored[];
+  readonly risky?: boolean;
+};
+
+export type MainWork = {
+  readonly kind: "main";
+  readonly phase: PhaseKind;
+  readonly areas: readonly Scored[];
+  readonly ui: boolean;
+  readonly risky?: boolean;
+};
+
+export type ScoutWork = {
+  readonly kind: "scout";
+  readonly risky?: boolean;
+};
+
+export type ImplementerWork = {
+  readonly kind: "implementer";
+  readonly difficulty: Difficulty;
+  readonly tags: readonly Scored[];
+  readonly files: readonly string[];
+  /** 0 is the first attempt. */
+  readonly fixRound: number;
+  /** Tier the implementer used in fix rounds 1–3. */
+  readonly previousTier?: ModelTier;
+  readonly risky?: boolean;
+};
+
+export type ReviewerWork = {
+  readonly kind: "reviewer";
+  readonly persona?: ReviewerPersona;
+  readonly implementerModel?: ModelRef;
+  readonly risky?: boolean;
+};
+
+export type VerifierWork = {
+  readonly kind: "verifier";
+  readonly implementerModel?: ModelRef;
+  readonly risky?: boolean;
+};
+
+export type Work =
+  | ShapingWork
+  | MainWork
+  | ScoutWork
+  | ImplementerWork
+  | ReviewerWork
+  | VerifierWork;
