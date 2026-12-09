@@ -1,7 +1,7 @@
 import type { McpServerSpec, PhaseKind, SessionRole } from "@livespec/contracts";
 import { admits } from "./limits.ts";
+import { substitutePlaceholders } from "./server-definition.ts";
 import {
-  PLACEHOLDER,
   type Denial,
   type Limits,
   type RuntimeReport,
@@ -32,8 +32,7 @@ export function missingVariables(
   return d.variables.filter((v) => !values.has(v));
 }
 
-const substitute = (template: string, values: ReadonlyMap<string, string>) =>
-  template.replace(PLACEHOLDER, (_m, name: string) => values.get(name) ?? "");
+const substitute = substitutePlaceholders;
 
 export function resolveServer(
   d: ServerDefinition,

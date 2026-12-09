@@ -3,11 +3,20 @@ import {
   MAX_NAME_LENGTH,
   MAX_VARIABLES,
   NAME_PATTERN,
-  PLACEHOLDER,
   RESERVED_NAMES,
   type ServerDefinition,
   type ServerTransport,
 } from "./values.ts";
+
+const PLACEHOLDER = /\$\{([^}]*)\}/g;
+
+/** Names of the `${NAME}` placeholders in a template, in order. */
+export const placeholders = (template: string): string[] =>
+  [...template.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "");
+
+/** Replaces each `${NAME}` placeholder with its value, or "" when unknown. */
+export const substitutePlaceholders = (template: string, values: ReadonlyMap<string, string>) =>
+  template.replace(PLACEHOLDER, (_m, name: string) => values.get(name) ?? "");
 
 type Invalid = DomainError<"invalid-server">;
 type Checked<T> = Result<T, Invalid>;
@@ -80,8 +89,8 @@ function checkHeader(name: string, value: unknown, declared: ReadonlySet<string>
   const field = `headers.${name}`;
   if (typeof value !== "string") return invalid(field, "header value must be a string");
   if (/[\r\n]/.test(value)) return invalid(field, "header value must not hold CR or LF");
-  for (const m of value.matchAll(PLACEHOLDER)) {
-    if (!declared.has(m[1] ?? "")) return invalid(field, `undeclared variable: ${m[1] ?? ""}`);
+  for (const name of placeholders(value)) {
+    if (!declared.has(name)) return invalid(field, `undeclared variable: ${name}`);
   }
   return ok(value);
 }

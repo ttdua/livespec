@@ -7,6 +7,12 @@ describe("@livespec/mcp-library entries", () => {
   test("server entry is importable", async () => {
     expect(await import("@livespec/mcp-library/server")).toBeDefined();
   });
+  test("root entry hides the placeholder pattern", async () => {
+    expect("PLACEHOLDER" in (await import("@livespec/mcp-library"))).toBe(false);
+  });
+  test("server entry hides the repository factory", async () => {
+    expect("mcpLibraryRepository" in (await import("@livespec/mcp-library/server"))).toBe(false);
+  });
   test("fakes entry is importable", async () => {
     expect(await import("@livespec/mcp-library/fakes")).toBeDefined();
   });
