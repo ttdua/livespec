@@ -19,9 +19,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Table-driven tests and `knowledgeScore(work)` in `packages/decider/src/rules/knowledge.ts`: the bases, the specialist +0.2, and no effect from risk or fix round
-- [ ] 3.2 `MODE_TARGETS`, `SEED_CUTPOINTS`, `WINDOW_SIZE`, `WINDOW_MIN` and `cutPointsFor(scores, mode, frontierAllowed)` in `packages/decider/src/rules/cutpoints.ts`, ported from pi-jev-pilot; tests for the seed below 100, the window case, last-200 slicing, and the frontier switch off
-- [ ] 3.3 Table-driven tests and `tierOf(score, cutPoints)` for every mode on the seed
+- [x] 3.1 Table-driven tests and `knowledgeScore(work)` in `packages/decider/src/rules/knowledge.ts`: the bases, the specialist +0.2, and no effect from risk or fix round
+- [x] 3.2 `MODE_TARGETS`, `SEED_CUTPOINTS`, `WINDOW_SIZE`, `WINDOW_MIN` and `cutPointsFor(scores, mode, frontierAllowed)` in `packages/decider/src/rules/cutpoints.ts`, ported from pi-jev-pilot; tests for the seed below 100, the window case, last-200 slicing, and the frontier switch off
+- [x] 3.3 Table-driven tests and `tierOf(score, cutPoints)` for every mode on the seed
 
 ## 4. Fix-loop steps and round-four offer
 
