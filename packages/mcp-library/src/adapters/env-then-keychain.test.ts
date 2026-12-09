@@ -72,4 +72,19 @@ describe("envThenKeychain", () => {
     expect(text).toContain("DOCS_TOKEN");
     expect(text).not.toContain("keychain-value");
   });
+
+  test("Locked keychain warns once per variable", async () => {
+    const logger = recordingLogger();
+    const source = envThenKeychain({
+      env: {},
+      keychain: new InMemoryKeychain({}, { throws: true }),
+      logger,
+    });
+    for (let i = 0; i < 3; i++) await source.get("DOCS_TOKEN");
+    await source.get("API_KEY");
+    expect(logger.logs.filter((l) => l.level === "warn").map((l) => l.fields)).toEqual([
+      { variable: "DOCS_TOKEN" },
+      { variable: "API_KEY" },
+    ]);
+  });
 });

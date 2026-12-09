@@ -9,6 +9,7 @@ export function envThenKeychain(o: {
   keychain: Keychain;
   logger: Logger;
 }): SecretSource {
+  const warned = new Set<string>();
   return {
     async get(name) {
       const fromEnv = o.env[name];
@@ -17,7 +18,10 @@ export function envThenKeychain(o: {
         const stored = await o.keychain.get({ service: KEYCHAIN_SERVICE, name });
         return stored === null || stored === "" ? undefined : stored;
       } catch {
-        o.logger.warn(`keychain unavailable for ${name}`, { variable: name });
+        if (!warned.has(name)) {
+          warned.add(name);
+          o.logger.warn(`keychain unavailable for ${name}`, { variable: name });
+        }
         return undefined;
       }
     },
