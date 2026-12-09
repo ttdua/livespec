@@ -35,7 +35,7 @@ Blocked by: 1, 2
 
 Blocked by: 4
 
-- [ ] 5.1 Change `markRead` and `transfer` in `packages/inputs/src/store/input-repository.ts` to return `{ id, projectId }` per Input (design D4); adapt the repository tests and `transfer.ts` (it still returns ids)
-- [ ] 5.2 Tests then events for read recording (`packages/inputs/src/server/read-tracking.ts`), published after the chain step, with `settled(s)` waiting for them (design D5)
-- [ ] 5.3 Tests then events for transfer (`packages/inputs/src/server/transfer.ts`), published after the chain step
-- [ ] 5.4 Test the full lifecycle scenario and run `bun run check`
+- [x] 5.1 Change `markRead` and `transfer` in `packages/inputs/src/store/input-repository.ts` to return `{ id, projectId }` per Input (design D4); adapt the repository tests and `transfer.ts` (it still returns ids)
+- [x] 5.2 Tests then events for read recording (`packages/inputs/src/server/read-tracking.ts`), published after the chain step, with `settled(s)` waiting for them (design D5)
+- [x] 5.3 Tests then events for transfer (`packages/inputs/src/server/transfer.ts`), published after the chain step
+- [x] 5.4 Test the full lifecycle scenario and run `bun run check`
