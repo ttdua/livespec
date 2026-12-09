@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Change `McpServerSpec` in `packages/contracts/src/ports/agent-session/port.ts` to the `http` / `stdio` union (design D10) and update every caller passing `mcpServers`
-- [ ] 1.2 Let `ScriptedAgentSession` (`packages/contracts/src/ports/agent-session/fake.ts`) return the request a session was created with, and test the "Session with stdio and HTTP MCP servers" scenario
+- [x] 1.1 Change `McpServerSpec` in `packages/contracts/src/ports/agent-session/port.ts` to the `http` / `stdio` union (design D10) and update every caller passing `mcpServers`
+- [x] 1.2 Let `ScriptedAgentSession` (`packages/contracts/src/ports/agent-session/fake.ts`) return the request a session was created with, and test the "Session with stdio and HTTP MCP servers" scenario
 
 ## 2. Package scaffold, domain, ports and fakes
 
