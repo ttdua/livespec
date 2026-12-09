@@ -136,7 +136,7 @@ Checking a server SHALL resolve its variables, start it through the `McpProbe` p
 - **THEN** the stored check is `ok` with tool `echo`
 
 #### Scenario: Server that never answers
-- **WHEN** a stdio fixture that never answers `initialize` is checked through the SDK probe with a timeout of 200 ms
+- **WHEN** a stdio fixture that never answers `initialize` is checked through the SDK probe with a timeout of 1500 ms
 - **THEN** the stored check is `timeout`, and the process id the fixture recorded is no longer alive
 
 #### Scenario: Command that cannot start
