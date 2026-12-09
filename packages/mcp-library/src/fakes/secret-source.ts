@@ -6,6 +6,7 @@ export class InMemorySecretSource implements SecretSource {
 
   async get(name: string): Promise<string | undefined> {
     this.requested.push(name);
-    return Object.hasOwn(this.values, name) ? this.values[name] : undefined;
+    const value = Object.hasOwn(this.values, name) ? this.values[name] : undefined;
+    return value === "" ? undefined : value;
   }
 }

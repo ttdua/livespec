@@ -1,0 +1,22 @@
+import { describe, expect, test } from "bun:test";
+import type { SecretSource } from "../ports.ts";
+
+/** Behaviour every `SecretSource` must satisfy; run against each adapter and fake. */
+export function describeSecretSourceContract(
+  label: string,
+  make: (values: Record<string, string>) => SecretSource,
+): void {
+  describe(`SecretSource contract: ${label}`, () => {
+    test("a known name returns its value", async () => {
+      expect(await make({ DOCS_TOKEN: "v1" }).get("DOCS_TOKEN")).toBe("v1");
+    });
+
+    test("an unknown name returns undefined", async () => {
+      expect(await make({ DOCS_TOKEN: "v1" }).get("OTHER")).toBeUndefined();
+    });
+
+    test("an empty string counts as missing", async () => {
+      expect(await make({ DOCS_TOKEN: "" }).get("DOCS_TOKEN")).toBeUndefined();
+    });
+  });
+}
