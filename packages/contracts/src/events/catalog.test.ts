@@ -53,6 +53,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     entry: "jev",
     failedEntries: [],
   },
+  "specs.exported": { changeId, sha: "abc" },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -106,7 +107,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 25 types in catalog order without duplicates", () => {
+  test("lists the 26 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -133,8 +134,9 @@ describe("event catalog", () => {
       "review.finished",
       "unit.attempt-finished",
       "decider.decided",
+      "specs.exported",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(25);
+    expect(new Set(EVENT_TYPES).size).toBe(26);
   });
 
   test("workflow outcome events", () => {

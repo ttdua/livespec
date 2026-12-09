@@ -13,8 +13,8 @@ The application owns evidence: red/green receipts, the merge of a unit into its 
 - When the app starts, a run still recorded as running is closed as `cannot-run` with reason `cancelled`.
 
 **Domain event catalog**
-- From: a closed catalog of 23 types; `verify.finished` is the only Verify event.
-- To: 25 types, adding `verify.started { runId, changeId, unitId? }` and `verify.output { runId, changeId, tail }`.
+- From: a closed catalog of 24 types (23 plus `specs.exported` from `specs-export`); `verify.finished` is the only Verify event.
+- To: 26 types after merging main (which added `specs.exported`), adding `verify.started { runId, changeId, unitId? }` and `verify.output { runId, changeId, tail }`.
 - Reason: live screens follow a running Verify without polling (`30-platform.md` §1b).
 - Impact: non-breaking; exhaustive switches over `DomainEvent["type"]` must handle the new types.
 

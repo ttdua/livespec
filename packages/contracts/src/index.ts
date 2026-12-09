@@ -10,6 +10,7 @@ export * from "./ports/agent-session/port.ts";
 export * from "./ports/clock/port.ts";
 export * from "./ports/decider/port.ts";
 export * from "./ports/forge/port.ts";
+export * from "./ports/git/parts/working-paths.ts";
 export * from "./ports/git/port.ts";
 export * from "./ports/id-generator/port.ts";
 export * from "./ports/logger/port.ts";

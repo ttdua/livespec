@@ -128,7 +128,7 @@ Indexes are `(change_id, started_at)` and `(project_id, base_sha, command)`. The
 **Trust note.** The command inherits `HOME` and `PATH`, so a Verify command can read user credentials (for example `~/.config/gh`). Redaction protects stored output, events, Inputs and logs; it does not stop a command that deliberately exfiltrates secrets. Verify commands are written by agents of the user's own change and run with the user's rights, as in pi-livespec.
 
 ### D14. Catalog change
-`verify.started { runId, changeId, unitId? }` and `verify.output { runId, changeId, tail }` are added to `EventPayloads` and `EVENT_TYPE_KEYS`, giving 25 types. The only exhaustive switch today (`usage/store/facts-projector.ts`) has a default branch, so no other code changes.
+`verify.started { runId, changeId, unitId? }` and `verify.output { runId, changeId, tail }` are added to `EventPayloads` and `EVENT_TYPE_KEYS`, giving 26 types together with `specs.exported` from `specs-export` (merged from main). The only exhaustive switch today (`usage/store/facts-projector.ts`) has a default branch, so no other code changes.
 
 ### D15. Observability
 Spans:

@@ -473,3 +473,141 @@ describe("RepoWorkspace verify base", () => {
       expect(names).toContain(n);
   });
 });
+
+const WT = `${CLONE}/.worktrees/add-login`;
+const spec = (path: string, content = path) => ({ path, content });
+
+async function withChange() {
+  const s = await opened();
+  must(await s.ws.openChange(change(), { from: "main" }));
+  return s;
+}
+
+async function seed(git: InMemoryGit, files: Record<string, string>, message = "seed") {
+  for (const [p, c] of Object.entries(files)) await git.writeFile(WT, p, c);
+  must(await git.commitAll(WT, { message }));
+}
+
+const commit = (ws: RepoWorkspace, files: { path: string; content: string }[], dir = "specs") =>
+  ws.commitDirectory(change(), { dir, files, message: "export specs" });
+
+describe("commitDirectory", () => {
+  test("Directory replaced and committed", async () => {
+    const { git, ws } = await withChange();
+    await seed(git, { "specs/old.md": "old", "specs/keep.md": "k" });
+    const before = must(await git.status(WT)).head;
+    const sha = must(await commit(ws, [spec("specs/keep.md", "new"), spec("specs/new.md")]));
+    const status = must(await git.status(WT));
+    expect(sha).toBe(status.head);
+    const info = must(await git.readCommit(WT, status.head));
+    expect(info.message).toBe("export specs");
+    expect(info.parents).toEqual([before]);
+    expect(must(await git.listFiles(WT, "specs/"))).toEqual(["specs/keep.md", "specs/new.md"]);
+    expect(await git.readFile(WT, "specs/keep.md")).toBe("new");
+    expect(await git.readFile(WT, "specs/old.md")).toBeNull();
+    expect(status.clean).toBe(true);
+  });
+
+  test("Same files make no commit", async () => {
+    const { git, ws } = await withChange();
+    must(await commit(ws, [spec("specs/a.md")]));
+    const head = must(await git.status(WT)).head;
+    expect(must(await commit(ws, [spec("specs/a.md")]))).toBeNull();
+    expect(must(await git.status(WT)).head).toBe(head);
+  });
+
+  test("CRLF content re-commits unchanged", async () => {
+    const { ws } = await withChange();
+    const files = [spec("specs/a.md", "a\r\nb")];
+    expect(must(await commit(ws, files))).not.toBeNull();
+    expect(must(await commit(ws, files))).toBeNull();
+  });
+
+  test("Uncommitted edits inside the directory are replaced", async () => {
+    const { git, ws } = await withChange();
+    await git.writeFile(WT, "specs/x.md", "x");
+    expect(must(await commit(ws, []))).toBeNull();
+    expect(await git.readFile(WT, "specs/x.md")).toBeNull();
+    expect(must(await git.status(WT)).clean).toBe(true);
+  });
+
+  test("Dirty outside the directory is refused", async () => {
+    const { git, ws } = await withChange();
+    await seed(git, { "src/a.ts": "a", "specs/a.md": "a" });
+    const head = must(await git.status(WT)).head;
+    await git.writeFile(WT, "src/a.ts", "changed");
+    expect(code(await commit(ws, [spec("specs/b.md")]))).toBe("dirty");
+    expect(must(await git.status(WT)).head).toBe(head);
+    expect(await git.readFile(WT, "specs/b.md")).toBeNull();
+  });
+
+  test("File outside the directory is refused", async () => {
+    const { git, ws } = await withChange();
+    const bad = [
+      commit(ws, [spec("src/a.ts")]),
+      commit(ws, [spec("specs//a.md")]),
+      commit(ws, [spec("specs/a.md", "1"), spec("specs/a.md", "2")]),
+      commit(ws, [], "../specs"),
+    ];
+    for (const r of await Promise.all(bad)) expect(code(r)).toBe("invalid-name");
+    expect(must(await git.status(WT)).clean).toBe(true);
+    expect(must(await git.listFiles(WT, "specs/"))).toEqual([]);
+  });
+
+  test("Unknown change", async () => {
+    const { ws } = await opened();
+    expect(
+      code(await ws.commitDirectory(change("nope"), { dir: "specs", files: [], message: "m" })),
+    ).toBe("not-found");
+  });
+
+  test("Invalid directory wins over unknown change", async () => {
+    const { ws } = await opened();
+    const r = await ws.commitDirectory(change("nope"), {
+      dir: "../specs",
+      files: [],
+      message: "m",
+    });
+    expect(code(r)).toBe("invalid-name");
+  });
+
+  test("Untracked file outside the directory is dirty", async () => {
+    const { git, ws } = await withChange();
+    await git.writeFile(WT, "notes.txt", "n");
+    expect(code(await commit(ws, [spec("specs/a.md")]))).toBe("dirty");
+  });
+
+  test("directory commit is serialised with unit merges", async () => {
+    const base = new InMemoryGit();
+    base.createRemote(URL_, { "README.md": "x" }, AUTH);
+    let inFlight = 0;
+    let peak = 0;
+    const git = new Proxy(base, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        if (typeof value !== "function") return value;
+        return async (...args: unknown[]) => {
+          inFlight++;
+          peak = Math.max(peak, inFlight);
+          try {
+            await new Promise((r) => setTimeout(r, 0));
+            return await value.apply(target, args);
+          } finally {
+            inFlight--;
+          }
+        };
+      },
+    });
+    const ws = new RepoWorkspace({ git, logger: noopLogger, tracer: noopTracer });
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    must(await ws.openChange(change(), { from: "main" }));
+    const u = must(await ws.openUnit(unit()));
+    await base.writeFile(u.path, "form.ts", "f");
+    must(await base.commitAll(u.path, { message: "form" }));
+    peak = 0;
+    const [a, b] = await Promise.all([commit(ws, [spec("specs/a.md")]), ws.mergeUnit(unit())]);
+    expect(code(a)).toBe("ok");
+    expect(code(b)).toBe("ok");
+    expect(peak).toBe(1);
+  });
+});

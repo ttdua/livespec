@@ -17,3 +17,12 @@ export type { SignalInput, SignalSink } from "./verify/signal.ts";
 export { fsDependencyLinker, type DependencyLinker } from "./verify/dependency-links.ts";
 export { verifyMigrations } from "./verify/migrations.ts";
 export type { VerifyTables } from "./verify/schema.ts";
+export { changeBranch } from "./workspace/names.ts";
+export type { SpecsExportErrorCode } from "./specs-export/errors.ts";
+export {
+  SpecsExport,
+  type SpecsExportDeps,
+  type SpecsExportTarget,
+  type SpecsSource,
+  type SpecsWorkspace,
+} from "./specs-export/specs-export.ts";

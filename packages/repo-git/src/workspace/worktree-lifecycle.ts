@@ -21,6 +21,7 @@ import {
   verifyBaseBranch,
   verifyBasePath,
 } from "./names.ts";
+import { findWorktree } from "./find-worktree.ts";
 import type { Operation } from "./operation.ts";
 import type { ChangeRef, RepoRef, UnitRef } from "./refs.ts";
 
@@ -54,7 +55,7 @@ export class WorktreeLifecycle {
     if (invalid !== null) return invalid;
     const target = { path: unitPath(ref), branch: unitBranch(ref.change, ref.unit) };
     return this.#op.run("openUnit", clonePath(ref), attrs(ref), async () => {
-      const parent = await this.#find(clonePath(ref), {
+      const parent = await findWorktree(this.#git, clonePath(ref), {
         path: changePath(ref),
         branch: changeBranch(ref.change),
       });
@@ -93,7 +94,7 @@ export class WorktreeLifecycle {
     if (invalid !== null) return invalid;
     const target = { path: unitPath(ref), branch: unitBranch(ref.change, ref.unit) };
     return this.#op.run("removeUnit", clonePath(ref), attrs(ref), async () => {
-      const found = await this.#find(clonePath(ref), target);
+      const found = await findWorktree(this.#git, clonePath(ref), target);
       if (!found.ok) return found;
       return this.#remove(
         clonePath(ref),
@@ -159,19 +160,10 @@ export class WorktreeLifecycle {
   }
 
   async #open(clone: string, target: Target, from: string): Out<WorktreeInfo> {
-    const existing = await this.#find(clone, target);
+    const existing = await findWorktree(this.#git, clone, target);
     if (!existing.ok) return existing;
     if (existing.value !== null) return ok(existing.value);
     return this.#git.addWorktree(clone, { ...target, from });
-  }
-
-  /** Match by branch and worktree folder suffix, never by absolute path. */
-  async #find(clone: string, target: Target): Out<WorktreeInfo | null> {
-    const listed = await this.#git.listWorktrees(clone);
-    if (!listed.ok) return listed;
-    const suffix = target.path.slice(target.path.lastIndexOf(WORKTREES));
-    const hit = listed.value.find((w) => w.branch === target.branch && w.path.endsWith(suffix));
-    return ok(hit ?? null);
   }
 
   /**
