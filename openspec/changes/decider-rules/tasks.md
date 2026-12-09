@@ -34,13 +34,13 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 5.1 `BUILD_MODE_SETTINGS` and `decideBuildMode(input)` in `packages/decider/src/rules/build-mode.ts`, tested with the eight-row table from the spec
+- [x] 5.1 `BUILD_MODE_SETTINGS` and `decideBuildMode(input)` in `packages/decider/src/rules/build-mode.ts`, tested with the eight-row table from the spec
 
 ## 6. Caller contract helper
 
 Blocked by: 1
 
-- [ ] 6.1 `orRules(answer, rules)` in `packages/decider/src/fallback.ts`, with a spy test proving the rules are not called on a successful answer and are called once on failure
+- [x] 6.1 `orRules(answer, rules)` in `packages/decider/src/fallback.ts`, with a spy test proving the rules are not called on a successful answer and are called once on failure
 
 ## 7. Model choice
 
