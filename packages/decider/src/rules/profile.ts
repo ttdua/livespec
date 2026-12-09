@@ -1,5 +1,12 @@
 import type { CapabilityTag, Scored, TagNeed } from "@livespec/contracts";
-import type { ImplementerWork, MainWork, ReviewerWork, ShapingWork, Work } from "./work.ts";
+import type {
+  ImplementerWork,
+  MainWork,
+  ReviewerPersona,
+  ReviewerWork,
+  ShapingWork,
+  Work,
+} from "./work.ts";
 
 type InferenceRule = { readonly tag: CapabilityTag; readonly matches: (file: string) => boolean };
 
@@ -23,12 +30,13 @@ const INFERENCE_RULES: readonly InferenceRule[] = [
   },
 ];
 
-/** Tags inferred from unit files: at most one per file, distinct, first-match order. */
+/** Tags inferred from unit files: every matching rule adds its tag; distinct, first-appearance order. */
 export function inferUnitTags(files: readonly string[]): readonly CapabilityTag[] {
   const tags = new Set<CapabilityTag>();
   for (const file of files) {
-    const rule = INFERENCE_RULES.find((candidate) => candidate.matches(file));
-    if (rule) tags.add(rule.tag);
+    for (const rule of INFERENCE_RULES) {
+      if (rule.matches(file)) tags.add(rule.tag);
+    }
   }
   return [...tags];
 }
@@ -72,13 +80,13 @@ function implementerNeeds(work: ImplementerWork): TagNeed[] {
   ]);
 }
 
+const PERSONA_TAGS: Record<ReviewerPersona, Scored> = {
+  security: "security-review",
+  ui: "ui-design",
+};
+
 function reviewerNeeds(work: ReviewerWork): TagNeed[] {
-  const persona =
-    work.persona === "security"
-      ? (["security-review"] as const)
-      : work.persona === "ui"
-        ? (["ui-design"] as const)
-        : [];
+  const persona = work.persona === undefined ? [] : [PERSONA_TAGS[work.persona]];
   return core(["code-review", ...persona]);
 }
 

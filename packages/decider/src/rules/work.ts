@@ -1,4 +1,4 @@
-import type { Difficulty, ModelTier, ModelRef, PhaseKind, Scored } from "@livespec/contracts";
+import type { Difficulty, ModelRef, ModelTier, PhaseKind, Scored } from "@livespec/contracts";
 
 export type ReviewerPersona = "security" | "ui";
 
