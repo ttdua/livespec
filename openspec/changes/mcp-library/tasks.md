@@ -27,9 +27,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Secret source contract suite in `./testing`, run against the in-memory secret source
-- [ ] 4.2 `envThenKeychain` adapter over an env record and a `Keychain` (service `livespec`), warn-and-missing on keychain error; passes the contract suite
-- [ ] 4.3 `bunKeychain` adapter over `Bun.secrets`
+- [x] 4.1 Secret source contract suite in `./testing`, run against the in-memory secret source
+- [x] 4.2 `envThenKeychain` adapter over an env record and a `Keychain` (service `livespec`), warn-and-missing on keychain error; passes the contract suite
+- [x] 4.3 `bunKeychain` adapter over `Bun.secrets`
 
 ## 5. MCP SDK probe
 
