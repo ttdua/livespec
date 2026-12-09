@@ -16,7 +16,7 @@
 - **Branch**: `change/forge-gitea`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; the push creates the remote branch)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/124` (created at finalize; the push created the remote branch)
 
 Deviations from the canonical flow:
 - `git pull` skipped: `change/forge-gitea` had no remote branch before this push.
@@ -33,7 +33,7 @@ Deviations from the canonical flow:
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/124#issuecomment-7538421784)
 
 ---
 
