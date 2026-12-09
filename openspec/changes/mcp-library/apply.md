@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `mcp-library`
-**Iteration**: `2`
-**Applied at**: `2026-12-09 08:10 UTC`
+**Iteration**: `3`
+**Applied at**: `2026-12-09 08:40 UTC`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task and final reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `06a0eb6..<receipt commit>` (iteration 1 `06a0eb6..6b5c22e` incl. its apply and verify receipts; iteration 2 `6b5c22e..5c2113b` incl. the Task 8 artifact commit `4df138e` and the tasks tick; then this receipt)
-- **Count**: `30` (29 before the receipt)
+- **Range**: `06a0eb6..<receipt commit>` (iteration 1 `06a0eb6..6b5c22e` incl. its apply and verify receipts; iteration 2 `6b5c22e..611cb49` incl. the Task 8 artifact commit `4df138e`, the tasks tick and its receipts; iteration 3 `611cb49..7e1282b`; then this receipt)
+- **Count**: see `git log --oneline 06a0eb6..HEAD` (no fixed count, so the receipt commit does not make it stale)
 
 ---
 
@@ -58,8 +58,11 @@ Spec changes during apply:
 | final | sequential | `820a0f6..92acac8` | whole-branch review "with fixes" → fix wave, re-review all addressed | n/a |
 | 8 (iteration 2) | sequential | `4df138e..5c2113b` | approved after 2 fix rounds (root export surface) | n/a |
 | final (iteration 2) | sequential | `06a0eb6..5c2113b` | whole-branch review: ready to merge, 4 cosmetic minors parked | n/a |
+| iteration 3 | sequential | `611cb49..7e1282b` | approved (root entry narrowed to explicit export lists) | n/a |
 
-Full gate at `5c2113b`: `bun run check` exit 0 (3151 tests pass, build ok).
+Full gate at `7e1282b`: `bun run check` exit 0 (3152 tests pass, build ok).
+
+Verify iteration 2 warning resolved in iteration 3: the root entry now uses explicit export lists, so `serversToResolve` and the validation constants (`MAX_NAME_LENGTH`, `MAX_VARIABLES`, `NAME_PATTERN`, `RESERVED_NAMES`) are package-internal again; the iteration 2 ruling that kept the constants public is withdrawn (`validateServer` is public and is what client preflight should call). The root runtime surface is exactly the domain functions listed in `plan.md` plus `MASK`, asserted by `tests/repo/mcp-library-entries.test.ts`.
 
 Verify iteration 1 follow-ups resolved in iteration 2 (Task 8): public surface narrowed, runtime report validation, keychain warn-once, stale-check comparison, store read guards, hostname check, single-pass masking, probe 401 / -32001 tests, scenario-named tests.
 
