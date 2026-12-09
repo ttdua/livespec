@@ -35,8 +35,8 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 Add `@modelcontextprotocol/sdk@1.32.2` to the package; stdio fixture MCP servers (tool `echo` with token check, env recorder, never-answering) under `packages/mcp-library/test/fixtures`
-- [ ] 5.2 `sdkMcpProbe`: stdio and streamable HTTP transports, paginated `tools/list`, timeout with child kill, confined stdio environment, outcomes `start-failed` / `timeout` / `protocol-error`
+- [x] 5.1 Add `@modelcontextprotocol/sdk@1.32.2` to the package; stdio fixture MCP servers (tool `echo` with token check, env recorder, never-answering) under `packages/mcp-library/test/fixtures`
+- [x] 5.2 `sdkMcpProbe`: stdio and streamable HTTP transports, paginated `tools/list`, timeout with child kill, confined stdio environment, outcomes `start-failed` / `timeout` / `protocol-error`
 
 ## 6. MCP library service
 
