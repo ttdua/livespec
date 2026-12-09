@@ -9,12 +9,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Create `packages/mcp-library` (`@livespec/mcp-library`, entries `.`, `./server`, `./fakes`, `./testing`), add it to `apps/web` dependencies, and add `tests/repo/mcp-library-entries.test.ts` and `tests/repo/mcp-library-guard.test.ts`
-- [ ] 2.2 Domain values and server definition validation: name, transport, http URL rule, variables, header placeholders (`invalid-server` with field)
-- [ ] 2.3 Domain opt-in limits (`invalid-setting`) and limit matching (role, phase kind, no phase kind)
-- [ ] 2.4 Domain denial validation, forge/git flag, and secret masking
-- [ ] 2.5 Domain session plan: servers with resolved variables, skipped servers, allowlist and exclude list (pure function over library rows, inventory, denials and resolved values)
-- [ ] 2.6 Ports (`SecretSource`, `Keychain`, `McpProbe`, `ProjectDirectory`) and fakes (in-memory secret source, in-memory keychain, scripted probe, in-memory project directory)
+- [x] 2.1 Create `packages/mcp-library` (`@livespec/mcp-library`, entries `.`, `./server`, `./fakes`, `./testing`), add it to `apps/web` dependencies, and add `tests/repo/mcp-library-entries.test.ts` and `tests/repo/mcp-library-guard.test.ts`
+- [x] 2.2 Domain values and server definition validation: name, transport, http URL rule, variables, header placeholders (`invalid-server` with field)
+- [x] 2.3 Domain opt-in limits (`invalid-setting`) and limit matching (role, phase kind, no phase kind)
+- [x] 2.4 Domain denial validation, forge/git flag, and secret masking
+- [x] 2.5 Domain session plan: servers with resolved variables, skipped servers, allowlist and exclude list (pure function over library rows, inventory, denials and resolved values)
+- [x] 2.6 Ports (`SecretSource`, `Keychain`, `McpProbe`, `ProjectDirectory`) and fakes (in-memory secret source, in-memory keychain, scripted probe, in-memory project directory)
 
 ## 3. SQLite store
 
