@@ -24,17 +24,17 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Add `gitea/forge.ts` `createGiteaForge` (spans `forge.gitea.<op>`, mapper throws → `unavailable`) and issue reads in `gitea/issues.ts` (`listRepositories`, `listOpenIssues`, `searchIssues`, `getIssue`) per design D5, with unit tests
-- [ ] 4.2 Add `gitea/labels.ts` label resolution (read all labels, create missing with `#ededed`, lowest id wins, color normalised to `#rrggbb`) and the issue writes (`createIssue`, `ensureLabel`, `addLabels`, `removeLabel`, `comment`, `closeIssue`) with the marker (design D5, D6), with unit tests
-- [ ] 4.3 Add `gitea/pulls.ts` and `gitea/checks.ts` (`createPullRequest` 409 → `conflict`, `updatePullRequest`, `getPullRequest`, `closePullRequest`, `getChecks` from paginated statuses, `squashMerge` with guard read, `POST …/merge`, 405/409 → `conflict` and sha read-back), with unit tests
-- [ ] 4.4 Add `gitea/factory.ts` `createGiteaForgeFactory` (non-Gitea or no base URL → `invalid`), `gitea/index.ts`, and export from `packages/forge/src/index.ts`, with unit tests
+- [x] 4.1 Add `gitea/forge.ts` `createGiteaForge` (spans `forge.gitea.<op>`, mapper throws → `unavailable`) and issue reads in `gitea/issues.ts` (`listRepositories`, `listOpenIssues`, `searchIssues`, `getIssue`) per design D5, with unit tests
+- [x] 4.2 Add `gitea/labels.ts` label resolution (read all labels, create missing with `#ededed`, lowest id wins, color normalised to `#rrggbb`) and the issue writes (`createIssue`, `ensureLabel`, `addLabels`, `removeLabel`, `comment`, `closeIssue`) with the marker (design D5, D6), with unit tests
+- [x] 4.3 Add `gitea/pulls.ts` and `gitea/checks.ts` (`createPullRequest` 409 → `conflict`, `updatePullRequest`, `getPullRequest`, `closePullRequest`, `getChecks` from paginated statuses, `squashMerge` with guard read, `POST …/merge`, 405/409 → `conflict` and sha read-back), with unit tests
+- [x] 4.4 Add `gitea/factory.ts` `createGiteaForgeFactory` (non-Gitea or no base URL → `invalid`), `gitea/index.ts`, and export from `packages/forge/src/index.ts`, with unit tests
 
 ## 5. Shared cassette harness
 
 Blocked by: 1, 2
 
-- [ ] 5.1 Move `test/github/cassette.ts` to `test/support/cassette.ts` as a forge-neutral harness (`Cassette<M>`, kept headers including `x-total-count`, per-forge `hygiene` hook, optional pause after writes) and keep the GitHub hygiene (`/user/repos` filter, e-mail scrub) in `test/github/`; the GitHub cassette file format and fixture stay unchanged and replay green
-- [ ] 5.2 Add `test/gitea/sandbox.ts`: record/replay mode from `LIVESPEC_GITEA_RECORD`, `LIVESPEC_GITEA_BASE_URL`, `LIVESPEC_GITEA_USER`, `LIVESPEC_GITEA_REPO`, `LIVESPEC_GITEA_TOKEN`, the per-setup head branch through one `POST …/contents` with `new_branch`, and Gitea hygiene (sandbox repo only in `/api/v1/user/repos`, e-mail scrub), with unit tests
+- [x] 5.1 Move `test/github/cassette.ts` to `test/support/cassette.ts` as a forge-neutral harness (`Cassette<M>`, kept headers including `x-total-count`, per-forge `hygiene` hook, optional pause after writes) and keep the GitHub hygiene (`/user/repos` filter, e-mail scrub) in `test/github/`; the GitHub cassette file format and fixture stay unchanged and replay green
+- [x] 5.2 Add `test/gitea/sandbox.ts`: record/replay mode from `LIVESPEC_GITEA_RECORD`, `LIVESPEC_GITEA_BASE_URL`, `LIVESPEC_GITEA_USER`, `LIVESPEC_GITEA_REPO`, `LIVESPEC_GITEA_TOKEN`, the per-setup head branch through one `POST …/contents` with `new_branch`, and Gitea hygiene (sandbox repo only in `/api/v1/user/repos`, e-mail scrub), with unit tests
 
 ## 6. Gitea contract run on recorded fixtures
 
