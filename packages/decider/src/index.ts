@@ -1,1 +1,44 @@
-export {};
+export { type RuleOutcome, orRules } from "./fallback.ts";
+export {
+  BUILD_MODE_SETTINGS,
+  type BuildModeRule,
+  type BuildModeSetting,
+  decideBuildMode,
+} from "./rules/build-mode.ts";
+export type { ModelChoice, ModelRule, RuleCandidate } from "./rules/candidate.ts";
+export { chooseModel, chooseRoundFour } from "./rules/choose-model.ts";
+export {
+  type CutPoints,
+  type CutPointSource,
+  cutPointsFor,
+  MODE_TARGETS,
+  SEED_CUTPOINTS,
+  tierOf,
+  WINDOW_MIN,
+  WINDOW_SIZE,
+} from "./rules/cutpoints.ts";
+export { decideEffort, type EffortRule, workEffort } from "./rules/effort.ts";
+export { FIT_THRESHOLD, fit } from "./rules/fit.ts";
+export {
+  type FixLoopStep,
+  fixLoopStep,
+  type RoundFourOffer,
+  roundFourOffer,
+} from "./rules/fix-loop.ts";
+export { knowledgeScore } from "./rules/knowledge.ts";
+export { inferUnitTags, workProfile } from "./rules/profile.ts";
+export {
+  decideSessionByRules,
+  type RulesSessionDecision,
+  type SessionRulesInput,
+} from "./rules/session.ts";
+export type {
+  ImplementerWork,
+  MainWork,
+  ReviewerPersona,
+  ReviewerWork,
+  ScoutWork,
+  ShapingWork,
+  VerifierWork,
+  Work,
+} from "./rules/work.ts";
