@@ -56,3 +56,14 @@ Blocked by: 4, 5, 6
 - [x] 7.1 Pass the process environment into `composeApp` from `main.ts` and `hooks.server.ts`
 - [x] 7.2 Migrate `mcplibrary`, bind `McpLibraryToken` with `envThenKeychain(bunKeychain)`, `sdkMcpProbe`, the project directory over `ProjectsToken`; fakes in test wiring
 - [x] 7.3 Composition tests: container token resolves, migrations applied on a pre-existing data dir, environment variable reaches a planned session and not the database
+
+## 8. Verify follow-ups: export surface, runtime report validation, hardening
+
+Blocked by: 7
+
+- [ ] 8.1 Narrow the public surface: root entry stops exporting `PLACEHOLDER`; `./server` exports only `mcpLibraryMigrations` and `McpLibraryTables` from the store
+- [ ] 8.2 Runtime report validation: drop invalid reported names with one `warn` each, keep the valid ones
+- [ ] 8.3 Keychain failure warns at most once per variable per source
+- [ ] 8.4 Stale-check comparison uses only `name`, `transport` and `variables`, so concurrent checks of one server both store
+- [ ] 8.5 Store read hardening: no silent defaults in `toCheck`; checked reads of `outcome`, `role`, `kind`; URL host check uses `hostname`; single-pass masking; `as never` cast removed from the store test
+- [ ] 8.6 Probe tests for an HTTP 401 response (`start-failed`) and the `-32001` mapping (`timeout`); rename the five env/guard/contract tests to their scenario names

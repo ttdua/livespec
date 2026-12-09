@@ -218,6 +218,29 @@
 
 ---
 
+## Task 8: Verify follow-ups — implements 8
+
+**Covers:** 8.1, 8.2, 8.3, 8.4, 8.5, 8.6
+**Difficulty:** Normal
+**Blocked by:** Task 7
+
+**Files:**
+- Modify: `packages/mcp-library/src/index.ts`, `src/domain/values.ts`, `src/domain/plan.ts`, `src/domain/server-definition.ts` (placeholder regex becomes module-private: a `placeholders(template)` helper in `server-definition.ts` or a non-exported constant), `src/server/index.ts`, `tests/repo/mcp-library-entries.test.ts`
+- Create: `packages/mcp-library/src/domain/report.ts` (+ `report.test.ts`): `sanitizeReport(r: RuntimeReport): { report: RuntimeReport; dropped: readonly string[] }` reusing the name rule of `validateDenial` (extract a shared `isValidToolName(name)` in `domain/denials.ts`)
+- Modify: `src/server/runtime.ts` (+ `runtime.test.ts`), `src/adapters/env-then-keychain.ts` (+ test), `src/server/check.ts` (+ `check.test.ts`), `src/store/servers-repository.ts`, `src/store/denials-repository.ts`, `src/store/json.ts`, `src/store/repository.test.ts`, `src/domain/mask.ts` (+ test), `src/adapters/sdk-probe.test.ts`, `src/adapters/env-then-keychain.test.ts`, `src/fakes/secret-source.test.ts`, `tests/repo/mcp-library-guard.test.ts`
+
+**Interfaces:** No public contract change: `McpLibrary`, `McpProbe`, `SecretSource` keep their shapes. Public surface after 8.1: root `.` exports the domain functions and types, ports and `MASK`; `./server` exports `mcpLibraryMigrations`, `McpLibraryTables`, `createMcpLibrary`, `McpLibrary`, `McpLibraryErrorCode`, `McpLibraryDeps`, `envThenKeychain`, `bunKeychain`, `sdkMcpProbe`.
+
+- [ ] **Step 1 (8.1):** In `mcp-library-entries.test.ts` assert `"PLACEHOLDER" in await import("@livespec/mcp-library")` is false and `"mcpLibraryRepository" in await import("@livespec/mcp-library/server")` is false → FAIL; make the regex module-private and drop the repository export (`server/deps.ts` imports it from `../store/index.ts`) → PASS.
+- [ ] **Step 2 (8.2):** `report.test.ts` and `runtime.test.ts` "Invalid names are dropped" (servers `notes`, `bad,name`; tools `web_search`, `*`, `-x` → stored `notes` + `web_search`; three `warn` entries each with fields `agent: "pi"` and `name`) and `plan.test.ts` "Planned allowlist stays valid" (report server `a,b` → no list entry contains `,`) → FAIL; implement `sanitizeReport`, call it in `reportRuntimeTools` before saving, log each dropped name → PASS.
+- [ ] **Step 3 (8.3):** `env-then-keychain.test.ts` "Locked keychain warns once per variable" (throwing keychain; `DOCS_TOKEN` ×3, `API_KEY` ×1 → exactly 2 warns) → FAIL; keep a per-source `Set` of warned names → PASS.
+- [ ] **Step 4 (8.4):** `check.test.ts` "concurrent checks of one server both store": a ScriptedProbe that, during the first check, runs a second `checkServer` to completion; afterwards the stored check is the first check's result and no `server-not-found` is returned → FAIL; compare only `name`, `transport`, `variables` → PASS.
+- [ ] **Step 5 (8.5):** `repository.test.ts`: a row with `check_outcome` set and `checked_at` null makes the read throw naming `mcp_servers <name> checked_at`; a row with `check_outcome = "bogus"` throws naming `check_outcome`; a denial row with role `designer` or kind `bogus` throws → FAIL; implement guards in `json.ts`-style helpers → PASS. `server-definition.test.ts`: `http://localhost:3000/mcp` and `http://[::1]:8080/mcp` stay valid after switching to `parsed.hostname` (note `URL.hostname` of `[::1]` is `[::1]`). `mask.test.ts`: values `*` and `a*` over `a* *` → `*** ***` (single pass with an escaped alternation regex, longest first). Replace `"review" as never` with `"review" as PhaseKind`.
+- [ ] **Step 6 (8.6):** `sdk-probe.test.ts`: HTTP server answering 401 → `start-failed`; a `raw-server.ts` mode answering `tools/list` with error code -32001 → `timeout`. Rename tests to scenario names: "Environment wins", "Keychain fallback", "Locked keychain is missing", "Domain stays free of infrastructure", and `describeSecretSourceContract` suite title "Secret sources behave alike".
+- [ ] **Step 7:** `bun run check` → PASS; run `sdk-probe.test.ts` and `check.test.ts` 3× consecutively. Commit per step (conventional commits).
+
+---
+
 ## Scenario → test
 
 **mcp-library**
@@ -240,6 +263,7 @@
 - Environment wins → `src/adapters/env-then-keychain.test.ts`
 - Keychain fallback → `src/adapters/env-then-keychain.test.ts`
 - Locked keychain is missing → `src/adapters/env-then-keychain.test.ts`
+- Locked keychain warns once per variable → `src/adapters/env-then-keychain.test.ts`
 - Default is off → `src/server/opt-ins.test.ts`
 - Unknown project is refused → `src/server/opt-ins.test.ts`
 - Empty role limit is refused → `src/server/opt-ins.test.ts`
@@ -251,6 +275,8 @@
 - Missing variable → `src/server/check.test.ts`
 - Daemon variable is not inherited → `src/adapters/sdk-probe.test.ts`
 - Report replaces the previous one → `src/server/runtime.test.ts`
+- Invalid names are dropped → `src/server/runtime.test.ts` (+ `src/domain/report.test.ts`)
+- Planned allowlist stays valid → `src/server/plan.test.ts`
 - Forge names are flagged → `src/server/queries.test.ts` (+ `src/domain/flags.test.ts`)
 - Flag is not a denial → `src/server/plan.test.ts`
 - Denial survives a new report → `src/server/runtime.test.ts`

@@ -91,7 +91,7 @@ The library SHALL store only variable names. A variable value, and a header afte
 - **THEN** the stored check message contains `***` in its place and not the value
 
 ### Requirement: Environment then keychain
-The provided secret source SHALL return, for a variable name, the process environment's value when it is set and non-empty, and otherwise the OS keychain entry with service `livespec` and that name. A keychain read that fails SHALL be logged as a `warn` entry naming the variable, not the value, and treated as missing.
+The provided secret source SHALL return, for a variable name, the process environment's value when it is set and non-empty, and otherwise the OS keychain entry with service `livespec` and that name. A keychain read that fails SHALL be treated as missing and logged as a `warn` entry naming the variable, not the value, at most once per variable for the life of the source.
 
 #### Scenario: Environment wins
 - **WHEN** the environment holds `DOCS_TOKEN=env-value` and the keychain holds `keychain-value` for it
@@ -104,6 +104,10 @@ The provided secret source SHALL return, for a variable name, the process enviro
 #### Scenario: Locked keychain is missing
 - **WHEN** the environment has no `DOCS_TOKEN` and the keychain read throws
 - **THEN** the source returns nothing and one `warn` entry naming `DOCS_TOKEN` is logged
+
+#### Scenario: Locked keychain warns once per variable
+- **WHEN** the keychain read throws for every name, and the source is asked for `DOCS_TOKEN` three times and `API_KEY` once
+- **THEN** exactly two `warn` entries are logged, one naming `DOCS_TOKEN` and one naming `API_KEY`
 
 ### Requirement: Project opt-in
 A library server SHALL reach no project until the project opts in. A project SHALL be able to opt in to a server, optionally limited to a non-empty subset of `SESSION_ROLES` and a non-empty subset of `PHASE_KINDS`, change those limits, and opt out. Opting in for an unknown project MUST fail with `project-not-found`, for an unknown server with `server-not-found`, and with an unknown role or phase kind or an empty limit list with `invalid-setting`; a failed call MUST leave the opt-ins unchanged.
@@ -163,6 +167,17 @@ The library SHALL record, per agent, the runtime's own MCP servers (each with it
 #### Scenario: Report replaces the previous one
 - **WHEN** agent `pi` reports servers `github` and `notes`, and then reports only `notes`
 - **THEN** `pi`'s inventory lists only `notes`, with the second report's time
+
+### Requirement: Runtime report validation
+A reported runtime server name or tool name that is empty, contains `,` or `*`, or starts with `+` or `-` MUST be dropped from the stored report, because it would make the session's tool allowlist invalid for the agent adapter. Each dropped name SHALL be logged as one `warn` entry with the agent id and the name; the valid names of the same report MUST still be stored. A server whose name is dropped is dropped with its tools.
+
+#### Scenario: Invalid names are dropped
+- **WHEN** agent `pi` reports servers `notes` and `bad,name`, and extension tools `web_search`, `*` and `-x`
+- **THEN** `pi`'s inventory lists server `notes` and tool `web_search` only, and three `warn` entries name `bad,name`, `*` and `-x` with agent `pi`
+
+#### Scenario: Planned allowlist stays valid
+- **WHEN** agent `pi` reported a server named `a,b` and a session of a project of `pi` is planned
+- **THEN** no allowlist or exclude-list entry contains `,`
 
 ### Requirement: Forge and git flag
 A runtime MCP server SHALL be flagged when its name, split on characters other than letters and digits and compared case-insensitively, has a part equal to `git`, `github`, `gh`, `gitlab`, `gitea`, `forgejo`, `codeberg` or `bitbucket`. A flag MUST NOT deny the server by itself.
