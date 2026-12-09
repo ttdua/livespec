@@ -59,5 +59,5 @@ Blocked by: 2, 4
 
 Blocked by: 3, 5, 6, 7, 8
 
-- [ ] 9.1 Tests and `decideSessionByRules(input)` in `packages/decider/src/rules/session.ts`, combining profile, knowledge score, cut points, model and effort: round-four path limited to the offer's efforts, reviewer avoidance wiring, window and frontier paths, repeatability
-- [ ] 9.2 Export the public API from `packages/decider/src/index.ts` and run `bun run check`
+- [x] 9.1 Tests and `decideSessionByRules(input)` in `packages/decider/src/rules/session.ts`, combining profile, knowledge score, cut points, model and effort: round-four path limited to the offer's efforts, reviewer avoidance wiring, window and frontier paths, repeatability
+- [x] 9.2 Export the public API from `packages/decider/src/index.ts` and run `bun run check`
