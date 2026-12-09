@@ -210,6 +210,15 @@ describe("retries", () => {
     expect(t.sleeps).toEqual([0]);
   });
 
+  test("403 with retry-after waits and repeats", async () => {
+    const t = setup([
+      { status: 403, headers: { "retry-after": "2" } },
+      { status: 200, body: {} },
+    ]);
+    expect(code(await t.http.request(GET))).toBe("ok");
+    expect(t.sleeps).toEqual([2000]);
+  });
+
   test("a second 429 is rate-limited", async () => {
     const t = setup([
       { status: 429, headers: { "retry-after": "1" } },
@@ -231,14 +240,17 @@ describe("retries", () => {
 });
 
 describe("logs", () => {
-  test("no token, path without query", async () => {
+  test("records carry op, method, path, status and attempt, never the token or query", async () => {
     const t = setup([{ status: 401 }, { status: 401 }]);
     await t.http.request({ ...GET, query: { q: "secret" } });
-    expect(t.records.length).toBeGreaterThan(0);
     const text = JSON.stringify(t.records);
     expect(text).not.toContain("t1");
     expect(text).not.toContain("secret");
-    expect(text).toContain("/repos/acme/app/issues");
+    const fields = t.records.map((r) => r.fields);
+    expect(fields).toEqual([
+      { op: "getThing", method: "GET", path: "/repos/acme/app/issues", attempt: 1, status: 401 },
+      { op: "getThing", method: "GET", path: "/repos/acme/app/issues", attempt: 2, status: 401 },
+    ]);
   });
 });
 
