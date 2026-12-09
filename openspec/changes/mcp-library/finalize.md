@@ -15,8 +15,8 @@
 
 - **Branch**: `change/mcp-library`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (the feature branch was pushed; this is the first push, so no PR existed before finalize, see PR URL)
-- **PR URL**: N/A at the time of writing; set after the step 11 prompt
+- **Final state**: `pr-updated` (first push of the feature branch; no spec pre-review PR existed, so the PR was opened at the step 11 prompt)
+- **PR URL**: https://github.com/ttdua/livespec/pull/126
 
 ---
 
@@ -28,12 +28,13 @@
 Deviations from the canonical steps:
 - Step 3 `git pull` was skipped because `change/mcp-library` had no upstream on `origin` before this finalize.
 - Steps 6 and 7 deferred to `wt remove` per AGENTS.md (see Cleanup).
+- PR title follows the repository convention `feat(<change>): <outcome>` instead of the generated `feat(mcp-library): mcp-library`, at the user's request; the body closes #63.
 
 ---
 
 ## PR comment
 
-- **PR comment status**: set after the step 11 prompt
+- **PR comment status**: `posted`
 
 ---
 
