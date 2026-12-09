@@ -1,4 +1,16 @@
-## ADDED Requirements
+# verify-runner Specification
+
+## Purpose
+
+Defines the application's runner for a unit's `Verify` command in `@livespec/repo-git`:
+- the Bun `VerifyPort` adapter;
+- background runs in a change worktree, a unit worktree, or a temporary worktree on `Base` with linked dependency folders, never touching the change worktree;
+- red, green and cannot-run evidence stored as `verify_runs` records with a redacted output tail, listed per change in one read;
+- memoised base runs for `verify-red-on-base`;
+- live `verify.started`, throttled `verify.output` and `verify.finished` events, and the `signal` Input for the change's session;
+- redaction of known tokens, cancellation, recovery of interrupted runs at start, shutdown on scope disposal, observability and the composition binding.
+
+## Requirements
 
 ### Requirement: Bun Verify adapter
 `@livespec/repo-git` SHALL provide `BunVerify`, a `VerifyPort` adapter. It runs the command line with `/bin/sh -c` in the request's directory, with standard input closed and standard output and error combined. It maps exits as the `VerifyPort` contract defines: 127 is `not-found`, a failed spawn is `spawn-error`, 0 is `green`, and any other exit or a signal the adapter did not send is `red`. It SHALL pass the `VerifyPort` contract suite.
