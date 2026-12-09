@@ -55,5 +55,5 @@ Blocked by: 4
 
 Blocked by: 6, 7
 
-- [ ] 8.1 Update `packages/forge/README.md` with the Gitea adapter and its record script
-- [ ] 8.2 Run `bun run check` and fix every failure
+- [x] 8.1 Update `packages/forge/README.md` with the Gitea adapter and its record script
+- [x] 8.2 Run `bun run check` and fix every failure
