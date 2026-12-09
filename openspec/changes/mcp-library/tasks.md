@@ -53,6 +53,6 @@ Blocked by: 2, 3, 5
 
 Blocked by: 4, 5, 6
 
-- [ ] 7.1 Pass the process environment into `composeApp` from `main.ts` and `hooks.server.ts`
-- [ ] 7.2 Migrate `mcplibrary`, bind `McpLibraryToken` with `envThenKeychain(bunKeychain)`, `sdkMcpProbe`, the project directory over `ProjectsToken`; fakes in test wiring
-- [ ] 7.3 Composition tests: container token resolves, migrations applied on a pre-existing data dir, environment variable reaches a planned session and not the database
+- [x] 7.1 Pass the process environment into `composeApp` from `main.ts` and `hooks.server.ts`
+- [x] 7.2 Migrate `mcplibrary`, bind `McpLibraryToken` with `envThenKeychain(bunKeychain)`, `sdkMcpProbe`, the project directory over `ProjectsToken`; fakes in test wiring
+- [x] 7.3 Composition tests: container token resolves, migrations applied on a pre-existing data dir, environment variable reaches a planned session and not the database
