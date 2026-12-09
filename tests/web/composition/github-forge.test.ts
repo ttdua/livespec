@@ -15,6 +15,7 @@ import {
   GithubForgeFactoryToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { verifyFakes } from "./verify-fakes.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
 const disposers: Array<() => PromiseLike<void>> = [];
@@ -35,6 +36,7 @@ async function setup() {
     tracer: noopTracer,
     forge,
     git: new InMemoryGit(),
+    ...verifyFakes(),
     skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
   });
   const connections = app.resolve(ForgeConnectionsToken);
