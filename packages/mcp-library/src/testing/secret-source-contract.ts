@@ -6,7 +6,7 @@ export function describeSecretSourceContract(
   label: string,
   make: (values: Record<string, string>) => SecretSource,
 ): void {
-  describe(`SecretSource contract: ${label}`, () => {
+  describe(`Secret sources behave alike: ${label}`, () => {
     test("a known name returns its value", async () => {
       expect(await make({ DOCS_TOKEN: "v1" }).get("DOCS_TOKEN")).toBe("v1");
     });

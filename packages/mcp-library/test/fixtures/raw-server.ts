@@ -23,6 +23,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     });
   } else if (msg.method === "tools/list") {
     if (mode === "malformed") send({ jsonrpc: "2.0", id: msg.id, result: { tools: "nope" } });
-    else send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "boom" } });
+    else if (mode === "timeout-code") {
+      send({ jsonrpc: "2.0", id: msg.id, error: { code: -32001, message: "request timed out" } });
+    } else send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "boom" } });
   }
 });

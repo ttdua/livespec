@@ -70,6 +70,14 @@ describe("sdkMcpProbe stdio", () => {
     },
   );
 
+  test("tools/list error -32001 is timeout", async () => {
+    const r = await sdkMcpProbe().listTools(
+      stdio("raw-server.ts", { FIXTURE_MODE: "timeout-code" }),
+      { timeoutMs: 8000 },
+    );
+    expect(r.ok === false && r.error.code).toBe("timeout");
+  });
+
   test("Command that cannot start", async () => {
     const r = await sdkMcpProbe().listTools(
       { transport: "stdio", name: "nx", command: "/nonexistent/mcp-cmd", args: [], env: {} },
@@ -130,6 +138,19 @@ describe("sdkMcpProbe http", () => {
         { timeoutMs: 8000 },
       );
       expect(r).toEqual({ ok: true, value: [{ name: "ping", description: "Ping" }] });
+    } finally {
+      await http.stop(true);
+    }
+  });
+
+  test("HTTP 401 is start-failed", async () => {
+    const http = Bun.serve({ port: 0, fetch: () => new Response("denied", { status: 401 }) });
+    try {
+      const r = await sdkMcpProbe().listTools(
+        { transport: "http", name: "h", url: `http://127.0.0.1:${http.port}/mcp`, headers: {} },
+        { timeoutMs: 8000 },
+      );
+      expect(r.ok === false && r.error.code).toBe("start-failed");
     } finally {
       await http.stop(true);
     }

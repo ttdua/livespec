@@ -30,7 +30,7 @@ describeSecretSourceContract("envThenKeychain", (v) =>
 );
 
 describe("envThenKeychain", () => {
-  test("environment wins over the keychain", async () => {
+  test("Environment wins", async () => {
     const source = envThenKeychain({
       env: { DOCS_TOKEN: "env-value" },
       keychain: new InMemoryKeychain({ "livespec/DOCS_TOKEN": "keychain-value" }),
@@ -39,7 +39,7 @@ describe("envThenKeychain", () => {
     expect(await source.get("DOCS_TOKEN")).toBe("env-value");
   });
 
-  test("keychain is the fallback under service livespec", async () => {
+  test("Keychain fallback", async () => {
     const source = envThenKeychain({
       env: {},
       keychain: new InMemoryKeychain({ "livespec/DOCS_TOKEN": "keychain-value" }),
@@ -57,7 +57,7 @@ describe("envThenKeychain", () => {
     expect(await source.get("DOCS_TOKEN")).toBe("keychain-value");
   });
 
-  test("a locked keychain is missing and warns once without a value", async () => {
+  test("Locked keychain is missing", async () => {
     const logger = recordingLogger();
     const source = envThenKeychain({
       env: {},

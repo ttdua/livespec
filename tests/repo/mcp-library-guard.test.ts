@@ -73,7 +73,7 @@ export function findMcpLibraryViolations(files: SourceFile[]): string[] {
 }
 
 describe("mcp-library guard", () => {
-  test("invariant holds on the repository", async () => {
+  test("Domain stays free of infrastructure", async () => {
     const files: SourceFile[] = [];
     for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
