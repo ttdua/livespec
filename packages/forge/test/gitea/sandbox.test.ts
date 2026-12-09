@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { err, ok } from "@livespec/contracts";
+import type { GiteaHttp, GiteaRequest } from "../../src/gitea/http.ts";
+import { createGiteaSandbox, giteaFixtureMode, giteaHygiene } from "./sandbox.ts";
+
+const env = {
+  LIVESPEC_GITEA_RECORD: "1",
+  LIVESPEC_GITEA_BASE_URL: "http://127.0.0.1:3001/",
+  LIVESPEC_GITEA_USER: "livespec",
+  LIVESPEC_GITEA_REPO: "livespec/sandbox",
+  LIVESPEC_GITEA_TOKEN: "t",
+};
+
+describe("giteaFixtureMode", () => {
+  test("replays by default", () => {
+    expect(giteaFixtureMode({})).toEqual({ kind: "replay" });
+  });
+  test("records with all five variables, host from the base URL", () => {
+    expect(giteaFixtureMode(env)).toEqual({
+      kind: "record",
+      baseUrl: "http://127.0.0.1:3001/",
+      host: "127.0.0.1:3001",
+      owner: "livespec",
+      name: "sandbox",
+      user: "livespec",
+      token: "t",
+    });
+  });
+  test("throws naming the variables when one is missing", () => {
+    const { LIVESPEC_GITEA_TOKEN: _drop, ...rest } = env;
+    expect(() => giteaFixtureMode(rest)).toThrow("LIVESPEC_GITEA_TOKEN");
+  });
+});
+
+describe("createGiteaSandbox", () => {
+  const make = (calls: GiteaRequest[]) =>
+    createGiteaSandbox({
+      http: {
+        request: async (r: GiteaRequest) => {
+          calls.push(r);
+          return ok({ status: 201, headers: new Headers(), body: {} });
+        },
+      } as unknown as GiteaHttp,
+      repo: { owner: "livespec", name: "sandbox" },
+      baseBranch: "main",
+      runId: "r1",
+    });
+
+  test("commits a file on a new branch per call", async () => {
+    const calls: GiteaRequest[] = [];
+    const sb = make(calls);
+    expect(await sb.nextHeadBranch()).toBe("livespec-fixture/r1-1");
+    expect(await sb.nextHeadBranch()).toBe("livespec-fixture/r1-2");
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/repos/livespec/sandbox/contents/fixtures/r1-1.txt",
+      body: {
+        branch: "main",
+        new_branch: "livespec-fixture/r1-1",
+        message: "fixture r1-1",
+        content: "MQ==",
+      },
+    });
+    expect(calls[1]?.path).toBe("/repos/livespec/sandbox/contents/fixtures/r1-2.txt");
+  });
+
+  test("a failed request throws", async () => {
+    const sb = createGiteaSandbox({
+      http: {
+        request: async () => err({ code: "unavailable", message: "down" }),
+      } as unknown as GiteaHttp,
+      repo: { owner: "livespec", name: "sandbox" },
+      baseBranch: "main",
+      runId: "r1",
+    });
+    await expect(sb.nextHeadBranch()).rejects.toThrow("sandbox setup failed");
+  });
+});
+
+describe("giteaHygiene", () => {
+  test("keeps only the sandbox repo and redacts emails", () => {
+    const body = [
+      { full_name: "livespec/sandbox", owner: { email: "a@b.c" } },
+      { full_name: "other/secret" },
+    ];
+    const out = giteaHygiene("livespec/sandbox")({
+      request: { method: "GET", path: "/api/v1/user/repos?limit=50&page=1" },
+      response: { status: 200, headers: {}, body },
+    });
+    expect(out.response.body).toEqual([
+      { full_name: "livespec/sandbox", owner: { email: "redacted@example.invalid" } },
+    ]);
+  });
+});
