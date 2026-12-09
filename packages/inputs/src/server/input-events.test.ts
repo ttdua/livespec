@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { DomainEvent } from "@livespec/contracts";
 import { enqueue, must, testbeds } from "../../test/delivery-fixtures.ts";
 import { sqliteInputsRepositories } from "../store/index.ts";
-import { failOnceMarkDelivered, type InputsTestbed } from "../testing.ts";
+import { failingMarkRead, failOnceMarkDelivered, type InputsTestbed } from "../testing.ts";
 
 const setup = testbeds();
 
@@ -87,5 +87,103 @@ describe("delivery events", () => {
     });
     expect((await t.delivery.deliver(s, { wake: true })).ok).toBe(true);
     expect(again).toBeDefined();
+  });
+});
+
+describe("read events", () => {
+  test("a waking Input publishes read once the turn starts", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1");
+    t.delivery.watch(s);
+    const id = await enqueue(t, s, "answer");
+    must(await t.delivery.deliver(s, { wake: true }));
+    await t.delivery.settled(s);
+    expect(
+      stateEvents(t).map((e) => [e.payload.inputId, e.payload.state, e.payload.sessionId]),
+    ).toEqual([
+      [id, "delivered", s],
+      [id, "read", s],
+    ]);
+  });
+
+  test("a steered Input publishes read when the turn completes", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    t.delivery.watch(s);
+    const id = await enqueue(t, s, "signal");
+    must(await t.delivery.deliver(s, { wake: true }));
+    await t.delivery.settled(s);
+    expect(stateEvents(t).map((e) => e.payload.state)).toEqual(["delivered"]);
+    t.port.finishTurn(s);
+    await t.delivery.settled(s);
+    expect(stateEvents(t).map((e) => [e.payload.inputId, e.payload.state])).toEqual([
+      [id, "delivered"],
+      [id, "read"],
+    ]);
+  });
+
+  test("a failing markRead publishes nothing", async () => {
+    const t = await setup({ repos: failingMarkRead(sqliteInputsRepositories) });
+    const s = await t.openSession("s-1", "running");
+    t.delivery.watch(s);
+    await enqueue(t, s, "signal");
+    must(await t.delivery.deliver(s, { wake: true }));
+    t.port.finishTurn(s);
+    await t.delivery.settled(s);
+    expect(stateEvents(t).map((e) => e.payload.state)).toEqual(["delivered"]);
+  });
+});
+
+describe("transfer events", () => {
+  test("Transfer publishes per moved Input", async () => {
+    const t = await setup();
+    const s1 = await t.openSession("s-1", "running");
+    const s2 = await t.openSession("s-2");
+    t.delivery.watch(s1);
+    const read = await enqueue(t, s1, "signal");
+    must(await t.delivery.deliver(s1, { wake: true }));
+    t.port.finishTurn(s1);
+    await t.delivery.settled(s1);
+    const a = await enqueue(t, s1, "instruction");
+    const b = await enqueue(t, s1, "notice");
+    const before = stateEvents(t).length;
+    expect(must(await t.delivery.transfer(s1, s2))).toEqual([a, b]);
+    const events = stateEvents(t).slice(before);
+    expect(events.map((e) => [e.payload.inputId, e.payload.sessionId, e.payload.state])).toEqual([
+      [a, s2, "transferred"],
+      [b, s2, "transferred"],
+    ]);
+    expect(events.every((e) => e.projectId === "p-1")).toBe(true);
+    expect(events.some((e) => e.payload.inputId === read)).toBe(false);
+  });
+
+  test("Refused or repeated changes publish nothing", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    await enqueue(t, s, "instruction");
+    expect((await t.delivery.transfer(s, s)).ok).toBe(false);
+    expect(stateEvents(t)).toEqual([]);
+  });
+});
+
+describe("lifecycle events", () => {
+  test("Lifecycle publishes one event per transition", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    t.delivery.watch(s);
+    const id = await enqueue(t, s, "instruction");
+    must(await t.delivery.deliver(s, { wake: true }));
+    t.port.finishTurn(s);
+    await t.delivery.settled(s);
+    must(await t.queue.acknowledge(id));
+    must(await t.queue.acknowledge(id));
+    const mine = t.bus.published.filter((e) => (e.payload as { inputId?: unknown }).inputId === id);
+    expect(mine.map((e) => [e.type, (e.payload as { state?: string }).state])).toEqual([
+      ["input.queued", undefined],
+      ["input.state-changed", "delivered"],
+      ["input.state-changed", "read"],
+      ["input.state-changed", "acknowledged"],
+    ]);
+    expect(stateEvents(t).every((e) => e.payload.sessionId === s)).toBe(true);
   });
 });

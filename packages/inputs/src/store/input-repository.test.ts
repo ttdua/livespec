@@ -37,6 +37,8 @@ function record(over: Partial<NewInputRecord> = {}): NewInputRecord {
   };
 }
 
+const ref = (i: Input) => ({ id: i.id, projectId: i.projectId });
+
 const put = async (over: Partial<NewInputRecord> = {}): Promise<Input> =>
   (await repo.insertOrGet(record(over))).input;
 
@@ -123,7 +125,7 @@ describe("markRead", () => {
     const c = await put({ sessionId: S2 });
     await repo.markDelivered(a.id, S1, "started", at(10));
     await repo.markDelivered(c.id, S2, "started", at(10));
-    expect(await repo.markRead([a.id, b.id, c.id], S1, at(11))).toEqual([a.id]);
+    expect(await repo.markRead([a.id, b.id, c.id], S1, at(11))).toEqual([ref(a)]);
     expect((await repo.find(a.id))?.state).toBe("read");
     expect((await repo.find(b.id))?.state).toBe("queued");
     expect((await repo.find(c.id))?.state).toBe("delivered");
@@ -172,7 +174,7 @@ describe("transfer", () => {
     await repo.markRead([c.id], S1, at(11));
     await repo.markDelivered(d.id, S1, "started", at(10));
     await repo.acknowledge(d.id, at(11));
-    expect(await repo.transfer(S1, S2, at(20))).toEqual([a.id, b.id]);
+    expect(await repo.transfer(S1, S2, at(20))).toEqual([ref(a), ref(b)]);
     const moved = await repo.find(b.id);
     expect(moved?.state).toBe("queued");
     expect(moved?.sessionId).toBe(S2);
