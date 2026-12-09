@@ -14,7 +14,8 @@ import {
   replayFetch,
   saveCassette,
   type Cassette,
-} from "../../test/github/cassette.ts";
+} from "../../test/support/cassette.ts";
+import { githubHygiene } from "../../test/github/hygiene.ts";
 import { createSandbox, fixtureMode } from "../../test/github/sandbox.ts";
 import { ok } from "@livespec/contracts";
 import { createGithubForge } from "./forge.ts";
@@ -50,7 +51,10 @@ function recordHarness(mode: Extract<ReturnType<typeof fixtureMode>, { kind: "re
     runId: Date.now().toString(36),
     baseBranch: BASE_BRANCH,
   };
-  const recorder = recordingFetch(globalThis.fetch, meta, () => knownTokens.list(), {
+  const recorder = recordingFetch(globalThis.fetch, {
+    meta,
+    tokens: () => knownTokens.list(),
+    hygiene: githubHygiene(meta.repo),
     settleWritesMs: 8000,
   });
   return {
