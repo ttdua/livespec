@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts/fakes";
 import { idOf, type DomainEvent, type VerifyPort } from "@livespec/contracts";
 import { docsMigrations } from "@livespec/durable-docs";
+import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
@@ -46,6 +47,7 @@ import {
   IdGeneratorToken,
   InputQueueToken,
   McpHandlerToken,
+  McpLibraryToken,
   ModelPoolsToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -82,6 +84,7 @@ const MODULES = [
   poolsMigrations,
   usageMigrations,
   skillsMigrations,
+  mcpLibraryMigrations,
   dialogsMigrations,
 ];
 
@@ -119,6 +122,7 @@ describe("wireApp", () => {
     app.resolve(UsageSettingsToken);
     app.resolve(RetentionSweepToken);
     expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
+    expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
     expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
@@ -133,6 +137,48 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("MCP library without adapters resolves no variable", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    const projectId = added.ok ? added.value.id : undefined;
+    const library = app.resolve(McpLibraryToken);
+    await library.addServer({
+      name: "docs",
+      transport: { kind: "stdio", command: "/usr/local/bin/docs-mcp", args: [] },
+      variables: ["DOCS_TOKEN"],
+    });
+    await library.optIn(projectId as never, "docs");
+    const planned = await library.planSession({
+      projectId: projectId as never,
+      agentId: idOf("agent", "pi"),
+      role: "main",
+      baseTools: [],
+    });
+    expect(planned.ok && planned.value.mcpServers).toEqual([]);
+    expect(planned.ok && planned.value.skipped).toEqual([
+      { name: "docs", reason: "missing-variable", variables: ["DOCS_TOKEN"] },
+    ]);
     await app.dispose();
   });
 

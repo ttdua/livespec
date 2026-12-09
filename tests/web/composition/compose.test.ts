@@ -16,9 +16,11 @@ import {
   type KnownTokens,
 } from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
+import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
+import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
@@ -48,6 +50,7 @@ import {
   TokenSourceToken,
   LoggerToken,
   McpHandlerToken,
+  McpLibraryToken,
   ModelPoolsToken,
   RetentionSweepToken,
   UsagePricesToken,
@@ -97,7 +100,13 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   knownTokens,
 });
 const compose = (c: AppConfig, deps: Partial<Parameters<typeof composeApp>[1]> = {}) =>
-  composeApp(c, { home: "/home/u", forge: forgeDeps, ...deps });
+  composeApp(c, {
+    home: "/home/u",
+    env: {},
+    keychain: new InMemoryKeychain(),
+    forge: forgeDeps,
+    ...deps,
+  });
 const config = (overrides: DeepPartial<AppConfig> = {}) =>
   testAppConfig({
     ...overrides,
@@ -153,6 +162,7 @@ describe("composeApp", () => {
     app.resolve(RetentionSweepToken);
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     app.resolve(SkillLibraryToken);
+    expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
     app.resolve(DialogItemSourcesToken);
     app.resolve(AttentionSourceToken);
@@ -170,6 +180,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612100100_usage_create_tables");
     expect(applied).toContain("202612110000_skills_create_tables");
     expect(applied).toContain("202612120000_dialogs_create_drafts");
+    expect(applied).toContain("202612150000_mcplibrary_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -431,6 +442,69 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
       [],
     );
+  });
+
+  test("Data directory from before the mcplibrary migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    expect(await app.resolve(StoreToken).selectFrom("mcp_servers").selectAll().execute()).toEqual(
+      [],
+    );
+  });
+
+  test("MCP library service reads variables from the process environment", async () => {
+    app = await compose(config(), { env: { DOCS_TOKEN: "s3cret" } });
+    const projects = app.resolve(ProjectsToken);
+    await app.resolve(AppSettingsToken).get();
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "pi", modelId: "m-1" },
+    });
+    const projectId = added.ok ? added.value.id : undefined;
+    expect(projectId).toBeDefined();
+    const library = app.resolve(McpLibraryToken);
+    expect(
+      (
+        await library.addServer({
+          name: "docs",
+          transport: { kind: "stdio", command: "/usr/local/bin/docs-mcp", args: [] },
+          variables: ["DOCS_TOKEN"],
+        })
+      ).ok,
+    ).toBe(true);
+    expect((await library.optIn(projectId as never, "docs")).ok).toBe(true);
+    const planned = await library.planSession({
+      projectId: projectId as never,
+      agentId: idOf("agent", "pi"),
+      role: "main",
+      baseTools: [],
+    });
+    expect(planned.ok).toBe(true);
+    const server = planned.ok ? planned.value.mcpServers[0] : undefined;
+    expect(server).toMatchObject({ name: "docs", env: { DOCS_TOKEN: "s3cret" } });
+    await app.dispose();
+    app = undefined;
+    const bytes = await Bun.file(join(dir, "livespec.db")).bytes();
+    expect(Buffer.from(bytes).includes("s3cret")).toBe(false);
+    const wal = Bun.file(join(dir, "livespec.db-wal"));
+    if (await wal.exists()) expect(Buffer.from(await wal.bytes()).includes("s3cret")).toBe(false);
   });
 
   test("Interrupted runs are recovered at start", async () => {

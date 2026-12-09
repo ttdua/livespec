@@ -6,7 +6,7 @@ import {
   type AgentSessionSubject,
 } from "../../testing/agent-session.ts";
 import { ScriptedAgentSession } from "./fake.ts";
-import type { CreateSessionRequest, SessionUpdate } from "./port.ts";
+import type { CreateSessionRequest, McpServerSpec, SessionUpdate } from "./port.ts";
 
 function request(id: string): CreateSessionRequest {
   return {
@@ -50,7 +50,32 @@ async function script(): Promise<{ results: unknown[]; updates: SessionUpdate[] 
   return { results, updates };
 }
 
+// @ts-expect-error transport is required
+const transportless: McpServerSpec = { name: "x", url: "https://x" };
+
 describe("ScriptedAgentSession", () => {
+  test("Session with stdio and HTTP MCP servers", async () => {
+    const fake = new ScriptedAgentSession();
+    const req = {
+      ...request("s"),
+      mcpServers: [
+        {
+          transport: "stdio",
+          name: "docs",
+          command: "/usr/local/bin/docs-mcp",
+          args: ["--ro"],
+          env: { DOCS_TOKEN: "t" },
+        },
+        { transport: "http", name: "sentry", url: "https://mcp.sentry.dev/mcp" },
+      ] satisfies McpServerSpec[],
+    };
+    const handle = await fake.create(req);
+    expect(handle.ok).toBe(true);
+    expect(fake.requestOf(req.sessionId)?.mcpServers).toEqual(req.mcpServers);
+    expect(await fake.state(req.sessionId)).toEqual({ ok: true, value: "idle" });
+    expect(transportless.name).toBe("x");
+  });
+
   test("delivered Inputs are recorded", async () => {
     const fake = new ScriptedAgentSession();
     const req = request("s");

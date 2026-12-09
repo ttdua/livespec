@@ -9,7 +9,7 @@ import { isAlive, probe } from "#lib/server/daemon/process.ts";
 const start: Entry = ({ handler, setOrigin }) => {
   const input = readProcessInput();
   return runDaemon({
-    compose: (config) => composeApp(config, { home: input.home }),
+    compose: (config) => composeApp(config, { home: input.home, env: input.env }),
     loadConfig: () => loadAppConfig(input),
     pid: process.pid,
     handler,

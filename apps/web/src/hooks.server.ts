@@ -15,6 +15,7 @@ async function composeForDev(): Promise<Scope> {
   const input = readProcessInput();
   return composeApp(await loadAppConfig({ ...input, argv: [] }), {
     home: input.home,
+    env: input.env,
     ui: devAdapters.adapters(),
   });
 }

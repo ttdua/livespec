@@ -1,0 +1,87 @@
+import type { CheckOutcome } from "./check-outcomes.ts";
+import type {
+  AgentId,
+  McpServerSpec,
+  PhaseKind,
+  ProjectId,
+  SessionRole,
+} from "@livespec/contracts";
+
+export type ServerTransport =
+  | { kind: "stdio"; command: string; args: readonly string[] }
+  | { kind: "http"; url: string; headers: Readonly<Record<string, string>> };
+
+export type ServerDefinition = {
+  name: string;
+  transport: ServerTransport;
+  variables: readonly string[];
+};
+
+export type { CheckOutcome } from "./check-outcomes.ts";
+export type ToolInfo = { name: string; description: string };
+export type ServerCheck = {
+  outcome: CheckOutcome;
+  message: string;
+  missing: readonly string[];
+  tools: readonly ToolInfo[];
+  checkedAt: string;
+};
+
+export type Limits = {
+  roles: readonly SessionRole[] | null;
+  phaseKinds: readonly PhaseKind[] | null;
+};
+
+export type LibraryServerView = ServerDefinition & {
+  check: ServerCheck | null;
+  optIn: Limits | null;
+};
+
+export type RuntimeReport = {
+  servers: readonly { name: string; tools: readonly string[] }[];
+  tools: readonly string[];
+};
+
+export type Denial = { role: SessionRole | null; kind: "server" | "tool"; name: string };
+
+export type DeniedFor = "all" | readonly SessionRole[] | null;
+
+export type RuntimeView = {
+  reportedAt: string | null;
+  servers: readonly {
+    name: string;
+    tools: readonly string[];
+    flagged: boolean;
+    deniedFor: DeniedFor;
+  }[];
+  tools: readonly { name: string; deniedFor: DeniedFor }[];
+  unmatched: readonly Denial[];
+};
+
+export type SkippedServer = {
+  name: string;
+  reason: "missing-variable" | "denied";
+  variables?: readonly string[];
+};
+
+export type SessionPlan = {
+  mcpServers: readonly McpServerSpec[];
+  tools: readonly string[];
+  excludeTools: readonly string[];
+  skipped: readonly SkippedServer[];
+};
+
+export type McpLibraryErrorCode =
+  | "invalid-server"
+  | "name-taken"
+  | "server-not-found"
+  | "project-not-found"
+  | "invalid-setting";
+
+export type PlanRequest = {
+  projectId: ProjectId;
+  agentId: AgentId;
+  role: SessionRole;
+  phaseKind?: PhaseKind;
+  baseTools: readonly string[];
+};
