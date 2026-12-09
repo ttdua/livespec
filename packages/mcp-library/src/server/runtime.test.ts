@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { buildLibrary, codex, p1, pi, type Built } from "./test-support.ts";
+import { buildLibrary, codex, recordingLogger, p1, pi, type Built } from "./test-support.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -33,6 +33,29 @@ describe("runtime inventory and denials", () => {
     expect(v.servers.map((s) => s.name)).toEqual(["notes"]);
     expect(v.reportedAt).toBe("2026-12-15T10:00:01.000Z");
     expect((await view(b, codex)).servers.map((s) => s.name)).toEqual(["x"]);
+  });
+
+  test("Invalid names are dropped", async () => {
+    const logger = recordingLogger();
+    const b = await buildLibrary({ logger });
+    cleanups.push(() => b.dispose());
+    await b.library.reportRuntimeTools(pi, {
+      servers: [
+        { name: "notes", tools: ["web_search", "*"] },
+        { name: "bad,name", tools: [] },
+      ],
+      tools: ["-x"],
+    });
+    const v = await view(b);
+    expect(v.servers.map((s) => s.name)).toEqual(["notes"]);
+    expect(v.servers[0]?.tools).toEqual(["web_search"]);
+    expect(v.tools).toEqual([]);
+    const warns = logger.logs.filter((l) => l.level === "warn");
+    expect(warns.map((w) => w.fields)).toEqual([
+      { agent: "pi", name: "bad,name" },
+      { agent: "pi", name: "*" },
+      { agent: "pi", name: "-x" },
+    ]);
   });
 
   test("Denial survives a new report", async () => {

@@ -47,6 +47,21 @@ describe("planSession", () => {
     expect(await has({ role: "reviewer", phaseKind: "build" })).toBe(false);
   });
 
+  test("Planned allowlist stays valid", async () => {
+    const b = await setup();
+    await b.library.reportRuntimeTools(pi, {
+      servers: [
+        { name: "a,b", tools: ["t"] },
+        { name: "notes", tools: ["n,m", "ok"] },
+      ],
+      tools: ["x,y", "web_search"],
+    });
+    const p = await plan(b);
+    expect(p.tools.length).toBeGreaterThan(0);
+    expect(p.tools.some((t) => t.includes(","))).toBe(false);
+    expect(p.excludeTools.some((t) => t.includes(","))).toBe(false);
+  });
+
   test("Variables are resolved", async () => {
     const b = await setup({ DOCS_TOKEN: "abc" });
     await b.library.addServer(httpServer("sentry", ["DOCS_TOKEN"]));

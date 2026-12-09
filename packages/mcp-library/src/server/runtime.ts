@@ -1,5 +1,6 @@
 import { ok, type Async, type AgentId, type ProjectId } from "@livespec/contracts";
 import { validateDenial } from "../domain/denials.ts";
+import { sanitizeReport } from "../domain/report.ts";
 import type { Denial, RuntimeReport } from "../domain/values.ts";
 import { inUnit, type McpLibraryDeps } from "./deps.ts";
 import { projectNotFound } from "./errors.ts";
@@ -10,7 +11,9 @@ export async function reportRuntimeTools(
   report: RuntimeReport,
 ): Promise<void> {
   const at = deps.clock.now().toISOString();
-  await inUnit(deps, (repo) => repo.reports.saveReport(agentId, at, report));
+  const { report: clean, dropped } = sanitizeReport(report);
+  for (const name of dropped) deps.logger.warn("dropped invalid runtime name", { agent: agentId, name });
+  await inUnit(deps, (repo) => repo.reports.saveReport(agentId, at, clean));
 }
 
 export async function deny(
