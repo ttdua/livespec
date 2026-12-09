@@ -54,6 +54,12 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     failedEntries: [],
   },
   "specs.exported": { changeId, sha: "abc" },
+  "input.state-changed": {
+    inputId: idOf("input", "input-1"),
+    sessionId: idOf("session", "session-2"),
+    state: "transferred",
+  },
+  "message.routed": { messageId: "m-1", decision: "attach", changeId },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -107,7 +113,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 26 types in catalog order without duplicates", () => {
+  test("lists the 28 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -135,8 +141,21 @@ describe("event catalog", () => {
       "unit.attempt-finished",
       "decider.decided",
       "specs.exported",
+      "input.state-changed",
+      "message.routed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(26);
+    expect(new Set(EVENT_TYPES).size).toBe(28);
+  });
+
+  test("Input and routing events", () => {
+    const reply: EventPayloads["message.routed"] = { messageId: "m-2", decision: "reply" };
+    const attach: EventPayloads["message.routed"] = samples["message.routed"];
+    const transfer: EventPayloads["input.state-changed"] = samples["input.state-changed"];
+    expect("changeId" in reply).toBe(false);
+    expect("changeId" in attach).toBe(true);
+    expect(transfer.state).toBe("transferred");
+    const events: DomainEvent[] = [build("input.state-changed"), build("message.routed")];
+    expect(events.map((e) => e.type)).toEqual(["input.state-changed", "message.routed"]);
   });
 
   test("workflow outcome events", () => {
