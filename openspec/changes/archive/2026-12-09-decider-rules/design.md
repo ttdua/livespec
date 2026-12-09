@@ -168,7 +168,7 @@ In round 4 (an implementer with `fixRound === 4` and `previousTier` given), the 
 - they take the lowest tier of the offer that has a usable candidate, else the best of the whole offer;
 - an empty offer gives `no-candidate`;
 - the model rule is `fix-round-four`;
-- effort is `xhigh` (a retry), clamped to the offer's efforts intersected with the model's.
+- effort is `xhigh` (a retry), clamped to the offer's efforts intersected with the model's; when they share no level, the model's own efforts are used for the clamp (decided in the final review of apply).
 
 ### D12. Caller contract helper
 `orRules(answer, rules)`:
