@@ -5,10 +5,10 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { McpError } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolInfo } from "../domain/values.ts";
-import type { McpProbe } from "../ports.ts";
+import type { McpProbe, ProbeErrorCode } from "../ports.ts";
 import { openStdio } from "./sdk-probe-stdio.ts";
 
-type Code = "start-failed" | "timeout" | "protocol-error";
+type Code = ProbeErrorCode;
 
 class Failure extends Error {
   constructor(
@@ -22,14 +22,20 @@ class Failure extends Error {
 const TIMED_OUT = Symbol("timed-out");
 const CLOSE_CAP_MS = 2000;
 
-/** Closes the client, giving up after `capMs`; the cap timer is always cleared. */
-async function closeWithin(client: Client, capMs: number): Promise<void> {
+/** Closes the client, giving up after `capMs` (returns false then); the cap timer is always cleared. */
+async function closeWithin(client: Client, capMs: number): Promise<boolean> {
   let cap: ReturnType<typeof setTimeout> | undefined;
-  const capped = new Promise<void>((resolve) => {
-    cap = setTimeout(resolve, capMs);
+  const capped = new Promise<boolean>((resolve) => {
+    cap = setTimeout(() => resolve(false), capMs);
   });
   try {
-    await Promise.race([client.close().catch(() => undefined), capped]);
+    return await Promise.race([
+      client.close().then(
+        () => true,
+        () => true,
+      ),
+      capped,
+    ]);
   } finally {
     clearTimeout(cap);
   }
@@ -114,7 +120,7 @@ async function run(
     throw classify(e, spec, tail(), connected);
   } finally {
     clearTimeout(timer);
-    await closeWithin(client, CLOSE_CAP_MS);
+    if (!(await closeWithin(client, CLOSE_CAP_MS))) kill();
   }
 }
 

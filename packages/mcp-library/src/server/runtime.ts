@@ -2,7 +2,7 @@ import { ok, type Async, type AgentId, type ProjectId } from "@livespec/contract
 import { validateDenial } from "../domain/denials.ts";
 import type { Denial, RuntimeReport } from "../domain/values.ts";
 import { inUnit, type McpLibraryDeps } from "./deps.ts";
-import { projectNotFound } from "./opt-ins.ts";
+import { projectNotFound } from "./errors.ts";
 
 export async function reportRuntimeTools(
   deps: McpLibraryDeps,

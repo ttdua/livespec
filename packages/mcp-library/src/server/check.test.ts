@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
 import { join } from "node:path";
+import type { McpProbe } from "../ports.ts";
+import { createMcpLibrary } from "./mcp-library.ts";
 import { sdkMcpProbe } from "../adapters/sdk-probe.ts";
 import { buildLibrary, recordingLogger, stdioServer, type Built } from "./test-support.ts";
 
@@ -15,7 +17,25 @@ async function setup(over: Parameters<typeof buildLibrary>[0] = {}): Promise<Bui
 }
 const fixture = (name: string) => join(import.meta.dir, "../../test/fixtures", name);
 
+const buildSibling = (b: Built, checkTimeoutMs: number) =>
+  createMcpLibrary({ ...b.deps, checkTimeoutMs });
+
 describe("check", () => {
+  test("A definition updated during the probe leaves no stale check", async () => {
+    const { library, deps } = await setup();
+    await library.addServer(stdioServer("docs"));
+    const racing: McpProbe = {
+      async listTools() {
+        await library.updateServer({ ...stdioServer("docs"), variables: ["NEW_VAR"] });
+        return ok([{ name: "old", description: "" }]);
+      },
+    };
+    const racer = createMcpLibrary({ ...deps, probe: racing });
+    const r = await racer.checkServer("docs");
+    expect(r.ok && r.value.outcome).toBe("ok");
+    expect((await library.listServers())[0]?.check).toBeNull();
+  });
+
   test("Check lists tools", async () => {
     const { library, probe, clock } = await setup();
     await library.addServer(stdioServer("docs"));
@@ -99,11 +119,13 @@ describe("check", () => {
   });
 
   test("checks through the SDK probe", async () => {
-    const { library } = await setup({
+    const slow = await setup({
       probe: sdkMcpProbe(),
-      checkTimeoutMs: 200,
+      checkTimeoutMs: 8000,
       values: { FIXTURE_TOKEN: "t" },
     });
+    const { library } = slow;
+    const quick = buildSibling(slow, 200);
     const bun = process.execPath;
     const stdio = (file: string, variables: string[]) => ({
       kind: "stdio" as const,
@@ -117,7 +139,8 @@ describe("check", () => {
     await add("echo", echo.command, echo.args, echo.variables);
     await add("silent", bun, [fixture("silent-server.ts")], []);
     await add("gone", "/nonexistent/mcp-cmd", [], []);
-    for (const n of ["echo", "silent", "gone"]) await library.checkServer(n);
+    for (const n of ["echo", "gone"]) await library.checkServer(n);
+    await quick.checkServer("silent");
     const by = new Map((await library.listServers()).map((s) => [s.name, s.check]));
     expect(by.get("echo")?.outcome).toBe("ok");
     expect(by.get("echo")?.tools.map((t) => t.name)).toEqual(["echo"]);

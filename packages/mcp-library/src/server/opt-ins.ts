@@ -1,12 +1,8 @@
-import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
+import { ok, type Async, type ProjectId } from "@livespec/contracts";
 import { validateLimits } from "../domain/limits.ts";
 import type { Limits } from "../domain/values.ts";
+import { projectNotFound, serverNotFound } from "./errors.ts";
 import { inUnit, readRepos, type McpLibraryDeps } from "./deps.ts";
-
-export const projectNotFound = (id: ProjectId) =>
-  err(domainError("project-not-found", `project ${id} does not exist`));
-const serverNotFound = (name: string) =>
-  err(domainError("server-not-found", `server ${name} is not in the library`));
 
 export async function optIn(
   deps: McpLibraryDeps,

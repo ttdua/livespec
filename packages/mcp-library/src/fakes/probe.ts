@@ -1,10 +1,9 @@
 import { domainError, err, type Async, type McpServerSpec, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
 import type { ToolInfo } from "../domain/values.ts";
-import type { McpProbe } from "../ports.ts";
+import type { McpProbe, ProbeErrorCode } from "../ports.ts";
 
-type ProbeCode = "start-failed" | "timeout" | "protocol-error";
-type Outcome = Result<readonly ToolInfo[], DomainError<ProbeCode>>;
+type Outcome = Result<readonly ToolInfo[], DomainError<ProbeErrorCode>>;
 
 export class ScriptedProbe implements McpProbe {
   readonly calls: { spec: McpServerSpec; timeoutMs: number }[] = [];
@@ -17,7 +16,7 @@ export class ScriptedProbe implements McpProbe {
   async listTools(
     spec: McpServerSpec,
     o: { timeoutMs: number },
-  ): Async<readonly ToolInfo[], ProbeCode> {
+  ): Async<readonly ToolInfo[], ProbeErrorCode> {
     this.calls.push({ spec, timeoutMs: o.timeoutMs });
     return this.scripted.get(spec.name) ?? err(domainError("start-failed", "no script"));
   }

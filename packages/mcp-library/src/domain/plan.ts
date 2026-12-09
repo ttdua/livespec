@@ -20,6 +20,8 @@ export type PlanInput = {
   baseTools: readonly string[];
 };
 
+type Selection = Pick<PlanInput, "servers" | "denials" | "role" | "phaseKind">;
+
 const serverPattern = (name: string) => `mcp__${name}__*`;
 const unique = (items: readonly string[]) => [...new Set(items)];
 
@@ -48,7 +50,7 @@ export function resolveServer(
   return { transport: "http", name: d.name, url: t.url, headers };
 }
 
-function admittedServers(i: PlanInput): ServerDefinition[] {
+function admittedServers(i: Selection): ServerDefinition[] {
   return i.servers
     .filter((s) => admits(s.limits, i.role, i.phaseKind))
     .map((s) => s.def)
@@ -59,7 +61,7 @@ function appliesTo(d: Denial, role: SessionRole, kind: Denial["kind"]): boolean 
   return d.kind === kind && (d.role === null || d.role === role);
 }
 
-function deniedNames(i: PlanInput, kind: Denial["kind"]): ReadonlySet<string> {
+function deniedNames(i: Selection, kind: Denial["kind"]): ReadonlySet<string> {
   return new Set(i.denials.filter((d) => appliesTo(d, i.role, kind)).map((d) => d.name));
 }
 
@@ -109,6 +111,11 @@ function toolLists(
   ]);
   const excludeTools = unique([...deniedTools, ...[...deniedServers].map(serverPattern)]);
   return { tools, excludeTools };
+}
+
+/** Admitted, non-denied server definitions: the only ones whose variables are resolved. */
+export function serversToResolve(i: Selection): ServerDefinition[] {
+  return skipDenied(admittedServers(i), deniedNames(i, "server")).kept;
 }
 
 export function buildPlan(i: PlanInput): SessionPlan {

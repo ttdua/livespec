@@ -1,9 +1,8 @@
 import { ok, type Async } from "@livespec/contracts";
-import { admits } from "../domain/limits.ts";
-import { buildPlan } from "../domain/plan.ts";
+import { buildPlan, serversToResolve } from "../domain/plan.ts";
 import type { PlanRequest, SessionPlan } from "../domain/values.ts";
 import { readRepos, type McpLibraryDeps } from "./deps.ts";
-import { projectNotFound } from "./opt-ins.ts";
+import { projectNotFound } from "./errors.ts";
 import { resolveVariables } from "./variables.ts";
 
 /** Reads only; variables are resolved for admitted, non-denied servers alone. */
@@ -21,14 +20,12 @@ export async function planSession(
     const def = library.get(o.serverName);
     return def === undefined ? [] : [{ def, limits: { roles: o.roles, phaseKinds: o.phaseKinds } }];
   });
-  const deniedServers = new Set(
-    denials
-      .filter((d) => d.kind === "server" && (d.role === null || d.role === r.role))
-      .map((d) => d.name),
-  );
-  const toResolve = servers
-    .filter((s) => admits(s.limits, r.role, r.phaseKind) && !deniedServers.has(s.def.name))
-    .flatMap((s) => s.def.variables);
+  const toResolve = serversToResolve({
+    servers,
+    denials,
+    role: r.role,
+    ...(r.phaseKind === undefined ? {} : { phaseKind: r.phaseKind }),
+  }).flatMap((d) => d.variables);
   const values = await resolveVariables(deps, toResolve);
   return ok(
     buildPlan({

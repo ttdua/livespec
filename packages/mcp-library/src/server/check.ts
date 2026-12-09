@@ -1,7 +1,8 @@
-import { domainError, err, ok, type Async } from "@livespec/contracts";
+import { ok, type Async } from "@livespec/contracts";
 import { maskSecrets } from "../domain/mask.ts";
 import { missingVariables, resolveServer } from "../domain/plan.ts";
 import type { ServerCheck } from "../domain/values.ts";
+import { serverNotFound } from "./errors.ts";
 import { DEFAULT_CHECK_TIMEOUT_MS, inUnit, readRepos, type McpLibraryDeps } from "./deps.ts";
 import { resolveVariables } from "./variables.ts";
 
@@ -28,7 +29,7 @@ async function runCheck(
   if (!probed.ok) {
     const { code, message } = probed.error;
     return {
-      outcome: code as ServerCheck["outcome"],
+      outcome: code,
       message: maskSecrets(message, secrets),
       missing: [],
       tools: [],
@@ -49,15 +50,18 @@ export async function checkServer(
 ): Async<ServerCheck, "server-not-found"> {
   const stored = await readRepos(deps.db).servers.serverByName(name);
   if (stored === undefined) {
-    return err(domainError("server-not-found", `server ${name} is not in the library`));
+    return serverNotFound(name);
   }
   const check = await runCheck(deps, stored);
   const saved = await inUnit(deps, async (repo) => {
-    if ((await repo.servers.serverByName(name)) === undefined) return false;
+    const current = await repo.servers.serverByName(name);
+    if (current === undefined) return "removed";
+    // A definition changed during the probe: the result describes the old one, so it is not stored.
+    if (JSON.stringify(current) !== JSON.stringify(stored)) return "stale";
     await repo.servers.saveCheck(name, check);
-    return true;
+    return "saved";
   });
-  if (!saved) return err(domainError("server-not-found", `server ${name} is not in the library`));
+  if (saved === "removed") return serverNotFound(name);
   if (check.outcome !== "ok") {
     deps.logger.warn("mcp server check failed", { server: name, outcome: check.outcome });
   }

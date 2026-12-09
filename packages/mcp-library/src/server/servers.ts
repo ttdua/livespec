@@ -1,10 +1,8 @@
 import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
 import { validateServer } from "../domain/server-definition.ts";
 import type { ServerDefinition } from "../domain/values.ts";
+import { serverNotFound as notFound } from "./errors.ts";
 import { inUnit, type McpLibraryDeps } from "./deps.ts";
-
-const notFound = (name: string) =>
-  err(domainError("server-not-found", `server ${name} is not in the library`));
 
 export async function addServer(
   deps: McpLibraryDeps,

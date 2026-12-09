@@ -16,11 +16,13 @@ export type SecretSource = { get(name: string): Promise<string | undefined> };
 
 export type Keychain = { get(q: { service: string; name: string }): Promise<string | null> };
 
+export type ProbeErrorCode = "start-failed" | "timeout" | "protocol-error";
+
 export type McpProbe = {
   listTools(
     spec: McpServerSpec,
     o: { timeoutMs: number },
-  ): Async<readonly ToolInfo[], "start-failed" | "timeout" | "protocol-error">;
+  ): Async<readonly ToolInfo[], ProbeErrorCode>;
 };
 
 export type ProjectDirectory = { exists(id: ProjectId): Promise<boolean> };

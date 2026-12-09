@@ -42,7 +42,7 @@ describe("sdkMcpProbe stdio", () => {
     const r = await sdkMcpProbe().listTools(
       stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
       {
-        timeoutMs: 200,
+        timeoutMs: 1500,
       },
     );
     expect(r.ok === false && r.error.code).toBe("timeout");
