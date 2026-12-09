@@ -53,7 +53,7 @@ Blocked by: 2, 4
 
 Blocked by: 2, 4
 
-- [ ] 8.1 Tests and `workEffort` and `decideEffort` in `packages/decider/src/rules/effort.ts`: the work table, risk floor, fallback move, cap `xhigh`, clamp, never `low` before the clamp
+- [x] 8.1 Tests and `workEffort` and `decideEffort` in `packages/decider/src/rules/effort.ts`: the work table, risk floor, fallback move, cap `xhigh`, clamp, never `low` before the clamp
 
 ## 9. Rules session decision and public API
 
