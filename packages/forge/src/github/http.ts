@@ -14,9 +14,12 @@ import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { TokenSource } from "../services/token-source.ts";
-import { rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./errors.ts";
+import type { FetchFn } from "../rest/fetch.ts";
+import { rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "../rest/failures.ts";
+import { messageOf, parseJson } from "../rest/json.ts";
+import { nextLink } from "../rest/links.ts";
 
-export type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+export type { FetchFn };
 
 export type GithubForgeOptions = {
   readonly connection: Connection;
@@ -93,34 +96,6 @@ function decide(raw: Raw, expect: readonly number[], state: RetryState, now: Dat
   if (ms <= SHORT_WAIT_MS && !state.waited) return { kind: "wait", ms };
   const resetAt = new Date(now.getTime() + ms).toISOString();
   return { kind: "fail", code, hint: `retry after ${resetAt}` };
-}
-
-function nextLink(headers: Headers): string | undefined {
-  const link = headers.get("link");
-  if (link === null) return undefined;
-  for (const part of link.split(",")) {
-    const match = /<([^>]+)>\s*;\s*rel="next"/.exec(part);
-    if (match?.[1] !== undefined) return match[1];
-  }
-  return undefined;
-}
-
-function parseJson(text: string): { readonly ok: true; readonly value: unknown } | { ok: false } {
-  if (text === "") return { ok: true, value: undefined };
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false };
-  }
-}
-
-function messageOf(text: string): string {
-  const parsed = parseJson(text);
-  if (parsed.ok && typeof parsed.value === "object" && parsed.value !== null) {
-    const message = (parsed.value as { message?: unknown }).message;
-    if (typeof message === "string") return message;
-  }
-  return "no message";
 }
 
 function buildUrl(base: string, r: GithubRequest): string {

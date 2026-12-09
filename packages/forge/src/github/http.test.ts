@@ -6,7 +6,7 @@ import type { TokenSource } from "../services/token-source.ts";
 import { recordingLogger } from "../testing.ts";
 import { domainError, err, ok } from "@livespec/contracts";
 import { createGithubHttp, type GithubRequest } from "./http.ts";
-import { scriptedFetch, type ScriptedAnswer } from "./test-support.ts";
+import { scriptedFetch, type ScriptedAnswer } from "../rest/test-support.ts";
 
 const NOW = new Date("2026-10-21T07:00:00Z");
 const nowSeconds = Math.floor(NOW.getTime() / 1000);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isRateLimited, rateLimitWaitMs, statusCode } from "./errors.ts";
+import { isRateLimited, rateLimitWaitMs, statusCode } from "./failures.ts";
 
 const h = (init: Record<string, string> = {}) => new Headers(init);
 const NOW = new Date("2026-10-21T07:00:00Z");

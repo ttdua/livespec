@@ -5,7 +5,7 @@ import { createKnownTokens } from "../domain/known-tokens.ts";
 import { markerLine } from "../domain/marker.ts";
 import { ok } from "@livespec/contracts";
 import { createGithubForge } from "./forge.ts";
-import { scriptedFetch, type ScriptedAnswer } from "./test-support.ts";
+import { scriptedFetch, type ScriptedAnswer } from "../rest/test-support.ts";
 
 export const NOW = new Date("2026-10-21T07:00:00Z");
 export const REPO: RepoRef = { host: "github.com", owner: "acme", name: "app" };
