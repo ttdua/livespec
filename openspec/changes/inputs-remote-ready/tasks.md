@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `input.state-changed` and `message.routed` payloads to `EventPayloads` and `EVENT_TYPE_KEYS` in `packages/contracts/src/events/catalog.ts`, with the decision union declared in contracts (design D6)
-- [ ] 1.2 Update `packages/contracts/src/events/catalog.test.ts`: 28 types, sample payloads, and the "Input and routing events" scenario
+- [x] 1.1 Add `input.state-changed` and `message.routed` payloads to `EventPayloads` and `EVENT_TYPE_KEYS` in `packages/contracts/src/events/catalog.ts`, with the decision union declared in contracts (design D6)
+- [x] 1.2 Update `packages/contracts/src/events/catalog.test.ts`: 28 types, sample payloads, and the "Input and routing events" scenario
 
 ## 2. List reads
 
