@@ -46,8 +46,8 @@ Blocked by: 1
 
 Blocked by: 2, 4
 
-- [ ] 7.1 Tests and `chooseModel` in `packages/decider/src/rules/choose-model.ts`: cut tier, peer ranking, fallback down then up and never to `frontier`, below-threshold, reviewer/verifier avoiding the implementer, `no-candidate`
-- [ ] 7.2 Tests and `chooseRoundFour` over a round-four offer, including the empty offer
+- [x] 7.1 Tests and `chooseModel` in `packages/decider/src/rules/choose-model.ts`: cut tier, peer ranking, fallback down then up and never to `frontier`, below-threshold, reviewer/verifier avoiding the implementer, `no-candidate`
+- [x] 7.2 Tests and `chooseRoundFour` over a round-four offer, including the empty offer
 
 ## 8. Effort
 
