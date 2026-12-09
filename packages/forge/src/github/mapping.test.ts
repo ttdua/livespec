@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   isPullRequestItem,
-  summarise,
   toCheckRuns,
   toComment,
   toIssue,
@@ -121,19 +120,5 @@ describe("github mapping", () => {
       { name: "ci", state: "success", url: "https://x/run" },
       { name: "ctx", state: "success", url: "https://x/s" },
     ]);
-  });
-
-  test("summarise", () => {
-    expect(summarise([])).toEqual({ state: "none", checks: [] });
-    expect(
-      summarise(toCheckRuns([run("completed", "success"), run("in_progress", null)], [])).state,
-    ).toBe("pending");
-    expect(summarise(toCheckRuns([run("completed", "success")], [status("error")])).state).toBe(
-      "failure",
-    );
-    expect(
-      summarise(toCheckRuns([run("completed", "failure"), run("in_progress", null)], [])).state,
-    ).toBe("failure");
-    expect(summarise(toCheckRuns([run("completed", "skipped")], [])).state).toBe("success");
   });
 });

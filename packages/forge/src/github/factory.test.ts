@@ -5,7 +5,7 @@ import type { Connection } from "../domain/account.ts";
 import { createKnownTokens } from "../domain/known-tokens.ts";
 import { createGithubForgeFactory } from "./factory.ts";
 import { NOW, REPO } from "./forge-test-kit.ts";
-import { scriptedFetch } from "./test-support.ts";
+import { scriptedFetch } from "../rest/test-support.ts";
 
 const github: Connection = {
   ref: "github:github.com:bob",

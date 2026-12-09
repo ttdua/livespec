@@ -1,24 +1,27 @@
 import { redactTokens } from "../../src/domain/redact.ts";
-import type { FetchFn } from "../../src/github/http.ts";
+import type { FetchFn } from "../../src/rest/fetch.ts";
 
 const KEPT_HEADERS = [
   "link",
   "retry-after",
   "x-ratelimit-remaining",
   "x-ratelimit-reset",
+  "x-total-count",
   "content-type",
 ] as const;
 const REDACTED_EMAIL = "redacted@example.invalid";
 
-export type Cassette = {
+export type CassetteMeta = {
+  readonly repo: string;
+  readonly host: string;
+  readonly user: string;
+  readonly runId: string;
+  readonly baseBranch: string;
+};
+
+export type Cassette<M extends CassetteMeta = CassetteMeta> = {
   readonly version: 1;
-  readonly meta: {
-    readonly repo: string;
-    readonly host: string;
-    readonly user: string;
-    readonly runId: string;
-    readonly baseBranch: string;
-  };
+  readonly meta: M;
   readonly exchanges: readonly Exchange[];
 };
 
@@ -80,7 +83,7 @@ async function sentOf(input: string | URL | Request, init?: RequestInit): Promis
 }
 
 /** Serves recorded exchanges: FIFO per key; unknown or exhausted key throws. */
-export function replayFetch(c: Cassette): FetchFn {
+export function replayFetch(c: Cassette<CassetteMeta>): FetchFn {
   const queues = new Map<string, Exchange[]>();
   for (const ex of c.exchanges) {
     const key = keyOf(ex.request.method, ex.request.path, ex.request.body);
@@ -110,7 +113,7 @@ export function replayFetch(c: Cassette): FetchFn {
   };
 }
 
-function scrubEmails(value: unknown): unknown {
+export function scrubEmails(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(scrubEmails);
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
@@ -120,29 +123,22 @@ function scrubEmails(value: unknown): unknown {
   return value;
 }
 
-function keepOnlyRepo(body: unknown, repo: string): unknown {
-  if (!Array.isArray(body)) return body;
-  return body.filter((r) => (r as { full_name?: unknown } | null)?.full_name === repo);
-}
-
-function hygiene(ex: Exchange, repo: string): Exchange {
-  const path = ex.request.path.split("?")[0];
-  const body = path === "/user/repos" ? keepOnlyRepo(ex.response.body, repo) : ex.response.body;
-  const response = { ...ex.response, ...(body === undefined ? {} : { body: scrubEmails(body) }) };
-  return { request: ex.request, response };
-}
+export type RecordingOptions<M extends CassetteMeta> = {
+  readonly meta: M;
+  readonly tokens: () => readonly string[];
+  /** Forge-specific cleanup applied to each exchange when the cassette is read. */
+  readonly hygiene: (ex: Exchange) => Exchange;
+  /** Record mode: pause after each non-GET answer so eventually consistent lists catch up. */
+  readonly settleWritesMs?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+};
 
 /** Wraps `inner` and records each exchange. No request header is stored. */
-export function recordingFetch(
+export function recordingFetch<M extends CassetteMeta>(
   inner: FetchFn,
-  meta: Cassette["meta"],
-  tokens: () => readonly string[],
-  options: {
-    /** Record mode: pause after each non-GET answer so GitHub's eventually consistent lists catch up. */
-    readonly settleWritesMs?: number;
-    readonly sleep?: (ms: number) => Promise<void>;
-  } = {},
-): { fetch: FetchFn; cassette(): Cassette } {
+  options: RecordingOptions<M>,
+): { fetch: FetchFn; cassette(): Cassette<M> } {
+  const { meta, tokens, hygiene } = options;
   const settleMs = options.settleWritesMs ?? 0;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const exchanges: Exchange[] = [];
@@ -176,20 +172,18 @@ export function recordingFetch(
   return {
     fetch,
     cassette: () => {
-      const cleaned: Cassette = {
-        version: 1,
-        meta,
-        exchanges: exchanges.map((ex) => hygiene(ex, meta.repo)),
-      };
-      return JSON.parse(redactTokens(JSON.stringify(cleaned), tokens())) as Cassette;
+      const cleaned: Cassette<M> = { version: 1, meta, exchanges: exchanges.map(hygiene) };
+      return JSON.parse(redactTokens(JSON.stringify(cleaned), tokens())) as Cassette<M>;
     },
   };
 }
 
-export async function loadCassette(path: string): Promise<Cassette> {
-  return (await Bun.file(path).json()) as Cassette;
+export async function loadCassette<M extends CassetteMeta = CassetteMeta>(
+  path: string,
+): Promise<Cassette<M>> {
+  return (await Bun.file(path).json()) as Cassette<M>;
 }
 
-export async function saveCassette(path: string, c: Cassette): Promise<void> {
+export async function saveCassette(path: string, c: Cassette<CassetteMeta>): Promise<void> {
   await Bun.write(path, `${JSON.stringify(c, null, 2)}\n`);
 }
