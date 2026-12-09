@@ -9,13 +9,13 @@ import {
   type SessionState,
   type Span,
 } from "@livespec/contracts";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { wakes } from "../domain/rules.ts";
 import type { Input } from "../domain/values.ts";
 import { reposFor, type InputsUnit } from "./deps.ts";
 import type { DeliveryError, DeliveryReport, InputDeliveryDeps } from "./input-delivery.ts";
 import type { SessionChains } from "./session-chain.ts";
-import { publishAfterCommit, traced } from "@livespec/contracts/app";
 import { inputStateChanged } from "./input-events.ts";
 
 type Delivered = DeliveryReport["delivered"][number];

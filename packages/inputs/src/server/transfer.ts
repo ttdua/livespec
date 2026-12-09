@@ -7,12 +7,12 @@ import {
   type InputId,
   type SessionId,
 } from "@livespec/contracts";
-import type { InputRef } from "../domain/values.ts";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
+import type { InputRef } from "../domain/values.ts";
 import { reposFor, type InputsUnit } from "./deps.ts";
 import type { InputDeliveryDeps } from "./input-delivery.ts";
 import type { SessionChains } from "./session-chain.ts";
-import { publishAfterCommit, traced } from "@livespec/contracts/app";
 import { inputStateChanged } from "./input-events.ts";
 
 /**

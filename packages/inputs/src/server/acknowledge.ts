@@ -1,10 +1,10 @@
 import { err, ok, type Async, type InputId } from "@livespec/contracts";
+import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { acknowledgeDecision } from "../domain/rules.ts";
 import type { Input } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
 import { inputStateChanged } from "./input-events.ts";
-import { publishAfterCommit } from "@livespec/contracts/app";
 
 export async function acknowledge(
   deps: InputsDeps,
