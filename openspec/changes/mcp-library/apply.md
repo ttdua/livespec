@@ -23,7 +23,7 @@
 ## Commits
 
 - **Range**: `06a0eb6..<receipt commit>` (iteration 1 `06a0eb6..6b5c22e` incl. its apply and verify receipts; iteration 2 `6b5c22e..5c2113b` incl. the Task 8 artifact commit `4df138e` and the tasks tick; then this receipt)
-- **Count**: `31` (30 before the receipt)
+- **Count**: `30` (29 before the receipt)
 
 ---
 
