@@ -1,12 +1,13 @@
 export { type RuleOutcome, orRules } from "./fallback.ts";
 export {
   BUILD_MODE_SETTINGS,
+  type BuildModeInput,
   type BuildModeRule,
   type BuildModeSetting,
   decideBuildMode,
 } from "./rules/build-mode.ts";
 export type { ModelChoice, ModelRule, RuleCandidate } from "./rules/candidate.ts";
-export { chooseModel, chooseRoundFour } from "./rules/choose-model.ts";
+export { type ChooseModelInput, chooseModel, chooseRoundFour } from "./rules/choose-model.ts";
 export {
   type CutPoints,
   type CutPointSource,

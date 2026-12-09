@@ -49,11 +49,9 @@ function chooseFor(
     const choice = chooseRoundFour(offer, needs);
     if (!choice.ok) return { choice };
     const own = choice.value.candidate.efforts;
-    const offered =
-      own !== undefined && own.length > 0
-        ? offer.efforts.filter((effort) => own.includes(effort))
-        : offer.efforts;
-    return { choice, offered };
+    if (own === undefined || own.length === 0) return { choice, offered: offer.efforts };
+    const shared = offer.efforts.filter((effort) => own.includes(effort));
+    return { choice, offered: shared.length > 0 ? shared : own };
   }
   const avoid =
     work.kind === "reviewer" || work.kind === "verifier" ? work.implementerModel : undefined;

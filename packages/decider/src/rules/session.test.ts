@@ -87,6 +87,23 @@ describe("decideSessionByRules", () => {
     expect(d.effort).toBe("xhigh");
   });
 
+  test("round four clamps to the model when the offer and the model share no effort", () => {
+    const deep = cand("deep", "deep", 0.8, ["high", "max"], { debugging: 0.8 });
+    const d = decide(input(unit({ fixRound: 4, previousTier: "deep" }), { candidates: [deep] }));
+    expect(d.rule).toBe("fix-round-four");
+    expect(d.effort).toBe("high");
+    expect(d.effortRule).toBe("clamp");
+    expect(d.clamped).toBe(true);
+  });
+
+  test("round four with no candidate", () => {
+    const r = decideSessionByRules(
+      input(unit({ fixRound: 4, previousTier: "broad" }), { candidates: [] }),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("no-candidate");
+  });
+
   test("round four without previous tier uses the cut", () => {
     const withDebugging = candidates.map((c) => ({
       ...c,

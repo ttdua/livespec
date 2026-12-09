@@ -25,7 +25,7 @@ describe("inferUnitTags", () => {
     expect(inferUnitTags(["db/migrations/seed.sh"])).toEqual(["data", "infrastructure"]);
   });
 
-  test("distinct tags in first-match order", () => {
+  test("distinct tags in first-appearance order", () => {
     expect(inferUnitTags(["a.svelte", "b.css"])).toEqual(["frontend"]);
     expect(inferUnitTags(["x.sql", "a.svelte", "b.sh"])).toEqual([
       "data",
