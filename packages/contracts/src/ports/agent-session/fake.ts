@@ -18,6 +18,7 @@ type Entry = {
   state: SessionState;
   effort: Effort;
   readonly agentSessionId: string;
+  request: CreateSessionRequest;
   readonly results: Map<InputId, DeliverResult>;
   readonly delivered: InputDelivery[];
   readonly listeners: Set<(u: SessionUpdate) => void>;
@@ -43,6 +44,7 @@ export class ScriptedAgentSession implements AgentSessionPort {
     if (existing?.state === "closed") {
       existing.state = "idle";
       existing.effort = req.effort;
+      existing.request = req;
       return ok({ sessionId: req.sessionId, agentSessionId: existing.agentSessionId });
     }
     return this.#open(req, req.agentSessionId);
@@ -114,6 +116,11 @@ export class ScriptedAgentSession implements AgentSessionPort {
     this.#emit(this.#require(id), update);
   }
 
+  /** The request the session was last created or resumed with. */
+  requestOf(id: SessionId): CreateSessionRequest | undefined {
+    return this.#sessions.get(id)?.request;
+  }
+
   delivered(id: SessionId): readonly InputDelivery[] {
     return (this.#sessions.get(id)?.delivered ?? []).map((d) => ({ ...d }));
   }
@@ -133,6 +140,7 @@ export class ScriptedAgentSession implements AgentSessionPort {
       state: "idle",
       effort: req.effort,
       agentSessionId,
+      request: req,
       results: new Map(),
       delivered: [],
       listeners: new Set(),

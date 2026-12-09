@@ -5,11 +5,20 @@ import type { Effort, SessionRole } from "../../kernel/values.ts";
 
 export type AgentSessionErrorCode = "not-found" | "closed" | "unavailable" | "failed";
 
-export type McpServerSpec = {
-  readonly name: string;
-  readonly url: string;
-  readonly headers?: Readonly<Record<string, string>>;
-};
+export type McpServerSpec =
+  | {
+      readonly transport: "http";
+      readonly name: string;
+      readonly url: string;
+      readonly headers?: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly transport: "stdio";
+      readonly name: string;
+      readonly command: string;
+      readonly args: readonly string[];
+      readonly env: Readonly<Record<string, string>>;
+    };
 
 export type CreateSessionRequest = {
   readonly sessionId: SessionId;
