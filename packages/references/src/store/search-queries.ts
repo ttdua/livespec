@@ -57,20 +57,22 @@ export async function textMatches(
   return new Set((await q.execute()).map((r) => r.id));
 }
 
-export async function findItem(
+/** Items of one kind by id in a single query; no query when `ids` is empty. */
+export async function findItems(
   db: Kysely<ReferencesTables>,
   projectId: ProjectId,
   kind: ReferenceKind,
-  id: string,
-): Promise<ItemRow | undefined> {
-  const r = await db
+  ids: readonly string[],
+): Promise<readonly ItemRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
     .selectFrom("reference_items")
     .selectAll()
     .where("project_id", "=", projectId)
     .where("kind", "=", kind)
-    .where("item_id", "=", id)
-    .executeTakeFirst();
-  return r === undefined ? undefined : { ...toRow(r, kind), text: r.text };
+    .where("item_id", "in", ids)
+    .execute();
+  return rows.map((r) => ({ ...toRow(r, kind), text: r.text }));
 }
 
 function toRow(

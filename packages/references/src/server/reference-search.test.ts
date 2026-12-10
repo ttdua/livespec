@@ -102,6 +102,43 @@ test("Resolve spans", async () => {
   ]);
 });
 
+test("resolveMany span counts references", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("C", { id: "c1" }));
+  const tracer = recordingTracer();
+  const ref = { kind: "change", id: "c1", version: 1 } as const;
+  await createReferenceSearch({ db, tracer }).resolveMany(p1, [ref, ref, ref]);
+  expect(tracer.spans).toEqual([
+    { name: "references.resolve-many", attributes: { "project.id": "p1", "reference.count": 3 } },
+  ]);
+});
+
+test("resolveTexts span counts chips and records no resolve span", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("C", { id: "c1" }));
+  const tracer = recordingTracer();
+  const ref = { kind: "change", id: "c1", version: 1 } as const;
+  const text = `${formatChip("a", ref)} ${formatChip("b", ref)}`;
+  await createReferenceSearch({ db, tracer }).resolveTexts(p1, [text]);
+  expect(tracer.spans).toEqual([
+    { name: "references.resolve-many", attributes: { "project.id": "p1", "reference.count": 2 } },
+  ]);
+});
+
+test("resolveText equals resolveTexts for one text and records one resolve span", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("C", { id: "c1" }));
+  const tracer = recordingTracer();
+  const svc = createReferenceSearch({ db, tracer });
+  const ref = { kind: "change", id: "c1", version: 2 } as const;
+  const text = `${formatChip("a", ref)} ${formatChip("b", ref)}`;
+  const single = await svc.resolveText(p1, text);
+  const batch = await svc.resolveTexts(p1, [text]);
+  expect(batch).toEqual([single]);
+  expect(tracer.spans.filter((s) => s.name === "references.resolve")).toHaveLength(1);
+  expect(tracer.spans.filter((s) => s.name === "references.resolve-many")).toHaveLength(1);
+});
+
 async function seededService(count: number) {
   const db = await newDb();
   await seed(db, p1, ...Array.from({ length: count }, (_, i) => item(`cache ${i}`)));
