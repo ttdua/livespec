@@ -2,7 +2,7 @@
 
 **Change**: `durable-docs-remote-ready`
 **Finalized at**: `2026-12-10 09:40`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -11,7 +11,7 @@
 - **Branch**: `change/durable-docs-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PR_URL`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/129`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PR_COMMENT`
+- **PR comment status**: `posted`
 
 ---
 
