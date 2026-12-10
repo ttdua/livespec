@@ -246,6 +246,25 @@ describe("traceStream", () => {
     expect(sentry.events).toEqual([]);
   });
 
+  test("a cancel while a read is pending ends the span ok without a late close or error", async () => {
+    const { sentry, web } = setup();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => void unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const source = new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) });
+    const stream = await open(web, source);
+    const reader = stream.getReader();
+    const pending = reader.read();
+    await Bun.sleep(5);
+    await reader.cancel();
+    await pending;
+    await Bun.sleep(10);
+    process.off("unhandledRejection", onUnhandled);
+    expect(unhandled).toEqual([]);
+    expect(sentry.spans[1]?.status?.code).toBe(1);
+    expect(sentry.events).toEqual([]);
+  });
+
   test("a failure ends the span with an error and captures it once in its trace", async () => {
     const { sentry, web } = setup();
     const boom = new Error("boom");

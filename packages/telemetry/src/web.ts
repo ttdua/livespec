@@ -85,6 +85,7 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
       const span = api.startSpanManual({ name, op: "http.server.stream" }, api.getActiveSpan());
       const reader = body.getReader();
       let ended = false;
+      let cancelled = false;
       const finish = (failure?: { error: unknown }) => {
         if (ended) return;
         ended = true;
@@ -100,6 +101,7 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
         async pull(controller) {
           try {
             const { done, value } = await reader.read();
+            if (cancelled) return;
             if (done) {
               finish();
               controller.close();
@@ -108,12 +110,14 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
             }
           } catch (error) {
             // An abort of the request is a client cancel surfacing as a source error, not a failure.
+            if (cancelled) return;
             const aborted = (error as { name?: string } | null)?.name === "AbortError";
             finish(aborted || isCancel(error) ? undefined : { error });
             controller.error(error);
           }
         },
         async cancel(reason) {
+          cancelled = true;
           finish();
           await reader.cancel(reason);
         },

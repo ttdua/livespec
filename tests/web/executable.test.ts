@@ -559,7 +559,7 @@ test("a quiet live query stays open, gets a heartbeat, and closing it leaves the
     if (heartbeatAt === 0 && received.includes(": heartbeat\n\n")) heartbeatAt = Date.now();
   }
   expect(received).toStartWith("data: ");
-  expect(heartbeatAt - opened).toBeGreaterThan(0);
+  expect(heartbeatAt - opened).toBeGreaterThan(14_000);
   expect(heartbeatAt - opened).toBeLessThan(20_000);
 
   client.abort();
