@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { describeGitContract } from "../../testing/git.ts";
 import { InMemoryGit } from "./fake.ts";
+import type { CloneProgress } from "./port.ts";
 
 const URL = "mem://remote";
 const AUTH = { username: "u", token: "t" };
@@ -110,5 +111,56 @@ describe("InMemoryGit", () => {
     const git = newGit();
     const result = await git.status("/w/none");
     expect(!result.ok && result.error.code).toBe("not-found");
+  });
+});
+
+describe("InMemoryGit clone hooks", () => {
+  test("scripted progress is reported as receiving, then resolving 100", async () => {
+    const git = newGit();
+    git.scriptCloneProgress(URL, [10, 50, 100]);
+    const reports: CloneProgress[] = [];
+    await git.clone(URL, "/w/c", AUTH, { onProgress: (p) => reports.push(p) });
+    expect(reports).toEqual([
+      { phase: "receiving", percent: 10 },
+      { phase: "receiving", percent: 50 },
+      { phase: "receiving", percent: 100 },
+      { phase: "resolving", percent: 100 },
+    ]);
+  });
+
+  test("default progress is receiving 100 then resolving 100", async () => {
+    const git = newGit();
+    const reports: CloneProgress[] = [];
+    await git.clone(URL, "/w/c", AUTH, { onProgress: (p) => reports.push(p) });
+    expect(reports).toEqual([
+      { phase: "receiving", percent: 100 },
+      { phase: "resolving", percent: 100 },
+    ]);
+  });
+
+  test("held clone is cancelled by abort and leaves no directory", async () => {
+    const git = newGit();
+    const release = git.holdClone(URL);
+    const controller = new AbortController();
+    const pending = git.clone(URL, "/w/c", AUTH, { signal: controller.signal });
+    controller.abort();
+    release();
+    const result = await pending;
+    expect(!result.ok && result.error.details?.cancelled).toBe(true);
+    expect((await git.status("/w/c")).ok).toBe(false);
+  });
+
+  test("held clone completes after release", async () => {
+    const git = newGit();
+    const release = git.holdClone(URL);
+    let done = false;
+    const pending = git.clone(URL, "/w/c", AUTH).then((r) => {
+      done = true;
+      return r;
+    });
+    await Promise.resolve();
+    expect(done).toBe(false);
+    release();
+    expect((await pending).ok).toBe(true);
   });
 });

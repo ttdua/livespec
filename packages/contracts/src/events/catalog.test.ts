@@ -62,6 +62,12 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "message.routed": { messageId: "m-1", decision: "attach", changeId },
   "doc.delta-changed": { changeId, itemIds: [idOf("doc", "doc-1")] },
   "doc.locks-changed": { changeId },
+  "project.clone-progress": {
+    repo: { host: "h", owner: "o", name: "n" },
+    phase: "receiving",
+    percent: 42,
+  },
+  "project.clone-finished": { repo: { host: "h", owner: "o", name: "n" }, outcome: "cancelled" },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -115,7 +121,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 30 types in catalog order without duplicates", () => {
+  test("lists the 32 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -147,8 +153,10 @@ describe("event catalog", () => {
       "message.routed",
       "doc.delta-changed",
       "doc.locks-changed",
+      "project.clone-progress",
+      "project.clone-finished",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(30);
+    expect(new Set(EVENT_TYPES).size).toBe(32);
   });
 
   test("Input and routing events", () => {
