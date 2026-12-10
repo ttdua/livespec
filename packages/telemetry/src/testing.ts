@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { SentryApi, SentrySpan, TraceData } from "./sentry-api.ts";
+import type { ManualSpan, SentryApi, TraceData } from "./sentry-api.ts";
 
 export type RecordedSpan = {
   name: string;
@@ -9,6 +9,8 @@ export type RecordedSpan = {
   parentId: string | undefined;
   attributes: Record<string, string | number | boolean>;
   status: { code: 1 | 2; message?: string } | undefined;
+  /** Position in the order spans ended (1-based); `undefined` while the span is open. */
+  endedAt: number | undefined;
 };
 export type RecordedEvent = {
   error: unknown;
@@ -37,6 +39,9 @@ export function createRecordingSentry(): RecordingSentry {
   const als = new AsyncLocalStorage<Context>();
   let traces = 0;
   let spanCount = 0;
+  let endCount = 0;
+  const handles = new Map<string, ManualSpan>();
+  const contexts = new WeakMap<ManualSpan, Context>();
   const spans: RecordedSpan[] = [];
   const events: RecordedEvent[] = [];
   const logs: RecordedLog[] = [];
@@ -47,29 +52,30 @@ export function createRecordingSentry(): RecordingSentry {
     events,
     logs,
     startSpan(options, fn) {
-      const parent = als.getStore();
-      const traceId = parent?.traceId ?? newTraceId();
-      const spanId = hex(++spanCount, 16);
-      const record: RecordedSpan = {
-        name: options.name,
-        op: options.op,
-        traceId,
-        spanId,
-        parentId: parent?.spanId,
-        attributes: { ...options.attributes },
-        status: undefined,
-      };
-      spans.push(record);
-      const span: SentrySpan = {
-        setAttribute: (key, value) => {
-          record.attributes[key] = value;
-        },
-        setStatus: (status) => {
-          record.status = status;
-        },
-      };
-      return als.run({ traceId, spanId }, () => fn(span));
+      const span = open(options, als.getStore());
+      const finish = () => handles.get(span.spanId)?.end();
+      const ctx = { traceId: span.traceId, spanId: span.spanId };
+      let result: ReturnType<typeof fn>;
+      try {
+        result = als.run(ctx, () => fn(handles.get(span.spanId) as ManualSpan));
+      } catch (error) {
+        finish();
+        throw error;
+      }
+      if (result instanceof Promise) void result.then(finish, finish);
+      else finish();
+      return result;
     },
+    startSpanManual(options, parent) {
+      const parentCtx = parent === undefined ? als.getStore() : contexts.get(parent);
+      const span = open(options, parentCtx);
+      return handles.get(span.spanId) as ManualSpan;
+    },
+    getActiveSpan() {
+      const spanId = als.getStore()?.spanId;
+      return spanId === undefined ? undefined : handles.get(spanId);
+    },
+    withActiveSpan: (span, fn) => als.run(contexts.get(span) as Context, fn),
     captureException(error) {
       const ctx = als.getStore();
       events.push({ error, traceId: ctx?.traceId, spanId: ctx?.spanId });
@@ -97,6 +103,40 @@ export function createRecordingSentry(): RecordingSentry {
     },
     close: () => Promise.resolve(true),
   };
+
+  /** Records a new span under `parent` and registers its handle. */
+  function open(
+    options: Parameters<SentryApi["startSpan"]>[0],
+    parent: Context | undefined,
+  ): RecordedSpan {
+    const traceId = parent?.traceId ?? newTraceId();
+    const spanId = hex(++spanCount, 16);
+    const span: RecordedSpan = {
+      name: options.name,
+      op: options.op,
+      traceId,
+      spanId,
+      parentId: parent?.spanId,
+      attributes: { ...options.attributes },
+      status: undefined,
+      endedAt: undefined,
+    };
+    spans.push(span);
+    const handle: ManualSpan = {
+      setAttribute: (key, value) => {
+        span.attributes[key] = value;
+      },
+      setStatus: (status) => {
+        span.status = status;
+      },
+      end: () => {
+        span.endedAt ??= ++endCount;
+      },
+    };
+    handles.set(spanId, handle);
+    contexts.set(handle, { traceId, spanId });
+    return span;
+  }
 
   function record(level: string, message: string, attributes?: Record<string, unknown>): void {
     logs.push({ level, message, attributes, traceId: als.getStore()?.traceId });

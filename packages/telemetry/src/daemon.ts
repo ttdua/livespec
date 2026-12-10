@@ -11,7 +11,16 @@ import { createWebTelemetry, type WebTelemetry } from "./web.ts";
 /** The subset of `@sentry/bun` the daemon uses. */
 export type SentryBunModule = Pick<
   typeof SentryBun,
-  "init" | "startSpan" | "captureException" | "continueTrace" | "getTraceData" | "logger" | "close"
+  | "init"
+  | "startSpan"
+  | "startSpanManual"
+  | "getActiveSpan"
+  | "withActiveSpan"
+  | "captureException"
+  | "continueTrace"
+  | "getTraceData"
+  | "logger"
+  | "close"
 >;
 
 export type DaemonTelemetry = {
@@ -30,6 +39,14 @@ const BUN_SERVER_INTEGRATION = "BunServer";
 export function sentryApiFrom(sentry: SentryBunModule): SentryApi {
   return {
     startSpan: (options, fn) => sentry.startSpan(options, fn),
+    // The callback form is the only one that takes a parent; the span is returned and ended by the caller.
+    startSpanManual: (options, parent) =>
+      sentry.startSpanManual(
+        parent === undefined ? options : { ...options, parentSpan: parent as SentryBun.Span },
+        (span) => span,
+      ),
+    getActiveSpan: () => sentry.getActiveSpan(),
+    withActiveSpan: (span, fn) => sentry.withActiveSpan(span as SentryBun.Span, fn),
     captureException: (error) => void sentry.captureException(error),
     continueTrace: (headers, fn) =>
       sentry.continueTrace({ sentryTrace: headers.sentryTrace, baggage: headers.baggage }, fn),
