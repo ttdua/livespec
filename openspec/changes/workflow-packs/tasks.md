@@ -37,9 +37,9 @@ Blocked by: 2, 3
 
 Blocked by: 2, 4
 
-- [ ] 5.1 Vendor (generated `bundled-files.ts` so the compiled binary needs no file access) the pinned commit of addyosmani/agent-skills skills (MIT licence kept) and write the `agent-skills` manifest from pi-livespec's yaml, dropping `decisions` and `init`
-- [ ] 5.2 Add the bundled-pack installer, run at start; test load and validate, and install-once
-- [ ] 5.3 Add a test that every skill the manifest references exists in the snapshot
+- [x] 5.1 Vendor (generated `bundled-files.ts` so the compiled binary needs no file access) the pinned commit of addyosmani/agent-skills skills (MIT licence kept) and write the `agent-skills` manifest from pi-livespec's yaml, dropping `decisions` and `init`
+- [x] 5.2 Add the bundled-pack installer, run at start; test load and validate, and install-once
+- [x] 5.3 Add a test that every skill the manifest references exists in the snapshot
 
 ## 6. Pack skills adapter and switch guard
 
