@@ -15,7 +15,7 @@
 
 | Name | new / modified | Shape | public |
 |---|---|---|---|
-| `IDLE_TIMEOUT_SECONDS` | new | `export const IDLE_TIMEOUT_SECONDS = 120` in `daemon/stream-heartbeat.ts` | no |
+| `IDLE_TIMEOUT_SECONDS` | new | `export const IDLE_TIMEOUT_SECONDS = 120` in `daemon/serve-options.ts` (moved from stream-heartbeat.ts: it belongs with the listener options) | no |
 | `HEARTBEAT_INTERVAL_MS` | new | `export const HEARTBEAT_INTERVAL_MS = 15_000` | no |
 | `withStreamHeartbeat` | new | `(handler: FetchHandler, opts?: { intervalMs?: number }) => FetchHandler`; wraps a `text/event-stream` body, enqueues `: heartbeat\n\n` after `intervalMs` without a chunk | no |
 | `SentryApi` | modified | gains `startSpanManual(opts, parent?)` returning a span with `end()` and `setStatus`, and `getActiveSpan()`; implemented by the real SDK binding in `sentry-api.ts` and by the recording fake in `testing.ts` | no |
@@ -23,7 +23,7 @@
 | `WebTelemetry.traceStream` | new | `traceStream(name: string, body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array>`; starts a span `name`, ends it on close, error (status error, captured once) or cancel (ok) | no |
 | `noopWebTelemetry` | modified | gains the two methods above as pass-throughs | no |
 | `ServerErrorLike` | modified | `event` gains optional `remote?: { file: string; name: string }`; the validation branch uses it, else the route id | no |
-| `serveOptions` | new | `(port: number, fetch: FetchHandler) => Bun.ServeOptions` in `daemon/stream-heartbeat.ts`'s sibling `serve-options.ts`: `{ hostname: "127.0.0.1", port, fetch, idleTimeout: IDLE_TIMEOUT_SECONDS }`, used by `main.ts` | no |
+| `serveOptions` | new | `(port: number, fetch: FetchHandler)` returning the readonly literal `{ hostname: "127.0.0.1", port, fetch, idleTimeout: IDLE_TIMEOUT_SECONDS }`, used by `main.ts` | no |
 | `reportServerError` | modified | for `kind: "validation"` writes `Logger.debug("remote validation failed", { call, issues })`; `issues` is the list of field paths; still never throws | no |
 | `tests/repo/remote-files.test.ts` | new | repository test; rules: location, exports, reachability | no |
 

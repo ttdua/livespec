@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Write failing unit tests for `withStreamHeartbeat` (heartbeat after 15 s idle, timer reset on chunk, chunks unchanged, cleanup on close, error and cancel, non-stream untouched; fake timers)
-- [ ] 2.2 Implement `withStreamHeartbeat` in `apps/web/src/lib/server/daemon/` and apply it inside the guard in `daemon.ts`
-- [ ] 2.3 Add `serveOptions` with `idleTimeout` (named constant, 120 s), use it in `apps/web/src/main.ts`; test it with a real `Bun.serve`: a 12 s non-stream response completes, and a client abort aborts `request.signal` through `withStreamHeartbeat`
+- [x] 2.1 Write failing unit tests for `withStreamHeartbeat` (heartbeat after 15 s idle, timer reset on chunk, chunks unchanged, cleanup on close, error and cancel, non-stream untouched; fake timers)
+- [x] 2.2 Implement `withStreamHeartbeat` in `apps/web/src/lib/server/daemon/` and apply it inside the guard in `daemon.ts`
+- [x] 2.3 Add `serveOptions` with `idleTimeout` (named constant, 120 s), use it in `apps/web/src/main.ts`; test it with a real `Bun.serve`: a 12 s non-stream response completes, and a client abort aborts `request.signal` through `withStreamHeartbeat`
 
 ## 3. Remote call and stream spans, validation log
 
@@ -33,6 +33,6 @@ Blocked by: 2, 3
 
 Blocked by: none
 
-- [ ] 5.1 Write `tests/repo/remote-files.test.ts` (location, exports, reachability; negative fixtures under `tests/repo/fixtures`) and make existing remote files pass
-- [ ] 5.2 Correct the "URL token cookie" wording in `docs/design/workbench/30-platform.md` §1b and `04-change-briefs.md` to Host and Origin checks (D11)
+- [x] 5.1 Write `tests/repo/remote-files.test.ts` (location, exports, reachability; negative fixtures under `tests/repo/fixtures`) and make existing remote files pass
+- [x] 5.2 Correct the "URL token cookie" wording in `docs/design/workbench/30-platform.md` §1b and `04-change-briefs.md` to Host and Origin checks (D11)
 - [ ] 5.3 Run `bun run check`
