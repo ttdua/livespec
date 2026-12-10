@@ -408,6 +408,8 @@ export function wireApp(a: AppAdapters): Scope {
           clock: a.clock,
           logger: a.logger,
           tracer: a.tracer,
+          bus: r.resolve(EventBusToken),
+          ids: r.resolve(IdGeneratorToken),
         }),
       ),
     )
