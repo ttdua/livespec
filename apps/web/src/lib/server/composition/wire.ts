@@ -243,6 +243,8 @@ export function wireApp(a: AppAdapters): Scope {
           db: r.resolve(StoreToken),
           repos: sqliteRepositories,
           clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          bus: r.resolve(EventBusToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
         }),
