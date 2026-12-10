@@ -21,4 +21,5 @@ export {
   type DeltaWrite,
   type DurableDocs,
   type DurableDocsDeps,
+  type OpenDelta,
 } from "./services/durable-docs.ts";

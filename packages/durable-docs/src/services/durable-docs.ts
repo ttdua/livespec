@@ -6,6 +6,7 @@ import {
   type ChangeId,
   type Clock,
   type DocId,
+  type EventBus,
   type IdGenerator,
   type Logger,
   type ProjectId,
@@ -25,9 +26,11 @@ import { render, type RenderedFile } from "../domain/render.ts";
 import { validate, type ValidationIssue } from "../domain/validate.ts";
 import type { DocsRepository, DocsTx, SpecConcurrencySource } from "../ports.ts";
 import { applyOnMerge, currentVersions, type ApplyResult } from "./apply.ts";
+import { groupOpenDeltas, type OpenDelta } from "./open-deltas.ts";
 import { writeDelta } from "./write-delta.ts";
 
 export type { ApplyResult } from "./apply.ts";
+export type { OpenDelta } from "./open-deltas.ts";
 
 export type DeltaWrite = { projectId: ProjectId; changeId: ChangeId } & (
   | { op: "add"; kind: DocKind; content: unknown }
@@ -40,6 +43,7 @@ export interface DurableDocs {
   preview(p: ProjectId, c: ChangeId): Promise<readonly DocItem[]>;
   history(p: ProjectId, itemId: DocId): Async<readonly ItemVersion[], "not-found">;
   delta(c: ChangeId): Promise<readonly DeltaOp[]>;
+  openDeltas(p: ProjectId): Promise<readonly OpenDelta[]>;
   locks(p: ProjectId): Promise<readonly SpecLock[]>;
   validate(p: ProjectId, c?: ChangeId): Promise<readonly ValidationIssue[]>;
   render(p: ProjectId, c?: ChangeId): Promise<readonly RenderedFile[]>;
@@ -56,6 +60,7 @@ export type DurableDocsDeps = {
   readonly ids: IdGenerator;
   readonly logger: Logger;
   readonly tracer: Tracer;
+  readonly bus: EventBus;
 };
 
 /**
@@ -87,6 +92,7 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
           : ok(versions);
       }),
     delta: (c) => read("delta", (tx) => tx.ops(c)),
+    openDeltas: (p) => read("openDeltas", async (tx) => groupOpenDeltas(await tx.openOps(p))),
     locks: (p) => read("locks", (tx) => tx.locks(p)),
     validate: (p, c) => read("validate", async (tx) => validate(await docsOf(tx, p, c))),
     render: (p, c) => read("render", async (tx) => render(await docsOf(tx, p, c))),
