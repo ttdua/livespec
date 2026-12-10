@@ -1,0 +1,89 @@
+name: agent-skills
+phases:
+  - id: define
+    kind: specify
+    gate: human
+    checks: [spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change]
+    skills:
+      main:
+        required: [spec-driven-development]
+        optional: [api-and-interface-design, documentation-and-adrs, deprecation-and-migration]
+    subagents:
+      - { role: scout, mode: auto, when: ["unfamiliar-code"] }
+      - { role: reviewer, mode: always, advisory: true }
+    fragments: {}
+  - id: plan
+    kind: plan
+    gate: escalating
+    checks: [units-format, coverage, unit-classification, verify-red-on-base, size-limits]
+    skills:
+      main:
+        required: [planning-and-task-breakdown]
+        optional: []
+    subagents:
+      - { role: scout, mode: auto, when: ["unfamiliar-code"] }
+      - { role: reviewer, mode: always, advisory: true }
+    fragments: {}
+  - id: build
+    kind: build
+    gate: self
+    checks: []
+    skills:
+      main:
+        required: [incremental-implementation, test-driven-development, git-workflow-and-versioning]
+        optional:
+          - doubt-driven-development
+          - debugging-and-error-recovery
+          - source-driven-development
+          - frontend-ui-engineering
+          - browser-testing-with-devtools
+          - observability-and-instrumentation
+    subagents:
+      - { role: implementer, mode: auto, when: ["units>=3", "difficulty>=medium", "context>=60%"] }
+      - {
+          role: reviewer,
+          mode: auto,
+          when: ["difficulty>=medium"],
+          skills: [code-review-and-quality],
+        }
+    fragments: {}
+  - id: review
+    kind: review
+    gate: self
+    checks: [product-impact, glossary-terms, behavior-change, review-clean]
+    skills:
+      main:
+        required: [code-review-and-quality]
+        optional: [code-simplification, security-and-hardening, performance-optimization]
+    subagents:
+      - { role: reviewer, mode: always, skills: [code-review-and-quality] }
+      - { role: reviewer, mode: auto, when: ["tags:security"], skills: [security-and-hardening] }
+      - {
+          role: reviewer,
+          mode: auto,
+          when: ["tags:perf", "tags:ui"],
+          skills: [performance-optimization],
+        }
+      - { role: reviewer, mode: auto, when: ["units>=3"] }
+      - { role: verifier, mode: always }
+    fragments: {}
+  - id: ship
+    kind: ship
+    gate: human
+    checks: [durable-docs]
+    skills:
+      main:
+        required: [shipping-and-launch]
+        optional: [ci-cd-and-automation, documentation-and-adrs]
+    subagents: []
+    fragments: {}
+loops:
+  change_iterations: 5
+  review_rounds: 3
+  unit_attempts: 3
+  unit_rebuilds: 2
+  discovered_deps: 2
+  child_questions: 3
+limits:
+  max_units: 8
+  max_capabilities: 3

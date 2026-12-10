@@ -13,3 +13,5 @@ export * from "./server/list-packs.ts";
 export * from "./server/packs-service.ts";
 export * from "./server/resolve-pin.ts";
 export type { UpdateError } from "./server/update-pack.ts";
+export * from "./bundled/agent-skills.ts";
+export * from "./bundled/install-bundled.ts";
