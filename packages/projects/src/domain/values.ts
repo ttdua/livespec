@@ -76,7 +76,9 @@ export type ProjectErrorCode =
   | "invalid-settings"
   | "project-exists"
   | "project-not-found"
-  | "settings-conflict";
+  | "settings-conflict"
+  | "pack-switch-refused"
+  | "pack-not-installed";
 
 /** Work that holds a project's workflow pack in place. */
 export type Holder = Readonly<{ kind: "change" | "shaping"; id: string; title?: string }>;

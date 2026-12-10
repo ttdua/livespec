@@ -72,6 +72,15 @@ async function changeSettings(
     if (!decided.ok) return err(decided.error);
     const { change, event } = decided.value;
     if (change.kind === "unchanged") return ok(project);
+    const target = patch.value.workflowPack;
+    if (
+      deps.packGuard !== undefined &&
+      target !== undefined &&
+      target !== project.settings.value.workflowPack
+    ) {
+      const guarded = await deps.packGuard.check(id, target);
+      if (!guarded.ok) return err(guarded.error);
+    }
     const saved = await projects.saveSettings(id, expectedVersion, change.next, change.history);
     if (!saved.ok) return err(saved.error);
     if (event !== undefined) uow.recordEvent(event);

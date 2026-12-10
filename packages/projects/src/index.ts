@@ -19,3 +19,4 @@ export {
 } from "./server/app-settings-service.ts";
 export { createProjectService, type ProjectService } from "./server/project-service.ts";
 export type { ProjectServiceDeps } from "./server/deps.ts";
+export type { WorkflowPackGuard } from "./server/guard.ts";
