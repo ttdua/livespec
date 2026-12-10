@@ -53,9 +53,11 @@ export class SqliteUsage implements UsagePort {
   }
 
   async list(q: UsageQuery): Promise<readonly UsageRecord[]> {
+    if (q.changeIds?.length === 0) return [];
     let query = this.db.selectFrom("usage_records").selectAll();
     if (q.projectId !== undefined) query = query.where("project_id", "=", q.projectId);
     if (q.changeId !== undefined) query = query.where("change_id", "=", q.changeId);
+    if (q.changeIds !== undefined) query = query.where("change_id", "in", [...q.changeIds]);
     if (q.sessionId !== undefined) query = query.where("session_id", "=", q.sessionId);
     if (q.from !== undefined) query = query.where("at", ">=", q.from.getTime());
     if (q.to !== undefined) query = query.where("at", "<", q.to.getTime());

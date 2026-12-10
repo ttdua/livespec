@@ -8,6 +8,7 @@ const PROJECT = idOf("project", "proj-a");
 const OTHER_PROJECT = idOf("project", "proj-b");
 const CHANGE = idOf("change", "chg-1");
 const OTHER_CHANGE = idOf("change", "chg-2");
+const THIRD_CHANGE = idOf("change", "chg-3");
 const SESSION = idOf("session", "ses-1");
 const OTHER_SESSION = idOf("session", "ses-2");
 
@@ -62,6 +63,46 @@ export function describeUsageContract(
       await usage.record(usageRecord("s2d2", day(2), { sessionId: OTHER_SESSION }));
       const listed = await usage.list({ sessionId: SESSION, from: day(2), to: day(3) });
       expect(listed.map((r) => r.id)).toEqual([idOf("usage-record", "s1d2")]);
+    });
+
+    test("filters by many changes", async () => {
+      const { usage } = await setup();
+      await usage.record(usageRecord("c1", day(1), { changeId: CHANGE }));
+      await usage.record(usageRecord("c2", day(2), { changeId: OTHER_CHANGE }));
+      await usage.record(usageRecord("c3", day(3), { changeId: THIRD_CHANGE }));
+      await usage.record(usageRecord("none", day(4)));
+      const listed = await usage.list({ changeIds: [CHANGE, OTHER_CHANGE] });
+      expect(listed.map((r) => r.id)).toEqual(["c1", "c2"].map((id) => idOf("usage-record", id)));
+    });
+
+    test("changeIds with project filter combines with AND", async () => {
+      const { usage } = await setup();
+      await usage.record(usageRecord("p-a", day(1), { changeId: CHANGE, projectId: PROJECT }));
+      await usage.record(
+        usageRecord("p-b", day(2), { changeId: OTHER_CHANGE, projectId: OTHER_PROJECT }),
+      );
+      await usage.record(
+        usageRecord("p-c", day(3), { changeId: THIRD_CHANGE, projectId: PROJECT }),
+      );
+      const listed = await usage.list({
+        changeIds: [CHANGE, OTHER_CHANGE],
+        projectId: PROJECT,
+      });
+      expect(listed.map((r) => r.id)).toEqual([idOf("usage-record", "p-a")]);
+    });
+
+    test("changeId and changeIds combine with AND", async () => {
+      const { usage } = await setup();
+      await usage.record(usageRecord("and-1", day(1), { changeId: CHANGE }));
+      await usage.record(usageRecord("and-2", day(2), { changeId: OTHER_CHANGE }));
+      const listed = await usage.list({ changeId: CHANGE, changeIds: [OTHER_CHANGE] });
+      expect(listed).toEqual([]);
+    });
+
+    test("empty changeIds matches nothing", async () => {
+      const { usage } = await setup();
+      await usage.record(usageRecord("e1", day(1), { changeId: CHANGE }));
+      expect(await usage.list({ changeIds: [] })).toEqual([]);
     });
 
     test("recording the same record twice lists it once", async () => {
