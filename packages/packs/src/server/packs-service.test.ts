@@ -113,6 +113,33 @@ describe("update", () => {
     expect(await t.repo.versions("p")).toHaveLength(1);
   });
 
+  test("a manifest that still references a deleted skill is breaking, nothing stored", async () => {
+    const t = await installed();
+    t.fetcher.set(gitSpec, ok(snapshot(["a"], ["b"], "r2")));
+    const r = await t.service.update("p");
+    expect(!r.ok && r.error.code).toBe("breaking-update");
+    expect(!r.ok && (r.error as { details?: { missing?: string[] } }).details?.missing).toEqual([
+      "a",
+    ]);
+    expect(await t.repo.versions("p")).toHaveLength(1);
+  });
+
+  test("a snapshot without any skill reports the referenced skills as missing", async () => {
+    const t = await installed();
+    t.fetcher.set(gitSpec, ok(snapshot(["a"], [], "r2")));
+    const r = await t.service.update("p");
+    expect(!r.ok && r.error.code).toBe("breaking-update");
+    expect(await t.repo.versions("p")).toHaveLength(1);
+  });
+
+  test("identical content is not a new version", async () => {
+    const t = await installed();
+    t.fetcher.set(gitSpec, ok(snapshot(["a"], ["a", "b"], "r2")));
+    const r = await t.service.update("p");
+    expect(r.ok && [r.value.created, r.value.version.number]).toEqual([false, 1]);
+    expect(await t.repo.versions("p")).toHaveLength(1);
+  });
+
   test("dropping an unreferenced skill is allowed", async () => {
     const t = await installed();
     t.fetcher.set(gitSpec, ok(snapshot(["a"], ["a"], "r2")));

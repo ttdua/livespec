@@ -1,5 +1,6 @@
 import { domainError, err, type Async } from "@livespec/contracts";
 import { breakingSkills } from "../domain/breaking.ts";
+import { discoverSkills, type PackSkill, type Snapshot } from "@livespec/skills";
 import { loadManifest } from "../domain/load-manifest.ts";
 import type { PacksServiceDeps } from "./deps.ts";
 import { installLoaded, type InstallResult } from "./install-pack.ts";
@@ -35,23 +36,38 @@ export async function updatePack(
       }),
     );
   }
+  const breaking = await breakingError(deps, packId, fetched.value);
+  if (breaking !== undefined) return err(breaking);
   const loaded = loadManifest(fetched.value, deps.codec);
   if (!loaded.ok) return err(loaded.error);
+  return installLoaded(deps, pack.source, fetched.value.revision, loaded.value);
+}
+
+/** Skills of the snapshot by name; a snapshot without any skill has none. Other skill problems are left to manifest validation. */
+function snapshotSkills(
+  deps: PacksServiceDeps,
+  snapshot: Snapshot,
+): readonly PackSkill[] | undefined {
+  const found = discoverSkills(snapshot, deps.codec);
+  if (found.ok)
+    return found.value.map((s) => ({ name: s.name, description: s.description, files: s.files }));
+  return found.error.code === "no-skills" ? [] : undefined;
+}
+
+/** Runs before manifest validation so a deleted referenced skill is reported as breaking. */
+async function breakingError(deps: PacksServiceDeps, packId: string, snapshot: Snapshot) {
   const versions = await deps.repo.versions(packId);
   const current = versions[versions.length - 1];
-  const missing =
-    current === undefined ? [] : breakingSkills(current.manifest, loaded.value.skills);
-  if (missing.length > 0) {
-    return err(
-      domainError(
-        "breaking-update",
-        `update would remove referenced skills: ${missing.join(", ")}`,
-        {
-          packId,
-          missing,
-        },
-      ),
-    );
-  }
-  return installLoaded(deps, pack.source, fetched.value.revision, loaded.value);
+  const next = snapshotSkills(deps, snapshot);
+  if (current === undefined || next === undefined) return undefined;
+  const missing = breakingSkills(current.manifest, next);
+  if (missing.length === 0) return undefined;
+  return domainError(
+    "breaking-update",
+    `update would remove referenced skills: ${missing.join(", ")}`,
+    {
+      packId,
+      missing,
+    },
+  );
 }
