@@ -15,13 +15,13 @@ type ChipResolution = { chip: Chip; resolution: Resolution };
 
 /** Distinct ids per kind, in first-seen order. */
 export function groupByKind(refs: readonly Reference[]): ReadonlyMap<ReferenceKind, string[]> {
-  const groups = new Map<ReferenceKind, string[]>();
+  const groups = new Map<ReferenceKind, Set<string>>();
   for (const { kind, id } of refs) {
-    const ids = groups.get(kind) ?? [];
-    if (!ids.includes(id)) ids.push(id);
+    const ids = groups.get(kind) ?? new Set<string>();
+    ids.add(id);
     groups.set(kind, ids);
   }
-  return groups;
+  return new Map([...groups].map(([kind, ids]) => [kind, [...ids]]));
 }
 
 function toResolution(row: ItemRow | undefined, ref: Reference): Resolution {

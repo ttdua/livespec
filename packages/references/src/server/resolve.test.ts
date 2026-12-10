@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { formatChip } from "../domain/chips.ts";
 import { removeItem } from "../store/item-index.ts";
-import { resolveChips, resolveChipsOf, resolveReference, resolveReferences } from "./resolve.ts";
+import {
+  groupByKind,
+  resolveChips,
+  resolveChipsOf,
+  resolveReference,
+  resolveReferences,
+} from "./resolve.ts";
 import { countQueries, item, newDb, p1, seed } from "./test-support.ts";
 
 const req = (version: number) => ({ kind: "requirement", id: "r1", version }) as const;
@@ -91,7 +97,21 @@ test("Batch equals per-reference resolution in input order", async () => {
     { kind: "change", id: "a", version: 2 },
   ] as const;
   const expected = await Promise.all(refs.map((r) => resolveReference(db, p1, r)));
-  expect(await resolveReferences(db, p1, refs)).toEqual(expected);
+  const out = await resolveReferences(db, p1, refs);
+  expect(out).toEqual(expected);
+  expect(
+    out.map((r) => [
+      r.status,
+      r.referencedVersion,
+      r.status === "missing" ? undefined : r.item.version,
+    ]),
+  ).toEqual([
+    ["changed", 1, 2],
+    ["current", 1, 1],
+    ["missing", 4, undefined],
+    ["changed", 1, 2],
+    ["current", 2, 2],
+  ]);
 });
 
 test("Chips of several texts keep order with one query per kind", async () => {
@@ -115,4 +135,20 @@ test("Empty input runs no query", async () => {
   expect(await resolveChipsOf(counted.db, p1, [])).toEqual([]);
   expect(await resolveChipsOf(counted.db, p1, ["no chips"])).toEqual([[]]);
   expect(counted.count()).toBe(0);
+});
+
+test("groupByKind dedupes ids per kind in first-seen order", () => {
+  const ref = (kind: "change" | "requirement", id: string) => ({ kind, id, version: 1 });
+  const groups = groupByKind([
+    ref("requirement", "b"),
+    ref("change", "a"),
+    ref("requirement", "b"),
+    ref("requirement", "c"),
+    ref("change", "a"),
+  ]);
+  expect([...groups]).toEqual([
+    ["requirement", ["b", "c"]],
+    ["change", ["a"]],
+  ]);
+  expect(groupByKind([]).size).toBe(0);
 });
