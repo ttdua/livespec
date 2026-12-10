@@ -2,7 +2,7 @@
 
 **Change**: `repo-workspace-remote-ready`
 **Verified at**: `2026-12-10 16:10`
-**Iteration**: `1`
+**Iteration**: `1` (verified at `3e04ece`; see the addendum for the later CI fix `a6c6a18`)
 **Verifier**: parent session plus `superspec.verifier` (read-only evidence for checks 3 to 5)
 
 ---
@@ -80,7 +80,7 @@ All 20 repo-workspace and all domain-contracts scenarios map to tests (names and
 - [x] Working tree is clean
 
 `git status --porcelain` empty before and after the test run.
-**Commit range**: `538208e..3e04ece`
+**Commit range**: `538208e..3e04ece` (later extended to `538208e..a6c6a18`, see addendum)
 
 ---
 
@@ -97,12 +97,18 @@ All 20 repo-workspace and all domain-contracts scenarios map to tests (names and
 **CRITICAL**: none.
 
 **WARNING**
-1. `design.md:21` lists `Enumerating` as `counting`. Recommendation: remove `Enumerating` from that line.
-2. `createProgressParser.end()` undeclared in `apply.md` "Contract deviations". Recommendation: add the internal entry when apply is next written or note it at finalize.
+1. `design.md:21` listed `Enumerating` as `counting`. Fixed after verify: the line now says `Enumerating` is ignored.
+2. `createProgressParser.end()` was undeclared in `apply.md` "Contract deviations". Fixed after verify: it is listed there.
 3. "Real clone reports ordered progress" runs over `file://` (`test/git-cli.clone.test.ts:229`), not the authenticated test server the spec scenario names; the authenticated case (`test/git-cli.events.test.ts:34`) checks only the final events. Recommendation: either reword the scenario to "a local remote" or extend the authenticated test with per-phase ordering.
 4. `packages/repo-git/src/git-cli/runner.test.ts:69-80` does not prove the SIGKILL really ends the process (the abandon timer also ends the call). Recommendation: assert the process is gone (pgrep on a marker, as in `git-cli.clone.test.ts:245`).
 
 **SUGGESTION**
-1. `apply.md` says "14 of 14" tasks; the file has 12 checkboxes. Correct the receipt.
+1. `apply.md` said "14 of 14" tasks; the file has 12 checkboxes. Fixed after verify.
 2. `repo-workspace.test.ts:792` ("failing bus") asserts only `clone.path`; also assert `reused` and `head`.
 3. The service-level "Success without a final git line" case runs against the fake, which always forces 100; the adapter-level test covers the real path.
+
+---
+
+## Addendum: CI fix after verify (`a6c6a18`)
+
+After finalize, CI on PR #134 failed on one test. Root cause and fix are in `apply.md` ("Post-finalize CI fix"): the runner now stops git's helper processes through the process group (also resolving the SIGKILL/orphan limitation), and the hanging-clone test now really hangs and asserts it. Warning 4 (SIGKILL escalation not proven) is partly addressed by the new process-group test. Fresh run at `a6c6a18`: `bun run check` exit 0, 3377 pass, 0 fail; CI green. Outcome stays `PASS_WITH_WARNINGS`; remaining warnings: the `file://` progress test (warning 3) and the SIGKILL assertion (warning 4, escalation itself still not asserted).
