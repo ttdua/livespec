@@ -12,7 +12,12 @@ import {
   type SpanAttributes,
   type Tracer,
 } from "@livespec/contracts";
-import { ManualClock, noopLogger } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  noopLogger,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
 import {
   InMemoryPoolsRepository,
   ScriptedAgentProbe,
@@ -67,6 +72,7 @@ type Ctx = {
   clock: ManualClock;
   tracer: ReturnType<typeof recordingTracer>;
   logger: ReturnType<typeof recordingLogger>;
+  bus: InMemoryEventBus;
   limits: { totalSessions: number; shapingSessions: number };
 };
 
@@ -77,6 +83,7 @@ function setup(): Ctx {
   const clock = new ManualClock(new Date("2026-12-01T10:00:00Z"));
   const tracer = recordingTracer();
   const logger = recordingLogger();
+  const bus = new InMemoryEventBus();
   const limits = { totalSessions: 8, shapingSessions: 2 };
   const registry = new StaticModelRegistry([
     {
@@ -94,9 +101,11 @@ function setup(): Ctx {
     clock,
     logger,
     tracer,
+    bus,
+    ids: new SequentialIdGenerator(),
     probeTimeoutMs: 1234,
   });
-  return { pools, repo, script, probe, clock, tracer, logger, limits };
+  return { pools, repo, script, probe, clock, tracer, logger, bus, limits };
 }
 
 let c: Ctx;
@@ -509,5 +518,131 @@ describe("concurrency", () => {
     await checking;
     const m: WorkerModel | undefined = await c.repo.findModel(ref("m/a"));
     expect(m).toMatchObject({ tier: "deep", enabled: true });
+  });
+});
+
+describe("pool change events", () => {
+  const eventScoring: ModelScoring = {
+    tier: "broad",
+    scores: SCORES,
+    effortChangeBreaksCache: false,
+    reason: "r",
+  };
+  const changed = (): unknown[] =>
+    c.bus.published.map((e) => ({ type: e.type, payload: e.payload }));
+  const worker = (modelId?: string) => ({
+    type: "pools.changed",
+    payload:
+      modelId === undefined
+        ? { scope: "worker", agentId: PI }
+        : { scope: "worker", agentId: PI, modelId },
+  });
+
+  test("addAgent publishes pools.changed", async () => {
+    await c.pools.addAgent({ id: "pi", command: "pi", skillDelivery: "flag", sessionLimit: 4 });
+    expect(changed()).toEqual([worker()]);
+  });
+
+  test("editAgent publishes pools.changed", async () => {
+    await c.pools.addAgent({ id: "pi", command: "pi", skillDelivery: "flag", sessionLimit: 4 });
+    await c.pools.editAgent(PI, { command: "pi2" });
+    expect(changed()).toEqual([worker(), worker()]);
+  });
+
+  test("editModel publishes pools.changed", async () => {
+    await agentChecked("openai/gpt-6");
+    const before = changed().length;
+    await ready("openai/gpt-6");
+    expect(changed().slice(before)).toEqual([worker("openai/gpt-6")]);
+  });
+
+  test("editModel with unchanged values publishes", async () => {
+    await agentChecked("openai/gpt-6");
+    await ready("openai/gpt-6");
+    const before = changed().length;
+    await ready("openai/gpt-6");
+    expect(changed().slice(before)).toEqual([worker("openai/gpt-6")]);
+  });
+
+  test("applyScoring publishes pools.changed", async () => {
+    await agentChecked("openai/gpt-6");
+    const before = changed().length;
+    await c.pools.applyScoring(ref("openai/gpt-6"), eventScoring);
+    expect(changed().slice(before)).toEqual([worker("openai/gpt-6")]);
+  });
+
+  test("reportCacheLoss publishes pools.changed", async () => {
+    await agentChecked("openai/gpt-6");
+    const before = changed().length;
+    await c.pools.reportCacheLoss(ref("openai/gpt-6"));
+    expect(changed().slice(before)).toEqual([worker("openai/gpt-6")]);
+  });
+
+  test("orchestrator add and remove publish", async () => {
+    const id = "anthropic/claude-opus-5";
+    await c.pools.addOrchestratorModel(id);
+    await c.pools.removeOrchestratorModel(id);
+    const event = { type: "pools.changed", payload: { scope: "orchestrator", modelId: id } };
+    expect(changed()).toEqual([event, event]);
+  });
+
+  test("refused orchestrator add publishes nothing", async () => {
+    await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
+    const before = changed().length;
+    const dup = await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
+    const unknown = await c.pools.addOrchestratorModel("nope/x");
+    expect(!dup.ok && dup.error.code).toBe("model-exists");
+    expect(!unknown.ok && unknown.error.code).toBe("unknown-model");
+    expect(changed().length).toBe(before);
+  });
+
+  test("removing an absent orchestrator model publishes nothing", async () => {
+    await c.pools.removeOrchestratorModel("anthropic/claude-opus-5");
+    expect(changed()).toEqual([]);
+  });
+
+  test("refused mutations publish nothing", async () => {
+    await c.pools.addAgent({ id: "pi", command: "pi", skillDelivery: "flag", sessionLimit: 4 });
+    const before = changed().length;
+    const dup = await c.pools.addAgent({
+      id: "pi",
+      command: "pi",
+      skillDelivery: "flag",
+      sessionLimit: 4,
+    });
+    const invalid = await c.pools.addAgent({
+      id: "",
+      command: "",
+      skillDelivery: "flag",
+      sessionLimit: 4,
+    });
+    const model = await c.pools.editModel(ref("nope/x"), { enabled: true });
+    expect([dup.ok, invalid.ok, model.ok]).toEqual([false, false, false]);
+    expect(changed().length).toBe(before);
+  });
+
+  test("checkAgent publishes on success and on failed probe", async () => {
+    await c.pools.addAgent({ id: "pi", command: "pi", skillDelivery: "flag", sessionLimit: 4 });
+    const before = changed().length;
+    c.script.pi = ok(report("openai/gpt-6"));
+    await c.pools.checkAgent(PI);
+    c.script.pi = err(domainError("timeout", "no answer"));
+    await c.pools.checkAgent(PI);
+    expect(changed().slice(before)).toEqual([worker(), worker()]);
+  });
+
+  test("unknown agent check publishes nothing", async () => {
+    await c.pools.checkAgent(PI);
+    expect(changed()).toEqual([]);
+  });
+
+  test("a rejecting bus does not fail applyScoring", async () => {
+    await agentChecked("openai/gpt-6");
+    c.bus.publish = () => Promise.reject(new Error("bus down"));
+    c.logger.warnings.length = 0;
+    const r = await c.pools.applyScoring(ref("openai/gpt-6"), eventScoring);
+    expect(r.ok).toBe(true);
+    expect((await c.repo.findModel(ref("openai/gpt-6")))?.tierSource).toBe("decider");
+    expect(c.logger.warnings).toHaveLength(1);
   });
 });

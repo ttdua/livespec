@@ -3,7 +3,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { idOf, type ModelRef } from "@livespec/contracts";
-import { ManualClock, noopLogger, noopTracer } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  noopLogger,
+  noopTracer,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { fakeAgentCommand } from "../../test/fixtures/paths.ts";
@@ -50,6 +56,8 @@ describe("model pools end to end", () => {
       clock: new ManualClock(new Date("2026-12-01T10:00:00Z")),
       logger: noopLogger,
       tracer: noopTracer,
+      bus: new InMemoryEventBus(),
+      ids: new SequentialIdGenerator(),
       probeTimeoutMs: 10_000,
     });
     const { command, args } = fakeAgentCommand(scenario);
