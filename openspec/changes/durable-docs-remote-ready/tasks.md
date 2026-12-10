@@ -16,12 +16,12 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add `bus: EventBus` to `DurableDocsDeps`; update the test harness to build with `InMemoryEventBus` and expose the published events
-- [ ] 3.2 Implement `openDeltas(projectId)` with the `OpenDelta` type, grouping in a pure function, span `durable-docs.openDeltas`; export from `src/index.ts`
-- [ ] 3.3 Report dropped or put item ids and newly taken locks from `writeDelta`; publish `doc.delta-changed` and `doc.locks-changed` after commit for accepted writes only
-- [ ] 3.4 Read ops and locks before clearing in `discard`; publish `doc.delta-changed` and, when locks existed, `doc.locks-changed`
-- [ ] 3.5 Publish `applyOnMerge`'s `doc.version-created` events and `doc.locks-changed` (when locks were released) after commit; nothing on a refusal
-- [ ] 3.6 Write the service tests for every scenario of the `durable-docs` delta spec, on both repositories
+- [x] 3.1 Add `bus: EventBus` to `DurableDocsDeps`; update the test harness to build with `InMemoryEventBus` and expose the published events
+- [x] 3.2 Implement `openDeltas(projectId)` with the `OpenDelta` type, grouping in a pure function, span `durable-docs.openDeltas`; export from `src/index.ts`
+- [x] 3.3 Report dropped or put item ids and newly taken locks from `writeDelta`; publish `doc.delta-changed` and `doc.locks-changed` after commit for accepted writes only
+- [x] 3.4 Read ops and locks before clearing in `discard`; publish `doc.delta-changed` and, when locks existed, `doc.locks-changed`
+- [x] 3.5 Publish `applyOnMerge`'s `doc.version-created` events and `doc.locks-changed` (when locks were released) after commit; nothing on a refusal
+- [x] 3.6 Write the service tests for every scenario of the `durable-docs` delta spec, on both repositories
 
 ## 4. Composition root
 
