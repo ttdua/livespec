@@ -1154,7 +1154,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Today the binary's `Bun.serve` (`apps/web/src/main.ts`) sets no `idleTimeout`, so an idle response is cut after Bun's default 10 s; reproduced: an event stream quiet for 13 s is reset at 12 s. The adapter handler's `server.timeout(request, 0)` for `text/event-stream` saves it, but nothing tests that path.",
       "Live streams: `idleTimeout` set on the daemon's server, a heartbeat comment on event streams every 15 s, and an end-to-end test through the compiled binary that a stream idle for 20 s stays open and that closing it aborts `request.signal`.",
-      "Guard tests: a remote `POST` and a live `GET` are refused without the URL token cookie, with a foreign `Origin` and with a foreign `Host`, and accepted with them.",
+      "Guard tests: a remote `POST` and a live `GET` are refused with a foreign `Origin` and with a foreign `Host`, and accepted on loopback; no cookie is involved.",
       "Tracing: each remote call is a span `remote:<file>/<name>` (today one span per HTTP request named by the opaque `/_app/remote/<hash>` path); a live stream has a span that ends when the stream ends; validation failures are logged at `debug` without values.",
       "Repository test for remote files: a `*.remote.ts` lives under `src/lib/features/<feature>/remote/` (or `src/routes/` for the existing dev files), exports only remote functions, and is imported by a page, a hook or `hooks.server.ts`.",
     ],
