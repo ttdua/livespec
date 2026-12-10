@@ -3,6 +3,7 @@ export { bunCommandRunner, type CommandResult, type CommandRunner } from "./git-
 export type { RepoWorkspaceErrorCode } from "./workspace/errors.ts";
 export type { ChangeRef, ProjectClone, RepoRef, UnitRef } from "./workspace/refs.ts";
 export { RepoWorkspace, type RepoWorkspaceDeps } from "./workspace/repo-workspace.ts";
+export type { Schedule } from "./workspace/clone-events.ts";
 export { BunVerify, type BunVerifyOptions } from "./verify/bun-verify.ts";
 export { createVerifyRunner } from "./verify/runner.ts";
 export type {

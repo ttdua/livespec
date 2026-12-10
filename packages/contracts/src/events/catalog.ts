@@ -11,6 +11,7 @@ import type {
   VerifyRunId,
 } from "../kernel/ids.ts";
 import type { ModelRef, RepoRef } from "../kernel/records.ts";
+import type { CloneProgress } from "../ports/git/port.ts";
 import type { Effort, PhaseKind, RequestKind, SessionRole } from "../kernel/values.ts";
 
 type ChangeSubject = { readonly changeId: ChangeId };
@@ -112,6 +113,15 @@ export type EventPayloads = {
   };
   "doc.delta-changed": { readonly changeId: ChangeId; readonly itemIds: readonly DocId[] };
   "doc.locks-changed": { readonly changeId: ChangeId };
+  "project.clone-progress": {
+    readonly repo: RepoRef;
+    readonly phase: CloneProgress["phase"];
+    readonly percent: number;
+  };
+  "project.clone-finished": {
+    readonly repo: RepoRef;
+    readonly outcome: "succeeded" | "failed" | "cancelled";
+  };
 };
 
 export type EventType = keyof EventPayloads;
@@ -157,6 +167,8 @@ const EVENT_TYPE_KEYS = {
   "message.routed": true,
   "doc.delta-changed": true,
   "doc.locks-changed": true,
+  "project.clone-progress": true,
+  "project.clone-finished": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

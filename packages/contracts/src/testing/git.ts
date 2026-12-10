@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { DomainError } from "../kernel/errors.ts";
 import type { Result } from "../kernel/result.ts";
-import type { GitAuth, GitErrorCode, GitPort } from "../ports/git/port.ts";
+import type { CloneProgress, GitAuth, GitErrorCode, GitPort } from "../ports/git/port.ts";
 
 export type GitSubject = {
   git: GitPort;
@@ -68,6 +68,43 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(url).not.toBeNull();
       // Credentials embed in a URL as `user:token@`; a short token may occur elsewhere.
       if (s.auth !== undefined) expect(url).not.toContain(`${s.auth.token}@`);
+    });
+
+    test("clone reports ordered progress", async () => {
+      const s = await setup();
+      const reports: CloneProgress[] = [];
+      const dir = `${s.workDir}/progress`;
+      must(await s.git.clone(s.remoteUrl, dir, s.auth, { onProgress: (p) => reports.push(p) }));
+      expect(reports.length).toBeGreaterThan(0);
+      const last = new Map<string, number>();
+      for (const p of reports) {
+        expect(["counting", "receiving", "resolving"]).toContain(p.phase);
+        expect(Number.isInteger(p.percent)).toBe(true);
+        expect(p.percent).toBeGreaterThanOrEqual(0);
+        expect(p.percent).toBeLessThanOrEqual(100);
+        expect(p.percent).toBeGreaterThanOrEqual(last.get(p.phase) ?? 0);
+        last.set(p.phase, p.percent);
+      }
+      expect(reports.at(-1)).toEqual({ phase: "resolving", percent: 100 });
+    });
+
+    test("aborted clone is cancelled and leaves nothing", async () => {
+      const s = await setup();
+      const dir = `${s.workDir}/cancelled`;
+      const result = await s.git.clone(s.remoteUrl, dir, s.auth, {
+        signal: AbortSignal.abort(),
+      });
+      expect(codeOf(result)).toBe("failed");
+      expect(!result.ok && result.error.details?.cancelled).toBe(true);
+      expect(codeOf(await s.git.status(dir))).toBe("not-found");
+    });
+
+    test("clone works after a cancel", async () => {
+      const s = await setup();
+      const dir = `${s.workDir}/retry`;
+      await s.git.clone(s.remoteUrl, dir, s.auth, { signal: AbortSignal.abort() });
+      must(await s.git.clone(s.remoteUrl, dir, s.auth));
+      expect(must(await s.git.status(dir)).clean).toBe(true);
     });
 
     test("config value round-trips", async () => {

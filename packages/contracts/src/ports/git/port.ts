@@ -42,6 +42,18 @@ export type MergeOutcome = { readonly sha: string };
 /** A file of a working tree: `path` is relative to the worktree root, `/`-separated. */
 export type WorkingFile = { readonly path: string; readonly content: string };
 
+/** One clone progress report; `percent` is an integer 0..100 within its phase. */
+export type CloneProgress = {
+  readonly phase: "counting" | "receiving" | "resolving";
+  readonly percent: number;
+};
+
+export type CloneOptions = {
+  /** Abort the clone: fails with `failed` and `details: { cancelled: true }`, leaving no directory. */
+  readonly signal?: AbortSignal;
+  readonly onProgress?: (p: CloneProgress) => void;
+};
+
 type G<T> = Async<T, GitErrorCode>;
 
 /**
@@ -50,7 +62,7 @@ type G<T> = Async<T, GitErrorCode>;
  * Adapters: git CLI; fake: `InMemoryGit`.
  */
 export interface GitPort {
-  clone(url: string, dir: string, auth?: GitAuth): G<void>;
+  clone(url: string, dir: string, auth?: GitAuth, opts?: CloneOptions): G<void>;
   getConfig(repoDir: string, key: string): G<string | null>;
   setConfig(repoDir: string, key: string, value: string): G<void>;
   /** Append patterns to the local exclude file (`.git/info/exclude`). */

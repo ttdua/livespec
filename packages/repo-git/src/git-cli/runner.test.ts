@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
 import { bunCommandRunner } from "./runner.ts";
 
 describe("bunCommandRunner", () => {
@@ -48,5 +49,98 @@ describe("bunCommandRunner", () => {
     });
     expect(result.timedOut).toBe(true);
     expect(performance.now() - started).toBeLessThan(4000);
+  });
+});
+
+describe("bunCommandRunner abort and stderr", () => {
+  test("abort kills a never-ending command and reports aborted", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const started = performance.now();
+    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 30_000,
+      signal: controller.signal,
+    });
+    expect(result.aborted).toBe(true);
+    expect(result.timedOut).toBe(false);
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  test("abort also stops helper processes that git started", async () => {
+    const marker = `71.${Date.now() % 100000}`;
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 250);
+    // `git clone --upload-pack` runs the helper as a plain child of git, which git does not reap
+    // when it is killed; `exec` drops the shell and the trailing `#` swallows the appended path.
+    const result = await bunCommandRunner(
+      ["clone", "--upload-pack", `exec sleep ${marker} #`, "file:///nonexistent/x.git", "x"],
+      { env: {}, timeoutMs: 30_000, signal: controller.signal, cwd: tmpdir() },
+    );
+    expect(result.aborted).toBe(true);
+    await Bun.sleep(150);
+    const left = Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`]);
+    expect(left.stdout.toString().trim()).toBe("");
+  });
+
+  test("abort escalates to SIGKILL when SIGTERM is ignored", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const started = performance.now();
+    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 30_000,
+      signal: controller.signal,
+    });
+    expect(result.aborted).toBe(true);
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  test("an already aborted signal does not spawn", async () => {
+    const result = await bunCommandRunner(["--version"], {
+      env: {},
+      timeoutMs: 5000,
+      signal: AbortSignal.abort(),
+    });
+    expect(result.aborted).toBe(true);
+    expect(result.stdout).toBe("");
+  });
+
+  test("onStderr receives chunks while stderr is still returned", async () => {
+    const chunks: string[] = [];
+    const result = await bunCommandRunner(["-c", "alias.say=!echo hello >&2", "say"], {
+      env: {},
+      timeoutMs: 5000,
+      onStderr: (c) => chunks.push(c),
+    });
+    expect(chunks.join("")).toBe("hello\n");
+    expect(result.stderr).toBe("hello\n");
+  });
+});
+
+describe("bunCommandRunner timeout versus abort", () => {
+  test("an abort during the timeout kill grace is still a timeout", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 250);
+    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 100,
+      signal: controller.signal,
+    });
+    expect(result.timedOut).toBe(true);
+    expect(result.aborted).toBeFalsy();
+  });
+
+  test("onSpawn fires once the process exists, not for a pre-aborted signal", async () => {
+    let spawned = 0;
+    await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000, onSpawn: () => spawned++ });
+    expect(spawned).toBe(1);
+    await bunCommandRunner(["--version"], {
+      env: {},
+      timeoutMs: 5000,
+      signal: AbortSignal.abort(),
+      onSpawn: () => spawned++,
+    });
+    expect(spawned).toBe(1);
   });
 });

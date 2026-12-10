@@ -6,6 +6,7 @@ import { RemoteRegistry } from "./parts/remotes.ts";
 import { compareCodePoints, isWorkingPath, isWorkingPrefix } from "./parts/working-paths.ts";
 import { isExcluded, WorkingTree } from "./parts/working-tree.ts";
 import type {
+  CloneOptions,
   CommitInfo,
   GitAuth,
   GitErrorCode,
@@ -39,6 +40,10 @@ const EMPTY: Tree = new Map();
 const fail = (code: GitErrorCode, message: string, details?: Record<string, unknown>) =>
   err(domainError(code, message, details));
 
+const isAborted = (opts?: CloneOptions): boolean => opts?.signal?.aborted === true;
+
+const cancelled = () => fail("failed", "clone cancelled", { cancelled: true });
+
 /** `https://user:token@host/x` → `https://host/x`; other strings unchanged. */
 function withoutCredentials(url: string): string {
   return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, "$1");
@@ -55,6 +60,8 @@ export class InMemoryGit implements GitPort {
   readonly #dirs = new Map<string, Repo>();
   #seq = 0;
   readonly #next = () => ++this.#seq;
+  readonly #scripts = new Map<string, readonly number[]>();
+  readonly #holds = new Map<string, Promise<void>>();
 
   // --- control hooks ---
 
@@ -70,6 +77,26 @@ export class InMemoryGit implements GitPort {
     this.#remotes.add(url, { graph, branches: new Map([[DEFAULT_BRANCH, sha]]) }, auth);
   }
 
+  /** Percents reported as `receiving` by clones of `url` (default `[100]`). */
+  scriptCloneProgress(url: string, percents: readonly number[]): void {
+    this.#scripts.set(url, [...percents]);
+  }
+
+  /** Clones of `url` wait until the returned function is called. */
+  holdClone(url: string): () => void {
+    let release!: () => void;
+    this.#holds.set(
+      url,
+      new Promise<void>((resolve) => {
+        release = () => {
+          this.#holds.delete(url);
+          resolve();
+        };
+      }),
+    );
+    return release;
+  }
+
   async writeFile(dir: string, path: string, content: string): Promise<void> {
     this.#mustLocate(dir).wt.files.set(path, content);
   }
@@ -80,7 +107,13 @@ export class InMemoryGit implements GitPort {
 
   // --- repositories and worktrees ---
 
-  async clone(url: string, dir: string, auth?: GitAuth): Promise<R<void>> {
+  async clone(url: string, dir: string, auth?: GitAuth, opts?: CloneOptions): Promise<R<void>> {
+    if (isAborted(opts)) return cancelled();
+    const hold = this.#holds.get(url);
+    if (hold !== undefined) {
+      await hold;
+      if (isAborted(opts)) return cancelled();
+    }
     if (this.#dirs.has(dir)) return fail("exists", `${dir} already exists`);
     const remote = this.#remotes.check(url, auth);
     if (!remote.ok) return remote;
@@ -98,6 +131,10 @@ export class InMemoryGit implements GitPort {
     copyBranches(remote.value, repo);
     repo.worktrees.set(dir, new WorkingTree(DEFAULT_BRANCH, head, this.#tree(repo, head)));
     this.#dirs.set(dir, repo);
+    for (const percent of this.#scripts.get(url) ?? [100]) {
+      opts?.onProgress?.({ phase: "receiving", percent });
+    }
+    opts?.onProgress?.({ phase: "resolving", percent: 100 });
     return ok(undefined);
   }
 
