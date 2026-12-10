@@ -60,6 +60,8 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     state: "transferred",
   },
   "message.routed": { messageId: "m-1", decision: "attach", changeId },
+  "doc.delta-changed": { changeId, itemIds: [idOf("doc", "doc-1")] },
+  "doc.locks-changed": { changeId },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -82,7 +84,7 @@ function assertNever(x: never): never {
   throw new Error(`unhandled ${String(x)}`);
 }
 
-// Handles every type except "doc.version-created"; the error below proves exhaustiveness is checked.
+// Handles every type except the doc.* types; the error below proves exhaustiveness is checked.
 function describeType(e: DomainEvent): string {
   switch (e.type) {
     case "project.added":
@@ -113,7 +115,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 28 types in catalog order without duplicates", () => {
+  test("lists the 30 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -143,8 +145,10 @@ describe("event catalog", () => {
       "specs.exported",
       "input.state-changed",
       "message.routed",
+      "doc.delta-changed",
+      "doc.locks-changed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(28);
+    expect(new Set(EVENT_TYPES).size).toBe(30);
   });
 
   test("Input and routing events", () => {
@@ -188,6 +192,29 @@ describe("event catalog", () => {
     expect(attach.payload.changeId).toBe(changeId);
     const events: DomainEvent[] = [build("input.state-changed"), build("message.routed")];
     expect(events.map((e) => e.type)).toEqual(["input.state-changed", "message.routed"]);
+  });
+
+  test("Docs live signals", () => {
+    const envelope = {
+      id: idOf("event", "event-docs"),
+      occurredAt: new Date("2026-01-01T00:00:00Z"),
+      projectId: idOf("project", "project-1"),
+    };
+    const delta: DomainEvent = {
+      ...envelope,
+      type: "doc.delta-changed",
+      payload: { changeId, itemIds: [idOf("doc", "doc-1"), idOf("doc", "doc-2")] },
+    };
+    const locks: DomainEvent = {
+      ...envelope,
+      type: "doc.locks-changed",
+      payload: { changeId },
+    };
+    if (delta.type !== "doc.delta-changed") throw new Error("expected doc.delta-changed");
+    expect(delta.payload.itemIds).toHaveLength(2);
+    expect(locks.payload).toEqual({ changeId });
+    expect(EVENT_TYPES).toContain("doc.delta-changed");
+    expect(EVENT_TYPES).toContain("doc.locks-changed");
   });
 
   test("workflow outcome events", () => {

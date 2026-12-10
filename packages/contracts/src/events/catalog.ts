@@ -110,6 +110,8 @@ export type EventPayloads = {
     readonly decision: RoutedDecision;
     readonly changeId?: ChangeId;
   };
+  "doc.delta-changed": { readonly changeId: ChangeId; readonly itemIds: readonly DocId[] };
+  "doc.locks-changed": { readonly changeId: ChangeId };
 };
 
 export type EventType = keyof EventPayloads;
@@ -153,6 +155,8 @@ const EVENT_TYPE_KEYS = {
   "specs.exported": true,
   "input.state-changed": true,
   "message.routed": true,
+  "doc.delta-changed": true,
+  "doc.locks-changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */
