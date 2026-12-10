@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add the pure progress parser with tests (carriage returns, split chunks, phases, unknown lines)
-- [ ] 2.2 Stream stderr and abort in `CommandRunner` and `GitExec` (signal, `onStderr`, kill escalation, `aborted` result)
-- [ ] 2.3 Use them in `GitCli.clone`: `--progress` when `onProgress` is given, cancelled failure, partial directory removal
-- [ ] 2.4 Run `describeGitContract` against the adapter and add real-git progress, cancel and token tests
+- [x] 2.1 Add the pure progress parser with tests (carriage returns, split chunks, phases, unknown lines)
+- [x] 2.2 Stream stderr and abort in `CommandRunner` and `GitExec` (signal, `onStderr`, kill escalation, `aborted` result)
+- [x] 2.3 Use them in `GitCli.clone`: `--progress` when `onProgress` is given, cancelled failure, partial directory removal
+- [x] 2.4 Run `describeGitContract` against the adapter and add real-git progress, cancel and token tests
 
 ## 3. Workspace service: clone events
 
