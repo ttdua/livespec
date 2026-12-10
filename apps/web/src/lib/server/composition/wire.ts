@@ -368,6 +368,7 @@ export function wireApp(a: AppAdapters): Scope {
           ids: a.ids,
           logger: a.logger,
           tracer: a.tracer,
+          bus: a.bus,
         }),
       ),
     )
