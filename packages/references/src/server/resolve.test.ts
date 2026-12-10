@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { formatChip } from "../domain/chips.ts";
 import { removeItem } from "../store/item-index.ts";
-import { resolveChips, resolveReference } from "./resolve.ts";
-import { item, newDb, p1, seed } from "./test-support.ts";
+import { resolveChips, resolveChipsOf, resolveReference, resolveReferences } from "./resolve.ts";
+import { countQueries, item, newDb, p1, seed } from "./test-support.ts";
 
 const req = (version: number) => ({ kind: "requirement", id: "r1", version }) as const;
 
@@ -57,4 +57,62 @@ test("Message chips are resolved in order", async () => {
     ["c1", "current"],
     ["r1", "current"],
   ]);
+});
+
+const kinds = ["change", "requirement", "issue"] as const;
+
+test("Batch resolution runs one query per kind", async () => {
+  const db = await newDb();
+  const refs = Array.from({ length: 50 }, (_, i) => ({
+    kind: kinds[i % 3]!,
+    id: `i${i}`,
+    version: 1,
+  }));
+  await seed(db, p1, ...refs.map((r) => item(r.id, { id: r.id, kind: r.kind })));
+  const counted = countQueries(db);
+  const out = await resolveReferences(counted.db, p1, refs);
+  expect(out).toHaveLength(50);
+  expect(counted.count()).toBeLessThanOrEqual(3);
+});
+
+test("Batch equals per-reference resolution in input order", async () => {
+  const db = await newDb();
+  await seed(
+    db,
+    p1,
+    item("A", { id: "a", version: 2 }),
+    item("B", { id: "b", kind: "requirement", version: 1 }),
+  );
+  const refs = [
+    { kind: "change", id: "a", version: 1 },
+    { kind: "requirement", id: "b", version: 1 },
+    { kind: "change", id: "zzz", version: 4 },
+    { kind: "change", id: "a", version: 1 },
+    { kind: "change", id: "a", version: 2 },
+  ] as const;
+  const expected = await Promise.all(refs.map((r) => resolveReference(db, p1, r)));
+  expect(await resolveReferences(db, p1, refs)).toEqual(expected);
+});
+
+test("Chips of several texts keep order with one query per kind", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("C", { id: "c1" }), item("R", { id: "r1", kind: "requirement" }));
+  const c = formatChip("C", { kind: "change", id: "c1", version: 1 });
+  const r = formatChip("R", { kind: "requirement", id: "r1", version: 1 });
+  const counted = countQueries(db);
+  const out = await resolveChipsOf(counted.db, p1, [`${c} ${r}`, r, `${r} ${c}`]);
+  expect(out.map((t) => t.map((o) => o.chip.reference.id))).toEqual([
+    ["c1", "r1"],
+    ["r1"],
+    ["r1", "c1"],
+  ]);
+  expect(counted.count()).toBeLessThanOrEqual(2);
+});
+
+test("Empty input runs no query", async () => {
+  const counted = countQueries(await newDb());
+  expect(await resolveReferences(counted.db, p1, [])).toEqual([]);
+  expect(await resolveChipsOf(counted.db, p1, [])).toEqual([]);
+  expect(await resolveChipsOf(counted.db, p1, ["no chips"])).toEqual([[]]);
+  expect(counted.count()).toBe(0);
 });

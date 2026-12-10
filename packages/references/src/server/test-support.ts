@@ -1,7 +1,7 @@
 import { idOf, type ProjectId } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { Kysely } from "kysely";
+import type { Kysely, KyselyPlugin } from "kysely";
 import type { ReferenceKind } from "../domain/kinds.ts";
 import { referencesMigrations } from "../store/migrations.ts";
 import { upsertItem } from "../store/item-index.ts";
@@ -42,4 +42,17 @@ export async function seed(
   ...items: readonly IndexedItem[]
 ): Promise<void> {
   for (const i of items) await upsertItem(db, project, i);
+}
+
+/** The db wrapped so every SELECT run through it is counted. */
+export function countQueries<T>(db: Kysely<T>): { db: Kysely<T>; count(): number } {
+  let n = 0;
+  const plugin: KyselyPlugin = {
+    transformQuery: (a) => {
+      if (a.node.kind === "SelectQueryNode") n += 1;
+      return a.node;
+    },
+    transformResult: async (a) => a.result,
+  };
+  return { db: db.withPlugin(plugin), count: () => n };
 }

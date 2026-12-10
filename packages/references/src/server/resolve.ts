@@ -2,20 +2,29 @@ import type { ProjectId } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import { extractChips, type Chip } from "../domain/chips.ts";
 import type { Reference } from "../domain/reference.ts";
+import type { ReferenceKind } from "../domain/kinds.ts";
 import type { ReferencesTables } from "../store/schema.ts";
-import { findItem } from "../store/search-queries.ts";
+import { findItems, type ItemRow } from "../store/search-queries.ts";
 import type { IndexedItem } from "./item-source.ts";
 
 export type Resolution =
   | { status: "current" | "changed"; referencedVersion: number; item: IndexedItem }
   | { status: "missing"; referencedVersion: number };
 
-export async function resolveReference(
-  db: Kysely<ReferencesTables>,
-  projectId: ProjectId,
-  ref: Reference,
-): Promise<Resolution> {
-  const row = await findItem(db, projectId, ref.kind, ref.id);
+type ChipResolution = { chip: Chip; resolution: Resolution };
+
+/** Distinct ids per kind, in first-seen order. */
+export function groupByKind(refs: readonly Reference[]): ReadonlyMap<ReferenceKind, string[]> {
+  const groups = new Map<ReferenceKind, string[]>();
+  for (const { kind, id } of refs) {
+    const ids = groups.get(kind) ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    groups.set(kind, ids);
+  }
+  return groups;
+}
+
+function toResolution(row: ItemRow | undefined, ref: Reference): Resolution {
   if (row === undefined) return { status: "missing", referencedVersion: ref.version };
   const item: IndexedItem = {
     kind: row.kind,
@@ -32,14 +41,53 @@ export async function resolveReference(
   return { status, referencedVersion: ref.version, item };
 }
 
+/** One result per reference, in input order; at most one query per kind. */
+export async function resolveReferences(
+  db: Kysely<ReferencesTables>,
+  projectId: ProjectId,
+  refs: readonly Reference[],
+): Promise<readonly Resolution[]> {
+  const fetched = await Promise.all(
+    [...groupByKind(refs)].map(async ([kind, ids]) => {
+      const rows = await findItems(db, projectId, kind, ids);
+      return [kind, new Map(rows.map((r) => [r.id, r]))] as const;
+    }),
+  );
+  const byKind = new Map(fetched);
+  return refs.map((ref) => toResolution(byKind.get(ref.kind)?.get(ref.id), ref));
+}
+
+export async function resolveReference(
+  db: Kysely<ReferencesTables>,
+  projectId: ProjectId,
+  ref: Reference,
+): Promise<Resolution> {
+  const [resolution] = await resolveReferences(db, projectId, [ref]);
+  return resolution!;
+}
+
+export async function resolveChipsOf(
+  db: Kysely<ReferencesTables>,
+  projectId: ProjectId,
+  texts: readonly string[],
+): Promise<readonly (readonly ChipResolution[])[]> {
+  const chipsPerText = texts.map((t) => extractChips(t));
+  const resolutions = await resolveReferences(
+    db,
+    projectId,
+    chipsPerText.flat().map((c) => c.reference),
+  );
+  let next = 0;
+  return chipsPerText.map((chips) =>
+    chips.map((chip) => ({ chip, resolution: resolutions[next++]! })),
+  );
+}
+
 export async function resolveChips(
   db: Kysely<ReferencesTables>,
   projectId: ProjectId,
   text: string,
-): Promise<readonly { chip: Chip; resolution: Resolution }[]> {
-  const out: { chip: Chip; resolution: Resolution }[] = [];
-  for (const chip of extractChips(text)) {
-    out.push({ chip, resolution: await resolveReference(db, projectId, chip.reference) });
-  }
-  return out;
+): Promise<readonly ChipResolution[]> {
+  const [chips] = await resolveChipsOf(db, projectId, [text]);
+  return chips!;
 }
