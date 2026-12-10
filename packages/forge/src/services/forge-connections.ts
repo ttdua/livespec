@@ -4,13 +4,16 @@ import {
   ok,
   type Async,
   type Clock,
+  type EventBus,
   type ForgeErrorCode,
+  type IdGenerator,
   type Logger,
 } from "@livespec/contracts";
 import type { AccountRef, Connection } from "../domain/account.ts";
 import type { ListedConnection } from "../domain/scope-report.ts";
 import type { ConnectionRepository } from "../ports.ts";
 import type { AccountDirectory } from "./account-directory.ts";
+import { publishConnectionChanged } from "./connection-event.ts";
 
 export interface ForgeConnections {
   connect(ref: AccountRef): Async<Connection, ForgeErrorCode>;
@@ -23,6 +26,8 @@ export function createForgeConnections(d: {
   repo: ConnectionRepository;
   clock: Clock;
   logger: Logger;
+  bus: EventBus;
+  ids: IdGenerator;
 }): ForgeConnections {
   const notFound = (ref: AccountRef) => err(domainError("not-found", `Unknown account ${ref}`));
 
@@ -42,8 +47,10 @@ export function createForgeConnections(d: {
       if (failure !== undefined) return err(failure.error);
       const account = accounts.find((a) => a.ref === ref);
       if (account === undefined) return notFound(ref);
-      await d.repo.add({ ...account, connectedAt: d.clock.now() });
+      const at = d.clock.now();
+      const inserted = await d.repo.add({ ...account, connectedAt: at });
       d.logger.info("forge account connected", { ref });
+      if (inserted) await publishConnectionChanged(d, ref, at);
       return get(ref);
     },
   };

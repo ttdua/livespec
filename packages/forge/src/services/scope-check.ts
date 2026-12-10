@@ -8,12 +8,12 @@ import {
   type IdGenerator,
   type Logger,
 } from "@livespec/contracts";
-import { publishAfterCommit } from "@livespec/contracts/app";
 import type { AccountRef, Connection } from "../domain/account.ts";
 import { giteaFix, githubFix } from "../domain/fixes.ts";
 import type { ScopeReport } from "../domain/scope-report.ts";
 import { missingGithubScopes } from "../domain/scopes.ts";
 import type { ConnectionRepository, GiteaProbe, GithubScopes } from "../ports.ts";
+import { publishConnectionChanged } from "./connection-event.ts";
 import { mapBounded } from "./pool.ts";
 import type { TokenSource } from "./token-source.ts";
 
@@ -81,13 +81,7 @@ export function createScopeCheck(d: {
   async function store(ref: AccountRef, report: ScopeReport): Promise<void> {
     const at = d.clock.now();
     if (!(await d.repo.saveReport(ref, report, at))) return;
-    const event = {
-      id: d.ids.next("event"),
-      type: "forge.connection-changed",
-      occurredAt: at,
-      payload: { connectionKey: ref },
-    } as const;
-    await publishAfterCommit(d.bus, [event], d.logger);
+    await publishConnectionChanged(d, ref, at);
   }
 
   async function check(

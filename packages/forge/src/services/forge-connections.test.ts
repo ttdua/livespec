@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ManualClock } from "@livespec/contracts/fakes";
+import { idOf } from "@livespec/contracts";
+import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
 import {
   FakeGhCli,
   FakeTeaLogins,
@@ -15,14 +16,17 @@ function setup() {
   const repo = new InMemoryConnectionRepository();
   const clock = new ManualClock(new Date("2026-12-07T00:00:00Z"));
   const { logger, records } = recordingLogger();
+  const bus = new InMemoryEventBus();
   const connections = createForgeConnections({
     directory: createAccountDirectory({ gh, tea }),
     repo,
     clock,
     logger,
+    bus,
+    ids: new SequentialIdGenerator(),
   });
   gh.setAccounts([{ host: "github.com", user: "bob" }]);
-  return { gh, tea, repo, clock, records, connections };
+  return { gh, tea, repo, clock, records, connections, bus };
 }
 
 const BOB = "github:github.com:bob";
@@ -87,5 +91,66 @@ describe("forge connections", () => {
     expect(records.length).toBeGreaterThan(0);
     expect(JSON.stringify(records)).toContain(BOB);
     expect(JSON.stringify(records)).not.toContain("SECRET");
+  });
+
+  test("Connect publishes", async () => {
+    const { connections, repo, bus, clock } = setup();
+    const seen: unknown[] = [];
+    bus.subscribe("forge.connection-changed", async () => {
+      seen.push((await repo.get(BOB))?.ref);
+    });
+    await connections.connect(BOB);
+    expect(bus.published).toEqual([
+      {
+        id: idOf("event", "event-1"),
+        type: "forge.connection-changed",
+        occurredAt: clock.now(),
+        payload: { connectionKey: BOB },
+      },
+    ]);
+    expect(seen).toEqual([BOB]);
+  });
+
+  test("Connect twice publishes once", async () => {
+    const { connections, bus } = setup();
+    await connections.connect(BOB);
+    await connections.connect(BOB);
+    expect(bus.published).toHaveLength(1);
+  });
+
+  test("Connect failures publish nothing", async () => {
+    const { connections, gh, bus } = setup();
+    await connections.connect("nonsense");
+    gh.failList("unavailable");
+    await connections.connect(BOB);
+    expect(bus.published).toEqual([]);
+  });
+
+  test("List returns the last reports", async () => {
+    const { connections, repo, clock } = setup();
+    await connections.connect(BOB);
+    await repo.saveReport(BOB, { status: "ok" }, clock.now());
+    const [row] = await connections.list();
+    expect(row?.scope).toEqual({ report: { status: "ok" }, checkedAt: clock.now() });
+  });
+
+  test("Never checked", async () => {
+    const { connections } = setup();
+    await connections.connect(BOB);
+    const [row] = await connections.list();
+    expect(row?.ref).toBe(BOB);
+    expect(row?.scope).toBeUndefined();
+  });
+
+  test("Listing calls no forge", async () => {
+    const { connections, gh, tea } = setup();
+    await connections.connect(BOB);
+    gh.calls.length = 0;
+    let teaReads = 0;
+    const list = tea.list.bind(tea);
+    tea.list = async () => (teaReads++, list());
+    await connections.list();
+    expect(gh.calls).toEqual([]);
+    expect(teaReads).toBe(0);
   });
 });
