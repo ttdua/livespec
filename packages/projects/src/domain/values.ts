@@ -77,3 +77,6 @@ export type ProjectErrorCode =
   | "project-exists"
   | "project-not-found"
   | "settings-conflict";
+
+/** Work that holds a project's workflow pack in place. */
+export type Holder = Readonly<{ kind: "change" | "shaping"; id: string; title?: string }>;
