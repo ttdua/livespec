@@ -2,7 +2,7 @@
 
 **Change**: `repo-workspace-remote-ready`
 **Finalized at**: `2026-12-10 16:40`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/repo-workspace-remote-ready`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `pending` (no PR existed at finalize; opened or skipped in the step after the push, see below)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/134`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened)
+- **PR comment status**: `posted`
 
 ---
 
@@ -44,6 +44,6 @@
 
 ## Next step
 
-Open a PR for `change/repo-workspace-remote-ready` if none exists, wait for the code review, then run `/opsx-archive` on this feature branch, push the archive commits, and merge the PR.
+Wait for the code review of PR #134 (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI); that single merge lands implementation and archive into main.
 
 Note: verify left 4 warnings (design.md `Enumerating` drift, undeclared `createProgressParser.end()`, `file://` progress test, SIGKILL assertion) and 2 suggestions, recorded in `verify.md`.
