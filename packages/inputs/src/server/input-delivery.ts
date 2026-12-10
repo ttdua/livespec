@@ -29,16 +29,42 @@ export type InputDelivery = {
   watch(s: SessionId): () => void;
   /** Moves the unread Inputs of `from` to its replacement `to` as `queued`. */
   transfer(from: SessionId, to: SessionId): Async<readonly InputId[], "same-session">;
-  /** Resolves once all work queued on the session's chain, read updates included, has run. */
+  /** Resolves once the work queued on the session's chain, read updates included, has run and published. */
   settled(s: SessionId): Promise<void>;
 };
 
+/** Publishes still running per session, so `settled` can wait for them (design D5). */
+export type PendingPublishes = {
+  track(s: SessionId, p: Promise<void>): void;
+  /** Awaits the publishes pending now; later ones are not waited for. */
+  settled(s: SessionId): Promise<void>;
+};
+
+function createPendingPublishes(): PendingPublishes {
+  const pending = new Map<SessionId, Set<Promise<void>>>();
+  return {
+    track(s, p) {
+      const set = pending.get(s) ?? new Set<Promise<void>>();
+      pending.set(s, set);
+      set.add(p);
+      void p.finally(() => {
+        set.delete(p);
+        if (set.size === 0 && pending.get(s) === set) pending.delete(s);
+      });
+    },
+    async settled(s) {
+      await Promise.allSettled(pending.get(s) ?? []);
+    },
+  };
+}
+
 export function createInputDelivery(deps: InputDeliveryDeps): InputDelivery {
   const chains = createSessionChains();
+  const pending = createPendingPublishes();
   return {
     deliver: (s, opts) => deliverQueued(deps, chains, s, opts),
-    watch: (s) => watchReads(deps, chains, s),
+    watch: (s) => watchReads(deps, chains, pending, s),
     transfer: (from, to) => transferUnread(deps, chains, from, to),
-    settled: (s) => chains.run([s], async () => undefined),
+    settled: (s) => chains.run([s], async () => undefined).then(() => pending.settled(s)),
   };
 }

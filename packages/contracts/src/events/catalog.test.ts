@@ -54,6 +54,12 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     failedEntries: [],
   },
   "specs.exported": { changeId, sha: "abc" },
+  "input.state-changed": {
+    inputId: idOf("input", "input-1"),
+    sessionId: idOf("session", "session-2"),
+    state: "transferred",
+  },
+  "message.routed": { messageId: "m-1", decision: "attach", changeId },
 };
 
 const settingsPayload: EventPayloads["project.settings-changed"] = {
@@ -107,7 +113,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 26 types in catalog order without duplicates", () => {
+  test("lists the 28 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -135,8 +141,53 @@ describe("event catalog", () => {
       "unit.attempt-finished",
       "decider.decided",
       "specs.exported",
+      "input.state-changed",
+      "message.routed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(26);
+    expect(new Set(EVENT_TYPES).size).toBe(28);
+  });
+
+  test("Input and routing events", () => {
+    const envelope = {
+      id: idOf("event", "event-input"),
+      occurredAt: new Date("2026-01-01T00:00:00Z"),
+      projectId: idOf("project", "project-1"),
+    };
+    const transfer: DomainEvent = {
+      ...envelope,
+      type: "input.state-changed",
+      payload: {
+        inputId: idOf("input", "input-1"),
+        sessionId: idOf("session", "session-2"),
+        state: "transferred",
+      },
+    };
+    const attach: DomainEvent = {
+      ...envelope,
+      type: "message.routed",
+      payload: { messageId: "m-1", decision: "attach", changeId },
+    };
+    const reply: DomainEvent = {
+      ...envelope,
+      type: "message.routed",
+      payload: { messageId: "m-2", decision: "reply" },
+    };
+    const forward: DomainEvent = {
+      ...envelope,
+      type: "message.routed",
+      // @ts-expect-error "forward" is not a RoutedDecision
+      payload: { messageId: "m-3", decision: "forward" },
+    };
+    void forward;
+
+    if (transfer.type !== "input.state-changed") throw new Error("expected input.state-changed");
+    expect(transfer.payload.state).toBe("transferred");
+    if (reply.type !== "message.routed") throw new Error("expected message.routed");
+    expect(reply.payload.changeId).toBeUndefined();
+    if (attach.type !== "message.routed") throw new Error("expected message.routed");
+    expect(attach.payload.changeId).toBe(changeId);
+    const events: DomainEvent[] = [build("input.state-changed"), build("message.routed")];
+    expect(events.map((e) => e.type)).toEqual(["input.state-changed", "message.routed"]);
   });
 
   test("workflow outcome events", () => {

@@ -15,6 +15,10 @@ import type { Effort, PhaseKind, RequestKind, SessionRole } from "../kernel/valu
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
+export type InputStateChange = "delivered" | "read" | "acknowledged" | "transferred";
+
+export type RoutedDecision = "reply" | "command" | "attach" | "shape";
+
 export type EventPayloads = {
   "project.added": { readonly repo: RepoRef };
   "shaping.opened": { readonly shapingId: ShapingId };
@@ -96,6 +100,16 @@ export type EventPayloads = {
     readonly failedEntries: readonly string[];
   };
   "specs.exported": { readonly changeId: ChangeId; readonly sha: string };
+  "input.state-changed": {
+    readonly inputId: InputId;
+    readonly sessionId: SessionId;
+    readonly state: InputStateChange;
+  };
+  "message.routed": {
+    readonly messageId: string;
+    readonly decision: RoutedDecision;
+    readonly changeId?: ChangeId;
+  };
 };
 
 export type EventType = keyof EventPayloads;
@@ -137,6 +151,8 @@ const EVENT_TYPE_KEYS = {
   "unit.attempt-finished": true,
   "decider.decided": true,
   "specs.exported": true,
+  "input.state-changed": true,
+  "message.routed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

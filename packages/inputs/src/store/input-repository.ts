@@ -1,7 +1,13 @@
-import type { DeliverResult, InputId, SessionId } from "@livespec/contracts";
+import type { DeliverResult, InputId, ProjectId, SessionId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
 import { TRANSFERABLE_STATES } from "../domain/rules.ts";
-import type { Input, InputState, InputTransition, TransitionKind } from "../domain/values.ts";
+import type {
+  Input,
+  InputRef,
+  InputState,
+  InputTransition,
+  TransitionKind,
+} from "../domain/values.ts";
 import { rowToInput, rowToTransition } from "./rows.ts";
 import type { InputsTables } from "./schema.ts";
 
@@ -13,15 +19,17 @@ export interface InputRepository {
   find(id: InputId): Promise<Input | undefined>;
   /** Position order. */
   listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
+  /** Position order across the project's sessions. */
+  listByProject(p: ProjectId, states: readonly InputState[]): Promise<readonly Input[]>;
   /** True if `s` has a queued Input that wakes (any class but `notice`). */
   hasQueuedWaking(s: SessionId): Promise<boolean>;
   /** Only if the Input is still `queued` for `s`. */
   markDelivered(id: InputId, s: SessionId, r: DeliverResult, at: Date): Promise<boolean>;
   /** Only `delivered` Inputs of `s`; returns those marked. */
-  markRead(ids: readonly InputId[], s: SessionId, at: Date): Promise<readonly InputId[]>;
+  markRead(ids: readonly InputId[], s: SessionId, at: Date): Promise<readonly InputRef[]>;
   acknowledge(id: InputId, at: Date): Promise<void>;
-  /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns ids in position order. */
-  transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputId[]>;
+  /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns refs in position order. */
+  transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputRef[]>;
   history(id: InputId): Promise<readonly InputTransition[]>;
 }
 
@@ -46,6 +54,11 @@ async function appendTransition(
     })
     .execute();
 }
+
+const toRef = (r: { id: string; project_id: string }): InputRef => ({
+  id: r.id as InputId,
+  projectId: r.project_id as ProjectId,
+});
 
 export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository {
   const findByKey = (key: string) =>
@@ -91,6 +104,18 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
       return rows.map(rowToInput);
     },
 
+    async listByProject(p, states) {
+      if (states.length === 0) return [];
+      const rows = await db
+        .selectFrom("inputs")
+        .selectAll()
+        .where("project_id", "=", p)
+        .where("state", "in", [...states])
+        .orderBy("position")
+        .execute();
+      return rows.map(rowToInput);
+    },
+
     async hasQueuedWaking(s) {
       const row = await db
         .selectFrom("inputs")
@@ -120,14 +145,14 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
       if (ids.length === 0) return [];
       const due = await db
         .selectFrom("inputs")
-        .select("id")
+        .select(["id", "project_id"])
         .where("id", "in", [...ids])
         .where("session_id", "=", s)
         .where("state", "=", "delivered")
         .orderBy("position")
         .execute();
-      const marked = due.map((r) => r.id as InputId);
-      for (const id of marked) {
+      const marked = due.map(toRef);
+      for (const { id } of marked) {
         await db
           .updateTable("inputs")
           .set({ state: "read" })
@@ -160,7 +185,7 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
     async transfer(from, to, at) {
       const rows = await db
         .selectFrom("inputs")
-        .select("id")
+        .select(["id", "project_id"])
         .where("session_id", "=", from)
         .where("state", "in", [...TRANSFERABLE_STATES])
         .orderBy("position")
@@ -173,7 +198,7 @@ export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository
           .execute();
         await appendTransition(db, id, "transferred", to, at);
       }
-      return rows.map((r) => r.id as InputId);
+      return rows.map(toRef);
     },
 
     async history(id) {
