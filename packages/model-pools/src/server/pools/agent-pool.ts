@@ -21,6 +21,7 @@ import {
 import type { AgentProbe } from "../../adapters/ports.ts";
 import type { PoolsRepository } from "../ports.ts";
 import type { Serial } from "../serial.ts";
+import type { PoolEvents } from "./pool-events.ts";
 import { traced } from "@livespec/contracts/app";
 
 export type AgentPool = {
@@ -41,6 +42,7 @@ type Deps = {
   logger: Logger;
   tracer: Tracer;
   serial: Serial;
+  events: PoolEvents;
   probeTimeoutMs?: number;
 };
 
@@ -48,7 +50,7 @@ const notFound = (id: AgentId) =>
   err(domainError("agent-not-found" as const, `agent not found: ${id}`));
 
 export function createAgentPool(deps: Deps): AgentPool {
-  const { repo, probe, registry, clock, logger, tracer, serial } = deps;
+  const { repo, probe, registry, clock, logger, tracer, serial, events } = deps;
 
   /** Probes outside the chain; only the write half is serialised. */
   async function check(id: AgentId) {
@@ -64,40 +66,46 @@ export function createAgentPool(deps: Deps): AgentPool {
     if (!probed.ok) {
       logger.warn("agent check failed", { "agent.id": id, code: probed.error.code });
     }
-    await serial(async () => {
+    const saved = await serial(async () => {
       const latest = await repo.findAgent(id);
-      if (latest === undefined) return;
+      if (latest === undefined) return false;
       await repo.saveAgent({ ...latest, lastCheck: result });
       if (probed.ok) {
         const merged = rediscover(await repo.listModels(), id, probed.value, registry);
         await repo.saveModels(merged.filter((m) => m.ref.agentId === id));
       }
+      return true;
     });
+    if (saved) await events.changed({ scope: "worker", agentId: id });
     return ok(result);
   }
 
   return {
     listAgents: () => repo.listAgents(),
     addAgent: (input) =>
-      traced(tracer, "pools.add-agent", { "agent.id": input.id }, () =>
-        serial(async () => {
+      traced(tracer, "pools.add-agent", { "agent.id": input.id }, async () => {
+        const result = await serial(async () => {
           const valid = validateNewAgent(input);
           if (!valid.ok) return valid;
           const inserted = await repo.insertAgent(valid.value);
           return inserted.ok ? ok(valid.value) : inserted;
-        }),
-      ),
+        });
+        if (result.ok) await events.changed({ scope: "worker", agentId: result.value.id });
+        return result;
+      }),
     editAgent: (id, patch) =>
-      traced(tracer, "pools.edit-agent", { "agent.id": id }, () =>
-        serial(async () => {
+      traced(tracer, "pools.edit-agent", { "agent.id": id }, async () => {
+        const result = await serial(async () => {
           const agent = await repo.findAgent(id);
           if (agent === undefined) return notFound(id);
           const valid = validateAgentPatch(agent, patch);
           if (!valid.ok) return valid;
           await repo.saveAgent(valid.value);
           return ok(valid.value);
-        }),
-      ),
+        });
+        if (result.ok) await events.changed({ scope: "worker", agentId: id });
+        return result;
+      }),
     checkAgent: (id) => traced(tracer, "pools.check-agent", { "agent.id": id }, () => check(id)),
   };
 }

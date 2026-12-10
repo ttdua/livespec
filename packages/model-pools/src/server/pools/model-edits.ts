@@ -18,6 +18,7 @@ import {
 } from "../../index.ts";
 import type { PoolsRepository } from "../ports.ts";
 import type { Serial } from "../serial.ts";
+import type { PoolEvents } from "./pool-events.ts";
 import { traced } from "@livespec/contracts/app";
 
 export type ModelEdits = {
@@ -30,14 +31,14 @@ export type ModelEdits = {
   reportCacheLoss(ref: ModelRef): Async<WorkerModel, "model-not-found">;
 };
 
-type Deps = { repo: PoolsRepository; tracer: Tracer; serial: Serial };
+type Deps = { repo: PoolsRepository; tracer: Tracer; serial: Serial; events: PoolEvents };
 
 export function createModelEdits(deps: Deps): ModelEdits {
-  const { repo, tracer, serial } = deps;
+  const { repo, tracer, serial, events } = deps;
 
-  /** Reads, transforms and saves one model inside the serial chain. */
-  function modify<E>(ref: ModelRef, transform: (m: WorkerModel) => Result<WorkerModel, E>) {
-    return serial(async () => {
+  /** Saves one model inside the serial chain, then publishes after the chain returns. */
+  async function modify<E>(ref: ModelRef, transform: (m: WorkerModel) => Result<WorkerModel, E>) {
+    const result = await serial(async () => {
       const found = await repo.findModel(ref);
       if (found === undefined) {
         return err(domainError("model-not-found" as const, `model not found: ${ref.modelId}`));
@@ -47,6 +48,9 @@ export function createModelEdits(deps: Deps): ModelEdits {
       await repo.saveModels([next.value]);
       return ok(next.value);
     });
+    if (result.ok)
+      await events.changed({ scope: "worker", agentId: ref.agentId, modelId: ref.modelId });
+    return result;
   }
 
   const attrs = (ref: ModelRef) => ({ "agent.id": ref.agentId });
