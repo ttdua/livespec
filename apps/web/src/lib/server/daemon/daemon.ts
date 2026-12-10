@@ -6,6 +6,7 @@ import { ensureDataDir } from "./data-dir";
 import { guard, type FetchHandler } from "./guard";
 import { acquireInstance, type InstanceResult } from "./instance";
 import { listen } from "./listen";
+import { withStreamHeartbeat } from "./stream-heartbeat";
 import {
   createShutdown,
   defaultRegistry,
@@ -72,7 +73,7 @@ async function serveFresh(
   let server: Bun.Server<undefined> | undefined;
   let stopping = false;
   let composing: Promise<Scope> | undefined;
-  const handler = guard({ port: () => bound, handler: deps.handler });
+  const handler = guard({ port: () => bound, handler: withStreamHeartbeat(deps.handler) });
 
   const shutdown = createShutdown({
     server: { stop: async (force) => void (await server?.stop(force)) },
