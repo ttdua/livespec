@@ -1,4 +1,5 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { err, ok, type Result } from "@livespec/contracts";
+import { invalidUsageSettings, type InvalidUsageSettings } from "./issues.ts";
 
 export type UsageSettings = { readonly retentionDays: number };
 
@@ -8,9 +9,7 @@ export const DEFAULT_USAGE_SETTINGS: UsageSettings = { retentionDays: 92 };
 
 export const MAX_RETENTION_DAYS = 3650;
 
-export function validateUsageSettings(
-  raw: unknown,
-): Result<UsageSettings, DomainError<"invalid-settings">> {
+export function validateUsageSettings(raw: unknown): Result<UsageSettings, InvalidUsageSettings> {
   const days = (raw as { retentionDays?: unknown } | null)?.retentionDays;
   if (
     typeof days !== "number" ||
@@ -19,7 +18,12 @@ export function validateUsageSettings(
     days > MAX_RETENTION_DAYS
   ) {
     return err(
-      domainError("invalid-settings", `retentionDays must be an integer 1-${MAX_RETENTION_DAYS}`),
+      invalidUsageSettings([
+        {
+          path: "retentionDays",
+          message: `must be an integer 1-${MAX_RETENTION_DAYS}`,
+        },
+      ]),
     );
   }
   return ok({ retentionDays: days });
