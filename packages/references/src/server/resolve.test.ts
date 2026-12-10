@@ -121,11 +121,28 @@ test("Chips of several texts keep order with one query per kind", async () => {
   const r = formatChip("R", { kind: "requirement", id: "r1", version: 1 });
   const counted = countQueries(db);
   const out = await resolveChipsOf(counted.db, p1, [`${c} ${r}`, r, `${r} ${c}`]);
-  expect(out.map((t) => t.map((o) => o.chip.reference.id))).toEqual([
-    ["c1", "r1"],
-    ["r1"],
-    ["r1", "c1"],
+  expect(out.map((t) => t.map((o) => [o.chip.reference.id, o.resolution.status]))).toEqual([
+    [
+      ["c1", "current"],
+      ["r1", "current"],
+    ],
+    [["r1", "current"]],
+    [
+      ["r1", "current"],
+      ["c1", "current"],
+    ],
   ]);
+  expect(counted.count()).toBeLessThanOrEqual(2);
+});
+
+test("resolveChips with chips of two kinds runs at most one query per kind", async () => {
+  const db = await newDb();
+  await seed(db, p1, item("C", { id: "c1" }), item("R", { id: "r1", kind: "requirement" }));
+  const c = formatChip("C", { kind: "change", id: "c1", version: 1 });
+  const r = formatChip("R", { kind: "requirement", id: "r1", version: 1 });
+  const counted = countQueries(db);
+  const out = await resolveChips(counted.db, p1, `${c} ${r} ${c}`);
+  expect(out.map((o) => o.chip.reference.id)).toEqual(["c1", "r1", "c1"]);
   expect(counted.count()).toBeLessThanOrEqual(2);
 });
 
