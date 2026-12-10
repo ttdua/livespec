@@ -11,7 +11,7 @@
 - **Branch**: `change/forge-accounts-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `PR_URL_PLACEHOLDER`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/130`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PR_COMMENT_PLACEHOLDER`
+- **PR comment status**: `posted`
 
 ---
 
