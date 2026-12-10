@@ -11,7 +11,7 @@
 - **Branch**: `change/usage-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `pending (see PR comment status)`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/131`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
