@@ -1,14 +1,12 @@
 import { err, ok, type Async, type ForgeErrorCode, type Logger } from "@livespec/contracts";
 import type { Connection } from "../domain/account.ts";
-import { giteaFix, githubFix, type ScopeFix } from "../domain/fixes.ts";
+import { giteaFix, githubFix } from "../domain/fixes.ts";
+import type { ScopeReport } from "../domain/scope-report.ts";
 import { missingGithubScopes } from "../domain/scopes.ts";
 import type { GiteaProbe, GithubScopes } from "../ports.ts";
 import type { TokenSource } from "./token-source.ts";
 
-export type ScopeReport =
-  | { readonly status: "ok" }
-  | { readonly status: "missing"; readonly missing: readonly string[]; readonly fix: ScopeFix }
-  | { readonly status: "unknown"; readonly reason: string };
+export type { ScopeReport };
 
 export interface ScopeCheck {
   check(c: Connection, opts?: { workflow?: boolean }): Async<ScopeReport, ForgeErrorCode>;

@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import type { AccountRef, Connection, GhAccount, TeaLogin } from "./domain/account.ts";
 import { createKnownTokens } from "./domain/known-tokens.ts";
+import type { ListedConnection, ScopeReport } from "./domain/scope-report.ts";
 import type { GiteaScope } from "./domain/scopes.ts";
 import type {
   ConnectionRepository,
@@ -113,14 +114,26 @@ export class FakeGiteaProbe implements GiteaProbe {
 
 export class InMemoryConnectionRepository implements ConnectionRepository {
   #rows = new Map<AccountRef, Connection>();
-  async add(c: Connection): Promise<void> {
-    if (!this.#rows.has(c.ref)) this.#rows.set(c.ref, c);
+  #scopes = new Map<AccountRef, { report: ScopeReport; checkedAt: Date }>();
+  async add(c: Connection): Promise<boolean> {
+    if (this.#rows.has(c.ref)) return false;
+    this.#rows.set(c.ref, c);
+    return true;
+  }
+  async saveReport(ref: AccountRef, report: ScopeReport, checkedAt: Date): Promise<boolean> {
+    if (!this.#rows.has(ref)) return false;
+    this.#scopes.set(ref, { report, checkedAt });
+    return true;
   }
   async get(ref: AccountRef): Promise<Connection | undefined> {
     return this.#rows.get(ref);
   }
-  async list(): Promise<readonly Connection[]> {
-    return [...this.#rows.values()].sort(
+  async list(): Promise<readonly ListedConnection[]> {
+    const rows = [...this.#rows.values()].map((c): ListedConnection => {
+      const scope = this.#scopes.get(c.ref);
+      return scope === undefined ? c : { ...c, scope };
+    });
+    return rows.sort(
       (a, b) =>
         a.connectedAt.getTime() - b.connectedAt.getTime() ||
         (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0),

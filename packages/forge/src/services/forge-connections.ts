@@ -8,13 +8,14 @@ import {
   type Logger,
 } from "@livespec/contracts";
 import type { AccountRef, Connection } from "../domain/account.ts";
+import type { ListedConnection } from "../domain/scope-report.ts";
 import type { ConnectionRepository } from "../ports.ts";
 import type { AccountDirectory } from "./account-directory.ts";
 
 export interface ForgeConnections {
   connect(ref: AccountRef): Async<Connection, ForgeErrorCode>;
   get(ref: AccountRef): Async<Connection, ForgeErrorCode>;
-  list(): Promise<readonly Connection[]>;
+  list(): Promise<readonly ListedConnection[]>;
 }
 
 export function createForgeConnections(d: {
