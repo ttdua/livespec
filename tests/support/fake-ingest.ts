@@ -9,6 +9,30 @@ export type Envelope = {
   raw: string;
 };
 
+/** An envelope item reduced to its type and JSON object payload. */
+export type Item = { type: string; payload: Record<string, unknown> };
+
+export const itemsOf = (envelopes: Envelope[]): Item[] =>
+  envelopes.flatMap((e) =>
+    e.items.map((i) => ({
+      type: String(i.header.type),
+      payload: (i.payload ?? {}) as Record<string, unknown>,
+    })),
+  );
+
+/** The trace context of an event or transaction payload. */
+export type TraceContext = {
+  trace_id?: string;
+  span_id?: string;
+  parent_span_id?: string;
+  op?: string;
+  status?: string;
+  data?: Record<string, unknown>;
+};
+
+export const traceOf = (payload: Record<string, unknown>): TraceContext =>
+  (payload.contexts as { trace?: TraceContext } | undefined)?.trace ?? {};
+
 const ENVELOPE_PATH = /^\/api\/[^/]+\/envelope\/?$/;
 
 function decodeBody(bytes: Uint8Array, encoding: string | null): Uint8Array {
