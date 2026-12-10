@@ -50,3 +50,53 @@ describe("bunCommandRunner", () => {
     expect(performance.now() - started).toBeLessThan(4000);
   });
 });
+
+describe("bunCommandRunner abort and stderr", () => {
+  test("abort kills a never-ending command and reports aborted", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const started = performance.now();
+    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 30_000,
+      signal: controller.signal,
+    });
+    expect(result.aborted).toBe(true);
+    expect(result.timedOut).toBe(false);
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  test("abort escalates to SIGKILL when SIGTERM is ignored", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 100);
+    const started = performance.now();
+    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 30_000,
+      signal: controller.signal,
+    });
+    expect(result.aborted).toBe(true);
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  test("an already aborted signal does not spawn", async () => {
+    const result = await bunCommandRunner(["--version"], {
+      env: {},
+      timeoutMs: 5000,
+      signal: AbortSignal.abort(),
+    });
+    expect(result.aborted).toBe(true);
+    expect(result.stdout).toBe("");
+  });
+
+  test("onStderr receives chunks while stderr is still returned", async () => {
+    const chunks: string[] = [];
+    const result = await bunCommandRunner(["-c", "alias.say=!echo hello >&2", "say"], {
+      env: {},
+      timeoutMs: 5000,
+      onStderr: (c) => chunks.push(c),
+    });
+    expect(chunks.join("")).toBe("hello\n");
+    expect(result.stderr).toBe("hello\n");
+  });
+});

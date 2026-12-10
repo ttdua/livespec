@@ -20,6 +20,10 @@ export type ExecOptions = {
   readonly network?: boolean;
   /** Code for a non-zero exit that matches no known stderr pattern. */
   readonly fallback?: GitErrorCode;
+  /** Kills the process when aborted; the result is `failed` with `details.cancelled`. */
+  readonly signal?: AbortSignal;
+  /** Receives stderr text as it arrives. */
+  readonly onStderr?: (chunk: string) => void;
 };
 
 export type ExecConfig = {
@@ -31,6 +35,7 @@ export type ExecConfig = {
 
 const MIN_VERSION = [2, 32] as const;
 const TOO_OLD: GitFailure = domainError("failed", "git 2.32 or later is required");
+const CANCELLED: GitFailure = domainError("failed", "git command cancelled", { cancelled: true });
 const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };
 
 function versionTooOld(output: string): boolean {
@@ -60,10 +65,18 @@ export class GitExec {
     this.#version ??= this.#checkVersion();
     const tooOld = await this.#version;
     if (tooOld !== null) return err(tooOld);
+    if (opts.signal?.aborted === true) return err(CANCELLED);
     const env = opts.auth === undefined ? this.#env : { ...this.#env, ...credentialEnv(opts.auth) };
     const timeoutMs = opts.network === true ? this.#networkTimeoutMs : this.#localTimeoutMs;
     try {
-      const result = await this.#runner(args, { cwd: opts.cwd, env, timeoutMs });
+      const result = await this.#runner(args, {
+        cwd: opts.cwd,
+        env,
+        timeoutMs,
+        signal: opts.signal,
+        onStderr: opts.onStderr,
+      });
+      if (result.aborted === true) return err(CANCELLED);
       if (result.timedOut) return err(domainError("failed", `git ${args[0]} timed out`));
       return ok(result);
     } catch (error) {

@@ -3,6 +3,8 @@ export type CommandResult = {
   readonly stdout: string;
   readonly stderr: string;
   readonly timedOut: boolean;
+  /** The caller's signal aborted and the process was killed. */
+  readonly aborted?: boolean;
 };
 
 /** Runs `git <args>`; `args` excludes the leading `git`. */
@@ -12,6 +14,9 @@ export type CommandRunner = (
     readonly cwd?: string;
     readonly env: Readonly<Record<string, string>>;
     readonly timeoutMs: number;
+    readonly signal?: AbortSignal;
+    /** Receives stderr text as it arrives; the full stderr is still returned. */
+    readonly onStderr?: (chunk: string) => void;
   },
 ) => Promise<CommandResult>;
 
@@ -32,8 +37,30 @@ function childEnv(extra: Readonly<Record<string, string>>): Record<string, strin
   return { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
 }
 
+async function readStream(
+  stream: ReadableStream<Uint8Array>,
+  onChunk?: (chunk: string) => void,
+): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const bytes of stream) {
+    const chunk = decoder.decode(bytes, { stream: true });
+    text += chunk;
+    if (chunk !== "") onChunk?.(chunk);
+  }
+  const rest = decoder.decode();
+  if (rest !== "") {
+    text += rest;
+    onChunk?.(rest);
+  }
+  return text;
+}
+
 /** Spawns the system `git` with an allow-listed environment plus `opts.env`. */
 export const bunCommandRunner: CommandRunner = async (args, opts) => {
+  if (opts.signal?.aborted === true) {
+    return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
+  }
   const proc = Bun.spawn(["git", ...args], {
     cwd: opts.cwd,
     env: childEnv(opts.env),
@@ -42,30 +69,42 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     stderr: "pipe",
   });
   let timedOut = false;
+  let aborted = false;
   let killTimer: ReturnType<typeof setTimeout> | undefined;
   let abandon: () => void = () => {};
   const abandoned = new Promise<void>((resolve) => (abandon = resolve));
-  const timer = setTimeout(() => {
-    timedOut = true;
+  // SIGTERM, then SIGKILL after the grace period, then stop waiting for pipes.
+  const stop = () => {
+    if (killTimer !== undefined) return;
     proc.kill("SIGTERM");
     killTimer = setTimeout(() => {
       proc.kill("SIGKILL");
       // A grandchild may still hold the pipes; stop waiting for them.
       killTimer = setTimeout(abandon, KILL_GRACE_MS);
     }, KILL_GRACE_MS);
+  };
+  const timer = setTimeout(() => {
+    timedOut = true;
+    stop();
   }, opts.timeoutMs);
+  const onAbort = () => {
+    aborted = true;
+    stop();
+  };
+  opts.signal?.addEventListener("abort", onAbort, { once: true });
   try {
     const finished = Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
+      readStream(proc.stdout),
+      readStream(proc.stderr, opts.onStderr),
       proc.exited,
     ]);
     const outcome = await Promise.race([finished, abandoned.then(() => null)]);
-    if (outcome === null) return { code: null, stdout: "", stderr: "", timedOut };
+    if (outcome === null) return { code: null, stdout: "", stderr: "", timedOut, aborted };
     const [stdout, stderr, code] = outcome;
-    return { code: timedOut ? null : code, stdout, stderr, timedOut };
+    return { code: timedOut || aborted ? null : code, stdout, stderr, timedOut, aborted };
   } finally {
     clearTimeout(timer);
     clearTimeout(killTimer);
+    opts.signal?.removeEventListener("abort", onAbort);
   }
 };

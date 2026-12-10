@@ -6,6 +6,7 @@ import {
   isWorkingPath,
   isWorkingPrefix,
   ok,
+  type CloneOptions,
   type CommitInfo,
   type GitAuth,
   type GitErrorCode,
@@ -18,6 +19,7 @@ import {
 } from "@livespec/contracts";
 import type { Async } from "@livespec/contracts";
 import { plainArgs } from "./args.ts";
+import { CloneReporter, discardClone } from "./clone-cleanup.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath, pathExists } from "./paths.ts";
@@ -45,17 +47,27 @@ export class GitCli implements GitPort {
     this.#exec = new GitExec(opts);
   }
 
-  async clone(url: string, dir: string, auth?: GitAuth): G<void> {
+  async clone(url: string, dir: string, auth?: GitAuth, opts: CloneOptions = {}): G<void> {
     const plain = plainArgs(url, dir);
     if (!plain.ok) return plain;
     const target = await canonicalPath(dir);
     const existed = await pathExists(target);
-    const result = await this.#exec.run(["clone", "--origin", "origin", "--", url, target], {
+    const { signal, onProgress } = opts;
+    const reporter = onProgress === undefined ? undefined : new CloneReporter(onProgress);
+    const args = ["clone", "--origin", "origin"];
+    if (reporter !== undefined) args.push("--progress");
+    const result = await this.#exec.run([...args, "--", url, target], {
       auth,
       network: true,
+      signal,
+      onStderr: reporter?.pushStderr,
     });
-    if (result.ok) return ok(undefined);
-    if (!existed) await rm(target, { recursive: true, force: true });
+    if (result.ok) {
+      reporter?.finish();
+      return ok(undefined);
+    }
+    if (result.error.details?.cancelled === true) await discardClone(target, existed);
+    else if (!existed) await rm(target, { recursive: true, force: true });
     return result;
   }
 
