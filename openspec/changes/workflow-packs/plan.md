@@ -106,7 +106,7 @@
 - [ ] **Step 1:** Write the contract suite `describePackRepositoryContract(label, setup)` (model on `packages/projects/src/testing/repository-contract.ts`): insert and read pack/version, versions ordered by number, a second version with the same id or the same (pack, number) is refused and the stored version is unchanged; the same content hash may appear in two versions (revert); list returns packs.
 - [ ] **Step 2:** Add `repositories.test.ts` running the suite on the in-memory and SQLite repositories (temporary store via `@livespec/store/testing`); add "versions survive restart" (close and reopen the store file).
 - [ ] **Step 3:** Run → FAIL.
-- [ ] **Step 4:** Implement migration `202612110000_packs_create_tables` (tables per Contracts), the Kysely repository and the in-memory fake.
+- [ ] **Step 4:** Implement migration `202612170000_packs_create_tables` (tables per Contracts), the Kysely repository and the in-memory fake.
 - [ ] **Step 5:** Test and implement `contentHash` (same manifest and skills → same hash, source revision excluded; any skill byte change → different hash).
 - [ ] **Step 6:** `bun test packages/packs` → PASS. Commit `feat(packs): packs tables, repositories and content hash`.
 
