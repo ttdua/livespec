@@ -27,11 +27,11 @@ Blocked by: 1, 2
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Add the `HolderSource` port, its in-memory fake and contract suite
-- [ ] 4.2 Add install (immutable versions, identical content creates nothing) and update from source via the `SourceFetcher` (`breaking-update`, `source-unavailable`, `pack-not-installed`)
-- [ ] 4.3 Add pin resolution from the project's `workflowPack` (`project-not-found`, `pack-not-installed`)
-- [ ] 4.4 Add the list read (packs, versions, current version, holders in one call)
-- [ ] 4.5 Wrap commands in `traced` spans `packs.install`, `packs.update`, `packs.resolve`, `packs.list`
+- [x] 4.1 Add the `HolderSource` port, its in-memory fake and contract suite
+- [x] 4.2 Add install (immutable versions, identical content creates nothing) and update from source via the `SourceFetcher` (`breaking-update`, `source-unavailable`, `pack-not-installed`)
+- [x] 4.3 Add pin resolution from the project's `workflowPack` (`project-not-found`, `pack-not-installed`)
+- [x] 4.4 Add the list read (packs, versions, current version, holders in one call)
+- [x] 4.5 Wrap commands in `traced` spans `packs.install`, `packs.update`, `packs.resolve`, `packs.list`
 
 ## 5. Bundled agent-skills pack
 
