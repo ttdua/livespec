@@ -99,6 +99,11 @@ export function describePackRepositoryContract(label: string, setup: Setup): voi
       ]);
     });
 
+    test("a version of an unknown pack is refused", async () => {
+      await expect(repo.insertVersion(versionOf("v1", "ghost", 1))).rejects.toThrow();
+      expect(await repo.version("v1")).toBeUndefined();
+    });
+
     test("a pack with an existing id is refused", async () => {
       await repo.insertPack(packOf("p1"));
       await expect(repo.insertPack({ ...packOf("p1"), name: "changed" })).rejects.toThrow();

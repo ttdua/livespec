@@ -35,6 +35,7 @@ export class InMemoryPackRepository implements PackRepository {
   }
 
   async insertVersion(version: PackVersion) {
+    if (!this.packs.has(version.packId)) throw new Error(`pack ${version.packId} not found`);
     if (this.stored.has(version.id)) throw new Error(`version ${version.id} already exists`);
     for (const v of this.stored.values()) {
       if (v.packId === version.packId && v.number === version.number) {

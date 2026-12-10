@@ -19,9 +19,9 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add the `packs` migration (`workflow_pack`, `workflow_pack_version`, insert-only) and the Kysely repository
-- [ ] 3.2 Add the in-memory repository and the shared repository contract suite in `@livespec/packs/testing`; run it against both
-- [ ] 3.3 Add the content identity (manifest + snapshot hash) used to skip identical installs
+- [x] 3.1 Add the `packs` migration (`workflow_pack`, `workflow_pack_version`, insert-only) and the Kysely repository
+- [x] 3.2 Add the in-memory repository and the shared repository contract suite in `@livespec/packs/testing`; run it against both
+- [x] 3.3 Add the content identity (manifest + snapshot hash) used to skip identical installs
 
 ## 4. Service: install, update, resolve, list
 
