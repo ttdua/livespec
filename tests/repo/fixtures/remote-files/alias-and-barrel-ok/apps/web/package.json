@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "#lib": "./src/lib/index.ts",
+    "#lib/*": "./src/lib/*",
+    "#dev-extensions": "./src/dev/none.ts",
+    "#dev-adapters": "./src/dev/adapters-none.server.ts"
+  }
+}

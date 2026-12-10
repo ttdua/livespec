@@ -40,8 +40,7 @@ screens need.
   service, declare refreshes. No SQL or business rule in a remote file.
 - Every argument has a Valibot schema; `'unchecked'` is never used. Schemas used
   for client preflight live in `schemas/` (a `.remote.ts` cannot export them).
-- Authentication is the daemon guard (URL token cookie, Host and Origin
-  checks) in front of every request. A remote function that limits access to a
+- Authentication is the daemon guard (Host and Origin checks) in front of every request. A remote function that limits access to a
   project or item checks it from its arguments and `getRequestEvent().locals`,
   never from `url`, `params` or `route`, which describe the calling page and a
   caller controls.
