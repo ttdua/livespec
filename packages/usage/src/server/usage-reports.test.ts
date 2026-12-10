@@ -1,20 +1,22 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import { costOf } from "../domain/cost.ts";
+import { costPerMergedChange } from "../domain/metrics/change-costs.ts";
+import { resolvePrice, type PriceBook } from "../domain/prices.ts";
 import { SqliteUsage } from "../store/index.ts";
 import { StaticPriceCatalog, setupUsage, usageRecord } from "../testing.ts";
 
 const beds: Awaited<ReturnType<typeof setupUsage>>[] = [];
 afterAll(() => Promise.all(beds.map((b) => b.dispose())));
+const catalog = new StaticPriceCatalog([
+  {
+    provider: "p",
+    modelId: "m",
+    rates: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 },
+  },
+]);
 const bed = async () => {
-  const b = await setupUsage({
-    catalog: new StaticPriceCatalog([
-      {
-        provider: "p",
-        modelId: "m",
-        rates: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 },
-      },
-    ]),
-  });
+  const b = await setupUsage({ catalog });
   beds.push(b);
   return b;
 };
@@ -153,16 +155,21 @@ test("merged changes are read in one call and match the per-change reads", async
   await b.emit(
     merged.map((changeId, i) => ev("change.merged", `mm${i}`, { changeId, sha: "abc" }, day(5))),
   );
-  const perChange = (await Promise.all(merged.map((changeId) => b.usage.list({ changeId }))))
-    .flat()
-    .reduce((sum, r) => sum + r.tokens.input, 0);
-  expect(perChange).toBe(40 * 1_000_000);
+  // Independent expectation: price each change's own records with the production cost and rounding rules.
+  const perChangeRecords = (
+    await Promise.all(merged.map((changeId) => b.usage.list({ changeId })))
+  ).flat();
+  const emptyBook: PriceBook = { overrides: new Map(), aliases: new Map() };
+  const expected = costPerMergedChange(perChangeRecords, new Set(merged), (r) =>
+    costOf(r.tokens, resolvePrice(r.modelId, emptyBook, catalog)),
+  );
+  expect(expected).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
 
   const list = spyOn(SqliteUsage.prototype, "list");
   try {
     const r = await b.reports.workflow({ ...from3, projectId: P1 });
     if (!r.ok) throw new Error("refused");
-    expect(r.value.costPerMergedChange).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
+    expect(r.value.costPerMergedChange).toEqual(expected);
     const mergedCalls = list.mock.calls.filter(([q]) => q.changeIds !== undefined);
     expect(mergedCalls).toHaveLength(1);
     expect(mergedCalls[0]?.[0].changeIds).toHaveLength(20);
