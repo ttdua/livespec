@@ -10,6 +10,6 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `resolveMany` and `resolveTexts` to `ReferenceSearch` with span `references.resolve-many` (`project.id`, `reference.count`).
-- [ ] 2.2 Keep `resolve` and `resolveText` behaviour and spans; export the new types from `server/index.ts` if any.
-- [ ] 2.3 Run `bun run check`.
+- [x] 2.1 Add `resolveMany` and `resolveTexts` to `ReferenceSearch` with span `references.resolve-many` (`project.id`, `reference.count`).
+- [x] 2.2 Keep `resolve` and `resolveText` behaviour and spans; export the new types from `server/index.ts` if any.
+- [x] 2.3 Run `bun run check`.
