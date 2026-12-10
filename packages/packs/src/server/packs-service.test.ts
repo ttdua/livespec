@@ -232,3 +232,82 @@ describe("tracing", () => {
     expect(t.tracer.spans.slice(0, 3).map((s) => s.attributes["pack.id"])).toEqual(["p", "p", "p"]);
   });
 });
+
+describe("update rename", () => {
+  test("an upstream rename is refused as invalid-manifest, nothing stored", async () => {
+    const t = await installed();
+    t.fetcher.set(
+      gitSpec,
+      ok({
+        revision: "r2",
+        files: [
+          file("manifest.yaml", manifest(["a"], "renamed")),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
+      }),
+    );
+    const r = await t.service.update("p");
+    expect(!r.ok && r.error.code).toBe("invalid-manifest");
+    const issues = !r.ok
+      ? (r.error.details as { issues: { path: string; message: string }[] }).issues
+      : [];
+    expect(issues[0]?.path).toBe("name");
+    expect(issues[0]?.message).toContain("renamed");
+    expect(issues[0]?.message).toContain('"p"');
+    expect(await t.repo.versions("p")).toHaveLength(1);
+    expect(await t.repo.findPack("renamed")).toBeUndefined();
+  });
+});
+
+describe("failure logging", () => {
+  const secretSpec = {
+    kind: "git",
+    url: "https://user:s3cr3t-token@example.test/p.git",
+  } as SourceSpec;
+
+  test("install failure is logged without the source", async () => {
+    const t = setupPacks();
+    const r = await t.service.install({ source: secretSpec, snapshot: snapshot(["x"], ["a"]) });
+    expect(!r.ok && r.error.code).toBe("invalid-manifest");
+    expect(t.logger.logs).toHaveLength(1);
+    expect(t.logger.logs[0]?.fields).toMatchObject({ code: "invalid-manifest" });
+    expect(JSON.stringify(t.logger.logs)).not.toContain("s3cr3t");
+  });
+
+  test("resolvePin failures are logged with the code", async () => {
+    const project = idOf("project", "p1");
+    const a = setupPacks();
+    await a.service.resolvePin(project);
+    expect(a.logger.logs[0]?.fields).toMatchObject({ code: "project-not-found" });
+    const b = setupPacks({ p1: "p" });
+    await b.service.resolvePin(project);
+    expect(b.logger.logs[0]?.fields).toMatchObject({ code: "pack-not-installed", projectId: "p1" });
+  });
+
+  test("an update failure holds no source credentials", async () => {
+    const t = setupPacks();
+    await t.service.install({ source: secretSpec, snapshot: snapshot(["a"], ["a"]) });
+    await t.service.update("p");
+    expect(t.logger.logs).toHaveLength(1);
+    expect(JSON.stringify(t.logger.logs)).not.toContain("s3cr3t");
+  });
+});
+
+describe("serialisation", () => {
+  test("concurrent installs of the same new pack yield one version", async () => {
+    const t = setupPacks();
+    const [a, b] = await Promise.all([
+      t.service.install(src(["a"], ["a"])),
+      t.service.install(src(["a"], ["a"])),
+    ]);
+    expect([a.ok && a.value.created, b.ok && b.value.created]).toEqual([true, false]);
+    expect(await t.repo.versions("p")).toHaveLength(1);
+  });
+
+  test("concurrent install and update do not duplicate a version", async () => {
+    const t = await installed();
+    t.fetcher.set(gitSpec, ok(snapshot(["a"], ["a", "b", "c"], "r2")));
+    await Promise.all([t.service.update("p"), t.service.update("p")]);
+    expect(await t.repo.versions("p")).toHaveLength(2);
+  });
+});

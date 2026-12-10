@@ -1,6 +1,7 @@
 import { domainError, err, type Async } from "@livespec/contracts";
 import { breakingSkills } from "../domain/breaking.ts";
 import { discoverSkills, type PackSkill, type Snapshot } from "@livespec/skills";
+import { invalidManifest } from "../domain/manifest.ts";
 import { loadManifest } from "../domain/load-manifest.ts";
 import type { PacksServiceDeps } from "./deps.ts";
 import { installLoaded, type InstallResult } from "./install-pack.ts";
@@ -40,6 +41,16 @@ export async function updatePack(
   if (breaking !== undefined) return err(breaking);
   const loaded = loadManifest(fetched.value, deps.codec);
   if (!loaded.ok) return err(loaded.error);
+  if (loaded.value.manifest.name !== packId) {
+    return err(
+      invalidManifest([
+        {
+          path: "name",
+          message: `manifest name "${loaded.value.manifest.name}" differs from installed pack "${packId}"`,
+        },
+      ]),
+    );
+  }
   return installLoaded(deps, pack.source, fetched.value.revision, loaded.value);
 }
 

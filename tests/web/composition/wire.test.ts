@@ -837,7 +837,10 @@ limits: {}
       source: { kind: "git", url: "https://example.test/o.git" },
       snapshot: {
         revision: "r1",
-        files: [file("manifest.yaml", manifestOf("other")), file("skills/a/SKILL.md", skillMd("a"))],
+        files: [
+          file("manifest.yaml", manifestOf("other")),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
       },
     });
     if (!installed.ok) throw new Error(installed.error.code);

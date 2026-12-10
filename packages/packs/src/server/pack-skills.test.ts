@@ -13,7 +13,7 @@ const manifest: PackManifest = {
   phases: [
     {
       id: "build",
-      kind: "implement",
+      kind: "build",
       gate: "self",
       checks: [],
       subagents: [],
@@ -21,7 +21,7 @@ const manifest: PackManifest = {
       skills: { main: { required: ["b", "a"], optional: ["c"] } },
     },
   ],
-} as unknown as PackManifest;
+};
 const version: PackVersion = {
   id: "v1",
   packId: "demo",
