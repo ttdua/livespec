@@ -11,5 +11,6 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "tests"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "tests"],
+  "exclude": ["tests/repo/fixtures/remote-files"]
 }
