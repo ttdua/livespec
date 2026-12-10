@@ -249,7 +249,7 @@ loops: {}
 limits: {}
 `;
     const second = await packs.install({
-      source: { kind: "git", url: "https://example.test/o.git" } as never,
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
       snapshot: {
         revision: "r1",
         files: [file("manifest.yaml", manifest), file("skills/a/SKILL.md", skillMd("a"))],
@@ -834,7 +834,7 @@ limits: {}
     const packs = app.resolve(PacksToken);
     await installBundledPacks(packs);
     const installed = await packs.install({
-      source: { kind: "git", url: "https://example.test/o.git" },
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
       snapshot: {
         revision: "r1",
         files: [

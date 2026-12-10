@@ -31,7 +31,7 @@ import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livesp
 import { usageMigrations } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
-import { installBundledPacks, packsMigrations } from "@livespec/packs";
+import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -81,6 +81,8 @@ export async function composeApp(
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
     loadSentry?: () => Promise<SentryBunModule>;
+    /** Work that holds a project's workflow pack; absent → none. */
+    holderSources?: readonly HolderSource[];
     ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
   },
 ): Promise<Scope> {
@@ -155,6 +157,7 @@ export async function composeApp(
       },
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
+      holderSources: deps.holderSources,
       dialogItemSources: deps.ui?.dialogItemSources,
       attention: deps.ui?.attention,
     });

@@ -20,7 +20,7 @@ function logFailure(
   deps: PacksServiceDeps,
   msg: string,
   fields: Record<string, string>,
-  error: DomainError,
+  error: DomainError<string>,
 ): void {
   deps.logger.warn(msg, { ...fields, code: error.code, message: error.message });
 }
