@@ -1,6 +1,6 @@
 ## Context
 
-`AppSettingsDeps` is `Omit<ProjectServiceDeps, "bus" | "ids">`, so the service cannot publish. Usage settings already publish their event with `publishAfterCommit` from `@livespec/contracts/app` (`packages/usage/src/server/changed-event.ts`). The transaction's unit of work only records `DomainEvent`s (project events), not app events.
+`AppSettingsDeps` is `Omit<ProjectServiceDeps, "bus" | "ids">`, so the service cannot publish. Usage settings already publish their event with `publishAfterCommit` from `@livespec/contracts/app` (`packages/usage/src/server/changed-event.ts`). The store unit of work records app events through `recordAppEvent` and `transact` returns them as `appEvents`.
 
 ## Goals / Non-Goals
 
@@ -12,7 +12,7 @@
 
 ## Decisions
 
-- **Publish directly after `transact`, not through the unit-of-work outbox.** The outbox is typed for `DomainEvent`; `app.settings-changed` is an `AppEvent`. This is the pattern `usage.settings-changed` uses. Alternative: widen the outbox type; rejected as a larger cross-package change for no gain.
+- **Record the event in the unit of work with `recordAppEvent` and publish the returned `appEvents` with `publishAfterCommit`.** A rolled-back transaction drops the event; timing matches `usage.settings-changed`.
 - **`AppSettingsDeps` becomes `ProjectServiceDeps`.** The service needs `bus`, `ids` and `clock`; `createProjectService` takes the same shape.
 - **`changed` comes from the history entry** of the stored version (the dotted paths, e.g. `limits.totalSessions`), so the event and history agree.
 - **No event for refused or no-op changes**: the event is built only when the decision is a stored change.
