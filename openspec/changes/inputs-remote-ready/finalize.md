@@ -2,7 +2,7 @@
 
 **Change**: `inputs-remote-ready`
 **Finalized at**: `2026-12-10 00:14` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/inputs-remote-ready`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (worktree branch fast-forwarded into the feature branch at `49e94d3`; feature branch pushed to `origin`)
-- **PR URL**: `N/A` (no PR yet; see PR comment)
+- **Final state**: `pr-open` (worktree branch fast-forwarded into the feature branch at `49e94d3`; feature branch pushed to `origin`; PR opened at finalize step 11)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/127` (closes #96)
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/127#issuecomment-7570280777)
 
 ---
 
@@ -44,4 +44,4 @@
 
 ## Next step
 
-Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands both the implementation and the archive into main.
