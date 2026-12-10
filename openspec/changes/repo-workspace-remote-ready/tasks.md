@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `project.clone-progress` and `project.clone-finished` to the domain event catalog (payloads, `EVENT_TYPES`, catalog test samples)
-- [ ] 1.2 Add `CloneOptions` and the optional fourth argument to `GitPort.clone`; add `clone` progress and cancel cases to `describeGitContract`
-- [ ] 1.3 Implement progress and cancel in `InMemoryGit` (scripted progress hook, abort before and during the clone)
+- [x] 1.1 Add `project.clone-progress` and `project.clone-finished` to the domain event catalog (payloads, `EVENT_TYPES`, catalog test samples)
+- [x] 1.2 Add `CloneOptions` and the optional fourth argument to `GitPort.clone`; add `clone` progress and cancel cases to `describeGitContract`
+- [x] 1.3 Implement progress and cancel in `InMemoryGit` (scripted progress hook, abort before and during the clone)
 
 ## 2. Git CLI adapter: progress and cancel
 
