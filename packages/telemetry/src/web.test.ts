@@ -108,3 +108,47 @@ describe("propagator", () => {
     expect(noopPropagator.inject()).toEqual({});
   });
 });
+
+type Call = { file: string; name: string } | undefined;
+/** `nameRemoteCall` lands in task 3; until then the test reaches it through this view. */
+type Naming = {
+  nameRemoteCall<R>(call: Call, fn: () => Promise<R>, status: (r: R) => number): Promise<R>;
+};
+
+// TODO(task 3): unskip when `WebTelemetry.nameRemoteCall` exists (then drop `Naming`)
+describe("nameRemoteCall", () => {
+  const FILE = "src/routes/greeting.remote.ts";
+  test.skip("creates remote:<file>/<name> in the request trace", async () => {
+    const { sentry, web } = setup();
+    await web.traceRequest(
+      req("/_app/remote/1124t3j/getGreeting"),
+      null,
+      () =>
+        (web as unknown as Naming).nameRemoteCall(
+          { file: FILE, name: "getGreeting" },
+          async () => 1,
+          ok,
+        ),
+      ok,
+    );
+    const [request, call] = sentry.spans;
+    expect(call).toMatchObject({
+      name: `remote:${FILE}/getGreeting`,
+      traceId: request?.traceId,
+      parentId: request?.spanId,
+    });
+    expect(call?.attributes["http.response.status_code"]).toBe(200);
+  });
+
+  test.skip("creates no span when the call is unidentified", async () => {
+    const { sentry, web } = setup();
+    const value = await web.traceRequest(
+      req("/_app/remote/zzz/x"),
+      null,
+      () => (web as unknown as Naming).nameRemoteCall(undefined, async () => 7, ok),
+      ok,
+    );
+    expect(value).toBe(7);
+    expect(sentry.spans.map((s) => s.name)).toEqual(["GET /_app/remote/zzz/x"]);
+  });
+});
