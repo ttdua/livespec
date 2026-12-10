@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Determine how a remote call's `<file>/<name>` reaches `WebTelemetry` (Kit `kit.tracing.server` attributes `sveltekit.remote.call.name`/`file`, else a build-time id map) and confirm Kit's client ignores a `: heartbeat` comment; record the outcome in design.md decision 3
-- [ ] 1.2 Add a failing telemetry test for `remote:<file>/<name>` naming against the SDK fake
+- [x] 1.1 Determine how a remote call's `<file>/<name>` reaches `WebTelemetry` (Kit `kit.tracing.server` attributes `sveltekit.remote.call.name`/`file`, else a build-time id map) and confirm Kit's client ignores a `: heartbeat` comment; record the outcome in design.md decision 3
+- [x] 1.2 Add a telemetry test (skipped until group 3 implements it) for `remote:<file>/<name>` naming against the SDK fake
 
 ## 2. Stream heartbeat and idle timeout
 
