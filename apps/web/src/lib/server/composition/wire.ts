@@ -266,6 +266,8 @@ export function wireApp(a: AppAdapters): Scope {
           repo,
           clock: a.clock,
           logger: a.logger,
+          bus: r.resolve(EventBusToken),
+          ids: r.resolve(IdGeneratorToken),
         }),
       ),
     )
@@ -315,6 +317,10 @@ export function wireApp(a: AppAdapters): Scope {
           githubScopes: a.forge.githubScopes,
           giteaProbe: a.forge.giteaProbe,
           logger: a.logger,
+          repo,
+          clock: a.clock,
+          bus: r.resolve(EventBusToken),
+          ids: r.resolve(IdGeneratorToken),
         }),
       ),
     )
