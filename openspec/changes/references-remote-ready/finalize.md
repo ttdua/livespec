@@ -11,7 +11,7 @@
 - **Branch**: `change/references-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A (no PR yet; see PR comment)`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/128`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -44,4 +44,4 @@
 
 ## Next step
 
-Open a PR for `change/references-remote-ready`. After code review approval, run `/opsx-archive` on this feature branch, push the archive commits, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI).
+Wait for PR #128 code review. After approval, run `/opsx-archive` on this feature branch, push the archive commits, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI).
