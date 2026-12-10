@@ -88,19 +88,23 @@ export class ProjectClones {
       await emitter?.finish("cancelled");
       return err(cancelled());
     }
-    const result = await this.#git.clone(opts.url, path, opts.auth, {
-      ...(opts.signal ? { signal: opts.signal } : {}),
-      ...(emitter ? { onProgress: emitter.onProgress } : {}),
-    });
-    if (emitter) {
-      const outcome = result.ok
-        ? "succeeded"
-        : result.error.details?.cancelled === true
-          ? "cancelled"
-          : "failed";
-      await emitter.finish(outcome);
+    try {
+      const result = await this.#git.clone(opts.url, path, opts.auth, {
+        ...(opts.signal ? { signal: opts.signal } : {}),
+        ...(emitter ? { onProgress: emitter.onProgress } : {}),
+      });
+      if (emitter) {
+        const outcome = result.ok
+          ? "succeeded"
+          : result.error.details?.cancelled === true
+            ? "cancelled"
+            : "failed";
+        await emitter.finish(outcome);
+      }
+      return result;
+    } finally {
+      emitter?.close();
     }
-    return result;
   }
 
   #emitter(ref: RepoRef, opts: OpenProjectOptions): CloneEmitter | undefined {

@@ -93,6 +93,8 @@ export type CloneEmitter = {
   onProgress(progress: CloneProgress): void;
   /** Flushes pending progress, then publishes `project.clone-finished`. */
   finish(outcome: CloneOutcome): Promise<void>;
+  /** Drops pending progress and the armed timer; safe to call after `finish`. */
+  close(): void;
 };
 
 /** Throttled `project.clone-progress` and the closing `project.clone-finished` of one clone. */
@@ -115,6 +117,7 @@ export function createCloneEmitter(
   });
   return {
     onProgress: (progress) => throttle.push(progress),
+    close: () => throttle.close(),
     async finish(outcome) {
       await throttle.flush();
       throttle.close();

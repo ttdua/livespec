@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { GitAuth, ProjectId, Result } from "@livespec/contracts";
+import type { CloneOptions, GitAuth, ProjectId, Result } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -798,5 +798,148 @@ describe("RepoWorkspace clone events", () => {
     const warns = entries.filter((e) => e.level === "warn" && e.msg === "event publish failed");
     expect(warns.length).toBeGreaterThan(0);
     expect(JSON.stringify(entries)).not.toContain(AUTH.token);
+  });
+
+  test("a throwing git clone closes the throttle and rethrows", async () => {
+    const git = new InMemoryGit();
+    git.createRemote(URL_, { "README.md": "x" }, AUTH);
+    git.scriptCloneProgress(URL_, [10, 20, 30]);
+    const armed = new Set<number>();
+    let n = 0;
+    const throwing = new Proxy(git, {
+      get(target, prop) {
+        if (prop !== "clone") {
+          const value = Reflect.get(target, prop, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        }
+        return async (_url: string, _dir: string, _auth?: GitAuth, opts?: CloneOptions) => {
+          opts?.onProgress?.({ phase: "receiving", percent: 1 });
+          opts?.onProgress?.({ phase: "receiving", percent: 2 });
+          throw new Error("boom");
+        };
+      },
+    });
+    const bus = new InMemoryEventBus();
+    const ws = new RepoWorkspace({
+      git: throwing,
+      logger: noopLogger,
+      tracer: noopTracer,
+      bus,
+      clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
+      ids: new SequentialIdGenerator(),
+      schedule: () => {
+        const id = n++;
+        armed.add(id);
+        return () => void armed.delete(id);
+      },
+    });
+    let thrown: unknown;
+    try {
+      await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS });
+    } catch (error) {
+      thrown = error;
+    }
+    expect((thrown as Error)?.message).toBe("boom");
+    expect(armed.size).toBe(0);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(types(bus)).not.toContain("project.clone-finished");
+  });
+
+  test("abort while queued with no existing clone: cancelled finish, no clone call", async () => {
+    const { git, bus, ws } = evented();
+    const release = git.holdClone(URL_);
+    const first = ws.openProject(REPO, { url: URL_, auth: { username: "u", token: "wrong" } });
+    await new Promise((r) => setTimeout(r, 0));
+    const calls: string[] = [];
+    const original = git.clone.bind(git);
+    git.clone = (...args) => {
+      calls.push(args[0]);
+      return original(...args);
+    };
+    const controller = new AbortController();
+    const second = ws.openProject(REPO, {
+      url: URL_,
+      auth: AUTH,
+      signal: controller.signal,
+      events: EVENTS,
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    release();
+    expect(code(await first)).toBe("unauthorized");
+    const r = await second;
+    expect(calls).toEqual([]);
+    expect(code(r)).toBe("failed");
+    expect(!r.ok && r.error.details).toMatchObject({ cancelled: true });
+    expect(types(bus)).toEqual(["project.clone-finished"]);
+    expect(payloads(bus).at(-1)?.outcome).toBe("cancelled");
+  });
+
+  test("aborted signal with an existing clone reuses it and publishes nothing", async () => {
+    const { bus, ws } = evented();
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    const r = must(
+      await ws.openProject(REPO, {
+        url: URL_,
+        auth: AUTH,
+        signal: AbortSignal.abort(),
+        events: EVENTS,
+      }),
+    );
+    expect(r.reused).toBe(true);
+    expect(bus.published).toEqual([]);
+  });
+
+  test("refusal wins over an aborted signal", async () => {
+    const { bus, ws } = evented();
+    const signal = AbortSignal.abort();
+    expect(
+      code(await ws.openProject({ ...REPO, owner: ".." }, { url: URL_, signal, events: EVENTS })),
+    ).toBe("invalid-name");
+    expect(
+      code(
+        await ws.openProject(REPO, {
+          url: "https://user:token@h/acme/app",
+          signal,
+          events: EVENTS,
+        }),
+      ),
+    ).toBe("invalid-name");
+    expect(bus.published).toEqual([]);
+  });
+
+  test("partial deps publish nothing and still clone", async () => {
+    for (const over of [
+      { bus: undefined, ids: undefined },
+      { bus: undefined, clock: undefined },
+      { clock: undefined, ids: undefined },
+    ] as const) {
+      const { bus, ws } = evented(over);
+      const clone = must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+      expect(clone.reused).toBe(false);
+      expect(bus.published).toEqual([]);
+    }
+  });
+
+  test("events carry occurredAt from the injected clock", async () => {
+    const at = new Date("2030-05-06T07:08:09Z");
+    const { bus, ws } = evented({ clock: new ManualClock(at) });
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    expect(bus.published.length).toBeGreaterThan(0);
+    for (const e of bus.published) expect(e.occurredAt).toEqual(at);
+  });
+
+  test("exact throttle: first progress at once, the rest at window end", async () => {
+    const { git, bus, ws, timers } = evented();
+    git.scriptCloneProgress(URL_, [10, 20, 30, 40]);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    // 10 at once; 20, 30, 40 and resolving 100 collapse into the pending newest,
+    // published by the flush before finish (the timer never fired).
+    const progress = payloads(bus).filter((p) => "percent" in p);
+    expect(progress.map((p) => [p.phase, p.percent])).toEqual([
+      ["receiving", 10],
+      ["resolving", 100],
+    ]);
+    expect(timers.length).toBe(1);
   });
 });

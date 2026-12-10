@@ -54,3 +54,20 @@ test("close stops publishing and cancels the timer", async () => {
   expect(s.published).toEqual([1]);
   expect(s.timers.every((t) => t.cancelled)).toBe(true);
 });
+
+test("a push after the timer fired with nothing pending opens a new window", async () => {
+  const s = setup();
+  s.throttle.push(at(1));
+  s.fire();
+  await tick();
+  expect(s.published).toEqual([1]);
+  expect(s.timers.length).toBe(0);
+  s.throttle.push(at(2));
+  s.throttle.push(at(3));
+  await tick();
+  expect(s.published).toEqual([1, 2]);
+  expect(s.timers.length).toBe(1);
+  s.fire();
+  await tick();
+  expect(s.published).toEqual([1, 2, 3]);
+});
