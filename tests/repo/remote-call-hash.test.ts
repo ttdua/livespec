@@ -22,6 +22,10 @@ describe("remote id hash", () => {
   });
 
   test("a duplicate hash fails the build", () => {
-    expect(() => remoteFileMap(["src/a.remote.ts", "src/a.remote.ts"])).toThrow(/share the hash/);
+    const collide = () => "same";
+    expect(() => remoteFileMap(["src/a.remote.ts", "src/b.remote.ts"], collide)).toThrow(
+      /src\/a.remote.ts and src\/b.remote.ts share the hash same/,
+    );
+    expect(() => remoteFileMap(["src/a.remote.ts", "src/b.remote.ts"])).not.toThrow();
   });
 });

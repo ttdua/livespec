@@ -1,11 +1,11 @@
 import type { Scope } from "@livespec/di";
-import { remoteSpanName } from "@livespec/telemetry";
+import { remoteSpanName, type WebTelemetry } from "@livespec/telemetry";
 import { parseRemoteCall } from "./remote-call.ts";
 import { LoggerToken, WebTelemetryToken } from "./tokens.ts";
 
 /** The slice of kit's RequestEvent the handle needs; keeps this file free of `App.Locals`. */
 export interface RequestEventLike {
-  locals: { scope?: Scope };
+  locals: { scope?: Scope; remoteFailure?: { status: number } };
   request: Request;
   route: { id: string | null };
 }
@@ -20,10 +20,43 @@ const TELEMETRY_PLACEHOLDER = "%livespec.telemetry%";
 /** Status of a kit `Response`; anything else (test doubles) counts as 200. */
 const statusOf = (result: unknown): number => (result instanceof Response ? result.status : 200);
 
+/**
+ * Kit answers a failing remote call with a 200 JSON body, so the response status says nothing;
+ * `reportServerError` leaves the real status on the locals.
+ */
+const callStatus = (event: RequestEventLike, result: unknown): number =>
+  event.locals.remoteFailure?.status ?? statusOf(result);
+
 const isEventStream = (result: unknown): result is Response & { body: ReadableStream } =>
   result instanceof Response &&
   result.body !== null &&
   (result.headers.get("content-type") ?? "").startsWith("text/event-stream");
+
+/**
+ * Runs `resolve` as a named remote call when the request is one, and wraps an event-stream body in
+ * a stream span. Without telemetry the response is returned untouched.
+ */
+async function traceRemote<E extends RequestEventLike, R>(
+  web: WebTelemetry,
+  event: E,
+  remoteFiles: Readonly<Record<string, string>>,
+  resolve: () => R | Promise<R>,
+): Promise<R> {
+  const call = parseRemoteCall(new URL(event.request.url).pathname, remoteFiles);
+  const resolved = await web.nameRemoteCall(
+    call,
+    async () => resolve(),
+    (r) => callStatus(event, r),
+  );
+  if (call === undefined || !web.enabled || !isEventStream(resolved)) return resolved;
+  // Wrapped under the request span; `web` was resolved before the scope is disposed.
+  const body = web.traceStream(
+    remoteSpanName(call),
+    resolved.body,
+    () => event.request.signal.aborted,
+  );
+  return new Response(body, resolved) as R;
+}
 
 /**
  * Builds a `handle` that gives every request its own `request` scope, disposed after the response,
@@ -48,23 +81,13 @@ export function createHandle(
         event.request,
         event.route.id,
         // The head is computed inside the span; the chunk transform may run after it ends.
-        async (pageHead) => {
-          const call = parseRemoteCall(new URL(event.request.url).pathname, remoteFiles);
-          const resolved = await web.nameRemoteCall(
-            call,
-            async () =>
-              input.resolve(event, {
-                // A replacer function inserts the head literally (no `$&` patterns).
-                transformPageChunk: ({ html }) =>
-                  html.replace(TELEMETRY_PLACEHOLDER, () => pageHead),
-              }),
-            statusOf,
-          );
-          if (call === undefined || !isEventStream(resolved)) return resolved;
-          // Wrapped here, under the request span; `web` was resolved before the scope is disposed.
-          const body = web.traceStream(remoteSpanName(call), resolved.body);
-          return new Response(body, resolved) as R;
-        },
+        (pageHead) =>
+          traceRemote(web, event, remoteFiles, () =>
+            input.resolve(event, {
+              // A replacer function inserts the head literally (no `$&` patterns).
+              transformPageChunk: ({ html }) => html.replace(TELEMETRY_PLACEHOLDER, () => pageHead),
+            }),
+          ),
         statusOf,
       );
     } catch (error) {
@@ -85,14 +108,35 @@ export interface ServerErrorLike {
   issues?: readonly { path?: readonly unknown[]; message?: string }[];
   /** Validation failures only: the remote function, as kit reports it. */
   remote?: { name?: string; file?: string };
-  event: { locals: { scope?: Scope }; route: { id: string | null } };
+  event: {
+    locals: { scope?: Scope; remoteFailure?: { status: number } };
+    route: { id: string | null };
+  };
 }
 
-/** `name` or `a.b` from an issue path whose items are keys or `{ key }` objects; never a value. */
+const MAX_ISSUES = 20;
+const MAX_PATH_LENGTH = 64;
+
+/**
+ * `name` or `a.b` from an issue path whose items are keys, indexes or `{ key }` objects; never a
+ * value. Record keys may be controlled by the caller, so the path is capped; items that carry no
+ * key are skipped.
+ */
 function fieldPath(path: readonly unknown[] | undefined): string {
-  return (path ?? [])
-    .map((item) => String((item as { key?: unknown } | null)?.key ?? item))
-    .join(".");
+  const parts: string[] = [];
+  for (const item of path ?? []) {
+    const key = typeof item === "object" && item !== null ? (item as { key?: unknown }).key : item;
+    if (typeof key === "string" || typeof key === "number") parts.push(String(key));
+  }
+  return parts.join(".").slice(0, MAX_PATH_LENGTH);
+}
+
+/** Status kit will have answered with: the error's own, 400 for validation, else 500. */
+function failureStatus(caught: ServerErrorLike): number | undefined {
+  if (caught.kind === "validation") return 400;
+  if (caught.kind === "unknown") return 500;
+  const status = (caught.error as { status?: unknown } | null)?.status;
+  return typeof status === "number" ? status : undefined;
 }
 
 /** One `debug` line naming the call and the failing field paths; never values or messages. */
@@ -103,7 +147,7 @@ function logValidationFailure(caught: ServerErrorLike): void {
     const { file, name } = caught.remote ?? {};
     const call =
       file !== undefined && name !== undefined ? `${file}/${name}` : caught.event.route.id;
-    const issues = (caught.issues ?? []).map((issue) => fieldPath(issue.path));
+    const issues = (caught.issues ?? []).slice(0, MAX_ISSUES).map((issue) => fieldPath(issue.path));
     scope.resolve(LoggerToken).debug("remote validation failed", { call, issues });
   } catch {
     // Logging is best effort; the 400 response must not depend on it.
@@ -116,6 +160,8 @@ function logValidationFailure(caught: ServerErrorLike): void {
  * 500 are deliberate responses and are skipped. Never throws.
  */
 export function reportServerError(caught: ServerErrorLike): void {
+  const failure = failureStatus(caught);
+  if (failure !== undefined) caught.event.locals.remoteFailure = { status: failure };
   if (caught.kind === "validation") return logValidationFailure(caught);
   if (caught.kind === "app") return;
   try {

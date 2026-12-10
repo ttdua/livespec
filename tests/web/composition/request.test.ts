@@ -247,6 +247,53 @@ describe("createHandle remote calls", () => {
     expect(stream?.endedAt).toBeGreaterThan(request?.endedAt as number);
   });
 
+  test("a failing call records the status reportServerError left, not the 200 kit answers", async () => {
+    const { sentry, handle } = traced();
+    await handle({
+      event: remoteEvent("/_app/remote/1124t3j/getGreeting"),
+      resolve: (event) => {
+        reportServerError({
+          kind: "unknown",
+          error: new Error("boom"),
+          event: { locals: event.locals, route: event.route },
+        });
+        return new Response('{"type":"error"}', { status: 200 });
+      },
+    });
+    const call = sentry.spans[1];
+    expect(call?.attributes["http.response.status_code"]).toBe(500);
+    expect(call?.status?.code).toBe(2);
+  });
+
+  test("a validation failure records 400 without an error status", async () => {
+    const { sentry, handle } = traced();
+    await handle({
+      event: remoteEvent("/_app/remote/1124t3j/getGreeting"),
+      resolve: (event) => {
+        reportServerError({
+          kind: "validation",
+          error: { status: 400, message: "Bad Request" },
+          event: { locals: event.locals, route: event.route },
+        });
+        return new Response('{"type":"error"}', { status: 200 });
+      },
+    });
+    expect(sentry.spans[1]?.attributes["http.response.status_code"]).toBe(400);
+    expect(sentry.spans[1]?.status).toBeUndefined();
+  });
+
+  test("without telemetry the event stream response is returned untouched", async () => {
+    const handle = createHandle(() => appRegistry().build(), FILES);
+    const response = new Response(new ReadableStream(), {
+      headers: { "content-type": "text/event-stream" },
+    });
+    const got = await handle({
+      event: remoteEvent("/_app/remote/1124t3j/watch"),
+      resolve: () => response,
+    });
+    expect(got).toBe(response);
+  });
+
   test("a non-remote event stream is left alone", async () => {
     const { sentry, handle } = traced();
     const response = await handle({
@@ -351,6 +398,16 @@ describe("reportServerError", () => {
       event: event(app.createScope("request")),
     });
     expect(JSON.stringify(debugged)).not.toContain("SECRET");
+  });
+
+  test("issues are capped and a path item without key never renders as [object Object]", () => {
+    const { app, debugged, event } = reporter();
+    const issues = Array.from({ length: 30 }, () => ({ path: [{ nokey: 1 }, "x".repeat(100)] }));
+    reportServerError({ ...rejected, issues, event: event(app.createScope("request")) });
+    const logged = (debugged[0]?.fields as { issues: string[] }).issues;
+    expect(logged).toHaveLength(20);
+    expect(logged[0]).toBe("x".repeat(64));
+    expect(JSON.stringify(debugged)).not.toContain("[object Object]");
   });
 
   test("an unidentified validation failure uses the route id", () => {

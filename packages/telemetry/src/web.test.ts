@@ -196,22 +196,21 @@ describe("traceStream", () => {
   };
   /** Opens the stream inside a request span, as `createHandle` does, and returns it with the request. */
   async function open(
-    sentry: ReturnType<typeof setup>["sentry"],
     web: ReturnType<typeof setup>["web"],
     body: ReadableStream<Uint8Array>,
+    isCancel?: (error: unknown) => boolean,
   ) {
-    void sentry;
     return web.traceRequest(
       req("/_app/remote/h/watch"),
       null,
-      async () => web.traceStream(NAME, body),
+      async () => web.traceStream(NAME, body, isCancel),
       ok,
     );
   }
 
   test("ends after the last value, after the request span ended", async () => {
     const { sentry, web } = setup();
-    const stream = await open(sentry, web, sourceOf(["a", "b"]));
+    const stream = await open(web, sourceOf(["a", "b"]));
     const [request, span] = sentry.spans;
     expect(request?.endedAt).toBe(1);
     expect(span).toMatchObject({
@@ -237,7 +236,7 @@ describe("traceStream", () => {
       pull: (c) => c.enqueue(bytes("x")),
       cancel: () => void (cancelled = true),
     });
-    const stream = await open(sentry, web, source);
+    const stream = await open(web, source);
     const reader = stream.getReader();
     await reader.read();
     await reader.cancel();
@@ -250,7 +249,7 @@ describe("traceStream", () => {
   test("a failure ends the span with an error and captures it once in its trace", async () => {
     const { sentry, web } = setup();
     const boom = new Error("boom");
-    const stream = await open(sentry, web, sourceOf(["a"], boom));
+    const stream = await open(web, sourceOf(["a"], boom));
     const reader = stream.getReader();
     await reader.read();
     await expect(reader.read()).rejects.toBe(boom);
@@ -263,5 +262,22 @@ describe("traceStream", () => {
       traceId: span?.traceId,
       spanId: span?.spanId,
     });
+  });
+
+  test("an AbortError from the source is a cancel, not a failure", async () => {
+    const { sentry, web } = setup();
+    const abort = new DOMException("aborted", "AbortError");
+    const reader = (await open(web, sourceOf([], abort))).getReader();
+    await expect(reader.read()).rejects.toBe(abort);
+    expect(sentry.spans[1]?.status?.code).toBe(1);
+    expect(sentry.events).toEqual([]);
+  });
+
+  test("an error the isCancel predicate accepts is a cancel", async () => {
+    const { sentry, web } = setup();
+    const reader = (await open(web, sourceOf([], new Error("closed")), () => true)).getReader();
+    await expect(reader.read()).rejects.toThrow("closed");
+    expect(sentry.spans[1]?.status?.code).toBe(1);
+    expect(sentry.events).toEqual([]);
   });
 });

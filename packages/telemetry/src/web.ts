@@ -17,7 +17,11 @@ export type WebTelemetry = {
     status: (result: R) => number,
   ): Promise<R>;
   /** Spans a live stream from now until it closes, fails or is cancelled. */
-  traceStream(name: string, body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array>;
+  traceStream(
+    name: string,
+    body: ReadableStream<Uint8Array>,
+    isCancel?: (error: unknown) => boolean,
+  ): ReadableStream<Uint8Array>;
   captureError(error: unknown, status: number | undefined): void;
 };
 
@@ -76,7 +80,7 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
         },
       );
     },
-    traceStream(name, body) {
+    traceStream(name, body, isCancel = () => false) {
       // The parent is the span active now (the request span); it has ended by the time the stream does.
       const span = api.startSpanManual({ name, op: "http.server.stream" }, api.getActiveSpan());
       const reader = body.getReader();
@@ -103,7 +107,9 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
               controller.enqueue(value);
             }
           } catch (error) {
-            finish({ error });
+            // An abort of the request is a client cancel surfacing as a source error, not a failure.
+            const aborted = (error as { name?: string } | null)?.name === "AbortError";
+            finish(aborted || isCancel(error) ? undefined : { error });
             controller.error(error);
           }
         },

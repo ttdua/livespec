@@ -15,10 +15,13 @@ export function kitHash(value: string): string {
 }
 
 /** Maps Kit's remote id (hash of the root-relative posix path) to that path; a collision is an error. */
-export function remoteFileMap(files: readonly string[]): Record<string, string> {
+export function remoteFileMap(
+  files: readonly string[],
+  hashOf: (file: string) => string = kitHash,
+): Record<string, string> {
   const map: Record<string, string> = {};
   for (const file of files) {
-    const hash = kitHash(file);
+    const hash = hashOf(file);
     const other = map[hash];
     if (other !== undefined) {
       throw new Error(`remote files ${other} and ${file} share the hash ${hash}`);
