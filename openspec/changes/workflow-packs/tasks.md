@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/packs` from the `packages/sample` template (`@livespec/packs`, exports `.`, `./fakes`, `./testing`, exact dependencies; `@livespec/projects` is added in group 6) and run `bun install`
-- [ ] 1.2 Add the core check catalog (`domain/catalog.ts`) with its test (Catalog matches the platform design)
-- [ ] 1.3 Add `tests/repo/packs-entries.test.ts` (Entries are importable); the existing `@livespec/di` guard covers the new package
+- [x] 1.1 Create `packages/packs` from the `packages/sample` template (`@livespec/packs`, exports `.`, `./fakes`, `./testing`, exact dependencies; `@livespec/projects` is added in group 6) and run `bun install`
+- [x] 1.2 Add the core check catalog (`domain/catalog.ts`) with its test (Catalog matches the platform design)
+- [x] 1.3 Add `tests/repo/packs-entries.test.ts` (Entries are importable); the existing `@livespec/di` guard covers the new package
 
 ## 2. Manifest, validation and loader
 
