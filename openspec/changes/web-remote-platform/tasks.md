@@ -25,9 +25,9 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Guard tests at the daemon boundary: remote `POST` and live `GET` refused with foreign `Origin` and foreign `Host`, accepted on `127.0.0.1`, `localhost` live `GET` redirected, no cookie
-- [ ] 4.2 Compiled-binary test: the real `waitingForYou` live query quiet for 20 s stays open and receives a heartbeat; after the client closes it the server stays healthy
-- [ ] 4.3 Compiled-binary test: with a DSN to a fake ingest, a remote call and a live stream appear under `remote:<file>/<name>`
+- [x] 4.1 Guard tests at the daemon boundary: remote `POST` and live `GET` refused with foreign `Origin` and foreign `Host`, accepted on `127.0.0.1`, `localhost` live `GET` redirected, no cookie
+- [x] 4.2 Compiled-binary test: the real `waitingForYou` live query quiet for 20 s stays open and receives a heartbeat; after the client closes it the server stays healthy
+- [x] 4.3 Compiled-binary test: with a DSN to a fake ingest, a remote call and a live stream appear under `remote:<file>/<name>`
 
 ## 5. Remote file repository test and docs
 
@@ -35,4 +35,4 @@ Blocked by: none
 
 - [x] 5.1 Write `tests/repo/remote-files.test.ts` (location, exports, reachability; negative fixtures under `tests/repo/fixtures`) and make existing remote files pass
 - [x] 5.2 Correct the "URL token cookie" wording in `docs/design/workbench/30-platform.md` §1b and `04-change-briefs.md` to Host and Origin checks (D11)
-- [ ] 5.3 Run `bun run check`
+- [x] 5.3 Run `bun run check`
