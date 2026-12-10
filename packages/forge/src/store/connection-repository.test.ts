@@ -2,6 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { sql } from "kysely";
 import { migrateToLatest, storeMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
+import { ok } from "@livespec/contracts";
+import { githubAccount } from "../domain/account.ts";
+import { createKnownTokens } from "../domain/known-tokens.ts";
+import { createScopeCheck } from "../services/scope-check.ts";
+import { createTokenSource } from "../services/token-source.ts";
+import {
+  FakeGhCli,
+  FakeGiteaProbe,
+  FakeGithubScopes,
+  FakeTeaLogins,
+  recordingLogger,
+} from "../testing.ts";
 import { connectionRepositoryContract } from "../../test/repository-contract.ts";
 import { createConnectionRepository } from "./connection-repository.ts";
 import { forgeMigrations, type ForgeTables } from "./schema.ts";
@@ -89,5 +102,47 @@ describe("forge migration", () => {
         "user",
       ].sort(),
     );
+  });
+});
+
+describe("token never reaches the database", () => {
+  test("a real scope check leaves the token in no column", async () => {
+    await using store = await createTestStore<ForgeTables & OutboxTables>({
+      modules: [forgeMigrations],
+    });
+    const repo = createConnectionRepository(store.db);
+    const at = new Date("2026-12-07T00:00:00Z");
+    const conn = { ...githubAccount({ host: "github.com", user: "bob" }), connectedAt: at };
+    await repo.add(conn);
+    const gh = new FakeGhCli();
+    gh.setToken("github.com", "bob", "tok-secret-xyz");
+    const githubScopes = new FakeGithubScopes();
+    githubScopes.set("github.com", ok(["repo"]));
+    const clock = new ManualClock(at);
+    const { logger } = recordingLogger();
+    const check = createScopeCheck({
+      tokens: createTokenSource({
+        gh,
+        tea: new FakeTeaLogins(),
+        clock,
+        logger,
+        knownTokens: createKnownTokens(),
+      }),
+      githubScopes,
+      giteaProbe: new FakeGiteaProbe(),
+      logger,
+      repo,
+      clock,
+      bus: new InMemoryEventBus(),
+      ids: new SequentialIdGenerator(),
+    });
+    expect((await check.check(conn)).ok).toBe(true);
+    expect(githubScopes.calls).toEqual([["github.com", "tok-secret-xyz"]]);
+    const rows = await sql<Record<string, unknown>>`select * from forge_connections`.execute(
+      store.db,
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]?.scope_report).toBeString();
+    expect(JSON.stringify(rows.rows)).not.toContain("tok-secret");
   });
 });

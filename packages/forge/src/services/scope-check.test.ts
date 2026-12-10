@@ -291,19 +291,30 @@ describe("check all", () => {
     s.githubScopes.set("github.com", ok(["repo", "read:org"]));
     return s;
   }
-  const reads = (gh: FakeGhCli) => gh.calls.filter((c) => c[0] === "readToken").length;
   const tick = () => new Promise((r) => setTimeout(r, 5));
 
   test("Bounded concurrency", async () => {
-    const { gh, repo, scopeCheck } = setupMany();
+    const { repo, githubScopes, scopeCheck } = setupMany();
     for (const c of many) await repo.add(c);
-    const release = gh.hold();
+    let inFlight = 0;
+    let peak = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const read = githubScopes.read.bind(githubScopes);
+    githubScopes.read = async (host, token) => {
+      peak = Math.max(peak, ++inFlight);
+      await gate;
+      inFlight--;
+      return read(host, token);
+    };
     const done = scopeCheck.checkAll(many);
-    await tick();
-    expect(reads(gh)).toBe(4);
+    for (let i = 0; i < 5; i++) await tick();
+    expect(inFlight).toBe(4);
+    expect(peak).toBe(4);
     release();
     const outcomes = await done;
-    expect(reads(gh)).toBe(5);
+    expect(peak).toBe(4);
+    expect(githubScopes.calls).toHaveLength(5);
     expect(outcomes.map((o) => o.ref)).toEqual(many.map((c) => c.ref));
     expect((await stored(repo)).filter((x) => x !== undefined)).toHaveLength(5);
   });

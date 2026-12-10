@@ -3,6 +3,8 @@ import { idOf } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
 import {
   FakeGhCli,
+  FakeGiteaProbe,
+  FakeGithubScopes,
   FakeTeaLogins,
   InMemoryConnectionRepository,
   recordingLogger,
@@ -13,6 +15,8 @@ import { createForgeConnections } from "./forge-connections.ts";
 function setup() {
   const gh = new FakeGhCli();
   const tea = new FakeTeaLogins();
+  const githubScopes = new FakeGithubScopes();
+  const giteaProbe = new FakeGiteaProbe();
   const repo = new InMemoryConnectionRepository();
   const clock = new ManualClock(new Date("2026-12-07T00:00:00Z"));
   const { logger, records } = recordingLogger();
@@ -25,8 +29,11 @@ function setup() {
     bus,
     ids: new SequentialIdGenerator(),
   });
-  gh.setAccounts([{ host: "github.com", user: "bob" }]);
-  return { gh, tea, repo, clock, records, connections, bus };
+  gh.setAccounts([
+    { host: "github.com", user: "bob" },
+    ...["u1", "u2", "u3", "u4"].map((user) => ({ host: "github.com", user })),
+  ]);
+  return { gh, tea, githubScopes, giteaProbe, repo, clock, records, connections, bus };
 }
 
 const BOB = "github:github.com:bob";
@@ -165,14 +172,18 @@ describe("forge connections", () => {
   });
 
   test("Listing calls no forge", async () => {
-    const { connections, gh, tea } = setup();
-    await connections.connect(BOB);
+    const { connections, gh, tea, githubScopes, giteaProbe } = setup();
+    for (const user of ["bob", "u1", "u2", "u3", "u4"]) {
+      await connections.connect(`github:github.com:${user}`);
+    }
     gh.calls.length = 0;
     let teaReads = 0;
     const list = tea.list.bind(tea);
     tea.list = async () => (teaReads++, list());
-    await connections.list();
+    expect(await connections.list()).toHaveLength(5);
     expect(gh.calls).toEqual([]);
     expect(teaReads).toBe(0);
+    expect(githubScopes.calls).toEqual([]);
+    expect(giteaProbe.calls).toEqual([]);
   });
 });

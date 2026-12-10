@@ -18,8 +18,6 @@ import { publishConnectionChanged } from "./connection-event.ts";
 import { mapBounded } from "./pool.ts";
 import type { TokenSource } from "./token-source.ts";
 
-export type { ScopeReport };
-
 export const SCOPE_CHECK_CONCURRENCY = 4;
 
 export type CheckOutcome = {
