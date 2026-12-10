@@ -9,8 +9,7 @@
 
 ## Workspace
 
-- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.workflow-packs` is the feature-branch checkout; the implementation worktree is `/Users/naicoi/Projects/oss/livespec.workflow-packs` → see below
-- **Worktree path (implementation)**: `/Users/naicoi/Projects/oss/livespec.workflow-packs`
+- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.workflow-packs` (via Worktrunk; the `change/workflow-packs` feature-branch checkout is `/Users/naicoi/Projects/oss/livespec.change-workflow-packs`)
 - **Worktree branch**: `workflow-packs`
 - **Feature branch**: `change/workflow-packs`
 - **Base branch**: `main`
@@ -19,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `e56ede7..d8a303b` (on `workflow-packs`; e56ede7 is the scaffold commit on `change/workflow-packs`)
-- **Count**: `19`
+- **Range**: `e56ede7..24a515d` (on `workflow-packs`; e56ede7 is the scaffold commit on `change/workflow-packs`)
+- **Count**: `20`
 
 ---
 
