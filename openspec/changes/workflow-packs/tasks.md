@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add manifest types and whole-input validation with dotted field paths: kinds, gates, shapes, unknown fields, duplicate phase ids (`domain/manifest.ts`, `domain/validate-manifest.ts`)
-- [ ] 2.2 Validate checks against the catalog and the phase kind of each phase
-- [ ] 2.3 Add the loader: injected YAML parser, root issue on unparsable YAML, skill references checked against the snapshot
-- [ ] 2.4 Add the breaking-update diff (referenced skills missing from a new snapshot) as a pure function
+- [x] 2.1 Add manifest types and whole-input validation with dotted field paths: kinds, gates, shapes, unknown fields, duplicate phase ids (`domain/manifest.ts`, `domain/validate-manifest.ts`)
+- [x] 2.2 Validate checks against the catalog and the phase kind of each phase
+- [x] 2.3 Add the loader: injected YAML parser, root issue on unparsable YAML, skill references checked against the snapshot
+- [x] 2.4 Add the breaking-update diff (referenced skills missing from a new snapshot) as a pure function
 
 ## 3. Versions, persistence and fakes
 

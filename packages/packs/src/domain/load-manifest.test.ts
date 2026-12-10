@@ -62,6 +62,6 @@ describe("loadManifest", () => {
       files: [file("manifest.yaml", yaml("")), file("a/SKILL.md", "bad")],
     };
     const r = loadManifest(s, bunSkillCodec);
-    expect(!r.ok && r.error.details.issues.length).toBeGreaterThan(0);
+    expect(!r.ok && r.error.details.issues.map((i) => i.path)).toEqual(["a/SKILL.md"]);
   });
 });
