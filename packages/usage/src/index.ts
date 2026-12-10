@@ -2,6 +2,13 @@ export { costOf, sumCosts, type CostSummary, type RecordCost } from "./domain/co
 export { parseModelId, type ModelIdParts } from "./domain/model-id.ts";
 export { validateAlias, validateOverride } from "./domain/price-validation.ts";
 export {
+  invalidPrice,
+  invalidUsageSettings,
+  type InvalidPrice,
+  type InvalidUsageSettings,
+  type UsageIssue,
+} from "./domain/issues.ts";
+export {
   resolvePrice,
   type ModelAlias,
   type ModelRates,

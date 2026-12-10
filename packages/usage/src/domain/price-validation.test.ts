@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { DomainError, Result } from "@livespec/contracts";
 import { validateAlias, validateOverride } from "./price-validation.ts";
 
 const rates = { input: 1, output: 2, cacheRead: 0.5, cacheWrite: 0 };
@@ -39,6 +40,40 @@ describe("validateAlias", () => {
     const r = validateAlias(raw);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("invalid-price");
+  });
+});
+
+const paths = (r: Result<unknown, DomainError<string>>) => {
+  expect(r.ok).toBe(false);
+  if (r.ok) return [];
+  return (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path);
+};
+
+describe("field issues", () => {
+  test("every wrong rate is named", () => {
+    const r = validateOverride({ modelId: "a/b", rates: { ...rates, input: -1, output: NaN } });
+    expect(paths(r)).toEqual(["rates.input", "rates.output"]);
+    expect(!r.ok && r.error.message).toStartWith("invalid price: rates.input: ");
+  });
+  test("a missing model id is named", () => {
+    expect(paths(validateOverride({ rates }))).toEqual(["modelId"]);
+  });
+  test("non-object rates is named", () => {
+    expect(paths(validateOverride({ modelId: "a/b", rates: 3 }))).toEqual(["rates"]);
+  });
+  test("a missing rate is named, the others still checked", () => {
+    const r = validateOverride({ modelId: "", rates: { input: 1, output: -2 } });
+    expect(paths(r)).toEqual(["modelId", "rates.output", "rates.cacheRead", "rates.cacheWrite"]);
+  });
+  test("a self alias is named at to", () => {
+    expect(paths(validateAlias({ from: "a/x", to: "a/x" }))).toEqual(["to"]);
+  });
+  test("an empty from and to are both named", () => {
+    expect(paths(validateAlias({ from: "", to: "" }))).toEqual(["from", "to"]);
+  });
+  test("refused codes stay invalid-price", () => {
+    const r = validateAlias({ from: "", to: "" });
+    expect(!r.ok && r.error.code).toBe("invalid-price");
   });
 });
 

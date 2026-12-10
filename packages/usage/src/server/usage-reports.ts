@@ -89,9 +89,8 @@ export function createUsageReports(deps: UsageDeps): UsageReports {
     const mergedIds = new Set(
       windowFacts.changes.filter((c) => c.kind === "merged").map((c) => c.changeId),
     );
-    const mergedChangeRecords = (
-      await Promise.all([...mergedIds].map((changeId) => usage.list({ changeId })))
-    ).flat();
+    const mergedChangeRecords =
+      mergedIds.size === 0 ? [] : await usage.list({ changeIds: [...mergedIds] });
     return ok(
       computeWorkflowMetrics({
         records,

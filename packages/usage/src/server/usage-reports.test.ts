@@ -1,19 +1,22 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
 import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import { costOf } from "../domain/cost.ts";
+import { costPerMergedChange } from "../domain/metrics/change-costs.ts";
+import { resolvePrice, type PriceBook } from "../domain/prices.ts";
+import { SqliteUsage } from "../store/index.ts";
 import { StaticPriceCatalog, setupUsage, usageRecord } from "../testing.ts";
 
 const beds: Awaited<ReturnType<typeof setupUsage>>[] = [];
 afterAll(() => Promise.all(beds.map((b) => b.dispose())));
+const catalog = new StaticPriceCatalog([
+  {
+    provider: "p",
+    modelId: "m",
+    rates: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 },
+  },
+]);
 const bed = async () => {
-  const b = await setupUsage({
-    catalog: new StaticPriceCatalog([
-      {
-        provider: "p",
-        modelId: "m",
-        rates: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 },
-      },
-    ]),
-  });
+  const b = await setupUsage({ catalog });
   beds.push(b);
   return b;
 };
@@ -140,4 +143,51 @@ test("the price of a model is resolved once per call", async () => {
   const r = await b.reports.costs({ ...window, groupBy: "model" });
   expect(r.ok).toBe(true);
   expect([...seen].sort()).toEqual(["p/m", "p/other"]);
+});
+
+test("merged changes are read in one call and match the per-change reads", async () => {
+  const b = await bed();
+  const merged = Array.from({ length: 20 }, (_, i) => idOf("change", `M${i}`));
+  for (const [i, changeId] of merged.entries()) {
+    await b.usage.record(rec(`in-${i}`, { projectId: P1, changeId, at: day(4) }));
+    await b.usage.record(rec(`out-${i}`, { projectId: P1, changeId, at: day(1) }));
+  }
+  await b.emit(
+    merged.map((changeId, i) => ev("change.merged", `mm${i}`, { changeId, sha: "abc" }, day(5))),
+  );
+  // Independent expectation: price each change's own records with the production cost and rounding rules.
+  const perChangeRecords = (
+    await Promise.all(merged.map((changeId) => b.usage.list({ changeId })))
+  ).flat();
+  const emptyBook: PriceBook = { overrides: new Map(), aliases: new Map() };
+  const expected = costPerMergedChange(perChangeRecords, new Set(merged), (r) =>
+    costOf(r.tokens, resolvePrice(r.modelId, emptyBook, catalog)),
+  );
+  expect(expected).toEqual({ status: "priced", nanoUsd: 2_000_000_000 });
+
+  const list = spyOn(SqliteUsage.prototype, "list");
+  try {
+    const r = await b.reports.workflow({ ...from3, projectId: P1 });
+    if (!r.ok) throw new Error("refused");
+    expect(r.value.costPerMergedChange).toEqual(expected);
+    const mergedCalls = list.mock.calls.filter(([q]) => q.changeIds !== undefined);
+    expect(mergedCalls).toHaveLength(1);
+    expect(mergedCalls[0]?.[0].changeIds).toHaveLength(20);
+    expect(list.mock.calls.filter(([q]) => q.changeId !== undefined)).toHaveLength(0);
+  } finally {
+    list.mockRestore();
+  }
+});
+
+test("no merged change reads no merged-change records", async () => {
+  const b = await bed();
+  await b.usage.record(rec("solo", { projectId: P1, changeId: C1, at: day(4) }));
+  const list = spyOn(SqliteUsage.prototype, "list");
+  try {
+    const r = await b.reports.workflow({ ...from3, projectId: P1 });
+    if (!r.ok) throw new Error("refused");
+    expect(list.mock.calls.filter(([q]) => q.changeIds !== undefined)).toHaveLength(0);
+  } finally {
+    list.mockRestore();
+  }
 });

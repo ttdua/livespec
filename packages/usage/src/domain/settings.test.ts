@@ -14,6 +14,12 @@ test("accepts the bounds 1 and 3650", () => {
   }
 });
 
+test("a refused retention names retentionDays", () => {
+  const r = validateUsageSettings({ retentionDays: 0 });
+  expect(!r.ok && r.error.details.issues.map((i) => i.path)).toEqual(["retentionDays"]);
+  expect(!r.ok && r.error.message).toStartWith("invalid settings: retentionDays: ");
+});
+
 test("refuses 0, 3651, 1.5, strings and non-objects", () => {
   for (const raw of [
     { retentionDays: 0 },

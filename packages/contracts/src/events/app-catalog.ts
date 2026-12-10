@@ -9,6 +9,9 @@ export type AppEventPayloads = {
     readonly modelId?: string;
   };
   "forge.connection-changed": { readonly connectionKey: string };
+  "usage.settings-changed": {
+    readonly changed: readonly ("priceOverride" | "modelAlias" | "retentionDays")[];
+  };
 };
 
 export type AppEventType = keyof AppEventPayloads;
@@ -26,6 +29,7 @@ const APP_EVENT_TYPE_KEYS = {
   "app.settings-changed": true,
   "pools.changed": true,
   "forge.connection-changed": true,
+  "usage.settings-changed": true,
 } as const satisfies Record<AppEventType, true>;
 
 /** Every app event type, in catalog order. */

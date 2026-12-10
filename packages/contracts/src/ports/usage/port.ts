@@ -30,10 +30,14 @@ export type UsageRecord = {
   readonly deciderEntry?: string;
 };
 
-/** `from` is inclusive, `to` is exclusive; all given filters combine with AND. */
+/**
+ * `from` is inclusive, `to` is exclusive; all given filters combine with AND.
+ * `changeIds` matches records whose change is in the list; `[]` matches nothing.
+ */
 export type UsageQuery = {
   readonly projectId?: ProjectId;
   readonly changeId?: ChangeId;
+  readonly changeIds?: readonly ChangeId[];
   readonly sessionId?: SessionId;
   readonly from?: Date;
   readonly to?: Date;

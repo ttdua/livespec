@@ -5,7 +5,7 @@ import {
   type Logger,
   type UsageRecord,
 } from "@livespec/contracts";
-import { ManualClock } from "@livespec/contracts/fakes";
+import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
 import { noopLogger, noopTracer } from "@livespec/contracts/system";
 import { attachProjectors, transact, type OutboxTables, type Scheduler } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
@@ -115,12 +115,16 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
   const { db } = store;
   attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector<Db>()]);
   const clock = new ManualClock(opts.start ?? new Date("2026-12-08T00:00:00Z"));
+  const bus = new InMemoryEventBus();
+  const ids = new SequentialIdGenerator();
   const logger = recordingLogger();
   const scheduler = new ManualScheduler();
   const deps: UsageDeps = {
     db,
     catalog: opts.catalog ?? new StaticPriceCatalog([]),
     clock,
+    bus,
+    ids,
     logger,
     tracer: noopTracer,
   };
@@ -130,6 +134,8 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
     db,
     deps,
     clock,
+    bus,
+    ids,
     logger,
     scheduler,
     usage: new SqliteUsage(db),

@@ -34,3 +34,23 @@ test("out-of-range retention is invalid-settings and keeps the version", async (
   expect(!r.ok && r.error.code).toBe("invalid-settings");
   expect((await settings.get()).version).toBe(1);
 });
+
+test("a retention change is announced; same value or refusal publishes nothing", async () => {
+  const { settings, bus } = await bed();
+  await settings.update(1, { retentionDays: 30 });
+  expect(bus.published.map((e) => [e.type, e.payload])).toEqual([
+    ["usage.settings-changed", { changed: ["retentionDays"] }],
+  ]);
+  await settings.update(2, { retentionDays: 30 });
+  expect((await settings.get()).version).toBe(3);
+  await settings.update(1, { retentionDays: 50 });
+  await settings.update(3, { retentionDays: 0 });
+  expect(bus.published).toHaveLength(1);
+});
+
+test("refused retention names its field", async () => {
+  const { settings } = await bed();
+  const r = await settings.update(1, { retentionDays: 0 });
+  const issues = !r.ok ? (r.error.details as { issues: { path: string }[] }).issues : [];
+  expect(issues.map((i) => i.path)).toEqual(["retentionDays"]);
+});

@@ -11,6 +11,7 @@ const samples: { [T in AppEventType]: AppEventPayloads[T] } = {
   "app.settings-changed": { version: 2, changed: ["projectsRoot"] },
   "pools.changed": { scope: "worker", agentId: idOf("agent", "agent-1"), modelId: "m" },
   "forge.connection-changed": { connectionKey: "github:github.com:octo" },
+  "usage.settings-changed": { changed: ["priceOverride", "retentionDays"] },
 };
 
 function buildApp<T extends AppEventType>(type: T): AppEventOf<T> {
@@ -33,6 +34,8 @@ function describeAppType(e: AppEvent): string {
       return e.type;
     case "pools.changed":
       return e.type;
+    case "usage.settings-changed":
+      return e.type;
     default:
       // @ts-expect-error "forge.connection-changed" is not handled
       return assertNever(e.type);
@@ -40,13 +43,14 @@ function describeAppType(e: AppEvent): string {
 }
 
 describe("app event catalog", () => {
-  test("lists the 3 app types in catalog order without duplicates", () => {
+  test("lists the 4 app types in catalog order without duplicates", () => {
     expect(APP_EVENT_TYPES).toEqual([
       "app.settings-changed",
       "pools.changed",
       "forge.connection-changed",
+      "usage.settings-changed",
     ]);
-    expect(new Set(APP_EVENT_TYPES).size).toBe(3);
+    expect(new Set(APP_EVENT_TYPES).size).toBe(4);
     expect(APP_EVENT_TYPES.filter((t) => (EVENT_TYPES as readonly string[]).includes(t))).toEqual(
       [],
     );

@@ -36,6 +36,12 @@ function copyRecord(r: UsageRecord): UsageRecord {
 function matches(r: UsageRecord, q: UsageQuery): boolean {
   if (q.projectId !== undefined && r.projectId !== q.projectId) return false;
   if (q.changeId !== undefined && r.changeId !== q.changeId) return false;
+  if (
+    q.changeIds !== undefined &&
+    (r.changeId === undefined || !q.changeIds.includes(r.changeId))
+  ) {
+    return false;
+  }
   if (q.sessionId !== undefined && r.sessionId !== q.sessionId) return false;
   if (q.from !== undefined && r.at.getTime() < q.from.getTime()) return false;
   if (q.to !== undefined && r.at.getTime() >= q.to.getTime()) return false;

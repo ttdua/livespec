@@ -205,6 +205,8 @@ export function wireApp(a: AppAdapters): Scope {
     db: r.resolve(StoreToken),
     catalog: a.priceCatalog ?? piPriceCatalog(),
     clock: r.resolve(ClockToken),
+    bus: r.resolve(EventBusToken),
+    ids: r.resolve(IdGeneratorToken),
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
