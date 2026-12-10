@@ -1,7 +1,18 @@
 import { describe } from "bun:test";
 import { sql } from "kysely";
-import { idOf, type ChangeId, type DocId, type DomainEvent, type ProjectId } from "@livespec/contracts";
-import { InMemoryEventBus, ManualClock, SequentialIdGenerator, noopTracer } from "@livespec/contracts/fakes";
+import {
+  idOf,
+  type ChangeId,
+  type DocId,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopTracer,
+} from "@livespec/contracts/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { DocKind, SpecConcurrency } from "../domain/records.ts";
@@ -30,6 +41,7 @@ export type Harness = {
   readonly logs: LogRecord[];
   /** Domain events published on the bus, in order. */
   readonly events: DomainEvent[];
+  readonly bus: InMemoryEventBus;
   setMode(mode: SpecConcurrency): void;
   failVersionInsertFor(itemId: DocId): Promise<void>;
   /** Writes `w` and returns its item id; throws on a refusal. */
@@ -104,6 +116,7 @@ async function build(backend: Backend): Promise<Harness> {
     clock,
     logs: records,
     events,
+    bus,
     setMode: concurrency.set,
     failVersionInsertFor: backend.failVersionInsertFor,
     write,

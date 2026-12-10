@@ -6,12 +6,16 @@ import {
   type ChangeId,
   type Clock,
   type DocId,
+  type DomainEvent,
   type EventBus,
+  type EventOf,
+  type EventPayloads,
   type IdGenerator,
   type Logger,
   type ProjectId,
   type Tracer,
 } from "@livespec/contracts";
+import { publishAfterCommit } from "@livespec/contracts/app";
 import { applyDelta } from "../domain/apply-delta.ts";
 import { findConflicts } from "../domain/conflicts.ts";
 import type {
@@ -27,7 +31,7 @@ import { validate, type ValidationIssue } from "../domain/validate.ts";
 import type { DocsRepository, DocsTx, SpecConcurrencySource } from "../ports.ts";
 import { applyOnMerge, currentVersions, type ApplyResult } from "./apply.ts";
 import { groupOpenDeltas, type OpenDelta } from "./open-deltas.ts";
-import { writeDelta } from "./write-delta.ts";
+import { writeDelta, type WriteOutcome } from "./write-delta.ts";
 
 export type { ApplyResult } from "./apply.ts";
 export type { OpenDelta } from "./open-deltas.ts";
@@ -75,11 +79,48 @@ async function docsOf(tx: DocsTx, p: ProjectId, c?: ChangeId): Promise<readonly 
   return applyDelta(living, ops);
 }
 
+async function changeLocks(tx: DocsTx, p: ProjectId, c: ChangeId): Promise<readonly SpecLock[]> {
+  return (await tx.locks(p)).filter((l) => l.changeId === c);
+}
+
+function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">(
+  d: DurableDocsDeps,
+  projectId: ProjectId,
+  type: T,
+  payload: EventPayloads[T],
+): EventOf<T> {
+  return { id: d.ids.next("event"), type, occurredAt: d.clock.now(), projectId, payload };
+}
+
+function locksEvents(
+  d: DurableDocsDeps,
+  p: ProjectId,
+  changeId: ChangeId,
+  changed: boolean,
+): readonly DomainEvent[] {
+  return changed ? [domainEvent(d, p, "doc.locks-changed", { changeId })] : [];
+}
+
+/** Events of an accepted write: its touched items and, when it took a lock, the lock change. */
+function deltaEvents(
+  d: DurableDocsDeps,
+  p: ProjectId,
+  changeId: ChangeId,
+  outcome: WriteOutcome,
+): readonly DomainEvent[] {
+  return [
+    domainEvent(d, p, "doc.delta-changed", { changeId, itemIds: outcome.touched }),
+    ...locksEvents(d, p, changeId, outcome.newLocks),
+  ];
+}
+
 export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
   const traced = <T>(method: string, fn: () => Promise<T>): Promise<T> =>
     d.tracer.span(`durable-docs.${method}`, fn);
   const read = <T>(method: string, work: (tx: DocsTx) => Promise<T>): Promise<T> =>
     traced(method, () => d.repo.transaction(work));
+
+  const publish = (events: readonly DomainEvent[]) => publishAfterCommit(d.bus, events, d.logger);
 
   return {
     living: (p) => read("living", (tx) => tx.living(p)),
@@ -104,10 +145,12 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
     // Logs are written after the transaction resolves, so they describe committed state.
     writeDelta: (w) =>
       traced("writeDelta", async () => {
-        const { result, itemId } = await d.repo.transaction(async (tx) =>
+        const outcome = await d.repo.transaction(async (tx) =>
           writeDelta(d, tx, w, await d.concurrency.mode(w.projectId)),
         );
-        if (!result.ok) {
+        const { result, itemId } = outcome;
+        if (result.ok) await publish(deltaEvents(d, w.projectId, w.changeId, outcome));
+        else {
           const { projectId, changeId } = w;
           const code = result.error.code;
           d.logger.info("delta write refused", { projectId, changeId, itemId, code });
@@ -117,8 +160,13 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
     // Conflicts are checked in every mode, so apply does not read the concurrency mode.
     applyOnMerge: (p, c) =>
       traced("applyOnMerge", async () => {
-        const result = await d.repo.transaction((tx) => applyOnMerge(d, tx, p, c));
+        const { result, released } = await d.repo.transaction(async (tx) => {
+          const held = await changeLocks(tx, p, c);
+          return { result: await applyOnMerge(d, tx, p, c), released: held.length > 0 };
+        });
         if (result.ok) {
+          const events = [...result.value.events, ...locksEvents(d, p, c, released)];
+          await publish(events);
           const versions = result.value.versions.length;
           d.logger.info("delta applied", { projectId: p, changeId: c, versions });
         } else {
@@ -127,6 +175,19 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
         }
         return result;
       }),
-    discard: (p, c) => read("discard", (tx) => tx.clearChange(c)),
+    discard: (p, c) =>
+      traced("discard", async () => {
+        const { ops, released } = await d.repo.transaction(async (tx) => {
+          const ops = await tx.ops(c);
+          const held = await changeLocks(tx, p, c);
+          await tx.clearChange(c);
+          return { ops, released: held.length > 0 };
+        });
+        const itemIds = ops.map((o) => o.itemId);
+        await publish([
+          domainEvent(d, p, "doc.delta-changed", { changeId: c, itemIds }),
+          ...locksEvents(d, p, c, released),
+        ]);
+      }),
   };
 }
