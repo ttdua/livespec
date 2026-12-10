@@ -20,11 +20,20 @@ test("docs migration sorts after every earlier module migration", () => {
   }
 });
 
+// Forge as it was when `docs` merged: the later scope report migration is not part of it.
+const forgeThenDocs = {
+  module: forgeMigrations.module,
+  migrations: {
+    "202612070100_forge_create_connections":
+      forgeMigrations.migrations["202612070100_forge_create_connections"]!,
+  },
+};
+
 test("Migration applies after earlier modules", async () => {
-  await using store = await createTestStore({ modules: [forgeMigrations, projectsMigrations] });
+  await using store = await createTestStore({ modules: [forgeThenDocs, projectsMigrations] });
   const applied = await migrateToLatest(store.db, [
     storeMigrations,
-    forgeMigrations,
+    forgeThenDocs,
     projectsMigrations,
     docsMigrations,
   ]);

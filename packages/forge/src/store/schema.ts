@@ -12,6 +12,10 @@ export interface ForgeConnectionsTable {
   base_url: string | null;
   /** Milliseconds since epoch. */
   created_at: number;
+  /** JSON `ScopeReport`; null exactly when `scope_checked_at` is null. */
+  scope_report: string | null;
+  /** Milliseconds since epoch of the stored report. */
+  scope_checked_at: number | null;
 }
 
 export interface ForgeTables {
@@ -33,6 +37,17 @@ export const forgeMigrations: ModuleMigrations = {
             base_url text,
             created_at integer not null
           )
+        `.execute(trx);
+      },
+    },
+    "202612160000_forge_add_scope_report": {
+      up: async (trx) => {
+        await sql`
+          alter table forge_connections add column scope_report text
+        `.execute(trx);
+        await sql`
+          alter table forge_connections add column scope_checked_at integer
+            check ((scope_report is null) = (scope_checked_at is null))
         `.execute(trx);
       },
     },

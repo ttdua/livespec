@@ -99,6 +99,13 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   giteaProbe: new FakeGiteaProbe(),
   knownTokens,
 });
+// The forge module as an older data directory had it, before the scope report migration.
+const forgeBeforeScopeReport = {
+  module: forgeMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
+  ),
+};
 const compose = (c: AppConfig, deps: Partial<Parameters<typeof composeApp>[1]> = {}) =>
   composeApp(c, {
     home: "/home/u",
@@ -423,11 +430,46 @@ describe("composeApp", () => {
     expect(got.ok && got.value.user).toBe("dana");
   });
 
+  const teaWork =
+    "logins:\n  - name: work\n    url: https://git.example\n    user: dana\n    token: t0k\n";
+
+  test("Report survives a restart", async () => {
+    const tea = join(dir, "tea.yml");
+    await writeFile(tea, teaWork);
+    const cfg = config({ forge: { teaConfigPaths: [tea] } });
+    app = await compose(cfg);
+    const connected = await app.resolve(ForgeConnectionsToken).connect("gitea:git.example:work");
+    if (!connected.ok) throw new Error("connect failed");
+    const checked = await app.resolve(ScopeCheckToken).check(connected.value);
+    if (!checked.ok) throw new Error("check failed");
+    await app.dispose();
+    app = await compose(cfg);
+    const [row] = await app.resolve(ForgeConnectionsToken).list();
+    expect(row?.ref).toBe("gitea:git.example:work");
+    expect(row?.scope?.report).toEqual(checked.value);
+    expect(row?.scope?.checkedAt).toBeInstanceOf(Date);
+  });
+
+  test("Forge services publish forge.connection-changed on the container bus", async () => {
+    const tea = join(dir, "tea.yml");
+    await writeFile(tea, teaWork);
+    app = await compose(config({ forge: { teaConfigPaths: [tea] } }));
+    const keys: string[] = [];
+    app.resolve(EventBusToken).subscribe("forge.connection-changed", (e) => {
+      keys.push((e.payload as { connectionKey: string }).connectionKey);
+    });
+    const connected = await app.resolve(ForgeConnectionsToken).connect("gitea:git.example:work");
+    if (!connected.ok) throw new Error("connect failed");
+    expect(keys).toEqual(["gitea:git.example:work"]);
+    await app.resolve(ScopeCheckToken).check(connected.value);
+    expect(keys).toEqual(["gitea:git.example:work", "gitea:git.example:work"]);
+  });
+
   test("Data directory from before the dialogs migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
-      forgeMigrations,
+      forgeBeforeScopeReport,
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
@@ -448,7 +490,7 @@ describe("composeApp", () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
-      forgeMigrations,
+      forgeBeforeScopeReport,
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
@@ -511,7 +553,7 @@ describe("composeApp", () => {
     const store = openStore<VerifyTables>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
-      forgeMigrations,
+      forgeBeforeScopeReport,
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
@@ -560,7 +602,7 @@ describe("composeApp", () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
-      forgeMigrations,
+      forgeBeforeScopeReport,
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
