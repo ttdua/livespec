@@ -11,7 +11,7 @@
 - **Branch**: `change/web-remote-platform`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `pending`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/137`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `pending`
+- **PR comment status**: `posted`
 
 ---
 
