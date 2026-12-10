@@ -27,7 +27,7 @@
 | `reportServerError` | modified | for `kind: "validation"` writes `Logger.debug("remote validation failed", { call, issues })`; `issues` is the list of field paths; still never throws | no |
 | `tests/repo/remote-files.test.ts` | new | repository test; rules: location, exports, reachability | no |
 
-The exact way `call` is obtained (Kit tracing attribute or build-time map) is fixed by Task 1 and recorded in `design.md` decision 3.
+`call` is derived in `createHandle` from the request path (`/_app/remote/<hash>/<name>`) and a build-time `hash → file` map (design.md decision 3); the shape of `nameRemoteCall` is unchanged. `file` is the posix path relative to `apps/web`, e.g. `src/routes/greeting.remote.ts`.
 
 ---
 
@@ -43,7 +43,7 @@ Files: modify `openspec/changes/web-remote-platform/design.md` (decision 3 outco
 - [ ] **Step 2:** If Kit tracing works, keep it; otherwise design a build-time id→`file/name` map. Write the outcome and the exact `file` format into design.md decision 3 and into the contract table above.
 - [ ] **Step 3:** Confirm Kit's client ignores a `: heartbeat` SSE comment (it ignores `: keep-alive`); note it in design.md.
 - [ ] **Step 4:** Write the failing test in `packages/telemetry/src/web.test.ts`: `nameRemoteCall({file:"src/routes/greeting.remote.ts", name:"getGreeting"})` produces a span `remote:src/routes/greeting.remote.ts/getGreeting` in the request trace with the recording SDK fake; `undefined` produces none.
-- [ ] **Step 5:** Run it and see it fail for the right reason, then keep it uncommitted in the working tree until Task 3 makes it pass (a failing test must not reach a commit, since `bun run check` runs it). Commit only the design.md outcome: `docs(web-remote-platform): record remote call naming outcome`.
+- [ ] **Step 5:** (Outcome: URL + build-time map, Kit tracing rejected, `: heartbeat` is ignored by Kit's client; see decision 3. The test is committed as `test.skip` with a `TODO(task 3)` because it needs `SentryApi` additions.) Run it and see it fail for the right reason, then keep it uncommitted in the working tree until Task 3 makes it pass (a failing test must not reach a commit, since `bun run check` runs it). Commit only the design.md outcome: `docs(web-remote-platform): record remote call naming outcome`.
 
 ---
 
@@ -72,7 +72,7 @@ Files: create `apps/web/src/lib/server/daemon/stream-heartbeat.ts`, `apps/web/sr
 **Difficulty:** Hard
 **Blocked by:** Task 1
 
-Files: modify `packages/telemetry/src/sentry-api.ts`, `packages/telemetry/src/web.ts`, `packages/telemetry/src/web.test.ts`, `packages/telemetry/src/testing.ts` (recording fake: manual spans, end order, status), `apps/web/src/lib/server/composition/request.ts`, `apps/web/src/hooks.server.ts` (if the naming source needs wiring), `tests/web/composition/` request tests, `apps/web/vite.config.ts` (only if Task 1 chose Kit tracing).
+Files: modify `packages/telemetry/src/sentry-api.ts`, `packages/telemetry/src/web.ts`, `packages/telemetry/src/web.test.ts`, `packages/telemetry/src/testing.ts` (recording fake: manual spans, end order, status), `apps/web/src/lib/server/composition/request.ts`, `apps/web/src/hooks.server.ts` (if the naming source needs wiring), `tests/web/composition/` request tests, `apps/web/vite.config.ts` (Vite plugin exposing the `hash → file` map as a virtual module, per decision 3); create a repository test that pins the hash function to Kit's `utils/hash.js`.
 
 - [ ] **Step 1:** Extend `web.test.ts` with failing tests: span status recorded for a failing call (500), argument and query string never recorded, `traceStream` ends on close, ends with `ok` on cancel, error status plus one captured exception on failure, telemetry off is a pass-through.
 - [ ] **Step 2:** Extend `SentryApi` (real binding and recording fake) with manual spans and `getActiveSpan`; implement `nameRemoteCall` (child span with status) and `traceStream` in `createWebTelemetry` and `noopWebTelemetry` per the Task 1 outcome.
