@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from 
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { kitHash } from "../../apps/web/remote-files-plugin.ts";
 import { greeting } from "../../apps/web/src/lib/greeting.ts";
 import { ROOT } from "../repo/helpers";
 
@@ -520,6 +521,53 @@ test("MCP endpoint answers through the guard on both hosts", async () => {
   expect(statusLine(getLocalhost)).toMatch(/ 40[15] /);
   expect((await post({ origin: "https://evil.example" })).status).toBe(403);
 });
+
+/** The URL Kit's client opens for `waitingForYou(projectId)`: devalue JSON, base64url, no padding. */
+function waitingForYouUrl(port: number, projectId: string): string {
+  const hash = kitHash("src/lib/features/shell/remote/attention.remote.ts");
+  const payload = Buffer.from(JSON.stringify([projectId])).toString("base64url");
+  return `http://127.0.0.1:${port}/_app/remote/${hash}/waitingForYou?payload=${payload}`;
+}
+
+test("a quiet live query stays open, gets a heartbeat, and closing it leaves the server healthy", async () => {
+  const { port } = await start({ args: ["--no-open"] });
+  const client = new AbortController();
+  const response = await fetch(waitingForYouUrl(port, "p1"), {
+    headers: { accept: "text/event-stream" },
+    signal: client.signal,
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("text/event-stream");
+
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  const opened = Date.now();
+  const idleUntil = opened + 20_000;
+  let received = "";
+  let heartbeatAt = 0;
+  let pending = reader.read();
+  // Read until 20 s have passed: the stream must neither end nor fail (idleTimeout, timeout(0)).
+  while (Date.now() < idleUntil) {
+    const next = await Promise.race([
+      pending,
+      Bun.sleep(idleUntil - Date.now()).then(() => "idle" as const),
+    ]);
+    if (next === "idle") break;
+    pending = reader.read();
+    expect(next.done, `stream ended after ${Date.now() - opened} ms: ${received}`).toBe(false);
+    received += decoder.decode(next.value, { stream: true });
+    if (heartbeatAt === 0 && received.includes(": heartbeat\n\n")) heartbeatAt = Date.now();
+  }
+  expect(received).toStartWith("data: ");
+  expect(heartbeatAt - opened).toBeGreaterThan(14_000);
+  expect(heartbeatAt - opened).toBeLessThan(20_000);
+
+  client.abort();
+  await pending.catch(() => undefined);
+  const health = await fetch(`http://127.0.0.1:${port}/_livespec/health`);
+  expect(health.status).toBe(200);
+  expect(await health.text()).toBe("ok");
+}, 60_000);
 
 test("the built server contains no development fixture code", async () => {
   const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");

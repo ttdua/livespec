@@ -2,6 +2,7 @@ import { dev } from "$app/env";
 import { loadAppConfig, readProcessInput } from "@livespec/config";
 import type { Scope } from "@livespec/di";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
+import remoteFiles from "virtual:livespec/remote-files";
 import { devAdapters } from "#dev-adapters";
 import { appScope, setDevComposer } from "#lib/server/composition/app-scope.ts";
 import { createHandle, reportServerError } from "#lib/server/composition/request.ts";
@@ -24,7 +25,7 @@ if (dev) {
   setDevComposer(composeForDev);
 }
 
-export const handle: Handle = createHandle(appScope);
+export const handle: Handle = createHandle(appScope, remoteFiles);
 
 /** Reports unexpected errors on the active request span (capture + error log); see `reportServerError`. */
 export const handleError: HandleServerError = (caught) => reportServerError(caught);

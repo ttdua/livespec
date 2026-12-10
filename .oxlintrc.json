@@ -1,1 +1,1 @@
-{}
+{ "ignorePatterns": ["tests/repo/fixtures/remote-files/**"] }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createRegistry, scoped, token, value, type Scope } from "@livespec/di";
-import { noopWebTelemetry, type WebTelemetry } from "@livespec/telemetry";
+import { createRecordingSentry } from "@livespec/telemetry/testing";
+import { createWebTelemetry, noopWebTelemetry, type WebTelemetry } from "@livespec/telemetry";
 import {
   createHandle,
   reportServerError,
@@ -48,13 +49,13 @@ const PAGE = "<head>%livespec.telemetry%</head><body></body>";
 function recordingWeb(pageHead: string) {
   const calls: { routeId: string | null; status: number }[] = [];
   const web: WebTelemetry = {
+    ...noopWebTelemetry,
     enabled: true,
     async traceRequest(_req, routeId, fn, status) {
       const result = await fn(pageHead);
       calls.push({ routeId, status: status(result) });
       return result;
     },
-    captureError: () => {},
   };
   return { web, calls };
 }
@@ -176,21 +177,153 @@ describe("createHandle", () => {
   });
 });
 
+const FILES = { "1124t3j": "src/routes/greeting.remote.ts" };
+const settings = {
+  dsn: "https://k@o.ingest.sentry.io/1",
+  environment: "dev",
+  release: undefined,
+  tracesSampleRate: 1,
+  logs: false,
+};
+
+function remoteEvent(path: string): RequestEventLike {
+  return {
+    locals: {},
+    request: new Request(`http://127.0.0.1${path}`, { method: "POST" }),
+    route: { id: null },
+  };
+}
+
+describe("createHandle remote calls", () => {
+  function traced() {
+    const sentry = createRecordingSentry();
+    const web = createWebTelemetry(sentry, settings);
+    return { sentry, handle: createHandle(() => appRegistry(web).build(), FILES) };
+  }
+
+  test("a remote call runs in a span named by file and function, without argument or query", async () => {
+    const { sentry, handle } = traced();
+    await handle({
+      event: remoteEvent("/_app/remote/1124t3j/getGreeting?payload=SECRET"),
+      resolve: () => new Response("ok"),
+    });
+    expect(sentry.spans.map((s) => s.name)).toEqual([
+      "POST /_app/remote/1124t3j/getGreeting",
+      "remote:src/routes/greeting.remote.ts/getGreeting",
+    ]);
+    expect(JSON.stringify(sentry.spans)).not.toContain("SECRET");
+  });
+
+  test("an unknown hash keeps only the request span", async () => {
+    const { sentry, handle } = traced();
+    await handle({ event: remoteEvent("/_app/remote/zzz/x"), resolve: () => new Response("ok") });
+    expect(sentry.spans).toHaveLength(1);
+  });
+
+  test("an event stream gets a stream span that outlives the request span and the scope", async () => {
+    const { sentry, handle } = traced();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const source = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+    const response = await handle({
+      event: remoteEvent("/_app/remote/1124t3j/watch"),
+      resolve: () =>
+        new Response(source, { status: 200, headers: { "content-type": "text/event-stream" } }),
+    });
+    const [request, call, stream] = sentry.spans;
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(stream).toMatchObject({
+      name: "remote:src/routes/greeting.remote.ts/watch",
+      traceId: request?.traceId,
+      parentId: request?.spanId,
+    });
+    expect(call?.endedAt).toBeDefined();
+    expect(request?.endedAt).toBeDefined();
+    expect(stream?.endedAt).toBeUndefined();
+    const reader = response.body!.getReader();
+    controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: 1\n\n");
+    controller.close();
+    expect((await reader.read()).done).toBe(true);
+    expect(stream?.endedAt).toBeGreaterThan(request?.endedAt as number);
+  });
+
+  test("a failing call records the status reportServerError left, not the 200 kit answers", async () => {
+    const { sentry, handle } = traced();
+    await handle({
+      event: remoteEvent("/_app/remote/1124t3j/getGreeting"),
+      resolve: (event) => {
+        reportServerError({
+          kind: "unknown",
+          error: new Error("boom"),
+          event: { locals: event.locals, route: event.route },
+        });
+        return new Response('{"type":"error"}', { status: 200 });
+      },
+    });
+    const call = sentry.spans[1];
+    expect(call?.attributes["http.response.status_code"]).toBe(500);
+    expect(call?.status?.code).toBe(2);
+  });
+
+  test("a validation failure records 400 without an error status", async () => {
+    const { sentry, handle } = traced();
+    await handle({
+      event: remoteEvent("/_app/remote/1124t3j/getGreeting"),
+      resolve: (event) => {
+        reportServerError({
+          kind: "validation",
+          error: { status: 400, message: "Bad Request" },
+          event: { locals: event.locals, route: event.route },
+        });
+        return new Response('{"type":"error"}', { status: 200 });
+      },
+    });
+    expect(sentry.spans[1]?.attributes["http.response.status_code"]).toBe(400);
+    expect(sentry.spans[1]?.status).toBeUndefined();
+  });
+
+  test("without telemetry the event stream response is returned untouched", async () => {
+    const handle = createHandle(() => appRegistry().build(), FILES);
+    const response = new Response(new ReadableStream(), {
+      headers: { "content-type": "text/event-stream" },
+    });
+    const got = await handle({
+      event: remoteEvent("/_app/remote/1124t3j/watch"),
+      resolve: () => response,
+    });
+    expect(got).toBe(response);
+  });
+
+  test("a non-remote event stream is left alone", async () => {
+    const { sentry, handle } = traced();
+    const response = await handle({
+      event: remoteEvent("/events"),
+      resolve: () => new Response("x", { headers: { "content-type": "text/event-stream" } }),
+    });
+    expect(await response.text()).toBe("x");
+    expect(sentry.spans).toHaveLength(1);
+  });
+});
+
 describe("reportServerError", () => {
   function reporter() {
     const captured: { error: unknown; status: number | undefined }[] = [];
     const logged: { msg: string; fields: unknown }[] = [];
+    const debugged: { msg: string; fields: unknown }[] = [];
     const web: WebTelemetry = {
       ...noopWebTelemetry,
       captureError: (error, status) => void captured.push({ error, status }),
     };
-    const logger = { error: (msg: string, fields: unknown) => void logged.push({ msg, fields }) };
+    const logger = {
+      error: (msg: string, fields: unknown) => void logged.push({ msg, fields }),
+      debug: (msg: string, fields: unknown) => void debugged.push({ msg, fields }),
+    };
     const app = createRegistry()
       .bind(WebTelemetryToken, value(web))
       .bind(LoggerToken, value(logger as unknown as Logger))
       .build();
     const event = (scope?: Scope) => ({ locals: { scope }, route: { id: "/x" } });
-    return { app, captured, logged, event };
+    return { app, captured, logged, debugged, event };
   }
 
   test("unknown errors are captured and logged without stack or query", () => {
@@ -233,5 +366,73 @@ describe("reportServerError", () => {
   test("never throws, also without a request scope", () => {
     const { event } = reporter();
     expect(() => reportServerError({ kind: "unknown", error: 1, event: event() })).not.toThrow();
+  });
+
+  const rejected = {
+    kind: "validation" as const,
+    error: { status: 400, message: "Bad Request" },
+    issues: [{ message: "SECRET is wrong", path: ["name", { key: 0 }, { key: "city" }] }],
+    remote: { file: "src/routes/greeting.remote.ts", name: "getGreeting" },
+  };
+
+  test("a validation failure logs one debug line with the call and field paths only", () => {
+    const { app, captured, logged, debugged, event } = reporter();
+    reportServerError({ ...rejected, event: event(app.createScope("request")) });
+    expect(debugged).toEqual([
+      {
+        msg: "remote validation failed",
+        fields: { call: "src/routes/greeting.remote.ts/getGreeting", issues: ["name.0.city"] },
+      },
+    ]);
+    expect(JSON.stringify(debugged)).not.toContain("is wrong");
+    expect(captured).toEqual([]);
+    expect(logged).toEqual([]);
+  });
+
+  test("a validation failure never logs the rejected value", () => {
+    const { app, debugged, event } = reporter();
+    reportServerError({
+      ...rejected,
+      error: { status: 400, message: "SECRET" },
+      issues: [{ message: "SECRET", path: ["name"] }],
+      event: event(app.createScope("request")),
+    });
+    expect(JSON.stringify(debugged)).not.toContain("SECRET");
+  });
+
+  test("issues are capped and a path item without key never renders as [object Object]", () => {
+    const { app, debugged, event } = reporter();
+    const issues = Array.from({ length: 30 }, () => ({ path: [{ nokey: 1 }, "x".repeat(100)] }));
+    reportServerError({ ...rejected, issues, event: event(app.createScope("request")) });
+    const logged = (debugged[0]?.fields as { issues: string[] } | undefined)?.issues ?? [];
+    expect(logged).toHaveLength(20);
+    expect(logged[0]).toBe("x".repeat(64));
+    expect(JSON.stringify(debugged)).not.toContain("[object Object]");
+  });
+
+  test("an unidentified validation failure uses the route id", () => {
+    const { app, debugged, event } = reporter();
+    reportServerError({ ...rejected, remote: undefined, event: event(app.createScope("request")) });
+    expect(debugged[0]?.fields).toMatchObject({ call: "/x" });
+  });
+
+  test("a throwing logger does not make reporting throw", () => {
+    const app = createRegistry()
+      .bind(WebTelemetryToken, value(noopWebTelemetry))
+      .bind(
+        LoggerToken,
+        value({
+          debug: () => {
+            throw new Error("log down");
+          },
+        } as unknown as Logger),
+      )
+      .build();
+    expect(() =>
+      reportServerError({
+        ...rejected,
+        event: { locals: { scope: app.createScope("request") }, route: { id: "/x" } },
+      }),
+    ).not.toThrow();
   });
 });

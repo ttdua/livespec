@@ -120,6 +120,58 @@ describe("guard", () => {
     expect(calls()).toBe(0);
   });
 
+  describe("remote and live requests", () => {
+    const REMOTE = "/_app/remote/abc/getThing";
+    const LIVE = "/_app/remote/abc/watchThing?payload=WyJwMSJd";
+    const STREAM: Record<string, string> = { accept: "text/event-stream" };
+    const cases: [string, string, string, Record<string, string>][] = [
+      ["remote POST", REMOTE, "POST", {}],
+      ["live GET", LIVE, "GET", STREAM],
+    ];
+
+    test.each(cases)(
+      "%s is refused with a foreign Origin, Host or null Origin",
+      async (_l, path, method, extra) => {
+        const { send, calls } = setup();
+        for (const headers of <Record<string, string>[]>[
+          { origin: "https://evil.example" },
+          { origin: "http://127.0.0.1:9999" },
+          { host: "evil.example:4317" },
+          { host: "evil.example" },
+          { origin: "null" },
+        ]) {
+          const r = await send(path, { ...extra, ...headers }, method);
+          expect(r.status, JSON.stringify(headers)).toBe(403);
+          expect(r.headers.get("set-cookie")).toBeNull();
+        }
+        expect(calls()).toBe(0);
+      },
+    );
+
+    test.each(cases)(
+      "%s on 127.0.0.1 is accepted without a cookie",
+      async (_l, path, method, extra) => {
+        const { send, calls } = setup();
+        const bare = await send(path, extra, method);
+        const sameOrigin = await send(path, { ...extra, origin: "http://127.0.0.1:4317" }, method);
+        for (const r of [bare, sameOrigin]) {
+          expect(r.status).toBe(200);
+          expect(r.headers.get("set-cookie")).toBeNull();
+        }
+        expect(calls()).toBe(2);
+      },
+    );
+
+    test("live GET on localhost is redirected to 127.0.0.1", async () => {
+      const { send, calls } = setup();
+      const r = await send(LIVE, { ...STREAM, host: "localhost:4317" });
+      expect(r.status).toBe(307);
+      expect(r.headers.get("location")).toBe(`http://127.0.0.1:4317${LIVE}`);
+      expect(r.headers.get("set-cookie")).toBeNull();
+      expect(calls()).toBe(0);
+    });
+  });
+
   test("POST on localhost passes through", async () => {
     const { send } = setup();
     expect((await send("/x", { host: "localhost:4317" }, "POST")).status).toBe(200);
