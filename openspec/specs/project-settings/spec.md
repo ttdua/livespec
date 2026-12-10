@@ -154,7 +154,7 @@ App settings SHALL consist of `projectsRoot` (an absolute path) and `limits` wit
 - **THEN** ensuring fails with an error naming `home` and no app settings are stored
 
 ### Requirement: Changing app settings
-Changing app settings SHALL take the expected current version and a partial set of settings, and follow the rules of changing project settings: whole validation, no-op on equal values, and the next version with a history entry. It SHALL publish no domain event.
+Changing app settings SHALL take the expected current version and a partial set of settings, and follow the rules of changing project settings: whole validation, no-op on equal values, and the next version with a history entry. When a value changes, it SHALL, after commit, publish one `app.settings-changed` event with the new version and the dotted paths of the changed settings. A refused change and a change that alters no value MUST publish nothing.
 
 #### Scenario: Relative projects root is refused
 - **WHEN** app settings are changed with `projectsRoot` `projects`
@@ -167,6 +167,18 @@ Changing app settings SHALL take the expected current version and a partial set 
 #### Scenario: Limit change stores a new version
 - **WHEN** app settings at version 1 are changed with `totalSessions` 12 and expected version 1
 - **THEN** app settings are version 2 with `totalSessions` 12 and the history entry for version 2 names `limits.totalSessions` as changed
+
+#### Scenario: Stored change publishes one event
+- **WHEN** app settings at version 1 are changed with `totalSessions` 12 and expected version 1
+- **THEN** one `app.settings-changed` event is published with version 2 and changed `["limits.totalSessions"]`
+
+#### Scenario: Refused change publishes nothing
+- **WHEN** app settings are changed with `projectsRoot` `projects`, or with a stale expected version
+- **THEN** no event is published
+
+#### Scenario: Unchanged values publish nothing
+- **WHEN** app settings are changed with values equal to the current ones
+- **THEN** the call succeeds, the version is unchanged and no event is published
 
 ### Requirement: Settings history
 Project settings and app settings SHALL each keep a history: one entry per stored version with the version number, the full settings, the dotted paths of the changed settings (for example `mode`, `limits.totalSessions`; empty for version 1) and the time it was stored. Listing a history SHALL return the entries newest first.
