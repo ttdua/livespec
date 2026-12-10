@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type DomainError, type Result } from "@livespec/contracts";
 import { StaticPriceCatalog, setupUsage, usageRecord } from "../testing.ts";
 
 const rates = (input: number) => ({ input, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -56,4 +56,64 @@ test("removal trims ids", async () => {
   await b.prices.setAlias({ from: "x", to: "p/m" });
   expect(await b.prices.removeOverride(" p/m ")).toBe(true);
   expect(await b.prices.removeAlias(" x ")).toBe(true);
+});
+
+const types = (b: Awaited<ReturnType<typeof bed>>) => b.bus.published.map((e) => e.type);
+const changed = (b: Awaited<ReturnType<typeof bed>>) =>
+  b.bus.published.map((e) => (e.payload as { changed?: unknown }).changed);
+
+test("a price change is announced after it is stored", async () => {
+  const b = await bed();
+  let seen: unknown;
+  b.bus.subscribe("usage.settings-changed", async () => {
+    seen = (await b.prices.list()).overrides.length;
+  });
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(3) });
+  await b.prices.setAlias({ from: "x", to: "p/m" });
+  expect(seen).toBe(1);
+  expect(types(b)).toEqual(["usage.settings-changed", "usage.settings-changed"]);
+  expect(changed(b)).toEqual([["priceOverride"], ["modelAlias"]]);
+});
+
+test("an unchanged price or alias publishes nothing", async () => {
+  const b = await bed();
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(3) });
+  await b.prices.setAlias({ from: "x", to: "p/m" });
+  const before = b.bus.published.length;
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(3) });
+  await b.prices.setAlias({ from: "x", to: "p/m" });
+  expect(b.bus.published).toHaveLength(before);
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(4) });
+  await b.prices.setAlias({ from: "x", to: "p/n" });
+  expect(b.bus.published).toHaveLength(before + 2);
+});
+
+test("removal publishes only when a row was removed", async () => {
+  const b = await bed();
+  expect(await b.prices.removeOverride("p/m")).toBe(false);
+  expect(await b.prices.removeAlias("x")).toBe(false);
+  expect(b.bus.published).toEqual([]);
+  await b.prices.setOverride({ modelId: "p/m", rates: rates(3) });
+  await b.prices.setAlias({ from: "x", to: "p/m" });
+  await b.prices.removeOverride("p/m");
+  await b.prices.removeAlias("x");
+  expect(changed(b)).toEqual([
+    ["priceOverride"],
+    ["modelAlias"],
+    ["priceOverride"],
+    ["modelAlias"],
+  ]);
+});
+
+test("a refused price publishes nothing and names its fields", async () => {
+  const b = await bed();
+  const o = await b.prices.setOverride({ modelId: "p/m", rates: { ...rates(-1) } });
+  const a = await b.prices.setAlias({ from: "x", to: "x" });
+  expect(b.bus.published).toEqual([]);
+  expect(o.ok).toBe(false);
+  expect(a.ok).toBe(false);
+  const paths = (r: Result<unknown, DomainError<"invalid-price">>) =>
+    !r.ok ? (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path) : [];
+  expect(paths(o)).toContain("rates.input");
+  expect(paths(a).length).toBeGreaterThan(0);
 });
