@@ -58,6 +58,15 @@ async function readStream(
   return text;
 }
 
+/** Signals the whole process group of a detached child; an already gone group is fine. */
+function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    // ESRCH: nothing left to signal.
+  }
+}
+
 /** Spawns the system `git` with an allow-listed environment plus `opts.env`. */
 export const bunCommandRunner: CommandRunner = async (args, opts) => {
   if (opts.signal?.aborted === true) {
@@ -69,6 +78,8 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    // Own process group, so a kill reaches helpers git starts (upload-pack, remote helpers, ssh).
+    detached: true,
   });
   opts.onSpawn?.();
   let timedOut = false;
@@ -79,9 +90,9 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
   // SIGTERM, then SIGKILL after the grace period, then stop waiting for pipes.
   const stop = () => {
     if (killTimer !== undefined) return;
-    proc.kill("SIGTERM");
+    killGroup(proc.pid, "SIGTERM");
     killTimer = setTimeout(() => {
-      proc.kill("SIGKILL");
+      killGroup(proc.pid, "SIGKILL");
       // A grandchild may still hold the pipes; stop waiting for them.
       killTimer = setTimeout(abandon, KILL_GRACE_MS);
     }, KILL_GRACE_MS);

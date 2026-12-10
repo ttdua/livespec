@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
 import { bunCommandRunner } from "./runner.ts";
 
 describe("bunCommandRunner", () => {
@@ -64,6 +65,22 @@ describe("bunCommandRunner abort and stderr", () => {
     expect(result.aborted).toBe(true);
     expect(result.timedOut).toBe(false);
     expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  test("abort also stops helper processes that git started", async () => {
+    const marker = `71.${Date.now() % 100000}`;
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 250);
+    // `git clone --upload-pack` runs the helper as a plain child of git, which git does not reap
+    // when it is killed; `exec` drops the shell and the trailing `#` swallows the appended path.
+    const result = await bunCommandRunner(
+      ["clone", "--upload-pack", `exec sleep ${marker} #`, "file:///nonexistent/x.git", "x"],
+      { env: {}, timeoutMs: 30_000, signal: controller.signal, cwd: tmpdir() },
+    );
+    expect(result.aborted).toBe(true);
+    await Bun.sleep(150);
+    const left = Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`]);
+    expect(left.stdout.toString().trim()).toBe("");
   });
 
   test("abort escalates to SIGKILL when SIGTERM is ignored", async () => {

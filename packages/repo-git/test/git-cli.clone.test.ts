@@ -244,10 +244,13 @@ describe("GitCli.clone with real git", () => {
 
   test("abort during a hanging clone leaves no directory and no child", async () => {
     const marker = `31.${Date.now() % 100000}`;
+    // git appends the repository path to the upload-pack command; the trailing `#` turns it into a
+    // shell comment, so `sleep` hangs instead of failing on an invalid interval. `exec` makes `sleep`
+    // a direct child of git (as `git-remote-https` or `ssh` are in real use), which git terminates.
     const slow: CommandRunner = (args, opts) =>
       bunCommandRunner(
         args[0] === "clone"
-          ? ["clone", "--upload-pack", `sleep ${marker}`, ...args.slice(1)]
+          ? ["clone", "--upload-pack", `exec sleep ${marker} #`, ...args.slice(1)]
           : args,
         opts,
       );
@@ -257,6 +260,11 @@ describe("GitCli.clone with real git", () => {
     const controller = new AbortController();
     const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
     for (let i = 0; i < 100 && !existsSync(dir); i++) await Bun.sleep(20);
+    // The clone must really hang: a fast failure would make the rest of the test vacuous.
+    let settled = false;
+    void pending.then(() => (settled = true));
+    await Bun.sleep(300);
+    expect(settled).toBe(false);
     expect(existsSync(dir)).toBe(true);
     controller.abort();
     const result = await pending;
