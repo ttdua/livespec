@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 Implement remote-call span naming in `packages/telemetry/src/web.ts` and `createHandle` (status recorded, no argument, unidentified call keeps the request name)
-- [ ] 3.2 Implement the live-stream span (`traceStream`) ending on completion, error and cancel; cancel is not an error, failure is captured once
-- [ ] 3.3 Log validation failures at `debug` in `reportServerError` with `<file>/<name>` and field paths only; no error capture
+- [x] 3.1 Implement remote-call span naming in `packages/telemetry/src/web.ts` and `createHandle` (status recorded, no argument, unidentified call keeps the request name)
+- [x] 3.2 Implement the live-stream span (`traceStream`) ending on completion, error and cancel; cancel is not an error, failure is captured once
+- [x] 3.3 Log validation failures at `debug` in `reportServerError` with `<file>/<name>` and field paths only; no error capture
 
 ## 4. Guard and compiled-binary tests
 

@@ -18,13 +18,14 @@
 | `IDLE_TIMEOUT_SECONDS` | new | `export const IDLE_TIMEOUT_SECONDS = 120` in `daemon/serve-options.ts` (moved from stream-heartbeat.ts: it belongs with the listener options) | no |
 | `HEARTBEAT_INTERVAL_MS` | new | `export const HEARTBEAT_INTERVAL_MS = 15_000` | no |
 | `withStreamHeartbeat` | new | `(handler: FetchHandler, opts?: { intervalMs?: number }) => FetchHandler`; wraps a `text/event-stream` body, enqueues `: heartbeat\n\n` after `intervalMs` without a chunk | no |
-| `SentryApi` | modified | gains `startSpanManual(opts, parent?)` returning a span with `end()` and `setStatus`, and `getActiveSpan()`; implemented by the real SDK binding in `sentry-api.ts` and by the recording fake in `testing.ts` | no |
+| `SentryApi` | modified | gains `startSpanManual(opts, parent?)` returning a span with `end()`, `setStatus` and `setAttribute`, `getActiveSpan()` and `withActiveSpan(span, fn)`; implemented by the real SDK binding in `sentry-api.ts` and by the recording fake in `testing.ts` | no |
 | `WebTelemetry.nameRemoteCall` | new | `nameRemoteCall<R>(call: { file: string; name: string } \| undefined, fn: () => Promise<R>, status: (r: R) => number): Promise<R>`; runs `fn` in a child span `remote:<file>/<name>` of the request span, recording the status; with `undefined` it just runs `fn` | no |
-| `WebTelemetry.traceStream` | new | `traceStream(name: string, body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array>`; starts a span `name`, ends it on close, error (status error, captured once) or cancel (ok) | no |
+| `WebTelemetry.traceStream` | new | `traceStream(name: string, body: ReadableStream<Uint8Array>, isCancel?: (error: unknown) => boolean): ReadableStream<Uint8Array>` (an `AbortError` or an error accepted by `isCancel` counts as a cancel); starts a span `name`, ends it on close, error (status error, captured once) or cancel (ok) | no |
 | `noopWebTelemetry` | modified | gains the two methods above as pass-throughs | no |
-| `ServerErrorLike` | modified | `event` gains optional `remote?: { file: string; name: string }`; the validation branch uses it, else the route id | no |
+| `ServerErrorLike` | modified | gains optional top-level `issues?` and `remote?: { file: string; name: string }` (Kit's `CaughtError` shape); `event.locals` gains `remoteFailure?: { status: number }` set by `reportServerError` so the remote span records the real status (Kit answers a failed remote call with HTTP 200); the validation branch uses it, else the route id | no |
 | `serveOptions` | new | `(port: number, fetch: FetchHandler)` returning the readonly literal `{ hostname: "127.0.0.1", port, fetch, idleTimeout: IDLE_TIMEOUT_SECONDS }`, used by `main.ts` | no |
 | `reportServerError` | modified | for `kind: "validation"` writes `Logger.debug("remote validation failed", { call, issues })`; `issues` is the list of field paths; still never throws | no |
+| `createHandle` | modified | `(getApp, remoteFiles = {})`; `remoteFiles` is the hash→file map from the virtual module `virtual:livespec/remote-files` built by `apps/web/remote-files-plugin.ts` | no |
 | `tests/repo/remote-files.test.ts` | new | repository test; rules: location, exports, reachability | no |
 
 `call` is derived in `createHandle` from the request path (`/_app/remote/<hash>/<name>`) and a build-time `hash → file` map (design.md decision 3); the shape of `nameRemoteCall` is unchanged. `file` is the posix path relative to `apps/web`, e.g. `src/routes/greeting.remote.ts`.
