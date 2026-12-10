@@ -20,6 +20,7 @@ function fakeRunner(script: Script): CommandRunner & { readonly calls: (readonly
   const runner: CommandRunner = async (args, opts) => {
     if (args[0] === "--version") return OK;
     calls.push(args);
+    opts.onSpawn?.();
     return (await script(args, opts)) as Awaited<ReturnType<CommandRunner>>;
   };
   return Object.assign(runner, { calls });
@@ -76,10 +77,10 @@ describe("GitCli.clone progress", () => {
     expect(reports.at(-1)).toEqual({ phase: "resolving", percent: 100 });
   });
 
-  test("does not forward raw stderr and keeps the token out", async () => {
+  test("raw stderr and the token never reach the reports", async () => {
     const { s, runner, dir } = setup(async (_a, opts) => {
-      opts.onStderr?.("warning: secret-token leaked? Resolving deltas: 50%\n");
-      opts.onStderr?.("Receiving objects: 10% (1/10)\n");
+      opts.onStderr?.("fatal: auth failed for u:secret-token@host\n");
+      opts.onStderr?.("Receiving objects: 10% (1/10) secret-token\n");
       return done;
     });
     const reports: CloneProgress[] = [];
@@ -87,12 +88,56 @@ describe("GitCli.clone progress", () => {
       s.remoteUrl,
       dir,
       { username: "u", token: "secret-token" },
-      {
-        onProgress: (p) => reports.push(p),
-      },
+      { onProgress: (p) => reports.push(p) },
     );
+    expect(reports).toEqual([
+      { phase: "receiving", percent: 10 },
+      { phase: "resolving", percent: 100 },
+    ]);
     expect(JSON.stringify(reports)).not.toContain("secret-token");
     expect(runner.calls.flat().join(" ")).not.toContain("secret-token");
+  });
+
+  test("an unterminated final fragment is parsed once when the process ends", async () => {
+    const { s, dir } = setup(async (_a, opts) => {
+      opts.onStderr?.("Receiving objects: 100% (20/20)");
+      return done;
+    });
+    const reports: CloneProgress[] = [];
+    await s.git.clone(s.remoteUrl, dir, undefined, { onProgress: (p) => reports.push(p) });
+    expect(reports).toEqual([
+      { phase: "receiving", percent: 100 },
+      { phase: "resolving", percent: 100 },
+    ]);
+  });
+
+  test("nothing is reported after clone returned", async () => {
+    let late: ((chunk: string) => void) | undefined;
+    const { s, dir } = setup(async (_a, opts) => {
+      late = opts.onStderr;
+      return done;
+    });
+    const reports: CloneProgress[] = [];
+    await s.git.clone(s.remoteUrl, dir, undefined, { onProgress: (p) => reports.push(p) });
+    const before = reports.length;
+    late?.("Receiving objects: 50% (1/2)\n");
+    expect(reports.length).toBe(before);
+  });
+
+  test("a throwing onProgress does not break the clone", async () => {
+    const { s, dir } = setup(async (_a, opts) => {
+      opts.onStderr?.("Receiving objects: 10% (1/10)\nReceiving objects: 20% (2/10)\n");
+      return done;
+    });
+    let calls = 0;
+    const result = await s.git.clone(s.remoteUrl, dir, undefined, {
+      onProgress: () => {
+        calls++;
+        throw new Error("consumer bug");
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(calls).toBeGreaterThanOrEqual(3);
   });
 
   test("failure without progress does not force a final report", async () => {
@@ -147,6 +192,28 @@ describe("GitCli.clone cancel", () => {
     await late;
     await Bun.sleep(300);
     expect(existsSync(dir)).toBe(false);
+  });
+
+  test("never deletes the contents of a pre-existing non-empty directory", async () => {
+    const { s, dir } = setup(hang);
+    mkdirSync(join(dir, "keep"), { recursive: true });
+    await Bun.write(join(dir, "keep", "a.txt"), "mine");
+    await Bun.write(join(dir, "b.txt"), "mine too");
+    const controller = new AbortController();
+    const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
+    setTimeout(() => controller.abort(), 50);
+    await pending;
+    expect(await Bun.file(join(dir, "keep", "a.txt")).text()).toBe("mine");
+    expect(await Bun.file(join(dir, "b.txt")).text()).toBe("mine too");
+  });
+
+  test("skips cleanup when git was never spawned", async () => {
+    const { s, dir } = setup(async () => done);
+    mkdirSync(dir);
+    await Bun.write(join(dir, "x.txt"), "x");
+    const result = await s.git.clone(s.remoteUrl, dir, undefined, { signal: AbortSignal.abort() });
+    expect(!result.ok && result.error.details?.cancelled).toBe(true);
+    expect(await Bun.file(join(dir, "x.txt")).text()).toBe("x");
   });
 
   test("an already aborted signal never spawns", async () => {

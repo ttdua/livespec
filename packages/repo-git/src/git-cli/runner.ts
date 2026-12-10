@@ -17,6 +17,8 @@ export type CommandRunner = (
     readonly signal?: AbortSignal;
     /** Receives stderr text as it arrives; the full stderr is still returned. */
     readonly onStderr?: (chunk: string) => void;
+    /** Called right after the process was spawned. */
+    readonly onSpawn?: () => void;
   },
 ) => Promise<CommandResult>;
 
@@ -68,6 +70,7 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     stdout: "pipe",
     stderr: "pipe",
   });
+  opts.onSpawn?.();
   let timedOut = false;
   let aborted = false;
   let killTimer: ReturnType<typeof setTimeout> | undefined;
@@ -88,6 +91,7 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     stop();
   }, opts.timeoutMs);
   const onAbort = () => {
+    if (timedOut) return; // the timeout already owns the kill
     aborted = true;
     stop();
   };

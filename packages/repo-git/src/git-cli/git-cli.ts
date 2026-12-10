@@ -19,10 +19,11 @@ import {
 } from "@livespec/contracts";
 import type { Async } from "@livespec/contracts";
 import { plainArgs } from "./args.ts";
-import { CloneReporter, discardClone } from "./clone-cleanup.ts";
+import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts";
+import { CloneReporter } from "./clone-reporter.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
-import { canonicalPath, pathExists } from "./paths.ts";
+import { canonicalPath } from "./paths.ts";
 import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
 import { repositoryRoot } from "./repo.ts";
 import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
@@ -51,24 +52,36 @@ export class GitCli implements GitPort {
     const plain = plainArgs(url, dir);
     if (!plain.ok) return plain;
     const target = await canonicalPath(dir);
-    const existed = await pathExists(target);
+    const before = await targetState(target);
     const { signal, onProgress } = opts;
     const reporter = onProgress === undefined ? undefined : new CloneReporter(onProgress);
     const args = ["clone", "--origin", "origin"];
     if (reporter !== undefined) args.push("--progress");
-    const result = await this.#exec.run([...args, "--", url, target], {
-      auth,
-      network: true,
-      signal,
-      onStderr: reporter?.pushStderr,
-    });
-    if (result.ok) {
-      reporter?.finish();
-      return ok(undefined);
+    let spawned = false;
+    try {
+      const result = await this.#exec.run([...args, "--", url, target], {
+        auth,
+        network: true,
+        signal,
+        onStderr: reporter?.pushStderr,
+        onSpawn: () => (spawned = true),
+      });
+      if (result.ok) {
+        reporter?.finish();
+        return ok(undefined);
+      }
+      if (spawned)
+        await this.#discardClone(target, before, result.error.details?.cancelled === true);
+      return result;
+    } finally {
+      reporter?.close();
     }
-    if (result.error.details?.cancelled === true) await discardClone(target, existed);
-    else if (!existed) await rm(target, { recursive: true, force: true });
-    return result;
+  }
+
+  /** Cancel: undo what git wrote. Other failure: remove only a directory this call created. */
+  async #discardClone(target: string, before: TargetState, cancelled: boolean): Promise<void> {
+    if (cancelled) await discardClone(target, before);
+    else if (before === "absent") await rm(target, { recursive: true, force: true });
   }
 
   async getConfig(repoDir: string, key: string): G<string | null> {

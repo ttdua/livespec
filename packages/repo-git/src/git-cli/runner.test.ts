@@ -100,3 +100,30 @@ describe("bunCommandRunner abort and stderr", () => {
     expect(result.stderr).toBe("hello\n");
   });
 });
+
+describe("bunCommandRunner timeout versus abort", () => {
+  test("an abort during the timeout kill grace is still a timeout", async () => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 250);
+    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
+      env: {},
+      timeoutMs: 100,
+      signal: controller.signal,
+    });
+    expect(result.timedOut).toBe(true);
+    expect(result.aborted).toBeFalsy();
+  });
+
+  test("onSpawn fires once the process exists, not for a pre-aborted signal", async () => {
+    let spawned = 0;
+    await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000, onSpawn: () => spawned++ });
+    expect(spawned).toBe(1);
+    await bunCommandRunner(["--version"], {
+      env: {},
+      timeoutMs: 5000,
+      signal: AbortSignal.abort(),
+      onSpawn: () => spawned++,
+    });
+    expect(spawned).toBe(1);
+  });
+});

@@ -12,6 +12,8 @@ const PHASES: Readonly<Record<string, CloneProgress["phase"]>> = {
 /** Feeds raw `git clone --progress` stderr in; reports parsed progress out. */
 export function createProgressParser(onProgress: (p: CloneProgress) => void): {
   push(chunk: string): void;
+  /** Parses an unterminated final fragment; call when the stream ended. */
+  end(): void;
 } {
   let pending = "";
   const highest = new Map<CloneProgress["phase"], number>();
@@ -35,6 +37,11 @@ export function createProgressParser(onProgress: (p: CloneProgress) => void): {
       const parts = (pending + chunk).split(/\r\n|\r|\n/);
       pending = parts.pop() ?? "";
       for (const part of parts) line(part);
+    },
+    end() {
+      const rest = pending;
+      pending = "";
+      line(rest);
     },
   };
 }

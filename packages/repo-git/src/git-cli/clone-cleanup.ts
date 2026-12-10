@@ -1,34 +1,8 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { CloneProgress } from "@livespec/contracts";
-import { createProgressParser } from "./clone-progress.ts";
 
 const SWEEPS = 3;
 const SWEEP_DELAY_MS = 50;
-
-/** Parses git stderr into progress reports and guarantees a final `resolving` 100 on success. */
-export class CloneReporter {
-  #last: CloneProgress | undefined;
-  readonly #parser: { push(chunk: string): void };
-  readonly #onProgress: (p: CloneProgress) => void;
-
-  constructor(onProgress: (p: CloneProgress) => void) {
-    this.#onProgress = onProgress;
-    this.#parser = createProgressParser((p) => {
-      this.#last = p;
-      onProgress(p);
-    });
-  }
-
-  /** Bound so it can be handed to the runner directly. */
-  readonly pushStderr = (chunk: string): void => this.#parser.push(chunk);
-
-  finish(): void {
-    if (this.#last?.phase === "resolving" && this.#last.percent === 100) return;
-    this.#last = { phase: "resolving", percent: 100 };
-    this.#onProgress(this.#last);
-  }
-}
 
 async function removeEntries(target: string, keepRoot: boolean): Promise<void> {
   if (!keepRoot) {
@@ -44,14 +18,28 @@ async function removeEntries(target: string, keepRoot: boolean): Promise<void> {
   await Promise.all(names.map((name) => rm(join(target, name), { recursive: true, force: true })));
 }
 
+/** What the target looked like before git was spawned. */
+export type TargetState = "absent" | "empty" | "occupied";
+
+export async function targetState(target: string): Promise<TargetState> {
+  try {
+    return (await readdir(target)).length === 0 ? "empty" : "occupied";
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "occupied";
+  }
+}
+
 /**
- * Removes what a cancelled clone wrote: the whole directory when the call created it, else
- * everything inside it. Sweeps repeat briefly because an orphaned child may still write.
+ * Removes what a cancelled clone wrote: the whole directory when the call created it, the
+ * content of a directory that was empty before, and nothing in anything else. Sweeps repeat
+ * briefly because an orphaned child may still write.
  */
-export async function discardClone(target: string, existed: boolean): Promise<void> {
-  await removeEntries(target, existed);
+export async function discardClone(target: string, before: TargetState): Promise<void> {
+  if (before === "occupied") return;
+  const keepRoot = before === "empty";
+  await removeEntries(target, keepRoot);
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     await Bun.sleep(SWEEP_DELAY_MS);
-    await removeEntries(target, existed);
+    await removeEntries(target, keepRoot);
   }
 }
