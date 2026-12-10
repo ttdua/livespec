@@ -1,7 +1,10 @@
 import type {
   Async,
+  Clock,
+  EventBus,
   GitAuth,
   GitPort,
+  IdGenerator,
   Logger,
   MergeOutcome,
   Tracer,
@@ -12,7 +15,8 @@ import type { RepoWorkspaceErrorCode } from "./errors.ts";
 import { DirectoryCommit } from "./directory-commit.ts";
 import { Integration } from "./integration.ts";
 import { Operation } from "./operation.ts";
-import { ProjectClones } from "./project-clones.ts";
+import { timeoutSchedule, type Schedule } from "./clone-events.ts";
+import { ProjectClones, type OpenProjectOptions } from "./project-clones.ts";
 import type { ChangeRef, ProjectClone, RepoRef, UnitRef } from "./refs.ts";
 import { createSerialQueue } from "./serial.ts";
 import { WorktreeLifecycle } from "./worktree-lifecycle.ts";
@@ -23,6 +27,12 @@ export type RepoWorkspaceDeps = {
   readonly tracer: Tracer;
   /** Allowed clone URL schemes; default `["https:"]`. */
   readonly schemes?: readonly string[];
+  /** Clone events are published only when `bus`, `clock` and `ids` are all given. */
+  readonly bus?: EventBus;
+  readonly clock?: Clock;
+  readonly ids?: IdGenerator;
+  /** One-shot timer for the progress throttle; default `setTimeout`. */
+  readonly schedule?: Schedule;
 };
 
 type Out<T> = Async<T, RepoWorkspaceErrorCode>;
@@ -36,13 +46,23 @@ export class RepoWorkspace {
 
   constructor(deps: RepoWorkspaceDeps) {
     const op = new Operation(createSerialQueue(), deps.logger, deps.tracer);
-    this.#clones = new ProjectClones(deps.git, op, deps.schemes ?? ["https:"]);
+    const events =
+      deps.bus && deps.clock && deps.ids
+        ? {
+            bus: deps.bus,
+            clock: deps.clock,
+            ids: deps.ids,
+            logger: deps.logger,
+            schedule: deps.schedule ?? timeoutSchedule,
+          }
+        : undefined;
+    this.#clones = new ProjectClones(deps.git, op, deps.schemes ?? ["https:"], events);
     this.#worktrees = new WorktreeLifecycle(deps.git, op, deps.logger);
     this.#integration = new Integration(deps.git, op, deps.logger, deps.schemes ?? ["https:"]);
     this.#directory = new DirectoryCommit(deps.git, op);
   }
 
-  openProject(ref: RepoRef, opts: { url: string; auth?: GitAuth }): Out<ProjectClone> {
+  openProject(ref: RepoRef, opts: OpenProjectOptions): Out<ProjectClone> {
     return this.#clones.open(ref, opts);
   }
   openChange(ref: ChangeRef, opts: { from: string }): Out<WorktreeInfo> {

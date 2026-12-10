@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import type { GitAuth, Result } from "@livespec/contracts";
-import { InMemoryGit, noopLogger, noopTracer } from "@livespec/contracts/fakes";
-import { recordingLogger, recordingTracer } from "../../test/support/recording.ts";
-import { RepoWorkspace } from "./repo-workspace.ts";
+import type { GitAuth, ProjectId, Result } from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  InMemoryGit,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+  noopTracer,
+} from "@livespec/contracts/fakes";
+import { recordingLogger, recordingTracer, type LogEntry } from "../../test/support/recording.ts";
+import { RepoWorkspace, type RepoWorkspaceDeps } from "./repo-workspace.ts";
 import type { ChangeRef, RepoRef, UnitRef } from "./refs.ts";
 
 const URL_ = "https://h/acme/app";
@@ -609,5 +616,187 @@ describe("commitDirectory", () => {
     expect(code(a)).toBe("ok");
     expect(code(b)).toBe("ok");
     expect(peak).toBe(1);
+  });
+});
+
+describe("RepoWorkspace clone events", () => {
+  const EVENTS = { projectId: "project-1" as ProjectId, host: "github.com" };
+  const types = (bus: InMemoryEventBus) => bus.published.map((e) => e.type);
+  const payloads = (bus: InMemoryEventBus) =>
+    bus.published.map((e) => e.payload as Record<string, unknown>);
+
+  function evented(over: Partial<RepoWorkspaceDeps> = {}) {
+    const git = new InMemoryGit();
+    git.createRemote(URL_, { "README.md": "x" }, AUTH);
+    const bus = new InMemoryEventBus();
+    const entries: LogEntry[] = [];
+    const timers: (() => void)[] = [];
+    const ws = new RepoWorkspace({
+      git,
+      logger: recordingLogger(entries),
+      tracer: noopTracer,
+      bus,
+      clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
+      ids: new SequentialIdGenerator(),
+      schedule: (fn) => {
+        timers.push(fn);
+        return () => {};
+      },
+      ...over,
+    });
+    return { git, bus, ws, entries, timers };
+  }
+
+  test("success ends resolving 100 then succeeded, with caller's ids and repo payload", async () => {
+    const { git, bus, ws } = evented();
+    git.scriptCloneProgress(URL_, [10, 50, 100]);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    const events = bus.published;
+    const last = events.at(-1);
+    expect(last?.type).toBe("project.clone-finished");
+    expect(payloads(bus).at(-1)).toEqual({
+      repo: { host: "github.com", owner: "acme", name: "app" },
+      outcome: "succeeded",
+    });
+    expect(payloads(bus).at(-2)).toMatchObject({ phase: "resolving", percent: 100 });
+    for (const e of events) {
+      expect((e as { projectId: string }).projectId).toBe("project-1");
+      expect((e.payload as { repo: unknown }).repo).toEqual({
+        host: "github.com",
+        owner: "acme",
+        name: "app",
+      });
+    }
+    expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
+  });
+
+  test("progress inside the window is throttled by the injected timer", async () => {
+    const { git, bus, ws, timers } = evented();
+    git.scriptCloneProgress(
+      URL_,
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    const progress = payloads(bus).filter((p) => "percent" in p);
+    expect(progress.length).toBeLessThan(5);
+    expect(timers.length).toBeGreaterThan(0);
+    expect(payloads(bus).at(-2)).toMatchObject({ phase: "resolving", percent: 100 });
+  });
+
+  test("wrong token fails the clone and the last event is failed", async () => {
+    const { bus, ws } = evented();
+    const r = await ws.openProject(REPO, {
+      url: URL_,
+      auth: { username: "u", token: "wrong" },
+      events: EVENTS,
+    });
+    expect(code(r)).toBe("unauthorized");
+    expect(types(bus).at(-1)).toBe("project.clone-finished");
+    expect(payloads(bus).at(-1)?.outcome).toBe("failed");
+  });
+
+  test("reuse and refused url publish nothing", async () => {
+    const { bus, ws } = evented();
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    expect(must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS })).reused).toBe(
+      true,
+    );
+    const refused = await ws.openProject(
+      { ...REPO, repo: "other" },
+      { url: "https://user:token@h/acme/app", events: EVENTS },
+    );
+    expect(code(refused)).toBe("invalid-name");
+    expect(bus.published).toEqual([]);
+  });
+
+  test("no events option or no bus publishes nothing and still clones", async () => {
+    const a = evented();
+    must(await a.ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    expect(a.bus.published).toEqual([]);
+    const b = evented({ bus: undefined });
+    const clone = must(await b.ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    expect(clone.reused).toBe(false);
+    expect(b.bus.published).toEqual([]);
+  });
+
+  test("abort before the call: no clone, no directory, cancelled last", async () => {
+    const { git, bus, ws } = evented();
+    const r = await ws.openProject(REPO, {
+      url: URL_,
+      auth: AUTH,
+      signal: AbortSignal.abort(),
+      events: EVENTS,
+    });
+    expect(code(r)).toBe("failed");
+    expect(!r.ok && r.error.details).toMatchObject({ cancelled: true });
+    expect((await git.status(CLONE)).ok).toBe(false);
+    expect(types(bus)).toEqual(["project.clone-finished"]);
+    expect(payloads(bus).at(-1)?.outcome).toBe("cancelled");
+  });
+
+  test("abort while held: cancelled, no directory, retry works", async () => {
+    const { git, bus, ws } = evented();
+    const release = git.holdClone(URL_);
+    const controller = new AbortController();
+    const pending = ws.openProject(REPO, {
+      url: URL_,
+      auth: AUTH,
+      signal: controller.signal,
+      events: EVENTS,
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    release();
+    const r = await pending;
+    expect(code(r)).toBe("failed");
+    expect(!r.ok && r.error.details).toMatchObject({ cancelled: true });
+    expect((await git.status(CLONE)).ok).toBe(false);
+    expect(types(bus).at(-1)).toBe("project.clone-finished");
+    expect(payloads(bus).at(-1)?.outcome).toBe("cancelled");
+    expect(must(await ws.openProject(REPO, { url: URL_, auth: AUTH })).reused).toBe(false);
+  });
+
+  test("cancel with only a signal works and publishes nothing", async () => {
+    const { git, bus, ws } = evented();
+    const release = git.holdClone(URL_);
+    const controller = new AbortController();
+    const pending = ws.openProject(REPO, { url: URL_, auth: AUTH, signal: controller.signal });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    release();
+    const r = await pending;
+    expect(!r.ok && r.error.details).toMatchObject({ cancelled: true });
+    expect((await git.status(CLONE)).ok).toBe(false);
+    expect(bus.published).toEqual([]);
+  });
+
+  test("late abort changes nothing", async () => {
+    const { git, bus, ws } = evented();
+    const controller = new AbortController();
+    const clone = must(
+      await ws.openProject(REPO, {
+        url: URL_,
+        auth: AUTH,
+        signal: controller.signal,
+        events: EVENTS,
+      }),
+    );
+    const count = bus.published.length;
+    controller.abort();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clone.reused).toBe(false);
+    expect((await git.status(CLONE)).ok).toBe(true);
+    expect(bus.published.length).toBe(count);
+  });
+
+  test("failing bus is logged at warn and the clone succeeds", async () => {
+    const bus = new InMemoryEventBus();
+    bus.publish = () => Promise.reject(new Error("bus down"));
+    const { ws, entries } = evented({ bus });
+    const clone = must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    expect(clone.path).toBe(CLONE);
+    const warns = entries.filter((e) => e.level === "warn" && e.msg === "event publish failed");
+    expect(warns.length).toBeGreaterThan(0);
+    expect(JSON.stringify(entries)).not.toContain(AUTH.token);
   });
 });
