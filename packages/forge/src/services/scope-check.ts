@@ -1,15 +1,39 @@
-import { err, ok, type Async, type ForgeErrorCode, type Logger } from "@livespec/contracts";
-import type { Connection } from "../domain/account.ts";
+import {
+  err,
+  ok,
+  type Async,
+  type Clock,
+  type EventBus,
+  type ForgeErrorCode,
+  type IdGenerator,
+  type Logger,
+} from "@livespec/contracts";
+import { publishAfterCommit } from "@livespec/contracts/app";
+import type { AccountRef, Connection } from "../domain/account.ts";
 import { giteaFix, githubFix } from "../domain/fixes.ts";
 import type { ScopeReport } from "../domain/scope-report.ts";
 import { missingGithubScopes } from "../domain/scopes.ts";
-import type { GiteaProbe, GithubScopes } from "../ports.ts";
+import type { ConnectionRepository, GiteaProbe, GithubScopes } from "../ports.ts";
+import { mapBounded } from "./pool.ts";
 import type { TokenSource } from "./token-source.ts";
 
 export type { ScopeReport };
 
+export const SCOPE_CHECK_CONCURRENCY = 4;
+
+export type CheckOutcome = {
+  readonly ref: AccountRef;
+  readonly result: Awaited<Async<ScopeReport, ForgeErrorCode>>;
+};
+
 export interface ScopeCheck {
+  /** Checks, stores the report and publishes `forge.connection-changed`. */
   check(c: Connection, opts?: { workflow?: boolean }): Async<ScopeReport, ForgeErrorCode>;
+  /** Checks all connections with bounded concurrency; outcomes keep input order. */
+  checkAll(
+    cs: readonly Connection[],
+    opts?: { workflow?: boolean },
+  ): Promise<readonly CheckOutcome[]>;
 }
 
 export function createScopeCheck(d: {
@@ -17,6 +41,11 @@ export function createScopeCheck(d: {
   githubScopes: GithubScopes;
   giteaProbe: GiteaProbe;
   logger: Logger;
+  repo: ConnectionRepository;
+  clock: Clock;
+  bus: EventBus;
+  ids: IdGenerator;
+  concurrency?: number;
 }): ScopeCheck {
   async function github(c: Connection, token: string, workflow: boolean) {
     const granted = await d.githubScopes.read(c.host, token);
@@ -49,17 +78,44 @@ export function createScopeCheck(d: {
     );
   }
 
+  async function store(ref: AccountRef, report: ScopeReport): Promise<void> {
+    const at = d.clock.now();
+    if (!(await d.repo.saveReport(ref, report, at))) return;
+    const event = {
+      id: d.ids.next("event"),
+      type: "forge.connection-changed",
+      occurredAt: at,
+      payload: { connectionKey: ref },
+    } as const;
+    await publishAfterCommit(d.bus, [event], d.logger);
+  }
+
+  async function check(
+    c: Connection,
+    opts?: { workflow?: boolean },
+  ): Async<ScopeReport, ForgeErrorCode> {
+    const token = await d.tokens.fresh(c);
+    if (!token.ok) return err(token.error);
+    const report =
+      c.forge === "github"
+        ? await github(c, token.value, opts?.workflow === true)
+        : await gitea(c, token.value);
+    if (!report.ok) return report;
+    d.logger.debug("forge scopes checked", { ref: c.ref, status: report.value.status });
+    await store(c.ref, report.value);
+    return report;
+  }
+
   return {
-    async check(c, opts) {
-      const token = await d.tokens.fresh(c);
-      if (!token.ok) return err(token.error);
-      const report =
-        c.forge === "github"
-          ? await github(c, token.value, opts?.workflow === true)
-          : await gitea(c, token.value);
-      if (!report.ok) return report;
-      d.logger.debug("forge scopes checked", { ref: c.ref, status: report.value.status });
-      return report;
-    },
+    check,
+    checkAll: (cs, opts) =>
+      mapBounded(
+        cs,
+        d.concurrency ?? SCOPE_CHECK_CONCURRENCY,
+        async (c): Promise<CheckOutcome> => ({
+          ref: c.ref,
+          result: await check(c, opts),
+        }),
+      ),
   };
 }
