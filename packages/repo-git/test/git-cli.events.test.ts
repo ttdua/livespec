@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectId } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
-import { GitCli, RepoWorkspace } from "../src/index.ts";
+import { GitCli, RepoWorkspace, bunCommandRunner, type CommandRunner } from "../src/index.ts";
+import { cliSubject } from "./support/subject.ts";
 import { recordingLogger, recordingTracer, type LogEntry } from "./support/recording.ts";
 import { type GitServer, startGitServer } from "./support/http-git-server.ts";
 import { cleanupTemp, isolatedGitEnv, makeTemp } from "./support/temp.ts";
@@ -60,3 +61,47 @@ test("opening a project over authenticated http publishes events without the tok
   expect(JSON.stringify(entries)).not.toContain(TOKEN);
   expect(JSON.stringify(tracer.spans)).not.toContain(TOKEN);
 });
+
+test("aborting a hanging real clone cancels it, leaves no directory and allows a retry", async () => {
+  const s = cliSubject({ runner: hangingFirstClone() });
+  const bus = new InMemoryEventBus();
+  const ws = new RepoWorkspace({
+    git: s.git,
+    logger: recordingLogger(),
+    tracer: recordingTracer(),
+    schemes: ["file:"],
+    bus,
+    clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
+    ids: new SequentialIdGenerator(),
+  });
+  const ref = { root: s.workDir, owner: "acme", repo: "app" };
+  const controller = new AbortController();
+  const pending = ws.openProject(ref, {
+    url: s.remoteUrl,
+    signal: controller.signal,
+    events: { projectId: "project-1" as ProjectId, host: "localhost" },
+  });
+  setTimeout(() => controller.abort(), 300);
+  const result = await pending;
+  expect(!result.ok && result.error.code).toBe("failed");
+  expect(!result.ok && result.error.details?.cancelled).toBe(true);
+  expect(existsSync(join(s.workDir, "acme", "app"))).toBe(false);
+  const types = bus.published.map((e) => e.type);
+  expect(types.at(-1)).toBe("project.clone-finished");
+  expect(bus.published.at(-1)?.payload).toMatchObject({ outcome: "cancelled" });
+  expect(types.filter((t) => t === "project.clone-finished").length).toBe(1);
+  const retry = await ws.openProject(ref, { url: s.remoteUrl });
+  expect(retry.ok).toBe(true);
+});
+
+/** Real runner; the first `git clone` runs through `--upload-pack "sleep 5 #"` and never ends. */
+function hangingFirstClone(): CommandRunner {
+  let hung = false;
+  return (args, opts) => {
+    const at = args.indexOf("clone");
+    if (hung || at < 0) return bunCommandRunner(args, opts);
+    hung = true;
+    const hanging = [...args.slice(0, at + 1), "--upload-pack", "sleep 5 #", ...args.slice(at + 1)];
+    return bunCommandRunner(hanging, opts);
+  };
+}
