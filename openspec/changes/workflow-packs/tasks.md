@@ -54,7 +54,7 @@ Blocked by: 3, 4
 
 Blocked by: 4, 5, 6
 
-- [ ] 7.1 Add the `packs` migrations to the composition root, install the bundled pack, bind the packs service, the holder sources (default empty, injectable) and the guard into the project service
-- [ ] 7.2 Replace `emptyPackSkills` with the real adapter and drop the `./fakes` import from production wiring
-- [ ] 7.3 Add composition tests: container resolves the packs service, bundled pin, guard refusal, data directory from before the `packs` migrations
-- [ ] 7.4 Run `bun run check`
+- [x] 7.1 Add the `packs` migrations to the composition root, install the bundled pack, bind the packs service, the holder sources (default empty, injectable) and the guard into the project service
+- [x] 7.2 Replace `emptyPackSkills` with the real adapter and drop the `./fakes` import from production wiring
+- [x] 7.3 Add composition tests: container resolves the packs service, bundled pin, guard refusal, data directory from before the `packs` migrations
+- [x] 7.4 Run `bun run check`
