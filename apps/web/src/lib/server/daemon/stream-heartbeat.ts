@@ -3,6 +3,7 @@ import type { FetchHandler } from "./guard";
 /** Quiet time after which a live stream gets a `: heartbeat` comment. */
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 
+/** The wrapper assumes the source emits whole SSE events per chunk (Kit does). */
 const HEARTBEAT = new TextEncoder().encode(": heartbeat\n\n");
 const EVENT_STREAM = "text/event-stream";
 
@@ -42,7 +43,7 @@ function heartbeatBody(source: ReadableStream<Uint8Array>, intervalMs: number) {
         stopTimer();
       }
       if (cancelled) return;
-      if (outcome === IDLE) return controller.enqueue(HEARTBEAT);
+      if (outcome === IDLE) return controller.enqueue(HEARTBEAT.slice());
       pending = undefined;
       if (outcome.done) controller.close();
       else controller.enqueue(outcome.value);

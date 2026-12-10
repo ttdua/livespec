@@ -72,12 +72,12 @@ describe("withStreamHeartbeat", () => {
 
   test("a chunk restarts the timer", async () => {
     const s = source();
-    const out = collect((await wrap(new Response(s.stream, { headers: SSE }), 120)).body!);
-    await sleep(80);
+    const out = collect((await wrap(new Response(s.stream, { headers: SSE }), 400)).body!);
+    await sleep(200);
     s.push("data: 1\n\n");
-    await sleep(80);
+    await sleep(200);
     expect(out.chunks).toEqual(["data: 1\n\n"]);
-    await sleep(120);
+    await sleep(400);
     expect(out.chunks).toEqual(["data: 1\n\n", HB]);
     s.close();
     await out.done;
