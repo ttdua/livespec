@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { kitHash, listRemoteFiles, remoteFileMap } from "../../apps/web/remote-files-plugin.ts";
+import {
+  bundledRemoteFiles,
+  kitHash,
+  listRemoteFiles,
+  remoteFileMap,
+} from "../../apps/web/remote-files-plugin.ts";
 import { ROOT } from "./helpers.ts";
 
 const WEB = resolve(ROOT, "apps/web");
@@ -19,6 +24,21 @@ describe("remote id hash", () => {
   test("maps greeting.remote.ts to the id kit emits", () => {
     expect(kitHash("src/routes/greeting.remote.ts")).toBe("1124t3j");
     expect(remoteFileMap(listRemoteFiles(WEB))["1124t3j"]).toBe("src/routes/greeting.remote.ts");
+  });
+
+  test("a build maps only the remote files in its bundle", () => {
+    const ids = [
+      `${WEB}/src/routes/greeting.remote.ts`,
+      `${WEB}/src/routes/greeting.remote.ts?v=1`,
+      `${WEB}/src/lib/features/shell/remote/attention.remote.ts`,
+      `${WEB}/src/hooks.server.ts`,
+      `${ROOT}/node_modules/pkg/x.remote.ts`,
+      "\0virtual:livespec/remote-files",
+    ];
+    expect(bundledRemoteFiles(WEB, ids)).toEqual([
+      "src/lib/features/shell/remote/attention.remote.ts",
+      "src/routes/greeting.remote.ts",
+    ]);
   });
 
   test("a duplicate hash fails the build", () => {
