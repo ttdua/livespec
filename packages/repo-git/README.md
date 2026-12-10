@@ -21,6 +21,15 @@ await git.clone("https://example.com/o/r.git", "/data/o/r", { username: "u", tok
 | `localTimeoutMs`   | 60 000  | Timeout of local commands                           |
 | `networkTimeoutMs` | 600 000 | Timeout of `clone`, `fetch` and `push`              |
 
+## Clone progress and cancel
+
+`clone` takes optional `{ signal, onProgress }`. `onProgress` receives `{ phase, percent }` parsed
+from `git clone --progress` (a successful clone ends at `resolving` 100). Aborting the signal kills
+git, removes what the call created and returns `failed` with `details.cancelled === true`.
+`RepoWorkspace.openProject` turns this into throttled `project.clone-progress` and
+`project.clone-finished` events when built with `bus`, `clock` and `ids` and called with
+`events: { projectId, host }`.
+
 ## Credentials
 
 A token reaches git only through the environment of the one command that needs it, by a one-shot

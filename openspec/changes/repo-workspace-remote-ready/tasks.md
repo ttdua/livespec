@@ -19,13 +19,13 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add the 250 ms progress throttle with tests
-- [ ] 3.2 Add optional `bus`, `clock`, `ids` to `RepoWorkspaceDeps` and `events` to `openProject`; publish progress and finish in `ProjectClones` (forced 100 %, outcomes, no events on reuse or refusal)
-- [ ] 3.3 Cover cancel, retry after cancel, failing bus and token redaction against `InMemoryGit` and the git CLI adapter
+- [x] 3.1 Add the 250 ms progress throttle with tests
+- [x] 3.2 Add optional `bus`, `clock`, `ids` to `RepoWorkspaceDeps` and `events` to `openProject`; publish progress and finish in `ProjectClones` (forced 100 %, outcomes, no events on reuse or refusal)
+- [x] 3.3 Cover cancel, retry after cancel, failing bus and token redaction against `InMemoryGit` and the git CLI adapter
 
 ## 4. Docs and gate
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Check the package exports and boundary test, and document progress and cancel in the `repo-git` README
-- [ ] 4.2 Run `bun run check`
+- [x] 4.1 Check the package exports and boundary test, and document progress and cancel in the `repo-git` README
+- [x] 4.2 Run `bun run check`
