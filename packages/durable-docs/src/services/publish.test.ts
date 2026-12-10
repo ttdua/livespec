@@ -27,17 +27,14 @@ forEachRepository((setup) => {
 
   test("refused write publishes nothing", async () => {
     await using h = await setup();
-    const [cap, req] = await (async () => {
-      const [c] = await h.seed([{ kind: "capability", content: content.capability() }]);
-      const [r] = await h.seed([{ kind: "requirement", content: content.requirement(c!) }]);
-      return [c!, r!] as const;
-    })();
+    const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
     await h.write({
       projectId: P,
       changeId: change("b"),
       op: "change",
-      itemId: req,
-      content: content.requirement(cap, "Per-IP cap", "The API SHALL cap at 9."),
+      itemId: req!,
+      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 9."),
     });
     h.events.length = 0;
 
@@ -45,8 +42,8 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: req,
-      content: content.requirement(cap, "Per-IP cap", "The API SHALL cap at 5."),
+      itemId: req!,
+      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 5."),
     });
     const invalid = await h.docs.writeDelta({
       projectId: P,
@@ -69,6 +66,48 @@ forEachRepository((setup) => {
     await h.write({ projectId: P, changeId: A, op: "remove", itemId: id });
 
     expect(h.events.map((e) => e.payload)).toEqual([{ changeId: A, itemIds: [id] }]);
+  });
+
+  test("removing a living capability publishes it and its dropped requirement op", async () => {
+    await using h = await setup();
+    const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    await h.write({
+      projectId: P,
+      changeId: A,
+      op: "change",
+      itemId: req!,
+      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 5."),
+    });
+    h.events.length = 0;
+
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: cap! });
+
+    expect(h.events[0]?.type).toBe("doc.delta-changed");
+    expect(h.events[0]?.payload).toEqual({ changeId: A, itemIds: [cap!, req!] });
+  });
+
+  test("dropping an own capability publishes its requirement and itself", async () => {
+    await using h = await setup();
+    const cap = await h.write({
+      projectId: P,
+      changeId: A,
+      op: "add",
+      kind: "capability",
+      content: content.capability(),
+    });
+    const req = await h.write({
+      projectId: P,
+      changeId: A,
+      op: "add",
+      kind: "requirement",
+      content: content.requirement(cap),
+    });
+    h.events.length = 0;
+
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: cap });
+
+    expect(h.events[0]?.payload).toEqual({ changeId: A, itemIds: [req, cap] });
   });
 
   test("new lock", async () => {
@@ -122,7 +161,7 @@ forEachRepository((setup) => {
     expect(h.events.map((e) => e.payload)).toEqual([{ changeId: change("none"), itemIds: [] }]);
   });
 
-  test("discard releases", async () => {
+  test("discard in detect mode publishes no locks-changed", async () => {
     await using h = await setup();
     h.setMode("detect");
     await term(h);
