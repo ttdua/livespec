@@ -2,15 +2,15 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `doc.delta-changed { changeId, itemIds }` and `doc.locks-changed { changeId }` to `EventPayloads` and the type-key table in `packages/contracts/src/events/catalog.ts`
-- [ ] 1.2 Update `catalog.test.ts` samples and the type count (28 to 30), including the "Docs live signals" sample test
+- [x] 1.1 Add `doc.delta-changed { changeId, itemIds }` and `doc.locks-changed { changeId }` to `EventPayloads` and the type-key table in `packages/contracts/src/events/catalog.ts`
+- [x] 1.2 Update `catalog.test.ts` samples and the type count (28 to 30), including the "Docs live signals" sample test
 
 ## 2. Open ops repository read
 
 Blocked by: none
 
-- [ ] 2.1 Add `DocsTx.openOps(p)` to `packages/durable-docs/src/ports.ts` and implement it in the in-memory and SQLite repositories (one query, change id then `seq` order)
-- [ ] 2.2 Add repository contract tests in `test/repository-contract.ts` (grouping order, project isolation, cleared changes absent, one query on SQLite)
+- [x] 2.1 Add `DocsTx.openOps(p)` to `packages/durable-docs/src/ports.ts` and implement it in the in-memory and SQLite repositories (one query, change id then `seq` order)
+- [x] 2.2 Add repository contract tests in `test/repository-contract.ts` (grouping order, project isolation, cleared changes absent, one query on SQLite)
 
 ## 3. openDeltas and publishing
 
