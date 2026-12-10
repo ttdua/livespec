@@ -1,4 +1,5 @@
 import {
+  domainError,
   err,
   ok,
   type Async,
@@ -103,13 +104,16 @@ export function createScopeCheck(d: {
   return {
     check,
     checkAll: (cs, opts) =>
-      mapBounded(
-        cs,
-        d.concurrency ?? SCOPE_CHECK_CONCURRENCY,
-        async (c): Promise<CheckOutcome> => ({
-          ref: c.ref,
-          result: await check(c, opts),
-        }),
-      ),
+      mapBounded(cs, d.concurrency ?? SCOPE_CHECK_CONCURRENCY, async (c): Promise<CheckOutcome> => {
+        try {
+          return { ref: c.ref, result: await check(c, opts) };
+        } catch (e) {
+          d.logger.error("scope check failed", {
+            ref: c.ref,
+            error: e instanceof Error ? e.name : "unknown",
+          });
+          return { ref: c.ref, result: err(domainError("unavailable", "scope check failed")) };
+        }
+      }),
   };
 }

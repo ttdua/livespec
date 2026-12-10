@@ -177,35 +177,45 @@ describe("stored report and event", () => {
   test("Check stores the report", async () => {
     const { githubScopes, repo, clock, scopeCheck } = setup();
     await repo.add(bob);
-    githubScopes.set("github.com", ok(["repo", "read:org"]));
+    githubScopes.set("github.com", ok(["repo"]));
     clock.advance(5_000);
     await scopeCheck.check(bob);
     expect(await stored(repo)).toEqual([
-      { report: { status: "ok" }, checkedAt: new Date(at.getTime() + 5_000) },
+      {
+        report: {
+          status: "missing",
+          missing: ["read:org"],
+          fix: { kind: "command", command: "gh auth refresh -h github.com -u bob -s read:org" },
+        },
+        checkedAt: new Date(at.getTime() + 5_000),
+      },
     ]);
   });
 
   test("Newer report replaces the older", async () => {
     const { githubScopes, repo, clock, scopeCheck } = setup();
     await repo.add(bob);
-    githubScopes.set("github.com", ok(["repo", "read:org"]));
-    await scopeCheck.check(bob);
     githubScopes.set("github.com", ok(["repo"]));
+    await scopeCheck.check(bob);
+    expect((await stored(repo))[0]?.report.status).toBe("missing");
+    githubScopes.set("github.com", ok(["repo", "read:org"]));
     clock.advance(1_000);
     await scopeCheck.check(bob);
     const [scope] = await stored(repo);
-    expect(scope?.report.status).toBe("missing");
+    expect(scope?.report).toEqual({ status: "ok" });
     expect(scope?.checkedAt).toEqual(new Date(at.getTime() + 1_000));
   });
 
   test("Failed check keeps the last report", async () => {
-    const { githubScopes, repo, bus, scopeCheck } = setup();
+    const { githubScopes, repo, bus, clock, scopeCheck } = setup();
     await repo.add(bob);
     githubScopes.set("github.com", ok(["repo", "read:org"]));
     await scopeCheck.check(bob);
     githubScopes.set("github.com", err(domainError("unavailable", "x")));
-    expect((await scopeCheck.check(bob)).ok).toBe(false);
-    expect((await stored(repo))[0]?.report).toEqual({ status: "ok" });
+    clock.advance(9_000);
+    const failed = await scopeCheck.check(bob);
+    expect(!failed.ok && failed.error.code).toBe("unavailable");
+    expect(await stored(repo)).toEqual([{ report: { status: "ok" }, checkedAt: at }]);
     expect(bus.published).toHaveLength(1);
   });
 
@@ -262,6 +272,7 @@ describe("stored report and event", () => {
     await repo.add(bob);
     githubScopes.set("github.com", ok(["repo"]));
     await scopeCheck.check(bob);
+    // Row-level column check lives in the connection-repository tests.
     expect(JSON.stringify(await repo.list())).not.toContain("tok-bob");
     expect(JSON.stringify(records)).not.toContain("tok-bob");
   });
@@ -318,8 +329,28 @@ describe("check all", () => {
     const { repo, bus, scopeCheck } = setupMany();
     for (const c of many) await repo.add(c);
     await scopeCheck.checkAll(many);
-    expect(bus.published.map((e) => e.payload)).toEqual(
-      many.map((c) => ({ connectionKey: c.ref })),
-    );
+    const keys = bus.published.map((e) => (e.payload as { connectionKey: string }).connectionKey);
+    expect(keys.toSorted()).toEqual(many.map((c) => c.ref).toSorted());
+  });
+
+  test("A thrown error is isolated to its item", async () => {
+    const { repo, bus, records, scopeCheck, githubScopes } = setupMany();
+    const three = many.slice(0, 3);
+    for (const c of three) await repo.add(c);
+    const save = repo.saveReport.bind(repo);
+    repo.saveReport = async (ref, report, checkedAt) => {
+      if (ref === three[1]!.ref) throw new Error("db down tok-u2");
+      return save(ref, report, checkedAt);
+    };
+    githubScopes.set("github.com", ok(["repo", "read:org"]));
+    const outcomes = await scopeCheck.checkAll(three);
+    expect(outcomes.map((o) => o.ref)).toEqual(three.map((c) => c.ref));
+    expect(outcomes.map((o) => o.result.ok)).toEqual([true, false, true]);
+    const second = outcomes[1]!.result;
+    expect(!second.ok && second.error.code).toBe("unavailable");
+    expect((await stored(repo)).map((x) => x !== undefined)).toEqual([true, false, true]);
+    expect(bus.published).toHaveLength(2);
+    expect(records.some((r) => r.level === "error")).toBe(true);
+    expect(JSON.stringify(records)).not.toContain("tok-u");
   });
 });
