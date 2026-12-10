@@ -45,10 +45,10 @@ Blocked by: 2, 4
 
 Blocked by: 3, 4
 
-- [ ] 6.1 Add the `PackSkills` adapter over stored versions; run `describePackSkillsContract` against it
-- [ ] 6.2 Add the `WorkflowPackGuard` implementation in `@livespec/packs` (holders from every source, `pack-switch-refused` naming them, `pack-not-installed`)
-- [ ] 6.3 Add the `WorkflowPackGuard` port and the optional dep in `@livespec/projects`, extend `ProjectErrorCode`, call the guard in `changeSettings` when `workflowPack` changes, and update the Project references wording in tests
-- [ ] 6.4 Test the guard scenarios in `project-settings` (holder, uninstalled, unchanged, stale version wins)
+- [x] 6.1 Add the `PackSkills` adapter over stored versions; run `describePackSkillsContract` against it
+- [x] 6.2 Add the `WorkflowPackGuard` implementation in `@livespec/packs` (holders from every source, `pack-switch-refused` naming them, `pack-not-installed`)
+- [x] 6.3 Add the `WorkflowPackGuard` port and the optional dep in `@livespec/projects`, extend `ProjectErrorCode`, call the guard in `changeSettings` when `workflowPack` changes, and update the Project references wording in tests
+- [x] 6.4 Test the guard scenarios in `project-settings` (holder, uninstalled, unchanged, stale version wins)
 
 ## 7. Composition root
 
