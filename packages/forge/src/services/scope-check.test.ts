@@ -222,8 +222,9 @@ describe("stored report and event", () => {
   test("Failed check publishes nothing", async () => {
     const { gh, repo, bus, scopeCheck } = setup();
     await repo.add(bob);
-    gh.failToken("github.com", "bob", "unauthorized");
-    await scopeCheck.check(bob);
+    gh.failToken("github.com", "bob", "unavailable");
+    const r = await scopeCheck.check(bob);
+    expect(!r.ok && r.error.code).toBe("unavailable");
     expect(bus.published).toEqual([]);
     expect(await stored(repo)).toEqual([undefined]);
   });
@@ -316,7 +317,11 @@ describe("check all", () => {
     expect(outcomes.map((o) => o.result.ok)).toEqual([true, false, true]);
     expect(outcomes.map((o) => o.ref)).toEqual(three.map((c) => c.ref));
     expect((await stored(repo)).map((x) => x !== undefined)).toEqual([true, false, true]);
-    expect(bus.published).toHaveLength(2);
+    const second = outcomes[1]!.result;
+    expect(!second.ok && second.error.code).toBe("unauthorized");
+    const keys = bus.published.map((e) => (e.payload as { connectionKey: string }).connectionKey);
+    expect(keys).toHaveLength(2);
+    expect(keys.toSorted()).toEqual([three[0]!.ref, three[2]!.ref].toSorted());
   });
 
   test("Empty list", async () => {

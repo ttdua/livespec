@@ -36,6 +36,11 @@ describe("forge connections", () => {
     const { connections, repo, clock } = setup();
     const r = await connections.connect(BOB);
     expect(r.ok && r.value.ref).toBe(BOB);
+    expect(r.ok && [r.value.forge, r.value.host, r.value.user]).toEqual([
+      "github",
+      "github.com",
+      "bob",
+    ]);
     expect(r.ok && r.value.connectedAt).toEqual(clock.now());
     expect(await repo.list()).toHaveLength(1);
     const got = await connections.get(BOB);
@@ -115,6 +120,7 @@ describe("forge connections", () => {
     const { connections, bus } = setup();
     await connections.connect(BOB);
     await connections.connect(BOB);
+    expect(await connections.list()).toHaveLength(1);
     expect(bus.published).toHaveLength(1);
   });
 
@@ -127,11 +133,27 @@ describe("forge connections", () => {
   });
 
   test("List returns the last reports", async () => {
-    const { connections, repo, clock } = setup();
+    const { connections, repo, clock, tea } = setup();
+    tea.set([{ name: "work", url: "https://git.example", user: "dana", token: "t" }]);
     await connections.connect(BOB);
-    await repo.saveReport(BOB, { status: "ok" }, clock.now());
-    const [row] = await connections.list();
-    expect(row?.scope).toEqual({ report: { status: "ok" }, checkedAt: clock.now() });
+    await connections.connect("gitea:git.example:work");
+    const missing = {
+      status: "missing",
+      missing: ["read:org"],
+      fix: { kind: "command", command: "gh auth refresh -h github.com -u bob -s read:org" },
+    } as const;
+    const first = clock.now();
+    await repo.saveReport(BOB, missing, first);
+    clock.advance(1_000);
+    const second = clock.now();
+    await repo.saveReport("gitea:git.example:work", { status: "ok" }, second);
+    const rows = await connections.list();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.ref === BOB)?.scope).toEqual({ report: missing, checkedAt: first });
+    expect(rows.find((r) => r.ref === "gitea:git.example:work")?.scope).toEqual({
+      report: { status: "ok" },
+      checkedAt: second,
+    });
   });
 
   test("Never checked", async () => {
