@@ -27,5 +27,5 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Pass the existing event bus to `createDurableDocs` in `apps/web/src/lib/server/composition/wire.ts`
-- [ ] 4.2 Run `bun run check` and fix fallout
+- [x] 4.1 Pass the existing event bus to `createDurableDocs` in `apps/web/src/lib/server/composition/wire.ts`
+- [x] 4.2 Run `bun run check` and fix fallout
