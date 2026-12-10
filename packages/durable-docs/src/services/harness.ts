@@ -1,7 +1,18 @@
 import { describe } from "bun:test";
 import { sql } from "kysely";
-import { idOf, type ChangeId, type DocId, type ProjectId } from "@livespec/contracts";
-import { ManualClock, SequentialIdGenerator, noopTracer } from "@livespec/contracts/fakes";
+import {
+  idOf,
+  type ChangeId,
+  type DocId,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopTracer,
+} from "@livespec/contracts/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { DocKind, SpecConcurrency } from "../domain/records.ts";
@@ -28,6 +39,9 @@ export type Harness = {
   readonly docs: DurableDocs;
   readonly clock: ManualClock;
   readonly logs: LogRecord[];
+  /** Domain events published on the bus, in order. */
+  readonly events: DomainEvent[];
+  readonly bus: InMemoryEventBus;
   setMode(mode: SpecConcurrency): void;
   failVersionInsertFor(itemId: DocId): Promise<void>;
   /** Writes `w` and returns its item id; throws on a refusal. */
@@ -82,6 +96,11 @@ async function build(backend: Backend): Promise<Harness> {
   const clock = new ManualClock(START);
   const concurrency = mutableConcurrency();
   const { logger, records } = recordingLogger();
+  const bus = new InMemoryEventBus();
+  const events: DomainEvent[] = [];
+  bus.subscribe("*", (e) => {
+    events.push(e);
+  });
   const docs = createDurableDocs({
     repo: backend.repo,
     concurrency,
@@ -89,12 +108,15 @@ async function build(backend: Backend): Promise<Harness> {
     ids: new SequentialIdGenerator(),
     logger,
     tracer: noopTracer,
+    bus,
   });
   const write = async (w: DeltaWrite) => unwrap(await docs.writeDelta(w)).itemId;
   return {
     docs,
     clock,
     logs: records,
+    events,
+    bus,
     setMode: concurrency.set,
     failVersionInsertFor: backend.failVersionInsertFor,
     write,
@@ -108,6 +130,7 @@ async function build(backend: Backend): Promise<Harness> {
       }
       unwrap(await docs.applyOnMerge(p, SEED));
       records.length = 0;
+      events.length = 0;
       return ids;
     },
     [Symbol.asyncDispose]: () => backend[Symbol.asyncDispose](),

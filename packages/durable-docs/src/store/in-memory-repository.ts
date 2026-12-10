@@ -46,6 +46,14 @@ class InMemoryTx implements DocsTx {
     );
   }
 
+  async openOps(p: ProjectId): Promise<readonly DeltaOp[]> {
+    return structuredClone(
+      this.state.ops
+        .filter((o) => o.projectId === p)
+        .sort((a, b) => compareCodePoints(a.changeId, b.changeId) || a.seq - b.seq),
+    );
+  }
+
   async ops(c: ChangeId): Promise<readonly DeltaOp[]> {
     return structuredClone(
       this.state.ops.filter((o) => o.changeId === c).sort((a, b) => a.seq - b.seq),

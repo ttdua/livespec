@@ -179,6 +179,41 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     expect((await m.repo.transaction((tx) => tx.locks(P1))).map((l) => l.key)).toEqual(["b"]);
   });
 
+  test("openOps returns a project's ops by change id then seq", async () => {
+    await using m = await make();
+    const C3: ChangeId = idOf("change", "c3");
+    await m.repo.transaction(async (tx) => {
+      await tx.putOp(op(req2, 2, { changeId: C2 }));
+      await tx.putOp(op(cap, 1, { changeId: C2 }));
+      await tx.putOp(op(req, 2));
+      await tx.putOp(op(cap, 1));
+      await tx.putOp(op(cap, 1, { changeId: C3, projectId: P2 }));
+    });
+    const [open, c1, c2, other] = await m.repo.transaction(
+      async (tx) =>
+        [await tx.openOps(P1), await tx.ops(C1), await tx.ops(C2), await tx.openOps(P2)] as const,
+    );
+    expect(open).toEqual([...c1, ...c2]);
+    expect(open.map((o) => [o.changeId, o.seq])).toEqual([
+      [C1, 1],
+      [C1, 2],
+      [C2, 1],
+      [C2, 2],
+    ]);
+    expect(other.map((o) => o.changeId)).toEqual([C3]);
+  });
+
+  test("openOps omits a cleared change", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.putOp(op(cap, 1));
+      await tx.putOp(op(cap, 1, { changeId: C2 }));
+    });
+    await m.repo.transaction((tx) => tx.clearChange(C1));
+    const open = await m.repo.transaction((tx) => tx.openOps(P1));
+    expect(open.map((o) => o.changeId)).toEqual([C2]);
+  });
+
   test("a rejected transaction leaves no writes", async () => {
     await using m = await make();
     await expect(

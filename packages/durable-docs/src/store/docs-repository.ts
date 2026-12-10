@@ -107,6 +107,16 @@ function createTx(trx: Trx): DocsTx {
         .execute();
       return rows.map(toOp);
     },
+    async openOps(p) {
+      const rows = await trx
+        .selectFrom("docs_delta_ops")
+        .selectAll()
+        .where("project_id", "=", p)
+        .orderBy("change_id")
+        .orderBy("seq")
+        .execute();
+      return rows.map(toOp);
+    },
     async putOp(op) {
       const row = {
         change_id: op.changeId,

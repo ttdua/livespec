@@ -1,5 +1,6 @@
-import { describe } from "bun:test";
-import { sql } from "kysely";
+import { describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import { sql, type KyselyPlugin } from "kysely";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { docsRepositoryContract } from "../../test/repository-contract.ts";
@@ -20,5 +21,27 @@ describe("Kysely DocsRepository", () => {
       },
       [Symbol.asyncDispose]: store.dispose,
     };
+  });
+
+  test("openOps runs one statement", async () => {
+    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    try {
+      let statements = 0;
+      const counter: KyselyPlugin = {
+        transformQuery: (a) => {
+          statements += 1;
+          return a.node;
+        },
+        transformResult: async (a) => a.result,
+      };
+      const repo = createDocsRepository(store.db.withPlugin(counter), { now: () => new Date(0) });
+      await repo.transaction(async (tx) => {
+        statements = 0;
+        await tx.openOps(idOf("project", "p1"));
+      });
+      expect(statements).toBe(1);
+    } finally {
+      await store.dispose();
+    }
   });
 });

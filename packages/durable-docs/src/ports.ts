@@ -9,6 +9,8 @@ export interface DocsTx {
   history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]>;
   /** Ops of a change in `seq` order. */
   ops(c: ChangeId): Promise<readonly DeltaOp[]>;
+  /** Every op of the project's open changes, by change id then `seq`. */
+  openOps(p: ProjectId): Promise<readonly DeltaOp[]>;
   /** Upsert by change + item. */
   putOp(op: DeltaOp): Promise<void>;
   deleteOp(c: ChangeId, itemId: DocId): Promise<void>;

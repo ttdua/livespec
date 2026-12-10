@@ -24,7 +24,26 @@ export type WriteDeps = { readonly ids: IdGenerator };
 export type WriteOutcome = {
   readonly result: Result<{ itemId: DocId }, DomainError<WriteCode>>;
   readonly itemId: DocId | null;
+  /** Items put or dropped, deduplicated, the put item first; empty for a refusal. */
+  readonly touched: readonly DocId[];
+  /** Whether a wanted lock was not yet held by this change; false for a refusal. */
+  readonly newLocks: boolean;
 };
+
+function touchedBy(effects: Cascade): readonly DocId[] {
+  const put = effects.put === undefined ? [] : [effects.put.itemId];
+  return [...new Set([...put, ...effects.drop])];
+}
+
+function hasNewLock(
+  held: readonly SpecLock[],
+  wanted: readonly WantedLock[],
+  changeId: ChangeId,
+): boolean {
+  return wanted.some(
+    (w) => !held.some((h) => h.changeId === changeId && h.key === w.key && h.scope === w.scope),
+  );
+}
 
 /** Locks a merged write needs; a dropped own addition takes none (its lock is already held). */
 function wantedLocks(merged: Merged, ctx: WriteContext): readonly WantedLock[] {
@@ -51,7 +70,7 @@ async function store(tx: DocsTx, w: DeltaWrite, effects: Cascade, locks: readonl
 }
 
 function refuse(itemId: DocId | null, error: DomainError<WriteCode>): WriteOutcome {
-  return { result: err(error), itemId };
+  return { result: err(error), itemId, touched: [], newLocks: false };
 }
 
 /**
@@ -74,8 +93,11 @@ export async function writeDelta(
     ctx,
   );
   const locks = mode === "lock" ? wantedLocks(merged, ctx) : [];
-  const locked = lockRefusal(await tx.locks(w.projectId), locks, w.changeId, itemId);
+  const held = await tx.locks(w.projectId);
+  const locked = lockRefusal(held, locks, w.changeId, itemId);
   if (locked !== undefined) return refuse(itemId, locked);
-  await store(tx, w, cascade(merged, ctx), locks);
-  return { result: ok({ itemId }), itemId };
+  const effects = cascade(merged, ctx);
+  await store(tx, w, effects, locks);
+  const newLocks = hasNewLock(held, locks, w.changeId);
+  return { result: ok({ itemId }), itemId, touched: touchedBy(effects), newLocks };
 }
