@@ -31,6 +31,22 @@ afterAll(async () => {
   cleanupTemp();
 });
 
+const PHASES = ["counting", "receiving", "resolving"];
+
+/** Every progress event has a known phase and an integer percent, never lower than before in its phase. */
+function expectOrderedProgress(events: readonly { type: string; payload: unknown }[]): void {
+  const progress = events.filter((e) => e.type === "project.clone-progress");
+  expect(progress.length).toBeGreaterThan(0);
+  const seen = new Map<string, number>();
+  for (const { payload } of progress) {
+    const { phase, percent } = payload as { phase: string; percent: number };
+    expect(PHASES).toContain(phase);
+    expect(Number.isInteger(percent) && percent >= 0 && percent <= 100).toBe(true);
+    expect(percent).toBeGreaterThanOrEqual(seen.get(phase) ?? 0);
+    seen.set(phase, percent);
+  }
+}
+
 test("opening a project over authenticated http publishes events without the token", async () => {
   const bus = new InMemoryEventBus();
   const entries: LogEntry[] = [];
@@ -57,6 +73,7 @@ test("opening a project over authenticated http publishes events without the tok
   expect(events.at(-1)?.type).toBe("project.clone-finished");
   expect(events.at(-1)?.payload).toMatchObject({ outcome: "succeeded" });
   expect(events.at(-2)?.payload).toMatchObject({ phase: "resolving", percent: 100 });
+  expectOrderedProgress(events);
   expect(JSON.stringify(events)).not.toContain(TOKEN);
   expect(JSON.stringify(entries)).not.toContain(TOKEN);
   expect(JSON.stringify(tracer.spans)).not.toContain(TOKEN);

@@ -46,7 +46,7 @@ none. Internal additions that are not in the plan's Contracts table: `onSpawn` i
 | Task 4 | sequential | `bbd7c3a..7fc493f` | covered by whole-branch review | n/a |
 | Whole branch | n/a | `538208e..7fc493f` (+ `2f294e5` test) | Approve with notes, finding 1 addressed | n/a |
 
-Known limitations (accepted): progress text may appear in failure messages of a failed `--progress` clone; the real-git progress test uses a `file://` remote.
+Known limitations (accepted): progress text may appear in failure messages of a failed `--progress` clone; the real-git progress test over `file://` and the authenticated test server only see the phases git prints for a tiny repository (`counting`, `resolving`); the SIGKILL escalation assertion is tracked in #135.
 
 `bun run check` exit 0 (3376 tests pass) at HEAD.
 
