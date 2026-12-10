@@ -4,6 +4,7 @@ import { composeApp } from "#lib/server/composition/compose.ts";
 import { spawnDetached } from "#lib/server/daemon/browser.ts";
 import { runDaemon } from "#lib/server/daemon/daemon.ts";
 import { isAlive, probe } from "#lib/server/daemon/process.ts";
+import { serveOptions } from "#lib/server/daemon/serve-options.ts";
 
 /** Entry of the `livespec` binary: runs the daemon with real effects; static `routes` are unused. */
 const start: Entry = ({ handler, setOrigin }) => {
@@ -14,7 +15,7 @@ const start: Entry = ({ handler, setOrigin }) => {
     pid: process.pid,
     handler,
     setOrigin,
-    serve: (port, fetch) => Bun.serve({ hostname: "127.0.0.1", port, fetch }),
+    serve: (port, fetch) => Bun.serve(serveOptions(port, fetch)),
     spawn: spawnDetached,
     isAlive,
     probe,

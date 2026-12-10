@@ -253,6 +253,30 @@ describe("runDaemon", () => {
     expect(denied.status).toBe(403);
   });
 
+  test("a stream through the guard gets heartbeats", async () => {
+    const real = globalThis.setTimeout;
+    // Shrinks the 15 s heartbeat interval so the test does not wait for it.
+    globalThis.setTimeout = ((fn: () => void, ms?: number) =>
+      real(fn, ms === 15_000 ? 20 : ms)) as unknown as typeof setTimeout;
+    try {
+      const stream = new ReadableStream<Uint8Array>();
+      const t = setup({
+        handler: () => new Response(stream, { headers: { "content-type": "text/event-stream" } }),
+      });
+      await runDaemon(t.deps);
+      const res = await t.fetchFn()(
+        new Request("http://127.0.0.1:4317/live", { headers: { host: "127.0.0.1:4317" } }),
+        {} as never,
+      );
+      expect(res.body).not.toBe(stream);
+      const reader = res.body!.getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe(": heartbeat\n\n");
+      await reader.cancel();
+    } finally {
+      globalThis.setTimeout = real;
+    }
+  });
+
   test("SIGTERM runs hooks, removes instance file, exit 0", async () => {
     const registry = createRegistry();
     const ran: string[] = [];
