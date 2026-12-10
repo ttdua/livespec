@@ -404,7 +404,7 @@ describe("reportServerError", () => {
     const { app, debugged, event } = reporter();
     const issues = Array.from({ length: 30 }, () => ({ path: [{ nokey: 1 }, "x".repeat(100)] }));
     reportServerError({ ...rejected, issues, event: event(app.createScope("request")) });
-    const logged = (debugged[0]?.fields as { issues: string[] }).issues;
+    const logged = (debugged[0]?.fields as { issues: string[] } | undefined)?.issues ?? [];
     expect(logged).toHaveLength(20);
     expect(logged[0]).toBe("x".repeat(64));
     expect(JSON.stringify(debugged)).not.toContain("[object Object]");
