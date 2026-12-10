@@ -21,6 +21,7 @@ import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
+import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
@@ -57,6 +58,7 @@ import {
   UsageReportsToken,
   UsageSettingsToken,
   UsageToken,
+  PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
   SessionTokensToken,
@@ -169,6 +171,7 @@ describe("composeApp", () => {
     app.resolve(RetentionSweepToken);
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     app.resolve(SkillLibraryToken);
+    app.resolve(PacksToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
     app.resolve(DialogItemSourcesToken);
@@ -188,6 +191,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612110000_skills_create_tables");
     expect(applied).toContain("202612120000_dialogs_create_drafts");
     expect(applied).toContain("202612150000_mcplibrary_create_tables");
+    expect(applied).toContain("202612170000_packs_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -507,6 +511,44 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("mcp_servers").selectAll().execute()).toEqual(
       [],
     );
+  });
+
+  test("Data directory from before the packs migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeBeforeScopeReport,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const versions = await app
+      .resolve(StoreToken)
+      .selectFrom("workflow_pack_version")
+      .select("pack_id")
+      .execute();
+    expect(versions).toEqual([{ pack_id: "agent-skills" }]);
+    const projects = app.resolve(ProjectsToken);
+    await app.resolve(AppSettingsToken).get();
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "pi", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    const pin = await app.resolve(PacksToken).resolvePin(added.value.id);
+    expect(pin.ok && pin.value.packId).toBe("agent-skills");
   });
 
   test("MCP library service reads variables from the process environment", async () => {

@@ -31,6 +31,7 @@ import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livesp
 import { usageMigrations } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
+import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -43,6 +44,7 @@ import {
 import { ensureDataDir } from "../daemon/data-dir.ts";
 import {
   AppSettingsToken,
+  PacksToken,
   RetentionSweepToken,
   VerifyRunnerToken,
   type AppDatabase,
@@ -111,6 +113,7 @@ export async function composeApp(
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
+      packsMigrations,
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
@@ -160,6 +163,7 @@ export async function composeApp(
     telemetry = undefined;
     try {
       await scope.resolve(AppSettingsToken).ensure(deps.home);
+      await installBundledPacks(scope.resolve(PacksToken));
       scope.resolve(RetentionSweepToken).start();
       await scope.resolve(VerifyRunnerToken).recover();
     } catch (error) {

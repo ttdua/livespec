@@ -31,6 +31,7 @@ import type { AppSettingsService, ProjectService, ProjectsTables } from "@livesp
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
+import type { PacksService, PacksTables } from "@livespec/packs";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
@@ -53,6 +54,7 @@ export type AppDatabase = OutboxTables &
   PoolsTables &
   UsageTables &
   SkillsTables &
+  PacksTables &
   McpLibraryTables &
   DialogDraftsTables &
   VerifyTables;
@@ -94,6 +96,7 @@ export const UsagePricesToken = token<UsagePrices>("UsagePrices");
 export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
+export const PacksToken = token<PacksService>("Packs");
 export const McpLibraryToken = token<McpLibrary>("McpLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
 export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSources");

@@ -60,8 +60,14 @@ import {
 } from "@livespec/repo-git";
 import { InMemorySecretSource } from "@livespec/mcp-library/fakes";
 import type { McpProbe, SecretSource } from "@livespec/mcp-library";
+import {
+  createPacksService,
+  createPackSkills,
+  createWorkflowPackGuard,
+  sqliteRepository as sqlitePacksRepository,
+  type HolderSource,
+} from "@livespec/packs";
 import { createMcpLibrary, sdkMcpProbe } from "@livespec/mcp-library/server";
-import { emptyPackSkills } from "@livespec/skills/fakes";
 import type { AgentSkillScanner, PackSkills, SourceFetcher } from "@livespec/skills";
 import {
   bunSkillCodec,
@@ -109,6 +115,7 @@ import {
   LoggerToken,
   McpLibraryToken,
   ModelPoolsToken,
+  PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -176,6 +183,8 @@ export interface AppAdapters {
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
+  /** Work that holds a project's pack; absent → none. */
+  holderSources?: readonly HolderSource[];
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
 }
@@ -188,6 +197,8 @@ export interface AppAdapters {
 export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
+  const packsRepo = sqlitePacksRepository(a.store);
+  const holderSources = a.holderSources ?? [];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(a.referenceSources ?? []),
     createUsageFactsProjector<AppDatabase>(),
@@ -231,6 +242,27 @@ export function wireApp(a: AppAdapters): Scope {
           clock: r.resolve(ClockToken),
           ids: r.resolve(IdGeneratorToken),
           bus: r.resolve(EventBusToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+          packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
+        }),
+      ),
+    )
+    .bind(
+      PacksToken,
+      singleton((r) =>
+        createPacksService({
+          repo: packsRepo,
+          fetcher: a.skills.fetcher ?? createSourceFetcher(),
+          codec: bunSkillCodec,
+          projects: {
+            workflowPackOf: async (id) => {
+              const found = await r.resolve(ProjectsToken).get(id);
+              return found.ok ? found.value.settings.value.workflowPack : undefined;
+            },
+          },
+          holderSources,
+          clock: r.resolve(ClockToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
         }),
@@ -451,7 +483,7 @@ export function wireApp(a: AppAdapters): Scope {
               skillsRoot: a.skills.root,
               codec: bunSkillCodec,
             }),
-          pack: a.skills.pack ?? emptyPackSkills,
+          pack: a.skills.pack ?? createPackSkills(packsRepo),
           codec: bunSkillCodec,
           clock: r.resolve(ClockToken),
           logger: r.resolve(LoggerToken),

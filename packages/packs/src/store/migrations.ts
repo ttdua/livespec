@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const packsMigrations: ModuleMigrations = {
   module: "packs",
   migrations: {
-    "202612110000_packs_create_tables": {
+    "202612170000_packs_create_tables": {
       up: async (trx) => {
         await sql`
           create table workflow_pack (
