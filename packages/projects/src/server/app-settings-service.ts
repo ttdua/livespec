@@ -1,12 +1,12 @@
-import { err, ok, type Async } from "@livespec/contracts";
+import { err, ok, type Async, type AppEventOf } from "@livespec/contracts";
 import { transact } from "@livespec/store";
 import { changeAppSettings, defaultAppSettings } from "../domain/app-settings.ts";
 import { validateAppSettingsPatch } from "../domain/validate-settings.ts";
 import type { AppSettings, HistoryEntry, Versioned } from "../domain/values.ts";
 import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
-import { traced } from "@livespec/contracts/app";
+import { publishAfterCommit, traced } from "@livespec/contracts/app";
 
-export type AppSettingsDeps = Omit<ProjectServiceDeps, "bus" | "ids">;
+export type AppSettingsDeps = ProjectServiceDeps;
 
 export type AppSettingsService = {
   ensure(home: string): Promise<Versioned<AppSettings>>;
@@ -53,7 +53,7 @@ async function changeSettings(
   expectedVersion: number,
   patchInput: unknown,
 ): Async<Versioned<AppSettings>, "invalid-settings" | "settings-conflict"> {
-  const { value } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+  const { value, appEvents } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
     const { appSettings } = reposFor(deps.repos, uow);
     const current = await appSettings.get();
     if (current === undefined) throw missing();
@@ -64,9 +64,25 @@ async function changeSettings(
     if (decided.value.kind === "unchanged") return ok(current);
     const { next, history } = decided.value;
     const saved = await appSettings.save(expectedVersion, next, history);
-    return saved.ok ? ok(next) : err(saved.error);
+    if (!saved.ok) return err(saved.error);
+    uow.recordAppEvent(settingsChangedEvent(deps, next.version, history.changed));
+    return ok(next);
   });
+  await publishAfterCommit(deps.bus, appEvents, deps.logger);
   return value;
+}
+
+function settingsChangedEvent(
+  deps: AppSettingsDeps,
+  version: number,
+  changed: readonly string[],
+): AppEventOf<"app.settings-changed"> {
+  return {
+    id: deps.ids.next("event"),
+    type: "app.settings-changed",
+    occurredAt: deps.clock.now(),
+    payload: { version, changed },
+  };
 }
 
 /** Defects throw, so this wraps the span directly instead of using `traced`. */

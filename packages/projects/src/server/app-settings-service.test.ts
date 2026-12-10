@@ -58,9 +58,27 @@ test("stale app settings version is refused", async () => {
   expect(!r.ok && r.error.code).toBe("settings-conflict");
 });
 
-test("publishes no event", async () => {
+test("stored change publishes app.settings-changed", async () => {
   const s = await setup();
   await s.appSettings.change(1, { limits: { totalSessions: 12 } });
+  expect(s.bus.published).toHaveLength(1);
+  expect(s.bus.published[0]).toMatchObject({
+    type: "app.settings-changed",
+    payload: { version: 2, changed: ["limits.totalSessions"] },
+  });
+});
+
+test("refused and stale changes publish nothing", async () => {
+  const s = await setup();
+  await s.appSettings.change(1, { projectsRoot: "rel" });
+  await s.appSettings.change(0, { limits: { totalSessions: 12 } });
+  expect(s.bus.published).toEqual([]);
+});
+
+test("unchanged values publish nothing", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { limits: { totalSessions: 8 } });
+  expect(r.ok && r.value.version).toBe(1);
   expect(s.bus.published).toEqual([]);
 });
 
