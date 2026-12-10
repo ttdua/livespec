@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `findItems` (one `kind = ? and item_id in (…)` query) to `store/search-queries.ts` and share the row-to-`Resolution` mapping.
-- [ ] 1.2 Add `resolveReferences` (group by kind, dedupe, input order, no query when empty) and rebuild `resolveReference` on it.
-- [ ] 1.3 Add `resolveChipsOf` for many texts through one `resolveReferences` call and rebuild `resolveChips` on it.
+- [x] 1.1 Add `findItems` (one `kind = ? and item_id in (…)` query) to `store/search-queries.ts` and share the row-to-`Resolution` mapping.
+- [x] 1.2 Add `resolveReferences` (group by kind, dedupe, input order, no query when empty) and rebuild `resolveReference` on it.
+- [x] 1.3 Add `resolveChipsOf` for many texts through one `resolveReferences` call and rebuild `resolveChips` on it.
 
 ## 2. Service API and tracing
 
