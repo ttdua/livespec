@@ -2,7 +2,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { fixtureLoads, resetFixture, setRelatedRows } from "./support/fixture.ts";
 
 const ID = "rc";
-const QUIET_MS = 1500;
+const QUIET_MS = 1000;
+const QUIET_SAMPLES = 3;
 
 /** Opens the dialog in a fresh context; returns remote requests (streams included) and `load` calls. */
 async function measure(browser: Browser, setup: Page, count: number) {
@@ -19,18 +20,19 @@ async function measure(browser: Browser, setup: Page, count: number) {
     const dialog = page.getByRole("dialog").last();
     await expect(dialog.locator("h2", { hasText: `Fixture ${ID}` })).toBeVisible();
     await expect(dialog.getByText(`Work ${ID} ${count}`, { exact: true })).toBeVisible();
-    // Streams never go idle: quiet means no new remote request for a while.
+    // Streams never go idle: quiet means no new remote request over several samples in a row.
     let seen = -1;
+    let stable = 0;
     await expect
       .poll(
         async () => {
-          const stable = urls.length === seen;
+          stable = urls.length === seen ? stable + 1 : 0;
           seen = urls.length;
           return stable;
         },
-        { intervals: [QUIET_MS] },
+        { intervals: [QUIET_MS], timeout: 30_000 },
       )
-      .toBe(true);
+      .toBeGreaterThanOrEqual(QUIET_SAMPLES);
     return { requests: urls.length, loads: await fixtureLoads(setup) };
   } finally {
     await context.close();

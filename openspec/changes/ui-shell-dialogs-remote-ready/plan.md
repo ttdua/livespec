@@ -18,6 +18,7 @@
 | `projectIdSchema` | new | `v.pipe(v.string(), v.minLength(1))` in `features/shell/schemas/project-id.schema.ts` | no |
 | `FixtureSource.setRelated` | new | `setRelated(id: string, count: number): void` (dev only; rows `fixture:<id>-rel<n>`) | no |
 | `FixtureSource.loads` | new | `loads(): number` (count of `load` calls since `reset`; dev only) | no |
+| `fixtureLoads` | new | dev command, no argument, returns `number` (`FixtureSource.loads()`) | no |
 | `setRelatedRows` | new | dev command `{ id: string, count: 0..50 }` in `fixture.remote.ts`, returns void | no |
 
 ---

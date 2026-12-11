@@ -22,7 +22,7 @@ Audit of the five remote files (`dialogs/remote/{item,draft}`, `shell/remote/{at
 ## Risks / Trade-offs
 
 - A new test finds a real deviation → fix it in this change with a test first, or list it with its reason here.
-- 2-minute idle test slows CI → own file, runs in the compiled-binary job only.
+- 2-minute idle test slows CI → own file under `tests/web/live/`, runs with the other compiled-binary tests in the `unit` job (`bun test`); a separate CI job was not added to keep `ci.yml` unchanged.
 - Request counts are timing-sensitive → count after the dialog is ready and the network is quiet, compare totals of the same scenario.
 
 ## Deviations

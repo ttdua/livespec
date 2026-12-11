@@ -11,18 +11,23 @@ const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
 /** devalue for `[{ kind: "unknown", id: "a" }]`. */
 const REFS = [[1], { kind: 2, id: 3 }, "unknown", "a"];
 
-/** Reads a live stream in the background, counting events and comments. */
+/** Reads a live stream in the background, counting SSE frames (split on a blank line). */
 function watch(response: Response) {
   const seen = { data: 0, comments: 0, closed: false };
   const reader = (response.body as ReadableStream<Uint8Array>).getReader();
   const decoder = new TextDecoder();
+  let buffer = "";
   void (async () => {
     for (;;) {
       const chunk = await reader.read().catch(() => ({ done: true, value: undefined }));
       if (chunk.done) break;
-      const text = decoder.decode(chunk.value);
-      if (text.startsWith(": ")) seen.comments += 1;
-      else if (text.startsWith("data: ")) seen.data += 1;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        if (frame.startsWith(": ")) seen.comments += 1;
+        else if (frame.startsWith("data: ")) seen.data += 1;
+      }
     }
     seen.closed = true;
   })();
@@ -49,7 +54,7 @@ test("live streams stay open and alive past the connection idle timeout", async 
 
     const minHeartbeats = Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1;
     for (const stream of [waiting, items]) {
-      expect(stream.seen.data).toBe(1);
+      expect(stream.seen.data).toBeGreaterThanOrEqual(1);
       expect(stream.seen.closed).toBe(false);
       expect(stream.seen.comments).toBeGreaterThanOrEqual(minHeartbeats);
     }

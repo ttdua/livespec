@@ -13,6 +13,23 @@ const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
 const PROJECT = "project-arg-7c1e";
 const BAD_ARGUMENT = 987654321;
 
+/** The stream spans of the trace of `root`: sub-spans of the root, or transactions sent later. */
+function streamSpansOf(root: Item, items: Item[]) {
+  const trace = traceOf(root.payload);
+  return [
+    ...spansOf(root.payload)
+      .filter((s) => s.op === "http.server.stream")
+      .map((s) => ({ ...s, trace_id: trace.trace_id })),
+    ...transactions(items)
+      .filter((i) => traceOf(i.payload).op === "http.server.stream")
+      .map((i) => ({
+        ...traceOf(i.payload),
+        description: String(i.payload.transaction),
+        timestamp: i.payload.timestamp,
+      })),
+  ].filter((s) => s.trace_id === trace.trace_id);
+}
+
 type Span = { description?: string; op?: string; status?: string; parent_span_id?: string };
 const spansOf = (payload: Record<string, unknown>) => (payload.spans ?? []) as Span[];
 const transactions = (items: Item[]) => items.filter((i) => i.type === "transaction");
@@ -103,18 +120,7 @@ test("remote calls and live streams reach the ingest under their function names"
     // The stream span reaches the ingest after its request span was sent, in the same trace.
     const rootTrace = traceOf(liveRoot.payload);
     const streamName = `remote:${ATTENTION}/waitingForYou`;
-    const streamSpans = [
-      ...spansOf(liveRoot.payload)
-        .filter((s) => s.op === "http.server.stream")
-        .map((s) => ({ ...s, trace_id: rootTrace.trace_id })),
-      ...transactions(items)
-        .filter((i) => traceOf(i.payload).op === "http.server.stream")
-        .map((i) => ({
-          ...traceOf(i.payload),
-          description: String(i.payload.transaction),
-          timestamp: i.payload.timestamp,
-        })),
-    ].filter((s) => s.trace_id === rootTrace.trace_id);
+    const streamSpans = streamSpansOf(liveRoot, items);
     expect(streamSpans, `transactions: ${names.join(", ")}`).toHaveLength(1);
     const [streamSpan] = streamSpans;
     expect(streamSpan).toMatchObject({
@@ -201,19 +207,7 @@ test("dialog calls getItem and watchItems are traced under their function names"
       status: "ok",
     });
 
-    const rootTrace = traceOf(watchRoot.payload);
-    const streamSpans = [
-      ...spansOf(watchRoot.payload)
-        .filter((s) => s.op === "http.server.stream")
-        .map((s) => ({ ...s, trace_id: rootTrace.trace_id })),
-      ...transactions(items)
-        .filter((i) => traceOf(i.payload).op === "http.server.stream")
-        .map((i) => ({
-          ...traceOf(i.payload),
-          description: String(i.payload.transaction),
-          timestamp: i.payload.timestamp,
-        })),
-    ].filter((s) => s.trace_id === rootTrace.trace_id);
+    const streamSpans = streamSpansOf(watchRoot, items);
     expect(streamSpans, names.join(", ")).toHaveLength(1);
     expect(streamSpans[0]).toMatchObject({
       description: `remote:${ITEM}/watchItems`,
