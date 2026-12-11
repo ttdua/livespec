@@ -169,24 +169,24 @@ The effort score of an answer SHALL be `Σ rank(level) × P̂(level)` rounded to
 The score mapping is part of the decider's decision, not a rule that overrides it. It SHALL apply to an effort decision (kind `effort`) only; a session decision keeps the effort of the valid answer unchanged. The level of an effort decision SHALL be taken from the score and the cut points `lowMax`, `mediumMax` and `highMax` of the project mode: `low` at or below `lowMax`, otherwise `medium` at or below `mediumMax`, otherwise `high` at or below `highMax`, otherwise `xhigh`. A current level of `max` or one the request did not offer SHALL be treated as `xhigh` for this comparison. When the mapped level is below the session's current level, the score MUST also be at most the upper cut of the target level minus `lowerMargin`, otherwise the current level is kept. A level that the request did not offer MUST be replaced by the nearest offered level, the lower one on a tie, before the lowering check. An answer without a score SHALL use its own level as is. The cut points and the margin MUST come from stored parameters, not from constants in the logic.
 
 #### Scenario: Seed cut points
-- **WHEN** no parameter was edited and scores 0.5, 1.2, 1.8 and 2.5 are mapped in mode `standard`
+- **WHEN** no parameter was edited and scores 0.3, 0.7, 1.5 and 2.5 are mapped in mode `standard`
 - **THEN** the levels are `low`, `medium`, `high` and `xhigh`
 
 #### Scenario: Score at a cut goes to the lower level
-- **WHEN** the score is exactly 0.98 with the seed cut points
+- **WHEN** the score is exactly 0.38 with the seed cut points
 - **THEN** the level is `low`
 
 #### Scenario: Lowering needs the margin
-- **WHEN** the current level is `high`, the score is 1.41 (target `medium`, upper cut 1.43) and `lowerMargin` is 0.1
-- **THEN** the level stays `high`; with score 1.30 (at most 1.43 − 0.1) it becomes `medium`
+- **WHEN** the current level is `high`, the score is 0.95 (target `medium`, upper cut 0.98) and `lowerMargin` is 0.1
+- **THEN** the level stays `high`; with score 0.85 (at most 0.98 − 0.1) it becomes `medium`
 
 #### Scenario: Raising has no margin
 - **WHEN** the current level is `low` and the score is 1.44
 - **THEN** the level is `high`
 
 #### Scenario: Edited parameters are used
-- **WHEN** `highMax` is stored as 1.9 and the score is 2.0
-- **THEN** the level is `xhigh`
+- **WHEN** `highMax` is stored as 2.2 and the score is 2.0
+- **THEN** the level is `high`, where the seed cut points would give `xhigh`
 
 #### Scenario: Level without a score
 - **WHEN** an answer carries effort `high` and no probabilities
@@ -197,7 +197,7 @@ The score mapping is part of the decider's decision, not a rule that overrides i
 - **THEN** the level is `low`
 
 ### Requirement: Effort parameter seed
-The store SHALL seed, for each project mode `budget`, `standard` and `premium`, `lowMax` 0.98, `mediumMax` 1.43, `highMax` 2.06 and `lowerMargin` 0.1, and MUST NOT overwrite a stored value when it seeds again. A stored value MUST be refused with `invalid-parameters` unless the cuts are finite numbers from 0 to 3 in the order `lowMax` < `mediumMax` < `highMax` and the margin is a finite number from 0 to 1. The seed SHALL be documented as taken from a pi coding workload, not from livespec.
+The store SHALL seed, for each project mode `budget`, `standard` and `premium`, `lowMax` 0.38, `mediumMax` 0.98, `highMax` 1.83 and `lowerMargin` 0.1, and MUST NOT overwrite a stored value when it seeds again. A stored value MUST be refused with `invalid-parameters` unless the cuts are finite numbers from 0 to 3 in the order `lowMax` < `mediumMax` < `highMax` and the margin is a finite number from 0 to 1. The seed SHALL be documented as taken from a pi coding workload, not from livespec.
 
 #### Scenario: Seeding twice keeps edits
 - **WHEN** `mediumMax` of `standard` is edited to 1.5 and the store is seeded again
