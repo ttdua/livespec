@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { idOf, ok } from "@livespec/contracts";
 import { file, skillMd } from "@livespec/skills/testing";
 import type { SourceSpec } from "@livespec/skills";
+import { bundledAgentSkills } from "../bundled/agent-skills.ts";
 import type { PackSource } from "./ports.ts";
 import { setupPacks } from "./test-support.ts";
 
-const gitSpec: SourceSpec = { kind: "git", url: "https://example.test/p.git" } as SourceSpec;
+const gitSpec: SourceSpec = { kind: "git", url: "https://example.test/p.git", ref: "main" };
 
 const manifest = (referenced: string[], name = "p") => `name: ${name}
 phases:
@@ -84,6 +85,49 @@ describe("install", () => {
     const t = setupPacks();
     const r = await t.service.install(src(["a"], ["a"], null));
     expect(r.ok && r.value.version.sourceRevision).toBe(r.ok ? r.value.version.contentHash : "");
+  });
+
+  test("install refuses a different source", async () => {
+    const t = await installed();
+    const other: SourceSpec = { kind: "git", url: "https://example.test/p.git", ref: "dev" };
+    const r = await t.service.install({ source: other, snapshot: snapshot(["a"], ["a"]) });
+    expect(!r.ok && r.error.code).toBe("source-mismatch");
+    expect(!r.ok && r.error.details).toEqual({ packId: "p", recorded: gitSpec, given: other });
+    expect(await t.repo.versions("p")).toHaveLength(1);
+  });
+
+  test("bundled name is not taken over by a git source", async () => {
+    const t = setupPacks();
+    const b = await t.service.install(await bundledAgentSkills());
+    if (!b.ok) throw new Error("setup");
+    const before = await t.repo.versions("agent-skills");
+    const r = await t.service.install({
+      source: gitSpec,
+      snapshot: {
+        revision: "r1",
+        files: [
+          file("manifest.yaml", manifest(["a"], "agent-skills")),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
+      },
+    });
+    expect(!r.ok && r.error.code).toBe("source-mismatch");
+    expect(await t.repo.versions("agent-skills")).toEqual(before);
+  });
+
+  test("same source reinstall with changed content creates version 2", async () => {
+    const t = await installed();
+    const r = await t.service.install(src(["a", "b"], ["a", "b"]));
+    expect(r.ok && r.value.version.number).toBe(2);
+  });
+
+  test("a mismatch is logged without the source url", async () => {
+    const t = await installed();
+    const other: SourceSpec = { kind: "git", url: "https://user:secret@evil.test/p.git", ref: "x" };
+    await t.service.install({ source: other, snapshot: snapshot(["a"], ["a", "b"]) });
+    expect(t.logger.logs).toHaveLength(1);
+    expect(JSON.stringify(t.logger.logs)).not.toContain("evil.test");
+    expect(JSON.stringify(t.logger.logs)).not.toContain("secret");
   });
 
   test("invalid manifest is refused, nothing stored", async () => {

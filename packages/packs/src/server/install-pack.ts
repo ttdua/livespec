@@ -1,9 +1,14 @@
-import { err, ok, type Async } from "@livespec/contracts";
+import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { LoadedPack } from "../domain/load-manifest.ts";
 import { loadManifest } from "../domain/load-manifest.ts";
 import { contentHash } from "../domain/content-hash.ts";
 import type { InvalidManifest } from "../domain/manifest.ts";
-import type { PackSourceSpec, PackVersion, PackRecord } from "../domain/pack.ts";
+import {
+  sameSource,
+  type PackSourceSpec,
+  type PackVersion,
+  type PackRecord,
+} from "../domain/pack.ts";
 import type { PacksServiceDeps } from "./deps.ts";
 import type { PackSource } from "./ports.ts";
 
@@ -49,8 +54,19 @@ export async function installLoaded(
 export async function installPack(
   deps: PacksServiceDeps,
   src: PackSource,
-): Async<InstallResult, "invalid-manifest"> {
+): Async<InstallResult, "invalid-manifest" | "source-mismatch"> {
   const loaded = loadManifest(src.snapshot, deps.codec);
   if (!loaded.ok) return err<InvalidManifest>(loaded.error);
+  const packId = loaded.value.manifest.name;
+  const existing = await deps.repo.findPack(packId);
+  if (existing !== undefined && !sameSource(existing.source, src.source)) {
+    return err(
+      domainError("source-mismatch", `pack ${packId} is installed from a different source`, {
+        packId,
+        recorded: existing.source,
+        given: src.source,
+      }),
+    );
+  }
   return installLoaded(deps, src.source, src.snapshot.revision, loaded.value);
 }
