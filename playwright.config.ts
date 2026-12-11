@@ -6,6 +6,15 @@ import { defineConfig } from "@playwright/test";
 // Playwright re-evaluates this file per worker; the env var keeps a single data dir.
 process.env.LIVESPEC_E2E_DATA ??= mkdtempSync(join(tmpdir(), "livespec-e2e-"));
 
+// One browser for both runners: the Chrome headless shell also used by `e2e.config.ts`.
+const executablePath = process.env.CHROME_HEADLESS_SHELL_PATH?.trim();
+if (!executablePath) {
+  throw new Error(
+    "CHROME_HEADLESS_SHELL_PATH is not set; point it at the chrome-headless-shell binary (Chrome for Testing)",
+  );
+}
+const launchOptions = { executablePath };
+
 export default defineConfig({
   testDir: "tests/e2e",
   testMatch: "*.e2e.ts",
@@ -19,8 +28,8 @@ export default defineConfig({
     {
       name: "dev",
       testIgnore: "binary.e2e.ts",
-      use: { baseURL: "http://127.0.0.1:4399" },
+      use: { baseURL: "http://127.0.0.1:4399", launchOptions },
     },
-    { name: "binary", testMatch: "binary.e2e.ts" },
+    { name: "binary", testMatch: "binary.e2e.ts", use: { launchOptions } },
   ],
 });
