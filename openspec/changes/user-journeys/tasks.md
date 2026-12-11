@@ -12,8 +12,8 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `tests/journeys/support/seed.ts` (`seedProject`, `resetFixture` via `browser.evaluate` on the dev fixture remote module, seeding only)
-- [ ] 2.2 Add `tests/repo/journeys.test.ts` checking journey titles against living spec scenarios (exists, no duplicates)
+- [x] 2.1 Add `tests/journeys/support/seed.ts` (`seedProject`, `resetFixture` via `browser.evaluate` on the dev fixture remote module, seeding only)
+- [x] 2.2 Add `tests/repo/journeys.test.ts` checking journey titles against living spec scenarios (exists, no duplicates)
 
 ## 3. Journeys
 
