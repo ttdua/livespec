@@ -24,9 +24,9 @@ describe("effort decision", () => {
     const [rec] = await k.store.listDecisions(context().changeId!);
     expect(rec?.effort).toMatchObject({ score: 1.8, level: "high", noop: true, probabilities: P });
     expect(rec?.effort?.params).toMatchObject({
-      lowMax: 0.98,
-      mediumMax: 1.43,
-      highMax: 2.06,
+      lowMax: 0.38,
+      mediumMax: 0.98,
+      highMax: 1.83,
       lowerMargin: 0.1,
     });
     expect(k.bus.published).toHaveLength(1);

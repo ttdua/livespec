@@ -11,13 +11,13 @@ test("seed passes and covers the three modes", () => {
   expect(EFFORT_SEED.map((p) => p.mode)).toEqual(["budget", "standard", "premium"]);
   for (const p of EFFORT_SEED) {
     expect(code(p)).toBe("ok");
-    expect([p.lowMax, p.mediumMax, p.highMax, p.lowerMargin]).toEqual([0.98, 1.43, 2.06, 0.1]);
+    expect([p.lowMax, p.mediumMax, p.highMax, p.lowerMargin]).toEqual([0.38, 0.98, 1.83, 0.1]);
   }
 });
 
 test("cuts out of order are invalid", () => {
   expect(code({ ...base, lowMax: 1.5 })).toBe("invalid-parameters");
-  expect(code({ ...base, mediumMax: 0.98 })).toBe("invalid-parameters");
+  expect(code({ ...base, mediumMax: 0.38 })).toBe("invalid-parameters");
 });
 
 test("margin outside 0..1 is invalid", () => {

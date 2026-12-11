@@ -18,14 +18,15 @@ export type EffortParameters = {
 /**
  * Initial parameters, written into the store once by `seed()`.
  *
- * Taken from 1950 answered main decisions of the owner's pi-jev-pilot ledger (a pi coding
- * workload, not livespec's). The cut points are the 40/60/90th percentiles of the effort
- * score (a 40/20/30/10 mix of low/medium/high/xhigh). The three modes share the same values;
- * this is a starting point for the later tune change.
+ * Taken from 1988 answered main decisions of the owner's pi-jev-pilot ledger (a pi coding
+ * workload, not livespec's). The cut points are the effort-score values at the cumulative
+ * 10%/40%/80% positions of those decisions, giving the owner's chosen 10/30/40/20 mix of
+ * low/medium/high/xhigh. The three modes share the values; this is a starting point for the
+ * later tune change.
  */
 export const EFFORT_SEED: readonly EffortParameters[] = (
   ["budget", "standard", "premium"] as const
-).map((mode) => ({ mode, lowMax: 0.98, mediumMax: 1.43, highMax: 2.06, lowerMargin: 0.1 }));
+).map((mode) => ({ mode, lowMax: 0.38, mediumMax: 0.98, highMax: 1.83, lowerMargin: 0.1 }));
 
 export function validateParameters(
   p: EffortParameters,

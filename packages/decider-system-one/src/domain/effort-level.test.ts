@@ -24,22 +24,22 @@ const level = (
   });
 
 test("scores map to bands", () => {
-  expect(level(0.5).level).toBe("low");
-  expect(level(1.2).level).toBe("medium");
-  expect(level(1.8).level).toBe("high");
+  expect(level(0.3).level).toBe("low");
+  expect(level(0.7).level).toBe("medium");
+  expect(level(1.5).level).toBe("high");
   expect(level(2.5).level).toBe("xhigh");
 });
 
 test("a score at the cut belongs to the lower band", () => {
-  expect(level(0.98).level).toBe("low");
+  expect(level(0.38).level).toBe("low");
 });
 
 test("lowering inside the margin keeps the current level", () => {
-  expect(level(1.41, { current: "high" })).toEqual({ level: "high", score: 1.41 });
+  expect(level(0.95, { current: "high" })).toEqual({ level: "high", score: 0.95 });
 });
 
 test("lowering past the margin lowers", () => {
-  expect(level(1.3, { current: "high" })).toEqual({ level: "medium", score: 1.3 });
+  expect(level(0.85, { current: "high" })).toEqual({ level: "medium", score: 0.85 });
 });
 
 test("raising is not gated", () => {
@@ -47,7 +47,7 @@ test("raising is not gated", () => {
 });
 
 test("edited highMax is used", () => {
-  expect(level(2.0, { params: { ...params, highMax: 1.9 } }).level).toBe("xhigh");
+  expect(level(2.0, { params: { ...params, highMax: 2.2 } }).level).toBe("high");
 });
 
 test("no score returns the answered level without a score", () => {
@@ -55,20 +55,21 @@ test("no score returns the answered level without a score", () => {
 });
 
 test("unoffered medium maps to low (lower on a tie)", () => {
-  expect(level(1.2, { offered: ["low", "high", "xhigh"] }).level).toBe("low");
+  expect(level(0.7, { offered: ["low", "high", "xhigh"] }).level).toBe("low");
 });
 
 test("unoffered level is replaced before the lowering check", () => {
-  // medium -> low, current high, score 1.2 > 0.98 - 0.1: current kept
-  expect(level(1.2, { offered: ["low", "high", "xhigh"], current: "high" }).level).toBe("high");
+  // medium -> low, current high, score 0.7 > 0.38 - 0.1: current kept
+  expect(level(0.7, { offered: ["low", "high", "xhigh"], current: "high" }).level).toBe("high");
 });
 
 test("max current is compared as xhigh", () => {
-  expect(level(1.8, { current: "max" }).level).toBe("high");
-  expect(level(2.0, { current: "max" }).level).toBe("max");
-  expect(level(1.2, { current: "max" }).level).toBe("medium");
+  expect(level(1.5, { current: "max" }).level).toBe("high");
+  expect(level(1.8, { current: "max" }).level).toBe("max");
+  expect(level(2.0, { current: "max" }).level).toBe("xhigh");
+  expect(level(0.7, { current: "max" }).level).toBe("medium");
 });
 
 test("a current level not offered is compared as xhigh", () => {
-  expect(level(1.8, { current: "medium", offered: ["low", "high", "xhigh"] }).level).toBe("high");
+  expect(level(1.5, { current: "medium", offered: ["low", "high", "xhigh"] }).level).toBe("high");
 });
