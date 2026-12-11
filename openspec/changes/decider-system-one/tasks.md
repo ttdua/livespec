@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Create `packages/decider-system-one` (package.json with `.`, `./server`, `./fakes`, `./testing` exports, exact versions) and register it as a workspace dependency; run `bun install`
-- [ ] 2.2 Add `tests/repo` guards: the domain purity guard and an entries test for the package
-- [ ] 2.3 Define entry, strategy, effort-parameter and decision-record types and the entry validation (`invalid-entry`, `entry-exists`) in `src/domain`
+- [x] 2.1 Create `packages/decider-system-one` (package.json with `.`, `./server`, `./fakes`, `./testing` exports, exact versions) and register it as a workspace dependency; run `bun install`
+- [x] 2.2 Add `tests/repo` guards: the domain purity guard and an entries test for the package
+- [x] 2.3 Define entry, strategy, effort-parameter and decision-record types and the entry validation (`invalid-entry`, `entry-exists`) in `src/domain`
 
 ## 3. Effort score, level mapping and re-decision policy
 
