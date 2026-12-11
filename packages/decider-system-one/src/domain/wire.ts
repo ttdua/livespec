@@ -1,0 +1,286 @@
+import {
+  BUILD_MODES,
+  CAPABILITY_TAGS,
+  MODEL_TIERS,
+  OPERATING_TRAITS,
+  domainError,
+  err,
+  validateBuildModeDecision,
+  validateEffortDecision,
+  validateModelScoring,
+  validateSessionDecision,
+  type BuildModeDecision,
+  type BuildModeRequest,
+  type DomainError,
+  type EffortDecision,
+  type EffortDecisionRequest,
+  type ModelCandidate,
+  type ModelRef,
+  type ModelScoring,
+  type ModelScoringRequest,
+  type Result,
+  type SessionDecision,
+  type SessionDecisionRequest,
+} from "@livespec/contracts";
+import { decodeDeciderContext } from "./context.ts";
+
+export type WireKind = "session" | "effort" | "build-mode" | "scoring";
+
+type Kinds = {
+  session: { request: SessionDecisionRequest; decision: SessionDecision };
+  effort: { request: EffortDecisionRequest; decision: EffortDecision };
+  "build-mode": { request: BuildModeRequest; decision: BuildModeDecision };
+  scoring: { request: ModelScoringRequest; decision: ModelScoring };
+};
+
+export type ChoiceQuestion = {
+  readonly type: "choice";
+  readonly instructions: string;
+  readonly criteria: Readonly<Record<string, string>>;
+};
+export type NoulQuestion = {
+  readonly type: "noul";
+  readonly instructions: string;
+  readonly criteria: { readonly true: string; readonly false: string };
+};
+export type Question = ChoiceQuestion | NoulQuestion;
+
+export type WireRequest = {
+  readonly state: Readonly<Record<string, unknown>>;
+  readonly questions: Readonly<Record<string, Question>>;
+};
+
+type Invalid = DomainError<"invalid-answer">;
+type Answers = Readonly<Record<string, unknown>>;
+
+const REASON = "System One answer";
+
+function invalid(what: string): Result<never, Invalid> {
+  return err(domainError("invalid-answer", `System One answer is invalid: ${what}`));
+}
+
+const modelId = (m: ModelRef): string => `${m.agentId}/${m.modelId}`;
+
+function choice(instructions: string, options: readonly string[], what: string): ChoiceQuestion {
+  return {
+    type: "choice",
+    instructions,
+    criteria: Object.fromEntries(options.map((o) => [o, `${what}: ${o}`])),
+  };
+}
+
+function noul(instructions: string, tag: string): NoulQuestion {
+  return {
+    type: "noul",
+    instructions,
+    criteria: { true: `${tag} applies`, false: `${tag} does not apply` },
+  };
+}
+
+function candidateState(c: ModelCandidate) {
+  return {
+    id: modelId(c.model),
+    tier: c.tier,
+    scores: c.scores,
+    ...(c.costPerMTokens === undefined ? {} : { costPerMTokens: c.costPerMTokens }),
+  };
+}
+
+function sessionWire(r: SessionDecisionRequest): WireRequest {
+  const context = decodeDeciderContext(r.context);
+  return {
+    state: {
+      workProfile: { role: r.role, phaseKind: r.phaseKind ?? null, needs: r.needs },
+      mode: r.mode,
+      frontierAllowed: r.frontierAllowed,
+      attempt: r.attempt,
+      triedModels: r.triedModels.map(modelId),
+      implementerModel: r.implementerModel === undefined ? null : modelId(r.implementerModel),
+      candidates: r.candidates.map(candidateState),
+      targetMix: context.targetMix,
+      riskSignals: context.riskSignals,
+    },
+    questions: {
+      model: choice(
+        "Which candidate model fits this work best?",
+        r.candidates.map((c) => modelId(c.model)),
+        "model",
+      ),
+      effort: choice("How much effort does this work need?", r.offeredEfforts, "effort"),
+    },
+  };
+}
+
+function effortWire(r: EffortDecisionRequest): WireRequest {
+  const context = decodeDeciderContext(r.context);
+  return {
+    state: {
+      sessionId: r.sessionId,
+      currentEffort: r.currentEffort,
+      targetMix: context.targetMix,
+      riskSignals: context.riskSignals,
+    },
+    questions: {
+      effort: choice("How much effort does this work need?", r.offeredEfforts, "effort"),
+    },
+  };
+}
+
+function buildModeWire(r: BuildModeRequest): WireRequest {
+  return {
+    state: {
+      unitId: r.unitId,
+      difficulty: r.difficulty,
+      tags: r.tags,
+      unitCount: r.unitCount,
+      mainModel: modelId(r.mainModel),
+      mainContextUsage: r.mainContextUsage,
+      mainFit: r.mainFit ?? null,
+    },
+    questions: {
+      buildMode: choice("How should this unit be built?", BUILD_MODES, "build mode"),
+    },
+  };
+}
+
+const SCORED_KEYS = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
+
+function scoringWire(r: ModelScoringRequest): WireRequest {
+  return {
+    state: {
+      model: modelId(r.model),
+      description: r.description ?? null,
+      contextWindow: r.contextWindow ?? null,
+      notes: r.notes ?? null,
+      observed: r.observed ?? {},
+    },
+    questions: {
+      tier: choice("Which tier does this model belong to?", MODEL_TIERS, "tier"),
+      ...Object.fromEntries(
+        SCORED_KEYS.map((k) => [k, noul(`Is this model strong at ${k}?`, k)] as const),
+      ),
+    },
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+const inUnit = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
+
+type ChoiceAnswer = { choice: string; probabilities: Record<string, number> };
+
+function readChoice(
+  answers: Answers,
+  key: string,
+  options: readonly string[],
+): Result<ChoiceAnswer, Invalid> {
+  const a = asRecord(answers[key]);
+  if (a === null || a["type"] !== "choice") return invalid(`${key} is not a choice`);
+  const picked = a["choice"];
+  if (typeof picked !== "string" || !options.includes(picked)) {
+    return invalid(`${key} choice was not offered`);
+  }
+  const p = asRecord(a["probabilities"]);
+  if (p === null) return invalid(`${key} probabilities missing`);
+  const keys = Object.keys(p);
+  if (keys.length !== options.length || !options.every((o) => keys.includes(o))) {
+    return invalid(`${key} probabilities must name exactly the options`);
+  }
+  const copy: Record<string, number> = {};
+  for (const o of options) {
+    const v = p[o];
+    if (!inUnit(v)) return invalid(`${key} probability must be in [0,1]`);
+    copy[o] = v;
+  }
+  return { ok: true, value: { choice: picked, probabilities: copy } };
+}
+
+function readNoul(answers: Answers, key: string): Result<number, Invalid> {
+  const a = asRecord(answers[key]);
+  if (a === null || a["type"] !== "noul") return invalid(`${key} is not a noul`);
+  const v = a["noul"];
+  if (!inUnit(v)) return invalid(`${key} noul must be in [0,1]`);
+  return { ok: true, value: v };
+}
+
+function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
+  const ids = r.candidates.map((c) => modelId(c.model));
+  const model = readChoice(answers, "model", ids);
+  if (!model.ok) return model;
+  const effort = readChoice(answers, "effort", r.offeredEfforts);
+  if (!effort.ok) return effort;
+  const candidate = r.candidates[ids.indexOf(model.value.choice)]!;
+  return validateSessionDecision(r, {
+    model: candidate.model,
+    effort: effort.value.choice,
+    reason: REASON,
+  });
+}
+
+function effortFrom(r: EffortDecisionRequest, answers: Answers) {
+  const effort = readChoice(answers, "effort", r.offeredEfforts);
+  if (!effort.ok) return effort;
+  return validateEffortDecision(r, {
+    effort: effort.value.choice,
+    reason: REASON,
+    probabilities: effort.value.probabilities,
+  });
+}
+
+function buildModeFrom(r: BuildModeRequest, answers: Answers) {
+  const mode = readChoice(answers, "buildMode", BUILD_MODES);
+  if (!mode.ok) return mode;
+  return validateBuildModeDecision(r, { buildMode: mode.value.choice, reason: REASON });
+}
+
+function scoringFrom(r: ModelScoringRequest, answers: Answers) {
+  const tier = readChoice(answers, "tier", MODEL_TIERS);
+  if (!tier.ok) return tier;
+  const scores: Record<string, number> = {};
+  for (const key of SCORED_KEYS) {
+    const v = readNoul(answers, key);
+    if (!v.ok) return v;
+    scores[key] = v.value;
+  }
+  return validateModelScoring(r, { tier: tier.value.choice, scores, reason: REASON });
+}
+
+const TO: { [K in WireKind]: (r: Kinds[K]["request"]) => WireRequest } = {
+  session: sessionWire,
+  effort: effortWire,
+  "build-mode": buildModeWire,
+  scoring: scoringWire,
+};
+
+const FROM: {
+  [K in WireKind]: (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid>;
+} = {
+  session: sessionFrom,
+  effort: effortFrom,
+  "build-mode": buildModeFrom,
+  scoring: scoringFrom,
+};
+
+export function toQuestions<K extends WireKind>(
+  kind: K,
+  request: Kinds[K]["request"],
+): WireRequest {
+  return (TO[kind] as (r: Kinds[K]["request"]) => WireRequest)(request);
+}
+
+export function fromAnswers<K extends WireKind>(
+  kind: K,
+  request: Kinds[K]["request"],
+  answers: unknown,
+): Result<Kinds[K]["decision"], Invalid> {
+  const record = asRecord(answers);
+  if (record === null) return invalid("answers must be an object");
+  return (
+    FROM[kind] as (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid>
+  )(request, record);
+}

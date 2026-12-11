@@ -1,0 +1,191 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentId, EffortDecisionRequest, Logger } from "@livespec/contracts";
+import type { SessionId } from "@livespec/contracts";
+import type { DeciderEntry } from "../domain/entry.ts";
+import { createSystemOneDecider, type SystemOneTransport } from "./system-one-client.ts";
+
+const KEY = "k1-secret";
+const BODY_MARK = "body-secret-marker";
+
+const entry = (timeoutMs = 1000): DeciderEntry => ({
+  id: "e1",
+  url: "https://decider.example.test/v1",
+  model: "typesafe-model",
+  keyEnv: "TYPESAFE_API_KEY",
+  timeoutMs,
+  enabled: true,
+  position: 0,
+});
+
+const req: EffortDecisionRequest = {
+  requestId: "r",
+  sessionId: "s" as SessionId,
+  currentEffort: "low",
+  offeredEfforts: ["low", "high"],
+  context: "",
+};
+void ({} as AgentId);
+
+const good = {
+  answers: {
+    effort: {
+      type: "choice",
+      choice: "high",
+      confidence: 0.2,
+      probabilities: { low: 0.3, high: 0.7 },
+    },
+  },
+};
+
+type Call = { url: string; init: RequestInit };
+
+function setup(
+  respond: () => Promise<Response> | Response,
+  timeoutMs = 1000,
+  keyBox: { value?: string } = { value: KEY },
+) {
+  const calls: Call[] = [];
+  const logs: unknown[][] = [];
+  const log = (...a: unknown[]) => void logs.push(a);
+  const logger: Logger = {
+    debug: log,
+    info: log,
+    warn: log,
+    error: log,
+    child: () => logger,
+  };
+  const transport: SystemOneTransport = {
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return respond();
+    },
+  };
+  const decider = createSystemOneDecider({
+    entry: entry(timeoutMs),
+    env: (n) => (n === "TYPESAFE_API_KEY" ? keyBox.value : undefined),
+    transport,
+    logger,
+  });
+  return { decider, calls, logs };
+}
+
+const json = (v: unknown, init?: ResponseInit) => new Response(JSON.stringify(v), init);
+
+describe("System One client", () => {
+  test("request carries bearer token and model in one POST", async () => {
+    const { decider, calls } = setup(() => json(good));
+    const r = await decider.decideEffort(req);
+    expect(r.ok && r.value.effort).toBe("high");
+    expect(calls).toHaveLength(1);
+    const init = calls[0]!.init;
+    expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("manual");
+    expect((init.headers as Record<string, string>)["authorization"]).toBe(`Bearer ${KEY}`);
+    expect(JSON.parse(init.body as string).model).toBe("typesafe-model");
+  });
+
+  test.each([[undefined], [""], [" k"], ["k\n"]])(
+    "key %p is unavailable without a request",
+    async (key) => {
+      const { decider, calls } = setup(() => json(good), 1000, { value: key });
+      const r = await decider.decideEffort(req);
+      expect(!r.ok && r.error.code).toBe("unavailable");
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  test.each([[302], [500], [404]])("status %p is unavailable after one call", async (status) => {
+    const { decider, calls } = setup(() => new Response("x", { status }));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("failed connection is unavailable", async () => {
+    const { decider, calls } = setup(() => Promise.reject(new Error(`boom ${KEY}`)));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("stalled body times out", async () => {
+    const stalled = new ReadableStream<Uint8Array>({ start() {} });
+    const { decider } = setup(() => new Response(stalled), 30);
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("timeout");
+  });
+
+  test("stalled connection times out", async () => {
+    const { decider } = setup(() => new Promise<Response>(() => {}), 30);
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("timeout");
+  });
+
+  test("oversized by Content-Length is unavailable", async () => {
+    const { decider } = setup(
+      () => new Response("{}", { headers: { "content-length": "262145" } }),
+    );
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+  });
+
+  test("oversized while streaming is unavailable", async () => {
+    const chunk = new Uint8Array(100000);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (sent++ < 4) c.enqueue(chunk);
+        else c.close();
+      },
+    });
+    const { decider } = setup(() => new Response(stream));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+  });
+
+  test("body at the cap is read", async () => {
+    const pad = "x".repeat(262144 - JSON.stringify({ ...good, p: "" }).length);
+    const { decider } = setup(() => new Response(JSON.stringify({ ...good, p: pad })));
+    const r = await decider.decideEffort(req);
+    expect(r.ok).toBe(true);
+  });
+
+  test("non-JSON body is invalid-answer", async () => {
+    const { decider } = setup(() => new Response("<html>"));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test.each([[{ model: "m" }], [{ answers: null }], [[1]]])("no answers %p", async (body) => {
+    const { decider } = setup(() => json(body));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test("answer outside the options is invalid-answer", async () => {
+    const bad = { answers: { effort: { type: "choice", choice: "max", probabilities: {} } } };
+    const { decider } = setup(() => json(bad));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test("secrets never leak into errors or logs", async () => {
+    const cases = [
+      () => Promise.reject(new Error(`boom ${KEY}`)),
+      () => new Response(BODY_MARK, { status: 500 }),
+      () => new Response(BODY_MARK),
+      () => json({ answers: { effort: { type: "choice", choice: BODY_MARK } } }),
+    ];
+    for (const respond of cases) {
+      const { decider, logs } = setup(respond);
+      const r = await decider.decideEffort(req);
+      expect(r.ok).toBe(false);
+      const seen = JSON.stringify([r, logs]);
+      for (const secret of [KEY, BODY_MARK, "Bearer", "authorization"]) {
+        expect(seen).not.toContain(secret);
+      }
+      expect(logs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(logs)).toContain("e1");
+    }
+  });
+});
