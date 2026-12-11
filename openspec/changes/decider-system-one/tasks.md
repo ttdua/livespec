@@ -32,8 +32,8 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 Implement the wire mapping of the four decisions to System One `choice` and `noul` questions and back, including the request context (work profile, mode target mix, risk signals) and probabilities for effort
-- [ ] 5.2 Implement the HTTP client (bearer from the injected environment reader, no redirect, no retry, timeout over the body, 256 KB cap, error mapping, no secret in errors) behind `DeciderPort`
+- [x] 5.1 Implement the wire mapping of the four decisions to System One `choice` and `noul` questions and back, including the request context (work profile, mode target mix, risk signals) and probabilities for effort
+- [x] 5.2 Implement the HTTP client (bearer from the injected environment reader, no redirect, no retry, timeout over the body, 256 KB cap, error mapping, no secret in errors) behind `DeciderPort`
 
 ## 6. Store, fakes and contract tests
 
