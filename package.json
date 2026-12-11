@@ -15,8 +15,8 @@
     "test": "bun test",
     "build": "bun run --filter @livespec/web build",
     "test:e2e": "playwright test",
-    "test:journeys": "mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
-    "test:journeys:replay": "mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
+    "test:journeys": "rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
+    "test:journeys:replay": "rm -rf .e2e/data && mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
   },
   "devDependencies": {

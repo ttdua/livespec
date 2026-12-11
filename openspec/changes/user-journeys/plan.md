@@ -7,7 +7,7 @@
 
 **Architecture:** `e2e.config.ts` starts the existing dev server on a fixed loopback port; journeys under `tests/journeys` use `agent.act` and `expect`; seeding calls the dev fixture remote functions in `beforeEach`. CI replays the committed `.e2e/cache/` in a separate job.
 
-**Tech Stack:** Bun, e2e Army (`e2e`, `@e2e-dev/web`, `@e2e-dev/lightpanda`), `ai` 7, `@ai-sdk/openai-compatible`, GitHub Actions.
+**Tech Stack:** Bun, e2e Army (`e2e`, `@e2e-dev/web`, Chrome headless shell), `ai` 7, `@ai-sdk/openai-compatible`, GitHub Actions.
 
 ---
 
@@ -15,7 +15,7 @@
 
 | Name | new / modified | Shape | public |
 |---|---|---|---|
-| `test:journeys` script | new | `mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run` | yes (CLI) |
+| `test:journeys` script | new | `rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run` | yes (CLI) |
 | `test:journeys:replay` script | new | same with `CI=1` | yes (CLI) |
 | `e2e/model.ts` exports | new | `createModel(): LanguageModel`, `isCI(): boolean` (CI = non-empty, not `0`/`false`) | no |
 | `seed` helper | new | `seedProject(browser): Promise<string>`, `resetFixture(browser): Promise<void>` | no |
@@ -34,7 +34,7 @@
 Files: `package.json`, `bun.lock`, `e2e/model.ts`, `e2e.config.ts`, `.gitignore`, `tests/repo/journeys.test.ts` (new), `tests/repo/gitignore.test.ts`.
 
 - [ ] **Step 1:** Failing repo tests: exact-pinned five deps present, no `playwright` dep, `.e2e/cache/x` not ignored, `.e2e/report.json` ignored.
-- [ ] **Step 2:** `bun add -d --exact e2e@0.26.1 @e2e-dev/web@0.17.2 @e2e-dev/lightpanda@0.0.3 ai@7.1.4 @ai-sdk/openai-compatible@3.0.104`.
+- [ ] **Step 2:** `bun add -d --exact e2e@0.26.1 @e2e-dev/web@0.17.2 ai@7.1.4 @ai-sdk/openai-compatible@3.0.104`.
 - [ ] **Step 3:** Copy `~/.agents/skills/e2e-army-setup/model.ts` to `e2e/model.ts`; write `e2e.config.ts` per the setup skill with `command` from `design.md`.
 - [ ] **Step 4:** Add scripts and `.gitignore` lines; run `bun test tests/repo` and `bun run check`.
 - [ ] **Step 5:** Commit.
@@ -80,8 +80,8 @@ Files: `tests/journeys/project-navigation.journey.ts`, `dialogs.journey.ts`, `es
 
 Files: `.github/workflows/ci.yml`, `tests/repo/ci.test.ts`.
 
-- [ ] **Step 1:** Failing tests: job `journeys` exists; step order frozen install < Lightpanda install with sha256 check < `test:journeys:replay`; `CI: 1` env; upload step with `if: failure()` for `.e2e/report.json` and `.e2e/results`; no `E2E_MODEL_` text in the workflow. Generalise `Workflow` type to several jobs without breaking the existing `check` tests.
-- [ ] **Step 2:** Add the job. Look up the tag (`gh api repos/lightpanda-io/browser/releases/latest`; 1.0.7 at planning) and the real sha256 (`gh api .../releases/tags/<tag> --jq '.assets[]|"\(.name) \(.digest)"'`) of `lightpanda-x86_64-linux`; no placeholders. Set `LIGHTPANDA_PATH`.
+- [ ] **Step 1:** Failing tests: job `journeys` exists; step order frozen install < Chrome headless shell install with sha256 check < `test:journeys:replay`; `CI: 1` env; upload step with `if: failure()` for `.e2e/report.json` and `.e2e/results`; no `E2E_MODEL_` text in the workflow. Generalise `Workflow` type to several jobs without breaking the existing `check` tests.
+- [ ] **Step 2:** Add the job. Install Chrome headless shell Stable (Chrome for Testing) with its real sha256 and system libraries through a shared composite action; no placeholders. Set `CHROME_HEADLESS_SHELL_PATH`.
 - [ ] **Step 3:** Run `bun test tests/repo/ci.test.ts`, commit.
 
 ---

@@ -26,10 +26,10 @@ test("playwright is not added as a dependency", async () => {
 test("journey scripts create the data dir before running e2e", async () => {
   const pkg = await readJson<PackageJson>("package.json");
   expect(pkg.scripts?.["test:journeys"]).toBe(
-    "mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
+    "rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
   );
   expect(pkg.scripts?.["test:journeys:replay"]).toBe(
-    "mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
+    "rm -rf .e2e/data && mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
   );
 });
 

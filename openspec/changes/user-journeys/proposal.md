@@ -22,7 +22,7 @@ None. No requirement of `ui-shell-dialogs` changes; its scenarios are covered, n
 
 ## Impact
 
-- New dev dependencies (exact): `e2e`, `@e2e-dev/web`, `@e2e-dev/lightpanda`, `ai` (major 7), `@ai-sdk/openai-compatible`.
+- New dev dependencies (exact): `e2e`, `@e2e-dev/web`, `ai` (major 7), `@ai-sdk/openai-compatible`.
 - New files: `e2e.config.ts`, `e2e/model.ts`, `tests/journeys/`, `.e2e/cache/`.
 - Changed: `package.json` scripts, `.gitignore`, `.github/workflows/ci.yml`, `tests/repo/ci.test.ts`, `tests/repo/gitignore.test.ts`, `AGENTS.md`, two design docs.
 - Depends on merged `ui-shell-dialogs` (#49); unblocks every `ui-*` change and `notifications`.

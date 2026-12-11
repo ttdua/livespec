@@ -26,7 +26,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 - **THEN** the hook creates it through `seedProject` and the journey opens it with `app.open`, with no click, key press or form input made by the hook
 
 ### Requirement: Journey runner configuration
-`e2e.config.ts` SHALL declare one target named `web` with a Lightpanda engine, a fixed loopback `app.url` and `app.command` running the existing dev server with `--strictPort`, passing the app's variables by name in `inheritEnv`. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e`, `@e2e-dev/web`, `@e2e-dev/lightpanda`, `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.
+`e2e.config.ts` SHALL declare one target named `web` with a Chrome headless shell engine (Chrome for Testing, started from `CHROME_HEADLESS_SHELL_PATH`), a fixed loopback `app.url` and `app.command` running the existing dev server with `--strictPort`, passing the app's variables by name in `inheritEnv`. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e`, `@e2e-dev/web`, `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.
 
 #### Scenario: Cache committed, output ignored
 - **WHEN** the repository tests run
@@ -34,7 +34,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Pinned dependencies
 - **WHEN** the repository tests run
-- **THEN** the five dependencies are present in `package.json` with exact versions and no `playwright` dependency exists
+- **THEN** the four dependencies are present in `package.json` with exact versions and no `playwright` dependency exists
 
 ### Requirement: Model only locally
 `e2e/model.ts` SHALL read `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` from `process.env` only, with no dotenv and no `.env*` file. When `CI` is set, every model call MUST throw `CI_MODEL_CALL_FORBIDDEN`.
@@ -48,7 +48,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 - **THEN** every journey passes replayed from the cache and no model token is used
 
 ### Requirement: CI replay gate
-`.github/workflows/ci.yml` SHALL have a job that installs with the frozen lockfile, installs the pinned Lightpanda binary after checking its sha256, runs `test:journeys:replay` with `CI=1`, and uploads `.e2e/report.json` and `.e2e/results` when it fails. The workflow MUST NOT declare `E2E_MODEL_*` or any model key.
+`.github/workflows/ci.yml` SHALL have a job that installs with the frozen lockfile, installs the pinned Chrome headless shell binary and its system libraries after checking its sha256 (through a shared composite action that the `check` job also uses, so one browser serves both Playwright and e2e Army), runs `test:journeys:replay` with `CI=1`, and uploads `.e2e/report.json` and `.e2e/results` when it fails. The workflow MUST NOT declare `E2E_MODEL_*` or any model key.
 
 #### Scenario: CI job shape
 - **WHEN** `bun run test` runs

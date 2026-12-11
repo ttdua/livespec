@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [x] 1.1 Add the five dev dependencies with `bun add -d --exact` at the latest versions (`e2e` 0.26.1, `@e2e-dev/web` 0.17.2, `@e2e-dev/lightpanda` 0.0.3, `ai` 7.1.4, `@ai-sdk/openai-compatible` 3.0.104); no `playwright`
+- [x] 1.1 Add the dev dependencies with `bun add -d --exact` at the latest versions (`e2e` 0.26.1, `@e2e-dev/web` 0.17.2, `ai` 7.1.4, `@ai-sdk/openai-compatible` 3.0.104); no `playwright`
 - [x] 1.2 Add `e2e/model.ts` (env-only model, `CI_MODEL_CALL_FORBIDDEN` under `CI`)
-- [x] 1.3 Add `e2e.config.ts` (target `web`, Lightpanda, `127.0.0.1:4410`, dev command with `--strictPort`, `inheritEnv`, cache modes)
+- [x] 1.3 Add `e2e.config.ts` (target `web`, Chrome headless shell, `127.0.0.1:4410`, dev command with `--strictPort`, `inheritEnv`, cache modes)
 - [x] 1.4 Add scripts `test:journeys` and `test:journeys:replay` (create the data dir first) and the `.gitignore` rules `.e2e/*`, `!.e2e/cache/`
 - [x] 1.5 Repo tests: pinned dependencies, no `playwright`, ignore rules (`tests/repo/gitignore.test.ts`, `tests/repo/versions.test.ts` or a new `tests/repo/journeys.test.ts`)
 
@@ -30,7 +30,7 @@ Blocked by: 2
 
 Blocked by: 1
 
-- [x] 4.1 Add the `journeys` job to `.github/workflows/ci.yml` (frozen install, Lightpanda pinned with sha256, replay with `CI=1`, failure artifacts, no `E2E_MODEL_*`)
+- [x] 4.1 Add the `journeys` job to `.github/workflows/ci.yml` (frozen install, Chrome headless shell pinned with sha256, replay with `CI=1`, failure artifacts, no `E2E_MODEL_*`)
 - [x] 4.2 Extend `tests/repo/ci.test.ts` for the job, its order and the absence of model variables
 
 ## 5. Docs and convention
