@@ -1,0 +1,66 @@
+## ADDED Requirements
+
+### Requirement: Journeys cover user scenarios
+Business-logic user journeys SHALL live in `tests/journeys/**/*.journey.ts` and run with e2e Army in a real browser. Each journey MUST cover exactly one spec scenario whose actor is the user (`WHEN the user …`), MUST be titled `<Requirement> / <Scenario>` with the names used in the living spec, and no two journeys MUST cover the same scenario. A journey SHALL perform every user action with `agent.act` and check every result with a deterministic `expect`; it MUST NOT use `agent.assert`, `agent.waitFor` or `agent.extract`. Scenarios whose actor is not the user MUST NOT have a journey. The Playwright suite in `tests/e2e` SHALL stay and cover technical behaviour only.
+
+#### Scenario: Journey names a living scenario
+- **WHEN** `bun run test` runs and a journey title names no scenario of a spec under `openspec/specs/`, or two journeys name the same scenario
+- **THEN** a repository test fails
+
+#### Scenario: Actions through the agent, results through expect
+- **WHEN** a journey is reviewed
+- **THEN** every user action is an `agent.act` followed by an `expect` on the screen or browser, and no `agent.assert`, `agent.waitFor` or `agent.extract` is used
+
+### Requirement: Initial journeys
+The change SHALL provide one journey for each of these `ui-shell-dialogs` scenarios: Default view is Changes, Switching views, Unknown project (Project navigation); Related item stacks on top, Lower dialogs are inert (Dialog stack); Crumbs list the stack, Crumb returns to a dialog (Breadcrumb); Escape closes only the top, Back closes the top, Closing a deep-linked stack (Escape and Back close the top dialog); Draft survives closing, Draft survives a reload (Draft answers persist); Reloading a deep link reopens the stack (Deep links).
+
+#### Scenario: All initial journeys recorded
+- **WHEN** `bun run test:journeys` runs locally with a model configured
+- **THEN** all 13 journeys pass and write entries under `.e2e/cache/`
+
+### Requirement: Seeding outside the agent
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting; the hook MUST run identically in record and replay.
+
+#### Scenario: Seed does not operate the UI
+- **WHEN** a journey needs a project
+- **THEN** the hook creates it through `seedProject` and the journey opens it with `app.open`, with no click, key press or form input made by the hook
+
+### Requirement: Journey runner configuration
+`e2e.config.ts` SHALL declare one target named `web` with a Lightpanda engine, a fixed loopback `app.url` and `app.command` running the existing dev server with `--strictPort`, passing the app's variables by name in `inheritEnv`. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e`, `@e2e-dev/web`, `@e2e-dev/lightpanda`, `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.
+
+#### Scenario: Cache committed, output ignored
+- **WHEN** the repository tests run
+- **THEN** `.e2e/cache/x` is not ignored and `.e2e/report.json` is ignored
+
+#### Scenario: Pinned dependencies
+- **WHEN** the repository tests run
+- **THEN** the five dependencies are present in `package.json` with exact versions and no `playwright` dependency exists
+
+### Requirement: Model only locally
+`e2e/model.ts` SHALL read `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` from `process.env` only, with no dotenv and no `.env*` file. When `CI` is set, every model call MUST throw `CI_MODEL_CALL_FORBIDDEN`.
+
+#### Scenario: Missing cache entry in replay
+- **WHEN** one cache entry is removed and `bun run test:journeys:replay` runs
+- **THEN** it fails with `CI_MODEL_CALL_FORBIDDEN`
+
+#### Scenario: Replay without a model
+- **WHEN** `bun run test:journeys:replay` runs with the committed cache and no `E2E_MODEL_*` variable
+- **THEN** every journey passes replayed from the cache and no model token is used
+
+### Requirement: CI replay gate
+`.github/workflows/ci.yml` SHALL have a job that installs with the frozen lockfile, installs the pinned Lightpanda binary after checking its sha256, runs `test:journeys:replay` with `CI=1`, and uploads `.e2e/report.json` and `.e2e/results` when it fails. The workflow MUST NOT declare `E2E_MODEL_*` or any model key.
+
+#### Scenario: CI job shape
+- **WHEN** `bun run test` runs
+- **THEN** a repository test asserts the job, the order frozen install → browser install with checksum → replay, the failure artifact upload and the absence of `E2E_MODEL_*`
+
+#### Scenario: CI job passes without a secret
+- **WHEN** the CI job runs on the pull request
+- **THEN** it passes with no model secret declared
+
+### Requirement: Rule for later changes
+`AGENTS.md` SHALL document the commands `test:journeys` and `test:journeys:replay` and the rule that a change with user-facing scenarios adds one journey per scenario and commits the recorded cache in the same pull request. The design docs SHALL list `user-journeys` in wave 6 and in the `web-ui` module table (depending on `ui-shell-dialogs`) and name e2e Army as the user-journey runner in the Tests row of `30-platform.md` §1.
+
+#### Scenario: Convention documented
+- **WHEN** `bun run test` runs
+- **THEN** a repository test finds the two commands and the one-journey-per-scenario rule in `AGENTS.md`
