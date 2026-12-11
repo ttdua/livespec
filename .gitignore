@@ -11,5 +11,7 @@ dist/
 *.log
 /target
 test-results/
+.e2e/*
+!.e2e/cache/
 playwright-report/
 packages/forge/test/fixtures/github/*.tmp

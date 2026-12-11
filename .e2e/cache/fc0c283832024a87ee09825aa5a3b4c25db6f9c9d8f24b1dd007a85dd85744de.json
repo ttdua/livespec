@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-11T02:04:16.925Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Tab\" on link \"Fixture i1\"",
+        "target": {
+          "role": "link",
+          "name": "Fixture i1"
+        },
+        "key": "Tab"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Shift+Tab\" on link \"Fixture i1\"",
+        "target": {
+          "role": "link",
+          "name": "Fixture i1"
+        },
+        "key": "Shift+Tab"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on link \"Fixture i1\"",
+        "target": {
+          "role": "link",
+          "name": "Fixture i1"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/dialogs.journey.ts::Dialog%20stack%20%2F%20Lower%20dialogs%20are%20inert",
+      "targetId": "web",
+      "instructionDigest": "ad1918fb4023d2022a335074996aa2ae6545d22d1f6808b62e653681bc631b85",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Tab and Shift+Tab while the top Fixture i2 dialog was open, then pressed Escape. The top dialog closed and the lower Fixture i1 dialog remains open.",
+    "startPath": "/?d=fixture:i1&d=fixture:i2",
+    "endPath": "/?d=fixture%3Ai1",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture i1"
+      },
+      {
+        "text": "Details of fixture i1"
+      },
+      {
+        "text": "Spec i1"
+      },
+      {
+        "text": "Origin i1"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture i1"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec i1 open"
+      },
+      {
+        "role": "button",
+        "name": "fixture Origin i1 open"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture i2"
+      },
+      {
+        "text": "Details of fixture i2"
+      },
+      {
+        "role": "link",
+        "name": "Fixture i2"
+      },
+      {
+        "text": "Spec i2"
+      },
+      {
+        "text": "Origin i2"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture i2"
+      },
+      {
+        "role": "listitem",
+        "name": "Fixture i2"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec i2 open"
+      }
+    ],
+    "endWaitMs": 13062,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

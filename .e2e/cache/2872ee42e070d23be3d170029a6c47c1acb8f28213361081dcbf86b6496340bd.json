@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-11T02:03:15.932Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on heading \"Hello, livespec\"",
+        "target": {
+          "role": "heading",
+          "name": "Hello, livespec"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/escape-back.journey.ts::Escape%20and%20Back%20close%20the%20top%20dialog%20%2F%20Escape%20closes%20only%20the%20top",
+      "targetId": "web",
+      "instructionDigest": "e261e2b50e4dc6d044349f574332b8c71fcbf66a2f28833e4a922f1ef27fdcd5",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Escape once; the top dialog Fixture e3 closed and Fixture e2 remains open, confirming Escape closes only the top dialog.",
+    "startPath": "/?d=fixture:e1&d=fixture:e2&d=fixture:e3",
+    "endPath": "/?d=fixture%3Ae1&d=fixture%3Ae2",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture e2"
+      },
+      {
+        "text": "Details of fixture e2"
+      },
+      {
+        "text": "Spec e2"
+      },
+      {
+        "text": "Origin e2"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture e2"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec e2 open"
+      },
+      {
+        "role": "button",
+        "name": "fixture Origin e2 open"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture e3"
+      },
+      {
+        "text": "Details of fixture e3"
+      },
+      {
+        "role": "link",
+        "name": "Fixture e3"
+      },
+      {
+        "text": "Spec e3"
+      },
+      {
+        "text": "Origin e3"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture e3"
+      },
+      {
+        "role": "listitem",
+        "name": "Fixture e3"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec e3 open"
+      }
+    ],
+    "endWaitMs": 12389,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-11T02:03:35.891Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"after reload\" into textbox \"Notes\" in \"Fixture dr2\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Fixture dr2"
+        },
+        "value": "after reload"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on textbox \"Notes\" in \"Fixture dr2\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Fixture dr2"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/drafts-deep-links.journey.ts::Draft%20answers%20persist%20%2F%20Draft%20survives%20a%20reload",
+      "targetId": "web",
+      "instructionDigest": "207fdf5b4b157766f84cfd01780cdcead268e21f5c63ecde358cf3377a6f67de",
+      "paramsDigest": "e9382dd856014147477dd582d1197b1524dbd80ee76dbc08d8059d27f1604b2c",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered “after reload” in the Notes field and pressed Escape; the dialog closed and the page returned to /.",
+    "startPath": "/?d=fixture:dr2",
+    "endPath": "/",
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture dr2"
+      },
+      {
+        "text": "Details of fixture dr2"
+      },
+      {
+        "role": "link",
+        "name": "Fixture dr2"
+      },
+      {
+        "text": "0",
+        "testId": "version"
+      },
+      {
+        "text": "r pressed: 0"
+      },
+      {
+        "role": "radio",
+        "name": "Option A"
+      },
+      {
+        "text": "Option A"
+      },
+      {
+        "role": "radio",
+        "name": "Option B"
+      }
+    ],
+    "endWaitMs": 12879,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

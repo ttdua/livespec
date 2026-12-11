@@ -1,0 +1,38 @@
+name: chrome-headless-shell
+description: Install the pinned Chrome for Testing headless shell and export CHROME_HEADLESS_SHELL_PATH
+
+runs:
+  using: composite
+  steps:
+    - name: Install system libraries
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libglib2.0-0 libnspr4 libnss3 libatk1.0-0 libatk-bridge2.0-0 libdbus-1-3 libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libgbm1 libexpat1 libxcb1 libxkbcommon0 libasound2t64 libatspi2.0-0
+    - name: Download Chrome headless shell
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/chrome-headless-shell"
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir/chrome.zip" https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-headless-shell-linux64.zip
+    - name: Verify sha256
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/chrome-headless-shell"
+        echo "175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693  $dir/chrome.zip" | sha256sum -c -
+    - name: Unzip
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/chrome-headless-shell"
+        unzip -q "$dir/chrome.zip" -d "$dir"
+    - name: Check shared libraries and export path
+      shell: bash
+      run: |
+        bin="$RUNNER_TEMP/chrome-headless-shell/chrome-headless-shell-linux64/chrome-headless-shell"
+        missing="$(ldd "$bin" | grep "not found" || true)"
+        if [ -n "$missing" ]; then
+          echo "$missing"
+          exit 1
+        fi
+        "$bin" --version
+        echo "CHROME_HEADLESS_SHELL_PATH=$bin" >> "$GITHUB_ENV"
