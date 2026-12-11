@@ -25,6 +25,7 @@
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/decider": "workspace:*",
+    "@livespec/decider-system-one": "workspace:*",
     "@livespec/di": "workspace:*",
     "@livespec/durable-docs": "workspace:*",
     "@livespec/forge": "workspace:*",
