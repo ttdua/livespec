@@ -9,7 +9,7 @@ import { createSerial } from "./serial.ts";
 import { updatePack, type UpdateError } from "./update-pack.ts";
 
 export type PacksService = {
-  install(src: PackSource): Async<InstallResult, "invalid-manifest">;
+  install(src: PackSource): Async<InstallResult, "invalid-manifest" | "source-mismatch">;
   update(packId: string): Async<InstallResult, UpdateError>;
   resolvePin(projectId: ProjectId): Async<PackPin, "project-not-found" | "pack-not-installed">;
   list(projectId?: ProjectId): Promise<PackList>;

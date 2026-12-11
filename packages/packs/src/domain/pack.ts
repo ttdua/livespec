@@ -17,3 +17,10 @@ export type PackVersion = Readonly<{
   skills: readonly PackSkill[];
   installedAt: Date;
 }>;
+
+/** Exact source equality: git url and ref, folder path, or both bundled. */
+export function sameSource(a: PackSourceSpec, b: PackSourceSpec): boolean {
+  if (a.kind === "git") return b.kind === "git" && a.url === b.url && a.ref === b.ref;
+  if (a.kind === "folder") return b.kind === "folder" && a.path === b.path;
+  return b.kind === "bundled";
+}
