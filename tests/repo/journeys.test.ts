@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { type PackageJson, readJson } from "./helpers";
+import { resolve } from "node:path";
+import { ROOT, type PackageJson, readJson } from "./helpers";
+import { checkJourneys, parseScenarios } from "./journeys-check";
 
 const PINNED = {
   e2e: "0.26.1",
@@ -30,4 +32,42 @@ test("journey scripts create the data dir before running e2e", async () => {
   expect(pkg.scripts?.["test:journeys:replay"]).toBe(
     "mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
   );
+});
+
+const JOURNEYS = resolve(ROOT, "tests/journeys");
+const FIXTURES = resolve(ROOT, "tests/repo/fixtures/journeys");
+const scenarios = parseScenarios(
+  await Bun.file(resolve(ROOT, "openspec/specs/ui-shell-dialogs/spec.md")).text(),
+);
+
+test("living spec yields requirement / scenario pairs", () => {
+  expect(scenarios.has("Project navigation / Switching views")).toBe(true);
+});
+
+test("journeys name living scenarios once, use no agent.assert, and seed only via fixtures", async () => {
+  expect(await checkJourneys(JOURNEYS, scenarios)).toEqual([]);
+});
+
+test("checker accepts a well-formed journey", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good"), scenarios)).toEqual([]);
+});
+
+test("checker rejects an unknown scenario title", async () => {
+  const found = await checkJourneys(resolve(FIXTURES, "bad-title"), scenarios);
+  expect(found.some((p) => p.includes("unknown scenario"))).toBe(true);
+});
+
+test("checker rejects a scenario covered twice", async () => {
+  const found = await checkJourneys(resolve(FIXTURES, "bad-dup"), scenarios);
+  expect(found.some((p) => p.includes("duplicate"))).toBe(true);
+});
+
+test("checker rejects agent.assert/waitFor/extract", async () => {
+  const found = await checkJourneys(resolve(FIXTURES, "bad-agent"), scenarios);
+  expect(found.some((p) => p.includes("agent.assert"))).toBe(true);
+});
+
+test("checker rejects seed helpers calling other fixture functions", async () => {
+  const found = await checkJourneys(resolve(FIXTURES, "bad-seed"), scenarios);
+  expect(found).toContain("support/seed.ts: references fixture function bumpFixture");
 });
