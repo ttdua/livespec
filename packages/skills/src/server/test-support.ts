@@ -91,7 +91,7 @@ export async function buildLibrary(
     db: store.db,
     fetcher: createSourceFetcher(),
     materialiser: createMaterialiser(join(root, "skills")),
-    links: fsSkillLinks(),
+    links: fsSkillLinks(join(root, "skills")),
     excludes: okExcludes,
     scanner: new StaticSkillScanner([]),
     pack: emptyPackSkills,
