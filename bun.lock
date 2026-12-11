@@ -10,6 +10,7 @@
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/decider": "workspace:*",
+        "@livespec/decider-system-one": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
@@ -41,6 +42,7 @@
         "@livespec/adapter-bun": "workspace:*",
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
+        "@livespec/decider-system-one": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
         "@livespec/forge": "workspace:*",
@@ -100,6 +102,15 @@
       "name": "@livespec/decider",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+      },
+    },
+    "packages/decider-system-one": {
+      "name": "@livespec/decider-system-one",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/decider": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/di": {
@@ -359,6 +370,8 @@
     "@livespec/contracts": ["@livespec/contracts@workspace:packages/contracts"],
 
     "@livespec/decider": ["@livespec/decider@workspace:packages/decider"],
+
+    "@livespec/decider-system-one": ["@livespec/decider-system-one@workspace:packages/decider-system-one"],
 
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 

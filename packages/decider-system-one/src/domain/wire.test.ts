@@ -1,0 +1,210 @@
+import { describe, expect, test } from "bun:test";
+import type {
+  AgentId,
+  BuildModeRequest,
+  EffortDecisionRequest,
+  ModelScoringRequest,
+  SessionDecisionRequest,
+  SessionId,
+  UnitId,
+} from "@livespec/contracts";
+import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
+import { MODE_TARGETS } from "@livespec/decider";
+import { encodeDeciderContext } from "./context.ts";
+import { fromAnswers, toQuestions } from "./wire.ts";
+
+const A = { agentId: "agent-a" as AgentId, modelId: "m-a" };
+const B = { agentId: "agent-b" as AgentId, modelId: "m-b" };
+
+const session: SessionDecisionRequest = {
+  requestId: "r1",
+  role: "implementer",
+  phaseKind: "build",
+  needs: [{ tag: "backend", weight: "core" }],
+  mode: "standard",
+  frontierAllowed: false,
+  attempt: 2,
+  triedModels: [B],
+  implementerModel: A,
+  candidates: [
+    { model: A, tier: "broad", scores: { backend: 0.8 }, costPerMTokens: 3 },
+    { model: B, tier: "deep", scores: { backend: 0.9 } },
+  ],
+  offeredEfforts: ["low", "high"],
+  context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: ["payments"] }),
+};
+
+const effort: EffortDecisionRequest = {
+  requestId: "r2",
+  sessionId: "s1" as SessionId,
+  currentEffort: "medium",
+  offeredEfforts: ["low", "medium", "high", "xhigh"],
+  context: "",
+};
+
+const buildMode: BuildModeRequest = {
+  requestId: "r3",
+  unitId: "u1" as UnitId,
+  difficulty: "high",
+  tags: ["backend"],
+  unitCount: 3,
+  mainModel: A,
+  mainContextUsage: 0.4,
+};
+
+const scoring: ModelScoringRequest = { requestId: "r4", model: A };
+
+const probs = (keys: readonly string[], v = 0.25) => Object.fromEntries(keys.map((k) => [k, v]));
+const pick = (c: string, keys: readonly string[]) => ({
+  type: "choice",
+  choice: c,
+  confidence: 0.1,
+  probabilities: probs(keys),
+});
+
+describe("toQuestions", () => {
+  test("session: choice over candidate ids and over offered efforts", () => {
+    const w = toQuestions("session", session);
+    expect(w.questions["model"]?.type).toBe("choice");
+    expect(Object.keys(w.questions["model"]!.criteria)).toEqual(["agent-a/m-a", "agent-b/m-b"]);
+    expect(Object.keys(w.questions["effort"]!.criteria)).toEqual(["low", "high"]);
+  });
+
+  test("session state holds profile, mode, frontier, attempt, tried, implementer, candidates, context", () => {
+    const { state } = toQuestions("session", session);
+    expect(state).toMatchObject({
+      workProfile: { role: "implementer", phaseKind: "build", needs: session.needs },
+      mode: "standard",
+      frontierAllowed: false,
+      attempt: 2,
+      triedModels: ["agent-b/m-b"],
+      implementerModel: "agent-a/m-a",
+      targetMix: MODE_TARGETS.standard,
+      riskSignals: ["payments"],
+    });
+    expect((state["candidates"] as unknown[])[0]).toEqual({
+      id: "agent-a/m-a",
+      tier: "broad",
+      scores: { backend: 0.8 },
+      costPerMTokens: 3,
+    });
+  });
+
+  test("risk signals change only state", () => {
+    const other = {
+      ...session,
+      context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: [] }),
+    };
+    const a = toQuestions("session", session);
+    const b = toQuestions("session", other);
+    expect(a.questions).toEqual(b.questions);
+    expect(a.state).not.toEqual(b.state);
+  });
+
+  test("effort: offered efforts exactly, never max", () => {
+    const w = toQuestions("effort", effort);
+    expect(Object.keys(w.questions["effort"]!.criteria)).toEqual([...effort.offeredEfforts]);
+  });
+
+  test("build-mode: choice over build modes", () => {
+    const w = toQuestions("build-mode", buildMode);
+    expect(Object.keys(w.questions["buildMode"]!.criteria)).toEqual(["inline", "subagent"]);
+  });
+
+  test("scoring: tier choice and one noul per tag and trait", () => {
+    const w = toQuestions("scoring", scoring);
+    expect(w.questions["tier"]?.type).toBe("choice");
+    const nouls = Object.entries(w.questions).filter(([, q]) => q.type === "noul");
+    expect(nouls.map(([k]) => k)).toEqual([...CAPABILITY_TAGS, ...OPERATING_TRAITS]);
+  });
+});
+
+describe("fromAnswers", () => {
+  test("session returns the request's candidate", () => {
+    const r = fromAnswers("session", session, {
+      model: pick("agent-b/m-b", ["agent-a/m-a", "agent-b/m-b"]),
+      effort: pick("high", ["low", "high"]),
+    });
+    expect(r.ok && r.value.model).toBe(session.candidates[1]!.model);
+    expect(r.ok && r.value.effort).toBe("high");
+  });
+
+  test("effort choice carries probabilities", () => {
+    const r = fromAnswers("effort", effort, { effort: pick("high", effort.offeredEfforts) });
+    expect(r.ok && r.value.probabilities).toEqual(probs(effort.offeredEfforts));
+  });
+
+  test("effort answer without probabilities is ok and has none", () => {
+    const r = fromAnswers("effort", effort, { effort: { type: "choice", choice: "high" } });
+    expect(r.ok && r.value.effort).toBe("high");
+    expect(r.ok && "probabilities" in r.value).toBe(false);
+  });
+
+  test("session and build-mode answers without probabilities are ok", () => {
+    const s = fromAnswers("session", session, {
+      model: { type: "choice", choice: "agent-a/m-a" },
+      effort: { type: "choice", choice: "low" },
+    });
+    expect(s.ok).toBe(true);
+    const b = fromAnswers("build-mode", buildMode, {
+      buildMode: { type: "choice", choice: "inline" },
+    });
+    expect(b.ok).toBe(true);
+  });
+
+  test("choice outside the options is invalid-answer", () => {
+    const r = fromAnswers("effort", effort, { effort: pick("max", effort.offeredEfforts) });
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test.each([
+    ["wrong keys", { type: "choice", choice: "low", probabilities: { low: 1 } }],
+    [
+      "out of range",
+      { type: "choice", choice: "low", probabilities: probs(effort.offeredEfforts, 2) },
+    ],
+    ["wrong type", { type: "noul", noul: 0.5 }],
+    ["not object", 5],
+  ])("malformed effort answer %s", (_n, answer) => {
+    const r = fromAnswers("effort", effort, { effort: answer });
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test("build-mode", () => {
+    const r = fromAnswers("build-mode", buildMode, {
+      buildMode: pick("subagent", ["inline", "subagent"]),
+    });
+    expect(r.ok && r.value.buildMode).toBe("subagent");
+  });
+
+  const scoredAnswers = (noul: unknown) => ({
+    tier: pick("deep", ["basic", "broad", "deep", "frontier"]),
+    ...Object.fromEntries(
+      [...CAPABILITY_TAGS, ...OPERATING_TRAITS].map((k) => [k, { type: "noul", noul }]),
+    ),
+  });
+
+  test("scoring maps noul values to scores", () => {
+    const r = fromAnswers("scoring", scoring, scoredAnswers(0.7));
+    expect(r.ok && r.value.tier).toBe("deep");
+    expect(r.ok && r.value.scores.backend).toBe(0.7);
+  });
+
+  test("scoring tier without probabilities is ok", () => {
+    const r = fromAnswers("scoring", scoring, {
+      ...scoredAnswers(0.5),
+      tier: { type: "choice", choice: "deep" },
+    });
+    expect(r.ok && r.value.tier).toBe("deep");
+  });
+
+  test.each([[2], [Number.NaN], ["x"]])("malformed noul %p", (v) => {
+    const r = fromAnswers("scoring", scoring, scoredAnswers(v));
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+
+  test("answers not an object", () => {
+    const r = fromAnswers("effort", effort, null);
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+});

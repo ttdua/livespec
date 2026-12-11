@@ -97,6 +97,54 @@ describe("validateEffortDecision", () => {
   test("missing reason invalid", () => {
     expect(code(validateEffortDecision(effortReq, { effort: "low" }))).toBe("invalid-answer");
   });
+  test("offered probabilities are returned", () => {
+    const r = validateEffortDecision(effortReq, {
+      effort: "high",
+      reason: "x",
+      probabilities: { low: 0.4, high: 0.6 },
+    });
+    expect(r.ok && r.value).toEqual({
+      effort: "high",
+      reason: "x",
+      probabilities: { low: 0.4, high: 0.6 },
+    });
+  });
+  test("no probabilities returns none", () => {
+    const r = validateEffortDecision(effortReq, { effort: "high", reason: "x" });
+    expect(r.ok && "probabilities" in r.value).toBe(false);
+  });
+  test("probabilities missing an offered key invalid", () => {
+    const r = validateEffortDecision(effortReq, {
+      effort: "low",
+      reason: "x",
+      probabilities: { low: 1 },
+    });
+    expect(code(r)).toBe("invalid-answer");
+  });
+  test("probabilities naming an unoffered key invalid", () => {
+    const r = validateEffortDecision(effortReq, {
+      effort: "low",
+      reason: "x",
+      probabilities: { low: 0.5, high: 0.3, medium: 0.2 },
+    });
+    expect(code(r)).toBe("invalid-answer");
+  });
+  test("probability above 1 invalid", () => {
+    const r = validateEffortDecision(effortReq, {
+      effort: "low",
+      reason: "x",
+      probabilities: { low: 1.2, high: -0.2 },
+    });
+    expect(code(r)).toBe("invalid-answer");
+  });
+  test("NaN probability invalid", () => {
+    const r = validateEffortDecision(effortReq, {
+      effort: "low",
+      reason: "x",
+      probabilities: { low: Number.NaN, high: 0.5 },
+    });
+    expect(code(r)).toBe("invalid-answer");
+  });
 });
 
 describe("validateBuildModeDecision", () => {

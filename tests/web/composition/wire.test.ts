@@ -15,6 +15,7 @@ import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { inputsMigrations } from "@livespec/inputs";
+import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import { projectsMigrations } from "@livespec/projects";
@@ -43,6 +44,8 @@ import {
   AttentionSourceToken,
   ClockToken,
   DialogDraftsToken,
+  DeciderListToken,
+  DeciderStoreToken,
   DialogItemSourcesToken,
   DurableDocsToken,
   ForgeConnectionsToken,
@@ -86,6 +89,7 @@ const MODULES = [
   mcpMigrations,
   inputsMigrations,
   poolsMigrations,
+  decidersMigrations,
   usageMigrations,
   skillsMigrations,
   packsMigrations,
@@ -142,6 +146,87 @@ describe("wireApp", () => {
     });
     expect(added.ok).toBe(true);
     expect(bus.published[0]?.type).toBe("project.added");
+    await app.dispose();
+  });
+
+  test("decider list starts empty and seeds the effort parameters", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
+      entries: [],
+      strategy: "ordered",
+    });
+    const store = app.resolve(DeciderStoreToken);
+    await store.seed();
+    for (const mode of ["budget", "standard", "premium"] as const) {
+      expect((await store.getParameters(mode))?.mode).toBe(mode);
+    }
+    await app.dispose();
+  });
+
+  test("decider entries read their key from the injected environment", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const seen: Array<string | null> = [];
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      env: { SYSTEM_ONE_TEST_KEY: "key-from-deps-env" },
+      systemOneTransport: {
+        fetch: async (_url, init) => {
+          seen.push(new Headers(init.headers).get("authorization"));
+          return new Response("{}", { status: 500 });
+        },
+      },
+    });
+    const list = app.resolve(DeciderListToken);
+    const added = await list.addEntry({
+      id: "e1",
+      url: "https://decider.example.test/v1",
+      model: "m",
+      keyEnv: "SYSTEM_ONE_TEST_KEY",
+      timeoutMs: 1000,
+    });
+    expect(added.ok).toBe(true);
+    await list.decideEffort(
+      {
+        requestId: "r",
+        sessionId: idOf("session", "s1"),
+        currentEffort: "low",
+        offeredEfforts: ["low", "high"],
+        context: "",
+      },
+      {
+        projectId: idOf("project", "p"),
+        mode: "standard",
+        riskSignals: [],
+        supportedEfforts: ["low", "high"],
+        sessionKind: "main",
+        breaksCache: false,
+        milestone: { kind: "phase", id: "m-1" },
+        current: "low",
+        highest: "high",
+      },
+    );
+    expect(seen).toEqual(["Bearer key-from-deps-env"]);
     await app.dispose();
   });
 

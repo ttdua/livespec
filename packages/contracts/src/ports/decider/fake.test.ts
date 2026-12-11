@@ -77,6 +77,19 @@ describe("ScriptedDecider", () => {
     expect(req.candidates[0]?.model.modelId).toBe("m");
   });
 
+  test("a returned effort decision carries probabilities as a copy", async () => {
+    const decider = new ScriptedDecider();
+    const arranged = {
+      effort: "high",
+      reason: "x",
+      probabilities: { low: 0.2, high: 0.8 },
+    };
+    decider.answerNext("effort", arranged);
+    const result = await decider.decideEffort(effortReq);
+    arranged.probabilities.high = 0.1;
+    expect(result.ok && result.value.probabilities).toEqual({ low: 0.2, high: 0.8 });
+  });
+
   test("same calls give same results", async () => {
     const run = async () => {
       const decider = new ScriptedDecider();

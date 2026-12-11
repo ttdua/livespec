@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf, type ChangeId, type SessionId } from "@livespec/contracts";
+import type { DeciderEntry } from "../domain/entry.ts";
+import { EFFORT_SEED, type EffortParameters } from "../domain/effort-params.ts";
+import type { DecisionRecord } from "../domain/records.ts";
+import type { DeciderStore } from "../server/ports.ts";
+
+type Setup = () => Promise<{ store: DeciderStore; dispose(): Promise<void> }>;
+
+export const CHANGE_A = idOf("change", "change-a");
+export const CHANGE_B = idOf("change", "change-b");
+export const SESSION_1 = idOf("session", "session-1");
+export const SESSION_2 = idOf("session", "session-2");
+const PROJECT = idOf("project", "project-1");
+
+export function entryOf(id: string, position: number, overrides: Partial<DeciderEntry> = {}) {
+  return {
+    id,
+    url: `https://${id}.example.com/v1`,
+    model: `model-${id}`,
+    keyEnv: `KEY_${id.toUpperCase()}`,
+    timeoutMs: 5000,
+    enabled: true,
+    position,
+    ...overrides,
+  } satisfies DeciderEntry;
+}
+
+export function decisionOf(
+  id: string,
+  overrides: Partial<DecisionRecord> = {},
+  at = "2026-12-11T10:00:00.000Z",
+): DecisionRecord {
+  return {
+    id,
+    projectId: PROJECT,
+    changeId: CHANGE_A,
+    kind: "session",
+    requestId: `req-${id}`,
+    occurredAt: new Date(at),
+    entry: "one",
+    failedEntries: [],
+    answer: { model: "m" },
+    reason: "because",
+    ...overrides,
+  };
+}
+
+const params = (mode: EffortParameters["mode"], over: Partial<EffortParameters> = {}) => ({
+  ...EFFORT_SEED.find((p) => p.mode === mode)!,
+  ...over,
+});
+
+export function deciderStoreContract(setup: Setup): void {
+  describe("decider store contract", () => {
+    let store: DeciderStore;
+    let dispose: () => Promise<void>;
+    beforeEach(async () => {
+      ({ store, dispose } = await setup());
+    });
+    afterEach(() => dispose());
+
+    describe("entries", () => {
+      test("insert, list in position order and round trip", async () => {
+        const b = entryOf("b", 1, { enabled: false });
+        const a = entryOf("a", 0);
+        expect(await store.insertEntry(b)).toEqual({ ok: true, value: undefined });
+        await store.insertEntry(a);
+        expect(await store.listEntries()).toEqual([a, b]);
+      });
+
+      test("a duplicate id is entry-exists and leaves the stored entry", async () => {
+        await store.insertEntry(entryOf("a", 0));
+        const result = await store.insertEntry(entryOf("a", 1, { model: "other" }));
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe("entry-exists");
+        expect(await store.listEntries()).toEqual([entryOf("a", 0)]);
+      });
+
+      test("saveEntry overwrites the entry", async () => {
+        await store.insertEntry(entryOf("a", 0));
+        const edited = entryOf("a", 0, { model: "edited", enabled: false, timeoutMs: 1234 });
+        await store.saveEntry(edited);
+        expect(await store.listEntries()).toEqual([edited]);
+      });
+
+      test("removeEntry reports whether a row was removed", async () => {
+        await store.insertEntry(entryOf("a", 0));
+        expect(await store.removeEntry("a")).toBe(true);
+        expect(await store.removeEntry("a")).toBe(false);
+        expect(await store.listEntries()).toEqual([]);
+      });
+
+      test("reorder sets positions to the index in the list", async () => {
+        for (const [i, id] of ["a", "b", "c"].entries()) await store.insertEntry(entryOf(id, i));
+        await store.reorder(["c", "a", "b"]);
+        const listed = await store.listEntries();
+        expect(listed.map((e) => [e.id, e.position])).toEqual([
+          ["c", 0],
+          ["a", 1],
+          ["b", 2],
+        ]);
+      });
+
+      test("entries at the same position list in insertion order", async () => {
+        await store.insertEntry(entryOf("z", 0));
+        await store.insertEntry(entryOf("m", 0));
+        await store.insertEntry(entryOf("a", 0));
+        expect((await store.listEntries()).map((e) => e.id)).toEqual(["z", "m", "a"]);
+      });
+
+      test("reads are copies", async () => {
+        await store.insertEntry(entryOf("a", 0));
+        const listed = (await store.listEntries()) as DeciderEntry[];
+        (listed[0] as { model: string }).model = "mutated";
+        expect((await store.listEntries())[0]?.model).toBe("model-a");
+      });
+    });
+
+    describe("strategy", () => {
+      test("defaults to ordered", async () => {
+        expect(await store.getStrategy()).toBe("ordered");
+      });
+
+      test("set strategy is read back and can change again", async () => {
+        await store.setStrategy("round-robin");
+        expect(await store.getStrategy()).toBe("round-robin");
+        await store.setStrategy("random");
+        expect(await store.getStrategy()).toBe("random");
+      });
+    });
+
+    describe("effort parameters", () => {
+      test("nothing is stored before seeding", async () => {
+        expect(await store.getParameters("standard")).toBeUndefined();
+      });
+
+      test("seed writes the three mode rows", async () => {
+        await store.seed();
+        for (const mode of ["budget", "standard", "premium"] as const) {
+          expect(await store.getParameters(mode)).toEqual(params(mode));
+        }
+      });
+
+      test("seeding twice keeps edits", async () => {
+        await store.seed();
+        const edited = params("standard", { mediumMax: 1.5 });
+        expect(await store.saveParameters(edited)).toEqual({ ok: true, value: undefined });
+        await store.seed();
+        expect((await store.getParameters("standard"))?.mediumMax).toBe(1.5);
+        expect(await store.getParameters("budget")).toEqual(params("budget"));
+      });
+
+      test("seed fills only the missing modes", async () => {
+        const edited = params("premium", { highMax: 2.5 });
+        await store.saveParameters(edited);
+        await store.seed();
+        expect(await store.getParameters("premium")).toEqual(edited);
+        expect(await store.getParameters("budget")).toEqual(params("budget"));
+      });
+
+      test("cuts out of order are refused and the stored values stay", async () => {
+        await store.seed();
+        const result = await store.saveParameters(
+          params("standard", { lowMax: 1.5, mediumMax: 1.2 }),
+        );
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe("invalid-parameters");
+        expect(await store.getParameters("standard")).toEqual(params("standard"));
+      });
+
+      test("invalid parameters are refused before anything is stored", async () => {
+        const result = await store.saveParameters(params("budget", { lowerMargin: 2 }));
+        expect(result.ok).toBe(false);
+        expect(await store.getParameters("budget")).toBeUndefined();
+      });
+    });
+
+    describe("decisions", () => {
+      test("a decision round trips with dates, effort block, failed entries and answer", async () => {
+        const record = decisionOf("d1", {
+          sessionId: SESSION_1,
+          milestoneId: "phase:build",
+          kind: "effort",
+          entry: "two",
+          failedEntries: ["zeta", "alpha", "mid"],
+          answer: { effort: "high", nested: { list: [1, "x", null], flag: true } },
+          effort: {
+            probabilities: { low: 0.1, medium: 0.2, high: 0.6, xhigh: 0.1 },
+            score: 1.7,
+            params: params("standard"),
+            level: "high",
+            noop: false,
+          },
+        });
+        expect(await store.insertDecision(record)).toEqual({ ok: true, value: undefined });
+        const found = await store.findDecisionByMilestone(SESSION_1, "phase:build");
+        expect(found).toEqual(record);
+        expect(found?.occurredAt).toBeInstanceOf(Date);
+        expect((await store.listDecisions(CHANGE_A))[0]).toEqual(record);
+      });
+
+      test("a decision with no optional fields round trips", async () => {
+        const record = decisionOf("d1", { entry: "rules", answer: "plain" });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+      });
+
+      test("an undefined answer stays undefined and a null answer stays null", async () => {
+        await store.insertDecision(decisionOf("u", { answer: undefined }));
+        await store.insertDecision(decisionOf("n", { answer: null }));
+        const [u, n] = await store.listDecisions(CHANGE_A);
+        expect(u?.answer).toBeUndefined();
+        expect(n?.answer).toBeNull();
+      });
+
+      test("an effort block without probabilities or score and with noop round trips", async () => {
+        const record = decisionOf("d1", {
+          kind: "effort",
+          effort: { params: params("budget"), level: "low", noop: true },
+        });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+      });
+
+      test("a second insert for the same session milestone is decision-exists", async () => {
+        const first = decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" });
+        await store.insertDecision(first);
+        const second = await store.insertDecision(
+          decisionOf("d2", { sessionId: SESSION_1, milestoneId: "m1", entry: "other" }),
+        );
+        expect(second.ok).toBe(false);
+        if (!second.ok) expect(second.error.code).toBe("decision-exists");
+        expect(await store.findDecisionByMilestone(SESSION_1, "m1")).toEqual(first);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([first]);
+      });
+
+      test("the same milestone in another session, or another milestone, is allowed", async () => {
+        await store.insertDecision(decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" }));
+        const other = (s: SessionId, m: string, id: string) =>
+          store.insertDecision(decisionOf(id, { sessionId: s, milestoneId: m }));
+        expect((await other(SESSION_2, "m1", "d2")).ok).toBe(true);
+        expect((await other(SESSION_1, "m2", "d3")).ok).toBe(true);
+      });
+
+      test("decisions without a milestone are never deduplicated", async () => {
+        expect((await store.insertDecision(decisionOf("d1", { sessionId: SESSION_1 }))).ok).toBe(
+          true,
+        );
+        expect((await store.insertDecision(decisionOf("d2", { sessionId: SESSION_1 }))).ok).toBe(
+          true,
+        );
+      });
+
+      test("a repeated decision id is decision-exists", async () => {
+        await store.insertDecision(decisionOf("d1"));
+        const again = await store.insertDecision(decisionOf("d1", { reason: "again" }));
+        expect(again.ok).toBe(false);
+        if (!again.ok) expect(again.error.code).toBe("decision-exists");
+      });
+
+      test("findDecisionByMilestone is undefined when none is recorded", async () => {
+        expect(await store.findDecisionByMilestone(SESSION_1, "nope")).toBeUndefined();
+      });
+
+      test("listDecisions returns only the change's rows in time order, ties by insertion", async () => {
+        const at = (s: string) => `2026-12-11T10:00:0${s}.000Z`;
+        await store.insertDecision(decisionOf("late", {}, at("5")));
+        await store.insertDecision(decisionOf("tie-b", {}, at("2")));
+        await store.insertDecision(decisionOf("other", { changeId: CHANGE_B }, at("1")));
+        await store.insertDecision(decisionOf("early", {}, at("0")));
+        await store.insertDecision(decisionOf("tie-a", {}, at("2")));
+        const ids = (await store.listDecisions(CHANGE_A)).map((r) => r.id);
+        expect(ids).toEqual(["early", "tie-b", "tie-a", "late"]);
+        expect((await store.listDecisions(CHANGE_B)).map((r) => r.id)).toEqual(["other"]);
+        expect(await store.listDecisions("change-none" as ChangeId)).toEqual([]);
+      });
+    });
+  });
+}

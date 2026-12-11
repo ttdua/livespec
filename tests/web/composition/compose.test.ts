@@ -20,6 +20,7 @@ import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/se
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
+import { packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -41,6 +42,8 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   DialogDraftsToken,
+  DeciderListToken,
+  DeciderStoreToken,
   DialogItemSourcesToken,
   ClockToken,
   DurableDocsToken,
@@ -175,6 +178,13 @@ describe("composeApp", () => {
     app.resolve(SkillLibraryToken);
     app.resolve(PacksToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
+    expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
+      entries: [],
+      strategy: "ordered",
+    });
+    for (const mode of ["budget", "standard", "premium"] as const) {
+      expect((await app.resolve(DeciderStoreToken).getParameters(mode))?.mode).toBe(mode);
+    }
     app.resolve(DialogDraftsToken);
     app.resolve(DialogItemSourcesToken);
     app.resolve(AttentionSourceToken);
@@ -675,6 +685,33 @@ describe("composeApp", () => {
       .select(["state", "outcome", "reason"])
       .executeTakeFirstOrThrow();
     expect(row).toEqual({ state: "finished", outcome: "cannot-run", reason: "cancelled" });
+  });
+
+  test("a data directory migrated by every earlier release gains the deciders tables", async () => {
+    // Every module of a release without deciders; `decidersMigrations` must sort after all of them.
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const decider = app.resolve(DeciderStoreToken);
+    for (const mode of ["budget", "standard", "premium"] as const) {
+      expect((await decider.getParameters(mode))?.mode).toBe(mode);
+    }
   });
 
   test("a data directory migrated before the mcp module still starts", async () => {

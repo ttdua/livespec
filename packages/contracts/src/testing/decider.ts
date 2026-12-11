@@ -133,6 +133,22 @@ export function describeDeciderContract(
       expect(result.ok && result.value.effort).toBe("xhigh");
     });
 
+    test("effort probabilities are returned", async () => {
+      const { decider, backend } = await setup();
+      backend.answerNext("effort", {
+        effort: "high",
+        reason: "harder",
+        probabilities: { low: 0.1, medium: 0.2, high: 0.3, xhigh: 0.4 },
+      });
+      const result = await decider.decideEffort(effortRequest());
+      expect(result.ok && result.value.probabilities).toEqual({
+        low: 0.1,
+        medium: 0.2,
+        high: 0.3,
+        xhigh: 0.4,
+      });
+    });
+
     test("a build mode outside the set is invalid", async () => {
       const { decider, backend } = await setup();
       backend.answerNext("buildMode", { buildMode: "parallel", reason: "fast" });

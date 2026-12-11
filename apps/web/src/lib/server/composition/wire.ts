@@ -1,3 +1,4 @@
+import type { SystemOneTransport } from "@livespec/decider-system-one/server";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -138,6 +139,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
 
 export interface AppAdapters {
@@ -187,6 +189,10 @@ export interface AppAdapters {
   holderSources?: readonly HolderSource[];
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
+  /** Process environment that decider entries read their keys from; absent → empty. */
+  env?: Readonly<Record<string, string | undefined>>;
+  /** Absent → the platform `fetch`. */
+  systemOneTransport?: SystemOneTransport;
 }
 
 /**
@@ -366,7 +372,7 @@ export function wireApp(a: AppAdapters): Scope {
         createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
       ),
     );
-  return bindMcp(base, a)
+  return bindDeciders(bindMcp(base, a), a)
     .bind(GitToken, value(a.git))
     .bind(
       RepoWorkspaceToken,

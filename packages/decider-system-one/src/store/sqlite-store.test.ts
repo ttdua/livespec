@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { EFFORT_SEED } from "../domain/effort-params.ts";
+import {
+  CHANGE_A,
+  SESSION_1,
+  decisionOf,
+  deciderStoreContract,
+  entryOf,
+} from "../testing/store-contract.ts";
+import { decidersMigrations } from "./migrations.ts";
+import { sqliteDeciderStore } from "./sqlite-store.ts";
+import type { DecidersTables } from "./schema.ts";
+
+type Db = OutboxTables & DecidersTables;
+
+deciderStoreContract(async () => {
+  const store = await createTestStore<Db>({ modules: [decidersMigrations] });
+  return { store: sqliteDeciderStore(store.db), dispose: () => store.dispose() };
+});
+
+describe("sqlite decider store specifics", () => {
+  let store: TestStore<Db>;
+  beforeEach(async () => {
+    store = await createTestStore<Db>({ modules: [decidersMigrations] });
+  });
+  afterEach(() => store.dispose());
+
+  test("a milestone row written outside the store maps to decision-exists", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" }));
+    const result = await sqlite.insertDecision(
+      decisionOf("d2", { sessionId: SESSION_1, milestoneId: "m1" }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("decision-exists");
+  });
+
+  test("a duplicate entry row written outside the store maps to entry-exists", async () => {
+    await store.db
+      .insertInto("decider_entries")
+      .values({
+        id: "a",
+        url: "u",
+        model: "m",
+        key_env: "K",
+        timeout_ms: 1,
+        enabled: 1,
+        position: 0,
+      })
+      .execute();
+    const result = await sqliteDeciderStore(store.db).insertEntry(entryOf("a", 0));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("entry-exists");
+  });
+
+  test("a decision with corrupt JSON makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("bad"));
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ failed_entries: "{not json" })
+      .where("id", "=", "bad")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/decision bad/);
+  });
+
+  test("an unknown stored strategy makes getStrategy throw", async () => {
+    await store.db.insertInto("decider_settings").values({ key: "strategy", value: "x" }).execute();
+    await expect(sqliteDeciderStore(store.db).getStrategy()).rejects.toThrow(/strategy/);
+  });
+
+  test("seed writes the seed rows and keeps an edited row", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.saveParameters({ ...EFFORT_SEED[0]!, lowMax: 0.5 });
+    await sqlite.seed();
+    expect((await sqlite.getParameters(EFFORT_SEED[0]!.mode))?.lowMax).toBe(0.5);
+    expect(await sqlite.getParameters("premium")).toEqual(EFFORT_SEED[2]!);
+  });
+
+  test("the key value is never stored: entry rows hold only the variable name", async () => {
+    await sqliteDeciderStore(store.db).insertEntry(entryOf("a", 0));
+    const row = await store.db.selectFrom("decider_entries").selectAll().executeTakeFirstOrThrow();
+    expect(Object.keys(row)).toContain("key_env");
+    expect(Object.keys(row).some((k) => /secret|value|token/.test(k))).toBe(false);
+  });
+});

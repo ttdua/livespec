@@ -1,0 +1,311 @@
+## ADDED Requirements
+
+### Requirement: Decider list package
+The workspace SHALL provide `@livespec/decider-system-one` with a `domain` that imports only `@livespec/contracts`, `@livespec/decider` and relative modules and calls no `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`, a `server` entry (the list service, the System One client and a SQLite store under the migration set `deciders`), and a `fakes` entry with an in-memory store and a scripted transport. The in-memory and SQLite stores MUST pass the same store contract tests. A repository guard test SHALL enforce the purity rule on the `domain` code with comments stripped.
+
+#### Scenario: Stores behave alike
+- **WHEN** the store contract suite runs against the in-memory store and against the SQLite store on a test store
+- **THEN** both pass every test of the suite
+
+#### Scenario: Domain stays pure
+- **WHEN** the guard scans `packages/decider-system-one/src/domain`
+- **THEN** it reports no other import than `@livespec/contracts`, `@livespec/decider` and relative paths, and no impure call
+
+#### Scenario: Guard catches an impure call
+- **WHEN** the guard checks a domain file that contains `Math.random()`
+- **THEN** it reports that file
+
+### Requirement: Decider entries and strategy
+The list SHALL hold entries with a unique id, a URL, a model, the name of the environment variable that holds the API key, a timeout in milliseconds, an enabled flag and a position, and one strategy `ordered`, `round-robin` or `random`. An entry MUST be refused with `invalid-entry` and issues naming each bad field when its URL is not HTTPS or loopback (`localhost`, `127.0.0.0/8` or `[::1]`, checked on the parsed host), has a user name or password, when the key variable name is not a valid environment variable name, or when the model is empty or the timeout is not a positive integer. The key value MUST NOT be stored. The service SHALL add, edit, remove, enable or disable and reorder entries and set the strategy, serially, and an entry id MUST be unique (`entry-exists` otherwise). Rules SHALL always be the last fallback, built in, and MUST NOT be removable or listed as an editable entry.
+
+#### Scenario: Valid entry is added
+- **WHEN** an entry with URL `https://api.typesafe.ai/v1/systemone`, model `jev-latest`, key variable `TYPESAFE_API_KEY` and timeout 1500 is added
+- **THEN** the list holds it at the next position, enabled
+
+#### Scenario: Plain HTTP to a remote host is refused
+- **WHEN** an entry with URL `http://decider.example.com/v1` is added
+- **THEN** the result is `invalid-entry` with an issue on the URL field
+
+#### Scenario: Loopback HTTP is accepted
+- **WHEN** an entry with URL `http://127.0.0.1:8080/v1` is added
+- **THEN** the entry is stored
+
+#### Scenario: URL with credentials is refused
+- **WHEN** an entry with URL `https://user:secret@api.example.com/v1` is added
+- **THEN** the result is `invalid-entry` with an issue on the URL field
+
+#### Scenario: Bad key variable name is refused
+- **WHEN** an entry with key variable `my key` is added
+- **THEN** the result is `invalid-entry` with an issue on the key variable field
+
+#### Scenario: Empty model and bad timeout are refused
+- **WHEN** an entry with an empty model and timeout 0 is added
+- **THEN** the result is `invalid-entry` with an issue on the model field and one on the timeout field
+
+#### Scenario: Duplicate id is refused
+- **WHEN** an entry whose id already exists is added
+- **THEN** the result is `entry-exists` and the list is unchanged
+
+#### Scenario: Edit, disable, reorder and remove
+- **WHEN** an entry is edited, disabled, moved to the first position and then removed
+- **THEN** each change is stored and listed in position order, and the removed entry is no longer listed
+
+#### Scenario: Strategy is set
+- **WHEN** the strategy is set to `random`
+- **THEN** the list reports strategy `random`
+
+#### Scenario: Rules cannot be removed
+- **WHEN** the entries are listed and a removal of `rules` is attempted
+- **THEN** `rules` is not listed and the removal is refused with `not-found`
+
+### Requirement: Start order by strategy
+For each request the service SHALL order the enabled entries by their position and start at the entry the strategy gives: `ordered` always at the first; `round-robin` at the entry after the one that started the previous request (kept in memory and starting at the first entry after a restart), wrapping around; `random` at the enabled entry whose index an injected random source returns. The entries before the start MUST be asked after the others, in position order, so every enabled entry is tried once at most. Disabled entries SHALL be skipped and MUST NOT appear in `failedEntries`.
+
+#### Scenario: Ordered always starts first
+- **WHEN** three enabled entries A, B and C are asked for three requests with strategy `ordered`
+- **THEN** each request asks A first
+
+#### Scenario: Round-robin rotates the start
+- **WHEN** three requests are made with strategy `round-robin` and every entry answers
+- **THEN** the answering entries are A, B and C in that order, and a fourth request starts at A again
+
+#### Scenario: Random uses the injected source
+- **WHEN** the random source returns 1, then 2 for entries A, B and C with strategy `random`
+- **THEN** the first request starts at B and the second at C
+
+#### Scenario: Wrap around after the start
+- **WHEN** a request starts at B and B fails
+- **THEN** C is asked next, then A, then the rules
+
+#### Scenario: Disabled entry is skipped
+- **WHEN** B is disabled and A fails
+- **THEN** C is asked next and `failedEntries` lists only A
+
+### Requirement: Valid answer is final
+The service SHALL ask each entry once through `DeciderPort`. An entry that times out, fails, is unavailable or answers invalidly MUST be recorded as failed and the next entry asked. The first valid answer MUST be the decision: no rule runs before it to narrow, score or pre-pick, and none runs after it to raise, cap or replace it. For a session or build-mode decision the rules thunk given by the caller MUST be called only when every entry failed or none is enabled, once, and its result is the decision with entry `rules`. An effort re-decision and a scoring MUST NOT call rules: their failure is defined by their own requirements.
+
+#### Scenario: Timeout falls through to the next entry
+- **WHEN** entry A times out and entry B answers with an offered model and effort
+- **THEN** the decision is B's answer, entry `B`, `failedEntries` `["A"]`, and the rules thunk is never called
+
+#### Scenario: All entries fail
+- **WHEN** entries A and B both time out
+- **THEN** the rules thunk is called once, the decision comes from the rules with entry `rules` and `failedEntries` `["A","B"]`
+
+#### Scenario: No entry enabled
+- **WHEN** the list holds no enabled entry
+- **THEN** the rules thunk is called once and `failedEntries` is empty
+
+#### Scenario: Unoffered model is rejected
+- **WHEN** entry A answers a session request with a model that was not offered and entry B answers with an offered model
+- **THEN** A is recorded as failed, the decision is B's, and the unoffered model is never returned
+
+#### Scenario: Unoffered effort is rejected
+- **WHEN** entry A answers with an effort that was not offered
+- **THEN** A is recorded as failed and the next entry is asked
+
+#### Scenario: No rule after a valid answer
+- **WHEN** entry A answers a session request with an offered model and effort that the rules would not choose
+- **THEN** the decision holds exactly A's model and effort, and the rules thunk is never called
+
+### Requirement: System One transport
+The System One client SHALL send one POST per entry per decision, with the entry's model and the request, a bearer token read at call time from the entry's key variable through an injected environment reader, and no retry. It MUST NOT follow redirects, MUST abort at the entry's timeout including a stalled body, and MUST cap the response body at 262144 bytes. A missing or empty key MUST make the entry fail as `unavailable` without sending a request. A status outside 200 to 299, a redirect, an oversized body or a failed connection SHALL map to `unavailable`, a timeout to `timeout`, and a body that is not valid JSON or has no `answers` to `invalid-answer`. An error, span or log MUST NOT contain the key, a request header or the response body.
+
+#### Scenario: Request carries the bearer token
+- **WHEN** the client asks an entry whose key variable `TYPESAFE_API_KEY` holds `k1`
+- **THEN** one POST is sent with the header `Authorization: Bearer k1` and the entry's model
+
+#### Scenario: Missing key
+- **WHEN** the key variable is unset
+- **THEN** no request is sent and the result is `unavailable`
+
+#### Scenario: Redirect is not followed
+- **WHEN** the server answers `302`
+- **THEN** the result is `unavailable` and no second request is made
+
+#### Scenario: Stalled body times out
+- **WHEN** the server sends headers and then stalls past the timeout
+- **THEN** the result is `timeout`
+
+#### Scenario: Oversized body
+- **WHEN** the response body exceeds 262144 bytes
+- **THEN** the result is `unavailable`
+
+#### Scenario: Non-JSON body
+- **WHEN** the response body is not valid JSON
+- **THEN** the result is `invalid-answer`
+
+#### Scenario: Secrets never leak
+- **WHEN** a request fails with key `k1`, a header and a body
+- **THEN** the error message, the recorded failure and the span attributes contain none of them
+
+### Requirement: Request context
+A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, and the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
+
+#### Scenario: Offered efforts end at xhigh
+- **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
+- **THEN** the efforts sent to the decider are `low`, `high` and `xhigh`
+
+#### Scenario: Candidates pass through unchanged
+- **WHEN** three candidates are given to the service
+- **THEN** the request sent to each entry lists the same three candidates in the same order with their tier, scores and cost
+
+### Requirement: Effort score
+The effort score of an answer SHALL be `Σ rank(level) × P̂(level)` rounded to 3 decimals, with ranks `low` 0, `medium` 1, `high` 2 and `xhigh` 3 and `P̂` the answer's probabilities restricted to the offered levels and renormalised to sum 1. An answer with no probabilities, or whose offered probabilities sum to 0, MUST have no score.
+
+#### Scenario: Score from probabilities
+- **WHEN** the offered levels are `low`, `medium`, `high` and `xhigh` with probabilities 0.1, 0.2, 0.5 and 0.2
+- **THEN** the score is 1.8
+
+#### Scenario: Probabilities are renormalised
+- **WHEN** the offered levels are `low`, `high` and `xhigh` and the answer is valid with probabilities 0.1, 0.5 and 0.4 (sum 1)
+- **THEN** the score is 2.2, with the ranks of `high` and `xhigh` unchanged; probabilities that sum to 0.8 are scaled to sum 1 first
+
+#### Scenario: No probabilities
+- **WHEN** the answer carries only an effort
+- **THEN** it has no score
+
+### Requirement: Effort level from cut points
+The score mapping is part of the decider's decision, not a rule that overrides it. It SHALL apply to an effort decision (kind `effort`) only; a session decision keeps the effort of the valid answer unchanged. The level of an effort decision SHALL be taken from the score and the cut points `lowMax`, `mediumMax` and `highMax` of the project mode: `low` at or below `lowMax`, otherwise `medium` at or below `mediumMax`, otherwise `high` at or below `highMax`, otherwise `xhigh`. A current level of `max` or one the request did not offer SHALL be treated as `xhigh` for this comparison. When the mapped level is below the session's current level, the score MUST also be at most the upper cut of the target level minus `lowerMargin`, otherwise the current level is kept. A level that the request did not offer MUST be replaced by the nearest offered level, the lower one on a tie, before the lowering check. An answer without a score SHALL use its own level as is. The cut points and the margin MUST come from stored parameters, not from constants in the logic.
+
+#### Scenario: Seed cut points
+- **WHEN** no parameter was edited and scores 0.3, 0.7, 1.5 and 2.5 are mapped in mode `standard`
+- **THEN** the levels are `low`, `medium`, `high` and `xhigh`
+
+#### Scenario: Score at a cut goes to the lower level
+- **WHEN** the score is exactly 0.38 with the seed cut points
+- **THEN** the level is `low`
+
+#### Scenario: Lowering needs the margin
+- **WHEN** the current level is `high`, the score is 0.95 (target `medium`, upper cut 0.98) and `lowerMargin` is 0.1
+- **THEN** the level stays `high`; with score 0.85 (at most 0.98 − 0.1) it becomes `medium`
+
+#### Scenario: Raising has no margin
+- **WHEN** the current level is `low` and the score is 1.44
+- **THEN** the level is `high`
+
+#### Scenario: Edited parameters are used
+- **WHEN** `highMax` is stored as 2.2 and the score is 2.0
+- **THEN** the level is `high`, where the seed cut points would give `xhigh`
+
+#### Scenario: Level without a score
+- **WHEN** an answer carries effort `high` and no probabilities
+- **THEN** the level is `high`, with no score
+
+#### Scenario: Unoffered level is moved to the nearest
+- **WHEN** the score maps to `medium` and only `low`, `high` and `xhigh` are offered
+- **THEN** the level is `low`
+
+### Requirement: Effort parameter seed
+The store SHALL seed, for each project mode `budget`, `standard` and `premium`, `lowMax` 0.38, `mediumMax` 0.98, `highMax` 1.83 and `lowerMargin` 0.1, and MUST NOT overwrite a stored value when it seeds again. A stored value MUST be refused with `invalid-parameters` unless the cuts are finite numbers from 0 to 3 in the order `lowMax` < `mediumMax` < `highMax` and the margin is a finite number from 0 to 1. The seed SHALL be documented as taken from a pi coding workload, not from livespec.
+
+#### Scenario: Seeding twice keeps edits
+- **WHEN** `mediumMax` of `standard` is edited to 1.5 and the store is seeded again
+- **THEN** `mediumMax` is still 1.5
+
+#### Scenario: Cuts out of order are refused
+- **WHEN** `lowMax` 1.5 and `mediumMax` 1.2 are stored for a mode
+- **THEN** the result is `invalid-parameters` and the stored values are unchanged
+
+### Requirement: Effort re-decision policy
+The service SHALL ask the list for an effort during a session only when the session is a change main session or a Shaping session, its model is not flagged (the trait `effort-change-breaks-cache` is not true), and the input is a milestone of the closed list: a phase transition, a gate decision, or the answer to a stuck report or a scope decision. Other inputs, subagent sessions and flagged models MUST NOT cause a call. The policy SHALL be one call per milestone id, unique within a session: a repeated id returns the recorded decision without a call. Fix-loop round 5 (a fixed rule that applies to the implementer sessions of the fix loop, whatever their kind or model flag, and is checked before the other rules) MUST give `max` (or the model's highest supported level) with no call, recorded and published as a decision with entry `rules`. When the resulting level equals the current level the decision MUST be marked as a no-op. On failure of every entry, or on a timeout, the current level SHALL be kept, the rules MUST NOT run, and the milestone MUST NOT be retried.
+
+#### Scenario: Milestone of a main session
+- **WHEN** a phase transition of a change main session on an unflagged model is decided
+- **THEN** one effort request is sent to the list
+
+#### Scenario: Chat message never asks
+- **WHEN** the input is a user chat message
+- **THEN** no entry is called and the policy returns `keep`
+
+#### Scenario: Flagged model keeps its level
+- **WHEN** the model is flagged `effort-change-breaks-cache` and the input is not at fix round 5
+- **THEN** no entry is called and the policy returns `keep`
+
+#### Scenario: Subagent keeps its level
+- **WHEN** the session is a subagent and the input is not at fix round 5
+- **THEN** no entry is called and the policy returns `keep`
+
+#### Scenario: Dedupe on the milestone id
+- **WHEN** the same milestone id is decided twice
+- **THEN** the second result is the recorded decision and no entry is called
+
+#### Scenario: Same level is a no-op
+- **WHEN** the resulting level equals the current level
+- **THEN** the decision is recorded as a no-op
+
+#### Scenario: Fix round five is max
+- **WHEN** the policy is asked at fix round 5 for a model that supports `max`
+- **THEN** it returns `max`, no entry is called, and a decision with entry `rules` is recorded
+
+#### Scenario: Fix round five on a model without max
+- **WHEN** the model's highest supported level is `xhigh`
+- **THEN** the policy returns `xhigh`
+
+#### Scenario: Failure keeps the level
+- **WHEN** every entry times out for a milestone
+- **THEN** the current level is kept, the rules thunk is never called, one decision with entry `rules` and the failed entries is recorded and published, and a repeated request for that milestone id gives the same result without a call
+
+### Requirement: Build-mode and scoring decisions
+The service SHALL ask the list for a build mode per unit and for a model scoring, with the same walk, validation, recording and event as a session decision. A build-mode decision whose entries all failed SHALL be answered by the rules thunk of the caller. A scoring whose entries all failed MUST NOT use rules: the result is an error with code `unavailable`, and the decision is still recorded and published with entry `rules`. The service MUST NOT write a scoring into the pool; the caller applies it through `model-pools`, which keeps user values.
+
+#### Scenario: Build mode answered by an entry
+- **WHEN** entry A answers a build-mode request with `subagent`
+- **THEN** the decision is `subagent`, entry `A`, and the rules thunk is never called
+
+#### Scenario: Build mode falls back to rules
+- **WHEN** every entry fails a build-mode request
+- **THEN** the rules thunk is called once and its build mode is the decision with entry `rules`
+
+#### Scenario: Scoring with all entries failed
+- **WHEN** every entry times out on a scoring request
+- **THEN** the result is an error with code `unavailable`, and one decision with entry `rules` and the failed entries is recorded
+
+#### Scenario: Scoring is returned, not applied
+- **WHEN** entry A answers a scoring request
+- **THEN** the service returns the scoring and no pool value changes
+
+### Requirement: Recorded decisions and events
+Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason, and for an effort decision the probabilities, score, cut points, margin and level used. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error.
+
+#### Scenario: Decision recorded and published
+- **WHEN** entry B answers a session request after A timed out
+- **THEN** one record holds entry `B` and failed entries `["A"]`, and the bus received one `decider.decided` with `decision` `session`, `entry` `B` and `failedEntries` `["A"]`
+
+#### Scenario: Rules decision is published
+- **WHEN** every entry fails and the rules decide
+- **THEN** the event carries entry `rules` and all failed entries in order
+
+#### Scenario: Effort record keeps the data for tuning
+- **WHEN** an effort decision is recorded from an answer with probabilities
+- **THEN** the record holds the probabilities, the score, the cut points and margin used, and the level
+
+#### Scenario: Failing bus does not fail the decision
+- **WHEN** the bus rejects the publish
+- **THEN** the decision is still returned and recorded
+
+### Requirement: Decider list reads
+The service SHALL provide `listDeciders()`, returning every entry (id, URL, model, key variable name, timeout, enabled, position) and the strategy in one call and one store read per table, and `listDecisions(changeId)`, returning the recorded decisions of a change in time order, each with kind, answering entry or `rules`, failed entries, request id and instant, in one call and one read per table. Neither read MUST return a key value, and the number of reads MUST NOT depend on the number of rows.
+
+#### Scenario: List with strategy
+- **WHEN** three entries and strategy `round-robin` are stored
+- **THEN** `listDeciders()` returns the three entries in position order and the strategy, with no key value
+
+#### Scenario: Decisions of a change
+- **WHEN** a change has five recorded decisions and another change has two
+- **THEN** `listDecisions` of the first returns its five in time order and none of the other's
+
+#### Scenario: Reads do not grow with rows
+- **WHEN** `listDecisions` runs against 5 and against 500 decisions with a counting store
+- **THEN** both calls perform the same number of store reads
+
+### Requirement: Traced decisions
+Each decision SHALL run inside a span of the injected `Tracer` named `deciders.<kind>` (`session`, `effort`, `build-mode`, `scoring`), with the answering entry as attribute `decider.entry` and, when the decision failed, its error code as attribute `error.code`. Each asked entry SHALL be logged through the injected `Logger` with its id and outcome, and MUST NOT log the key, a header or the body.
+
+#### Scenario: Span of a decision
+- **WHEN** a session decision is answered by entry `B`
+- **THEN** the tracer recorded one span `deciders.session` with attribute `decider.entry` equal to `B`
+
+#### Scenario: Failed scoring span
+- **WHEN** a scoring fails with every entry
+- **THEN** the span `deciders.scoring` has attribute `error.code` equal to `unavailable`
