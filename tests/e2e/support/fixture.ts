@@ -21,6 +21,18 @@ export async function resetFixture(page: Page): Promise<void> {
   await evaluateReady(page, (m) => import(m).then((x) => x.resetFixture()), REMOTE);
 }
 
+export async function setRelatedRows(page: Page, id: string, count: number): Promise<void> {
+  await evaluateReady(
+    page,
+    ([m, id, count]) => import(m as string).then((x) => x.setRelatedRows({ id, count })),
+    [REMOTE, id, count] as const,
+  );
+}
+
+export async function fixtureLoads(page: Page): Promise<number> {
+  return evaluateReady(page, (m) => import(m).then((x) => x.fixtureLoads()), REMOTE);
+}
+
 export async function bumpFixture(page: Page, id: string): Promise<void> {
   await evaluateReady(page, ([m, i]) => import(m!).then((x) => x.bumpFixture(i)), [REMOTE, id]);
 }
