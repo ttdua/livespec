@@ -11,7 +11,7 @@
 - **Branch**: `change/ui-shell-dialogs-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `  - See `gh event listen --help` for other event types.`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/147`
 
 ---
 
