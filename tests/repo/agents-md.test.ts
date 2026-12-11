@@ -37,3 +37,10 @@ test("documents the Rustrak telemetry smoke check", () => {
   expect(start).toBeGreaterThanOrEqual(0);
   expect(agents.slice(start)).toContain("LIVESPEC_TELEMETRY_DSN");
 });
+
+test("documents the user-journey commands and rule", () => {
+  expect(agents).toContain("test:journeys");
+  expect(agents).toContain("test:journeys:replay");
+  expect(agents).toContain("one journey per scenario");
+  expect(agents).toContain(".e2e/cache/");
+});

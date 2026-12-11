@@ -13,12 +13,18 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
   5. `bun run build`: web app build
 - `bun run format`: write formatting with `oxfmt`
 - `bun run --filter @livespec/web dev`: start the web app dev server
+- `bun run test:journeys`: run the user journeys (e2e Army) and record missing cache entries; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
+- `bun run test:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
+- `bun run test:e2e`: Playwright technical checks. This and both `test:journeys*` scripts need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners)
 
 ## Layout
 
 - `apps/web`: SvelteKit 3 web app (`@livespec/web`)
 - `packages/*`: shared packages (`@livespec/<name>`), source in `src/`
 - `tests/repo`: repository invariant tests (manifests, CI, license, conventions)
+- `tests/journeys`: user journeys (`*.journey.ts`, e2e Army); `e2e/`: e2e Army support files
+- `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
+- `tests/e2e`: Playwright technical checks, not journeys
 - `scripts/design`: design helper scripts; not type-checked
 
 ## Adding a package
@@ -34,6 +40,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - English for code, docs, comments and commits.
 - Follow the `coding-standards` skill; use `ddd-standards` for business logic and `svelte-coding-standards` for Svelte code.
 - TDD: write the failing test first.
+- User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
