@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the five dev dependencies with `bun add -d --exact` at the latest versions (`e2e` 0.26.1, `@e2e-dev/web` 0.17.2, `@e2e-dev/lightpanda` 0.0.3, `ai` 7.1.4, `@ai-sdk/openai-compatible` 3.0.104); no `playwright`
-- [ ] 1.2 Add `e2e/model.ts` (env-only model, `CI_MODEL_CALL_FORBIDDEN` under `CI`)
-- [ ] 1.3 Add `e2e.config.ts` (target `web`, Lightpanda, `127.0.0.1:4410`, dev command with `--strictPort`, `inheritEnv`, cache modes)
-- [ ] 1.4 Add scripts `test:journeys` and `test:journeys:replay` (create the data dir first) and the `.gitignore` rules `.e2e/*`, `!.e2e/cache/`
-- [ ] 1.5 Repo tests: pinned dependencies, no `playwright`, ignore rules (`tests/repo/gitignore.test.ts`, `tests/repo/versions.test.ts` or a new `tests/repo/journeys.test.ts`)
+- [x] 1.1 Add the five dev dependencies with `bun add -d --exact` at the latest versions (`e2e` 0.26.1, `@e2e-dev/web` 0.17.2, `@e2e-dev/lightpanda` 0.0.3, `ai` 7.1.4, `@ai-sdk/openai-compatible` 3.0.104); no `playwright`
+- [x] 1.2 Add `e2e/model.ts` (env-only model, `CI_MODEL_CALL_FORBIDDEN` under `CI`)
+- [x] 1.3 Add `e2e.config.ts` (target `web`, Lightpanda, `127.0.0.1:4410`, dev command with `--strictPort`, `inheritEnv`, cache modes)
+- [x] 1.4 Add scripts `test:journeys` and `test:journeys:replay` (create the data dir first) and the `.gitignore` rules `.e2e/*`, `!.e2e/cache/`
+- [x] 1.5 Repo tests: pinned dependencies, no `playwright`, ignore rules (`tests/repo/gitignore.test.ts`, `tests/repo/versions.test.ts` or a new `tests/repo/journeys.test.ts`)
 
 ## 2. Seed helper and traceability test
 
