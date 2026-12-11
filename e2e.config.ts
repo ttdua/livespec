@@ -8,7 +8,7 @@ export default {
   targets: [
     {
       name: "web",
-      engine: web({ browser: chromeHeadless() }),
+      engine: web({ browser: chromeHeadless({ args: isCI() ? ["--no-sandbox"] : [] }) }),
       app: {
         url: "http://127.0.0.1:4410",
         command: {

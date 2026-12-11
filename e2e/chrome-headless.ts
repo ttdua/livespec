@@ -12,6 +12,8 @@ import path from "node:path";
 import type { BrowserProvider } from "@e2e-dev/web";
 
 const HOST = "127.0.0.1";
+// CI runners (Ubuntu 24.04) restrict the user namespaces the Chrome sandbox needs; e2e.config.ts
+// passes --no-sandbox there only.
 const STARTUP_TIMEOUT_MS = 15_000;
 const STOP_GRACE_MS = 5_000;
 

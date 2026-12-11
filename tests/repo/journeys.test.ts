@@ -70,3 +70,8 @@ test("checker rejects seed helpers calling other fixture functions", async () =>
   const found = await checkJourneys(resolve(FIXTURES, "bad-seed"), scenarios);
   expect(found).toContain("support/seed.ts: references fixture function bumpFixture");
 });
+
+test("the CI browser runs with --no-sandbox, the local one keeps its sandbox", async () => {
+  const config = await Bun.file(resolve(ROOT, "e2e.config.ts")).text();
+  expect(config).toContain('chromeHeadless({ args: isCI() ? ["--no-sandbox"] : [] })');
+});
