@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the optional `probabilities` to `EffortDecision` and validate it (keys equal the offered efforts, finite values 0..1) in `packages/contracts/src/ports/decider/` with failing tests first
-- [ ] 1.2 Make `ScriptedDecider` and the decider contract suite in `packages/contracts/src/testing/decider.ts` return a copy of the probabilities
+- [x] 1.1 Add the optional `probabilities` to `EffortDecision` and validate it (keys equal the offered efforts, finite values 0..1) in `packages/contracts/src/ports/decider/` with failing tests first
+- [x] 1.2 Make `ScriptedDecider` and the decider contract suite in `packages/contracts/src/testing/decider.ts` return a copy of the probabilities
 
 ## 2. Package scaffold, domain values and entry validation
 
