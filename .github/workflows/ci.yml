@@ -15,5 +15,25 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/chrome-headless-shell
       - run: bun run test:e2e
+
+  journeys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/chrome-headless-shell
+      - run: bun run test:journeys:replay
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: journeys-report
+          path: |
+            .e2e/report.json
+            .e2e/results
