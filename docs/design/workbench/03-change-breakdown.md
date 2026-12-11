@@ -1,6 +1,6 @@
 ---
 title: livespec workbench — change breakdown
-summary: The modules split into 54 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
+summary: The modules split into 55 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
 ---
 
 Status: **approved design reference** (2026-12-06, revised 2026-12-07: D29–D31). Each OpenSpec change cites the sections it implements.
@@ -26,7 +26,7 @@ same wave are independent of each other.
 - **Wave 3** (1): `app-config`
 - **Wave 4** (2): `composition-root`, `app-config-settings-view`
 - **Wave 5** (12): `observability`, `project-settings`, `durable-docs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`, `ui-shell-dialogs`
-- **Wave 6** (16): `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `web-remote-platform`, `inputs-remote-ready`, `references-remote-ready`, `durable-docs-remote-ready`, `model-pools-remote-ready`, `usage-remote-ready`, `project-settings-remote-ready`
+- **Wave 6** (17): `user-journeys`, `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `web-remote-platform`, `inputs-remote-ready`, `references-remote-ready`, `durable-docs-remote-ready`, `model-pools-remote-ready`, `usage-remote-ready`, `project-settings-remote-ready`
 - **Wave 7** (5): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-shell-dialogs-remote-ready`
 - **Wave 8** (8): `shaping`, `requests`, `ui-connections-projects`, `ui-timelines`, `ui-specs-view`, `ui-settings-pools`, `ui-usage`, `ui-settings-library`
 - **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`
@@ -134,18 +134,19 @@ same wave are independent of each other.
 | Change | Wave | Scope | Depends on |
 |---|---|---|---|
 | `ui-shell-dialogs` | 5 | Layout, two-panel dialog stack, breadcrumb, deep links, SSE, design system | `app-daemon`, `composition-root` |
-| `ui-connections-projects` | 8 | Connections, add project, project list | `ui-shell-dialogs`, `project-settings`, `forge-accounts`, `repo-workspace`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-board` | 9 | Shapings and Changes lists grouped by status and phase | `ui-shell-dialogs`, `shaping`, `change-lifecycle`, `ui-shell-dialogs-remote-ready` |
-| `ui-chat` | 10 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator`, `inputs-remote-ready`, `references-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-review-shaping-define` | 9 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-review-plan-build` | 10 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence`, `ui-shell-dialogs-remote-ready` |
-| `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge`, `ui-shell-dialogs-remote-ready` |
-| `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-specs-view` | 8 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one`, `model-pools-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `ui-usage` | 8 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics`, `usage-remote-ready`, `ui-shell-dialogs-remote-ready` |
-| `notifications` | 9 | Desktop notifications and tab badge | `requests`, `app-daemon` |
-| `ui-settings-library` | 8 | Settings for workflow packs, skills and MCP servers, app and project level; app settings page editing config.toml (telemetry DSN, log level) | `ui-shell-dialogs`, `workflow-packs`, `skill-library`, `mcp-library`, `app-config`, `app-config-settings-view`, `project-settings-remote-ready`, `ui-shell-dialogs-remote-ready` |
+| `user-journeys` | 6 | e2e Army user-journey harness, journeys of the shell scenarios, CI replay gate, rule for later ui-* changes | `ui-shell-dialogs` |
+| `ui-connections-projects` | 8 | Connections, add project, project list | `ui-shell-dialogs`, `project-settings`, `forge-accounts`, `repo-workspace`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-board` | 9 | Shapings and Changes lists grouped by status and phase | `ui-shell-dialogs`, `shaping`, `change-lifecycle`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-chat` | 10 | Chat dialog, widgets, @ references, routing display | `ui-shell-dialogs`, `references-search`, `orchestrator`, `inputs-remote-ready`, `references-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-review-shaping-define` | 9 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-review-plan-build` | 10 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-specs-view` | 8 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one`, `model-pools-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-usage` | 8 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics`, `usage-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `notifications` | 9 | Desktop notifications and tab badge | `requests`, `app-daemon`, `user-journeys` |
+| `ui-settings-library` | 8 | Settings for workflow packs, skills and MCP servers, app and project level; app settings page editing config.toml (telemetry DSN, log level) | `ui-shell-dialogs`, `workflow-packs`, `skill-library`, `mcp-library`, `app-config`, `app-config-settings-view`, `project-settings-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 
 ### Module `platform`
 
@@ -170,5 +171,5 @@ same wave are independent of each other.
 | `forge-accounts-remote-ready` | 6 | Stored scope reports, bounded check of all connections, connection events | `forge-accounts`, `app-events` |
 | `model-pools-remote-ready` | 6 | Publish pool changes | `model-pools`, `app-events` |
 | `usage-remote-ready` | 6 | Usage of many changes in one read, field issues, usage settings event | `usage-metrics`, `app-events` |
-| `ui-shell-dialogs-remote-ready` | 7 | Align the merged shell and dialogs with the remote functions rules | `ui-shell-dialogs`, `web-remote-platform` |
+| `ui-shell-dialogs-remote-ready` | 7 | Align the merged shell and dialogs with the remote functions rules | `ui-shell-dialogs`, `web-remote-platform`, `user-journeys` |
 

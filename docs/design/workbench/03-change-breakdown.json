@@ -352,6 +352,14 @@
  ],
  [
   "web-ui",
+  "user-journeys",
+  "e2e Army user-journey harness, journeys of the shell scenarios, CI replay gate, rule for later ui-* changes",
+  [
+   "ui-shell-dialogs"
+  ]
+ ],
+ [
+  "web-ui",
   "ui-connections-projects",
   "Connections, add project, project list",
   [
@@ -361,7 +369,8 @@
    "repo-workspace",
    "forge-accounts-remote-ready",
    "repo-workspace-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -372,7 +381,8 @@
    "ui-shell-dialogs",
    "shaping",
    "change-lifecycle",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -385,7 +395,8 @@
    "orchestrator",
    "inputs-remote-ready",
    "references-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -398,7 +409,8 @@
    "shaping",
    "durable-docs",
    "durable-docs-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -409,7 +421,8 @@
    "ui-shell-dialogs",
    "requests",
    "units-and-evidence",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -421,7 +434,8 @@
    "requests",
    "review-findings",
    "ship-and-merge",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -433,7 +447,8 @@
    "change-lifecycle",
    "session-pool",
    "inputs-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -444,7 +459,8 @@
    "ui-shell-dialogs",
    "durable-docs",
    "durable-docs-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -455,7 +471,8 @@
    "ui-shell-dialogs",
    "decider-system-one",
    "model-pools-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -466,7 +483,8 @@
    "ui-shell-dialogs",
    "usage-metrics",
    "usage-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -475,7 +493,8 @@
   "Desktop notifications and tab badge",
   [
    "requests",
-   "app-daemon"
+   "app-daemon",
+   "user-journeys"
   ]
  ],
  [
@@ -519,7 +538,8 @@
    "app-config",
    "app-config-settings-view",
    "project-settings-remote-ready",
-   "ui-shell-dialogs-remote-ready"
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
   ]
  ],
  [
@@ -622,7 +642,8 @@
   "Align the merged shell and dialogs with the remote functions rules",
   [
    "ui-shell-dialogs",
-   "web-remote-platform"
+   "web-remote-platform",
+   "user-journeys"
   ]
  ]
 ]

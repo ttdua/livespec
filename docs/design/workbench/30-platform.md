@@ -21,7 +21,7 @@ Status: **approved design reference** (2026-12-06).
 | Tool protocol | `@modelcontextprotocol/sdk`, streamable HTTP on `127.0.0.1` | |
 | pi adapter | Rust `pi-acp` (from buzz-pi-acp): `tokio`, the `agent-client-protocol` crate | separate binary |
 | Rendering | a markdown renderer + Shiki for code; a diff view component | |
-| Tests | `bun test` (unit, domain with in-memory fakes); Playwright or e2e Army for the UI; `cargo test` for pi-acp | |
+| Tests | `bun test` (unit, domain with in-memory fakes); e2e Army (`e2e`, `@e2e-dev/web`, Chrome headless shell) runs the user journeys, Playwright the technical UI checks; `cargo test` for pi-acp | |
 | Lint / format | **oxlint** and **oxfmt** | decided |
 
 ## 1b. Remote functions (decided)
