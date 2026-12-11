@@ -1,7 +1,7 @@
 # Apply Receipt
 
 **Change**: `ui-shell-dialogs-remote-ready`
-**Iteration**: `1`
+**Iteration**: `2`
 **Applied at**: `2026-12-11 17:45`
 **Executor**: `subagent-driven-development` (superspec.implementer per task, superspec.task-reviewer whole-branch)
 
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `4eb264c..3dc4032`
-- **Count**: `4`
+- **Range**: `4eb264c..8df8cf4`
+- **Count**: `7`
 
 ---
 
@@ -45,6 +45,10 @@
 | Task 3 | sequential | 57c50e2..5f11ef1 | whole-branch only | n/a |
 
 Whole-branch review (superspec.task-reviewer, 4eb264c..5f11ef1): approve with notes; medium finding 1 fixed (spec reworded). Open notes: idle test flakiness (SSE chunk parsing), duplicated span helper in remote-trace test.
+
+---
+
+Iteration 2: addressed the verify warnings and suggestions (idle test parses SSE frames split on a blank line and no longer requires exactly one data event; stream-span helper extracted in `remote-trace.test.ts`; `request-count.e2e.ts` waits for 3 quiet samples; `fixtureLoads` added to plan Contracts; design.md notes the idle test runs in the `unit` job).
 
 ---
 
