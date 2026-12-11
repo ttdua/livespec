@@ -53,6 +53,25 @@ async function addProject(
   return value;
 }
 
+/**
+ * Runs the pack guard OUTSIDE the settings unit: the guard queries through the outer store, which
+ * would deadlock inside a transaction. A missing project or stale version skips the guard so the
+ * unit reports not-found / settings-conflict; the unit re-checks the version when it saves.
+ */
+async function guardPackSwitch(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+  expectedVersion: number,
+  target: string | undefined,
+) {
+  if (deps.packGuard === undefined || target === undefined) return undefined;
+  const project = await deps.repos(deps.db).projects.findById(id);
+  if (project === undefined || project.settings.version !== expectedVersion) return undefined;
+  if (target === project.settings.value.workflowPack) return undefined;
+  const guarded = await deps.packGuard.check(id, target);
+  return guarded.ok ? undefined : guarded.error;
+}
+
 async function changeSettings(
   deps: ProjectServiceDeps,
   id: ProjectId,
@@ -61,6 +80,8 @@ async function changeSettings(
 ): Async<Project, ProjectErrorCode> {
   const patch = validateProjectSettingsPatch(patchInput);
   if (!patch.ok) return err(patch.error);
+  const refused = await guardPackSwitch(deps, id, expectedVersion, patch.value.workflowPack);
+  if (refused !== undefined) return err(refused);
   const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
     const { projects } = reposFor(deps.repos, uow);
     const project = await projects.findById(id);

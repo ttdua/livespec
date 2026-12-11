@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type IdGenerator } from "@livespec/contracts";
+import { domainError, err, idOf, ok, type IdGenerator, type ProjectId } from "@livespec/contracts";
+import type { WorkflowPackGuard } from "./guard.ts";
 import { apiRepo, setupServices } from "./test-support.ts";
 
 let current: Awaited<ReturnType<typeof setupServices>> | undefined;
@@ -115,6 +116,63 @@ describe("changeSettings", () => {
     const h = must(await s.projects.history(p.id));
     expect(h.map((e) => e.version)).toEqual([3, 2, 1]);
     expect(h[2]?.changed).toEqual([]);
+  });
+});
+
+describe("pack switch guard", () => {
+  const guard = (code?: "pack-switch-refused" | "pack-not-installed"): WorkflowPackGuard => ({
+    check: async () =>
+      code === undefined ? ok(undefined) : err(domainError(code, code, { holders: [] })),
+  });
+  const withGuard = async (code?: "pack-switch-refused" | "pack-not-installed") => {
+    const s = await setup({ packGuard: guard(code) });
+    return { s, p: must(await s.projects.add(apiRepo())) };
+  };
+  const untouched = async (s: Awaited<ReturnType<typeof setup>>, id: ProjectId) => {
+    expect(must(await s.projects.get(id)).settings.version).toBe(1);
+    expect(must(await s.projects.history(id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+  };
+
+  test("a refused switch stores nothing", async () => {
+    const { s, p } = await withGuard("pack-switch-refused");
+    const r = await s.projects.changeSettings(p.id, 1, { workflowPack: "superpowers" });
+    expect(!r.ok && r.error.code).toBe("pack-switch-refused");
+    await untouched(s, p.id);
+  });
+
+  test("an allowed switch is stored", async () => {
+    const { s, p } = await withGuard();
+    const r = must(await s.projects.changeSettings(p.id, 1, { workflowPack: "superpowers" }));
+    expect(r.settings.value.workflowPack).toBe("superpowers");
+    expect(s.bus.published[1]).toMatchObject({ payload: { changed: ["workflowPack"] } });
+  });
+
+  test("other settings are not guarded", async () => {
+    const { s, p } = await withGuard("pack-switch-refused");
+    expect(
+      must(await s.projects.changeSettings(p.id, 1, { mode: "premium" })).settings.version,
+    ).toBe(2);
+  });
+
+  test("the current pack is not guarded and stores nothing", async () => {
+    const { s, p } = await withGuard("pack-switch-refused");
+    must(await s.projects.changeSettings(p.id, 1, { workflowPack: "agent-skills" }));
+    await untouched(s, p.id);
+  });
+
+  test("a stale version conflicts before the guard", async () => {
+    const { s, p } = await withGuard("pack-switch-refused");
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    const r = await s.projects.changeSettings(p.id, 1, { workflowPack: "superpowers" });
+    expect(!r.ok && r.error.code).toBe("settings-conflict");
+  });
+
+  test("an uninstalled pack is refused", async () => {
+    const { s, p } = await withGuard("pack-not-installed");
+    const r = await s.projects.changeSettings(p.id, 1, { workflowPack: "ghost" });
+    expect(!r.ok && r.error.code).toBe("pack-not-installed");
+    await untouched(s, p.id);
   });
 });
 

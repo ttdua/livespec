@@ -27,6 +27,7 @@
     "@livespec/mcp": "workspace:*",
     "@livespec/mcp-library": "workspace:*",
     "@livespec/model-pools": "workspace:*",
+    "@livespec/packs": "workspace:*",
     "@livespec/projects": "workspace:*",
     "@livespec/references": "workspace:*",
     "@livespec/repo-git": "workspace:*",

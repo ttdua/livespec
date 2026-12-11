@@ -16,6 +16,7 @@
         "@livespec/mcp": "workspace:*",
         "@livespec/mcp-library": "workspace:*",
         "@livespec/model-pools": "workspace:*",
+        "@livespec/packs": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
@@ -44,6 +45,7 @@
         "@livespec/mcp": "workspace:*",
         "@livespec/mcp-library": "workspace:*",
         "@livespec/model-pools": "workspace:*",
+        "@livespec/packs": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
@@ -163,6 +165,16 @@
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
         "zod": "4.6.7",
+      },
+    },
+    "packages/packs": {
+      "name": "@livespec/packs",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/projects": "workspace:*",
+        "@livespec/skills": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/projects": {
@@ -343,6 +355,8 @@
     "@livespec/mcp-library": ["@livespec/mcp-library@workspace:packages/mcp-library"],
 
     "@livespec/model-pools": ["@livespec/model-pools@workspace:packages/model-pools"],
+
+    "@livespec/packs": ["@livespec/packs@workspace:packages/packs"],
 
     "@livespec/projects": ["@livespec/projects@workspace:packages/projects"],
 

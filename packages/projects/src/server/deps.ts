@@ -9,6 +9,7 @@ import type {
 import type { OutboxTables, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ProjectsTables } from "../store/schema.ts";
+import type { WorkflowPackGuard } from "./guard.ts";
 import type { RepositoryFactory } from "./ports.ts";
 
 export type ProjectServiceDeps = {
@@ -19,6 +20,8 @@ export type ProjectServiceDeps = {
   readonly bus: EventBus;
   readonly logger: Logger;
   readonly tracer: Tracer;
+  /** Checked before a project switches to a different workflow pack. */
+  readonly packGuard?: WorkflowPackGuard;
 };
 
 export type SettingsUnit = UnitOfWork<OutboxTables & ProjectsTables, DomainEvent>;

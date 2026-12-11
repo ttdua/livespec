@@ -21,6 +21,9 @@ import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
+import { installBundledPacks, packsMigrations } from "@livespec/packs";
+import { InMemoryHolderSource } from "@livespec/packs/fakes";
+import { file, skillMd } from "@livespec/skills/testing";
 import { skillsMigrations } from "@livespec/skills/server";
 import { transact } from "@livespec/store";
 import { usageMigrations } from "@livespec/usage";
@@ -49,6 +52,7 @@ import {
   McpHandlerToken,
   McpLibraryToken,
   ModelPoolsToken,
+  PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -84,6 +88,7 @@ const MODULES = [
   poolsMigrations,
   usageMigrations,
   skillsMigrations,
+  packsMigrations,
   mcpLibraryMigrations,
   dialogsMigrations,
 ];
@@ -179,6 +184,82 @@ describe("wireApp", () => {
     expect(planned.ok && planned.value.skipped).toEqual([
       { name: "docs", reason: "missing-variable", variables: ["DOCS_TOKEN"] },
     ]);
+    await app.dispose();
+  });
+
+  test("workflow packs: bundled pack, guard and pack skills", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const holders = new InMemoryHolderSource();
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      holderSources: [holders],
+    });
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const packs = app.resolve(PacksToken);
+    await installBundledPacks(packs);
+    const projects = app.resolve(ProjectsToken);
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    const projectId = added.value.id;
+
+    const pin = await packs.resolvePin(projectId);
+    if (!pin.ok) throw new Error(pin.error.code);
+    expect([pin.value.packId, pin.value.number]).toEqual(["agent-skills", 1]);
+
+    const prepared = await app.resolve(SkillLibraryToken).prepareSession({
+      sessionId: idOf("session", "s1"),
+      projectId,
+      agentId: idOf("agent", "pi"),
+      role: "main",
+      delivery: "inline",
+      pack: { versionId: pin.value.versionId, phaseId: "define" },
+    });
+    if (!prepared.ok) throw new Error(prepared.error.code);
+    expect(prepared.value.record.items[0]?.name).toBe("spec-driven-development");
+
+    const manifest = `name: other
+phases:
+  - id: build
+    kind: build
+    gate: self
+    checks: []
+    skills:
+      main:
+        required: [a]
+        optional: []
+    subagents: []
+    fragments: {}
+loops: {}
+limits: {}
+`;
+    const second = await packs.install({
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
+      snapshot: {
+        revision: "r1",
+        files: [file("manifest.yaml", manifest), file("skills/a/SKILL.md", skillMd("a"))],
+      },
+    });
+    expect(second.ok).toBe(true);
+
+    holders.add(projectId, { kind: "change", id: "c1", title: "Per-IP cap" });
+    const refused = await projects.changeSettings(projectId, 1, { workflowPack: "other" });
+    expect(!refused.ok && refused.error.code).toBe("pack-switch-refused");
     await app.dispose();
   });
 
@@ -712,4 +793,110 @@ describe("wireApp verify runner", () => {
     expect(rows[0]?.idempotency_key).toBe(`verify:${started.value.id}`);
     await app.dispose();
   });
+});
+
+describe("wireApp pack switch on real SQLite", () => {
+  const manifestOf = (name: string) => `name: ${name}
+phases:
+  - id: build
+    kind: build
+    gate: self
+    checks: []
+    skills:
+      main:
+        required: [a]
+        optional: []
+    subagents: []
+    fragments: {}
+loops: {}
+limits: {}
+`;
+  const setupSwitch = async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const bus = new InMemoryEventBus();
+    const holders = new InMemoryHolderSource();
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      holderSources: [holders],
+    });
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const packs = app.resolve(PacksToken);
+    await installBundledPacks(packs);
+    const installed = await packs.install({
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
+      snapshot: {
+        revision: "r1",
+        files: [
+          file("manifest.yaml", manifestOf("other")),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
+      },
+    });
+    if (!installed.ok) throw new Error(installed.error.code);
+    const projects = app.resolve(ProjectsToken);
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    return { ts, app, bus, holders, projects, id: added.value.id };
+  };
+  const published = (bus: InMemoryEventBus) =>
+    bus.published.filter((e) => e.type === "project.settings-changed").length;
+
+  test("an allowed switch is stored and published", async () => {
+    const { ts, app, bus, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    const r = await projects.changeSettings(id, 1, { workflowPack: "other" });
+    if (!r.ok) throw new Error(r.error.code);
+    expect(r.value.settings.version).toBe(2);
+    expect(r.value.settings.value.workflowPack).toBe("other");
+    expect(published(bus)).toBe(1);
+    await app.dispose();
+  }, 3000);
+
+  test("an uninstalled pack is refused and nothing is stored", async () => {
+    const { ts, app, bus, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    const r = await projects.changeSettings(id, 1, { workflowPack: "ghost" });
+    expect(!r.ok && r.error.code).toBe("pack-not-installed");
+    const h = await projects.history(id);
+    expect(h.ok && h.value).toHaveLength(1);
+    expect(published(bus)).toBe(0);
+    await app.dispose();
+  }, 3000);
+
+  test("a holder refusal stores nothing", async () => {
+    const { ts, app, bus, holders, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    holders.add(id, { kind: "change", id: "c1" });
+    const r = await projects.changeSettings(id, 1, { workflowPack: "other" });
+    expect(!r.ok && r.error.code).toBe("pack-switch-refused");
+    expect(published(bus)).toBe(0);
+    await app.dispose();
+  }, 3000);
+
+  test("a stale version conflicts before the guard", async () => {
+    const { ts, app, holders, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    const first = await projects.changeSettings(id, 1, { mode: "premium" });
+    expect(first.ok).toBe(true);
+    holders.add(id, { kind: "change", id: "c1" });
+    const r = await projects.changeSettings(id, 1, { workflowPack: "other" });
+    expect(!r.ok && r.error.code).toBe("settings-conflict");
+    await app.dispose();
+  }, 3000);
 });
