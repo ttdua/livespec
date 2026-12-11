@@ -56,4 +56,4 @@ Blocked by: 1, 3, 4, 5, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Bind the store, the HTTP client, the environment reader and the service in `apps/web/src/lib/server/composition/` from `AppConfig` without a new config key, and add a composition test
+- [x] 8.1 Bind the store, the HTTP client, the environment reader and the service in `apps/web/src/lib/server/composition/` from `AppConfig` without a new config key, and add a composition test
