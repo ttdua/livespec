@@ -19,12 +19,12 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Project navigation journeys (Default view is Changes, Switching views, Unknown project)
-- [ ] 3.2 Dialog stack and Breadcrumb journeys (Related item stacks on top, Lower dialogs are inert, Crumbs list the stack, Crumb returns to a dialog)
-- [ ] 3.3 Escape and Back journeys (Escape closes only the top, Back closes the top, Closing a deep-linked stack)
-- [ ] 3.4 Draft and Deep link journeys (Draft survives closing, Draft survives a reload, Reloading a deep link reopens the stack)
-- [ ] 3.5 Record all journeys locally, fix goals or escalate the browser per `design.md` (record the reason there), commit `.e2e/cache/`
-- [ ] 3.6 Verify replay: `test:journeys:replay` passes with no model; removing one entry fails with `CI_MODEL_CALL_FORBIDDEN` (restore it)
+- [x] 3.1 Project navigation journeys (Default view is Changes, Switching views, Unknown project)
+- [x] 3.2 Dialog stack and Breadcrumb journeys (Related item stacks on top, Lower dialogs are inert, Crumbs list the stack, Crumb returns to a dialog)
+- [x] 3.3 Escape and Back journeys (Escape closes only the top, Back closes the top, Closing a deep-linked stack)
+- [x] 3.4 Draft and Deep link journeys (Draft survives closing, Draft survives a reload, Reloading a deep link reopens the stack)
+- [x] 3.5 Record all journeys locally, fix goals or escalate the browser per `design.md` (record the reason there), commit `.e2e/cache/`
+- [x] 3.6 Verify replay: `test:journeys:replay` passes with no model; removing one entry fails with `CI_MODEL_CALL_FORBIDDEN` (restore it)
 
 ## 4. CI gate
 
