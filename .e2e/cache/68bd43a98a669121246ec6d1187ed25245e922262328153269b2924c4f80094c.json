@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-11T02:03:14.872Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"fixture Spec s1 open\" in \"Fixture s1\"",
+        "target": {
+          "role": "button",
+          "name": "fixture Spec s1 open",
+          "within": "Fixture s1"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/dialogs.journey.ts::Dialog%20stack%20%2F%20Related%20item%20stacks%20on%20top",
+      "targetId": "web",
+      "instructionDigest": "42d55e56e43aedbee35c08d2d18f8337735f9245bb88287f3d170661d01d8ac0",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the related item Spec s1; a new dialog for Fixture s1-spec opened on top of the existing Fixture s1 dialog.",
+    "startPath": "/?d=fixture:s1",
+    "endPath": "/?d=fixture%3As1&d=fixture%3As1-spec",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture s1-spec"
+      },
+      {
+        "text": "Details of fixture s1-spec"
+      },
+      {
+        "role": "link",
+        "name": "Fixture s1-spec"
+      },
+      {
+        "text": "Spec s1-spec"
+      },
+      {
+        "text": "Origin s1-spec"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture s1-spec"
+      },
+      {
+        "role": "listitem",
+        "name": "Fixture s1-spec"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec s1-spec open"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture s1"
+      },
+      {
+        "text": "Details of fixture s1"
+      },
+      {
+        "text": "Spec s1"
+      },
+      {
+        "text": "Origin s1"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture s1"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec s1 open"
+      },
+      {
+        "role": "button",
+        "name": "fixture Origin s1 open"
+      }
+    ],
+    "endWaitMs": 12646,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

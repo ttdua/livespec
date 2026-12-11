@@ -13,7 +13,7 @@ async function callFixture<T extends string | null>(browser: Browser, fn: Fixtur
     async (arg: { module: string; fn: string }) => {
       let mod: Record<string, () => Promise<string | null | undefined>>;
       try {
-        mod = await import(/* @vite-ignore */ arg.module);
+        mod = await import(/* @vite-ignore */ new URL(arg.module, location.href).href);
       } catch (cause) {
         throw new Error(`dev fixture module missing at ${arg.module}: ${String(cause)}`);
       }
