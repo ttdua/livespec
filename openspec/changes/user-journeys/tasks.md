@@ -37,5 +37,5 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 5.1 Document commands and the one-journey-per-scenario rule in `AGENTS.md`, with a repo test in `tests/repo/agents-md.test.ts`
-- [ ] 5.2 Update `docs/design/workbench/03-change-breakdown.md` (wave 6 list, `web-ui` table, dependants) and the Tests row of `30-platform.md` §1
+- [x] 5.1 Document commands and the one-journey-per-scenario rule in `AGENTS.md`, with a repo test in `tests/repo/agents-md.test.ts`
+- [x] 5.2 Update `docs/design/workbench/03-change-breakdown.md` (wave 6 list, `web-ui` table, dependants) and the Tests row of `30-platform.md` §1
