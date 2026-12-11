@@ -1,0 +1,64 @@
+import type { ModuleMigrations } from "@livespec/store";
+import { sql } from "kysely";
+
+export const decidersMigrations: ModuleMigrations = {
+  module: "deciders",
+  migrations: {
+    "202612110000_deciders_create_tables": {
+      up: async (trx) => {
+        await sql`
+          create table decider_entries (
+            id text primary key,
+            url text not null,
+            model text not null,
+            key_env text not null,
+            timeout_ms integer not null,
+            enabled integer not null,
+            position integer not null
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_settings (
+            key text primary key,
+            value text not null
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_effort_params (
+            mode text primary key,
+            low_max real not null,
+            medium_max real not null,
+            high_max real not null,
+            lower_margin real not null
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_decisions (
+            id text primary key,
+            project_id text not null,
+            change_id text,
+            session_id text,
+            milestone_id text,
+            kind text not null,
+            request_id text not null,
+            occurred_at text not null,
+            entry text not null,
+            failed_entries text not null,
+            answer text not null,
+            reason text not null,
+            effort text
+          )
+        `.execute(trx);
+        await sql`
+          create unique index decider_decisions_milestone
+          on decider_decisions (session_id, milestone_id)
+          where milestone_id is not null
+        `.execute(trx);
+        await sql`
+          create index decider_decisions_change
+          on decider_decisions (change_id, occurred_at)
+        `.execute(trx);
+      },
+    },
+  },
+};

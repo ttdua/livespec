@@ -1,0 +1,45 @@
+import type { DeciderEntry } from "../domain/entry.ts";
+import type { EffortParameters } from "../domain/effort-params.ts";
+import type { DecisionRecord } from "../domain/records.ts";
+import type { DeciderEntriesTable, DecisionsTable, EffortParamsTable } from "./schema.ts";
+
+/** Row codecs: domain values to table rows. Reads go through `parse-stored.ts`. */
+export function entryToRow(e: DeciderEntry): DeciderEntriesTable {
+  return {
+    id: e.id,
+    url: e.url,
+    model: e.model,
+    key_env: e.keyEnv,
+    timeout_ms: e.timeoutMs,
+    enabled: e.enabled ? 1 : 0,
+    position: e.position,
+  };
+}
+
+export function parametersToRow(p: EffortParameters): EffortParamsTable {
+  return {
+    mode: p.mode,
+    low_max: p.lowMax,
+    medium_max: p.mediumMax,
+    high_max: p.highMax,
+    lower_margin: p.lowerMargin,
+  };
+}
+
+export function decisionToRow(r: DecisionRecord): DecisionsTable {
+  return {
+    id: r.id,
+    project_id: r.projectId,
+    change_id: r.changeId ?? null,
+    session_id: r.sessionId ?? null,
+    milestone_id: r.milestoneId ?? null,
+    kind: r.kind,
+    request_id: r.requestId,
+    occurred_at: r.occurredAt.toISOString(),
+    entry: r.entry,
+    failed_entries: JSON.stringify(r.failedEntries),
+    answer: JSON.stringify(r.answer ?? null),
+    reason: r.reason,
+    effort: r.effort === undefined ? null : JSON.stringify(r.effort),
+  };
+}
