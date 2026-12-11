@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROOT } from "./helpers";
 
@@ -9,91 +10,174 @@ type Step = {
   if?: string;
   with?: Record<string, string>;
 };
-type Job = { steps: Step[] };
+type Job = {
+  needs?: string | string[];
+  if?: string;
+  steps?: Step[];
+  "timeout-minutes"?: number;
+};
 type Workflow = {
-  on: { pull_request?: unknown; push?: { branches?: string[] } };
+  on: {
+    pull_request?: unknown;
+    push?: { branches?: string[]; tags?: string[] };
+    workflow_dispatch?: unknown;
+  };
+  concurrency?: { group: string; "cancel-in-progress": boolean };
+  permissions?: Record<string, string>;
   jobs: Record<string, Job>;
 };
 type CompositeAction = { runs: { using: string; steps: Step[] } };
 
-const workflowText = await Bun.file(resolve(ROOT, ".github/workflows/ci.yml")).text();
-const actionText = await Bun.file(
-  resolve(ROOT, ".github/actions/chrome-headless-shell/action.yml"),
-).text();
-const workflow = Bun.YAML.parse(workflowText) as Workflow;
-const action = Bun.YAML.parse(actionText) as CompositeAction;
-const BROWSER_ACTION = "./.github/actions/chrome-headless-shell";
+const WORKFLOWS = resolve(ROOT, ".github/workflows");
+const load = async (path: string) => {
+  const text = await Bun.file(resolve(ROOT, path)).text();
+  return { text, doc: Bun.YAML.parse(text) as never };
+};
+const ci = await load(".github/workflows/ci.yml");
+const e2e = await load(".github/workflows/e2e.yml");
+const release = await load(".github/workflows/pi-acp-release.yml");
+const browser = await load(".github/actions/chrome-headless-shell/action.yml");
+const setupBun = await load(".github/actions/setup-bun/action.yml");
+const ciDoc = ci.doc as Workflow;
+const e2eDoc = e2e.doc as Workflow;
+const releaseDoc = release.doc as Workflow;
+const browserDoc = browser.doc as CompositeAction;
+const setupBunDoc = setupBun.doc as CompositeAction;
 
-const check = workflow.jobs.check as Job;
-const journeys = workflow.jobs.journeys as Job;
-const runs = (job: Job) => job.steps.map((step) => step.run ?? "");
-const indexOfUses = (job: Job, uses: string) => job.steps.findIndex((step) => step.uses === uses);
-const indexOfRun = (job: Job, run: string) => runs(job).indexOf(run);
+const SETUP = "./.github/actions/setup-bun";
+const BROWSER = "./.github/actions/chrome-headless-shell";
+const runs = (job: Job) => (job.steps ?? []).map((step) => step.run ?? "");
+const uses = (job: Job) => (job.steps ?? []).map((step) => step.uses ?? "");
+const needs = (job: Job) => [job.needs ?? []].flat();
 
-test("ci runs on pull requests and pushes to main", () => {
-  expect(workflow.on.pull_request).toBeDefined();
-  expect(workflow.on.push?.branches).toEqual(["main"]);
+test("workflow set is ci, e2e and pi-acp-release", () => {
+  expect(readdirSync(WORKFLOWS).sort()).toEqual(["ci.yml", "e2e.yml", "pi-acp-release.yml"]);
 });
 
-test("ci installs from the frozen lockfile and runs check", () => {
-  const install = indexOfRun(check, "bun install --frozen-lockfile");
-  expect(install).toBeGreaterThanOrEqual(0);
-  expect(indexOfRun(check, "bun run check")).toBeGreaterThan(install);
+test("ci runs on pull requests only, with cancelling concurrency and read-only permissions", () => {
+  expect(ciDoc.on.pull_request).toBeDefined();
+  expect(ciDoc.on.push).toBeUndefined();
+  expect(ciDoc.concurrency?.["cancel-in-progress"]).toBe(true);
+  expect(ciDoc.concurrency?.group).toContain("head_ref");
+  expect(ciDoc.permissions?.contents).toBe("read");
 });
 
-test("ci uses the Bun version from package.json in every job", () => {
-  for (const job of [check, journeys]) {
-    const setup = job.steps.find((step) => step.uses === "oven-sh/setup-bun@v2");
-    expect(setup?.with?.["bun-version-file"]).toBe("package.json");
+test("ci gates are independent parallel jobs", () => {
+  for (const name of ["lint", "unit", "build", "rust"]) {
+    const job = ciDoc.jobs[name] as Job;
+    expect(job).toBeDefined();
+    expect(needs(job)).toEqual(["changes"]);
+    expect(job["timeout-minutes"]).toBeGreaterThan(0);
+  }
+  expect(runs(ciDoc.jobs.lint as Job)).toEqual(
+    expect.arrayContaining(["bun run typecheck", "bun run lint", "bun run format:check"]),
+  );
+  expect(runs(ciDoc.jobs.unit as Job)).toContain("bun run test");
+  expect(runs(ciDoc.jobs.build as Job)).toContain("bun run build");
+});
+
+test("ci never runs e2e or journeys", () => {
+  expect(ci.text).not.toContain("test:e2e");
+  expect(ci.text).not.toContain("test:journeys");
+  expect(ci.text).not.toContain(BROWSER);
+});
+
+test("ci-ok needs every other job and fails on failure or cancel", () => {
+  const ok = ciDoc.jobs["ci-ok"] as Job;
+  const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
+  expect(needs(ok).sort()).toEqual(others.sort());
+  expect(ok.if).toBe("always()");
+  expect(runs(ok).join("\n")).toMatch(/failure.*cancelled|cancelled.*failure/);
+});
+
+test("rust job runs fmt, clippy and tests", () => {
+  const all = runs(ciDoc.jobs.rust as Job).join("\n");
+  expect(all).toContain("cargo fmt --all -- --check");
+  expect(all).toContain("cargo clippy --workspace --all-targets -- -D warnings");
+  expect(all).toContain("cargo test --workspace");
+});
+
+test("e2e runs on main and manual dispatch, never on pull requests", () => {
+  expect(e2eDoc.on.push?.branches).toEqual(["main"]);
+  expect(e2eDoc.on.workflow_dispatch).toBeDefined();
+  expect(e2eDoc.on.pull_request).toBeUndefined();
+  expect(e2eDoc.concurrency?.["cancel-in-progress"]).toBe(false);
+});
+
+test("e2e runs playwright and journeys replay in parallel and reports e2e-ok", () => {
+  const playwright = e2eDoc.jobs.playwright as Job;
+  const journeys = e2eDoc.jobs.journeys as Job;
+  expect(runs(playwright)).toContain("bun run test:e2e");
+  expect(runs(journeys)).toContain("bun run test:journeys:replay");
+  for (const job of [playwright, journeys]) {
+    expect(needs(job)).toEqual([]);
+    expect(uses(job)).toContain(BROWSER);
+  }
+  const ok = e2eDoc.jobs["e2e-ok"] as Job;
+  expect(needs(ok).sort()).toEqual(["journeys", "playwright"]);
+  expect(ok.if).toBe("always()");
+});
+
+test("journeys failure artifacts upload both report and results only on failure", () => {
+  const journeys = e2eDoc.jobs.journeys as Job;
+  const uploads = (journeys.steps ?? []).filter((step) =>
+    step.uses?.startsWith("actions/upload-artifact@"),
+  );
+  expect(uploads.length).toBe(1);
+  expect(uploads[0]?.if).toBe("failure()");
+  expect(uploads[0]?.with?.path).toContain(".e2e/report.json");
+  expect(uploads[0]?.with?.path).toContain(".e2e/results");
+});
+
+test("setup-bun action pins Bun from package.json and installs the frozen lockfile", () => {
+  expect(setupBunDoc.runs.using).toBe("composite");
+  expect(setupBun.text).toContain("bun-version-file: package.json");
+  expect(runs({ steps: setupBunDoc.runs.steps })).toContain("bun install --frozen-lockfile");
+});
+
+test("every bun job uses the shared setup action instead of inline setup", () => {
+  for (const job of [...Object.values(ciDoc.jobs), ...Object.values(e2eDoc.jobs)]) {
+    expect(runs(job)).not.toContain("bun install --frozen-lockfile");
+    expect(uses(job).some((u) => u.startsWith("oven-sh/setup-bun"))).toBe(false);
+  }
+  for (const name of ["lint", "unit", "build"]) {
+    expect(uses(ciDoc.jobs[name] as Job)).toContain(SETUP);
   }
 });
 
-test("ci runs e2e after check with the shared browser setup", () => {
-  const checkStep = indexOfRun(check, "bun run check");
-  const browser = indexOfUses(check, BROWSER_ACTION);
-  expect(browser).toBeGreaterThan(checkStep);
-  expect(indexOfRun(check, "bun run test:e2e")).toBeGreaterThan(browser);
+test("all third-party actions are pinned to a full commit SHA", () => {
+  const all = [ci.text, e2e.text, release.text, browser.text, setupBun.text].join("\n");
+  const refs = [...all.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1] as string);
+  expect(refs.length).toBeGreaterThan(0);
+  for (const ref of refs) {
+    if (ref.startsWith("./")) continue;
+    expect(ref).toMatch(/@[0-9a-f]{40}$/);
+  }
 });
 
-test("check job does not install Playwright browsers", () => {
-  expect(runs(check).some((run) => run.includes("playwright install"))).toBe(false);
-});
-
-test("journeys job replays journeys after install and browser setup", () => {
-  const install = indexOfRun(journeys, "bun install --frozen-lockfile");
-  const browser = indexOfUses(journeys, BROWSER_ACTION);
-  const replay = indexOfRun(journeys, "bun run test:journeys:replay");
-  expect(install).toBeGreaterThanOrEqual(0);
-  expect(browser).toBeGreaterThan(install);
-  expect(replay).toBeGreaterThan(browser);
+test("release preflight requires a green e2e-ok on the tagged commit before building", () => {
+  const preflight = releaseDoc.jobs.preflight as Job;
+  expect(preflight).toBeDefined();
+  expect(runs(preflight).join("\n")).toContain("e2e-ok");
+  expect(needs(releaseDoc.jobs.build as Job)).toContain("preflight");
 });
 
 test("browser action verifies a sha256 before unzip, checks libs and exports the path", () => {
-  expect(action.runs.using).toBe("composite");
-  const all = action.runs.steps.map((step) => step.run ?? "");
+  expect(browserDoc.runs.using).toBe("composite");
+  const all = browserDoc.runs.steps.map((step) => step.run ?? "");
   const verify = all.findIndex((run) => run.includes("sha256sum -c"));
   const unzip = all.findIndex((run) => run.includes("unzip"));
   expect(verify).toBeGreaterThanOrEqual(0);
   expect(unzip).toBeGreaterThan(verify);
-  expect(actionText).toMatch(/\b[0-9a-f]{64}\b/);
-  expect(actionText).toContain("chrome-for-testing-public/159.0.8154.59/linux64/");
-  expect(actionText).toContain('ldd "$bin" | grep "not found"');
-  expect(actionText).toContain("CHROME_HEADLESS_SHELL_PATH");
-  expect(actionText).toContain("$GITHUB_ENV");
-});
-
-test("journeys failure artifacts upload both report and results only on failure", () => {
-  const uploads = journeys.steps.filter((step) =>
-    step.uses?.startsWith("actions/upload-artifact@"),
-  );
-  expect(uploads.length).toBe(1);
-  const [upload] = uploads;
-  expect(upload?.if).toBe("failure()");
-  expect(upload?.with?.path).toContain(".e2e/report.json");
-  expect(upload?.with?.path).toContain(".e2e/results");
+  expect(browser.text).toMatch(/\b[0-9a-f]{64}\b/);
+  expect(browser.text).toContain("chrome-for-testing-public/159.0.8154.59/linux64/");
+  expect(browser.text).toContain('ldd "$bin" | grep "not found"');
+  expect(browser.text).toContain("CHROME_HEADLESS_SHELL_PATH");
+  expect(browser.text).toContain("$GITHUB_ENV");
 });
 
 test("ci never references model credentials", () => {
-  expect(workflowText).not.toContain("E2E_MODEL_");
-  expect(actionText).not.toContain("E2E_MODEL_");
+  for (const text of [ci.text, e2e.text, browser.text, setupBun.text]) {
+    expect(text).not.toContain("E2E_MODEL_");
+  }
 });
