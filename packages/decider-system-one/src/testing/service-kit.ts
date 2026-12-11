@@ -125,6 +125,8 @@ export type KitOptions = {
   store?: DeciderStore;
   entryIds?: readonly string[];
   random?: (n: number) => number;
+  /** Share across restarts so record ids stay unique. */
+  ids?: SequentialIdGenerator;
 };
 
 /** A decider list over scripted deciders (one per entry id), an in-memory bus and fakes. */
@@ -146,7 +148,7 @@ export async function buildKit(options: KitOptions = {}) {
     ports: (entry) => deciders[entry.id] ?? new ScriptedDecider(),
     random: options.random ?? (() => 0),
     clock,
-    ids: new SequentialIdGenerator(),
+    ids: options.ids ?? new SequentialIdGenerator(),
     bus,
     logger,
     tracer,

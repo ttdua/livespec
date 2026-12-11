@@ -121,6 +121,22 @@ describe("session walk", () => {
     expect(r.ok && [r.value.entry, r.value.failedEntries]).toEqual(["B", ["A"]]);
   });
 
+  test("a port that does not validate cannot leak an unoffered answer", async () => {
+    const k = await buildKit({ entryIds: ["A", "B"] });
+    k.deciders["A"]!.decideSession = async () => ({
+      ok: true,
+      value: { model: ref("zzz"), effort: "max", reason: "x" },
+    });
+    k.deciders["B"]!.answerNext("session", sessionAnswer);
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    expect(r.ok && [r.value.entry, r.value.failedEntries, r.value.value.model]).toEqual([
+      "B",
+      ["A"],
+      ref("m1"),
+    ]);
+    expect(JSON.stringify(await k.store.listDecisions(context().changeId!))).not.toContain("zzz");
+  });
+
   test("an adapter that throws counts as a failed entry", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.deciders["A"]!.decideSession = () => Promise.reject(new Error("boom"));

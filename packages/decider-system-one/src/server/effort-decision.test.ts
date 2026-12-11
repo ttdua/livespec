@@ -80,7 +80,7 @@ describe("effort decision", () => {
     const first = await k.list.decideEffort(req, context());
     const second = await k.list.decideEffort(req, context());
     expect(k.deciders["A"]!.requests).toHaveLength(1);
-    expect(second.ok && first.ok && second.value.recordId).toBe(first.value.recordId);
+    expect(second.ok && first.ok && second.value.recordId === first.value.recordId).toBe(true);
     expect(k.bus.published).toHaveLength(1);
   });
 
