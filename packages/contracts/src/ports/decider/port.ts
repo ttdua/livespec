@@ -54,6 +54,7 @@ export type EffortDecisionRequest = {
 export type EffortDecision = {
   readonly effort: Effort;
   readonly reason: string;
+  readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
 };
 
 export type BuildModeRequest = {

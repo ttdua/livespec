@@ -7,6 +7,7 @@ import {
   MODEL_TIERS,
   OPERATING_TRAITS,
   isOneOf,
+  type Effort,
   type Scored,
 } from "../../kernel/values.ts";
 import type {
@@ -66,7 +67,32 @@ export function validateEffortDecision(
   const effort = a["effort"];
   if (!isOneOf(req.offeredEfforts, effort)) return invalid("effort was not offered");
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");
-  return ok({ effort, reason: a["reason"] });
+  const probabilities = a["probabilities"];
+  if (probabilities === undefined) return ok({ effort, reason: a["reason"] });
+  const p = validateProbabilities(req.offeredEfforts, probabilities);
+  if (!p.ok) return p;
+  return ok({ effort, reason: a["reason"], probabilities: p.value });
+}
+
+function validateProbabilities(
+  offered: readonly Effort[],
+  input: unknown,
+): Result<Partial<Record<Effort, number>>, Invalid> {
+  const raw = asRecord(input);
+  if (raw === null) return invalid("probabilities must be an object");
+  const keys = Object.keys(raw);
+  if (keys.length !== offered.length || !offered.every((e) => keys.includes(e))) {
+    return invalid("probabilities must name exactly the offered efforts");
+  }
+  const copy: Partial<Record<Effort, number>> = {};
+  for (const effort of offered) {
+    const v = raw[effort];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
+      return invalid(`probability ${effort} must be in [0,1]`);
+    }
+    copy[effort] = v;
+  }
+  return ok(copy);
 }
 
 export function validateBuildModeDecision(
