@@ -15,9 +15,14 @@
     "test": "bun test",
     "build": "bun run --filter @livespec/web build",
     "test:e2e": "playwright test",
+    "test:journeys": "mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
+    "test:journeys:replay": "mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
   },
   "devDependencies": {
+    "@ai-sdk/openai-compatible": "3.0.104",
+    "@e2e-dev/lightpanda": "0.0.3",
+    "@e2e-dev/web": "0.17.2",
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/decider": "workspace:*",
@@ -39,6 +44,8 @@
     "@livespec/usage": "workspace:*",
     "@playwright/test": "1.65.2",
     "@types/bun": "1.4.5",
+    "ai": "7.1.4",
+    "e2e": "0.26.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "typescript": "6.0.3"

@@ -11,6 +11,13 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "tests"],
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/scripts",
+    "tests",
+    "e2e.config.ts",
+    "e2e"
+  ],
   "exclude": ["tests/repo/fixtures/remote-files"]
 }

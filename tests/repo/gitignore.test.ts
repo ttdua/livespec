@@ -14,6 +14,10 @@ test("generated and local files are ignored", () => {
     "packages/sample/dist/x",
     ".env",
     ".env.local",
+    ".e2e/report.json",
+    ".e2e/results/x",
+    ".e2e/logs/app.log",
+    ".e2e/data/x",
   ]) {
     expect({ path, ignored: isIgnored(path) }).toEqual({ path, ignored: true });
   }
@@ -21,4 +25,8 @@ test("generated and local files are ignored", () => {
 
 test("example env file is not ignored", () => {
   expect(isIgnored(".env.example")).toBe(false);
+});
+
+test("e2e replay cache is committed, not ignored", () => {
+  expect(isIgnored(".e2e/cache/x")).toBe(false);
 });
