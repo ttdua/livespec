@@ -39,9 +39,9 @@ Blocked by: 2
 
 Blocked by: 2, 3
 
-- [ ] 6.1 Define the store port and the shared store contract suite (entries, strategy, parameters, decisions, milestone lookup)
-- [ ] 6.2 Implement the in-memory store in `./fakes` and the scripted transport
-- [ ] 6.3 Implement the SQLite store and the `deciders` migration set (tables only; `store.seed()` writes the seed rows from `EFFORT_SEED`); run the contract suite against both
+- [x] 6.1 Define the store port and the shared store contract suite (entries, strategy, parameters, decisions, milestone lookup)
+- [x] 6.2 Implement the in-memory store in `./fakes` and the scripted transport
+- [x] 6.3 Implement the SQLite store and the `deciders` migration set (tables only; `store.seed()` writes the seed rows from `EFFORT_SEED`); run the contract suite against both
 
 ## 7. List service, reads, events and tracing
 
