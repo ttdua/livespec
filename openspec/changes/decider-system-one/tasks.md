@@ -25,8 +25,8 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Implement the start order for `ordered`, `round-robin` and `random` with an injected index source
-- [ ] 4.2 Implement the walk over entries (skip disabled, record failed in order, first valid answer final, rules thunk only for session and build-mode)
+- [x] 4.1 Implement the start order for `ordered`, `round-robin` and `random` with an injected index source
+- [x] 4.2 Implement the walk over entries (skip disabled, record failed in order, first valid answer final, rules thunk only for session and build-mode)
 
 ## 5. System One transport
 
