@@ -26,3 +26,8 @@ test("all zero gives undefined", () => {
 test("max is ignored", () => {
   expect(effortScore({ high: 1, max: 5 }, ["high", "max"])).toBe(2);
 });
+
+test("prototype keys are not levels", () => {
+  const offered = ["high", "toString", "constructor"] as never;
+  expect(effortScore({ high: 0.5, toString: 0.5, constructor: 0.5 } as never, offered)).toBe(2);
+});

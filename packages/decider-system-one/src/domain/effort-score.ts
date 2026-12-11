@@ -4,7 +4,7 @@ export const EFFORT_RANK = { low: 0, medium: 1, high: 2, xhigh: 3 } as const;
 export type RankedEffort = keyof typeof EFFORT_RANK;
 
 export function isRanked(effort: Effort): effort is RankedEffort {
-  return effort in EFFORT_RANK;
+  return Object.hasOwn(EFFORT_RANK, effort);
 }
 
 /** Expected rank of the answer, renormalised over the offered levels, rounded to 3 decimals. */

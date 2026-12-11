@@ -15,7 +15,14 @@ export type EffortParameters = {
   readonly lowerMargin: number;
 };
 
-/** Initial parameters, written into the store once by `seed()`. */
+/**
+ * Initial parameters, written into the store once by `seed()`.
+ *
+ * Taken from 1950 answered main decisions of the owner's pi-jev-pilot ledger (a pi coding
+ * workload, not livespec's). The cut points are the 40/60/90th percentiles of the effort
+ * score (a 40/20/30/10 mix of low/medium/high/xhigh). The three modes share the same values;
+ * this is a starting point for the later tune change.
+ */
 export const EFFORT_SEED: readonly EffortParameters[] = (
   ["budget", "standard", "premium"] as const
 ).map((mode) => ({ mode, lowMax: 0.98, mediumMax: 1.43, highMax: 2.06, lowerMargin: 0.1 }));
