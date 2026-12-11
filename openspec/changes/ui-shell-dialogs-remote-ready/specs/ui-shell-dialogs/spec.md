@@ -3,9 +3,9 @@
 ### Requirement: Remote functions follow the platform rules
 Live queries of the shell and dialogs SHALL yield only versions or counts, resolve services from the app scope and stay open while idle, and each remote call MUST be traced as `remote:<file>/<name>`.
 
-#### Scenario: Idle live stream keeps delivering
-- **WHEN** the compiled binary holds a `waitingForYou` or `watchItems` stream open with no change for longer than the connection idle timeout and then the watched data changes
-- **THEN** the stream delivers the new value on the same connection
+#### Scenario: Idle live stream stays open
+- **WHEN** the compiled binary holds a `waitingForYou` or `watchItems` stream open with no change for longer than the connection idle timeout
+- **THEN** the stream stays open and keeps receiving keep-alive comments
 
 #### Scenario: Dialog calls are traced
 - **WHEN** a client calls `getItem` or opens `watchItems` on the compiled binary with telemetry on

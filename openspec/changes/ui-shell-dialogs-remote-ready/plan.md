@@ -72,7 +72,7 @@ Files: modify `apps/web/src/lib/features/dev-fixture/server/fixture-source.ts`, 
 
 ## Scenario → test
 
-- Idle live stream keeps delivering → `tests/web/live/idle-stream.test.ts`
+- Idle live stream stays open → `tests/web/live/idle-stream.test.ts`
 - Dialog calls are traced → `tests/web/telemetry/remote-trace.test.ts` (`getItem`, `watchItems` cases)
 - Shared project id schema → `tests/web/shell/project-id.schema.test.ts` plus `tests/repo/remote-files.test.ts`
 - One and twenty related rows → `tests/e2e/request-count.e2e.ts`
