@@ -24,3 +24,7 @@ Audit of the five remote files (`dialogs/remote/{item,draft}`, `shell/remote/{at
 - A new test finds a real deviation → fix it in this change with a test first, or list it with its reason here.
 - 2-minute idle test slows CI → own file, runs in the compiled-binary job only.
 - Request counts are timing-sensitive → count after the dialog is ready and the network is quiet, compare totals of the same scenario.
+
+## Deviations
+
+- **Idle test cannot change data on the binary.** The compiled binary registers no dialog kind and no attention source (`noAttention`), and no HTTP path publishes `request.opened` (only the dev-only fixture remote does). `tests/web/live/idle-stream.test.ts` therefore proves the connection half of the scenario: `waitingForYou` and `watchItems` stay open past `IDLE_TIMEOUT_SECONDS` plus a margin and keep receiving keep-alive comments (`: heartbeat` from `withStreamHeartbeat`, `: keep-alive` from Kit; Kit's reset the heartbeat timer, so a comment arrives every 15 s). Delivery of a change itself stays covered by the `live-value` and `attention.service` unit tests. Reason: no runtime knob or test-only publish route may be added. Revisit when a real dialog kind or attention source ships in the binary.

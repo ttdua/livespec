@@ -153,3 +153,79 @@ test("remote calls and live streams reach the ingest under their function names"
     await ingest.stop();
   }
 });
+
+/** `[{ kind: "unknown", id: "a" }]` as devalue; the binary registers no dialog kind. */
+const UNKNOWN_REF = { kind: 2, id: 3 };
+const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
+
+/** The `remote:<file>/<name>` span of the request transaction for `url`, wherever it was sent. */
+const remoteSpan = (items: Item[], url: URL, name: string) =>
+  spansOf(requestTransaction(items, `GET ${url.pathname}`)?.payload ?? {}).find(
+    (s) => s.description === name,
+  );
+
+test("dialog calls getItem and watchItems are traced under their function names", async () => {
+  const ingest = await startFakeIngest();
+  const server = await launchServer({ LIVESPEC_TELEMETRY_DSN: ingest.dsn });
+  try {
+    const getUrl = remoteUrl(server.base, ITEM, "getItem", [{ kind: 1, id: 2 }, "unknown", "a"]);
+    const got = await fetch(getUrl);
+    const body = (await got.json()) as { type: string; data: string };
+    expect(body.type).toBe("result");
+    // Kit wraps the value; the unknown kind resolves to `null` (devalue slot 1 of the result).
+    expect((JSON.parse(body.data) as unknown[])[1]).toBeNull();
+
+    const watchUrl = remoteUrl(server.base, ITEM, "watchItems", [[1], UNKNOWN_REF, "unknown", "a"]);
+    const client = new AbortController();
+    const stream = await fetch(watchUrl, {
+      headers: { accept: "text/event-stream" },
+      signal: client.signal,
+    });
+    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toStartWith("data: ");
+    const watchRoot = await waitFor(
+      () => requestTransaction(itemsOf(ingest.envelopes()), `GET ${watchUrl.pathname}`),
+      "the watchItems request transaction",
+    );
+    const HOLD_MS = 1_000;
+    await Bun.sleep(HOLD_MS);
+    client.abort();
+    await reader.read().catch(() => undefined);
+    await Bun.sleep(200);
+    await server.stop();
+
+    const items = itemsOf(ingest.envelopes());
+    const names = transactions(items).map((i) => i.payload.transaction);
+    expect(remoteSpan(items, getUrl, `remote:${ITEM}/getItem`), names.join(", ")).toMatchObject({
+      op: "http.server.remote",
+      status: "ok",
+    });
+
+    const rootTrace = traceOf(watchRoot.payload);
+    const streamSpans = [
+      ...spansOf(watchRoot.payload)
+        .filter((s) => s.op === "http.server.stream")
+        .map((s) => ({ ...s, trace_id: rootTrace.trace_id })),
+      ...transactions(items)
+        .filter((i) => traceOf(i.payload).op === "http.server.stream")
+        .map((i) => ({
+          ...traceOf(i.payload),
+          description: String(i.payload.transaction),
+          timestamp: i.payload.timestamp,
+        })),
+    ].filter((s) => s.trace_id === rootTrace.trace_id);
+    expect(streamSpans, names.join(", ")).toHaveLength(1);
+    expect(streamSpans[0]).toMatchObject({
+      description: `remote:${ITEM}/watchItems`,
+      op: "http.server.stream",
+      status: "ok",
+    });
+    const end = Number((streamSpans[0] as { timestamp?: unknown }).timestamp);
+    expect(end - Number(watchRoot.payload.timestamp)).toBeGreaterThanOrEqual(
+      (HOLD_MS * 0.8) / 1000,
+    );
+  } finally {
+    await server.dispose();
+    await ingest.stop();
+  }
+});
