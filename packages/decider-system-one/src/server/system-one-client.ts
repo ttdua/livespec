@@ -34,16 +34,38 @@ function usableKey(key: string | undefined): key is string {
   return key !== undefined && key !== "" && !/\s/.test(key);
 }
 
+/** Collects cancel actions; once closed, later registrations run at once. */
+type Guard = { register(cancel: () => Promise<unknown> | void): void; close(): void };
+
+function createGuard(): Guard {
+  const cancels: (() => Promise<unknown> | void)[] = [];
+  let closed = false;
+  const run = (cancel: () => Promise<unknown> | void) => {
+    try {
+      void Promise.resolve(cancel()).catch(() => {});
+    } catch {
+      // cancelling is best effort
+    }
+  };
+  return {
+    register(cancel) {
+      if (closed) run(cancel);
+      else cancels.push(cancel);
+    },
+    close() {
+      closed = true;
+      cancels.splice(0).forEach(run);
+    },
+  };
+}
+
 /** Reads the body up to the cap; `undefined` when it is too large. */
-async function readCapped(
-  response: Response,
-  hold: (r: ReadableStreamDefaultReader<Uint8Array>) => void,
-): Promise<string | undefined> {
+async function readCapped(response: Response, guard: Guard): Promise<string | undefined> {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return undefined;
   if (response.body === null) return "";
   const reader = response.body.getReader();
-  hold(reader);
+  guard.register(() => reader.cancel());
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -80,7 +102,11 @@ type Exchange = {
   readonly payload: string;
 };
 
-async function exchange(x: Exchange, signal: AbortSignal, hold: Parameters<typeof readCapped>[1]) {
+async function exchange(
+  x: Exchange,
+  signal: AbortSignal,
+  guard: Guard,
+): Promise<Result<unknown, Fail>> {
   let response: Response;
   try {
     response = await x.transport.fetch(x.entry.url, {
@@ -97,13 +123,13 @@ async function exchange(x: Exchange, signal: AbortSignal, hold: Parameters<typeo
   } catch {
     return fail("unavailable", "System One request failed");
   }
+  guard.register(() => response.body?.cancel());
   if (response.status < 200 || response.status > 299) {
-    await response.body?.cancel().catch(() => {});
     return fail("unavailable", "System One returned a non-success status");
   }
   let text: string | undefined;
   try {
-    text = await readCapped(response, hold);
+    text = await readCapped(response, guard);
   } catch {
     return fail("unavailable", "System One body could not be read");
   }
@@ -114,19 +140,20 @@ async function exchange(x: Exchange, signal: AbortSignal, hold: Parameters<typeo
 /** One bounded call: timer, abort and a race so a stalled body cannot hang. */
 async function bounded(x: Exchange): Promise<Result<unknown, Fail>> {
   const controller = new AbortController();
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  const guard = createGuard();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<Result<never, Fail>>((resolve) => {
     timer = setTimeout(() => {
       controller.abort();
-      void reader?.cancel().catch(() => {});
+      guard.close();
       resolve(fail("timeout", "System One request timed out"));
     }, x.entry.timeoutMs);
   });
   try {
-    return await Promise.race([exchange(x, controller.signal, (r) => (reader = r)), timedOut]);
+    return await Promise.race([exchange(x, controller.signal, guard), timedOut]);
   } finally {
     clearTimeout(timer);
+    guard.close();
   }
 }
 
@@ -140,7 +167,7 @@ export function createSystemOneDecider(deps: {
 
   async function ask<K extends WireKind, D>(
     kind: K,
-    build: () => Parameters<typeof toQuestions<K>>[1],
+    request: Parameters<typeof toQuestions<K>>[1],
     map: (answers: unknown) => Result<D, DomainError<"invalid-answer">>,
   ): Async<D, DeciderErrorCode> {
     const done = (outcome: Outcome, result: Result<D, Fail>): Result<D, Fail> => {
@@ -151,7 +178,7 @@ export function createSystemOneDecider(deps: {
     if (!usableKey(key)) {
       return done("unavailable", fail("unavailable", "System One key is not available"));
     }
-    const wire = toQuestions(kind, build());
+    const wire = toQuestions(kind, request);
     const payload = JSON.stringify({ model: entry.model, ...wire });
     const raw = await bounded({ entry, key, transport, payload });
     if (!raw.ok) return done(raw.error.code, raw);
@@ -160,29 +187,9 @@ export function createSystemOneDecider(deps: {
   }
 
   return {
-    decideSession: (r) =>
-      ask(
-        "session",
-        () => r,
-        (a) => fromAnswers("session", r, a),
-      ),
-    decideEffort: (r) =>
-      ask(
-        "effort",
-        () => r,
-        (a) => fromAnswers("effort", r, a),
-      ),
-    decideBuildMode: (r) =>
-      ask(
-        "build-mode",
-        () => r,
-        (a) => fromAnswers("build-mode", r, a),
-      ),
-    scoreModel: (r) =>
-      ask(
-        "scoring",
-        () => r,
-        (a) => fromAnswers("scoring", r, a),
-      ),
+    decideSession: (r) => ask("session", r, (a) => fromAnswers("session", r, a)),
+    decideEffort: (r) => ask("effort", r, (a) => fromAnswers("effort", r, a)),
+    decideBuildMode: (r) => ask("build-mode", r, (a) => fromAnswers("build-mode", r, a)),
+    scoreModel: (r) => ask("scoring", r, (a) => fromAnswers("scoring", r, a)),
   };
 }

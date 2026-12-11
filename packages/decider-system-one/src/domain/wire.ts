@@ -172,7 +172,27 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 const inUnit = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
-type ChoiceAnswer = { choice: string; probabilities: Record<string, number> };
+type ChoiceAnswer = { choice: string; probabilities?: Record<string, number> };
+
+function readProbabilities(
+  value: unknown,
+  options: readonly string[],
+  key: string,
+): Result<Record<string, number>, Invalid> {
+  const p = asRecord(value);
+  if (p === null) return invalid(`${key} probabilities must be an object`);
+  const keys = Object.keys(p);
+  if (keys.length !== options.length || !options.every((o) => keys.includes(o))) {
+    return invalid(`${key} probabilities must name exactly the options`);
+  }
+  const copy: Record<string, number> = {};
+  for (const o of options) {
+    const v = p[o];
+    if (!inUnit(v)) return invalid(`${key} probability must be in [0,1]`);
+    copy[o] = v;
+  }
+  return { ok: true, value: copy };
+}
 
 function readChoice(
   answers: Answers,
@@ -185,19 +205,10 @@ function readChoice(
   if (typeof picked !== "string" || !options.includes(picked)) {
     return invalid(`${key} choice was not offered`);
   }
-  const p = asRecord(a["probabilities"]);
-  if (p === null) return invalid(`${key} probabilities missing`);
-  const keys = Object.keys(p);
-  if (keys.length !== options.length || !options.every((o) => keys.includes(o))) {
-    return invalid(`${key} probabilities must name exactly the options`);
-  }
-  const copy: Record<string, number> = {};
-  for (const o of options) {
-    const v = p[o];
-    if (!inUnit(v)) return invalid(`${key} probability must be in [0,1]`);
-    copy[o] = v;
-  }
-  return { ok: true, value: { choice: picked, probabilities: copy } };
+  if (a["probabilities"] === undefined) return { ok: true, value: { choice: picked } };
+  const p = readProbabilities(a["probabilities"], options, key);
+  if (!p.ok) return p;
+  return { ok: true, value: { choice: picked, probabilities: p.value } };
 }
 
 function readNoul(answers: Answers, key: string): Result<number, Invalid> {
@@ -228,7 +239,9 @@ function effortFrom(r: EffortDecisionRequest, answers: Answers) {
   return validateEffortDecision(r, {
     effort: effort.value.choice,
     reason: REASON,
-    probabilities: effort.value.probabilities,
+    ...(effort.value.probabilities === undefined
+      ? {}
+      : { probabilities: effort.value.probabilities }),
   });
 }
 

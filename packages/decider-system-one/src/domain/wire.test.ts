@@ -134,6 +134,24 @@ describe("fromAnswers", () => {
     expect(r.ok && r.value.probabilities).toEqual(probs(effort.offeredEfforts));
   });
 
+  test("effort answer without probabilities is ok and has none", () => {
+    const r = fromAnswers("effort", effort, { effort: { type: "choice", choice: "high" } });
+    expect(r.ok && r.value.effort).toBe("high");
+    expect(r.ok && "probabilities" in r.value).toBe(false);
+  });
+
+  test("session and build-mode answers without probabilities are ok", () => {
+    const s = fromAnswers("session", session, {
+      model: { type: "choice", choice: "agent-a/m-a" },
+      effort: { type: "choice", choice: "low" },
+    });
+    expect(s.ok).toBe(true);
+    const b = fromAnswers("build-mode", buildMode, {
+      buildMode: { type: "choice", choice: "inline" },
+    });
+    expect(b.ok).toBe(true);
+  });
+
   test("choice outside the options is invalid-answer", () => {
     const r = fromAnswers("effort", effort, { effort: pick("max", effort.offeredEfforts) });
     expect(!r.ok && r.error.code).toBe("invalid-answer");
@@ -170,6 +188,14 @@ describe("fromAnswers", () => {
     const r = fromAnswers("scoring", scoring, scoredAnswers(0.7));
     expect(r.ok && r.value.tier).toBe("deep");
     expect(r.ok && r.value.scores.backend).toBe(0.7);
+  });
+
+  test("scoring tier without probabilities is ok", () => {
+    const r = fromAnswers("scoring", scoring, {
+      ...scoredAnswers(0.5),
+      tier: { type: "choice", choice: "deep" },
+    });
+    expect(r.ok && r.value.tier).toBe("deep");
   });
 
   test.each([[2], [Number.NaN], ["x"]])("malformed noul %p", (v) => {

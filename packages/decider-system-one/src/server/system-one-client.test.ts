@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentId, EffortDecisionRequest, Logger } from "@livespec/contracts";
-import type { SessionId } from "@livespec/contracts";
+import type { EffortDecisionRequest, Logger, SessionId } from "@livespec/contracts";
 import type { DeciderEntry } from "../domain/entry.ts";
 import { createSystemOneDecider, type SystemOneTransport } from "./system-one-client.ts";
 
@@ -24,7 +23,6 @@ const req: EffortDecisionRequest = {
   offeredEfforts: ["low", "high"],
   context: "",
 };
-void ({} as AgentId);
 
 const good = {
   answers: {
@@ -148,6 +146,76 @@ describe("System One client", () => {
     const { decider } = setup(() => new Response(JSON.stringify({ ...good, p: pad })));
     const r = await decider.decideEffort(req);
     expect(r.ok).toBe(true);
+  });
+
+  function trackedStream(chunks: number, size: number, cancelled: { n: number }) {
+    let sent = 0;
+    return new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (sent++ < chunks) c.enqueue(new Uint8Array(size));
+        else c.close();
+      },
+      cancel() {
+        cancelled.n++;
+      },
+    });
+  }
+
+  test("body is cancelled when over the declared Content-Length", async () => {
+    const cancelled = { n: 0 };
+    const { decider } = setup(
+      () =>
+        new Response(trackedStream(1, 10, cancelled), { headers: { "content-length": "262145" } }),
+    );
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    expect(cancelled.n).toBe(1);
+  });
+
+  test("body is cancelled when the streamed total passes the cap", async () => {
+    const cancelled = { n: 0 };
+    const { decider } = setup(() => new Response(trackedStream(4, 100000, cancelled)));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    expect(cancelled.n).toBe(1);
+  });
+
+  test("body is cancelled on a non-2xx status and a timeout", async () => {
+    for (const [make, code] of [
+      [(c: { n: number }) => new Response(trackedStream(3, 5, c), { status: 500 }), "unavailable"],
+    ] as const) {
+      const cancelled = { n: 0 };
+      const { decider } = setup(() => make(cancelled));
+      const r = await decider.decideEffort(req);
+      expect(!r.ok && r.error.code).toBe(code);
+      await Bun.sleep(5);
+      expect(cancelled.n).toBeGreaterThanOrEqual(1);
+    }
+    const cancelled = { n: 0 };
+    const stalled = new ReadableStream<Uint8Array>({
+      start() {},
+      cancel() {
+        cancelled.n++;
+      },
+    });
+    // the fake transport ignores the abort signal entirely
+    const { decider } = setup(() => new Response(stalled), 30);
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("timeout");
+    await Bun.sleep(5);
+    expect(cancelled.n).toBe(1);
+  });
+
+  test("body arriving after the timeout is cancelled by a transport that ignores the signal", async () => {
+    const cancelled = { n: 0 };
+    const late = new Promise<Response>((resolve) =>
+      setTimeout(() => resolve(new Response(trackedStream(1, 5, cancelled))), 60),
+    );
+    const { decider } = setup(() => late, 20);
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("timeout");
+    await Bun.sleep(100);
+    expect(cancelled.n).toBe(1);
   });
 
   test("non-JSON body is invalid-answer", async () => {
