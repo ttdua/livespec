@@ -47,10 +47,10 @@ Blocked by: 2, 3
 
 Blocked by: 1, 3, 4, 5, 6
 
-- [ ] 7.1 Implement the service for session, effort, build-mode and scoring decisions (restrict offered efforts, pass candidates through unchanged, record, then publish `decider.decided`; failing bus does not fail; failed store fails; concurrent decisions for one milestone make one call)
-- [ ] 7.2 Implement entry management (add, edit, remove, enable, reorder, set strategy) serialised, and `listDeciders` and `listDecisions`
-- [ ] 7.3 Add `deciders.<kind>` spans and entry logging without secrets
-- [ ] 7.4 Run an end-to-end test of the service on the SQLite store with `ScriptedDecider` entries, an in-memory bus and a counting store
+- [x] 7.1 Implement the service for session, effort, build-mode and scoring decisions (restrict offered efforts, pass candidates through unchanged, record, then publish `decider.decided`; failing bus does not fail; failed store fails; concurrent decisions for one milestone make one call)
+- [x] 7.2 Implement entry management (add, edit, remove, enable, reorder, set strategy) serialised, and `listDeciders` and `listDecisions`
+- [x] 7.3 Add `deciders.<kind>` spans and entry logging without secrets
+- [x] 7.4 Run an end-to-end test of the service on the SQLite store with `ScriptedDecider` entries, an in-memory bus and a counting store
 
 ## 8. Composition root
 
