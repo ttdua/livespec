@@ -1,6 +1,6 @@
 import type { E2EConfig } from "e2e";
 import { web } from "@e2e-dev/web";
-import { lightpanda } from "@e2e-dev/lightpanda";
+import { chromeHeadless } from "./e2e/chrome-headless.ts";
 import { createModel, isCI } from "./e2e/model.ts";
 
 export default {
@@ -8,7 +8,7 @@ export default {
   targets: [
     {
       name: "web",
-      engine: web({ browser: lightpanda() }),
+      engine: web({ browser: chromeHeadless() }),
       app: {
         url: "http://127.0.0.1:4410",
         command: {

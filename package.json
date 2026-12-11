@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@ai-sdk/openai-compatible": "3.0.104",
-    "@e2e-dev/lightpanda": "0.0.3",
     "@e2e-dev/web": "0.17.2",
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",

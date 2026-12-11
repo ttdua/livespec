@@ -6,7 +6,6 @@ import { checkJourneys, parseScenarios } from "./journeys-check";
 const PINNED = {
   e2e: "0.26.1",
   "@e2e-dev/web": "0.17.2",
-  "@e2e-dev/lightpanda": "0.0.3",
   ai: "7.1.4",
   "@ai-sdk/openai-compatible": "3.0.104",
 };
