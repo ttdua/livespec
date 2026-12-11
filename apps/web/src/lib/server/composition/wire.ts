@@ -474,7 +474,7 @@ export function wireApp(a: AppAdapters): Scope {
           db: r.resolve(StoreToken),
           fetcher: a.skills.fetcher ?? createSourceFetcher(),
           materialiser: createMaterialiser(a.skills.root),
-          links: fsSkillLinks(),
+          links: fsSkillLinks(a.skills.root),
           excludes: gitLinkExcludes(r.resolve(GitToken)),
           scanner:
             a.skills.scanner ??

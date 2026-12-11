@@ -65,7 +65,9 @@ export async function deliverProjectDir(
     skills.map((s) => ({ name: s.name, target: s.path })),
   );
   const states = await Promise.all(specs.map((spec) => deps.links.inspect(spec)));
-  const writable = specs.filter((_, i) => states[i] === "free" || states[i] === "ours");
+  const writable = specs.filter(
+    (_, i) => states[i] === "free" || states[i] === "ours" || states[i] === "stale",
+  );
   if (writable.length > 0) {
     const excluded = await deps.excludes.add(
       worktreeDir,

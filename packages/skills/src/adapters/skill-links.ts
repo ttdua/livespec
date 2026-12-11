@@ -1,5 +1,5 @@
-import { lstat, mkdir, readlink, stat, symlink } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, mkdir, readlink, stat, symlink, unlink } from "node:fs/promises";
+import { dirname, join, resolve, sep } from "node:path";
 import type { LinkResult, SkillLinkSpec } from "../domain/values.ts";
 import type { LinkState, SkillLinks } from "../ports.ts";
 
@@ -12,43 +12,56 @@ function parentsOf(spec: SkillLinkSpec): string[] {
   return segments.slice(0, -1).map((_, i) => join(worktree, ...segments.slice(0, i + 1)));
 }
 
-async function inspect(spec: SkillLinkSpec): Promise<LinkState> {
-  for (const parent of parentsOf(spec)) {
-    const s = await info(parent);
-    if (s && (s.isSymbolicLink() || !s.isDirectory())) return "blocked";
-  }
-  const leaf = await info(spec.linkPath);
-  if (!leaf) return "free";
-  if (leaf.isSymbolicLink()) {
-    const current = await readlink(spec.linkPath).catch(() => null);
-    if (current === spec.target) return "ours";
-  }
-  return "occupied";
-}
-
-async function link(spec: SkillLinkSpec): Promise<LinkResult> {
-  const state = await inspect(spec);
-  if (state === "ours") return "in-place";
-  if (state === "occupied") return "path-exists";
-  if (state === "blocked") return "link-failed";
-  try {
-    for (const parent of parentsOf(spec)) {
-      await mkdir(parent).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "EEXIST") throw error;
-      });
-    }
+const inspectIn =
+  (versionsDir: string) =>
+  async (spec: SkillLinkSpec): Promise<LinkState> => {
     for (const parent of parentsOf(spec)) {
       const s = await info(parent);
-      if (!s || s.isSymbolicLink() || !s.isDirectory()) return "link-failed";
+      if (s && (s.isSymbolicLink() || !s.isDirectory())) return "blocked";
     }
-    await symlink(spec.target, spec.linkPath, "dir");
-    return "created";
-  } catch {
-    return "link-failed";
-  }
-}
+    const leaf = await info(spec.linkPath);
+    if (!leaf) return "free";
+    if (leaf.isSymbolicLink()) {
+      const current = await readlink(spec.linkPath).catch(() => null);
+      if (current === spec.target) return "ours";
+      // A link into the pinned versions folder was left by livespec for an earlier version.
+      if (
+        current !== null &&
+        resolve(dirname(spec.linkPath), current).startsWith(versionsDir + sep)
+      )
+        return "stale";
+    }
+    return "occupied";
+  };
 
-export function fsSkillLinks(): SkillLinks {
+const linkIn =
+  (inspect: (spec: SkillLinkSpec) => Promise<LinkState>) =>
+  async (spec: SkillLinkSpec): Promise<LinkResult> => {
+    const state = await inspect(spec);
+    if (state === "ours") return "in-place";
+    if (state === "occupied") return "path-exists";
+    if (state === "blocked") return "link-failed";
+    try {
+      for (const parent of parentsOf(spec)) {
+        await mkdir(parent).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "EEXIST") throw error;
+        });
+      }
+      for (const parent of parentsOf(spec)) {
+        const s = await info(parent);
+        if (!s || s.isSymbolicLink() || !s.isDirectory()) return "link-failed";
+      }
+      if (state === "stale") await unlink(spec.linkPath);
+      await symlink(spec.target, spec.linkPath, "dir");
+      return "created";
+    } catch {
+      return "link-failed";
+    }
+  };
+
+/** `skillsRoot` is the materialiser root; links into its `v/` folder count as owned by livespec. */
+export function fsSkillLinks(skillsRoot: string): SkillLinks {
+  const inspect = inspectIn(join(resolve(skillsRoot), "v"));
   return {
     isDirectory: (path) =>
       stat(path).then(
@@ -56,6 +69,6 @@ export function fsSkillLinks(): SkillLinks {
         () => false,
       ),
     inspect,
-    link,
+    link: linkIn(inspect),
   };
 }

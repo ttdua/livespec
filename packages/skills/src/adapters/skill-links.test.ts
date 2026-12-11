@@ -26,12 +26,12 @@ const spec = (rel = ".agents/skills/x", to = target): SkillLinkSpec => ({
 
 describe("fsSkillLinks", () => {
   test("created makes the parents and a symlink to the target", async () => {
-    expect(await fsSkillLinks().link(spec())).toBe("created");
+    expect(await fsSkillLinks(join(dir, "store")).link(spec())).toBe("created");
     expect(await readlink(join(wt, ".agents/skills/x"))).toBe(target);
   });
 
   test("a second call gives in-place", async () => {
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     await links.link(spec());
     expect(await links.inspect(spec())).toBe("ours");
     expect(await links.link(spec())).toBe("in-place");
@@ -40,7 +40,7 @@ describe("fsSkillLinks", () => {
   test("a user folder at the path gives path-exists and stays unchanged", async () => {
     await mkdir(join(wt, ".agents/skills/x"), { recursive: true });
     await writeFile(join(wt, ".agents/skills/x/mine"), "m");
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     expect(await links.inspect(spec())).toBe("occupied");
     expect(await links.link(spec())).toBe("path-exists");
     expect(await readdir(join(wt, ".agents/skills/x"))).toEqual(["mine"]);
@@ -49,16 +49,27 @@ describe("fsSkillLinks", () => {
   test("a symlink to another target gives path-exists", async () => {
     await mkdir(join(wt, ".agents/skills"), { recursive: true });
     await symlink(join(dir, "elsewhere"), join(wt, ".agents/skills/x"), "dir");
-    expect(await fsSkillLinks().link(spec())).toBe("path-exists");
+    expect(await fsSkillLinks(join(dir, "store")).link(spec())).toBe("path-exists");
+  });
+
+  test("a link into the versions folder is replaced by the new target", async () => {
+    const old = join(dir, "store", "v", "old", "x");
+    await mkdir(old, { recursive: true });
+    await mkdir(join(wt, ".agents/skills"), { recursive: true });
+    await symlink(old, join(wt, ".agents/skills/x"), "dir");
+    const links = fsSkillLinks(join(dir, "store"));
+    expect(await links.inspect(spec())).toBe("stale");
+    expect(await links.link(spec())).toBe("created");
+    expect(await readlink(join(wt, ".agents/skills/x"))).toBe(target);
   });
 
   test("a missing path is free", async () => {
-    expect(await fsSkillLinks().inspect(spec())).toBe("free");
+    expect(await fsSkillLinks(join(dir, "store")).inspect(spec())).toBe("free");
   });
 
   test("parent path that is a file yields link-failed", async () => {
     await writeFile(join(wt, ".agents"), "file");
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     expect(await links.inspect(spec())).toBe("blocked");
     expect(await links.link(spec())).toBe("link-failed");
   });
@@ -68,14 +79,14 @@ describe("fsSkillLinks", () => {
     await mkdir(outside);
     await mkdir(join(wt, ".agents"));
     await symlink(outside, join(wt, ".agents/skills"), "dir");
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     expect(await links.inspect(spec())).toBe("blocked");
     expect(await links.link(spec())).toBe("link-failed");
     expect(await readdir(outside)).toEqual([]);
   });
 
   test("isDirectory is true for a folder, false for a missing path or a file", async () => {
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     expect(await links.isDirectory(wt)).toBe(true);
     expect(await links.isDirectory(join(wt, "nope"))).toBe(false);
     await writeFile(join(wt, "f"), "");
@@ -87,7 +98,7 @@ describe("fsSkillLinks re-check", () => {
   test("a parent swapped for a symlink after inspect is never written through", async () => {
     const outside = join(dir, "outside");
     await mkdir(outside);
-    const links = fsSkillLinks();
+    const links = fsSkillLinks(join(dir, "store"));
     expect(await links.inspect(spec())).toBe("free");
     await mkdir(join(wt, ".agents"));
     await symlink(outside, join(wt, ".agents/skills"), "dir");

@@ -28,7 +28,7 @@ export type Materialiser = {
   ensure(v: { name: string; contentHash: string; files: readonly SnapshotFile[] }): Promise<string>;
 };
 
-export type LinkState = "free" | "ours" | "occupied" | "blocked";
+export type LinkState = "free" | "ours" | "stale" | "occupied" | "blocked";
 
 export type SkillLinks = {
   isDirectory(path: string): Promise<boolean>;
