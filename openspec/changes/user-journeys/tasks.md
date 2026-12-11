@@ -30,8 +30,8 @@ Blocked by: 2
 
 Blocked by: 1
 
-- [ ] 4.1 Add the `journeys` job to `.github/workflows/ci.yml` (frozen install, Lightpanda pinned with sha256, replay with `CI=1`, failure artifacts, no `E2E_MODEL_*`)
-- [ ] 4.2 Extend `tests/repo/ci.test.ts` for the job, its order and the absence of model variables
+- [x] 4.1 Add the `journeys` job to `.github/workflows/ci.yml` (frozen install, Lightpanda pinned with sha256, replay with `CI=1`, failure artifacts, no `E2E_MODEL_*`)
+- [x] 4.2 Extend `tests/repo/ci.test.ts` for the job, its order and the absence of model variables
 
 ## 5. Docs and convention
 
