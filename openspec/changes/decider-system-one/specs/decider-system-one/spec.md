@@ -208,7 +208,7 @@ The store SHALL seed, for each project mode `budget`, `standard` and `premium`, 
 - **THEN** the result is `invalid-parameters` and the stored values are unchanged
 
 ### Requirement: Effort re-decision policy
-The service SHALL ask the list for an effort during a session only when the session is a change main session or a Shaping session, its model is not flagged (the trait `effort-change-breaks-cache` is not true), and the input is a milestone of the closed list: a phase transition, a gate decision, or the answer to a stuck report or a scope decision. Other inputs, subagent sessions and flagged models MUST NOT cause a call. The policy SHALL be one call per milestone id, unique within a session: a repeated id returns the recorded decision without a call. Fix-loop round 5 MUST give `max` (or the model's highest supported level) with no call, recorded and published as a decision with entry `rules`. When the resulting level equals the current level the decision MUST be marked as a no-op. On failure of every entry, or on a timeout, the current level SHALL be kept, the rules MUST NOT run, and the milestone MUST NOT be retried.
+The service SHALL ask the list for an effort during a session only when the session is a change main session or a Shaping session, its model is not flagged (the trait `effort-change-breaks-cache` is not true), and the input is a milestone of the closed list: a phase transition, a gate decision, or the answer to a stuck report or a scope decision. Other inputs, subagent sessions and flagged models MUST NOT cause a call. The policy SHALL be one call per milestone id, unique within a session: a repeated id returns the recorded decision without a call. Fix-loop round 5 (a fixed rule that applies to the implementer sessions of the fix loop, whatever their kind or model flag, and is checked before the other rules) MUST give `max` (or the model's highest supported level) with no call, recorded and published as a decision with entry `rules`. When the resulting level equals the current level the decision MUST be marked as a no-op. On failure of every entry, or on a timeout, the current level SHALL be kept, the rules MUST NOT run, and the milestone MUST NOT be retried.
 
 #### Scenario: Milestone of a main session
 - **WHEN** a phase transition of a change main session on an unflagged model is decided
@@ -219,11 +219,11 @@ The service SHALL ask the list for an effort during a session only when the sess
 - **THEN** no entry is called and the policy returns `keep`
 
 #### Scenario: Flagged model keeps its level
-- **WHEN** the model is flagged `effort-change-breaks-cache`
+- **WHEN** the model is flagged `effort-change-breaks-cache` and the input is not at fix round 5
 - **THEN** no entry is called and the policy returns `keep`
 
 #### Scenario: Subagent keeps its level
-- **WHEN** the session is a subagent
+- **WHEN** the session is a subagent and the input is not at fix round 5
 - **THEN** no entry is called and the policy returns `keep`
 
 #### Scenario: Dedupe on the milestone id
