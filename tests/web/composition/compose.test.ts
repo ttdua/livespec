@@ -25,6 +25,7 @@ import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
+import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
@@ -41,6 +42,8 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   DialogDraftsToken,
+  DeciderListToken,
+  DeciderStoreToken,
   DialogItemSourcesToken,
   ClockToken,
   DurableDocsToken,
@@ -175,6 +178,13 @@ describe("composeApp", () => {
     app.resolve(SkillLibraryToken);
     app.resolve(PacksToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
+    expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
+      entries: [],
+      strategy: "ordered",
+    });
+    for (const mode of ["budget", "standard", "premium"] as const) {
+      expect((await app.resolve(DeciderStoreToken).getParameters(mode))?.mode).toBe(mode);
+    }
     app.resolve(DialogDraftsToken);
     app.resolve(DialogItemSourcesToken);
     app.resolve(AttentionSourceToken);
@@ -481,6 +491,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -502,6 +513,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -525,6 +537,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -638,6 +651,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,

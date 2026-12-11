@@ -9,6 +9,11 @@ import type {
   VerifyPort,
 } from "@livespec/contracts";
 import { token } from "@livespec/di";
+import type {
+  DeciderList,
+  DeciderStore,
+  DecidersTables,
+} from "@livespec/decider-system-one/server";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
@@ -52,6 +57,7 @@ export type AppDatabase = OutboxTables &
   McpTables &
   InputsTables &
   PoolsTables &
+  DecidersTables &
   UsageTables &
   SkillsTables &
   PacksTables &
@@ -90,6 +96,8 @@ export const SessionTokensToken = token<SessionTokens>("SessionTokens");
 export const ToolCallsToken = token<ToolCalls>("ToolCalls");
 export const McpHandlerToken = token<(request: Request) => Promise<Response>>("McpHandler");
 export const ModelPoolsToken = token<ModelPools>("ModelPools");
+export const DeciderStoreToken = token<DeciderStore>("DeciderStore");
+export const DeciderListToken = token<DeciderList>("DeciderList");
 export const UsageToken = token<UsagePort>("Usage");
 export const UsageReportsToken = token<UsageReports>("UsageReports");
 export const UsagePricesToken = token<UsagePrices>("UsagePrices");

@@ -9,6 +9,7 @@ import {
   systemIdGenerator,
   noopTracer,
 } from "@livespec/contracts/system";
+import { decidersMigrations } from "@livespec/decider-system-one/server";
 import type { Scope } from "@livespec/di";
 import { docsMigrations } from "@livespec/durable-docs";
 import {
@@ -44,6 +45,7 @@ import {
 import { ensureDataDir } from "../daemon/data-dir.ts";
 import {
   AppSettingsToken,
+  DeciderStoreToken,
   PacksToken,
   RetentionSweepToken,
   VerifyRunnerToken,
@@ -112,6 +114,7 @@ export async function composeApp(
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
+      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -155,6 +158,7 @@ export async function composeApp(
           logger,
         }),
       },
+      env: deps.env,
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       telemetry,
       holderSources: deps.holderSources,
@@ -167,6 +171,7 @@ export async function composeApp(
     try {
       await scope.resolve(AppSettingsToken).ensure(deps.home);
       await installBundledPacks(scope.resolve(PacksToken));
+      await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
       await scope.resolve(VerifyRunnerToken).recover();
     } catch (error) {
