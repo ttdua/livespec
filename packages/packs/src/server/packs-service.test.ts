@@ -90,7 +90,7 @@ describe("install", () => {
   test("install refuses a different source", async () => {
     const t = await installed();
     const other: SourceSpec = { kind: "git", url: "https://example.test/p.git", ref: "dev" };
-    const r = await t.service.install({ source: other, snapshot: snapshot(["a"], ["a", "b"]) });
+    const r = await t.service.install({ source: other, snapshot: snapshot(["a"], ["a"]) });
     expect(!r.ok && r.error.code).toBe("source-mismatch");
     expect(!r.ok && r.error.details).toEqual({ packId: "p", recorded: gitSpec, given: other });
     expect(await t.repo.versions("p")).toHaveLength(1);

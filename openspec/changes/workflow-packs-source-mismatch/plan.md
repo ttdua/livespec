@@ -44,4 +44,4 @@ Files: modify `packages/packs/src/domain/pack.ts`, `packages/packs/src/server/in
 - Install refuses a different source → `packs-service.test.ts` "install refuses a different source" (Step 3a)
 - Bundled name is not taken over by a git source → `packs-service.test.ts` "bundled name is not taken over" (Step 3b)
 - Design's no-source-in-logs decision → Step 3d
-- Same source reinstall is not a mismatch → `packs-service.test.ts` "same source reinstall" (Step 3c); `sameSource` unit tests cover the normalised comparison
+- Same source reinstall is not a mismatch → `packs-service.test.ts` "same source reinstall" (Step 3c); `sameSource` unit tests cover the source comparison
