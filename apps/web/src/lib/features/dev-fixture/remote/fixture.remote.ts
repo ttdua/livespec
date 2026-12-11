@@ -24,6 +24,11 @@ const attentionArgs = object({
   count: pipe(number(), integer(), minValue(0), maxValue(1000)),
 });
 
+const relatedArgs = object({
+  id: fixtureId,
+  count: pipe(number(), integer(), minValue(0), maxValue(50)),
+});
+
 export const seedProject = command(async () => {
   const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
   const added = await projects.add({
@@ -77,4 +82,12 @@ export const editFixture = command(fixtureId, async (id) => {
 
 export const liveSubscribers = command(async () => {
   return fixtureHandles().source.watchers();
+});
+
+export const setRelatedRows = command(relatedArgs, async ({ id, count }) => {
+  fixtureHandles().source.setRelated(id, count);
+});
+
+export const fixtureLoads = command(async () => {
+  return fixtureHandles().source.loads();
 });

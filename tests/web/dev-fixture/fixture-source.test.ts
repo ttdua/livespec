@@ -43,3 +43,26 @@ test("unsubscribe stops calls and watchers drops", () => {
   source.bump("a");
   expect(calls).toBe(0);
 });
+
+test("setRelated gives that many work rows; reset restores the default", async () => {
+  const source = createFixtureSource();
+  source.setRelated("a", 20);
+  const item = await source.load("a");
+  expect(item?.related.work).toHaveLength(20);
+  expect(item?.related.work?.[0]?.ref).toEqual({ kind: "fixture", id: "a-rel1" });
+  expect(item?.related.work?.[19]?.ref.id).toBe("a-rel20");
+  expect(item?.related.spec).toHaveLength(1);
+  expect((await source.load("b"))?.related.work).toEqual([]);
+  source.reset();
+  expect((await source.load("a"))?.related.work).toEqual([]);
+});
+
+test("loads counts load calls and resets", async () => {
+  const source = createFixtureSource();
+  expect(source.loads()).toBe(0);
+  await source.load("a");
+  await source.load("b");
+  expect(source.loads()).toBe(2);
+  source.reset();
+  expect(source.loads()).toBe(0);
+});
