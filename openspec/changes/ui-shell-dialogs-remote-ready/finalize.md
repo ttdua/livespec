@@ -11,7 +11,7 @@
 - **Branch**: `change/ui-shell-dialogs-remote-ready`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PR_URL`
+- **PR URL**: `  - See `gh event listen --help` for other event types.`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PR_COMMENT`
+- **PR comment status**: `posted`
 
 ---
 
