@@ -11,7 +11,7 @@
 - **Branch**: `change/decider-system-one`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `pending` (no PR existed when the branch was pushed; step 11 offers to open one and the URL is added below)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/151` (opened at finalize, since none existed when the branch was pushed; `Closes #36`)
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
