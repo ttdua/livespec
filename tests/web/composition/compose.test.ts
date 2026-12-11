@@ -20,12 +20,12 @@ import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/se
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
+import { packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
-import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
@@ -491,7 +491,6 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -513,7 +512,6 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -537,7 +535,6 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -651,7 +648,6 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -689,6 +685,33 @@ describe("composeApp", () => {
       .select(["state", "outcome", "reason"])
       .executeTakeFirstOrThrow();
     expect(row).toEqual({ state: "finished", outcome: "cannot-run", reason: "cancelled" });
+  });
+
+  test("a data directory migrated by every earlier release gains the deciders tables", async () => {
+    // Every module of a release without deciders; `decidersMigrations` must sort after all of them.
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const decider = app.resolve(DeciderStoreToken);
+    for (const mode of ["budget", "standard", "premium"] as const) {
+      expect((await decider.getParameters(mode))?.mode).toBe(mode);
+    }
   });
 
   test("a data directory migrated before the mcp module still starts", async () => {

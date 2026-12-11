@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
-    "202612110000_deciders_create_tables": {
+    "202612180000_deciders_create_tables": {
       up: async (trx) => {
         await sql`
           create table decider_entries (
