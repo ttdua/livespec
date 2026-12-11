@@ -84,16 +84,21 @@ describe("bunCommandRunner abort and stderr", () => {
   });
 
   test("abort escalates to SIGKILL when SIGTERM is ignored", async () => {
+    // The marker makes the ignoring process findable; it only disappears if SIGKILL was sent,
+    // because the shell and its `sleep` both ignore SIGTERM.
+    const marker = `73.${Date.now() % 100000}`;
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 100);
+    setTimeout(() => controller.abort(), 250);
     const started = performance.now();
-    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
-      env: {},
-      timeoutMs: 30_000,
-      signal: controller.signal,
-    });
+    const result = await bunCommandRunner(
+      ["-c", `alias.slow=!trap '' TERM; exec sleep ${marker}`, "slow"],
+      { env: {}, timeoutMs: 30_000, signal: controller.signal },
+    );
     expect(result.aborted).toBe(true);
     expect(performance.now() - started).toBeLessThan(4000);
+    await Bun.sleep(150);
+    const left = Bun.spawnSync(["pgrep", "-f", `sleep ${marker}`]);
+    expect(left.stdout.toString().trim()).toBe("");
   });
 
   test("an already aborted signal does not spawn", async () => {
