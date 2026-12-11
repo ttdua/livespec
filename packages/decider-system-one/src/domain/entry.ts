@@ -28,7 +28,16 @@ export type InvalidEntry = DomainError<"invalid-entry"> & {
 export type EntryError = InvalidEntry | DomainError<"entry-exists"> | DomainError<"not-found">;
 
 const KEY_ENV = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOOPBACK_NAMES = new Set(["localhost", "[::1]"]);
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+function isLoopbackHost(host: string): boolean {
+  if (LOOPBACK_NAMES.has(host)) return true;
+  const m = IPV4.exec(host);
+  if (m === null) return false;
+  const octets = m.slice(1).map(Number);
+  return octets[0] === 127 && octets.every((o) => o <= 255);
+}
 
 function urlIssue(raw: string): string | undefined {
   let url: URL;
@@ -39,7 +48,7 @@ function urlIssue(raw: string): string | undefined {
   }
   if (url.username !== "" || url.password !== "") return "must not contain credentials";
   if (url.protocol === "https:") return undefined;
-  if (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname)) return undefined;
+  if (url.protocol === "http:" && isLoopbackHost(url.hostname)) return undefined;
   return "must be HTTPS or a loopback address";
 }
 
@@ -57,7 +66,7 @@ function collectIssues(draft: EntryDraft): EntryIssue[] {
   return issues;
 }
 
-export function validateEntry(draft: EntryDraft): Result<EntryDraft, InvalidEntry> {
+export function validateEntry(draft: EntryDraft): Result<EntryDraft, EntryError> {
   const issues = collectIssues(draft);
   if (issues.length === 0) return ok(draft);
   const summary = issues.map((i) => `${i.field} ${i.message}`).join("; ");
