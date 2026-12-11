@@ -64,12 +64,13 @@ export function ruledDraft(
 /** The outcome a recorded decision stands for (a repeated milestone id). */
 export function outcomeOfRecord(record: DecisionRecord): DecisionOutcome<EffortChoice> {
   const effort = record.effort;
+  if (effort === undefined) throw new Error(`effort record ${record.id} has no effort payload`);
   const value: EffortChoice = {
-    level: effort?.level ?? "medium",
-    noop: effort?.noop ?? true,
+    level: effort.level,
+    noop: effort.noop,
     reason: record.reason,
-    ...(effort?.score === undefined ? {} : { score: effort.score }),
-    ...(effort?.probabilities === undefined ? {} : { probabilities: effort.probabilities }),
+    ...(effort.score === undefined ? {} : { score: effort.score }),
+    ...(effort.probabilities === undefined ? {} : { probabilities: effort.probabilities }),
   };
   const source = record.entry !== "rules" ? "decider" : record.answer === null ? "kept" : "rules";
   return {

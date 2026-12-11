@@ -180,42 +180,69 @@ describe("System One client", () => {
     expect(cancelled.n).toBe(1);
   });
 
-  test("body is cancelled on a non-2xx status and a timeout", async () => {
-    for (const [make, code] of [
-      [(c: { n: number }) => new Response(trackedStream(3, 5, c), { status: 500 }), "unavailable"],
-    ] as const) {
-      const cancelled = { n: 0 };
-      const { decider } = setup(() => make(cancelled));
-      const r = await decider.decideEffort(req);
-      expect(!r.ok && r.error.code).toBe(code);
-      await Bun.sleep(5);
-      expect(cancelled.n).toBeGreaterThanOrEqual(1);
-    }
-    const cancelled = { n: 0 };
+  /** A cancel counter plus a promise that settles when the stream is cancelled. */
+  function cancelWatch() {
+    let resolve!: () => void;
+    const whenCancelled = new Promise<void>((r) => {
+      resolve = r;
+    });
+    return { n: 0, whenCancelled, resolve };
+  }
+
+  test("body is cancelled on a non-2xx status", async () => {
+    const watch = cancelWatch();
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(new Uint8Array(5));
+      },
+      cancel() {
+        watch.n++;
+        watch.resolve();
+      },
+    });
+    const { decider } = setup(() => new Response(body, { status: 500 }));
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    await watch.whenCancelled;
+    expect(watch.n).toBe(1);
+  });
+
+  test("body is cancelled on a timeout", async () => {
+    const watch = cancelWatch();
     const stalled = new ReadableStream<Uint8Array>({
       start() {},
       cancel() {
-        cancelled.n++;
+        watch.n++;
+        watch.resolve();
       },
     });
     // the fake transport ignores the abort signal entirely
     const { decider } = setup(() => new Response(stalled), 30);
     const r = await decider.decideEffort(req);
     expect(!r.ok && r.error.code).toBe("timeout");
-    await Bun.sleep(5);
-    expect(cancelled.n).toBe(1);
+    await watch.whenCancelled;
+    expect(watch.n).toBe(1);
   });
 
   test("body arriving after the timeout is cancelled by a transport that ignores the signal", async () => {
-    const cancelled = { n: 0 };
+    const watch = cancelWatch();
+    const lateBody = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(new Uint8Array(5));
+      },
+      cancel() {
+        watch.n++;
+        watch.resolve();
+      },
+    });
     const late = new Promise<Response>((resolve) =>
-      setTimeout(() => resolve(new Response(trackedStream(1, 5, cancelled))), 60),
+      setTimeout(() => resolve(new Response(lateBody)), 60),
     );
     const { decider } = setup(() => late, 20);
     const r = await decider.decideEffort(req);
     expect(!r.ok && r.error.code).toBe("timeout");
-    await Bun.sleep(100);
-    expect(cancelled.n).toBe(1);
+    await watch.whenCancelled;
+    expect(watch.n).toBe(1);
   });
 
   test("non-JSON body is invalid-answer", async () => {

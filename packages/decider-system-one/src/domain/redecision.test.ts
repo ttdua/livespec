@@ -32,6 +32,17 @@ test("flagged model keeps", () => {
   expect(decideRedecision({ ...base, breaksCache: true }).action).toBe("keep");
 });
 
+test("fix round 5 wins over a subagent session and a flagged model", () => {
+  expect(decideRedecision({ ...base, fixRound: 5, sessionKind: "subagent" })).toEqual({
+    action: "fixed",
+    level: "max",
+  });
+  expect(decideRedecision({ ...base, fixRound: 5, breaksCache: true })).toEqual({
+    action: "fixed",
+    level: "max",
+  });
+});
+
 test("fix round 5 gives the highest level", () => {
   expect(decideRedecision({ ...base, fixRound: 5 })).toEqual({ action: "fixed", level: "max" });
   expect(decideRedecision({ ...base, fixRound: 5, highest: "xhigh" })).toEqual({

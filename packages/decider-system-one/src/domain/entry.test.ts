@@ -20,6 +20,9 @@ describe("validateEntry", () => {
     const r = validateEntry(base);
     expect(r.ok).toBe(true);
   });
+  test.each(["rules", "Rules", " RULES "])("refuses the reserved id %p", (id) => {
+    expect(fields({ ...base, id })).toEqual(["id"]);
+  });
   test("refuses plain http on a remote host", () => {
     expect(fields({ ...base, url: "http://decider.example.com/v1" })).toEqual(["url"]);
   });

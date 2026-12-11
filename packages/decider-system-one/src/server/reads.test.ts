@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  CHANGE,
-  buildKit,
-  context,
-  ref,
-  sessionAnswer,
-  sessionRequest,
-} from "../testing/service-kit.ts";
+import { CHANGE, buildKit } from "../testing/service-kit.ts";
 import { idOf } from "@livespec/contracts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import { decisionOf } from "../testing/store-contract.ts";
@@ -72,9 +65,5 @@ describe("reads", () => {
       counts.push(c.reads() - before);
     }
     expect(counts[0]).toBe(counts[1]!);
-    void context;
-    void ref;
-    void sessionAnswer;
-    void sessionRequest;
   });
 });

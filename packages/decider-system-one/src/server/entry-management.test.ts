@@ -105,6 +105,27 @@ describe("entry management", () => {
     expect(!r.ok && r.error.code).toBe("not-found");
   });
 
+  test("adding an entry with the reserved id rules is refused on id", async () => {
+    const k = await buildKit({ entryIds: [] });
+    const r = await k.list.addEntry({ ...draft, id: "rules" });
+    expect(!r.ok && r.error.code).toBe("invalid-entry");
+    expect(!r.ok && r.error.code === "invalid-entry" && r.error.issues.map((i) => i.field)).toEqual(
+      ["id"],
+    );
+    expect((await k.list.listDeciders()).entries).toHaveLength(0);
+  });
+
+  test("a partial reorder keeps unlisted entries after the listed ones with distinct positions", async () => {
+    const k = await buildKit({ entryIds: ["A", "B", "C"] });
+    const r = await k.list.reorderEntries(["C"]);
+    expect(r.ok).toBe(true);
+    expect((await k.list.listDeciders()).entries.map((e) => [e.id, e.position])).toEqual([
+      ["C", 0],
+      ["A", 1],
+      ["B", 2],
+    ]);
+  });
+
   test("concurrent adds get distinct positions", async () => {
     const k = await buildKit({ entryIds: [] });
     await Promise.all(["x", "y", "z"].map((id) => k.list.addEntry({ ...draft, id })));

@@ -24,6 +24,7 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .selectFrom("decider_entries")
         .selectAll()
         .orderBy("position")
+        // Kysely does not type SQLite's implicit rowid, hence the cast.
         .orderBy((eb) => eb.ref("rowid" as never))
         .execute();
       return rows.map(parseStoredEntry);
@@ -147,6 +148,7 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .selectAll()
         .where("change_id", "=", changeId)
         .orderBy("occurred_at")
+        // Kysely does not type SQLite's implicit rowid, hence the cast.
         .orderBy((eb) => eb.ref("rowid" as never))
         .execute();
       return rows.map(parseStoredDecision);

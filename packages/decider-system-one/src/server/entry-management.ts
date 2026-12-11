@@ -76,10 +76,13 @@ export function createEntryManagement(deps: Deps): EntryManagement {
       run("remove", async () => ((await store.removeEntry(id)) ? ok(undefined) : notFound(id))),
     reorderEntries: (ids) =>
       run("reorder", async () => {
-        const known = new Set((await store.listEntries()).map((e) => e.id));
+        const current = (await store.listEntries()).map((e) => e.id);
+        const known = new Set(current);
         const missing = ids.find((id) => !known.has(id));
         if (missing !== undefined) return notFound(missing);
-        await store.reorder(ids);
+        // Unlisted entries follow the listed ones in their current order: no duplicate positions.
+        const listed = new Set(ids);
+        await store.reorder([...listed, ...current.filter((id) => !listed.has(id))]);
         return ok(undefined);
       }),
     setStrategy: (strategy) => serial(() => store.setStrategy(strategy)),

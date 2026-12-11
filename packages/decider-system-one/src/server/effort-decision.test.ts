@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, type EffortDecisionRequest } from "@livespec/contracts";
+import { type EffortDecisionRequest } from "@livespec/contracts";
 import { buildKit, context, SESSION } from "../testing/service-kit.ts";
 
 const req: EffortDecisionRequest = {
@@ -187,6 +187,5 @@ describe("effort decision", () => {
     ]);
     expect(k.deciders["A"]!.requests).toHaveLength(1);
     expect(a.ok && b.ok && a.value.recordId === b.value.recordId).toBe(true);
-    void idOf;
   });
 });

@@ -111,7 +111,8 @@ export function createEffortDecision(deps: Deps) {
       ...(mapped.score === undefined ? {} : { score: mapped.score }),
       ...(answer.probabilities === undefined ? {} : { probabilities: answer.probabilities }),
     };
-    const draft = answeredDraft(base, w.entry!, w.failed, answer, choice);
+    if (w.entry === undefined) throw new Error("walk answered without naming an entry");
+    const draft = answeredDraft(base, w.entry, w.failed, answer, choice);
     return commit(ctx, draft, choice, "decider");
   }
 
@@ -137,6 +138,8 @@ export function createEffortDecision(deps: Deps) {
     return walkEntries(req, ctx, params);
   }
 
+  // Without a session id the key is the bare milestone id and this in-flight map is the
+  // only dedupe guard: the unique milestone index does not cover NULL session ids.
   const keyOf = (ctx: DecisionContext): string | undefined =>
     ctx.milestone === undefined
       ? undefined

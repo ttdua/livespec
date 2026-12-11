@@ -36,7 +36,10 @@ export function createDecisionRecorder(deps: Deps): DecisionRecorder {
     try {
       return await store.insertDecision(record);
     } catch (error) {
-      logger.error("decision record failed", { kind: record.kind, error });
+      logger.error("decision record failed", {
+        kind: record.kind,
+        error: error instanceof Error ? error.message : "unknown",
+      });
       return err(domainError("store-failed", "the decision could not be recorded"));
     }
   }

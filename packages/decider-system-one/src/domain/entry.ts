@@ -27,6 +27,7 @@ export type InvalidEntry = DomainError<"invalid-entry"> & {
 
 export type EntryError = InvalidEntry | DomainError<"entry-exists"> | DomainError<"not-found">;
 
+const RESERVED_ID = "rules";
 const KEY_ENV = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const LOOPBACK_NAMES = new Set(["localhost", "[::1]"]);
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -56,6 +57,8 @@ function collectIssues(draft: EntryDraft): EntryIssue[] {
   const issues: EntryIssue[] = [];
   const add = (field: EntryIssue["field"], message: string) => issues.push({ field, message });
   if (draft.id.trim() === "") add("id", "must not be empty");
+  // `rules` is the built-in last fallback; compared case-insensitively after trim.
+  else if (draft.id.trim().toLowerCase() === RESERVED_ID) add("id", "is reserved");
   const url = urlIssue(draft.url);
   if (url !== undefined) add("url", url);
   if (draft.model.trim() === "") add("model", "must not be empty");
