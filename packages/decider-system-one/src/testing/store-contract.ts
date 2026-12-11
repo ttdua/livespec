@@ -102,6 +102,13 @@ export function deciderStoreContract(setup: Setup): void {
         ]);
       });
 
+      test("entries at the same position list in insertion order", async () => {
+        await store.insertEntry(entryOf("z", 0));
+        await store.insertEntry(entryOf("m", 0));
+        await store.insertEntry(entryOf("a", 0));
+        expect((await store.listEntries()).map((e) => e.id)).toEqual(["z", "m", "a"]);
+      });
+
       test("reads are copies", async () => {
         await store.insertEntry(entryOf("a", 0));
         const listed = (await store.listEntries()) as DeciderEntry[];
@@ -199,6 +206,14 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
       });
 
+      test("an undefined answer stays undefined and a null answer stays null", async () => {
+        await store.insertDecision(decisionOf("u", { answer: undefined }));
+        await store.insertDecision(decisionOf("n", { answer: null }));
+        const [u, n] = await store.listDecisions(CHANGE_A);
+        expect(u?.answer).toBeUndefined();
+        expect(n?.answer).toBeNull();
+      });
+
       test("an effort block without probabilities or score and with noop round trips", async () => {
         const record = decisionOf("d1", {
           kind: "effort",
@@ -251,12 +266,12 @@ export function deciderStoreContract(setup: Setup): void {
       test("listDecisions returns only the change's rows in time order, ties by insertion", async () => {
         const at = (s: string) => `2026-12-11T10:00:0${s}.000Z`;
         await store.insertDecision(decisionOf("late", {}, at("5")));
-        await store.insertDecision(decisionOf("tie-1", {}, at("2")));
+        await store.insertDecision(decisionOf("tie-b", {}, at("2")));
         await store.insertDecision(decisionOf("other", { changeId: CHANGE_B }, at("1")));
         await store.insertDecision(decisionOf("early", {}, at("0")));
-        await store.insertDecision(decisionOf("tie-2", {}, at("2")));
+        await store.insertDecision(decisionOf("tie-a", {}, at("2")));
         const ids = (await store.listDecisions(CHANGE_A)).map((r) => r.id);
-        expect(ids).toEqual(["early", "tie-1", "tie-2", "late"]);
+        expect(ids).toEqual(["early", "tie-b", "tie-a", "late"]);
         expect((await store.listDecisions(CHANGE_B)).map((r) => r.id)).toEqual(["other"]);
         expect(await store.listDecisions("change-none" as ChangeId)).toEqual([]);
       });

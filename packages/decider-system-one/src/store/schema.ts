@@ -24,7 +24,7 @@ export interface EffortParamsTable {
   lower_margin: number;
 }
 
-/** Row of `decider_decisions`. `occurred_at` is ISO text; `failed_entries`, `answer` and `effort` are JSON text. */
+/** Row of `decider_decisions`. `occurred_at` is ISO text; `failed_entries`, `answer` and `effort` are JSON text (`answer` NULL = absent). */
 export interface DecisionsTable {
   id: string;
   project_id: string;
@@ -36,7 +36,7 @@ export interface DecisionsTable {
   occurred_at: string;
   entry: string;
   failed_entries: string;
-  answer: string;
+  answer: string | null;
   reason: string;
   effort: string | null;
 }

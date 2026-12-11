@@ -38,7 +38,7 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     occurred_at: r.occurredAt.toISOString(),
     entry: r.entry,
     failed_entries: JSON.stringify(r.failedEntries),
-    answer: JSON.stringify(r.answer ?? null),
+    answer: r.answer === undefined ? null : JSON.stringify(r.answer),
     reason: r.reason,
     effort: r.effort === undefined ? null : JSON.stringify(r.effort),
   };

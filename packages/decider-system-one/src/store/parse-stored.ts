@@ -82,8 +82,8 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   if (!Array.isArray(failed) || !failed.every((f) => typeof f === "string")) {
     problems.push("failedEntries: must be an array of strings");
   }
-  const answer = parseJson(row.answer);
-  if (answer === undefined) problems.push("answer: must be JSON");
+  const answer = row.answer === null ? undefined : parseJson(row.answer);
+  if (row.answer !== null && answer === undefined) problems.push("answer: must be JSON");
   const effort = row.effort === null ? undefined : parseEffort(row.effort);
   if (row.effort !== null && effort === undefined) problems.push("effort: malformed");
   if (problems.length > 0) throw corrupt(`decision ${row.id}`, problems);

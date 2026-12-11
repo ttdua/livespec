@@ -44,7 +44,7 @@ export const decidersMigrations: ModuleMigrations = {
             occurred_at text not null,
             entry text not null,
             failed_entries text not null,
-            answer text not null,
+            answer text,
             reason text not null,
             effort text
           )

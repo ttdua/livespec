@@ -24,7 +24,7 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .selectFrom("decider_entries")
         .selectAll()
         .orderBy("position")
-        .orderBy("id")
+        .orderBy((eb) => eb.ref("rowid" as never))
         .execute();
       return rows.map(parseStoredEntry);
     },
