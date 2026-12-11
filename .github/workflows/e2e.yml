@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/chrome-headless-shell
+      # binary.e2e.ts runs the compiled apps/web/build/server
+      - run: bun run build
       - run: bun run test:e2e
 
   journeys:
