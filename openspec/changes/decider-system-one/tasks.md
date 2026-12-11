@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: 2
 
-- [ ] 3.1 Implement the offerable efforts (`low`…`xhigh` only, restricted to what the model supports), the effort score and the level mapping from cut points, margin and offered levels (pure, tested with the spec's examples)
-- [ ] 3.2 Implement the parameter validation (`invalid-parameters`) and the seed values
-- [ ] 3.3 Implement the pure re-decision policy (session kind, trait, milestone, fix round 5, no-op, dedupe key)
+- [x] 3.1 Implement the offerable efforts (`low`…`xhigh` only, restricted to what the model supports), the effort score and the level mapping from cut points, margin and offered levels (pure, tested with the spec's examples)
+- [x] 3.2 Implement the parameter validation (`invalid-parameters`) and the seed values
+- [x] 3.3 Implement the pure re-decision policy (session kind, trait, milestone, fix round 5, no-op, dedupe key)
 
 ## 4. Strategy order and answer walk
 
