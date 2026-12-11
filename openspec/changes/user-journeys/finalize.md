@@ -11,7 +11,7 @@
 - **Branch**: `change/user-journeys`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `pending (PR creation offered after push)`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/140`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
