@@ -11,7 +11,7 @@
 - **Branch**: `change/workflow-packs`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A (no PR existed at finalize; see PR comment status)`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/138`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -44,4 +44,4 @@
 
 ## Next step
 
-Open the PR if you have not yet. After code review approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI); that single merge lands implementation and archive into main. Deferred before an install endpoint exists: `install` must refuse a `source` that differs from the pack's recorded source (see `apply.md`).
+Wait for PR code-review on #138. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI); that single merge lands implementation and archive into main. Deferred before an install endpoint exists: `install` must refuse a `source` that differs from the pack's recorded source (see `apply.md`).
