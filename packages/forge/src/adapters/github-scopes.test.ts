@@ -62,10 +62,10 @@ describe("github scopes", () => {
   });
 
   test("closed port is unavailable", async () => {
-    const server = Bun.serve({ port: 0, fetch: () => new Response("") });
-    const base = `http://localhost:${server.port}`;
-    await server.stop(true);
-    const r = await createGithubScopes({ apiBase: () => base }).read("github.com", TOKEN);
+    const refused = (async () => {
+      throw new TypeError("Unable to connect. Is the computer able to access the url?");
+    }) as unknown as typeof fetch;
+    const r = await createGithubScopes({ fetch: refused }).read("github.com", TOKEN);
     expect(!r.ok && r.error.code).toBe("unavailable");
     expect(JSON.stringify(r)).not.toContain(TOKEN);
   });
