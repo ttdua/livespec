@@ -16,7 +16,7 @@
 - **Branch**: `change/change-lifecycle`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; updated after the PR prompt)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/154` (opened at finalize after the user approved the prompt; title chosen to match the repository's commit style)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: pending (filled in after the PR prompt)
+- **PR comment status**: `posted`
 
 ---
 
