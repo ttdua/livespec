@@ -48,7 +48,7 @@
 | `CoreSkill` | new | `Readonly<{ name: string; description: string; files: readonly SnapshotFile[] }>` (same shape as `PackSkill`) | yes |
 | `CORE_SKILLS`, `coreSkillName` | new | `readonly CoreSkill[]` (7 items); `(role: SessionRole) => string` | yes |
 | Version marker | new | role prompt first line `<!-- livespec prompts v<N> · role: <role>[ · persona: <p>] -->`; blocks `<phase-entered version="<N>">…</phase-entered>`, `<task version="<N>">…</task>` | yes (text format) |
-| Data block | new | `<data source="<label>">\n<content>\n</data>`, label `^[a-z0-9-]+$`, content `/<(\s*)\/(\s*)data/gi` → `<$1\\/$2data` | yes (text format) |
+| Data block | new | `<data source="<label>">\n<content>\n</data>`, label `^[a-z0-9-]+$`, content `/<(\s*)\/(\s*)(data)/gi` → `<$1\/$2$3` (deviation, apply Task 4 round 2: the matched word keeps its case, as spec "Untrusted data blocks" allows only the `/` to change) | yes (text format) |
 | Skill line | new | `- <owner>/<repo>:<skill> — <path>` | yes (text format) |
 | Pack `fragments` keys | modified (data) | bundled manifest: `phases[].fragments.<session role>` = note text | no |
 

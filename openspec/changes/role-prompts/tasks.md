@@ -28,10 +28,10 @@ Blocked by: 1, 2
 
 Blocked by: 1
 
-- [ ] 4.1 Write "What this phase asks" and "Outputs in livespec" per phase kind
-- [ ] 4.2 Add `renderPhaseEntry` (facts, return section, phase texts, pack notes by role, skills as `owner/repo:skill — path`)
-- [ ] 4.3 Add `renderTaskPacket` (optional phase section without the phase texts, then the task fields)
-- [ ] 4.4 Test first entry, return repeating skills, missing notes, same text across packs, only-task-varies, packet without phase and the reported issues
+- [x] 4.1 Write "What this phase asks" and "Outputs in livespec" per phase kind
+- [x] 4.2 Add `renderPhaseEntry` (facts, return section, phase texts, pack notes by role, skills as `owner/repo:skill — path`)
+- [x] 4.3 Add `renderTaskPacket` (optional phase section without the phase texts, then the task fields)
+- [x] 4.4 Test first entry, return repeating skills, missing notes, same text across packs, only-task-varies, packet without phase and the reported issues
 
 ## 5. Pack notes for the bundled pack
 
