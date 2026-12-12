@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { isAbsolutePath, isPackRepo, isSingleLine, issueCollector } from "./issues";
+import {
+  isAbsolutePath,
+  isPackRepo,
+  isPhaseKind,
+  isSessionRole,
+  isSingleLine,
+  issueCollector,
+} from "./issues";
 
 describe("issue collector", () => {
   test("two failed checks return invalid-prompt-request with both issues in order", () => {
@@ -33,6 +40,19 @@ describe("predicates", () => {
   test("isAbsolutePath checks only the leading slash", () => {
     expect(isAbsolutePath("/a b/ü")).toBe(true);
     expect(isAbsolutePath("rel/x")).toBe(false);
+  });
+
+  test("isSessionRole accepts the seven session roles only", () => {
+    expect(isSessionRole("main")).toBe(true);
+    expect(isSessionRole("reviewer")).toBe(true);
+    expect(isSessionRole("Main")).toBe(false);
+    expect(isSessionRole("pack")).toBe(false);
+  });
+
+  test("isPhaseKind accepts the five phase kinds only", () => {
+    expect(isPhaseKind("build")).toBe(true);
+    expect(isPhaseKind("define")).toBe(false);
+    expect(isPhaseKind("")).toBe(false);
   });
 
   test("isSingleLine rejects line breaks", () => {
