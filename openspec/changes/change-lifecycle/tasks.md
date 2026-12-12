@@ -29,9 +29,9 @@ Blocked by: 1, 2
 
 Blocked by: 2
 
-- [ ] 4.1 Add the `changes` migration (`change`, `change_dependency`, `change_step`, `change_board`; unique project + name; idempotency key) and the Kysely repository
-- [ ] 4.2 Add the in-memory repository and a repository contract suite in `@livespec/changes/testing`; run it against both
-- [ ] 4.3 Add the port types (`PackFlows`, `ProjectRules`, `SpecDeltas`, `GateStatus`, `PhaseExitCheck`, `StatusSignalSource`, `MainSessions`, `InputSink`, `StuckRequests`) and in-memory fakes with tests
+- [x] 4.1 Add the `changes` migration (`change`, `change_dependency`, `change_step`, `change_board`; unique project + name; idempotency key) and the Kysely repository
+- [x] 4.2 Add the in-memory repository and a repository contract suite in `@livespec/changes/testing`; run it against both
+- [x] 4.3 Add the port types (`PackFlows`, `ProjectRules`, `SpecDeltas`, `GateStatus`, `PhaseExitCheck`, `StatusSignalSource`, `MainSessions`, `InputSink`, `StuckRequests`) and in-memory fakes with tests
 
 ## 5. Changes service
 
