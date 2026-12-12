@@ -1,0 +1,14 @@
+{
+  "name": "@livespec/prompts",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*",
+    "@livespec/packs": "workspace:*",
+    "@livespec/skills": "workspace:*"
+  }
+}
