@@ -11,7 +11,12 @@ phases:
     subagents:
       - { role: scout, mode: auto, when: ["unfamiliar-code"] }
       - { role: reviewer, mode: always, advisory: true }
-    fragments: {}
+    fragments:
+      main: |
+        In spec-driven-development, skip the Plan and Tasks steps; they belong to the plan phase.
+        Put the capability map in the design, not in SPEC.md, spec/ or tasks/plan.md.
+        Where it says to ask the human or stop your turn, use the phase's question flow and gate instead.
+        Ignore /build and other slash-command hand-offs.
   - id: plan
     kind: plan
     gate: escalating
@@ -23,7 +28,10 @@ phases:
     subagents:
       - { role: scout, mode: auto, when: ["unfamiliar-code"] }
       - { role: reviewer, mode: always, advisory: true }
-    fragments: {}
+    fragments:
+      main: |
+        In planning-and-task-breakdown, the tasks/plan.md and tasks/todo.md content becomes the units you submit with write_plan.
+        Do not create those files, and do not ask the human to review the plan yourself; the gate does that.
   - id: build
     kind: build
     gate: self
@@ -46,7 +54,13 @@ phases:
           when: ["difficulty>=medium"],
           skills: [code-review-and-quality],
         }
-    fragments: {}
+    fragments:
+      main: |
+        Ignore /build and tasks/todo.md; work one unit of the submitted plan at a time.
+        Where git-workflow-and-versioning mentions pushing, leave pushing to livespec.
+      reviewer: |
+        Record findings with submit_findings, not as free-form review text.
+        "Human makes the final call" means the user, through the ship gate.
   - id: review
     kind: review
     gate: self
@@ -66,7 +80,13 @@ phases:
         }
       - { role: reviewer, mode: auto, when: ["units>=3"] }
       - { role: verifier, mode: always }
-    fragments: {}
+    fragments:
+      main: |
+        Findings come from the dispatched reviewers; collect theirs instead of running a separate review round.
+        security-and-hardening "Ask First (Requires Human Approval)" items go through the gate, not a mid-turn question.
+      reviewer: |
+        Record findings with submit_findings.
+        "Human makes the final call" means the user, through the ship gate.
   - id: ship
     kind: ship
     gate: human
@@ -76,7 +96,10 @@ phases:
         required: [shipping-and-launch]
         optional: [ci-cd-and-automation, documentation-and-adrs]
     subagents: []
-    fragments: {}
+    fragments:
+      main: |
+        In shipping-and-launch, do not deploy, run git revert or git push, and do not run the rollout steps.
+        Use the checklist only to confirm the durable docs are complete; releasing is the user's call.
 loops:
   change_iterations: 5
   review_rounds: 3
