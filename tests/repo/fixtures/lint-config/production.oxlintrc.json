@@ -1,0 +1,10 @@
+{
+  "jsPlugins": ["../../../../scripts/lint/livespec-plugin.ts"],
+  "settings": {
+    "livespec": {
+      "exceptions": "tests/repo/fixtures/lint-config/exceptions.json",
+      "testFiles": ["tests/repo/fixtures/lint/testing/**"]
+    }
+  },
+  "rules": { "livespec/approved-exceptions": "error" }
+}

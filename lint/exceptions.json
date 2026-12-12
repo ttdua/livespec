@@ -1,0 +1,44 @@
+[
+  {
+    "file": "packages/contracts/src/kernel/ids.ts",
+    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
+    "code": "return ok(raw as Id<K>);",
+    "reason": "Brands a validated string as Id<K>. A branded type has no runtime value, so the one smart constructor must assert; removing it means dropping branded ids.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/store/src/transaction.ts",
+    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
+    "code": "trx as unknown as Transaction<OutboxTables>,",
+    "reason": "transact is generic over DB; Kysely's conditional types cannot relate an unresolved DB extends OutboxTables to OutboxTables (TS2322). The alternative, raw SQL for the outbox insert, loses Kysely's column checks.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/store/src/projectors.ts",
+    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
+    "code": "return [...list] as readonly Projector<DB, E>[];",
+    "reason": "WeakMap keyed by db handle; Projector is contravariant in DB, so handles share no stored type (TS2345). The alternative changes the public transact API (~50 call sites).",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/contracts/src/system/event-bus.ts",
+    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
+    "code": "return this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);",
+    "reason": "The overloads tie each event type to its handler type, which TypeScript cannot express inside the implementation (TS #30581). Without the cast: TS2345; a wider implementation signature: TS2394; a type predicate: TS2677.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/durable-docs/src/decode/decode.ts",
+    "rules": ["no-thenable"],
+    "code": "then: v.array(line),",
+    "reason": "Scenario.then is the domain's WHEN/THEN term and the stored JSON key; it is an array, never callable, so it is not thenable. Renaming needs a data migration.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/di/src/binding-map.ts",
+    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
+    "code": "return binding as Binding<T> | undefined;",
+    "reason": "Token-keyed map whose value type depends on each token's phantom T. TypeScript has no such map type; identity comparison does not narrow T (TS2367/TS2322). Single erasure point, written only by set<T>.",
+    "approvedBy": "ttdua"
+  }
+]

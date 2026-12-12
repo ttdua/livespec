@@ -9,7 +9,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p . && tsc -p scripts/design && tsc -p crates/pi-acp && bun run --filter @livespec/web typecheck",
-    "lint": "oxlint --type-aware --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings && bun scripts/lint/check-exceptions.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun test",

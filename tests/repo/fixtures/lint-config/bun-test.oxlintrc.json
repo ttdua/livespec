@@ -1,4 +1,4 @@
 {
-  "jsPlugins": ["../../../../scripts/lint/bun-test-plugin.ts"],
-  "rules": { "bun-test/await-async-expect": "error" }
+  "jsPlugins": ["../../../../scripts/lint/livespec-plugin.ts"],
+  "rules": { "livespec/await-async-expect": "error" }
 }

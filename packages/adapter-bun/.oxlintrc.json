@@ -8,5 +8,36 @@
 		"src/handler.js",
 		"src/index.js"
 	],
-	"rules": { "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }] }
+	"rules": {
+		"no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_"
+			}
+		]
+	},
+	"settings": {
+		"livespec": {
+			"exceptions": "lint/exceptions.json",
+			"testFiles": [
+				"**/*.test.ts",
+				"**/testing/**",
+				"**/testing.ts",
+				"**/test/**",
+				"**/fakes/**",
+				"**/test-support/**",
+				"**/test-support.ts",
+				"**/testkit.ts",
+				"**/*-test-kit.ts",
+				"**/harness.ts",
+				"tests/**",
+				"e2e/**",
+				"e2e.config.ts",
+				"playwright.config.ts",
+				"**/scripts/**",
+				"scripts/**",
+				"crates/*/tests/**"
+			]
+		}
+	}
 }
