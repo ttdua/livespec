@@ -22,6 +22,8 @@ import { projectsMigrations } from "@livespec/projects";
 import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
+import { changesMigrations } from "@livespec/changes";
+import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -56,6 +58,7 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
+  ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -95,6 +98,7 @@ const MODULES = [
   packsMigrations,
   mcpLibraryMigrations,
   dialogsMigrations,
+  changesMigrations,
 ];
 
 describe("wireApp", () => {
@@ -984,4 +988,86 @@ limits: {}
     expect(!r.ok && r.error.code).toBe("settings-conflict");
     await app.dispose();
   }, 3000);
+});
+
+describe("wireApp changes", () => {
+  const setup = async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const sessions = new FakeMainSessions();
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      mainSessions: sessions,
+    });
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    await installBundledPacks(app.resolve(PacksToken));
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    const projectId = added.value.id;
+    const changes = app.resolve(ChangesToken);
+    const created = await changes.create(
+      { projectId, base: "per-ip-cap", context: { summary: "Cap per IP" } },
+      "user",
+    );
+    if (!created.ok) throw new Error(created.error.code);
+    const started = await changes.start(created.value.id, "user");
+    if (!started.ok) throw new Error(started.error.code);
+    return { ts, app, projectId, changeId: created.value.id };
+  };
+
+  test("Started change holds the project's pack", async () => {
+    const { ts, app, projectId, changeId } = await setup();
+    await using _ts = ts;
+    const projects = app.resolve(ProjectsToken);
+    const packs = app.resolve(PacksToken);
+    const installed = await packs.install({
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
+      snapshot: {
+        revision: "r1",
+        files: [
+          file(
+            "manifest.yaml",
+            "name: other\nphases:\n  - id: build\n    kind: build\n    gate: self\n    checks: []\n    skills:\n      main:\n        required: [a]\n        optional: []\n    subagents: []\n    fragments: {}\nloops: {}\nlimits: {}\n",
+          ),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
+      },
+    });
+    expect(installed.ok).toBe(true);
+    const refused = await projects.changeSettings(projectId, 1, { workflowPack: "other" });
+    expect(!refused.ok && refused.error.code).toBe("pack-switch-refused");
+    expect(JSON.stringify(!refused.ok && refused.error)).toContain(changeId);
+    const listed = await packs.list(projectId);
+    expect(JSON.stringify(listed)).toContain(changeId);
+    await app.dispose();
+  }, 5000);
+
+  test("Start enqueues the context Input through the Input queue", async () => {
+    const { ts, app, changeId } = await setup();
+    await using _ts = ts;
+    const change = await app.resolve(ChangesToken).get(changeId);
+    if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
+    const sessionId = change.value.state.mainSession;
+    if (sessionId === undefined) throw new Error("no session");
+    const inputs = await app.resolve(InputQueueToken).list({ sessionId });
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]?.class).toBe("instruction");
+    expect(inputs[0]?.idempotencyKey).toBe(`change:${changeId}:context`);
+    await app.dispose();
+  }, 5000);
 });

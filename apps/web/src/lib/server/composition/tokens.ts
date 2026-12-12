@@ -14,6 +14,7 @@ import type {
   DeciderStore,
   DecidersTables,
 } from "@livespec/decider-system-one/server";
+import type { ChangesService, ChangesTables } from "@livespec/changes";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
@@ -63,7 +64,8 @@ export type AppDatabase = OutboxTables &
   PacksTables &
   McpLibraryTables &
   DialogDraftsTables &
-  VerifyTables;
+  VerifyTables &
+  ChangesTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -104,6 +106,7 @@ export const UsagePricesToken = token<UsagePrices>("UsagePrices");
 export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
+export const ChangesToken = token<ChangesService>("Changes");
 export const PacksToken = token<PacksService>("Packs");
 export const McpLibraryToken = token<McpLibrary>("McpLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");

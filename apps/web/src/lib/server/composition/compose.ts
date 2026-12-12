@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import { changesMigrations } from "@livespec/changes";
 import type { AppConfig } from "@livespec/config";
 import {
   createEventBus,
@@ -122,6 +123,7 @@ export async function composeApp(
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
+      changesMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {

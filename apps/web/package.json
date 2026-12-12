@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@livespec/adapter-bun": "workspace:*",
+    "@livespec/changes": "workspace:*",
     "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/decider-system-one": "workspace:*",
