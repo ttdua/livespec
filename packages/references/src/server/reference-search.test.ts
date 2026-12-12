@@ -52,12 +52,15 @@ const run = (db: Awaited<ReturnType<typeof newDb>>, type: ChangeEventType) =>
 test("search after commit finds the projected item; removed item is gone", async () => {
   const db = await newDb();
   attachProjectors(db, [
-    createReferencesProjector([
-      fakeItemSource("fake", {
-        "change.created": () => [{ op: "upsert", item: item("Per-IP cap", { id: "c1" }) }],
-        "change.abandoned": () => [{ op: "remove", kind: "change", id: "c1" }],
-      }),
-    ]),
+    createReferencesProjector(
+      [
+        fakeItemSource("fake", {
+          "change.created": () => [{ op: "upsert", item: item("Per-IP cap", { id: "c1" }) }],
+          "change.abandoned": () => [{ op: "remove", kind: "change", id: "c1" }],
+        }),
+      ],
+      (index) => index,
+    ),
   ]);
   const svc = createReferenceSearch({ db, tracer: recordingTracer() });
   await run(db, "change.created");

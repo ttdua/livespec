@@ -147,6 +147,7 @@ import {
   VerifyRunnerToken,
   VerifyToken,
   WebTelemetryToken,
+  type AppDatabase,
   type Store,
 } from "./tokens.ts";
 import {
@@ -177,7 +178,7 @@ export interface AppAdapters {
   /** Secrets redacted from verify output, read on every run. */
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
-  referenceSources?: readonly ItemSource[];
+  referenceSources?: readonly ItemSource<AppDatabase>[];
   /** Absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
   /** Absent → `unavailable` answers from `read_forge`. */
@@ -238,7 +239,7 @@ export function wireApp(a: AppAdapters): Scope {
     ...(a.holderSources ?? []),
   ];
   attachProjectors(a.store, [
-    createReferencesProjector(a.referenceSources ?? []),
+    createReferencesProjector<AppDatabase>(a.referenceSources ?? [], (index) => index),
     createUsageFactsProjector(),
   ]);
   const inputsDeps = (r: Resolver): InputsDeps => ({

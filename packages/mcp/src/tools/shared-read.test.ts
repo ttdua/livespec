@@ -81,12 +81,15 @@ async function setup() {
     p2: [indexed("c9", "Cache secret"), indexed("c8", "Only elsewhere")],
   };
   attachProjectors(ts.db, [
-    createReferencesProjector([
-      fakeItemSource("t", {
-        "change.created": (e) =>
-          (itemsByProject[e.projectId as string] ?? []).map((item) => ({ op: "upsert", item })),
-      }),
-    ]),
+    createReferencesProjector(
+      [
+        fakeItemSource("t", {
+          "change.created": (e) =>
+            (itemsByProject[e.projectId as string] ?? []).map((item) => ({ op: "upsert", item })),
+        }),
+      ],
+      (index) => index,
+    ),
   ]);
   for (const p of [P1, P2]) {
     await transact(ts.db, clock, async (uow) => {

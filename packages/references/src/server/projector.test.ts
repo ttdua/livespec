@@ -6,7 +6,7 @@ import { sql, type Kysely } from "kysely";
 import { referencesMigrations } from "../store/migrations.ts";
 import type { ReferencesTables } from "../store/schema.ts";
 import { fakeItemSource } from "../testing/fake-source.ts";
-import type { IndexedItem, IndexOp } from "./item-source.ts";
+import type { IndexedItem, IndexOp, ItemSource } from "./item-source.ts";
 import { createReferencesProjector } from "./projector.ts";
 
 type DB = OutboxTables & ReferencesTables & { items: { id: string } };
@@ -53,9 +53,9 @@ function upsert(version: number, id = "c1", title = `t${version}`): IndexOp {
   return { op: "upsert", item };
 }
 
-async function setup(sources: Parameters<typeof createReferencesProjector>[0]) {
+async function setup(sources: readonly ItemSource<DB>[]) {
   const { db } = await createTestStore<DB>({ modules: [referencesMigrations, itemsModule] });
-  attachProjectors(db, [createReferencesProjector(sources)]);
+  attachProjectors(db, [createReferencesProjector<DB>(sources, (index) => index)]);
   return db;
 }
 

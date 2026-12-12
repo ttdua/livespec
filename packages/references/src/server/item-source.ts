@@ -1,5 +1,5 @@
 import type { DomainEvent, EventType } from "@livespec/contracts";
-import type { Transaction } from "kysely";
+import type { Kysely } from "kysely";
 import type { ReferenceKind } from "../domain/kinds.ts";
 
 export type IndexedItem = Readonly<{
@@ -19,17 +19,12 @@ export type IndexOp =
   | { readonly op: "remove"; readonly kind: ReferenceKind; readonly id: string };
 
 /**
- * Turns domain events into index operations. `trx` is the app's composed
- * transaction; each source narrows it to its own tables.
- *
- * `any` is the database parameter because no checked type exists: the projector
- * only knows `ReferencesTables`, and making it generic over the app database hits
- * the same Kysely limit as `transact` (an unresolved `DB extends X` is not
- * assignable to `X` through Kysely's conditional types, TS2322).
+ * Turns domain events into index operations. `DB` is the owning module's own
+ * tables: the source reads them through the unit's transaction and cannot see
+ * any other module's tables.
  */
-export type ItemSource = Readonly<{
+export type ItemSource<DB> = Readonly<{
   name: string;
   eventTypes: readonly EventType[];
-  // oxlint-disable-next-line typescript/no-explicit-any -- see the comment above: Kysely cannot relate an unresolved app database to a source's tables
-  read(trx: Transaction<any>, event: DomainEvent): Promise<readonly IndexOp[]>;
+  read: (db: Kysely<DB>, event: DomainEvent) => Promise<readonly IndexOp[]>;
 }>;
