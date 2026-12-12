@@ -1,8 +1,12 @@
 {
-	"rules": {
-		"no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }],
-		"typescript/await-thenable": "off",
-		"typescript/no-base-to-string": "off",
-		"typescript/no-floating-promises": "off"
-	}
+	"extends": ["../../.oxlintrc.json"],
+	"ignorePatterns": [
+		"index.js",
+		"index.d.ts",
+		"src/assets.js",
+		"src/env.js",
+		"src/handler.js",
+		"src/index.js"
+	],
+	"rules": { "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }] }
 }

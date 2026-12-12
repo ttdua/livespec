@@ -10,7 +10,8 @@
   "dependencies": {
     "@livespec/contracts": "workspace:*",
     "kysely": "0.29.9",
-    "kysely-bun-sqlite-dialect": "1.0.0"
+    "kysely-bun-sqlite-dialect": "1.0.0",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@earendil-works/chord": "1.8.0",

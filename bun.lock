@@ -36,6 +36,7 @@
         "oxlint": "1.96.0",
         "oxlint-tsgolint": "7.0.2009",
         "typescript": "6.0.3",
+        "valibot": "1.6.0",
       },
     },
     "apps/web": {
@@ -96,6 +97,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
       "devDependencies": {
         "@livespec/packs": "workspace:*",
@@ -125,6 +127,7 @@
         "@livespec/decider": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/di": {
@@ -136,6 +139,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
       "devDependencies": {
         "@livespec/forge": "workspace:*",
@@ -148,6 +152,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/inputs": {
@@ -156,6 +161,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/logging": {
@@ -183,6 +189,7 @@
         "@livespec/store": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/model-pools": {
@@ -193,6 +200,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
         "zod": "4.6.7",
       },
     },
@@ -204,6 +212,7 @@
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/projects": {
@@ -212,6 +221,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/references": {
@@ -228,6 +238,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/sample": {
@@ -241,6 +252,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/store": {
@@ -249,6 +261,7 @@
         "@livespec/contracts": "workspace:*",
         "kysely": "0.29.9",
         "kysely-bun-sqlite-dialect": "1.0.0",
+        "valibot": "1.6.0",
       },
       "devDependencies": {
         "@earendil-works/chord": "1.8.0",
@@ -264,6 +277,7 @@
         "@livespec/logging": "workspace:*",
         "@sentry/bun": "11.23.0",
         "@sentry/sveltekit": "11.23.0",
+        "valibot": "1.6.0",
       },
     },
     "packages/usage": {
@@ -273,6 +287,7 @@
         "@livespec/contracts": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
   },
