@@ -25,7 +25,8 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - `tests/journeys`: user journeys (`*.journey.ts`, e2e Army); `e2e/`: e2e Army support files
 - `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
 - `tests/e2e`: Playwright technical checks, not journeys
-- `scripts/design`: design helper scripts; not type-checked
+- `scripts/design`: design helper scripts, type-checked by their own tsconfig
+- `scripts/lint`: oxlint JS plugin with `bun:test` rules oxlint lacks
 
 ## Adding a package
 

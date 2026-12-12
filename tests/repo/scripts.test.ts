@@ -14,3 +14,10 @@ test("warnings fail lint and web typecheck", async () => {
   expect(root.scripts?.lint).toContain("--deny-warnings");
   expect(web.scripts?.typecheck).toContain("--fail-on-warnings");
 });
+
+test("typecheck covers the TypeScript outside the root project", async () => {
+  const root = await readJson("package.json", packageJson);
+  for (const project of ["scripts/design", "crates/pi-acp"]) {
+    expect(root.scripts?.typecheck).toContain(`tsc -p ${project}`);
+  }
+});

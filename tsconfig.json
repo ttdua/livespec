@@ -19,6 +19,8 @@
     "packages/*/src",
     "packages/*/test",
     "packages/*/scripts",
+    "scripts/*.ts",
+    "scripts/lint",
     "tests",
     "e2e.config.ts",
     "e2e"
