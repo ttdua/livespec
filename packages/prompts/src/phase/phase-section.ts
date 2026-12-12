@@ -25,7 +25,7 @@ export type PhaseContext = Readonly<{
   returnedFrom?: Readonly<{ phaseId: string; reason: string }>;
 }>;
 
-const label = (key: string): string => LABELS[key] ?? "";
+export const label = (key: string): string => LABELS[key] ?? "";
 
 /** Collects every problem of a phase context; `prefix` is "" or e.g. "phase.". */
 export function checkPhaseContext(c: IssueCollector, prefix: string, ctx: PhaseContext): void {

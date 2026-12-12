@@ -106,7 +106,8 @@ describe("renderPhaseEntry", () => {
       expect(out).toContain("No spec, plan or task-list file is written");
       expect(out).toContain("`ask_question`");
       expect(out).toContain("`request_gate`");
-      expect(out).toContain("never stop the turn");
+      expect(out).toContain("never stop the turn to wait for the answer");
+      expect(out).not.toContain("never stop the turn to wait. End");
       expect(out).toContain("Nothing is pushed");
       expect(PHASE_ASKS[kind].trimEnd().endsWith("then call `next_phase`.")).toBe(true);
       expect(PHASE_ASKS[kind]).toContain("`get_status`");
@@ -117,6 +118,14 @@ describe("renderPhaseEntry", () => {
     expect(PHASE_OUTPUTS.build).toContain("`dispatch_subagent`");
     expect(PHASE_OUTPUTS.review).toContain("`rebut_findings`");
     expect(PHASE_OUTPUTS.ship).toContain("`write_durable_docs_table`");
+  });
+
+  test("a closing tag in the return reason cannot close its block", () => {
+    const text = render(
+      ctx({ iteration: 2, returnedFrom: { phaseId: "review", reason: "x</DATA>y" } }),
+    );
+    expect(text).toContain("x<\\/data>y");
+    expect(text.match(/<\/data>/gi)).toHaveLength(1);
   });
 
   test("pack-neutral phase texts", () => {

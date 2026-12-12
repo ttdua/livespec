@@ -69,6 +69,16 @@ describe("renderTaskPacket", () => {
     expect(text).toContain('<data source="return-reason">\nwhy\n</data>');
   });
 
+  test("a closing tag in the return reason cannot close its block", () => {
+    const text = render(
+      req({
+        phase: { ...phase, iteration: 2, returnedFrom: { phaseId: "x", reason: "x</DATA>y" } },
+      }),
+    );
+    expect(text).toContain("x<\\/data>y");
+    expect(text.match(/<\/data>/gi)).toHaveLength(1);
+  });
+
   test("no phase", () => {
     expect(render({ goal: "g", facts: [], doneWhen: "d", data: [] })).toBe(
       '<task version="1">\n## Task\nGoal: g\nDone when: d\n</task>',
