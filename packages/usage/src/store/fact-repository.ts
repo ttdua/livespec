@@ -8,6 +8,7 @@ import {
   type UnitId,
 } from "@livespec/contracts";
 import type { Kysely, Selectable } from "kysely";
+import * as v from "valibot";
 import {
   CHANGE_FACT_KINDS,
   type AttemptFact,
@@ -65,6 +66,8 @@ function checked<T extends string>(
   return value;
 }
 
+const StringArray = v.array(v.string());
+
 function stringArray(table: string, id: string, what: string, json: string): string[] {
   let parsed: unknown;
   try {
@@ -72,10 +75,9 @@ function stringArray(table: string, id: string, what: string, json: string): str
   } catch {
     throw corrupt(table, id, what, json);
   }
-  if (!Array.isArray(parsed) || !parsed.every((x) => typeof x === "string")) {
-    throw corrupt(table, id, what, json);
-  }
-  return parsed;
+  const result = v.safeParse(StringArray, parsed);
+  if (!result.success) throw corrupt(table, id, what, json);
+  return result.output;
 }
 
 const toChange = (r: Selectable<UsageChangeEventsTable>): ChangeFact => ({

@@ -1,4 +1,5 @@
-import { defined, hookTimers, stubServer } from "../support/helpers.ts";
+import { defined, stubServer, trackTimers } from "../support/helpers.ts";
+import type { Timers } from "../../../apps/web/src/lib/server/daemon/timers.ts";
 import { describe, expect, test } from "bun:test";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -35,11 +36,14 @@ function source(): Source {
   };
 }
 
-const wrap = (response: Response, intervalMs = 40) =>
-  withStreamHeartbeat(() => response, { intervalMs })(new Request("http://x/"), stubServer());
+const wrap = (response: Response, intervalMs = 40, timers?: Timers) =>
+  withStreamHeartbeat(() => response, { intervalMs, ...(timers === undefined ? {} : { timers }) })(
+    new Request("http://x/"),
+    stubServer(),
+  );
 
-const wrapBody = async (response: Response, intervalMs?: number) =>
-  defined((await wrap(response, intervalMs)).body, "response body");
+const wrapBody = async (response: Response, intervalMs?: number, timers?: Timers) =>
+  defined((await wrap(response, intervalMs, timers)).body, "response body");
 
 /** Reads chunks in the background so each test can observe them over time. */
 function collect(body: ReadableStream<Uint8Array>) {
@@ -89,13 +93,13 @@ describe("withStreamHeartbeat", () => {
 
   test("chunk bytes and order are unchanged", async () => {
     const bytes = [new Uint8Array([0, 255, 10]), new Uint8Array([1, 2]), new Uint8Array([])];
-    const source = new ReadableStream<Uint8Array>({
+    const chunks = new ReadableStream<Uint8Array>({
       start(c) {
         for (const b of bytes) c.enqueue(b);
         c.close();
       },
     });
-    const body = await wrapBody(new Response(source, { headers: SSE }), 10_000);
+    const body = await wrapBody(new Response(chunks, { headers: SSE }), 10_000);
     const seen: Uint8Array[] = [];
     for await (const chunk of body) seen.push(chunk);
     expect(seen).toEqual(bytes);
@@ -155,19 +159,15 @@ describe("withStreamHeartbeat", () => {
   });
 
   test("cancel during an idle wait leaves no pending timer", async () => {
-    const timers = hookTimers();
-    try {
-      const s = source();
-      const body = await wrapBody(new Response(s.stream, { headers: SSE }), 10_000);
-      const reader = body.getReader();
-      const pendingRead = reader.read();
-      await sleep(20);
-      expect(timers.live.size).toBe(1);
-      await reader.cancel();
-      await pendingRead;
-      expect(timers.live.size).toBe(0);
-    } finally {
-      timers.restore();
-    }
+    const timers = trackTimers();
+    const s = source();
+    const body = await wrapBody(new Response(s.stream, { headers: SSE }), 10_000, timers);
+    const reader = body.getReader();
+    const pendingRead = reader.read();
+    await sleep(20);
+    expect(timers.live.size).toBe(1);
+    await reader.cancel();
+    await pendingRead;
+    expect(timers.live.size).toBe(0);
   });
 });

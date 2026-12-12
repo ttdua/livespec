@@ -26,7 +26,7 @@ export function sqliteAppSettingsRepository(
         .values({ id: 1, version: value.version, settings: JSON.stringify(value.value) })
         .onConflict((oc) => oc.doNothing())
         .executeTakeFirst();
-      if (!inserted.numInsertedOrUpdatedRows) return false; // undefined or 0n
+      if ((inserted.numInsertedOrUpdatedRows ?? 0n) === 0n) return false;
       await db.insertInto("app_settings_versions").values(appHistoryToRow(history)).execute();
       return true;
     },

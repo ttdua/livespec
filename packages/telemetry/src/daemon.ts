@@ -39,16 +39,21 @@ const BUN_SERVER_INTEGRATION = "BunServer";
 export function sentryApiFrom(sentry: SentryBunModule): SentryApi {
   // The narrow `ManualSpan` handed out to callers maps back to the SDK span it came from.
   const sdkSpans = new WeakMap<ManualSpan, SentryBun.Span>();
-  const track = (span: SentryBun.Span): SentryBun.Span => (sdkSpans.set(span, span), span);
+  const track = (span: SentryBun.Span): SentryBun.Span => {
+    sdkSpans.set(span, span);
+    return span;
+  };
   const sdkSpan = (span: ManualSpan): SentryBun.Span | undefined => sdkSpans.get(span);
   return {
     startSpan: (options, fn) => sentry.startSpan(options, fn),
     // The callback form is the only one that takes a parent; the span is returned and ended by the caller.
-    startSpanManual: (options, parent) =>
-      sentry.startSpanManual(
-        parent === undefined ? options : { ...options, parentSpan: sdkSpan(parent) },
+    startSpanManual: (options, parent) => {
+      const parentSpan = parent === undefined ? undefined : sdkSpan(parent);
+      return sentry.startSpanManual(
+        parentSpan === undefined ? options : { ...options, parentSpan },
         track,
-      ),
+      );
+    },
     getActiveSpan: () => {
       const active = sentry.getActiveSpan();
       return active === undefined ? undefined : track(active);

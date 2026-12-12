@@ -1,11 +1,13 @@
 import type { DomainError, Result, SessionRole } from "@livespec/contracts";
 import type * as v from "valibot";
+
+type Message<Issue extends v.BaseIssue<unknown>> = v.ErrorMessage<Issue> | undefined;
 import type { SessionBinding } from "./binding.ts";
 
 export type ToolArgs =
-  | v.ObjectSchema<v.ObjectEntries, any>
-  | v.StrictObjectSchema<v.ObjectEntries, any>
-  | v.LooseObjectSchema<v.ObjectEntries, any>;
+  | v.ObjectSchema<v.ObjectEntries, Message<v.ObjectIssue>>
+  | v.StrictObjectSchema<v.ObjectEntries, Message<v.StrictObjectIssue>>
+  | v.LooseObjectSchema<v.ObjectEntries, Message<v.LooseObjectIssue>>;
 
 export type ToolContext = Readonly<{ binding: SessionBinding }>;
 

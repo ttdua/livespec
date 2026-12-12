@@ -19,7 +19,7 @@ describe("Kysely DocsRepository", () => {
           begin select raise(abort, 'injected'); end
         `.execute(store.db);
       },
-      [Symbol.asyncDispose]: store.dispose,
+      [Symbol.asyncDispose]: () => store.dispose(),
     };
   });
 
@@ -53,7 +53,7 @@ describe("Kysely DocsRepository", () => {
         values ('c1', 'd1', 'p1', 'bogus', 'remove', 1)
       `.execute(store.db);
       const repo = createDocsRepository(store.db, { now: () => new Date(0) });
-      expect(repo.transaction((tx) => tx.openOps(idOf("project", "p1")))).rejects.toThrow(
+      await expect(repo.transaction((tx) => tx.openOps(idOf("project", "p1")))).rejects.toThrow(
         "corrupt docs_delta_ops row for item d1: unknown kind bogus",
       );
     } finally {
@@ -73,7 +73,7 @@ describe("Kysely DocsRepository", () => {
         values ('d1', 1, '{}', 0, 'c1', 0)
       `.execute(store.db);
       const repo = createDocsRepository(store.db, { now: () => new Date(0) });
-      expect(repo.transaction((tx) => tx.living(idOf("project", "p1")))).rejects.toThrow(
+      await expect(repo.transaction((tx) => tx.living(idOf("project", "p1")))).rejects.toThrow(
         "corrupt docs_items row for item d1: unknown kind bogus",
       );
     } finally {

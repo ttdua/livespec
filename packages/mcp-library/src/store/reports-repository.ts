@@ -1,15 +1,13 @@
-import { isRecord } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
+import * as v from "valibot";
 import type { RuntimeReport } from "../domain/values.ts";
-import { isStrings, parseJson } from "./json.ts";
+import { parseJson, stringList } from "./json.ts";
 import type { McpLibraryTables } from "./schema.ts";
 
 export type StoredReport = { reportedAt: string; report: RuntimeReport };
 
-const isServers = (v: unknown): v is RuntimeReport["servers"] =>
-  Array.isArray(v) &&
-  v.every((s) => isRecord(s) && typeof s.name === "string" && isStrings(s.tools));
+const serversSchema = v.array(v.object({ name: v.string(), tools: stringList }));
 
 export function reportsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {
@@ -38,8 +36,8 @@ export function reportsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
       return {
         reportedAt: r.reported_at,
         report: {
-          servers: parseJson(r.servers, `${owner} servers`, isServers),
-          tools: parseJson(r.tools, `${owner} tools`, isStrings),
+          servers: parseJson(serversSchema, r.servers, `${owner} servers`),
+          tools: parseJson(stringList, r.tools, `${owner} tools`),
         },
       };
     },

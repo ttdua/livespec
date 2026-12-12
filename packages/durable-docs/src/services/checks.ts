@@ -7,8 +7,16 @@ import {
   type Result,
 } from "@livespec/contracts";
 import { capabilityIdOf } from "../domain/content.ts";
-import { decodeWrite } from "../domain/decode.ts";
-import type { DeltaOp, DocItem, DocKind, WriteContent } from "../domain/records.ts";
+import { withoutContent } from "../domain/content.ts";
+import { decodeWritten } from "../domain/decode.ts";
+import type {
+  DeltaOp,
+  DocItem,
+  DocKind,
+  NoContent,
+  WriteContent,
+  WrittenContent,
+} from "../domain/records.ts";
 import type { DeltaWrite } from "./durable-docs.ts";
 
 /** What a delta write is checked against: the living docs and the change's own ops. */
@@ -20,13 +28,11 @@ export type WriteContext = {
 /** A write that passed every `invalid-op` check. */
 export type CheckedWrite = {
   readonly op: DeltaWrite["op"];
-  readonly kind: DocKind;
   /** `null` for an add: the id is assigned after the checks. */
   readonly itemId: DocId | null;
-  readonly content: WriteContent<DocKind> | null;
   readonly living: DocItem | undefined;
   readonly own: DeltaOp | undefined;
-};
+} & (WrittenContent | NoContent);
 
 type Checked<T> = Result<T, DomainError<"invalid-op">>;
 
@@ -95,28 +101,28 @@ function checkRequirement(
   return ok(undefined);
 }
 
-function decodeContent(w: DeltaWrite, kind: DocKind): Checked<WriteContent<DocKind> | null> {
-  return w.op === "remove" ? ok(null) : decodeWrite(kind, w.content);
+function decodeContent(w: DeltaWrite, kind: DocKind): Checked<WrittenContent | NoContent> {
+  return w.op === "remove" ? ok(withoutContent(kind)) : decodeWritten(kind, w.content);
 }
 
 /** Runs every `invalid-op` check of a delta write; writes nothing. */
 export function checkWrite(w: DeltaWrite, ctx: WriteContext): Checked<CheckedWrite> {
   const target = targetOf(w, ctx);
   if (!target.ok) return target;
-  const { kind } = target.value;
-  const content = decodeContent(w, kind);
-  if (!content.ok) return content;
+  const { kind, ...place } = target.value;
+  const tagged = decodeContent(w, kind);
+  if (!tagged.ok) return tagged;
   if (w.op === "add" && SINGLETONS.has(kind) && hasSingleton(kind, ctx)) {
     return invalid(`the project already has a ${kind}`);
   }
   if (kind === "requirement") {
-    const checked = checkRequirement(w.op, target.value, content.value, ctx);
+    const checked = checkRequirement(w.op, target.value, tagged.value.content, ctx);
     if (!checked.ok) return checked;
   }
   return ok({
-    ...target.value,
+    ...place,
+    ...tagged.value,
     op: w.op,
     itemId: w.op === "add" ? null : w.itemId,
-    content: content.value,
   });
 }

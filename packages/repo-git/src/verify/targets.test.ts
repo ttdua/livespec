@@ -13,8 +13,6 @@ const req = (over: Partial<VerifyRunRequest> = {}): VerifyRunRequest => ({
   ...over,
 });
 const baseReq = (base: string) => req({ target: { kind: "base", ref: REF, base } });
-/** An id no parser would accept; the type admits only parsed ids, so the test builds it from JSON. */
-const emptyId = <T>(): T => JSON.parse('""');
 const code = (r: ReturnType<typeof validateRequest>) => (r.ok ? "ok" : r.error.code);
 
 test("empty or whitespace command is refused", () => {
@@ -28,11 +26,6 @@ test("timeout must be an integer from 1 to 86 400 000", () => {
   }
   expect(code(validateRequest(req({ timeoutMs: 1 })))).toBe("ok");
   expect(code(validateRequest(req({ timeoutMs: 86_400_000 })))).toBe("ok");
-});
-
-test("empty ids are refused", () => {
-  expect(code(validateRequest(req({ projectId: emptyId() })))).toBe("invalid-request");
-  expect(code(validateRequest(req({ changeId: emptyId() })))).toBe("invalid-request");
 });
 
 test("invalid names are refused", () => {

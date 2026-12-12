@@ -11,18 +11,19 @@ test("the skills migration creates the eight skills tables", async () => {
     const rows = await sql<{ name: string }>`
       select name from sqlite_master where type = 'table'
     `.execute(store.db);
-    expect(rows.rows.map((r) => r.name)).toEqual(
-      expect.arrayContaining([
-        "skill_sources",
-        "skills",
-        "skill_versions",
-        "skill_files",
-        "project_skill_settings",
-        "skill_deliveries",
-        "skill_delivery_items",
-        "skill_delivery_warnings",
-      ]),
-    );
+    const names = rows.rows.map((r) => r.name);
+    for (const table of [
+      "skill_sources",
+      "skills",
+      "skill_versions",
+      "skill_files",
+      "project_skill_settings",
+      "skill_deliveries",
+      "skill_delivery_items",
+      "skill_delivery_warnings",
+    ]) {
+      expect(names).toContain(table);
+    }
   } finally {
     await store.dispose();
   }

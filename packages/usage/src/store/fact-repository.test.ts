@@ -21,7 +21,7 @@ afterAll(() => Promise.all(stores.map((s) => s.dispose())));
 async function setup() {
   const store = await createTestStore<DB>({ modules: [usageMigrations] });
   stores.push(store);
-  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector<DB>()]);
+  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector()]);
   return store.db;
 }
 
@@ -147,7 +147,7 @@ test("attemptsOfUnits ignores the window", async () => {
   const db = await setup();
   await seed(db);
   const a = await createFactRepository(db).attemptsOfUnits([u1]);
-  expect(a.map((x) => String(x.eventId)).sort()).toEqual(["a0", "a1"]);
+  expect(a.map((x) => String(x.eventId)).toSorted()).toEqual(["a0", "a1"]);
   expect(await createFactRepository(db).attemptsOfUnits([])).toEqual([]);
 });
 
@@ -155,7 +155,7 @@ test("mergedChangeIds", async () => {
   const db = await setup();
   await seed(db);
   const repo = createFactRepository(db);
-  expect([...(await repo.mergedChangeIds({ ...W, projectId: pA }))].sort()).toEqual([c1, c2]);
+  expect([...(await repo.mergedChangeIds({ ...W, projectId: pA }))].toSorted()).toEqual([c1, c2]);
   expect(await repo.mergedChangeIds({ ...W, projectId: pA, changeId: c2 })).toEqual([c2]);
 });
 

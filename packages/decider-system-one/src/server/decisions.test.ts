@@ -30,7 +30,13 @@ const scoringAnswer = {
 
 function spyRules<T>(value: T) {
   const calls = { n: 0 };
-  return { calls, rules: () => (calls.n++, value) };
+  return {
+    calls,
+    rules: () => {
+      calls.n++;
+      return value;
+    },
+  };
 }
 
 describe("request context", () => {

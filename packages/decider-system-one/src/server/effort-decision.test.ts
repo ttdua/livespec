@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { isRecord, type EffortDecisionRequest } from "@livespec/contracts";
+import type { DecisionContext } from "./types.ts";
 import { buildKit, CHANGE, context, SESSION } from "../testing/service-kit.ts";
 
 const req: EffortDecisionRequest = {
@@ -106,7 +107,7 @@ describe("effort decision", () => {
     const winner = {
       id: "event-w",
       projectId: context().projectId,
-      changeId: context().changeId,
+      changeId: CHANGE,
       sessionId: SESSION,
       milestoneId: "m-1",
       kind: "effort" as const,
@@ -166,13 +167,17 @@ describe("effort decision", () => {
     expect(r.ok && r.value.value.level).toBe("xhigh");
   });
 
-  test.each([
-    ["chat message", { milestone: undefined }],
-    ["flagged model", { breaksCache: true }],
-    ["subagent", { sessionKind: "subagent" as const }],
-  ])("%s keeps the level with no call", async (_n, over) => {
+  const withoutMilestone = (): DecisionContext => {
+    const { milestone: _omitted, ...rest } = context();
+    return rest;
+  };
+  test.each<[string, DecisionContext]>([
+    ["chat message", withoutMilestone()],
+    ["flagged model", context({ breaksCache: true })],
+    ["subagent", context({ sessionKind: "subagent" })],
+  ])("%s keeps the level with no call", async (_n, ctx) => {
     const k = await buildKit({ entryIds: ["A"] });
-    const r = await k.list.decideEffort(req, context(over));
+    const r = await k.list.decideEffort(req, ctx);
     expect(r.ok && [r.value.source, r.value.value.level]).toEqual(["kept", "medium"]);
     expect(k.decider("A").requests).toHaveLength(0);
     expect(k.bus.published).toHaveLength(0);
@@ -181,7 +186,7 @@ describe("effort decision", () => {
   test("without a session the dedupe key is the milestone id alone", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
-    const ctx = context({ sessionId: undefined });
+    const { sessionId: _omitted, ...ctx } = context();
     const [a, b] = await Promise.all([
       k.list.decideEffort(req, ctx),
       k.list.decideEffort(req, ctx),

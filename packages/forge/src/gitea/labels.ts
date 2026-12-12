@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   ok,
   type Async,
@@ -10,7 +11,7 @@ import { repoPath } from "./paths.ts";
 
 type F<T> = Async<T, ForgeErrorCode>;
 
-export type GtRepoLabel = { readonly id: number; readonly name: string };
+const GtRepoLabelSchema = v.object({ id: v.number(), name: v.string() });
 
 const DEFAULT_COLOR = "#ededed";
 
@@ -21,9 +22,9 @@ const labelsPath = (repo: RepoRef): string => `${repoPath(repo)}/labels`;
 
 /** Every repository label (fails at the page cap), name → lowest id. */
 async function readLabelIds(http: GiteaHttp, op: string, repo: RepoRef): F<Map<string, number>> {
-  const labels = await http.all<GtRepoLabel>(
+  const labels = await http.all(
     { op, method: "GET", path: labelsPath(repo) },
-    { atCap: "fail" },
+    { atCap: "fail", schema: v.array(GtRepoLabelSchema) },
   );
   if (!labels.ok) return labels;
   const ids = new Map<string, number>();
@@ -40,12 +41,15 @@ async function createLabel(
   repo: RepoRef,
   body: Record<string, string>,
 ): F<number> {
-  const created = await http.request<GtRepoLabel>({
-    op,
-    method: "POST",
-    path: labelsPath(repo),
-    body,
-  });
+  const created = await http.request(
+    {
+      op,
+      method: "POST",
+      path: labelsPath(repo),
+      body,
+    },
+    GtRepoLabelSchema,
+  );
   return created.ok ? ok(created.value.body.id) : created;
 }
 

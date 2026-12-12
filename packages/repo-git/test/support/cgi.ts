@@ -37,7 +37,7 @@ export async function runHttpBackend(req: Request, cfg: CgiConfig): Promise<Resp
       stderr: "pipe",
     });
   } catch (cause) {
-    throw new Error(`cannot run \`git http-backend\`; is git installed? ${String(cause)}`);
+    throw new Error(`cannot run \`git http-backend\`; is git installed?`, { cause });
   }
   const [outBytes, stderr] = await Promise.all([
     new Response(proc.stdout).arrayBuffer(),

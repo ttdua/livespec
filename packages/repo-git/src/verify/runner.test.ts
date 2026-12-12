@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  compareCodePoints,
   domainError,
   err,
   idOf,
   isRecord,
   type BusEvent,
-  type Tracer,
   type VerifyOutcome,
   type VerifyPort,
   type VerifyRequest,
@@ -51,7 +51,8 @@ const timeout = (): VerifyOutcome => ({
   durationMs: 1,
   outputTail: "",
 });
-const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
+const code = (r: { ok: boolean; error?: { code: string } }) =>
+  r.ok ? "ok" : (r.error?.code ?? "none");
 const payload = (e: BusEvent | undefined): Record<string, unknown> => {
   if (e === undefined || !isRecord(e.payload))
     throw new Error("expected an event with an object payload");
@@ -180,7 +181,7 @@ describe("start, validate, busy, list", () => {
     let gated!: GatedVerify;
     const h = await make({ port: (s) => (gated = new GatedVerify(s)) });
     const results = await Promise.all([h.runner.start(request()), h.runner.start(request())]);
-    expect(results.map(code).sort()).toEqual(["busy", "ok"]);
+    expect(results.map(code).toSorted(compareCodePoints)).toEqual(["busy", "ok"]);
     expect(await h.runner.list({ changeId: idOf("change", "c1") })).toHaveLength(1);
     const survivor = results.find((r) => r.ok);
     gated.release();
@@ -405,7 +406,7 @@ describe("base, memo, cleanup", () => {
       h.runner.start(request({ target: target.base() })),
       h.runner.start(request({ target: target.base() })),
     ]);
-    expect(results.map(code).sort()).toEqual(["busy", "ok"]);
+    expect(results.map(code).toSorted(compareCodePoints)).toEqual(["busy", "ok"]);
     expect(await h.runner.list({ changeId: idOf("change", "c1") })).toHaveLength(1);
     gated.release();
     await tick();
@@ -778,15 +779,29 @@ describe("shutdown", () => {
   });
 
   test("A rejected run still releases its in-flight slot", async () => {
-    const h = await make({ port: () => abortAware });
+    // Inside the traced run the secrets lookup fails, so the run itself rejects.
+    let tracing = false;
+    const h = await make({
+      port: () => abortAware,
+      knownSecrets: () => {
+        if (tracing) throw new Error("secrets unavailable");
+        return [];
+      },
+    });
     const real = h.deps.tracer.span.bind(h.deps.tracer);
-    // A generic `span<T>` cannot return a rejected promise for every T; the cast is the TypeScript limitation.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic method override that always rejects
-    const failing = ((name: string, fn: never, attrs: never) =>
-      name === "verify.run"
-        ? Promise.reject(new Error("tracer down"))
-        : real(name, fn, attrs)) as Tracer["span"];
-    h.deps.tracer.span = failing;
+    h.deps.tracer.span = (name, fn, attrs) =>
+      real(
+        name,
+        (span) => {
+          tracing = name === "verify.run";
+          try {
+            return fn(span);
+          } finally {
+            tracing = false;
+          }
+        },
+        attrs,
+      );
     const first = must(await h.runner.start(request()));
     await tick();
     expect(h.logger.entries.some((e) => e.level === "error")).toBe(true);

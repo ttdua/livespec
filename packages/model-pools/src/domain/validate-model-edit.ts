@@ -6,7 +6,7 @@ import {
   type Result,
   type Scored,
 } from "@livespec/contracts";
-import { isNonNegativeNumber, isObject, isPositiveInteger, isScore, omit } from "./fields.ts";
+import { isNonNegativeNumber, isObject, isPositiveInteger, isScore } from "./fields.ts";
 import { IssueCollector, invalidModel, type InvalidModel } from "./issues.ts";
 import type { ModelPatch, WorkerModel } from "./values.ts";
 
@@ -15,7 +15,10 @@ const COST_KEYS = ["input", "output", "cacheRead", "cacheWrite"] as const;
 
 function applyTier(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel {
   if (raw === undefined) return m;
-  if (raw === null) return omit(m, ["tier", "tierSource"]);
+  if (raw === null) {
+    const { tier: _tier, tierSource: _source, ...rest } = m;
+    return rest;
+  }
   if (!isOneOf(MODEL_TIERS, raw)) {
     c.at("tier", `must be one of ${MODEL_TIERS.join(", ")}`);
     return m;
@@ -60,7 +63,10 @@ function applyCost(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel
 
 function applyBreaksCache(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel {
   if (raw === undefined) return m;
-  if (raw === null) return omit(m, ["breaksCache", "breaksCacheSource"]);
+  if (raw === null) {
+    const { breaksCache: _value, breaksCacheSource: _source, ...rest } = m;
+    return rest;
+  }
   if (typeof raw !== "boolean") {
     c.at("breaksCache", "must be a boolean or null");
     return m;
@@ -70,7 +76,10 @@ function applyBreaksCache(c: IssueCollector, m: WorkerModel, raw: unknown): Work
 
 function applySessionLimit(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel {
   if (raw === undefined) return m;
-  if (raw === null) return omit(m, ["sessionLimit"]);
+  if (raw === null) {
+    const { sessionLimit: _limit, ...rest } = m;
+    return rest;
+  }
   if (!isPositiveInteger(raw)) {
     c.at("sessionLimit", "must be an integer of at least 1 or null");
     return m;

@@ -31,8 +31,9 @@ export async function enqueueEffect(
   clock: Clock,
   effect: NewEffect,
 ): Promise<EnqueueResult> {
-  const payload = JSON.stringify(effect.payload);
-  if (payload === undefined) {
+  // lib.d.ts types JSON.stringify as string, but it returns undefined for undefined/functions/symbols.
+  const payload: unknown = JSON.stringify(effect.payload);
+  if (typeof payload !== "string") {
     throw new TypeError(`Effect payload for "${effect.kind}" is not JSON-serialisable`);
   }
   const nowMs = clock.now().getTime();

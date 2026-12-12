@@ -23,7 +23,7 @@ afterAll(() => Promise.all(stores.map((s) => s.dispose())));
 async function setup() {
   const store = await createTestStore<DB>({ modules: [usageMigrations] });
   stores.push(store);
-  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector<DB>()]);
+  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector()]);
   return store.db;
 }
 
@@ -80,7 +80,7 @@ test("one row per relevant event for all seven types", async () => {
     ev("decider.decided", "e8", { decision: "session", entry: "x", failedEntries: ["a", "b"] }),
   );
   const f = await createFactRepository(db).list({ ...WINDOW });
-  expect(f.changes.map((c) => c.kind).sort()).toEqual([
+  expect(f.changes.map((c) => c.kind).toSorted()).toEqual([
     "abandoned",
     "created",
     "merged",

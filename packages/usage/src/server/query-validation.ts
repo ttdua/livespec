@@ -2,7 +2,7 @@ import { domainError, err, ok, type DomainError, type Result } from "@livespec/c
 
 function isTimeZone(timeZone: string): boolean {
   try {
-    new Intl.DateTimeFormat("en-CA", { timeZone });
+    Intl.DateTimeFormat("en-CA", { timeZone });
     return true;
   } catch {
     return false;

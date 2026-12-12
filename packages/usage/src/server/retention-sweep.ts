@@ -100,7 +100,7 @@ export function createRetentionSweep(deps: RetentionSweepDeps): RetentionSweep {
       await inProgress;
     },
     async settled() {
-      while (inProgress !== undefined) await inProgress;
+      for (let current = inProgress; current !== undefined; current = inProgress) await current;
     },
   };
 }

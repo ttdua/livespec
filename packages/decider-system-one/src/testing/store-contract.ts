@@ -6,7 +6,7 @@ import type { DecisionRecord } from "../domain/records.ts";
 import type { DeciderStore } from "../server/ports.ts";
 import { defined } from "./defined.ts";
 
-type Setup = () => Promise<{ store: DeciderStore; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ store: DeciderStore; dispose: () => Promise<void> }>;
 
 export const CHANGE_A = idOf("change", "change-a");
 export const CHANGE_B = idOf("change", "change-b");

@@ -194,7 +194,9 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     );
     for (const r of results) must(r);
     const listed = must(await git.listWorktrees(clone));
-    expect(listed.filter((w) => w.branch?.startsWith("livespec/add-login--"))).toHaveLength(3);
+    expect(
+      listed.filter((w) => w.branch?.startsWith("livespec/add-login--") === true),
+    ).toHaveLength(3);
   }, 30_000);
 
   test("main clone stays clean with open worktrees", async () => {

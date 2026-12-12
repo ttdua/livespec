@@ -103,7 +103,8 @@ describe("sdkMcpProbe stdio", () => {
       delete process.env.LIVESPEC_TELEMETRY_DSN;
     }
     const env: unknown = JSON.parse(readFileSync(envFile, "utf8"));
-    expect(env).toMatchObject({ FIXTURE_TOKEN: "t", PATH: expect.any(String) });
+    expect(env).toMatchObject({ FIXTURE_TOKEN: "t" });
+    expect(env).toHaveProperty("PATH");
     expect(env).not.toHaveProperty("LIVESPEC_TELEMETRY_DSN");
   });
 });
@@ -119,7 +120,6 @@ describe("sdkMcpProbe http", () => {
         const server = new McpServer({ name: "h", version: "1.0.0" });
         server.registerTool("ping", { description: "Ping" }, () => ({ content: [] }));
         const transport = new WebStandardStreamableHTTPServerTransport({
-          sessionIdGenerator: undefined,
           enableJsonResponse: true,
         });
         await server.connect(transport);

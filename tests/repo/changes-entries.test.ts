@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT } from "./helpers.ts";
+import { ROOT, packageJson, readJson } from "./helpers.ts";
 
 const SRC = "packages/changes/src/";
 
@@ -15,14 +15,15 @@ describe("@livespec/changes entries", () => {
   test("testing entry is importable", async () => {
     expect(await import("@livespec/changes/testing")).toBeDefined();
   });
-  test("runtime dependencies are the three allowed", async () => {
-    const pkg = await Bun.file(resolve(ROOT, "packages/changes/package.json")).json();
-    expect(Object.keys(pkg.dependencies).toSorted()).toEqual([
+  test("runtime dependencies are the four allowed", async () => {
+    const pkg = await readJson("packages/changes/package.json", packageJson);
+    expect(Object.keys(pkg.dependencies ?? {}).toSorted()).toEqual([
       "@livespec/contracts",
       "@livespec/store",
       "kysely",
+      "valibot",
     ]);
-    expect(pkg.dependencies.kysely).toBe("0.29.9");
+    expect(pkg.dependencies?.["kysely"]).toBe("0.29.9");
     expect(pkg.devDependencies).toEqual({ "@livespec/packs": "workspace:*" });
   });
   test("no source outside tests imports @livespec/packs", async () => {

@@ -232,8 +232,8 @@ forEachRepository((setup) => {
       },
     };
     const writeRaw = (w: Record<string, unknown>) => raw.write(w);
-    const write = (raw: unknown, kind = "requirement") =>
-      writeRaw({ projectId: P, changeId: A, op: "add", kind, content: raw });
+    const write = (body: unknown, kind = "requirement") =>
+      writeRaw({ projectId: P, changeId: A, op: "add", kind, content: body });
     await expectInvalidOp(write({ ...content.requirement(must(cap)), name: "Per-IP\ncap" }));
     await expectInvalidOp(write({ ...content.requirement(must(cap)), text: 3 }));
     await expectInvalidOp(write(content.capability("Not Kebab"), "capability"));

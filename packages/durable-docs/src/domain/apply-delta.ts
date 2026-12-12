@@ -1,7 +1,7 @@
 import type { DocId } from "@livespec/contracts";
+import { assertNever } from "./exhaustive.ts";
 import { compareCodePoints } from "./text.ts";
-import { docItem } from "./content.ts";
-import type { DecisionContent, DeltaOp, DocItem } from "./records.ts";
+import type { DeltaOp, DocItem, StoredContent } from "./records.ts";
 
 function bySeq(a: DeltaOp, b: DeltaOp): number {
   return a.seq - b.seq;
@@ -17,29 +17,40 @@ function maxDecisionNumber(items: Iterable<DocItem>): number {
   return max;
 }
 
-function decisionContent(op: DeltaOp): Omit<DecisionContent, "number"> & { number?: number } {
-  const c = op.content;
-  if (c === null || !("status" in c)) {
-    throw new Error(`decision op for ${op.itemId} has no decision content`);
-  }
-  return c;
+function present<T>(op: DeltaOp, content: T | null): T {
+  if (content === null) throw new Error(`${op.op} op for ${op.itemId} has no content`);
+  return content;
 }
 
-function contentOf(op: DeltaOp): NonNullable<DeltaOp["content"]> {
-  if (op.content === null) throw new Error(`${op.op} op for ${op.itemId} has no content`);
-  return op.content;
-}
-
-function withNumber(op: DeltaOp, number: number): DecisionContent {
-  return { ...decisionContent(op), number };
-}
-
-function changedDecision(op: DeltaOp): DecisionContent {
-  const { number } = decisionContent(op);
-  if (number === undefined) {
+/** Decision content with its number: a change keeps the stored one, an add takes the next. */
+function numbered(op: DeltaOp, content: StoredContent<"decision"> | null, next: () => number) {
+  const c = present(op, content);
+  if (op.op === "add") return { ...c, number: next() };
+  if (c.number === undefined) {
     throw new Error(`decision change op for ${op.itemId} has no stored number`);
   }
-  return withNumber(op, number);
+  return { ...c, number: c.number };
+}
+
+/** The living item an add or change op produces. */
+function itemOf(op: DeltaOp, version: number, next: () => number): DocItem {
+  const { itemId: id } = op;
+  switch (op.kind) {
+    case "capability":
+      return { id, version, kind: op.kind, content: present(op, op.content) };
+    case "requirement":
+      return { id, version, kind: op.kind, content: present(op, op.content) };
+    case "product":
+      return { id, version, kind: op.kind, content: present(op, op.content) };
+    case "constraints":
+      return { id, version, kind: op.kind, content: present(op, op.content) };
+    case "glossary-term":
+      return { id, version, kind: op.kind, content: present(op, op.content) };
+    case "decision":
+      return { id, version, kind: op.kind, content: numbered(op, op.content, next) };
+    default:
+      return assertNever(op);
+  }
 }
 
 /**
@@ -52,10 +63,11 @@ export function applyDelta(
   ops: readonly DeltaOp[],
 ): readonly DocItem[] {
   const items = new Map<DocId, DocItem>(living.map((i) => [i.id, i]));
-  let nextNumber = maxDecisionNumber(items.values());
+  let lastNumber = maxDecisionNumber(items.values());
+  const nextNumber = () => (lastNumber += 1);
   const removedCapabilities = new Set<DocId>();
 
-  for (const op of [...ops].sort(bySeq)) {
+  for (const op of ops.toSorted(bySeq)) {
     const prior = items.get(op.itemId);
     if (op.op !== "add" && prior === undefined) {
       throw new Error(`${op.op} op for ${op.itemId} targets an item that does not exist`);
@@ -63,15 +75,12 @@ export function applyDelta(
     if (op.op === "remove") {
       items.delete(op.itemId);
       if (op.kind === "capability") removedCapabilities.add(op.itemId);
-    } else if (op.kind === "decision") {
-      const content = op.op === "add" ? withNumber(op, (nextNumber += 1)) : changedDecision(op);
-      items.set(op.itemId, docItem(op.itemId, "decision", prior?.version ?? 0, content));
     } else {
-      items.set(op.itemId, docItem(op.itemId, op.kind, prior?.version ?? 0, contentOf(op)));
+      items.set(op.itemId, itemOf(op, prior?.version ?? 0, nextNumber));
     }
   }
 
   return [...items.values()]
     .filter((i) => i.kind !== "requirement" || !removedCapabilities.has(i.content.capabilityId))
-    .sort(byKindThenId);
+    .toSorted(byKindThenId);
 }

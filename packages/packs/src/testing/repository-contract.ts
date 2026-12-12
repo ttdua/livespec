@@ -3,7 +3,7 @@ import type { PackManifest } from "../domain/manifest.ts";
 import type { PackRecord, PackVersion } from "../domain/pack.ts";
 import type { PackRepository } from "../server/ports.ts";
 
-type Setup = () => Promise<{ repo: PackRepository; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ repo: PackRepository; dispose: () => Promise<void> }>;
 
 const MANIFEST: PackManifest = { name: "demo", phases: [], loops: {}, limits: {} };
 
@@ -42,7 +42,9 @@ export function describePackRepositoryContract(label: string, setup: Setup): voi
     beforeEach(async () => {
       ({ repo, dispose } = await setup());
     });
-    afterEach(() => dispose());
+    afterEach(async () => {
+      await dispose();
+    });
 
     test("insert then read a pack and a version", async () => {
       await repo.insertPack(packOf("p1"));

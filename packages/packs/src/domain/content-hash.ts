@@ -8,7 +8,7 @@ function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (isRecord(value)) {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
+    for (const key of Object.keys(value).toSorted()) {
       out[key] = sortKeys(value[key]);
     }
     return out;
@@ -41,7 +41,7 @@ export function contentHash(
   for (const skill of skills) {
     text(skill.name);
     text(skill.description);
-    for (const file of [...skill.files].sort(byPath)) {
+    for (const file of skill.files.toSorted(byPath)) {
       text(file.path);
       parts.push(...framed(file.bytes));
     }

@@ -84,7 +84,7 @@ describe("render", () => {
 
   test("shuffled input order gives identical output", () => {
     const docs = sample();
-    expect(render([...docs].reverse())).toEqual(render(docs));
+    expect(render(docs.toReversed())).toEqual(render(docs));
   });
 
   test("render does not mutate its input", () => {

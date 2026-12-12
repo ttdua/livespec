@@ -20,7 +20,7 @@ const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   ...over,
 });
 const sig = (code: StatusReason["code"], detail?: string): StatusReason =>
-  detail ? { code, detail } : { code };
+  detail !== undefined ? { code, detail } : { code };
 const codes = (r: ReturnType<typeof deriveStatus>) => r.reasons.map((x) => x.code);
 const dep = (
   state: "open" | "merged" | "abandoned",

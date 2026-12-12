@@ -25,7 +25,7 @@ test("Stale reference reports the change", async () => {
 test("Changed carries content, not a diff", async () => {
   const db = await newDb();
   await seed(db, p1, item("New", { id: "r1", kind: "requirement", version: 3 }));
-  expect(Object.keys(await resolveReference(db, p1, req(2))).sort()).toEqual([
+  expect(Object.keys(await resolveReference(db, p1, req(2))).toSorted()).toEqual([
     "item",
     "referencedVersion",
     "status",

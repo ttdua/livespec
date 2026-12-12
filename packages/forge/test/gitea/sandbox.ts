@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type { GiteaHttp } from "../../src/gitea/http.ts";
 import { isRecord } from "@livespec/contracts";
 import { scrubEmails, type Exchange } from "../support/cassette.ts";
@@ -28,9 +29,16 @@ export function giteaFixtureMode(
   if (env.LIVESPEC_GITEA_RECORD !== "1") return { kind: "replay" };
   const [baseUrl, user, repo, token] = VARIABLES.map((name) => env[name]);
   const [owner, name, ...rest] = (repo ?? "").split("/");
-  const valid =
-    baseUrl && user && token && owner && name && rest.length === 0 && URL.canParse(baseUrl);
-  if (!valid) {
+  const filled = (s: string | undefined): s is string => s !== undefined && s !== "";
+  if (
+    !filled(baseUrl) ||
+    !filled(user) ||
+    !filled(token) ||
+    !filled(owner) ||
+    !filled(name) ||
+    rest.length > 0 ||
+    !URL.canParse(baseUrl)
+  ) {
     throw new Error(
       `LIVESPEC_GITEA_RECORD=1 needs ${VARIABLES.join(", ")} (LIVESPEC_GITEA_REPO=<owner>/<repo>, LIVESPEC_GITEA_BASE_URL a URL)`,
     );
@@ -52,17 +60,20 @@ export function createGiteaSandbox(o: SandboxOptions): { nextHeadBranch(): Promi
     async nextHeadBranch() {
       n += 1;
       const branch = `livespec-fixture/${o.runId}-${n}`;
-      const result = await o.http.request({
-        op: "sandbox.commit",
-        method: "POST",
-        path: `/repos/${o.repo.owner}/${o.repo.name}/contents/fixtures/${o.runId}-${n}.txt`,
-        body: {
-          branch: o.baseBranch,
-          new_branch: branch,
-          message: `fixture ${o.runId}-${n}`,
-          content: Buffer.from(String(n)).toString("base64"),
+      const result = await o.http.request(
+        {
+          op: "sandbox.commit",
+          method: "POST",
+          path: `/repos/${o.repo.owner}/${o.repo.name}/contents/fixtures/${o.runId}-${n}.txt`,
+          body: {
+            branch: o.baseBranch,
+            new_branch: branch,
+            message: `fixture ${o.runId}-${n}`,
+            content: Buffer.from(String(n)).toString("base64"),
+          },
         },
-      });
+        v.unknown(),
+      );
       if (!result.ok) throw new Error(`sandbox setup failed: ${result.error.message}`);
       return branch;
     },

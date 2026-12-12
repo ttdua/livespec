@@ -1,4 +1,4 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { SessionBinding } from "../domain/binding.ts";
 import type { ToolRegistry } from "../services/registry.ts";
@@ -10,16 +10,16 @@ export function buildServer(
   binding: SessionBinding,
   registry: ToolRegistry,
   calls: ToolCalls,
-): Server {
-  const server = new Server({ name: "livespec", version: "1" }, { capabilities: { tools: {} } });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+): McpServer {
+  const server = new McpServer({ name: "livespec", version: "1" }, { capabilities: { tools: {} } });
+  server.server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: registry.list(binding.role).map((t) => ({
       name: t.name,
       description: t.description,
       inputSchema: { ...t.inputSchema },
     })),
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (request) =>
+  server.server.setRequestHandler(CallToolRequestSchema, async (request) =>
     toCallToolResult(await calls.call(binding, request.params.name, request.params.arguments)),
   );
   return server;

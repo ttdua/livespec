@@ -27,11 +27,11 @@ describe("discoverSkills", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const by = Object.fromEntries(r.value.map((s) => [s.name, s]));
-    expect(Object.keys(by).sort()).toEqual(["a", "b", "inner"]);
-    expect(by.a?.files.map((f) => f.path).sort()).toEqual(["SKILL.md", "x.md"]);
+    expect(Object.keys(by).toSorted()).toEqual(["a", "b", "inner"]);
+    expect(by.a?.files.map((f) => f.path).toSorted()).toEqual(["SKILL.md", "x.md"]);
     expect(by.a?.dir).toBe("a");
     expect(by.b?.dir).toBe("nested/b");
-    expect(by.inner?.files.map((f) => f.path).sort()).toEqual(["SKILL.md", "z.md"]);
+    expect(by.inner?.files.map((f) => f.path).toSorted()).toEqual(["SKILL.md", "z.md"]);
   });
 
   test("one invalid skill fails with its path", () => {

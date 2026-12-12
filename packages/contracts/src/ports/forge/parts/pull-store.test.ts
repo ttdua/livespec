@@ -48,7 +48,7 @@ describe("PullStore", () => {
       s.checks(9),
       s.squashMerge(9, "sha-1"),
     ].map((r) => (r.ok ? "ok" : r.error.code));
-    expect(codes).toEqual(Array(7).fill("not-found"));
+    expect(codes).toEqual(Array.from({ length: 7 }, () => "not-found"));
   });
 
   test("close marks an open pull request closed", () => {

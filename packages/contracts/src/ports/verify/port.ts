@@ -29,9 +29,9 @@ export function redactAndTail(
   secrets: readonly string[],
   maxBytes: number = OUTPUT_TAIL_BYTES,
 ): string {
-  const redacted = [...secrets]
+  const redacted = secrets
     .filter((secret) => secret.length > 0)
-    .sort((a, b) => b.length - a.length)
+    .toSorted((a, b) => b.length - a.length)
     .reduce((text, secret) => text.split(secret).join("[redacted]"), output);
   const encoded = new TextEncoder().encode(redacted);
   if (encoded.length <= maxBytes) return redacted;

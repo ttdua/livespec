@@ -1,10 +1,10 @@
 import type { DomainEvent } from "@livespec/contracts";
 import type { Projector } from "@livespec/store";
-import type { Kysely } from "kysely";
+import type { Transaction } from "kysely";
 import type { ChangeFactKind } from "../domain/facts.ts";
 import type { UsageTables } from "./schema.ts";
 
-type Db = Kysely<UsageTables>;
+type Db = Transaction<UsageTables>;
 
 async function apply(db: Db, event: DomainEvent): Promise<void> {
   const at = event.occurredAt.getTime();
@@ -106,7 +106,34 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
         .onConflict((oc) => oc.column("event_id").doNothing())
         .execute();
       return;
-    default:
+    case "change.dependencies-changed":
+    case "change.interrupted":
+    case "change.paused":
+    case "change.phase-returned":
+    case "change.priority-changed":
+    case "change.resumed":
+    case "change.session-replaced":
+    case "change.started":
+    case "change.step-recorded":
+    case "doc.delta-changed":
+    case "doc.locks-changed":
+    case "doc.version-created":
+    case "input.queued":
+    case "input.state-changed":
+    case "message.routed":
+    case "project.added":
+    case "project.clone-finished":
+    case "project.clone-progress":
+    case "project.settings-changed":
+    case "pull-request.checks-changed":
+    case "session.created":
+    case "session.ended":
+    case "shaping.approved":
+    case "shaping.opened":
+    case "specs.exported":
+    case "verify.finished":
+    case "verify.output":
+    case "verify.started":
       return;
   }
 }
@@ -115,13 +142,10 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
  * Records workflow facts inside the unit's transaction, in recording order, so an
  * answer recorded before its opening in the same unit finds no row and is ignored.
  */
-export function createUsageFactsProjector<DB extends UsageTables>(): Projector<DB, DomainEvent> {
+export function createUsageFactsProjector(): Projector<UsageTables, DomainEvent> {
   return {
     name: "usage-facts",
-    async project(trx, events) {
-      // TypeScript cannot relate Transaction<DB> (DB extends UsageTables) to Kysely<UsageTables>; DB only adds tables.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic Kysely variance limitation
-      const db = trx as unknown as Db;
+    async project(db, events) {
       for (const event of events) await apply(db, event);
     },
   };

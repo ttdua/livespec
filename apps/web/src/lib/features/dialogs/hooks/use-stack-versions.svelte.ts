@@ -21,7 +21,9 @@ class StackVersionsState implements StackVersions {
     this.#live = $derived(
       chunkRefs(stack(), MAX_WATCHED_DIALOGS).map((chunk) => watchItems([...chunk])),
     );
-    this.#versions = $derived(Object.assign({}, ...this.#live.map((live) => live.current ?? {})));
+    this.#versions = $derived(
+      Object.fromEntries(this.#live.flatMap((live) => Object.entries(live.current ?? {}))),
+    );
   }
 
   of = (ref: DialogRef): string | null | undefined => this.#versions[formatDialogRef(ref)];

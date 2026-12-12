@@ -1,16 +1,54 @@
 import type { Page } from "@playwright/test";
+import * as v from "valibot";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
 
-/** `page.evaluate` once the root layout has hydrated (`goto` resolves at `load`, before that). */
-async function evaluateReady<A, R>(page: Page, fn: (arg: A) => R | Promise<R>, arg: A): Promise<R> {
+/** The argument shapes the remote functions take; all survive Playwright's evaluate serialisation. */
+type DraftValue = Record<string, string | number>;
+type RemoteArg =
+  | string
+  | { id: string; count: number }
+  | { projectId: string; count: number }
+  | { key: string; value: DraftValue };
+
+interface RemoteCall {
+  module: string;
+  name: string;
+  args: RemoteArg[];
+}
+
+/** Waits for the root layout to hydrate: `goto` resolves at `load`, before that. */
+async function whenHydrated(page: Page): Promise<void> {
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-  // Playwright's `PageFunction<A, R>` takes `Unboxed<A>`, which TypeScript cannot relate to a generic `A`.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic Unboxed<A> limitation
-  return page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+}
+
+/**
+ * Calls the remote function `name` exported by `module` inside the page, so it goes through the
+ * app's own client. The module is untyped at runtime, hence the checks on what the import yields.
+ */
+async function callRemote(
+  page: Page,
+  module: string,
+  name: string,
+  ...args: RemoteArg[]
+): Promise<unknown> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: RemoteCall): Promise<unknown> => {
+      const loaded: unknown = await import(call.module);
+      if (typeof loaded !== "object" || loaded === null) {
+        throw new Error(`${call.module} did not load as a module`);
+      }
+      const fn: unknown = Object.getOwnPropertyDescriptor(loaded, call.name)?.value;
+      if (typeof fn !== "function") throw new Error(`${call.module} has no function ${call.name}`);
+      const result: unknown = Reflect.apply(fn, undefined, call.args);
+      return result;
+    },
+    { module, name, args },
+  );
 }
 
 /** The page must have loaded an app URL first so the dynamic imports resolve against the dev server. */
@@ -20,99 +58,102 @@ export async function ensureApp(page: Page): Promise<void> {
 
 export async function resetFixture(page: Page): Promise<void> {
   await ensureApp(page);
-  await evaluateReady(page, (m) => import(m).then((x) => x.resetFixture()), REMOTE);
+  await callRemote(page, REMOTE, "resetFixture");
 }
 
 export async function setRelatedRows(page: Page, id: string, count: number): Promise<void> {
-  await evaluateReady(
-    page,
-    ([m, id, count]) => import(m).then((x) => x.setRelatedRows({ id, count })),
-    [REMOTE, id, count] as const,
-  );
+  await callRemote(page, REMOTE, "setRelatedRows", { id, count });
 }
 
 export async function fixtureLoads(page: Page): Promise<number> {
-  return evaluateReady(page, (m) => import(m).then((x) => x.fixtureLoads()), REMOTE);
+  return v.parse(v.number(), await callRemote(page, REMOTE, "fixtureLoads"));
 }
 
 export async function bumpFixture(page: Page, id: string): Promise<void> {
-  await evaluateReady(page, ([m, i]) => import(m).then((x) => x.bumpFixture(i)), [
-    REMOTE,
-    id,
-  ] as const);
+  await callRemote(page, REMOTE, "bumpFixture", id);
 }
 
 export async function removeFixture(page: Page, id: string): Promise<void> {
-  await evaluateReady(page, ([m, i]) => import(m).then((x) => x.removeFixture(i)), [
-    REMOTE,
-    id,
-  ] as const);
+  await callRemote(page, REMOTE, "removeFixture", id);
+}
+
+interface EditCall {
+  fixture: string;
+  items: string;
+  domain: string;
+  id: string;
 }
 
 /** Bumps the item and reconnects, via `.updates()`, every chunk stream of the page's dialog stack. */
 export async function editFixture(page: Page, id: string): Promise<void> {
-  await evaluateReady(
-    page,
-    async ([m, item, domainPath, i]) => {
-      const fixture = await import(m);
-      const items = await import(item);
-      const domain = await import(domainPath);
-      const chunks = domain.chunkRefs(
-        domain.stackFromUrl(new URL(location.href)),
-        domain.MAX_WATCHED_DIALOGS,
+  await whenHydrated(page);
+  await page.evaluate(
+    async (call: EditCall): Promise<void> => {
+      // Each import is untyped at runtime: look the member up and check what it is before using it.
+      const member = (source: unknown, name: string): unknown =>
+        typeof source === "object" && source !== null
+          ? Object.getOwnPropertyDescriptor(source, name)?.value
+          : undefined;
+      const fn = (source: unknown, name: string): ((...args: unknown[]) => unknown) => {
+        const found = member(source, name);
+        if (typeof found !== "function") throw new Error(`missing function ${name}`);
+        return (...args) => {
+          const result: unknown = Reflect.apply(found, source, args);
+          return result;
+        };
+      };
+
+      const domain: unknown = await import(call.domain);
+      const items: unknown = await import(call.items);
+      const fixture: unknown = await import(call.fixture);
+      const chunks = fn(domain, "chunkRefs")(
+        fn(domain, "stackFromUrl")(new URL(location.href)),
+        member(domain, "MAX_WATCHED_DIALOGS"),
       );
-      await fixture
-        .editFixture(i)
-        .updates(...chunks.map((chunk: unknown[]) => items.watchItems([...chunk])));
+      if (!Array.isArray(chunks)) throw new Error("chunkRefs did not return an array");
+      const pending = fn(fixture, "editFixture")(call.id);
+      const watchItems = fn(items, "watchItems");
+      await fn(
+        pending,
+        "updates",
+      )(
+        ...chunks.map((chunk: unknown) => watchItems(Array.isArray(chunk) ? chunk.slice() : chunk)),
+      );
     },
-    [REMOTE, ITEM, DOMAIN, id] as const,
+    { fixture: REMOTE, items: ITEM, domain: DOMAIN, id },
   );
 }
 
 export async function seedProject(page: Page): Promise<string> {
   await ensureApp(page);
-  return evaluateReady(page, (m) => import(m).then((x) => x.seedProject()), REMOTE);
+  return v.parse(v.string(), await callRemote(page, REMOTE, "seedProject"));
 }
 
 export async function setAttention(page: Page, projectId: string, count: number): Promise<void> {
-  await evaluateReady(
-    page,
-    ([m, projectId, count]) => import(m).then((x) => x.setAttention({ projectId, count })),
-    [REMOTE, projectId, count] as const,
-  );
+  await callRemote(page, REMOTE, "setAttention", { projectId, count });
 }
 
 export async function liveSubscribers(page: Page): Promise<number> {
-  return evaluateReady(page, (m) => import(m).then((x) => x.liveSubscribers()), REMOTE);
+  return v.parse(v.number(), await callRemote(page, REMOTE, "liveSubscribers"));
 }
 
-export async function saveDraft(page: Page, key: string, value: unknown): Promise<void> {
-  await evaluateReady(
-    page,
-    ([m, key, value]) => import(m).then((x) => x.saveDraft({ key, value })),
-    [DRAFT, key, value] as const,
-  );
+export async function saveDraft(page: Page, key: string, value: DraftValue): Promise<void> {
+  await callRemote(page, DRAFT, "saveDraft", { key, value });
 }
 
 export async function getDraft(page: Page, key: string): Promise<unknown> {
-  return evaluateReady(page, ([m, key]) => import(m).then((x) => x.getDraft(key)), [
-    DRAFT,
-    key,
-  ] as const);
+  return callRemote(page, DRAFT, "getDraft", key);
 }
 
 /** Client-side navigation through kit's own anchor handling, so history grows like a user click. */
 export async function navigateInApp(page: Page, href: string): Promise<void> {
-  await evaluateReady(
-    page,
-    (target) => {
-      const a = document.createElement("a");
-      a.href = target;
-      a.textContent = "e2e-nav";
-      document.body.append(a);
-      a.click();
-      a.remove();
-    },
-    href,
-  );
+  await whenHydrated(page);
+  await page.evaluate((target: string) => {
+    const anchor = document.createElement("a");
+    anchor.href = target;
+    anchor.textContent = "e2e-nav";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+  }, href);
 }

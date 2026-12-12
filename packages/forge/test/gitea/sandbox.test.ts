@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { describe, expect, test } from "bun:test";
 import { err, ok } from "@livespec/contracts";
 import type { GiteaHttp, GiteaRequest } from "../../src/gitea/http.ts";
@@ -33,18 +34,25 @@ describe("giteaFixtureMode", () => {
 });
 
 /** `request` is the only call the sandbox makes; `all` is never reached. */
-const stubHttp = (request: (r: GiteaRequest) => ReturnType<GiteaHttp["request"]>): GiteaHttp => ({
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub answers one body shape for the generic port method
-  request: request as GiteaHttp["request"],
+const stubHttp = (record: (r: GiteaRequest) => void): GiteaHttp => ({
+  request: async (r, schema) => {
+    record(r);
+    const body = v.parse(schema, {});
+    return ok({ kind: "ok", status: 201, headers: new Headers(), body });
+  },
   all: async () => err({ code: "unavailable", message: "unused" }),
 });
+
+const failingHttp: GiteaHttp = {
+  request: async () => err({ code: "unavailable", message: "down" }),
+  all: async () => err({ code: "unavailable", message: "unused" }),
+};
 
 describe("createGiteaSandbox", () => {
   const make = (calls: GiteaRequest[]) =>
     createGiteaSandbox({
-      http: stubHttp(async (r) => {
+      http: stubHttp((r) => {
         calls.push(r);
-        return ok({ status: 201, headers: new Headers(), body: {} });
       }),
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
@@ -71,7 +79,7 @@ describe("createGiteaSandbox", () => {
 
   test("a failed request throws", async () => {
     const sb = createGiteaSandbox({
-      http: stubHttp(async () => err({ code: "unavailable", message: "down" })),
+      http: failingHttp,
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
       runId: "r1",

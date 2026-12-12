@@ -63,7 +63,7 @@ export function createToolRegistry(): ToolRegistry {
           description: tool.description,
           inputSchema,
         }))
-        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
     get: (name) => tools.get(name)?.tool,
   };

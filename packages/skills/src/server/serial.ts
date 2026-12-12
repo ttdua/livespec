@@ -15,7 +15,7 @@ export function createKeyedSerial(): <T>(key: string, fn: () => Promise<T>) => P
     const run = (tails.get(key) ?? Promise.resolve()).then(fn);
     const tail = run.catch(() => undefined);
     tails.set(key, tail);
-    void tail.then(() => {
+    void tail.finally(() => {
       if (tails.get(key) === tail) tails.delete(key);
     });
     return run;

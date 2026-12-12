@@ -1,8 +1,10 @@
+import * as v from "valibot";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { GhAccount } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { ForgeErrorCode, GhCli } from "../ports.ts";
+import { parseJson } from "../rest/json.ts";
 
 export type GhCliOptions = {
   readonly command?: string;
@@ -38,7 +40,9 @@ export function createGhCli(opts: GhCliOptions): GhCli {
   }
 
   const fail = (code: ForgeErrorCode, text: string, r?: Run) =>
-    err(domainError(code, r?.stderrLine ? `${text}: ${r.stderrLine}` : text));
+    err(
+      domainError(code, r !== undefined && r.stderrLine !== "" ? `${text}: ${r.stderrLine}` : text),
+    );
 
   return {
     async listAccounts(): Async<readonly GhAccount[], ForgeErrorCode> {
@@ -62,25 +66,19 @@ export function createGhCli(opts: GhCliOptions): GhCli {
   };
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
+const HostsSchema = v.object({
+  hosts: v.record(v.string(), v.array(v.object({ login: v.string() }))),
+});
 
 function parseAccounts(text: string): GhAccount[] | undefined {
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (!isRecord(json) || !isRecord(json["hosts"])) return undefined;
+  const json = parseJson(text);
+  if (!json.ok) return undefined;
+  const parsed = v.safeParse(HostsSchema, json.value);
+  if (!parsed.success) return undefined;
   const accounts: GhAccount[] = [];
-  for (const [host, entries] of Object.entries(json["hosts"])) {
-    if (!Array.isArray(entries)) return undefined;
+  for (const [host, entries] of Object.entries(parsed.output.hosts)) {
     const seen = new Set<string>();
-    for (const entry of entries) {
-      if (!isRecord(entry) || typeof entry["login"] !== "string") return undefined;
-      const user = entry["login"];
+    for (const { login: user } of entries) {
       if (user === "" || seen.has(user)) continue;
       seen.add(user);
       accounts.push({ host, user });

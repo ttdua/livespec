@@ -1,4 +1,5 @@
-import { idOf, isOneOf } from "@livespec/contracts";
+import { idOf } from "@livespec/contracts";
+import * as v from "valibot";
 import { validateAppSettings, validateProjectSettings } from "../domain/validate-settings.ts";
 import {
   FORGE_KINDS,
@@ -39,12 +40,15 @@ export function parseAppSettings(text: string): AppSettings {
   throw new Error(`corrupt app settings: ${describe(checked.error.details.issues)}`);
 }
 
+const changedSchema = v.array(v.string());
+const forgeSchema = v.picklist(FORGE_KINDS);
+
 function parseChanged(text: string, owner: string): readonly string[] {
-  const raw = parseJson(text);
-  if (!Array.isArray(raw) || !raw.every((x) => typeof x === "string")) {
+  const parsed = v.safeParse(changedSchema, parseJson(text));
+  if (!parsed.success) {
     throw new Error(`corrupt settings history for ${owner}: changed is not a string list`);
   }
-  return raw;
+  return parsed.output;
 }
 
 export function projectToRow(project: Project): ProjectsTable {
@@ -63,10 +67,11 @@ export function projectToRow(project: Project): ProjectsTable {
 }
 
 export function rowToProject(row: ProjectsTable): Project {
-  const forge = row.forge;
-  if (!isOneOf(FORGE_KINDS, forge)) {
-    throw new Error(`corrupt forge for project ${row.id}: ${JSON.stringify(forge)}`);
+  const parsedForge = v.safeParse(forgeSchema, row.forge);
+  if (!parsedForge.success) {
+    throw new Error(`corrupt forge for project ${row.id}: ${JSON.stringify(row.forge)}`);
   }
+  const forge = parsedForge.output;
   return {
     id: idOf("project", row.id),
     repo: { forge, host: row.host, owner: row.owner, name: row.name },

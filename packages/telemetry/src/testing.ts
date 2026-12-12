@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import * as SentryBun from "@sentry/bun";
+import type { SentryBunModule } from "./daemon.ts";
 import type { ManualSpan, SentryApi, TraceData } from "./sentry-api.ts";
 
 export type RecordedSpan = {
@@ -144,4 +146,73 @@ export function createRecordingSentry(): RecordingSentry {
     logs.push({ level, message, attributes, traceId: als.getStore()?.traceId });
   }
   return api;
+}
+
+/** A `Span` that records nothing; every member of the SDK interface is implemented. */
+class NoopSdkSpan implements SentryBun.Span {
+  spanContext() {
+    return { traceId: hex(0, 32), spanId: hex(0, 16), traceFlags: 0 };
+  }
+  end(): void {}
+  setAttribute(): this {
+    return this;
+  }
+  setAttributes(): this {
+    return this;
+  }
+  setStatus(): this {
+    return this;
+  }
+  updateName(): this {
+    return this;
+  }
+  isRecording(): boolean {
+    return false;
+  }
+  addEvent(): this {
+    return this;
+  }
+  addLink(): this {
+    return this;
+  }
+  addLinks(): this {
+    return this;
+  }
+  recordException(): void {}
+}
+
+const fakeFmt = (strings: TemplateStringsArray, ...values: unknown[]): string =>
+  strings.reduce(
+    (text, part, i) => `${text}${part}${i < values.length ? String(values[i]) : ""}`,
+    "",
+  );
+
+/**
+ * A complete `@sentry/bun` module fake for the members `SentryBunModule` names: every member
+ * works and does nothing observable; pass `overrides` to observe or change a member.
+ */
+export function fakeSentryBunModule(overrides: Partial<SentryBunModule> = {}): SentryBunModule {
+  const noop = (): void => {};
+  const span = new NoopSdkSpan();
+  const base: SentryBunModule = {
+    init: () => undefined,
+    startSpan: (_options, callback) => callback(span),
+    startSpanManual: (_options, callback) => callback(span, noop),
+    getActiveSpan: () => undefined,
+    withActiveSpan: (_span, callback) => callback(new SentryBun.Scope()),
+    captureException: () => "event-id",
+    continueTrace: (_options, callback) => callback(),
+    getTraceData: () => ({}),
+    logger: {
+      trace: noop,
+      debug: noop,
+      info: noop,
+      warn: noop,
+      error: noop,
+      fatal: noop,
+      fmt: fakeFmt,
+    },
+    close: async () => true,
+  };
+  return { ...base, ...overrides };
 }

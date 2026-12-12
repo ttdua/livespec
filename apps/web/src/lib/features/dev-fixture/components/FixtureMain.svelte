@@ -5,13 +5,19 @@
   import * as RadioGroup from "#lib/shared/components/ui/radio-group/index.ts";
   import { Textarea } from "#lib/shared/components/ui/textarea/index.ts";
   import { useFixtureActions } from "../hooks/use-fixture-actions.svelte.ts";
-  import { useFixtureAnswer, type FixtureOption } from "../hooks/use-fixture-answer.svelte.ts";
+  import * as v from "valibot";
+  import {
+    FIXTURE_OPTIONS,
+    fixtureBodySchema,
+    fixtureOptionSchema,
+    useFixtureAnswer,
+  } from "../hooks/use-fixture-answer.svelte.ts";
 
   let { item, stale, dialogKey }: MainPanelProps = $props();
 
   const answer = useFixtureAnswer(() => dialogKey);
   const actions = useFixtureActions(() => dialogKey);
-  const paragraphs = $derived((item.body as { paragraphs: number }).paragraphs);
+  const paragraphs = $derived(v.parse(fixtureBodySchema, item.body).paragraphs);
 </script>
 
 <div class="flex flex-col gap-4">
@@ -21,10 +27,10 @@
 
   <RadioGroup.Root
     value={answer.option ?? ""}
-    onValueChange={(v) => answer.setOption(v === "" ? null : (v as FixtureOption))}
+    onValueChange={(value) => answer.setOption(value === "" ? null : v.parse(fixtureOptionSchema, value))}
     aria-label="Option"
   >
-    {#each ["A", "B"] as option (option)}
+    {#each FIXTURE_OPTIONS as option (option)}
       <div class="flex items-center gap-2">
         <RadioGroup.Item value={option} id="{dialogKey}-{option}" />
         <label for="{dialogKey}-{option}">Option {option}</label>

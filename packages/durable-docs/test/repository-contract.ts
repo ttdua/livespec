@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { idOf, type ChangeId, type DocId, type ProjectId } from "@livespec/contracts";
-import type { DeltaOp, ItemVersion, SpecLock } from "../src/domain/records.ts";
+import type { OpByKind, SpecLock, VersionByKind } from "../src/domain/records.ts";
 import { must } from "../src/services/harness.ts";
 import type { DocsRepository } from "../src/ports.ts";
 
@@ -17,7 +17,11 @@ const cap = idOf("doc", "cap-1");
 const req = idOf("doc", "req-1");
 const req2 = idOf("doc", "req-2");
 
-const version = (itemId: DocId, n: number, o: Partial<ItemVersion> = {}): ItemVersion => ({
+const version = (
+  itemId: DocId,
+  n: number,
+  o: Partial<VersionByKind["product"]> = {},
+): VersionByKind["product"] => ({
   itemId,
   kind: "product",
   version: n,
@@ -28,7 +32,11 @@ const version = (itemId: DocId, n: number, o: Partial<ItemVersion> = {}): ItemVe
   ...o,
 });
 
-const op = (itemId: DocId, seq: number, o: Partial<DeltaOp> = {}): DeltaOp => ({
+const op = (
+  itemId: DocId,
+  seq: number,
+  o: Partial<OpByKind["product"]> = {},
+): OpByKind["product"] => ({
   changeId: C1,
   projectId: P1,
   itemId,
@@ -140,7 +148,6 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
   test("requirementBases round-trip", async () => {
     await using m = await make();
     const o = op(cap, 1, {
-      kind: "capability",
       op: "remove",
       content: null,
       requirementBases: [{ itemId: req, version: 3 }],

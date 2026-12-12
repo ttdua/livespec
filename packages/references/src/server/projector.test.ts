@@ -55,7 +55,7 @@ function upsert(version: number, id = "c1", title = `t${version}`): IndexOp {
 
 async function setup(sources: Parameters<typeof createReferencesProjector>[0]) {
   const { db } = await createTestStore<DB>({ modules: [referencesMigrations, itemsModule] });
-  attachProjectors(db, [createReferencesProjector<DB>(sources)]);
+  attachProjectors(db, [createReferencesProjector(sources)]);
   return db;
 }
 

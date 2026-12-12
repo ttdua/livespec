@@ -33,6 +33,6 @@ describe("isWorkingPrefix", () => {
 
 describe("compareCodePoints", () => {
   test("orders by code point", () => {
-    expect(["b", "a", "B"].sort(compareCodePoints)).toEqual(["B", "a", "b"]);
+    expect(["b", "a", "B"].toSorted(compareCodePoints)).toEqual(["B", "a", "b"]);
   });
 });

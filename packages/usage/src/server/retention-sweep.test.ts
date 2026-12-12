@@ -103,13 +103,13 @@ function gate() {
 
 test("a slow run delays the next schedule", async () => {
   const g = gate();
-  let held = false;
+  const held = Promise.withResolvers<void>();
   const b = await bed(() => {
-    held = true;
+    held.resolve();
     return g.opened;
   });
   b.sweep.start();
-  while (!held) await new Promise((r) => setTimeout(r, 0));
+  await held.promise;
   expect(b.scheduler.pending()).toBe(0);
   g.release();
   await b.sweep.settled();

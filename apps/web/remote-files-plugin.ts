@@ -38,7 +38,7 @@ export function listRemoteFiles(root: string): string[] {
     .map((file) => file.replaceAll("\\", "/"))
     .filter((file) => file.endsWith(".remote.ts"))
     .map((file) => `src/${file}`)
-    .sort();
+    .toSorted();
 }
 
 /**
@@ -52,7 +52,7 @@ export function bundledRemoteFiles(root: string, moduleIds: Iterable<string>): s
     if (!path.endsWith(".remote.ts") || path.includes("node_modules")) continue;
     files.add(relative(root, path).replaceAll("\\", "/"));
   }
-  return [...files].sort();
+  return [...files].toSorted();
 }
 
 /** Stand-in for the map in a build until the module graph is known. */

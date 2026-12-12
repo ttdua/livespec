@@ -26,6 +26,8 @@ function appPaths(patch: unknown): string[] {
   return r.error.details.issues.map((i) => i.path);
 }
 
+const parseJson = (text: string): unknown => JSON.parse(text);
+
 describe("validateProjectSettingsPatch", () => {
   test("valid patch is returned", () => {
     const r = validateProjectSettingsPatch({ mode: "premium", frontier: true });
@@ -46,8 +48,8 @@ describe("validateProjectSettingsPatch", () => {
     expect(projectPaths("x")).toEqual(["settings"]);
   });
   test("prototype keys are unknown settings, not crashes", () => {
-    expect(projectPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
-    expect(projectPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+    expect(projectPaths(parseJson('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(projectPaths(parseJson('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
   });
   test("unknown nested model key", () => {
     const orchestratorModel = { agentId: "a", modelId: "m", extra: 1 };
@@ -86,9 +88,9 @@ describe("validateAppSettingsPatch", () => {
     expect(appPaths({ limits: { totalSessions: 1 } })).toEqual(["settings.limits.shapingSessions"]);
   });
   test("prototype keys and unknown limits keys", () => {
-    expect(appPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
-    expect(appPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
-    expect(appPaths({ limits: JSON.parse('{"__proto__":1}') })).toEqual([
+    expect(appPaths(parseJson('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+    expect(appPaths(parseJson('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(appPaths({ limits: parseJson('{"__proto__":1}') })).toEqual([
       "settings.limits.__proto__",
     ]);
     expect(appPaths({ limits: { extra: 1 } })).toEqual(["settings.limits.extra"]);

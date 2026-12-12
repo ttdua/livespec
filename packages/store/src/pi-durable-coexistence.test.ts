@@ -89,7 +89,8 @@ test("application and pi-durable tables coexist and persist", async () => {
         select name from sqlite_master where type = 'table'
       `.execute(reopened);
       const names = rows.rows.map((row) => row.name);
-      expect(names).toEqual(expect.arrayContaining(["items", "store_effects", "kysely_migration"]));
+      for (const table of ["items", "store_effects", "kysely_migration"])
+        expect(names).toContain(table);
       expect(names.some((name) => name.startsWith("pi_"))).toBe(true);
       const foreign = names.filter((n) => !APPLICATION_TABLES.has(n) && !n.startsWith("pi_"));
       expect(foreign).toEqual([]);

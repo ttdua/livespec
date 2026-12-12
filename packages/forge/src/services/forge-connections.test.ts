@@ -179,7 +179,10 @@ describe("forge connections", () => {
     gh.calls.length = 0;
     let teaReads = 0;
     const list = tea.list.bind(tea);
-    tea.list = async () => (teaReads++, list());
+    tea.list = async () => {
+      teaReads++;
+      return list();
+    };
     expect(await connections.list()).toHaveLength(5);
     expect(gh.calls).toEqual([]);
     expect(teaReads).toBe(0);

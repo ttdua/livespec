@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as sdk from "@agentclientprotocol/sdk";
+import * as v from "valibot";
 import { idOf } from "@livespec/contracts";
 import type { WorkerAgent } from "../../domain/values.ts";
 import { fakeAgentCommand } from "../../../test/fixtures/paths.ts";
@@ -37,12 +38,18 @@ async function agentFor(scenario: Record<string, unknown>): Promise<WorkerAgent>
   };
 }
 
-async function records(): Promise<Record<string, unknown>[]> {
+const recordLine = v.pipe(
+  v.string(),
+  v.parseJson(),
+  v.looseObject({ pid: v.optional(v.number()), method: v.optional(v.string()) }),
+);
+
+async function records() {
   const text = await readFile(join(dir, "record"), "utf8").catch(() => "");
   return text
     .split("\n")
     .filter(Boolean)
-    .map((l) => JSON.parse(l));
+    .map((l) => v.parse(recordLine, l));
 }
 
 const alive = (pid: number) => {
@@ -176,7 +183,7 @@ describe("createAcpProbe", () => {
   test("stderr in messages is capped and stripped of control characters", async () => {
     const error = await failure({ mode: "noisy-exit" }, 5_000);
     expect(error.code).toBe("protocol-error");
-    const codes = [...error.message].map((c) => c.charCodeAt(0));
+    const codes = Array.from(error.message).map((c) => c.charCodeAt(0));
     expect(codes.every((c) => c === 9 || c === 10 || (c >= 32 && c !== 127))).toBe(true);
     expect(error.message).not.toContain("[31m");
     expect(error.message.length).toBeLessThan(1_500);

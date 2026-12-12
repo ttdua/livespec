@@ -32,10 +32,10 @@ export function createUsagePrices(deps: UsageDeps): UsagePrices {
       return {
         overrides: [...book.overrides]
           .map(([modelId, rates]) => ({ modelId, rates }))
-          .sort((a, b) => a.modelId.localeCompare(b.modelId)),
+          .toSorted((a, b) => a.modelId.localeCompare(b.modelId)),
         aliases: [...book.aliases]
           .map(([from, to]) => ({ from, to }))
-          .sort((a, b) => a.from.localeCompare(b.from)),
+          .toSorted((a, b) => a.from.localeCompare(b.from)),
       };
     },
     setOverride: (raw) =>

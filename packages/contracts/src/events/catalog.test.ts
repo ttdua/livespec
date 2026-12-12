@@ -82,12 +82,6 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "project.clone-finished": { repo: { host: "h", owner: "o", name: "n" }, outcome: "cancelled" },
 };
 
-const settingsPayload: EventPayloads["project.settings-changed"] = {
-  version: 2,
-  changed: ["mode"],
-};
-void settingsPayload;
-
 function build<T extends EventType>(type: T): EventOf<T> {
   return {
     id: idOf("event", `event-${type}`),
@@ -102,7 +96,7 @@ function assertNever(x: never): never {
   throw new Error(`unhandled ${String(x)}`);
 }
 
-// Handles every type except the doc.* types; the error below proves exhaustiveness is checked.
+// `switch-exhaustiveness-check` fails the lint gate when a type is added to the catalog and not handled here.
 function describeType(e: DomainEvent): string {
   switch (e.type) {
     case "project.added":
@@ -116,6 +110,11 @@ function describeType(e: DomainEvent): string {
     case "change.phase-entered":
     case "change.abandoned":
     case "change.merged":
+    case "change.priority-changed":
+    case "change.dependencies-changed":
+    case "change.phase-returned":
+    case "change.session-replaced":
+    case "change.step-recorded":
     case "request.opened":
     case "request.answered":
     case "verify.started":
@@ -125,10 +124,21 @@ function describeType(e: DomainEvent): string {
     case "session.created":
     case "session.ended":
     case "pull-request.checks-changed":
+    case "doc.version-created":
+    case "project.settings-changed":
+    case "review.finished":
+    case "unit.attempt-finished":
+    case "decider.decided":
+    case "specs.exported":
+    case "input.state-changed":
+    case "message.routed":
+    case "doc.delta-changed":
+    case "doc.locks-changed":
+    case "project.clone-progress":
+    case "project.clone-finished":
       return e.type;
     default:
-      // @ts-expect-error "doc.version-created" is not handled
-      return assertNever(e.type);
+      return assertNever(e);
   }
 }
 
@@ -207,15 +217,10 @@ describe("event catalog", () => {
       type: "change.step-recorded",
       payload: { changeId, step: "stuck-raised" },
     };
-    if (priority.type !== "change.priority-changed") throw new Error("expected priority");
     expect(priority.payload.priority).toBe("high");
-    if (deps.type !== "change.dependencies-changed") throw new Error("expected deps");
     expect(deps.payload.dependsOn).toEqual([changeId]);
-    if (returned.type !== "change.phase-returned") throw new Error("expected returned");
     expect(returned.payload.iteration).toBe(2);
-    if (replaced.type !== "change.session-replaced") throw new Error("expected replaced");
     expect(replaced.payload.sessionId).toBe(idOf("session", "session-2"));
-    if (step.type !== "change.step-recorded") throw new Error("expected step");
     expect(step.payload.step).toBe("stuck-raised");
     expect(EVENT_TYPES).toContain("change.step-recorded");
   });
@@ -251,13 +256,10 @@ describe("event catalog", () => {
       // @ts-expect-error "forward" is not a RoutedDecision
       payload: { messageId: "m-3", decision: "forward" },
     };
-    void forward;
+    expect(forward.type).toBe("message.routed");
 
-    if (transfer.type !== "input.state-changed") throw new Error("expected input.state-changed");
     expect(transfer.payload.state).toBe("transferred");
-    if (reply.type !== "message.routed") throw new Error("expected message.routed");
     expect(reply.payload.changeId).toBeUndefined();
-    if (attach.type !== "message.routed") throw new Error("expected message.routed");
     expect(attach.payload.changeId).toBe(changeId);
     const events: DomainEvent[] = [build("input.state-changed"), build("message.routed")];
     expect(events.map((e) => e.type)).toEqual(["input.state-changed", "message.routed"]);
@@ -279,7 +281,6 @@ describe("event catalog", () => {
       type: "doc.locks-changed",
       payload: { changeId },
     };
-    if (delta.type !== "doc.delta-changed") throw new Error("expected doc.delta-changed");
     expect(delta.payload.itemIds).toHaveLength(2);
     expect(locks.payload).toEqual({ changeId });
     expect(EVENT_TYPES).toContain("doc.delta-changed");

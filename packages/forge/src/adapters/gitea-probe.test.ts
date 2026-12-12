@@ -52,8 +52,8 @@ describe("gitea probe", () => {
   test("Probe routes", async () => {
     const { seen, url } = gitea();
     await createGiteaProbe().run(url, TOKEN);
-    const keys = seen.map((s) => `${s.method} ${s.path}`).sort();
-    expect(keys).toEqual(Object.values(ROUTES).sort());
+    const keys = seen.map((s) => `${s.method} ${s.path}`).toSorted();
+    expect(keys).toEqual(Object.values(ROUTES).toSorted());
     expect(seen.every((s) => s.authorization === `token ${TOKEN}`)).toBe(true);
     expect(seen.filter((s) => s.method === "POST").every((s) => s.body === "{}")).toBe(true);
   });

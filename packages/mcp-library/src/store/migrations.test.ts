@@ -13,14 +13,15 @@ test("Migrations create the tables", async () => {
     const rows = await sql<{ name: string }>`
       select name from sqlite_master where type = 'table'
     `.execute(store.db);
-    expect(rows.rows.map((r) => r.name)).toEqual(
-      expect.arrayContaining([
-        "mcp_servers",
-        "project_mcp_servers",
-        "runtime_tool_reports",
-        "runtime_tool_denials",
-      ]),
-    );
+    const names = rows.rows.map((r) => r.name);
+    for (const table of [
+      "mcp_servers",
+      "project_mcp_servers",
+      "runtime_tool_reports",
+      "runtime_tool_denials",
+    ]) {
+      expect(names).toContain(table);
+    }
   } finally {
     await store.dispose();
   }

@@ -1,4 +1,5 @@
 import type { DocItem } from "./records.ts";
+import { assertNever } from "./exhaustive.ts";
 import { slugify } from "./slug.ts";
 
 /** Rendered `specs/` path of an item; a requirement's path uses its capability name. */
@@ -19,5 +20,7 @@ export function pathOf(item: DocItem, docs: readonly DocItem[]): string {
       return "specs/glossary.md";
     case "decision":
       return `specs/decisions/${String(item.content.number).padStart(4, "0")}-${slugify(item.content.title)}.md`;
+    default:
+      return assertNever(item);
   }
 }

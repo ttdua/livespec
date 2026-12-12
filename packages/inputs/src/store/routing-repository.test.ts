@@ -81,7 +81,7 @@ test("findMany returns records with redirects, keyed by message id", async () =>
   await repo.appendRedirect(P, "m2", { decision: "command" }, new Date(6000));
   await repo.appendRedirect(P, "m2", { decision: "shape" }, new Date(7000));
   const found = await repo.findMany(P, ["m1", "m2", "m3", "absent", "m4"]);
-  expect([...found.keys()].sort()).toEqual(["m1", "m2", "m3"]);
+  expect([...found.keys()].toSorted()).toEqual(["m1", "m2", "m3"]);
   for (const m of ["m1", "m2", "m3"]) expect(found.get(m)).toEqual(await repo.find(P, m));
   expect(found.get("m2")?.redirects).toHaveLength(2);
 });
@@ -101,4 +101,19 @@ test("a stored unknown decision throws naming the record", async () => {
   });
   await store.db.updateTable("routing_records").set({ decision: "bogus" }).execute();
   await expect(repo.find(P, "m1")).rejects.toThrow(`corrupt routing ${P}/m1`);
+});
+
+test("stored evidence that is not a string list throws naming the record", async () => {
+  await repo.insert({
+    projectId: P,
+    messageId: "m1",
+    routing: { decision: "reply" },
+    reason: "r",
+    evidence: ["q"],
+    at: new Date(1),
+  });
+  for (const evidence of ["not json", '{"a":1}', "[1]"]) {
+    await store.db.updateTable("routing_records").set({ evidence }).execute();
+    await expect(repo.find(P, "m1")).rejects.toThrow(`corrupt routing ${P}/m1`);
+  }
 });

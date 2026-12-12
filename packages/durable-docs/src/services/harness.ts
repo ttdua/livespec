@@ -84,7 +84,7 @@ async function sqlite(): Promise<Backend> {
         begin select raise(abort, 'injected'); end
       `.execute(store.db);
     },
-    [Symbol.asyncDispose]: store.dispose,
+    [Symbol.asyncDispose]: () => store.dispose(),
   };
 }
 
@@ -123,8 +123,8 @@ async function build(backend: Backend): Promise<Harness> {
     logs: records,
     events,
     bus,
-    setMode: concurrency.set,
-    failVersionInsertFor: backend.failVersionInsertFor,
+    setMode: (mode) => concurrency.set(mode),
+    failVersionInsertFor: (itemId) => backend.failVersionInsertFor(itemId),
     write,
     apply: async (c, p = P) => {
       unwrap(await docs.applyOnMerge(p, c));

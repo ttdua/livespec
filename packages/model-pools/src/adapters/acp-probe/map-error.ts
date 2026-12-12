@@ -32,7 +32,7 @@ function sanitize(text: string): string {
     new RegExp(String.fromCharCode(27) + "\\[[0-9;]*[A-Za-z]", "g"),
     "",
   );
-  return [...withoutAnsi]
+  return Array.from(withoutAnsi)
     .filter((ch) => {
       const code = ch.charCodeAt(0);
       return code === 9 || code === 10 || (code >= 32 && code !== 127);

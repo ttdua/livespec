@@ -9,7 +9,7 @@ export type GuardedStdout = {
 export function fileSinkStream(sink: Bun.FileSink): WritableStream<Uint8Array> {
   return new WritableStream<Uint8Array>({
     async write(chunk) {
-      sink.write(chunk);
+      void sink.write(chunk);
       await sink.flush();
     },
     async close() {

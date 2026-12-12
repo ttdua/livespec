@@ -1,8 +1,8 @@
 import type { Kysely, Selectable } from "kysely";
+import * as v from "valibot";
 import {
   idOf,
   isOneOf,
-  isRecord,
   PHASE_KINDS,
   SESSION_ROLES,
   type ProjectId,
@@ -33,15 +33,15 @@ function parseJson(text: string, owner: string): unknown {
   }
 }
 
+const SourceSpecSchema = v.variant("kind", [
+  v.object({ kind: v.literal("git"), url: v.string(), ref: v.string() }),
+  v.object({ kind: v.literal("folder"), path: v.string() }),
+]);
+
 function parseSpec(text: string, owner: string): SourceSpec {
-  const v = parseJson(text, owner);
-  if (isRecord(v)) {
-    if (v.kind === "git" && typeof v.url === "string" && typeof v.ref === "string") {
-      return { kind: "git", url: v.url, ref: v.ref };
-    }
-    if (v.kind === "folder" && typeof v.path === "string") return { kind: "folder", path: v.path };
-  }
-  throw new Error(`corrupt ${owner}: not a source spec`);
+  const result = v.safeParse(SourceSpecSchema, parseJson(text, owner));
+  if (!result.success) throw new Error(`corrupt ${owner}: not a source spec`);
+  return result.output;
 }
 
 function parseStrings<const V extends readonly string[]>(
@@ -50,12 +50,11 @@ function parseStrings<const V extends readonly string[]>(
   owner: string,
 ): readonly V[number][] | null {
   if (text === null) return null;
-  const v = parseJson(text, owner);
-  if (!Array.isArray(v)) throw new Error(`corrupt ${owner}: not an array of strings`);
-  return v.map((x: unknown) => {
-    if (!isOneOf(values, x)) throw new Error(`corrupt ${owner}: unknown value ${String(x)}`);
-    return x;
-  });
+  const parsed: unknown = parseJson(text, owner);
+  if (!Array.isArray(parsed)) throw new Error(`corrupt ${owner}: not an array of strings`);
+  const result = v.safeParse(v.array(v.picklist(values)), parsed);
+  if (!result.success) throw new Error(`corrupt ${owner}: unknown value in ${text}`);
+  return result.output;
 }
 
 /** Reads one enum column; a stored value outside `values` is corruption, named by `owner`. */
@@ -170,7 +169,7 @@ export function skillsRepository(db: Kysely<SkillsDb>) {
     /** Appends the next version of a skill and returns its number. */
     async addVersion(
       name: string,
-      v: { contentHash: string; revision: string; at: Date },
+      source: { contentHash: string; revision: string; at: Date },
     ): Promise<number> {
       const last = await db
         .selectFrom("skill_versions")
@@ -183,9 +182,9 @@ export function skillsRepository(db: Kysely<SkillsDb>) {
         .values({
           name,
           version,
-          content_hash: v.contentHash,
-          revision: v.revision,
-          fetched_at: v.at.toISOString(),
+          content_hash: source.contentHash,
+          revision: source.revision,
+          fetched_at: source.at.toISOString(),
         })
         .execute();
       await db

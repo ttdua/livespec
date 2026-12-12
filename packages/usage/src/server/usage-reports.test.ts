@@ -140,7 +140,7 @@ test("the price of a model is resolved once per call", async () => {
   for (let i = 0; i < 5; i++) await b.usage.record(rec(`b${i}`, { modelId: "p/other" }));
   const r = await b.reports.costs({ ...window, groupBy: "model" });
   expect(r.ok).toBe(true);
-  expect([...seen].sort()).toEqual(["p/m", "p/other"]);
+  expect([...seen].toSorted()).toEqual(["p/m", "p/other"]);
 });
 
 test("merged changes are read in one call and match the per-change reads", async () => {

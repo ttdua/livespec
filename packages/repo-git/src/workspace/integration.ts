@@ -57,7 +57,11 @@ export class Integration {
     return this.#op.run("push", clone, { owner: ref.owner, repo: ref.repo }, async () => {
       const url = await this.#originUrl(clone);
       if (!url.ok) return url;
-      return this.#git.push(clone, { url: url.value, branch: opts.branch, auth: opts.auth });
+      return this.#git.push(clone, {
+        url: url.value,
+        branch: opts.branch,
+        ...(opts.auth === undefined ? {} : { auth: opts.auth }),
+      });
     });
   }
 

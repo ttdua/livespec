@@ -42,7 +42,7 @@ describe("patchConfigText", () => {
   });
 
   test("Unknown patch keys are refused", () => {
-    for (const patch of [{ server: { browser: "x" } }, JSON.parse('{"future":{"x":1}}')]) {
+    for (const patch of [{ server: { browser: "x" } }, { future: { x: 1 } }]) {
       const result = patchConfigText("", patch);
       expect(result.ok).toBe(false);
     }
@@ -51,7 +51,7 @@ describe("patchConfigText", () => {
 
 describe("empty unknown section", () => {
   test("is refused naming the section", () => {
-    const result = patchConfigText("", JSON.parse('{"future":{}}'));
+    const result = patchConfigText("", { future: {} });
     expect(result.ok).toBe(false);
     if (!result.ok)
       expect(result.error).toEqual([

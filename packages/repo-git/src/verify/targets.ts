@@ -51,7 +51,6 @@ export function validateRequest(
   if (!Number.isInteger(raw.timeoutMs) || raw.timeoutMs < 1 || raw.timeoutMs > MAX_TIMEOUT_MS) {
     return invalid("timeout must be an integer from 1 to 86400000 ms");
   }
-  if (raw.projectId === "" || raw.changeId === "") return invalid("project and change id required");
   const problem = checkTarget(raw.target);
   if (problem !== undefined) return invalid(problem);
   const unitId = unitOf(raw.target);

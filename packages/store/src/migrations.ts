@@ -46,10 +46,13 @@ export async function migrateToLatest<DB>(
 ): Promise<readonly string[]> {
   validateMigrationNames(modules);
   const provider: MigrationProvider = {
-    getMigrations: async () => Object.assign({}, ...modules.map((m) => m.migrations)),
+    getMigrations: async () =>
+      Object.fromEntries(modules.flatMap((m) => Object.entries(m.migrations))),
   };
   const migrator = new Migrator({ db, provider });
   const { error, results } = await migrator.migrateToLatest();
-  if (error) throw error;
+  if (error !== undefined) {
+    throw error instanceof Error ? error : new Error("Migration failed", { cause: error });
+  }
   return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);
 }

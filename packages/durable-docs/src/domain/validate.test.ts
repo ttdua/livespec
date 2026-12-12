@@ -232,7 +232,7 @@ describe("validate: output", () => {
       ["specs/rate-limit/spec.md", "no-scenario", id("r-a")],
       ["specs/rate-limit/spec.md", "no-scenario", id("r-b")],
     ]);
-    expect(issues.every((i) => i.severity === "error")).toBe(true);
+    expect(new Set(issues.map((i) => i.severity))).toEqual(new Set(["error"]));
   });
 });
 

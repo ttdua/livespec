@@ -1,53 +1,69 @@
-import { isRecord } from "@livespec/contracts";
+import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
 import type { PackSkill } from "@livespec/skills";
-import type { PackRecord, PackSourceSpec, PackVersion } from "../domain/pack.ts";
-import type { PackManifest } from "../domain/manifest.ts";
+import * as v from "valibot";
+import { isCheckName, type CheckName } from "../domain/catalog.ts";
+import { GATES, SUBAGENT_MODES } from "../domain/manifest.ts";
+import type { PackRecord, PackVersion } from "../domain/pack.ts";
 import type { WorkflowPackTable, WorkflowPackVersionTable } from "./schema.ts";
 
-type StoredSkill = {
-  name: string;
-  description: string;
-  files: { path: string; base64: string }[];
-};
+const storedSkillsSchema = v.array(
+  v.object({
+    name: v.string(),
+    description: v.string(),
+    files: v.array(v.object({ path: v.string(), base64: v.string() })),
+  }),
+);
 
-const isStoredFile = (v: unknown): v is StoredSkill["files"][number] =>
-  isRecord(v) && typeof v.path === "string" && typeof v.base64 === "string";
+const sourceSpecSchema = v.variant("kind", [
+  v.object({ kind: v.literal("git"), url: v.string(), ref: v.string() }),
+  v.object({ kind: v.literal("folder"), path: v.string() }),
+  v.object({ kind: v.literal("bundled") }),
+]);
 
-const isStoredSkill = (v: unknown): v is StoredSkill =>
-  isRecord(v) &&
-  typeof v.name === "string" &&
-  typeof v.description === "string" &&
-  Array.isArray(v.files) &&
-  v.files.every(isStoredFile);
+const counts = v.record(v.string(), v.number());
+const phaseSkillsSchema = v.object({
+  required: v.array(v.string()),
+  optional: v.array(v.string()),
+});
+const subagentSchema = v.object({
+  role: v.picklist(SESSION_ROLES),
+  mode: v.picklist(SUBAGENT_MODES),
+  when: v.exactOptional(v.array(v.string())),
+  skills: v.exactOptional(v.array(v.string())),
+  advisory: v.exactOptional(v.boolean()),
+});
+const phaseSchema = v.object({
+  id: v.string(),
+  kind: v.picklist(PHASE_KINDS),
+  gate: v.picklist(GATES),
+  checks: v.array(v.custom<CheckName>(isCheckName, "unknown check")),
+  skills: v.record(v.picklist(SESSION_ROLES), phaseSkillsSchema),
+  subagents: v.array(subagentSchema),
+  fragments: v.record(v.string(), v.string()),
+});
+const manifestSchema = v.object({
+  name: v.string(),
+  phases: v.array(phaseSchema),
+  loops: counts,
+  limits: counts,
+});
 
-const isStoredSkills = (v: unknown): v is StoredSkill[] =>
-  Array.isArray(v) && v.every(isStoredSkill);
-
-const isSourceSpec = (v: unknown): v is PackSourceSpec =>
-  isRecord(v) &&
-  ((v.kind === "git" && typeof v.url === "string" && typeof v.ref === "string") ||
-    (v.kind === "folder" && typeof v.path === "string") ||
-    v.kind === "bundled");
-
-/** Parses a stored JSON column; throws `corrupt <owner>` when it is not JSON or fails `guard`. */
-function parseColumn<T>(text: string, owner: string, guard: (v: unknown) => v is T): T {
+/** Parses a stored JSON column; throws `corrupt <owner>` when it is not JSON or fails `schema`. */
+function parseColumn<S extends v.GenericSchema>(
+  schema: S,
+  text: string,
+  owner: string,
+): v.InferOutput<S> {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     throw new Error(`corrupt ${owner}: invalid JSON`);
   }
-  if (!guard(value)) throw new Error(`corrupt ${owner}: unexpected shape`);
-  return value;
+  const result = v.safeParse(schema, value);
+  if (!result.success) throw new Error(`corrupt ${owner}: ${result.issues[0].message}`);
+  return result.output;
 }
-
-/** Shallow shape check; the manifest was fully validated when the version was installed. */
-const isManifest = (v: unknown): v is PackManifest =>
-  isRecord(v) &&
-  typeof v.name === "string" &&
-  Array.isArray(v.phases) &&
-  isRecord(v.loops) &&
-  isRecord(v.limits);
 
 export function packToRow(pack: PackRecord): WorkflowPackTable {
   return { id: pack.id, source: JSON.stringify(pack.source), name: pack.name };
@@ -57,33 +73,33 @@ export function rowToPack(row: WorkflowPackTable): PackRecord {
   return {
     id: row.id,
     name: row.name,
-    source: parseColumn(row.source, `workflow_pack ${row.id} source`, isSourceSpec),
+    source: parseColumn(sourceSpecSchema, row.source, `workflow_pack ${row.id} source`),
   };
 }
 
-export function versionToRow(v: PackVersion): WorkflowPackVersionTable {
-  const skills: StoredSkill[] = v.skills.map((s) => ({
+export function versionToRow(version: PackVersion): WorkflowPackVersionTable {
+  const skills: v.InferOutput<typeof storedSkillsSchema> = version.skills.map((s) => ({
     name: s.name,
     description: s.description,
     files: s.files.map((f) => ({ path: f.path, base64: Buffer.from(f.bytes).toString("base64") })),
   }));
   return {
-    id: v.id,
-    pack_id: v.packId,
-    number: v.number,
-    source_revision: v.sourceRevision,
-    content_hash: v.contentHash,
-    manifest: JSON.stringify(v.manifest),
+    id: version.id,
+    pack_id: version.packId,
+    number: version.number,
+    source_revision: version.sourceRevision,
+    content_hash: version.contentHash,
+    manifest: JSON.stringify(version.manifest),
     skills: JSON.stringify(skills),
-    installed_at: v.installedAt.getTime(),
+    installed_at: version.installedAt.getTime(),
   };
 }
 
 export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
   const skills: PackSkill[] = parseColumn(
+    storedSkillsSchema,
     row.skills,
     `workflow_pack_version ${row.id} skills`,
-    isStoredSkills,
   ).map((s) => ({
     name: s.name,
     description: s.description,
@@ -98,7 +114,7 @@ export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
     number: row.number,
     sourceRevision: row.source_revision,
     contentHash: row.content_hash,
-    manifest: parseColumn(row.manifest, `workflow_pack_version ${row.id} manifest`, isManifest),
+    manifest: parseColumn(manifestSchema, row.manifest, `workflow_pack_version ${row.id} manifest`),
     skills,
     installedAt: new Date(row.installed_at),
   };

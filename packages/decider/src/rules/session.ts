@@ -42,12 +42,12 @@ function chooseFor(
   input: SessionRulesInput,
   needs: readonly TagNeed[],
   tier: ModelTier,
-): { choice: Result<ModelChoice, NoCandidate>; offered?: readonly Effort[] } {
+): { choice: Result<ModelChoice, NoCandidate>; offered: readonly Effort[] | undefined } {
   const { work } = input;
   if (work.kind === "implementer" && work.fixRound === 4 && work.previousTier !== undefined) {
     const offer = roundFourOffer(input.candidates, work.previousTier, input.frontierAllowed);
     const choice = chooseRoundFour(offer, needs);
-    if (!choice.ok) return { choice };
+    if (!choice.ok) return { choice, offered: undefined };
     const own = choice.value.candidate.efforts;
     if (own === undefined || own.length === 0) return { choice, offered: offer.efforts };
     const shared = offer.efforts.filter((effort) => own.includes(effort));
@@ -77,7 +77,7 @@ export function decideSessionByRules(
   const effort = decideEffort({
     work: input.work,
     modelRule: rule,
-    ...(offered === undefined ? {} : { offered }),
+    offered,
   });
   return ok({
     model: candidate.model,

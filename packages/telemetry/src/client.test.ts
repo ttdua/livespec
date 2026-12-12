@@ -3,14 +3,15 @@ import {
   browserHandleError,
   readPageConfig,
   startBrowserTelemetry,
+  type PageDocument,
   type SentrySvelteKitModule,
 } from "./client.ts";
 
-type StubDoc = { json?: string; meta?: Record<string, string> };
+type StubDoc = { json?: string | undefined; meta?: Record<string, string> };
 
-/** Minimal `Document`: the config script element and `<meta>` lookups. */
-function stubDoc({ json, meta = {} }: StubDoc): Document {
-  const doc = {
+/** Minimal page document: the config script element and `<meta>` lookups. */
+function stubDoc({ json, meta = {} }: StubDoc): PageDocument {
+  return {
     getElementById: (id: string) =>
       id === "livespec-telemetry" && json !== undefined ? { textContent: json } : null,
     querySelector: (selector: string) => {
@@ -19,8 +20,6 @@ function stubDoc({ json, meta = {} }: StubDoc): Document {
       return content === undefined ? null : { getAttribute: () => content };
     },
   };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- minimal DOM stub; the full Document interface is not constructible in bun test
-  return doc as unknown as Document;
 }
 
 const page = {
@@ -39,9 +38,8 @@ function stubSentry() {
     init: mock((_options: unknown) => undefined),
     browserTracingIntegration: mock(() => tracing),
     captureException: mock((_e: unknown) => "id"),
-  };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- partial stub of the SDK module
-  return { sentry, tracing, module: sentry as unknown as SentrySvelteKitModule };
+  } satisfies SentrySvelteKitModule;
+  return { sentry, tracing, module: sentry };
 }
 
 describe("readPageConfig", () => {

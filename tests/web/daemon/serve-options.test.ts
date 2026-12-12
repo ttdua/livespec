@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { defined, hookTimers } from "../support/helpers.ts";
+import { defined, trackTimers } from "../support/helpers.ts";
 import {
   IDLE_TIMEOUT_SECONDS,
   serveOptions,
@@ -39,37 +39,33 @@ describe("serveOptions", () => {
   });
 
   test("a client abort aborts request.signal through the heartbeat wrapper", async () => {
-    const timers = hookTimers({ track: (ms) => ms === 60_000 });
-    try {
-      let signal: AbortSignal | undefined;
-      const aborted = Promise.withResolvers<void>();
-      const handler = withStreamHeartbeat(
-        (request) => {
-          signal = request.signal;
-          request.signal.addEventListener("abort", () => aborted.resolve());
-          const body = new ReadableStream<Uint8Array>({
-            start: (c) => c.enqueue(new TextEncoder().encode("data: hi\n\n")),
-          });
-          return new Response(body, { headers: { "content-type": "text/event-stream" } });
-        },
-        { intervalMs: 60_000 },
-      );
-      const server = Bun.serve(serveOptions(0, handler));
-      servers.push(server);
-      const controller = new AbortController();
-      const res = await fetch(`http://127.0.0.1:${server.port}/`, { signal: controller.signal });
-      const reader = defined(res.body).getReader();
-      expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: hi\n\n");
-      await sleep(50);
-      expect(signal?.aborted).toBe(false);
-      expect(timers.live.size).toBe(1);
-      controller.abort();
-      await Promise.race([aborted.promise, sleep(5_000)]);
-      expect(signal?.aborted).toBe(true);
-      await sleep(50);
-      expect(timers.live.size).toBe(0);
-    } finally {
-      timers.restore();
-    }
+    const timers = trackTimers({ track: (ms) => ms === 60_000 });
+    let signal: AbortSignal | undefined;
+    const aborted = Promise.withResolvers<void>();
+    const handler = withStreamHeartbeat(
+      (request) => {
+        signal = request.signal;
+        request.signal.addEventListener("abort", () => aborted.resolve());
+        const body = new ReadableStream<Uint8Array>({
+          start: (c) => c.enqueue(new TextEncoder().encode("data: hi\n\n")),
+        });
+        return new Response(body, { headers: { "content-type": "text/event-stream" } });
+      },
+      { intervalMs: 60_000, timers },
+    );
+    const server = Bun.serve(serveOptions(0, handler));
+    servers.push(server);
+    const controller = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${server.port}/`, { signal: controller.signal });
+    const reader = defined(res.body).getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: hi\n\n");
+    await sleep(50);
+    expect(signal?.aborted).toBe(false);
+    expect(timers.live.size).toBe(1);
+    controller.abort();
+    await Promise.race([aborted.promise, sleep(5_000)]);
+    expect(signal?.aborted).toBe(true);
+    await sleep(50);
+    expect(timers.live.size).toBe(0);
   });
 });

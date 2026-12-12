@@ -45,9 +45,11 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
   return {
     enabled: true,
     traceRequest(req, routeId, fn, status) {
+      const sentryTrace = req.headers.get("sentry-trace");
+      const baggage = req.headers.get("baggage");
       const headers = {
-        sentryTrace: req.headers.get("sentry-trace") ?? undefined,
-        baggage: req.headers.get("baggage") ?? undefined,
+        ...(sentryTrace === null ? {} : { sentryTrace }),
+        ...(baggage === null ? {} : { baggage }),
       };
       const target = routeId ?? new URL(req.url).pathname;
       return api.continueTrace(headers, () =>

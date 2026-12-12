@@ -13,7 +13,7 @@ export type TimeMetrics = {
 
 /** Phase spans of one change: each entry runs to the next entry, merge, abandon or `now`. */
 function phaseSpans(facts: readonly ChangeFact[], now: Date) {
-  const ordered = facts.map((f) => ({ ...f, id: f.eventId as string })).sort(byInstantThenId);
+  const ordered = facts.map((f) => ({ ...f, id: f.eventId as string })).toSorted(byInstantThenId);
   const spans: { phaseKind: PhaseKind; ms: number }[] = [];
   let open: { phaseKind: PhaseKind; since: number } | undefined;
   const close = (end: number) => {

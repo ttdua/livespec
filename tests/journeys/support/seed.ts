@@ -11,15 +11,23 @@ async function callFixture(browser: Browser, fn: FixtureFn): Promise<string | nu
   await browser.locator("html[data-hydrated]").waitFor({ state: "attached" });
   return browser.evaluate(
     async (arg: { module: string; fn: string }) => {
-      let mod: Record<string, (() => Promise<string | null | undefined>) | undefined>;
+      // the page function is serialised, so it cannot call helpers from this module
+      let loaded: unknown;
       try {
-        mod = await import(/* @vite-ignore */ new URL(arg.module, location.href).href);
+        loaded = await import(/* @vite-ignore */ new URL(arg.module, location.href).href);
       } catch (cause) {
-        throw new Error(`dev fixture module missing at ${arg.module}: ${String(cause)}`);
+        throw new Error(`dev fixture module missing at ${arg.module}: ${String(cause)}`, { cause });
       }
-      const call = mod[arg.fn];
-      if (!call) throw new Error(`dev fixture function missing: ${arg.fn}`);
-      return (await call()) ?? null;
+      const call: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, arg.fn)?.value
+          : undefined;
+      if (typeof call !== "function") throw new Error(`dev fixture function missing: ${arg.fn}`);
+      const result: unknown = await Reflect.apply(call, undefined, []);
+      if (result === undefined || result === null) return null;
+      if (typeof result !== "string")
+        throw new Error(`dev fixture ${arg.fn} returned a non-string`);
+      return result;
     },
     { module: REMOTE, fn },
   );

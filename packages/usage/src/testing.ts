@@ -114,7 +114,7 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
   type Db = OutboxTables & UsageTables;
   const store: TestStore<Db> = await createTestStore<Db>({ modules: [usageMigrations] });
   const { db } = store;
-  attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector<Db>()]);
+  attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector()]);
   const clock = new ManualClock(opts.start ?? new Date("2026-12-08T00:00:00Z"));
   const bus = new InMemoryEventBus();
   const ids = new SequentialIdGenerator();

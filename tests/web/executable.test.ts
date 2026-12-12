@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { bodyOf } from "./support/helpers.ts";
+import { bodyOf, parseRecord } from "./support/helpers.ts";
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -87,7 +87,9 @@ async function spawnServer({ args = [], env = {}, dataDir, autoPort = true }: La
     for await (const chunk of proc[name]) capture[name] += decoder.decode(chunk, { stream: true });
   });
   /** Resolves once both output streams have ended (after process exit). */
-  const drained = async () => void (await Promise.all(drains));
+  const drained = async () => {
+    await Promise.all(drains);
+  };
   return { proc, data, capture, drained };
 }
 
@@ -125,7 +127,7 @@ async function start(launch: Launch = {}, retry = true): Promise<Started> {
     const line = new RegExp(`^http://127\\.0\\.0\\.1:${port}/$`, "m");
     for (let i = 0; i < 100; i++) {
       const found = line.exec(capture.stdout)?.[0];
-      if (found) return found;
+      if (found !== undefined) return found;
       await Bun.sleep(20);
     }
     throw new Error(`no app URL in output:\n${capture.stdout}`);
@@ -149,14 +151,16 @@ async function expectStartupFailure(launch: Launch) {
 function freePort(): number {
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const { port } = probe;
-  probe.stop(true);
+  void probe.stop(true);
   if (port === undefined) throw new Error("no free port");
   return port;
 }
 
 function canHold4317(): boolean {
   try {
-    Bun.serve({ hostname: "127.0.0.1", port: 4317, fetch: () => new Response() }).stop(true);
+    Bun.serve({ hostname: "127.0.0.1", port: 4317, fetch: () => new Response() })
+      .stop(true)
+      .catch(() => undefined);
     return true;
   } catch {
     return false;
@@ -407,7 +411,7 @@ test("replaces a stale instance file", async () => {
   const data = await tempDir();
   await writeFile(join(data, "instance.json"), JSON.stringify({ pid: 999999, port: freePort() }));
   const { proc } = await start({ args: ["--no-open"], dataDir: data });
-  const record = JSON.parse(await readFile(join(data, "instance.json"), "utf8"));
+  const record = parseRecord(await readFile(join(data, "instance.json"), "utf8"));
   expect(record.pid).toBe(proc.pid);
 });
 
@@ -415,7 +419,7 @@ test("opens the browser with the app URL", async () => {
   const { data } = await start();
   const log = join(data, "browser.log");
   let url = "";
-  for (let i = 0; i < 100 && !url; i++) {
+  for (let i = 0; i < 100 && url === ""; i++) {
     if (await Bun.file(log).exists()) url = (await Bun.file(log).text()).trim();
     else await Bun.sleep(50);
   }
@@ -425,8 +429,8 @@ test("opens the browser with the app URL", async () => {
 
 test("instance file holds no token", async () => {
   const { data } = await start({ args: ["--no-open"] });
-  const record = await Bun.file(join(data, "instance.json")).json();
-  expect(Object.keys(record).sort()).toEqual(["pid", "port"]);
+  const record = parseRecord(await Bun.file(join(data, "instance.json")).text());
+  expect(Object.keys(record).toSorted()).toEqual(["pid", "port"]);
 });
 
 test("instance file from an older version", async () => {

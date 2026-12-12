@@ -64,7 +64,7 @@ export function chromeHeadless(
 
 function findBinary(env: Readonly<Record<string, string | undefined>>): string {
   const named = env["CHROME_HEADLESS_SHELL_PATH"]?.trim();
-  if (named) return named;
+  if (named !== undefined && named !== "") return named;
   for (const dir of (env["PATH"] ?? "").split(path.delimiter).filter(Boolean)) {
     const file = path.join(dir, "chrome-headless-shell");
     try {

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { Result } from "@livespec/contracts";
+import type { SettingsIssue } from "./types.ts";
 import { createMemoryConfigFileStore } from "../testing.ts";
 import { ConfigError } from "../errors.ts";
 import { SETTING_FIELDS } from "../fields.ts";
 import { createConfigSettings } from "./service.ts";
-import type { SettingsPatch } from "./types.ts";
 
 type Options = { argv?: string[]; env?: Record<string, string> };
 
@@ -16,13 +17,12 @@ function create(text = "", { argv = [], env = {} }: Options = {}) {
   return { settings, store };
 }
 
-/** Tests pass deliberately invalid keys or values; the type admits only known scalars. */
-const asPatch = (value: unknown): SettingsPatch => JSON.parse(JSON.stringify(value));
-
-async function refusedIssues(promise: Promise<{ ok: boolean; error?: unknown }>) {
+async function refusedIssues(
+  promise: Promise<Result<unknown, readonly SettingsIssue[]>>,
+): Promise<readonly SettingsIssue[]> {
   const result = await promise;
   if (result.ok) throw new Error("expected the write to be refused");
-  return Array.isArray(result.error) ? result.error : [];
+  return result.error;
 }
 
 const DSN = "https://a@e.example/1";
@@ -284,7 +284,7 @@ describe("settings service", () => {
   test("A wrongly typed value maps to its field", async () => {
     const { settings, store } = create();
     const before = store.text();
-    const issues = await refusedIssues(settings.writeSettings(asPatch({ port: "80" })));
+    const issues = await refusedIssues(settings.writeSettings({ port: "80" }));
     expect(issues.map((issue) => issue.field)).toEqual(["port"]);
     expect(store.text()).toBe(before);
   });
@@ -311,7 +311,7 @@ describe("settings service", () => {
   test("An unknown field is a form-level issue", async () => {
     const { settings, store } = create();
     const before = store.text();
-    const issues = await refusedIssues(settings.writeSettings(asPatch({ browser: "x" })));
+    const issues = await refusedIssues(settings.writeSettings({ browser: "x" }));
     expect(issues).toEqual([{ message: "unknown setting" }]);
     expect(store.text()).toBe(before);
   });
@@ -338,7 +338,7 @@ describe("settings service", () => {
     const settings = createConfigSettings({
       input: { argv: [], env: { LIVESPEC_DATA_DIR: "/d" }, platform: "linux", home: "/h" },
       store: {
-        read: memory.read,
+        read: () => memory.read(),
         async write() {
           throw new Error("disk");
         },

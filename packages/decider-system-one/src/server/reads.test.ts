@@ -11,11 +11,12 @@ function counting(): { store: DeciderStore; reads: () => number } {
   let n = 0;
   const store = new Proxy(inner, {
     get(target, prop, receiver) {
-      const v = Reflect.get(target, prop, receiver);
-      if (typeof v !== "function") return v;
+      const member: unknown = Reflect.get(target, prop, receiver);
+      if (typeof member !== "function") return member;
       return (...args: unknown[]) => {
         if (String(prop).startsWith("list") || String(prop).startsWith("get")) n++;
-        return v.apply(target, args);
+        const result: unknown = Reflect.apply(member, target, args);
+        return result;
       };
     },
   });
@@ -30,8 +31,8 @@ describe("reads", () => {
     const listing = await k.list.listDeciders();
     expect(listing.entries.map((e) => e.id)).toEqual(["C", "A", "B"]);
     expect(listing.strategy).toBe("round-robin");
-    expect(Object.keys(defined(listing.entries[0])).sort()).toEqual(
-      ["enabled", "id", "keyEnv", "model", "position", "timeoutMs", "url"].sort(),
+    expect(Object.keys(defined(listing.entries[0])).toSorted()).toEqual(
+      ["enabled", "id", "keyEnv", "model", "position", "timeoutMs", "url"].toSorted(),
     );
   });
 

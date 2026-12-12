@@ -12,7 +12,7 @@ import {
 } from "@livespec/contracts";
 import { applyDelta } from "../domain/apply-delta.ts";
 import { findConflicts, type CurrentVersions } from "../domain/conflicts.ts";
-import type { ContentOf, DeltaOp, DocItem, DocKind, ItemVersion } from "../domain/records.ts";
+import type { DeltaOp, DocItem, PlannedVersion } from "../domain/records.ts";
 import { validate } from "../domain/validate.ts";
 import type { DocsTx } from "../ports.ts";
 import { livingRequirementsOf } from "./cascade.ts";
@@ -48,16 +48,9 @@ export async function currentVersions(
   };
 }
 
-type PlannedVersion = Omit<ItemVersion, "changeId" | "createdAt">;
-
 function removedVersion(item: DocItem): PlannedVersion {
-  return {
-    itemId: item.id,
-    kind: item.kind,
-    version: item.version + 1,
-    content: item.content,
-    removed: true,
-  };
+  const { id: itemId, ...rest } = item;
+  return { ...rest, itemId, version: item.version + 1, removed: true };
 }
 
 /** One version per op in `seq` order; content (and decision numbers) from `applyDelta`. */
@@ -73,9 +66,8 @@ function opVersions(
     const next = after.get(op.itemId);
     if (op.op === "remove" && prior !== undefined) planned.push(removedVersion(prior));
     if (op.op === "remove" || next === undefined) continue;
-    const content = next.content as ContentOf<DocKind>;
-    const version = (prior?.version ?? 0) + 1;
-    planned.push({ itemId: op.itemId, kind: op.kind, version, content, removed: false });
+    const { id: itemId, ...rest } = next;
+    planned.push({ ...rest, itemId, version: (prior?.version ?? 0) + 1, removed: false });
   }
   return planned;
 }

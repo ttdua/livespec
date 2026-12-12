@@ -71,9 +71,9 @@ export class SpecsExport {
     signal: AbortSignal | undefined,
   ): Async<string | null, SpecsExportErrorCode> {
     const { source, workspace, logger } = this.#deps;
-    if (signal?.aborted) return err(aborted());
+    if (isAborted(signal)) return err(aborted());
     const files = await source.render(t.projectId, t.changeId);
-    if (signal?.aborted) return err(aborted());
+    if (isAborted(signal)) return err(aborted());
     const message = `docs(specs): export ${t.repo.change}`;
     const result = await workspace.commitDirectory(t.repo, { dir: SPECS_DIR, files, message });
     if (!result.ok) return result;
@@ -92,13 +92,21 @@ export class SpecsExport {
     t: SpecsExportTarget,
     opts: { readonly auth?: GitAuth; readonly signal?: AbortSignal },
   ): Async<{ readonly exported: string | null }, SpecsExportErrorCode> {
-    const exported = await this.export(t, { signal: opts.signal });
+    const exported = await this.export(t, opts.signal === undefined ? {} : { signal: opts.signal });
     if (!exported.ok) return exported;
-    if (opts.signal?.aborted) return err(aborted(exported.value ?? undefined));
+    if (opts.signal?.aborted === true) return err(aborted(exported.value ?? undefined));
     const branch = changeBranch(t.repo.change);
-    const pushed = await this.#deps.workspace.push(t.repo, { branch, auth: opts.auth });
+    const pushed = await this.#deps.workspace.push(t.repo, {
+      branch,
+      ...(opts.auth === undefined ? {} : { auth: opts.auth }),
+    });
     return pushed.ok ? ok({ exported: exported.value }) : pushed;
   }
+}
+
+/** A function, not an inline read: the signal can abort during the awaits between two checks. */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 function fields(t: SpecsExportTarget) {

@@ -8,7 +8,7 @@ export function resolveDataDir(
   home: string,
 ): string {
   const override = env.LIVESPEC_DATA_DIR;
-  if (override) {
+  if (override !== undefined && override !== "") {
     if (!isAbsolute(override)) {
       throw new ConfigError([
         { source: "LIVESPEC_DATA_DIR", path: "", message: "must be an absolute path" },
@@ -18,5 +18,5 @@ export function resolveDataDir(
   }
   if (platform === "darwin") return join(home, "Library", "Application Support", "livespec");
   const xdg = env.XDG_DATA_HOME;
-  return join(xdg || join(home, ".local", "share"), "livespec");
+  return join(xdg !== undefined && xdg !== "" ? xdg : join(home, ".local", "share"), "livespec");
 }

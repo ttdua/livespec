@@ -1,4 +1,6 @@
-const rows: [string, string, string, string[]][] = await Bun.file(process.argv[2]).json();
+import { breakdownArg, readJson, rowsSchema } from "./schemas.ts";
+
+const rows = await readJson(breakdownArg(), rowsSchema);
 const deps = new Map(rows.map((r) => [r[1], r[3]]));
 const wave = new Map<string, number>();
 const w = (id: string): number => {
@@ -34,7 +36,7 @@ same wave are independent of each other.
 `);
 const by = new Map<number, string[]>();
 for (const [id, v] of wave) by.set(v, [...(by.get(v) ?? []), id]);
-for (const [v, l] of [...by].sort((a, b) => a[0] - b[0]))
+for (const [v, l] of [...by].toSorted((a, b) => a[0] - b[0]))
   out.push(`- **Wave ${v}** (${l.length}): ${l.map((x) => "`" + x + "`").join(", ")}`);
 out.push(`\n## Changes\n`);
 const mods = [...new Set(rows.map((r) => r[0]))];
@@ -43,7 +45,7 @@ for (const m of mods) {
   for (const [mm, id, scope, d] of rows)
     if (mm === m)
       out.push(
-        `| \`${id}\` | ${wave.get(id)} | ${scope} | ${d.length ? d.map((x) => "`" + x + "`").join(", ") : "—"} |`,
+        `| \`${id}\` | ${wave.get(id)} | ${scope} | ${d.length > 0 ? d.map((x) => "`" + x + "`").join(", ") : "—"} |`,
       );
   out.push("");
 }

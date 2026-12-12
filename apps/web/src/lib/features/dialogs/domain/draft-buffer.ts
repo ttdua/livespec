@@ -1,3 +1,4 @@
+import * as v from "valibot";
 export type DraftEntry<T> = Readonly<{ key: string; value: T }>;
 
 /** The one draft edit waiting to be saved; edits to another key must not drop it. */
@@ -21,4 +22,13 @@ export class DraftBuffer<T> {
   drop(): void {
     this.#pending = undefined;
   }
+}
+
+/** The stored draft when it matches `schema`; a value that fails it reads as no draft. */
+export function readStoredDraft<T>(
+  schema: v.GenericSchema<unknown, T>,
+  stored: unknown,
+): T | undefined {
+  const parsed = v.safeParse(schema, stored);
+  return parsed.success ? parsed.output : undefined;
 }

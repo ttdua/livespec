@@ -456,11 +456,11 @@ describe("refusal table", () => {
     expect(codeOf(result)).toBe("phase-incomplete");
     expect((await kinds(h, change.id)).filter((k) => k === "dependency-wait")).toHaveLength(1);
     expect(await h.service.boardVersion(P1)).toBe(board + 1);
-    expect(h.bus.published.slice(events)).toEqual([
-      expect.objectContaining({
+    expect(h.bus.published.slice(events)).toMatchObject([
+      {
         type: "change.step-recorded",
         payload: { changeId: change.id, step: "dependency-wait" },
-      }),
+      },
     ]);
   });
 });

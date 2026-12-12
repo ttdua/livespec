@@ -1,6 +1,6 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, ItemVersion, SpecLock } from "../domain/records.ts";
-import { docItem } from "../domain/content.ts";
+import { toDocItem } from "../domain/content.ts";
 import { compareCodePoints } from "../domain/text.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
 
@@ -28,14 +28,16 @@ class InMemoryTx implements DocsTx {
     }
     return [...latest.values()]
       .filter((v) => !v.removed)
-      .sort((a, b) => compareCodePoints(a.itemId, b.itemId))
-      .map((v) => docItem(v.itemId, v.kind, v.version, structuredClone(v.content)));
+      .toSorted((a, b) => compareCodePoints(a.itemId, b.itemId))
+      .map((v) => toDocItem(structuredClone(v)));
   }
 
   async history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]> {
     if (this.state.items.get(itemId) !== p) return [];
     return structuredClone(
-      this.state.versions.filter((v) => v.itemId === itemId).sort((a, b) => a.version - b.version),
+      this.state.versions
+        .filter((v) => v.itemId === itemId)
+        .toSorted((a, b) => a.version - b.version),
     );
   }
 
@@ -43,13 +45,13 @@ class InMemoryTx implements DocsTx {
     return structuredClone(
       this.state.ops
         .filter((o) => o.projectId === p)
-        .sort((a, b) => compareCodePoints(a.changeId, b.changeId) || a.seq - b.seq),
+        .toSorted((a, b) => compareCodePoints(a.changeId, b.changeId) || a.seq - b.seq),
     );
   }
 
   async ops(c: ChangeId): Promise<readonly DeltaOp[]> {
     return structuredClone(
-      this.state.ops.filter((o) => o.changeId === c).sort((a, b) => a.seq - b.seq),
+      this.state.ops.filter((o) => o.changeId === c).toSorted((a, b) => a.seq - b.seq),
     );
   }
 
@@ -65,7 +67,7 @@ class InMemoryTx implements DocsTx {
   async locks(p: ProjectId): Promise<readonly SpecLock[]> {
     return this.state.locks
       .filter((l) => l.projectId === p)
-      .sort((a, b) => compareCodePoints(a.key, b.key) || compareCodePoints(a.scope, b.scope));
+      .toSorted((a, b) => compareCodePoints(a.key, b.key) || compareCodePoints(a.scope, b.scope));
   }
 
   async addLock(l: SpecLock): Promise<void> {

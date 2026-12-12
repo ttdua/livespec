@@ -16,7 +16,7 @@ export function startOrder(
   lastStartId: string | undefined,
   random: (n: number) => number,
 ): StartOrder {
-  const enabled = entries.filter((e) => e.enabled).sort((a, b) => a.position - b.position);
+  const enabled = entries.filter((e) => e.enabled).toSorted((a, b) => a.position - b.position);
   if (enabled.length === 0) return { order: [] };
   const start = startIndex(enabled, strategy, lastStartId, random);
   const [first, ...rest] = [...enabled.slice(start), ...enabled.slice(0, start)];

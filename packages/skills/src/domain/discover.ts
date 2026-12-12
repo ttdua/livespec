@@ -15,7 +15,7 @@ function skillDirs(files: readonly SnapshotFile[]): string[] {
   return files
     .filter((f) => f.path === SKILL_FILE || f.path.endsWith(`/${SKILL_FILE}`))
     .map((f) => f.path.slice(0, Math.max(0, f.path.length - SKILL_FILE.length - 1)))
-    .sort();
+    .toSorted();
 }
 
 function within(dir: string, path: string): boolean {
@@ -24,7 +24,7 @@ function within(dir: string, path: string): boolean {
 
 /** The deepest skill folder that contains `path` owns it. */
 function owner(dirs: readonly string[], path: string): string | undefined {
-  return dirs.filter((d) => within(d, path)).sort((a, b) => b.length - a.length)[0];
+  return dirs.filter((d) => within(d, path)).toSorted((a, b) => b.length - a.length)[0];
 }
 
 function splitByOwner(files: readonly SnapshotFile[], dirs: readonly string[]) {

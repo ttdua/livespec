@@ -1,164 +1,182 @@
 import {
   domainError,
   err,
-  isRecord,
+  isOneOf,
   ok,
   parseId,
   type DocId,
   type DomainError,
   type Result,
 } from "@livespec/contracts";
+import * as v from "valibot";
 import { normaliseText } from "./text.ts";
-import type { DocKind, Scenario, StoredContent, WriteContent } from "./records.ts";
+import {
+  DOC_KINDS,
+  type DocKind,
+  type StoredContent,
+  type StoredTagged,
+  type VersionContent,
+  type WriteContent,
+  type WrittenContent,
+} from "./records.ts";
 
 type Fail = DomainError<"invalid-op">;
-type Rec = Readonly<Record<string, unknown>>;
-
-class Invalid extends Error {}
-
-function bad(what: string): never {
-  throw new Invalid(what);
-}
-
-function record(raw: unknown, what: string): Rec {
-  if (!isRecord(raw)) bad(`${what} must be an object`);
-  return raw;
-}
-
-function str(o: Rec, key: string): string {
-  const v = o[key];
-  if (typeof v !== "string") bad(`${key} must be a string`);
-  return v;
-}
 
 /** Free text: CRLF → LF, trailing whitespace trimmed. */
-function text(o: Rec, key: string): string {
-  return normaliseText(str(o, key));
-}
+const text = v.pipe(v.string(), v.transform(normaliseText));
 
 /** Single-line field: no line breaks. */
-function line(o: Rec, key: string): string {
-  return lineValue(str(o, key), key);
+const line = v.pipe(v.string(), v.regex(/^[^\r\n]*$/, "must be a single line"));
+
+const index = v.pipe(v.number(), v.integer(), v.minValue(0));
+
+export const docIdSchema = v.pipe(
+  v.string(),
+  v.rawTransform(({ dataset, addIssue, NEVER }): DocId => {
+    const parsed = parseId("doc", dataset.value);
+    if (!parsed.ok) {
+      addIssue({ message: "must be a valid id" });
+      return NEVER;
+    }
+    return parsed.value;
+  }),
+);
+
+const scenario = v.object({
+  name: line,
+  when: v.array(line),
+  // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
+  then: v.array(line),
+});
+
+const capability = v.object({
+  name: v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case")),
+  purpose: text,
+  paths: v.array(line),
+});
+
+const requirementFields = {
+  capabilityId: docIdSchema,
+  name: line,
+  text,
+  scenarios: v.array(scenario),
+};
+
+const decisionFields = {
+  title: line,
+  body: text,
+  status: v.picklist(["accepted", "superseded"]),
+  supersededBy: v.nullable(docIdSchema),
+};
+
+const textDoc = v.object({ text });
+
+const glossaryTerm = v.object({ term: line, definition: text });
+
+/** Content as callers write it: no `position`, no decision `number`; unknown keys are dropped. */
+const writeSchemas: { [K in DocKind]: v.GenericSchema<unknown, WriteContent<K>> } = {
+  capability,
+  requirement: v.object(requirementFields),
+  product: textDoc,
+  constraints: textDoc,
+  "glossary-term": glossaryTerm,
+  decision: v.object(decisionFields),
+};
+
+/** Content as stored on an op: a decision add has no number yet. */
+const storedSchemas: { [K in DocKind]: v.GenericSchema<unknown, StoredContent<K>> } = {
+  capability,
+  requirement: v.object({ ...requirementFields, position: index }),
+  product: textDoc,
+  constraints: textDoc,
+  "glossary-term": glossaryTerm,
+  decision: v.object({ ...decisionFields, number: v.exactOptional(index) }),
+};
+
+/** A stored version's decision always has its number. */
+const versionDecision = v.object({ ...decisionFields, number: index });
+
+function describe(issue: v.BaseIssue<unknown>): string {
+  const path = v.getDotPath(issue) ?? "content";
+  return `${path}: ${issue.message}`;
 }
 
-function lineValue(v: string, what: string): string {
-  if (/[\r\n]/.test(v)) bad(`${what} must be a single line`);
-  return v;
+function run<T>(schema: v.GenericSchema<unknown, T>, raw: unknown): Result<T, Fail> {
+  const parsed = v.safeParse(schema, raw);
+  if (parsed.success) return ok(parsed.output);
+  return err(domainError("invalid-op", parsed.issues.map(describe).join("; ")));
 }
 
-function strings(o: Rec, key: string, single: boolean): readonly string[] {
-  const v = o[key];
-  if (!Array.isArray(v)) bad(`${key} must be an array`);
-  return v.map((s: unknown) => {
-    if (typeof s !== "string") bad(`${key} must contain strings`);
-    return single ? lineValue(s, key) : s;
-  });
-}
-
-function int(o: Rec, key: string): number {
-  const v = o[key];
-  if (typeof v !== "number" || !Number.isInteger(v) || v < 0) bad(`${key} must be an integer`);
-  return v;
-}
-
-const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-function scenarios(o: Rec): readonly Scenario[] {
-  const v = o["scenarios"];
-  if (!Array.isArray(v)) bad("scenarios must be an array");
-  return v.map((raw: unknown) => {
-    const s = record(raw, "scenario");
-    return {
-      name: line(s, "name"),
-      when: strings(s, "when", true),
-      // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
-      then: strings(s, "then", true),
-    };
-  });
-}
-
-function docId(o: Rec, key: string): DocId {
-  return idValue(str(o, key), key);
-}
-
-function idValue(v: string, key: string): DocId {
-  const parsed = parseId("doc", v);
-  if (!parsed.ok) bad(`${key} must be a valid id`);
-  return parsed.value;
-}
-
-function decision(o: Rec) {
-  const status = str(o, "status");
-  if (status !== "accepted" && status !== "superseded")
-    bad("status must be accepted or superseded");
-  const by = o["supersededBy"];
-  if (by !== null && typeof by !== "string") bad("supersededBy must be an id or null");
-  return {
-    title: line(o, "title"),
-    body: text(o, "body"),
-    status,
-    supersededBy: by === null ? null : idValue(by, "supersededBy"),
-  } as const;
-}
-
-function capability(o: Rec) {
-  const name = str(o, "name");
-  if (!KEBAB.test(name)) bad("capability name must be kebab-case");
-  return { name, purpose: text(o, "purpose"), paths: strings(o, "paths", true) };
-}
-
-function requirement(o: Rec) {
-  return {
-    capabilityId: docId(o, "capabilityId"),
-    name: line(o, "name"),
-    text: text(o, "text"),
-    scenarios: scenarios(o),
+/** Decodes with `schema` and pairs the content with its kind, so `kind` discriminates `content`. */
+function tagged<K extends DocKind, C>(kind: K, schema: v.GenericSchema<unknown, C>) {
+  return (raw: unknown): Result<{ readonly kind: K; readonly content: C }, Fail> => {
+    const decoded = run(schema, raw);
+    return decoded.ok ? ok({ kind, content: decoded.value }) : decoded;
   };
 }
 
-function decode(kind: DocKind, raw: unknown, stored: boolean): unknown {
-  const o = record(raw, "content");
-  switch (kind) {
-    case "capability":
-      return capability(o);
-    case "requirement":
-      return stored ? { ...requirement(o), position: int(o, "position") } : requirement(o);
-    case "product":
-    case "constraints":
-      return { text: text(o, "text") };
-    case "glossary-term":
-      return { term: line(o, "term"), definition: text(o, "definition") };
-    case "decision": {
-      const d = decision(o);
-      return stored && o["number"] !== undefined ? { ...d, number: int(o, "number") } : d;
-    }
-    default:
-      return bad(`unknown kind ${String(kind)}`);
-  }
-}
+type Decoders<T extends { readonly kind: DocKind }> = {
+  [K in DocKind]: (raw: unknown) => Result<Extract<T, { kind: K }>, Fail>;
+};
 
-function run<T>(kind: DocKind, raw: unknown, stored: boolean): Result<T, Fail> {
-  try {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decode() returns the union for the runtime `kind`; the public generic K ties T to it, which TypeScript cannot express
-    return ok(decode(kind, raw, stored) as T);
-  } catch (e) {
-    if (e instanceof Invalid) return err(domainError("invalid-op", e.message));
-    throw e;
-  }
-}
+const writeDecoders: Decoders<WrittenContent> = {
+  capability: tagged("capability", capability),
+  requirement: tagged("requirement", writeSchemas.requirement),
+  product: tagged("product", textDoc),
+  constraints: tagged("constraints", textDoc),
+  "glossary-term": tagged("glossary-term", glossaryTerm),
+  decision: tagged("decision", writeSchemas.decision),
+};
+
+const storedDecoders: Decoders<StoredTagged> = {
+  capability: tagged("capability", capability),
+  requirement: tagged("requirement", storedSchemas.requirement),
+  product: tagged("product", textDoc),
+  constraints: tagged("constraints", textDoc),
+  "glossary-term": tagged("glossary-term", glossaryTerm),
+  decision: tagged("decision", storedSchemas.decision),
+};
+
+const versionDecoders: Decoders<VersionContent> = {
+  ...storedDecoders,
+  decision: tagged("decision", versionDecision),
+};
+
+const unknownKind = (kind: unknown) =>
+  err(domainError("invalid-op", `unknown kind ${String(kind)}`));
 
 /** Decodes caller-supplied content (no `position`, no `number`). */
 export function decodeWrite<K extends DocKind>(
   kind: K,
   raw: unknown,
 ): Result<WriteContent<K>, Fail> {
-  return run(kind, raw, false);
+  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
+  return run(writeSchemas[kind], raw);
 }
 
-/** Decodes content stored on an op or version row. */
+/** Decodes content stored on an op. */
 export function decodeStored<K extends DocKind>(
   kind: K,
   raw: unknown,
 ): Result<StoredContent<K>, Fail> {
-  return run(kind, raw, true);
+  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
+  return run(storedSchemas[kind], raw);
+}
+
+/** Like `decodeWrite` for a kind known only at runtime: the result pairs `kind` with its content. */
+export function decodeWritten(kind: DocKind, raw: unknown): Result<WrittenContent, Fail> {
+  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
+  return writeDecoders[kind](raw);
+}
+
+/** Like `decodeStored` for a kind known only at runtime. */
+export function decodeStoredTagged(kind: DocKind, raw: unknown): Result<StoredTagged, Fail> {
+  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
+  return storedDecoders[kind](raw);
+}
+
+/** Decodes a stored version's content, paired with its kind. */
+export function decodeVersion(kind: DocKind, raw: unknown): Result<VersionContent, Fail> {
+  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
+  return versionDecoders[kind](raw);
 }

@@ -29,7 +29,7 @@ function stub() {
     },
   };
   return {
-    sources: new Map([["fx", source]]) as DialogItemSources,
+    sources: new Map([["fx", source]]) satisfies DialogItemSources,
     listeners,
     set(v: string | null, id = "a") {
       versions.set(id, v);

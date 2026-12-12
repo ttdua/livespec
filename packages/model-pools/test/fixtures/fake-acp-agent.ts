@@ -6,27 +6,35 @@ import {
   RequestError,
   type SessionConfigOption,
 } from "@agentclientprotocol/sdk";
+import * as v from "valibot";
 
-type Scenario = {
-  mode?:
-    | "normal"
-    | "hang-initialize"
-    | "hang-set-config"
-    | "no-model-option"
-    | "garbage-stdout"
-    | "exit-after-initialize"
-    | "close-and-exit"
-    | "partial-garbage"
-    | "noisy-exit"
-    | "spawn-grandchild";
-  models: { id: string; levels: string[] }[];
-  close?: boolean;
-  record: string;
-};
+const scenarioSchema = v.object({
+  mode: v.optional(
+    v.picklist([
+      "normal",
+      "hang-initialize",
+      "hang-set-config",
+      "no-model-option",
+      "garbage-stdout",
+      "exit-after-initialize",
+      "close-and-exit",
+      "partial-garbage",
+      "noisy-exit",
+      "spawn-grandchild",
+    ]),
+  ),
+  models: v.array(v.object({ id: v.string(), levels: v.array(v.string()) })),
+  close: v.optional(v.boolean()),
+  record: v.string(),
+});
+type Scenario = v.InferOutput<typeof scenarioSchema>;
 
 const scenarioPath = process.argv[2];
 if (scenarioPath === undefined) throw new Error("scenario path required");
-const scenario: Scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
+const scenario: Scenario = v.parse(
+  v.pipe(v.string(), v.parseJson(), scenarioSchema),
+  readFileSync(scenarioPath, "utf8"),
+);
 const mode = scenario.mode ?? "normal";
 
 const record = (entry: unknown) => appendFileSync(scenario.record, `${JSON.stringify(entry)}\n`);

@@ -121,12 +121,12 @@ describe("Main session", () => {
     const session = await sessionOf(h, change.id);
     expect(session).toBe(idOf("session", "main-session-1"));
     expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id, generation: 1 }]);
-    expect(h.inputs.inputs).toEqual([
-      expect.objectContaining({
+    expect(h.inputs.inputs).toMatchObject([
+      {
         projectId: P1,
         sessionId: present(session, "the main session"),
         key: `change:${change.id}:context`,
-      }),
+      },
     ]);
   });
 

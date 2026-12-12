@@ -97,9 +97,9 @@ describe("createHandle", () => {
     const event = newEvent();
     const got = await handle({
       event,
-      resolve: (e) => requestScope(e).resolve(SvcToken),
+      resolve: (e) => new Response(String(requestScope(e).resolve(SvcToken).id)),
     });
-    expect(got.id).toBe(1);
+    expect(await got.text()).toBe("1");
   });
 
   test("request scope disposed after the response", async () => {
@@ -110,7 +110,7 @@ describe("createHandle", () => {
       event,
       resolve: (e) => {
         svc = requestScope(e).resolve(SvcToken);
-        return "ok";
+        return new Response("ok");
       },
     });
     expect(disposed).toEqual([defined(svc)]);
@@ -165,17 +165,18 @@ describe("createHandle", () => {
       .build();
     const promise = createHandle(() => app)({
       event: newEvent(),
-      resolve: (e) => requestScope(e).resolve(SvcToken),
+      resolve: (e) => new Response(String(requestScope(e).resolve(SvcToken).id)),
     });
     await expect(promise).rejects.toBeInstanceOf(AggregateError);
   });
 
   test("scopes are not shared between requests", async () => {
     const { handle } = setup();
-    const resolveSvc = (e: RequestEventLike) => requestScope(e).resolve(SvcToken);
+    const resolveSvc = (e: RequestEventLike) =>
+      new Response(String(requestScope(e).resolve(SvcToken).id));
     const a = await handle({ event: newEvent(), resolve: resolveSvc });
     const b = await handle({ event: newEvent(), resolve: resolveSvc });
-    expect(a).not.toBe(b);
+    expect(await a.text()).not.toBe(await b.text());
   });
 });
 
@@ -325,7 +326,10 @@ describe("reportServerError", () => {
       .bind(WebTelemetryToken, value(web))
       .bind(LoggerToken, value(logger))
       .build();
-    const event = (scope?: Scope) => ({ locals: { scope }, route: { id: "/x" } });
+    const event = (scope?: Scope) => ({
+      locals: scope === undefined ? {} : { scope },
+      route: { id: "/x" },
+    });
     return { app, captured, logged, debugged, event };
   }
 

@@ -54,7 +54,7 @@ test("DSN never bundled: the server renders it, no client asset contains it", as
   const data = await mkdtemp(join(tmpdir(), "livespec-data-"));
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const port = probe.port;
-  probe.stop(true);
+  void probe.stop(true);
   const proc = Bun.spawn(["./server", "--no-open", "--port", String(port)], {
     cwd: dir,
     env: {

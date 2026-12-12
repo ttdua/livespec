@@ -354,7 +354,7 @@ describe("candidates", () => {
     frontierAllowed: false,
   };
   const ids = async (query = q) =>
-    (await c.pools.candidates(query)).map((x) => x.model.modelId).sort();
+    (await c.pools.candidates(query)).map((x) => x.model.modelId).toSorted();
 
   test("Ineligible models are left out", async () => {
     await agentChecked("m/ok", "m/off", "m/untiered", "m/gone", "m/frontier");

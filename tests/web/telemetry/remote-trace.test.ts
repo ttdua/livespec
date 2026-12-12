@@ -2,7 +2,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isRecord } from "@livespec/contracts";
-import { arrayAt, bodyOf, numberAt, parseRecord } from "../support/helpers.ts";
+import { arrayAt, bodyOf, jsonRecord, numberAt, parseRecord } from "../support/helpers.ts";
 import { type Item, itemsOf, startFakeIngest, traceOf } from "../../support/fake-ingest.ts";
 import { launchServer, remoteUrl, waitFor } from "../../support/web-binary.ts";
 
@@ -57,14 +57,14 @@ test("remote calls and live streams reach the ingest under their function names"
 
     const greetingUrl = remoteUrl(base, GREETING, "getGreeting");
     const greeting = await fetch(greetingUrl);
-    expect((await greeting.json()).type).toBe("result");
+    expect((await jsonRecord(greeting)).type).toBe("result");
 
     const failing = await fetch(remoteUrl(base, TELEMETRY, "raiseTestError"), {
       method: "POST",
       headers: { origin, "content-type": "application/json" },
       body: JSON.stringify({ payload: "" }),
     });
-    expect((await failing.json()).type).toBe("error");
+    expect((await jsonRecord(failing)).type).toBe("error");
 
     // The stream outlives its request span: the root transaction is sent before the stream ends.
     const live = remoteUrl(base, ATTENTION, "waitingForYou", [PROJECT]);
@@ -179,9 +179,8 @@ test("dialog calls getItem and watchItems are traced under their function names"
   try {
     const getUrl = remoteUrl(server.base, ITEM, "getItem", [{ kind: 1, id: 2 }, "unknown", "a"]);
     const got = await fetch(getUrl);
-    const body = await got.json();
-    if (!isRecord(body) || typeof body.data !== "string")
-      throw new Error("expected a remote result");
+    const body = await jsonRecord(got);
+    if (typeof body.data !== "string") throw new Error("expected a remote result");
     expect(body.type).toBe("result");
     // Kit wraps the value; the unknown kind resolves to `null` (devalue slot 1 of the result).
     expect(arrayAt({ v: JSON.parse(body.data) }, "v")[1]).toBeNull();

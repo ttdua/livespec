@@ -10,7 +10,7 @@ import type {
 } from "../domain/values.ts";
 
 type Repos = ReturnType<RepositoryFactory>;
-type Setup = () => Promise<{ repos: Repos; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ repos: Repos; dispose: () => Promise<void> }>;
 
 export const SETTINGS: ProjectSettings = {
   connection: "main",
@@ -59,7 +59,9 @@ export function describeRepositoryContract(label: string, setup: Setup): void {
     beforeEach(async () => {
       ({ repos, dispose } = await setup());
     });
-    afterEach(() => dispose());
+    afterEach(async () => {
+      await dispose();
+    });
 
     test("insert then findById returns an equal project", async () => {
       const project = projectOf("p1", "api", 1000);

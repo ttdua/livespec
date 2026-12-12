@@ -5,7 +5,7 @@ import { errnoCode } from "./fs-errors.ts";
 
 /** NUL-separated `ls-files -z` output → unique paths sorted by code point. */
 export function parseLsFiles(out: string): string[] {
-  return [...new Set(out.split("\0").filter((p) => p !== ""))].sort(compareCodePoints);
+  return [...new Set(out.split("\0").filter((p) => p !== ""))].toSorted(compareCodePoints);
 }
 
 async function lstatOrNull(path: string) {

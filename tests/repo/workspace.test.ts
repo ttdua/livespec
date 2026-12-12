@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { isRecord } from "@livespec/contracts";
-import { ROOT, readJson, workspaceManifests, type PackageJson } from "./helpers";
+import { ROOT, readJson, workspaceManifests, packageJson } from "./helpers";
 
-const pkg = await readJson<PackageJson>("package.json");
+const pkg = await readJson("package.json", packageJson);
 
 function isBunAtLeast_1_4(spec: string): boolean {
   const match = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(spec);

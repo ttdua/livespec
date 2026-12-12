@@ -58,7 +58,15 @@ describe("traceRequest", () => {
   test("pageHead carries the request span's trace id", async () => {
     const { sentry, web } = setup();
     let head = "";
-    await web.traceRequest(req("/"), null, async (h) => ((head = h), 1), ok);
+    await web.traceRequest(
+      req("/"),
+      null,
+      async (h) => {
+        head = h;
+        return 1;
+      },
+      ok,
+    );
     expect(head).toContain(`<meta name="sentry-trace" content="${sentry.spans[0]?.traceId}-`);
   });
 
@@ -95,7 +103,15 @@ describe("captureError", () => {
 describe("noop", () => {
   test("noopWebTelemetry passes an empty page head", async () => {
     let head = "x";
-    await noopWebTelemetry.traceRequest(req("/"), null, async (h) => ((head = h), 1), ok);
+    await noopWebTelemetry.traceRequest(
+      req("/"),
+      null,
+      async (h) => {
+        head = h;
+        return 1;
+      },
+      ok,
+    );
     expect(head).toBe("");
     expect(noopWebTelemetry.enabled).toBe(false);
   });

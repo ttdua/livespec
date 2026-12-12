@@ -17,7 +17,9 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
     async byProject(projectId) {
       return [...changes.values()]
         .filter((c) => c.projectId === projectId)
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+        .toSorted(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1),
+        );
     },
     async byIds(ids) {
       return ids.flatMap((id) => changes.get(id) ?? []);
@@ -59,12 +61,12 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
       steps.push(...added);
     },
     async timeline(changeId) {
-      return steps.filter((s) => s.changeId === changeId).sort((a, b) => a.seq - b.seq);
+      return steps.filter((s) => s.changeId === changeId).toSorted((a, b) => a.seq - b.seq);
     },
     async stepsOfKind(projectId: ProjectId, kind: StepKind) {
       return steps
         .filter((s) => s.kind === kind && changes.get(s.changeId)?.projectId === projectId)
-        .sort(
+        .toSorted(
           (a, b) =>
             a.at.getTime() - b.at.getTime() ||
             (a.changeId < b.changeId ? -1 : a.changeId > b.changeId ? 1 : a.seq - b.seq),

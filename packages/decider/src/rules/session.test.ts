@@ -57,7 +57,7 @@ describe("decideSessionByRules", () => {
   test("decision is complete and repeatable", () => {
     const a = decide(input(unit()));
     expect(decide(input(unit()))).toEqual(a);
-    expect(Object.keys(a).sort()).toEqual(
+    expect(Object.keys(a).toSorted()).toEqual(
       [
         "clamped",
         "cutPoints",
@@ -69,7 +69,7 @@ describe("decideSessionByRules", () => {
         "reason",
         "rule",
         "tier",
-      ].sort(),
+      ].toSorted(),
     );
   });
 

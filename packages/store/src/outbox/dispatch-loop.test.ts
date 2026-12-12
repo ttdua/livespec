@@ -281,7 +281,7 @@ test("a wake landing right after a run finishes is served", async () => {
         if (!armed) return undefined;
         armed = false;
         let p: Promise<void> = Promise.resolve();
-        for (let i = 0; i < depth; i++) p = p.then(() => {});
+        for (let i = 0; i < depth; i++) p = p.then(() => undefined);
         void p.then(() => loop.wake());
         return undefined;
       },

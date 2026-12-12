@@ -79,8 +79,8 @@ function checkHeader(name: string, value: unknown, declared: ReadonlySet<string>
   const field = `headers.${name}`;
   if (typeof value !== "string") return invalid(field, "header value must be a string");
   if (/[\r\n]/.test(value)) return invalid(field, "header value must not hold CR or LF");
-  for (const name of placeholders(value)) {
-    if (!declared.has(name)) return invalid(field, `undeclared variable: ${name}`);
+  for (const variable of placeholders(value)) {
+    if (!declared.has(variable)) return invalid(field, `undeclared variable: ${variable}`);
   }
   return ok(value);
 }

@@ -48,7 +48,7 @@ export async function searchItems(
     candidates.push({ tier, open: row.open, updatedAt: row.updatedAt, title: row.title, row });
   }
   return candidates
-    .sort(compareResults)
+    .toSorted(compareResults)
     .slice(0, limit)
     .map((c) => toResult(c.row));
 }

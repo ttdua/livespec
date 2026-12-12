@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { DraftBuffer } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import * as v from "valibot";
+import { DraftBuffer, readStoredDraft } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
 describe("draft buffer", () => {
   test("holds the latest value until taken", () => {
@@ -22,5 +23,19 @@ describe("draft buffer", () => {
     b.set("fixture:a", 1);
     b.drop();
     expect(b.take()).toBeUndefined();
+  });
+});
+
+describe("readStoredDraft", () => {
+  const schema = v.object({ n: v.number() });
+
+  test("a stored value that matches the schema is the draft", () => {
+    expect(readStoredDraft(schema, { n: 1 })).toEqual({ n: 1 });
+  });
+
+  test("a stored value failing the schema reads as no draft", () => {
+    expect(readStoredDraft(schema, { n: "x" })).toBeUndefined();
+    expect(readStoredDraft(schema, null)).toBeUndefined();
+    expect(readStoredDraft(schema, undefined)).toBeUndefined();
   });
 });

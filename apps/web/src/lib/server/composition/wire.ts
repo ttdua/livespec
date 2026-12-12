@@ -147,7 +147,6 @@ import {
   VerifyRunnerToken,
   VerifyToken,
   WebTelemetryToken,
-  type AppDatabase,
   type Store,
 } from "./tokens.ts";
 import {
@@ -239,8 +238,8 @@ export function wireApp(a: AppAdapters): Scope {
     ...(a.holderSources ?? []),
   ];
   attachProjectors(a.store, [
-    createReferencesProjector<AppDatabase>(a.referenceSources ?? []),
-    createUsageFactsProjector<AppDatabase>(),
+    createReferencesProjector(a.referenceSources ?? []),
+    createUsageFactsProjector(),
   ]);
   const inputsDeps = (r: Resolver): InputsDeps => ({
     db: r.resolve(StoreToken),
@@ -380,7 +379,7 @@ export function wireApp(a: AppAdapters): Scope {
             logger: a.logger,
             knownTokens: a.forge.knownTokens,
           }),
-        { dispose: (t) => t.clear() },
+        { dispose: (tokens) => tokens.clear() },
       ),
     )
     .bind(
@@ -525,9 +524,16 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       RetentionSweepToken,
-      singleton((r) => createRetentionSweep({ ...usageDeps(r), scheduler: a.scheduler }), {
-        dispose: (s) => s.stop(),
-      }),
+      singleton(
+        (r) =>
+          createRetentionSweep({
+            ...usageDeps(r),
+            ...(a.scheduler === undefined ? {} : { scheduler: a.scheduler }),
+          }),
+        {
+          dispose: (s) => s.stop(),
+        },
+      ),
     )
     .bind(
       SkillLibraryToken,

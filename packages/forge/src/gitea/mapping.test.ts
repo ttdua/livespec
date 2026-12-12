@@ -23,7 +23,10 @@ const issue: GtIssue = {
   title: "T",
   body: null,
   state: "open",
-  labels: [{ name: "a" }, { name: "b" }],
+  labels: [
+    { id: 1, name: "a" },
+    { id: 2, name: "b" },
+  ],
   html_url: "https://git.example:3000/acme/app/issues/3",
 };
 const pull: GtPull = {

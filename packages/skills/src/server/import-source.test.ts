@@ -103,7 +103,7 @@ describe("importSource", () => {
     const { library } = await setup();
     const path = await folder({ "a/SKILL.md": skillMd("a") });
     expect((await library.importSource({ kind: "folder", path })).ok).toBe(true);
-    const again = await library.importSource(JSON.parse(JSON.stringify({ path, kind: "folder" })));
+    const again = await library.importSource({ path, kind: "folder" });
     expect(!again.ok && again.error.code).toBe("source-exists");
     expect(await library.listSources()).toHaveLength(1);
   });

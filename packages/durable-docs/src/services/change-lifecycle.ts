@@ -52,10 +52,10 @@ export async function applyAndRelease(d: DurableDocsDeps, p: ProjectId, c: Chang
 /** Clears a change's delta and locks, then publishes the touched items and lock release. */
 export async function discardChange(d: DurableDocsDeps, p: ProjectId, c: ChangeId) {
   const { ops, released } = await d.repo.transaction(async (tx) => {
-    const ops = await tx.ops(c);
+    const own = await tx.ops(c);
     const held = await changeLocks(tx, p, c);
     await tx.clearChange(c);
-    return { ops, released: held.length > 0 };
+    return { ops: own, released: held.length > 0 };
   });
   const itemIds = ops.map((o) => o.itemId);
   await publishAfterCommit(

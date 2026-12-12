@@ -23,7 +23,8 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 const scanner = () => fsAgentSkillScanner({ home, skillsRoot, codec: testCodec });
 const skill = async (path: string, name?: string) => {
   await mkdir(path, { recursive: true });
-  if (name) await writeFile(join(path, "SKILL.md"), `---\nname: ${name}\ndescription: d\n---\n`);
+  if (name !== undefined)
+    await writeFile(join(path, "SKILL.md"), `---\nname: ${name}\ndescription: d\n---\n`);
 };
 
 describe("fsAgentSkillScanner", () => {
@@ -33,14 +34,14 @@ describe("fsAgentSkillScanner", () => {
     await skill(join(wt, ".pi/skills/c"), "c2");
     await skill(join(wt, ".agents/skills/d"));
     const names = await scanner().names({ worktreeDir: wt });
-    expect([...names].sort()).toEqual(["b", "c", "c2", "d", "fm-a", "folder-a"]);
+    expect([...names].toSorted()).toEqual(["b", "c", "c2", "d", "fm-a", "folder-a"]);
   });
 
   test("a symlinked skill folder is counted", async () => {
     await skill(join(dir, "elsewhere/x"), "x-fm");
     await mkdir(join(home, ".claude/skills"), { recursive: true });
     await symlink(join(dir, "elsewhere/x"), join(home, ".claude/skills/x"), "dir");
-    expect([...(await scanner().names({}))].sort()).toEqual(["x", "x-fm"]);
+    expect([...(await scanner().names({}))].toSorted()).toEqual(["x", "x-fm"]);
   });
 
   test("a link into skillsRoot is ignored", async () => {

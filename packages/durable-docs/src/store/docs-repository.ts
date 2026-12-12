@@ -2,11 +2,10 @@ import type { Kysely, Selectable, Transaction } from "kysely";
 import { idOf, isOneOf, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { Clock, OutboxTables } from "@livespec/store";
 import { transact } from "@livespec/store";
-import { docItem } from "../domain/content.ts";
+import { toDocItem, withoutContent } from "../domain/content.ts";
 import {
   DOC_KINDS,
   type DeltaOp,
-  type DocItem,
   type DocKind,
   type ItemVersion,
   type SpecLock,
@@ -30,10 +29,9 @@ function kindOf(table: string, itemId: string, kind: string): DocKind {
 const toVersion = (r: VersionRow): ItemVersion => {
   const kind = kindOf("docs_items", r.item_id, r.kind);
   return {
+    ...decodeVersionContent(r.item_id, kind, r.content),
     itemId: idOf("doc", r.item_id),
-    kind,
     version: r.version,
-    content: decodeVersionContent(r.item_id, kind, r.content),
     removed: r.removed === 1,
     changeId: idOf("change", r.change_id),
     createdAt: new Date(r.created_at),
@@ -46,11 +44,11 @@ const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => {
     changeId: idOf("change", r.change_id),
     projectId: idOf("project", r.project_id),
     itemId: idOf("doc", r.item_id),
-    kind,
+    ...(r.content === null
+      ? withoutContent(kind)
+      : decodeContent("docs_delta_ops", r.item_id, kind, r.content)),
     op: r.op,
     baseVersion: r.base_version,
-    content:
-      r.content === null ? null : decodeContent("docs_delta_ops", r.item_id, kind, r.content),
     requirementBases:
       r.requirement_bases === null
         ? null
@@ -100,10 +98,7 @@ function createTx(trx: Trx): DocsTx {
         .where("docs_versions.removed", "=", 0)
         .orderBy("docs_versions.item_id")
         .execute();
-      return rows.map((r): DocItem => {
-        const v = toVersion(r);
-        return docItem(v.itemId, v.kind, v.version, v.content);
-      });
+      return rows.map((r) => toDocItem(toVersion(r)));
     },
     async history(p, itemId) {
       const rows = await versionRows(trx, p)

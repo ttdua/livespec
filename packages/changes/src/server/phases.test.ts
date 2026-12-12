@@ -147,8 +147,8 @@ describe("Spec phase without a spec delta", () => {
     const change = await started(h, "fix");
     h.deltas.add(change.id);
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", code: "gate-not-approved", subject: "define" }),
+    expect(issuesOf(result)).toMatchObject([
+      { source: "gate", code: "gate-not-approved", subject: "define" },
     ]);
   });
 });
@@ -174,9 +174,7 @@ describe("Gates on phase exit", () => {
     const change = await started(h, "x");
     must(await h.service.nextPhase(change.id, "agent"));
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "plan" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "plan" }]);
   });
 
   test("Approval of an earlier iteration does not count", async () => {
@@ -187,9 +185,7 @@ describe("Gates on phase exit", () => {
     const back = moved(must(await returnTo(h, change.id, "define")));
     expect(phaseOf(back)).toMatchObject({ phaseId: "define", iteration: 2 });
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "define" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "define" }]);
   });
 });
 
@@ -237,9 +233,7 @@ describe("Dependency block before build", () => {
     const change = await started(h, "x", { dependsOn: [dep.id] });
     expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
     const refused = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(refused)).toEqual([
-      expect.objectContaining({ source: "dependency", subject: dep.id }),
-    ]);
+    expect(issuesOf(refused)).toMatchObject([{ source: "dependency", subject: dep.id }]);
     expect(await statusOf(h, change.id)).toEqual({
       status: "blocked",
       reasons: [{ code: "dependency-not-merged", changeId: dep.id }],
@@ -247,9 +241,7 @@ describe("Dependency block before build", () => {
     const again = await h.service.nextPhase(change.id, "agent");
     expect(codeOf(again)).toBe("phase-incomplete");
     const waits = (await h.service.timeline(change.id)).filter((s) => s.kind === "dependency-wait");
-    expect(waits).toEqual([
-      expect.objectContaining({ phaseId: "plan", iteration: 1, detail: dep.id }),
-    ]);
+    expect(waits).toMatchObject([{ phaseId: "plan", iteration: 1, detail: dep.id }]);
     await merge(h, dep.id);
     expect((await statusOf(h, change.id)).status).not.toBe("blocked");
   });
@@ -307,9 +299,7 @@ describe("Change iterations cap", () => {
     const result = must(await returnTo(h, change.id, "define"));
     expect(result.kind).toBe("stuck-raised");
     expect(must(await h.service.get(change.id))).toEqual(before);
-    expect(h.stuck.raised).toEqual([
-      expect.objectContaining({ changeId: change.id, iterations: 3 }),
-    ]);
+    expect(h.stuck.raised).toMatchObject([{ changeId: change.id, iterations: 3 }]);
     expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("stuck-raised");
     expect(h.bus.published.at(-1)).toMatchObject({
       type: "change.step-recorded",
@@ -423,9 +413,7 @@ describe("Merge recorded", () => {
     const change = await started(h, "x");
     await moveTo(h, change.id, "ship");
     const result = await h.service.recordMerge(change.id, "abc");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "ship" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "ship" }]);
     expect(must(await h.service.get(change.id)).state.stage).toBe("started");
   });
 
@@ -456,9 +444,7 @@ describe("Merge recorded", () => {
     must(await h.service.setDependencies(change.id, [dep.id], "user"));
     h.gates.approve(change.id, "ship", 1);
     const result = await h.service.recordMerge(change.id, "abc");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "dependency", subject: dep.id }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "dependency", subject: dep.id }]);
   });
 });
 

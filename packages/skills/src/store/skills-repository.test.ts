@@ -175,4 +175,12 @@ describe("skills repository", () => {
     await sql`update skill_sources set spec = '{nope' where id = ${id}`.execute(store.db);
     await expect(repo.findSource(id)).rejects.toThrow(`source ${id}`);
   });
+
+  test("a spec of valid JSON but the wrong shape throws and names the source id", async () => {
+    const id = await repo.insertSource(GIT, "r1", AT);
+    await sql`update skill_sources set spec = '{"kind":"git","url":1}' where id = ${id}`.execute(
+      store.db,
+    );
+    await expect(repo.findSource(id)).rejects.toThrow(`corrupt source ${id}: not a source spec`);
+  });
 });

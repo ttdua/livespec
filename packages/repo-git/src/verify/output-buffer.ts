@@ -27,8 +27,8 @@ export class OutputBuffer {
       live.length === 0
         ? null
         : new RegExp(
-            [...live]
-              .sort((a, b) => b.length - a.length)
+            live
+              .toSorted((a, b) => b.length - a.length)
               .map(escapeRegExp)
               .join("|"),
             "g",

@@ -12,9 +12,9 @@ const orNull = <T>(p: Promise<T>) => p.catch(() => null);
 async function frontMatterName(dir: string, codec: SkillCodec): Promise<string | null> {
   const file = join(dir, "SKILL.md");
   const info = await orNull(stat(file));
-  if (!info?.isFile() || info.size > MAX_FRONT_MATTER_BYTES) return null;
+  if (info === null || !info.isFile() || info.size > MAX_FRONT_MATTER_BYTES) return null;
   const bytes = await orNull(readFile(file));
-  if (!bytes) return null;
+  if (bytes === null) return null;
   const parsed = parseSkill(dir, [{ path: "SKILL.md", bytes: new Uint8Array(bytes) }], codec);
   return parsed.ok ? parsed.value.name : null;
 }
@@ -29,12 +29,12 @@ async function scanFolder(
   for (const entry of entries ?? []) {
     const path = join(folder, entry);
     const info = await orNull(stat(path));
-    if (!info?.isDirectory()) continue;
+    if (info === null || !info.isDirectory()) continue;
     const real = await orNull(realpath(path));
     if (real === null || real === realRoot || real.startsWith(realRoot + sep)) continue;
     into.add(entry);
     const name = await frontMatterName(path, codec);
-    if (name) into.add(name);
+    if (name !== null && name !== "") into.add(name);
   }
 }
 
@@ -48,7 +48,9 @@ export function fsAgentSkillScanner(opts: {
       const realRoot = (await orNull(realpath(opts.skillsRoot))) ?? opts.skillsRoot;
       const folders = [
         ...HOME_DIRS.map((d) => join(opts.home, d)),
-        ...(worktreeDir ? WORKTREE_DIRS.map((d) => join(worktreeDir, d)) : []),
+        ...(worktreeDir !== undefined && worktreeDir !== ""
+          ? WORKTREE_DIRS.map((d) => join(worktreeDir, d))
+          : []),
       ];
       const names = new Set<string>();
       for (const folder of folders) {

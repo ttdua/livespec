@@ -108,7 +108,7 @@ export class FakeGiteaProbe implements GiteaProbe {
   }
   async run(baseUrl: string, token: string): Promise<ProbeResult> {
     this.calls.push([baseUrl, token]);
-    return this.#results.get(baseUrl) ?? ok([] as readonly GiteaScope[]);
+    return this.#results.get(baseUrl) ?? ok<readonly GiteaScope[]>([]);
   }
 }
 
@@ -133,7 +133,7 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
       const scope = this.#scopes.get(c.ref);
       return scope === undefined ? c : { ...c, scope };
     });
-    return rows.sort(
+    return rows.toSorted(
       (a, b) =>
         a.connectedAt.getTime() - b.connectedAt.getTime() ||
         (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0),

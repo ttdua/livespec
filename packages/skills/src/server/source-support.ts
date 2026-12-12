@@ -16,7 +16,7 @@ export function sourceRevision(
   if (snapshot.revision !== null) return snapshot.revision;
   const joined = skills
     .map((s) => s.contentHash)
-    .sort()
+    .toSorted()
     .join("\n");
   return deps.codec.sha256(new TextEncoder().encode(joined));
 }

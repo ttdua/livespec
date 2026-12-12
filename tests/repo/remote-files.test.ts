@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { ROOT, stripComments, type PackageJson } from "./helpers";
+import { ROOT, packageJson, readJsonFile, stripComments } from "./helpers";
 
 export type Violation = { file: string; rule: "location" | "export" | "import"; message: string };
 
@@ -23,7 +23,7 @@ async function loadAliases(root: string): Promise<Aliases> {
     aliases.set(key, [...(aliases.get(key) ?? []), resolve(root, "apps/web", target)]);
   const pkgPath = join(root, "apps/web/package.json");
   if (existsSync(pkgPath)) {
-    const pkg: PackageJson = await Bun.file(pkgPath).json();
+    const pkg = await readJsonFile(pkgPath, packageJson);
     for (const [key, target] of Object.entries(pkg.imports ?? {})) add(key, target);
   }
   add("$lib", "./src/lib/index.ts");
@@ -56,7 +56,7 @@ function resolveImport(spec: string, from: string, aliases: Aliases): string[] {
     const hit = EXTENSIONS.map((ext) => base + ext).find(
       (path) => /\.(ts|js|svelte)$/.test(path) && existsSync(path),
     );
-    return hit ? [hit] : [];
+    return hit === undefined ? [] : [hit];
   });
 }
 
@@ -76,7 +76,7 @@ async function reachableFiles(root: string, aliases: Aliases): Promise<Set<strin
     .filter((p) => existsSync(p));
   const seen = new Set(roots);
   const queue = [...roots];
-  for (let file = queue.pop(); file; file = queue.pop()) {
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     const text = await Bun.file(file).text();
     for (const spec of staticSpecifiers(text)) {
       for (const target of resolveImport(spec, file, aliases)) {
@@ -105,7 +105,7 @@ function exportViolations(rel: string, text: string): Violation[] {
 
 export async function checkRemoteFiles(root: string): Promise<Violation[]> {
   const aliases = await loadAliases(root);
-  const files = [...new Bun.Glob(`${SRC}/**/*.remote.ts`).scanSync({ cwd: root })].sort();
+  const files = [...new Bun.Glob(`${SRC}/**/*.remote.ts`).scanSync({ cwd: root })].toSorted();
   const reachable = await reachableFiles(root, aliases);
   const violations: Violation[] = [];
   for (const rel of files) {

@@ -1,31 +1,26 @@
-import { isOneOf, isRecord } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
+import * as v from "valibot";
 import { CHECK_OUTCOMES } from "../domain/check-outcomes.ts";
-import type { ServerCheck, ServerDefinition, ServerTransport, ToolInfo } from "../domain/values.ts";
-import { isStrings, parseJson } from "./json.ts";
+import type { ServerCheck, ServerDefinition } from "../domain/values.ts";
+import { parseJson, parseStored, stringList } from "./json.ts";
 import type { McpLibraryTables, McpServersTable } from "./schema.ts";
 
 export type StoredServer = ServerDefinition & { check: ServerCheck | null };
 
-const isTransport = (v: unknown): v is ServerTransport =>
-  isRecord(v) &&
-  ((v.kind === "stdio" && typeof v.command === "string" && isStrings(v.args)) ||
-    (v.kind === "http" &&
-      typeof v.url === "string" &&
-      isRecord(v.headers) &&
-      Object.values(v.headers).every((h) => typeof h === "string")));
+const transportSchema = v.variant("kind", [
+  v.object({ kind: v.literal("stdio"), command: v.string(), args: stringList }),
+  v.object({ kind: v.literal("http"), url: v.string(), headers: v.record(v.string(), v.string()) }),
+]);
 
-const isTools = (v: unknown): v is ToolInfo[] =>
-  Array.isArray(v) &&
-  v.every((t) => isRecord(t) && typeof t.name === "string" && typeof t.description === "string");
+const toolsSchema = v.array(v.object({ name: v.string(), description: v.string() }));
+
+const outcomeSchema = v.picklist(CHECK_OUTCOMES);
 
 function toCheck(r: McpServersTable): ServerCheck | null {
   if (r.check_outcome === null) return null;
   const owner = `mcp_servers ${r.name}`;
-  if (!isOneOf(CHECK_OUTCOMES, r.check_outcome)) {
-    throw new Error(`corrupt ${owner} check_outcome: ${r.check_outcome}`);
-  }
+  const outcome = parseStored(outcomeSchema, r.check_outcome, `${owner} check_outcome`);
   const required = (column: string, value: string | null): string => {
     if (value === null) throw new Error(`corrupt ${owner} ${column}: missing`);
     return value;
@@ -35,18 +30,18 @@ function toCheck(r: McpServersTable): ServerCheck | null {
   const tools = required("check_tools", r.check_tools);
   const checkedAt = required("checked_at", r.checked_at);
   return {
-    outcome: r.check_outcome,
+    outcome,
     message,
-    missing: parseJson(missing, `${owner} check_missing`, isStrings),
-    tools: parseJson(tools, `${owner} check_tools`, isTools),
+    missing: parseJson(stringList, missing, `${owner} check_missing`),
+    tools: parseJson(toolsSchema, tools, `${owner} check_tools`),
     checkedAt,
   };
 }
 
 const toServer = (r: McpServersTable): StoredServer => ({
   name: r.name,
-  transport: parseJson(r.transport, `mcp_servers ${r.name} transport`, isTransport),
-  variables: parseJson(r.variables, `mcp_servers ${r.name} variables`, isStrings),
+  transport: parseJson(transportSchema, r.transport, `mcp_servers ${r.name} transport`),
+  variables: parseJson(stringList, r.variables, `mcp_servers ${r.name} variables`),
   check: toCheck(r),
 });
 

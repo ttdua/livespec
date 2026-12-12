@@ -52,10 +52,10 @@ function tierWalk(cut: ModelTier): ModelTier[] {
   const others = MODEL_TIERS.filter((tier) => tier !== cut && tier !== "frontier");
   const lower = others
     .filter((tier) => rankOf(tier) < cutRank)
-    .sort((a, b) => rankOf(b) - rankOf(a));
+    .toSorted((a, b) => rankOf(b) - rankOf(a));
   const higher = others
     .filter((tier) => rankOf(tier) > cutRank)
-    .sort((a, b) => rankOf(a) - rankOf(b));
+    .toSorted((a, b) => rankOf(a) - rankOf(b));
   return [cut, ...lower, ...higher];
 }
 
@@ -105,7 +105,7 @@ export function chooseRoundFour(
   needs: readonly TagNeed[],
 ): Result<ModelChoice, NoCandidate> {
   const scored = score(offer.candidates, needs);
-  const tiers = [...new Set(scored.map((item) => item.candidate.tier))].sort(
+  const tiers = [...new Set(scored.map((item) => item.candidate.tier))].toSorted(
     (a, b) => rankOf(a) - rankOf(b),
   );
   for (const tier of tiers) {

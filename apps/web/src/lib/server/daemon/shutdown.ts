@@ -112,7 +112,7 @@ export function createShutdown(deps: ShutdownDeps): (reason: ShutdownReason) => 
  * `process` listener as uncaught instead of throwing from `emit`, so `emit` alone cannot guard it.
  */
 function emitShutdown(reason: ShutdownReason, log: ShutdownDeps["log"]): void {
-  const events = process as NodeJS.EventEmitter;
+  const events: NodeJS.EventEmitter = process;
   for (const listener of events.rawListeners("sveltekit:shutdown")) {
     try {
       listener.call(events, reason);

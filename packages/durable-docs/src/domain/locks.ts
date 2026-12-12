@@ -1,4 +1,5 @@
 import type { ChangeId, DocId } from "@livespec/contracts";
+import { assertNever } from "./exhaustive.ts";
 import { capabilityIdOf, capabilityNameOf } from "./content.ts";
 import type { DeltaOp, DocItem, SpecLock } from "./records.ts";
 import { compareCodePoints } from "./text.ts";
@@ -45,6 +46,8 @@ function lockOf(op: DeltaOp, living: readonly DocItem[]): WantedLock {
     case "glossary-term":
     case "decision":
       return { ...base, key: op.itemId };
+    default:
+      return assertNever(op);
   }
 }
 

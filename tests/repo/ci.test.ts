@@ -69,7 +69,7 @@ const uses = (job: Job) => (job.steps ?? []).map((step) => step.uses ?? "");
 const needs = (job: Job) => [job.needs ?? []].flat();
 
 test("workflow set is ci, e2e and pi-acp-release", () => {
-  expect(readdirSync(WORKFLOWS).sort()).toEqual(["ci.yml", "e2e.yml", "pi-acp-release.yml"]);
+  expect(readdirSync(WORKFLOWS).toSorted()).toEqual(["ci.yml", "e2e.yml", "pi-acp-release.yml"]);
 });
 
 test("ci runs on pull requests only, with cancelling concurrency and read-only permissions", () => {
@@ -87,9 +87,10 @@ test("ci gates are independent parallel jobs", () => {
     expect(needs(job)).toEqual(["changes"]);
     expect(job["timeout-minutes"]).toBeGreaterThan(0);
   }
-  expect(runs(jobOf(ciDoc, "lint"))).toEqual(
-    expect.arrayContaining(["bun run typecheck", "bun run lint", "bun run format:check"]),
-  );
+  const lintRuns = runs(jobOf(ciDoc, "lint"));
+  for (const command of ["bun run typecheck", "bun run lint", "bun run format:check"]) {
+    expect(lintRuns).toContain(command);
+  }
   expect(runs(jobOf(ciDoc, "unit"))).toContain("bun run test");
   expect(runs(jobOf(ciDoc, "build"))).toContain("bun run build");
 });
@@ -103,7 +104,7 @@ test("ci never runs e2e or journeys", () => {
 test("ci-ok needs every other job and fails on failure or cancel", () => {
   const ok = jobOf(ciDoc, "ci-ok");
   const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
-  expect(needs(ok).sort()).toEqual(others.sort());
+  expect(needs(ok).toSorted()).toEqual(others.toSorted());
   expect(ok.if).toBe("always()");
   expect(runs(ok).join("\n")).toMatch(/failure.*cancelled|cancelled.*failure/);
 });
@@ -132,14 +133,14 @@ test("e2e runs playwright and journeys replay in parallel and reports e2e-ok", (
     expect(uses(job)).toContain(BROWSER);
   }
   const ok = jobOf(e2eDoc, "e2e-ok");
-  expect(needs(ok).sort()).toEqual(["journeys", "playwright"]);
+  expect(needs(ok).toSorted()).toEqual(["journeys", "playwright"]);
   expect(ok.if).toBe("always()");
 });
 
 test("journeys failure artifacts upload both report and results only on failure", () => {
   const journeys = jobOf(e2eDoc, "journeys");
-  const uploads = (journeys.steps ?? []).filter((step) =>
-    step.uses?.startsWith("actions/upload-artifact@"),
+  const uploads = (journeys.steps ?? []).filter(
+    (step) => step.uses?.startsWith("actions/upload-artifact@") === true,
   );
   expect(uploads.length).toBe(1);
   expect(uploads[0]?.if).toBe("failure()");

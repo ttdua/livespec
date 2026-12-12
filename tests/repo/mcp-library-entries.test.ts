@@ -23,7 +23,7 @@ describe("@livespec/mcp-library entries", () => {
     }
   });
   test("root entry exposes exactly the public runtime surface", async () => {
-    expect(Object.keys(await import("@livespec/mcp-library")).sort()).toEqual([
+    expect(Object.keys(await import("@livespec/mcp-library")).toSorted()).toEqual([
       "MASK",
       "admits",
       "buildPlan",

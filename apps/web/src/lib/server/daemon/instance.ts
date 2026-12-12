@@ -141,7 +141,7 @@ const takeOver = async (
       current = await readFile(file, "utf8");
     } catch (error) {
       if (!isCode(error, "ENOENT")) throw error;
-      return createExclusive(file, content);
+      return await createExclusive(file, content);
     }
     if (current !== staleRaw) return false;
     await rm(file, { force: true });

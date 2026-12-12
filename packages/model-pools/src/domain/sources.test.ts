@@ -26,6 +26,11 @@ const scoring = (overrides: Partial<ModelScoring> = {}): ModelScoring => ({
   ...overrides,
 });
 
+function withoutTrait(): ModelScoring {
+  const { effortChangeBreaksCache: _trait, ...rest } = scoring();
+  return rest;
+}
+
 describe("applyScoring", () => {
   test("fills an unscored model with decider sources", () => {
     const m = applyScoring(base(), scoring());
@@ -53,10 +58,7 @@ describe("applyScoring", () => {
   });
 
   test("a scoring without a trait leaves the trait unchanged", () => {
-    const m = applyScoring(
-      base({ breaksCache: true, breaksCacheSource: "seed" }),
-      scoring({ effortChangeBreaksCache: undefined }),
-    );
+    const m = applyScoring(base({ breaksCache: true, breaksCacheSource: "seed" }), withoutTrait());
     expect(m.breaksCache).toBe(true);
     expect(m.breaksCacheSource).toBe("seed");
   });

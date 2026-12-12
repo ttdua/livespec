@@ -21,7 +21,7 @@ function compareBytes(a: Uint8Array, b: Uint8Array): number {
 export function contentHash(files: readonly SnapshotFile[], codec: SkillCodec): string {
   const entries = files
     .map((f) => ({ path: encoder.encode(f.path), bytes: f.bytes }))
-    .sort((a, b) => compareBytes(a.path, b.path));
+    .toSorted((a, b) => compareBytes(a.path, b.path));
   const parts: Uint8Array[] = [];
   for (const e of entries) {
     parts.push(u32be(e.path.length), e.path, u32be(e.bytes.length), e.bytes);

@@ -31,7 +31,6 @@ export function createMcpHandler({
     }
     const server = buildServer(binding, registry, calls);
     const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
     try {

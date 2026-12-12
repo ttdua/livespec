@@ -30,10 +30,14 @@ function record(input: string | URL | Request, init: RequestInit | undefined): R
   };
 }
 
+const toError = (reason: unknown): Error =>
+  reason instanceof Error ? reason : new Error(String(reason));
+
 function hang(signal: AbortSignal | null | undefined): Promise<Response> {
   return new Promise((_, reject) => {
-    if (signal?.aborted) reject(signal.reason);
-    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+    const abort = () => reject(toError(signal?.reason));
+    if (signal?.aborted === true) abort();
+    signal?.addEventListener("abort", abort, { once: true });
   });
 }
 
@@ -44,7 +48,10 @@ function respond(answer: Exclude<ScriptedAnswer, "hang">): Response {
       : typeof answer.body === "string"
         ? answer.body
         : JSON.stringify(answer.body);
-  return new Response(body, { status: answer.status, headers: answer.headers });
+  return new Response(body, {
+    status: answer.status,
+    ...(answer.headers === undefined ? {} : { headers: answer.headers }),
+  });
 }
 
 /** A `fetch` that answers from a queue and records every request. An empty queue throws. */

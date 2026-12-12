@@ -87,10 +87,10 @@ export class InMemoryGit implements GitPort {
     let release!: () => void;
     this.#holds.set(
       url,
-      new Promise<void>((resolve) => {
+      new Promise<void>((done) => {
         release = () => {
           this.#holds.delete(url);
-          resolve();
+          done();
         };
       }),
     );
@@ -368,7 +368,7 @@ export class InMemoryGit implements GitPort {
     const paths = [...wt.files.keys()].filter(
       (p) => p.startsWith(prefix) && !isExcluded(p, repo.excludes),
     );
-    return ok(paths.sort(compareCodePoints));
+    return ok(paths.toSorted(compareCodePoints));
   }
 
   async writeFiles(dir: string, files: readonly WorkingFile[]): Promise<R<void>> {

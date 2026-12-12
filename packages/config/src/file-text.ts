@@ -1,9 +1,12 @@
 import { patch } from "@decimalturn/toml-patch";
 import { err, isRecord, ok, type Result } from "@livespec/contracts";
-import { SECTIONS, type ConfigFileValues, type ConfigPatch } from "./app-config.ts";
+import { SECTIONS, type ConfigFileValues, type Scalar } from "./app-config.ts";
 import type { ConfigIssue } from "./errors.ts";
 import { FIELDS } from "./fields.ts";
 import { parseConfigToml } from "./sources/toml.ts";
+
+/** A patch as received: section names are not yet known to be valid. */
+type PatchInput = Readonly<Record<string, Readonly<Record<string, Scalar | null>>>>;
 
 const SOURCE = "config.toml";
 
@@ -13,14 +16,14 @@ export function readConfigText(text: string): Result<ConfigFileValues, ConfigIss
   return parsed.ok ? ok(parsed.value.values) : err(parsed.error);
 }
 
-function unknownKeyIssues(patchValues: ConfigPatch): ConfigIssue[] {
+function unknownKeyIssues(patchValues: PatchInput): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [section, table] of Object.entries(patchValues)) {
     if (!(SECTIONS as readonly string[]).includes(section)) {
       issues.push({ source: SOURCE, path: section, message: "is not a known setting" });
       continue;
     }
-    for (const key of Object.keys(table ?? {})) {
+    for (const key of Object.keys(table)) {
       const known = FIELDS.some((f) => f.section === section && f.fileKey === key);
       if (!known)
         issues.push({
@@ -35,7 +38,7 @@ function unknownKeyIssues(patchValues: ConfigPatch): ConfigIssue[] {
 
 function applyPatch(
   raw: Readonly<Record<string, unknown>>,
-  patchValues: ConfigPatch,
+  patchValues: PatchInput,
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...raw };
   // Unknown sections were refused by `unknownKeyIssues`, so the known ones are all that remain.
@@ -72,7 +75,7 @@ export function safePatch(
  */
 export function patchConfigText(
   text: string,
-  patchValues: ConfigPatch,
+  patchValues: PatchInput,
 ): Result<string, ConfigIssue[]> {
   const parsed = parseConfigToml(text);
   if (!parsed.ok) return err(parsed.error);

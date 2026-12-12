@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 const paths = (r: Awaited<ReturnType<typeof folderFetcher.fetch>>) =>
-  r.ok ? r.value.files.map((f) => f.path).sort() : r.error.code;
+  r.ok ? r.value.files.map((f) => f.path).toSorted() : r.error.code;
 
 describe("folder fetcher", () => {
   test("Relative folder is refused", async () => {
@@ -78,13 +78,13 @@ describe("folder fetcher", () => {
 
   test("more than MAX_SOURCE_FILES files is too-large", async () => {
     await mkdir(join(dir, "m"));
-    for (let i = 0; i <= MAX_SOURCE_FILES; i += 500) {
-      await Promise.all(
-        Array.from({ length: Math.min(500, MAX_SOURCE_FILES + 1 - i) }, (_, j) =>
-          writeFile(join(dir, "m", `f${i + j}`), ""),
+    const writeBatch = (start: number) =>
+      Promise.all(
+        Array.from({ length: Math.min(500, MAX_SOURCE_FILES + 1 - start) }, (_, j) =>
+          writeFile(join(dir, "m", `f${start + j}`), ""),
         ),
       );
-    }
+    for (let i = 0; i <= MAX_SOURCE_FILES; i += 500) await writeBatch(i);
     const r = await folderFetcher.fetch({ kind: "folder", path: dir });
     expect(!r.ok && r.error.code).toBe("too-large");
   });

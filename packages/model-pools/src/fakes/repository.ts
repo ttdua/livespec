@@ -12,7 +12,7 @@ export class InMemoryPoolsRepository implements PoolsRepository {
   private readonly models = new Map<string, WorkerModel>();
 
   async listOrchestrator(): Promise<readonly OrchestratorModel[]> {
-    return copy([...this.orchestrator.values()].sort(byModelId));
+    return copy([...this.orchestrator.values()].toSorted(byModelId));
   }
 
   async insertOrchestrator(m: OrchestratorModel) {
@@ -28,7 +28,7 @@ export class InMemoryPoolsRepository implements PoolsRepository {
   }
 
   async listAgents(): Promise<readonly WorkerAgent[]> {
-    return copy([...this.agents.values()].sort((a, b) => byText(a.id, b.id)));
+    return copy([...this.agents.values()].toSorted((a, b) => byText(a.id, b.id)));
   }
 
   async findAgent(id: AgentId): Promise<WorkerAgent | undefined> {
@@ -53,7 +53,7 @@ export class InMemoryPoolsRepository implements PoolsRepository {
       (m) => agentId === undefined || m.ref.agentId === agentId,
     );
     return copy(
-      all.sort(
+      all.toSorted(
         (a, b) => byText(a.ref.agentId, b.ref.agentId) || byText(a.ref.modelId, b.ref.modelId),
       ),
     );

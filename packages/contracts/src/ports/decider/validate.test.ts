@@ -164,7 +164,7 @@ describe("validateModelScoring", () => {
   test("complete scoring ok", () => {
     const r = validateModelScoring(scoreReq, { ...scoring, extra: 1 });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(Object.keys(r.value).sort()).toEqual(["reason", "scores", "tier"]);
+    if (r.ok) expect(Object.keys(r.value).toSorted()).toEqual(["reason", "scores", "tier"]);
   });
   test("true and false cache-breaking trait accepted and kept", () => {
     const t = validateModelScoring(scoreReq, { ...scoring, effortChangeBreaksCache: true });

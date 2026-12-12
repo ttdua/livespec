@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type {
   CheckRun,
   ForgeComment,
@@ -7,43 +8,53 @@ import type {
   PullRequest,
 } from "@livespec/contracts";
 
-export type GtRepo = {
-  readonly owner: { readonly login: string };
-  readonly name: string;
-  readonly default_branch: string;
-  readonly private: boolean;
-};
-export type GtLabel = { readonly name: string };
-export type GtComment = {
-  readonly id: number;
-  readonly user: { readonly login: string } | null;
-  readonly body: string | null;
-  readonly created_at: string;
-};
-export type GtIssue = {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string | null;
-  readonly state: string;
-  readonly labels: readonly GtLabel[];
-  readonly html_url: string;
-  readonly pull_request?: unknown;
-};
-export type GtPull = {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string | null;
-  readonly state: string;
-  readonly merged: boolean;
-  readonly head: { readonly ref: string; readonly sha: string };
-  readonly base: { readonly ref: string };
-  readonly html_url: string;
-};
-export type GtStatus = {
-  readonly context: string;
-  readonly status: string;
-  readonly target_url: string | null;
-};
+export const GtRepoSchema = v.object({
+  owner: v.object({ login: v.string() }),
+  name: v.string(),
+  default_branch: v.string(),
+  private: v.boolean(),
+});
+export type GtRepo = v.InferOutput<typeof GtRepoSchema>;
+
+export const GtCommentSchema = v.object({
+  id: v.number(),
+  user: v.nullable(v.object({ login: v.string() })),
+  body: v.nullable(v.string()),
+  created_at: v.string(),
+});
+export type GtComment = v.InferOutput<typeof GtCommentSchema>;
+
+/** An issue as the API answers it: labels carry their ids. */
+export const GtIssueSchema = v.object({
+  number: v.number(),
+  title: v.string(),
+  body: v.nullable(v.string()),
+  state: v.string(),
+  labels: v.array(v.object({ id: v.number(), name: v.string() })),
+  html_url: v.string(),
+  pull_request: v.optional(v.unknown()),
+});
+export type GtIssue = v.InferOutput<typeof GtIssueSchema>;
+
+export const GtPullSchema = v.object({
+  number: v.number(),
+  title: v.string(),
+  body: v.nullable(v.string()),
+  state: v.string(),
+  merged: v.boolean(),
+  head: v.object({ ref: v.string(), sha: v.string() }),
+  base: v.object({ ref: v.string() }),
+  html_url: v.string(),
+  merge_commit_sha: v.optional(v.nullable(v.string())),
+});
+export type GtPull = v.InferOutput<typeof GtPullSchema>;
+
+export const GtStatusSchema = v.object({
+  context: v.string(),
+  status: v.string(),
+  target_url: v.nullable(v.string()),
+});
+export type GtStatus = v.InferOutput<typeof GtStatusSchema>;
 
 export function toRepository(host: string, json: GtRepo): ForgeRepository {
   return {
@@ -101,5 +112,7 @@ export function toCheckRun(status: GtStatus): CheckRun {
   const state =
     status.status === "pending" ? "pending" : PASSING.has(status.status) ? "success" : "failure";
   const run: CheckRun = { name: status.context, state };
-  return status.target_url ? { ...run, url: status.target_url } : run;
+  return status.target_url !== null && status.target_url !== ""
+    ? { ...run, url: status.target_url }
+    : run;
 }

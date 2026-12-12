@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, type PackageJson, readJson } from "./helpers";
+import { ROOT, readJson, packageJson } from "./helpers";
 import { checkJourneys, parseScenarios } from "./journeys-check";
 
 const PINNED = {
@@ -11,20 +11,20 @@ const PINNED = {
 };
 
 test("e2e Army dependencies are exact-pinned dev dependencies", async () => {
-  const pkg = await readJson<PackageJson>("package.json");
+  const pkg = await readJson("package.json", packageJson);
   for (const [name, version] of Object.entries(PINNED)) {
     expect({ name, version: pkg.devDependencies?.[name] }).toEqual({ name, version });
   }
 });
 
 test("playwright is not added as a dependency", async () => {
-  const pkg = await readJson<PackageJson>("package.json");
+  const pkg = await readJson("package.json", packageJson);
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   expect(deps.playwright).toBeUndefined();
 });
 
 test("journey scripts create the data dir before running e2e", async () => {
-  const pkg = await readJson<PackageJson>("package.json");
+  const pkg = await readJson("package.json", packageJson);
   expect(pkg.scripts?.["test:journeys"]).toBe(
     "rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
   );

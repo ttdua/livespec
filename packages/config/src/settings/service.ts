@@ -8,11 +8,13 @@ import { fileToSettings } from "../merge.ts";
 import { buildSettingsView } from "./view.ts";
 import { toConfigPatch } from "./patch.ts";
 import { toSettingsIssues } from "./issues.ts";
-import type { SettingsIssue, SettingsPatch, SettingsView } from "./types.ts";
+import type { SettingsIssue, SettingsView } from "./types.ts";
 
 export interface ConfigSettings {
   readSettingsView(): Promise<SettingsView>;
-  writeSettings(patch: SettingsPatch): Promise<Result<SettingsView, readonly SettingsIssue[]>>;
+  writeSettings(
+    patch: Readonly<Record<string, unknown>>,
+  ): Promise<Result<SettingsView, readonly SettingsIssue[]>>;
 }
 
 const isEmpty = (patch: ConfigPatch): boolean => Object.keys(patch).length === 0;
@@ -40,7 +42,7 @@ export function createConfigSettings(deps: {
     return buildSettingsView({ ...processLayers, file }, base);
   }
 
-  async function writeSettings(patch: SettingsPatch) {
+  async function writeSettings(patch: Readonly<Record<string, unknown>>) {
     let view: SettingsView;
     try {
       view = await readSettingsView();

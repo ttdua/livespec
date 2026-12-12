@@ -4,7 +4,7 @@ import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 /** Dev attention source whose per-project counts the e2e tests set. */
 export function createFixtureAttention(): {
   source: AttentionSource;
-  set(projectId: ProjectId, n: number): void;
+  set: (projectId: ProjectId, n: number) => void;
 } {
   const counts = new Map<string, number>();
   return {

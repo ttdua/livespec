@@ -2,7 +2,8 @@ import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
-import { ROOT, readJson, stripComments, type PackageJson } from "./helpers.ts";
+import * as v from "valibot";
+import { ROOT, readJson, stripComments, packageJson } from "./helpers.ts";
 
 const DI = "@livespec/di";
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -55,7 +56,7 @@ describe("di guard", () => {
     }));
     const manifests = await scan("packages/*/package.json", async (path) => ({
       path,
-      json: await readJson<Record<string, unknown>>(path),
+      json: await readJson(path, v.record(v.string(), v.unknown())),
     }));
     expect(files.length).toBeGreaterThan(0);
     expect(findDiViolations(files, manifests)).toEqual([]);
@@ -65,8 +66,8 @@ describe("di guard", () => {
     const files = [
       { path: "packages/store/src/x.ts", text: 'import { token } from "@livespec/di";' },
     ];
-    const v = findDiViolations(files, []);
-    expect(v.some((m) => m.includes("packages/store/src/x.ts"))).toBe(true);
+    const found = findDiViolations(files, []);
+    expect(found.some((m) => m.includes("packages/store/src/x.ts"))).toBe(true);
   });
 
   test("all import forms are reported", () => {
@@ -83,8 +84,8 @@ describe("di guard", () => {
     const manifests = [
       { path: "packages/store/package.json", json: { dependencies: { [DI]: "workspace:*" } } },
     ];
-    const v = findDiViolations([], manifests);
-    expect(v.some((m) => m.includes("packages/store/package.json"))).toBe(true);
+    const found = findDiViolations([], manifests);
+    expect(found.some((m) => m.includes("packages/store/package.json"))).toBe(true);
   });
 
   test("packages/di itself and apps/web are allowed", () => {
@@ -97,7 +98,7 @@ describe("di guard", () => {
   });
 
   test("packages/di declares no dependencies", async () => {
-    const pkg = await readJson<PackageJson>("packages/di/package.json");
+    const pkg = await readJson("packages/di/package.json", packageJson);
     expect(pkg.name).toBe(DI);
     expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
   });

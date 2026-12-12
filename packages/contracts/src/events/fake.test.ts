@@ -53,7 +53,11 @@ describe("InMemoryEventBus", () => {
   });
 
   test("subscribe on the concrete class keeps precise handler types", () => {
-    new InMemoryEventBus().subscribe("project.added", (e) => void e.projectId);
+    const projects: string[] = [];
+    new InMemoryEventBus().subscribe("project.added", (e) => {
+      projects.push(e.projectId);
+    });
+    expect(projects).toEqual([]);
   });
 
   test("same calls give same results", async () => {

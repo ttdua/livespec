@@ -53,10 +53,10 @@ export class InMemoryRepositories {
         return ok(undefined);
       },
       history: async (id: ProjectId) =>
-        copy([...(this.projectHistory.get(id) ?? [])].sort((a, b) => b.version - a.version)),
+        copy([...(this.projectHistory.get(id) ?? [])].toSorted((a, b) => b.version - a.version)),
       list: async () =>
         copy(
-          [...this.projects.values()].sort(
+          [...this.projects.values()].toSorted(
             (a, b) =>
               a.createdAt.getTime() - b.createdAt.getTime() ||
               (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
@@ -82,7 +82,7 @@ export class InMemoryRepositories {
         this.appHistory.push(copy(history));
         return ok(undefined);
       },
-      history: async () => copy([...this.appHistory].sort((a, b) => b.version - a.version)),
+      history: async () => copy([...this.appHistory].toSorted((a, b) => b.version - a.version)),
     };
   }
 }

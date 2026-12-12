@@ -8,6 +8,7 @@ import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { idOf, isRecord } from "@livespec/contracts";
 import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { fakeSentryBunModule } from "@livespec/telemetry/testing";
 import { defined } from "../support/helpers.ts";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import {
@@ -481,7 +482,7 @@ describe("composeApp", () => {
     app = await compose(config({ forge: { teaConfigPaths: [tea] } }));
     const keys: string[] = [];
     app.resolve(EventBusToken).subscribe("forge.connection-changed", (e) => {
-      keys.push((e.payload as { connectionKey: string }).connectionKey);
+      keys.push(e.payload.connectionKey);
     });
     const connected = await app.resolve(ForgeConnectionsToken).connect("gitea:git.example:work");
     if (!connected.ok) throw new Error("connect failed");
@@ -771,27 +772,20 @@ describe("composeApp", () => {
   });
 });
 
-/** A stand-in for `@sentry/bun` recording init and close; spans just run their callback. */
+/** A complete fake `@sentry/bun` that counts load, init and close. */
 function fakeSentry(onClose: () => Promise<void> | void = () => {}) {
   const calls = { load: 0, init: 0, close: 0 };
-  const mod = {
-    init: () => void calls.init++,
-    startSpan: (_o: unknown, fn: (s: unknown) => unknown) =>
-      fn({ setAttribute() {}, setStatus() {} }),
-    captureException: () => "id",
-    continueTrace: (_o: unknown, fn: () => unknown) => fn(),
-    getTraceData: () => ({}),
-    logger: { debug() {}, info() {}, warn() {}, error() {} },
+  const sentry = fakeSentryBunModule({
+    init: () => {
+      calls.init++;
+      return undefined;
+    },
     close: async () => {
       calls.close++;
       await onClose();
       return true;
     },
-  };
-  // TypeScript limitation: the SDK's `startSpan`/`continueTrace` are generic over the callback's
-  // return type, which a plain stub cannot satisfy without the full Sentry typings.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic SDK signatures, see above
-  const sentry = mod as unknown as SentryBunModule;
+  });
   const loadSentry = async () => {
     calls.load++;
     return sentry;

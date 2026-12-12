@@ -75,7 +75,7 @@ describe("github scopes", () => {
   test("Enterprise host API", async () => {
     const seen: { url: string; init: RequestInit | undefined }[] = [];
     const fake = fetchStub(async (input, init) => {
-      seen.push({ url: String(input), init });
+      seen.push({ url: input instanceof Request ? input.url : String(input), init });
       return new Response("{}");
     });
     const scopes = createGithubScopes({ fetch: fake });

@@ -1,6 +1,7 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
-import { capabilityIdOf, decisionNumberOf, positionOf } from "../domain/content.ts";
-import type { DeltaOp, DocKind, StoredContent } from "../domain/records.ts";
+import { capabilityIdOf, decisionNumberOf, positionOf, withoutContent } from "../domain/content.ts";
+import { assertNever } from "../domain/exhaustive.ts";
+import type { DeltaOp, NoContent, StoredTagged } from "../domain/records.ts";
 import type { CheckedWrite, WriteContext } from "./checks.ts";
 
 /** Effect of one write on the change's delta. */
@@ -23,19 +24,29 @@ function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
 }
 
 /** Position and number come from what the item already is; a new requirement goes last. */
-function storedContent(w: CheckedWrite, ctx: WriteContext): StoredContent<DocKind> {
-  const content = w.content;
-  if (content === null) throw new Error(`${w.op} write of a ${w.kind} has no content`);
+function storedContent(w: CheckedWrite, ctx: WriteContext): StoredTagged | NoContent {
   const before = w.own?.content ?? w.living?.content;
-  if ("capabilityId" in content) {
-    const position = positionOf(before) ?? nextPosition(content.capabilityId, ctx);
-    return { ...content, position };
+  switch (w.kind) {
+    case "requirement": {
+      if (w.content === null) return withoutContent(w.kind);
+      const position = positionOf(before) ?? nextPosition(w.content.capabilityId, ctx);
+      return { kind: w.kind, content: { ...w.content, position } };
+    }
+    case "decision": {
+      if (w.content === null) return withoutContent(w.kind);
+      const number = decisionNumberOf(before);
+      return { kind: w.kind, content: number === undefined ? w.content : { ...w.content, number } };
+    }
+    case "capability":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    case "product":
+    case "constraints":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    case "glossary-term":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    default:
+      return assertNever(w);
   }
-  if ("status" in content) {
-    const number = decisionNumberOf(before);
-    return number === undefined ? content : { ...content, number };
-  }
-  return content;
 }
 
 function opKind(w: CheckedWrite): DeltaOp["op"] {
@@ -49,10 +60,9 @@ export function mergeOp(w: CheckedWrite, t: Target, ctx: WriteContext): Merged {
   return {
     put: {
       ...t,
-      kind: w.kind,
+      ...storedContent(w, ctx),
       op,
       baseVersion: op === "add" ? null : (w.own?.baseVersion ?? w.living?.version ?? null),
-      content: w.op === "remove" ? null : storedContent(w, ctx),
       requirementBases: null,
       seq: ctx.ops.find((o) => o.itemId === t.itemId)?.seq ?? nextSeq(ctx.ops),
     },

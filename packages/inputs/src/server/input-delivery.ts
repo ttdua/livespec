@@ -53,7 +53,8 @@ function createPendingPublishes(): PendingPublishes {
       });
     },
     async settled(s) {
-      await Promise.allSettled(pending.get(s) ?? []);
+      const set = pending.get(s);
+      if (set !== undefined) await Promise.allSettled(set);
     },
   };
 }

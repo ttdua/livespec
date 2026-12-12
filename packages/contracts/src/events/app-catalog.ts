@@ -38,7 +38,6 @@ export const APP_EVENT_TYPES: readonly AppEventType[] = Object.keys(APP_EVENT_TY
 );
 
 type Disjoint = Extract<AppEventType, EventType> extends never ? true : never;
-const disjoint: Disjoint = true;
-void disjoint;
+true satisfies Disjoint;
 
 export type BusEvent = DomainEvent | AppEvent;

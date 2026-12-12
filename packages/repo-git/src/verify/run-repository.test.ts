@@ -138,11 +138,20 @@ test("listRunning returns only running rows", async () => {
   expect((await repo.listRunning()).map((r) => String(r.id))).toEqual(["r1"]);
 });
 
-test("a stored target that disagrees with its kind makes the read throw naming the run", async () => {
-  const store = await createTestStore<DB>({ modules: [verifyMigrations] });
-  stores.push(store);
-  const repo = createRunRepository(store.db);
-  await repo.insert(run("r1"));
-  await store.db.updateTable("verify_runs").set({ target: '{"kind":"unit"}' }).execute();
-  await expect(repo.get(idOf("verify-run", "r1"))).rejects.toThrow(/corrupt verify_runs r1/);
-});
+const CORRUPT_TARGETS = {
+  "disagrees with its kind":
+    '{"kind":"unit","ref":{"root":"/p","owner":"acme","repo":"app","change":"add-login","unit":"form"}}',
+  "misses a ref field": '{"kind":"change","ref":{"root":"/p","owner":"acme","repo":"app"}}',
+  "is not JSON": "not json",
+};
+
+for (const [defect, target] of Object.entries(CORRUPT_TARGETS)) {
+  test(`a stored target that ${defect} makes the read throw naming the run`, async () => {
+    const store = await createTestStore<DB>({ modules: [verifyMigrations] });
+    stores.push(store);
+    const repo = createRunRepository(store.db);
+    await repo.insert(run("r1"));
+    await store.db.updateTable("verify_runs").set({ target }).execute();
+    await expect(repo.get(idOf("verify-run", "r1"))).rejects.toThrow(/corrupt verify_runs r1/);
+  });
+}

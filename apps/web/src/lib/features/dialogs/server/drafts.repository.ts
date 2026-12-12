@@ -2,9 +2,9 @@ import type { Clock } from "@livespec/contracts";
 import type { openStore } from "@livespec/store";
 import type { DialogDraftsTables } from "./drafts.store.ts";
 
-/** Per-dialog draft input, keyed by `<kind>:<id>`; values are any JSON. */
+/** Per-dialog draft input, keyed by `<kind>:<id>`; values are any JSON; `undefined` when none. */
 export interface DialogDrafts {
-  get(key: string): Promise<unknown | undefined>;
+  get(key: string): Promise<unknown>;
   save(key: string, value: unknown): Promise<void>;
   clear(key: string): Promise<void>;
 }
@@ -20,7 +20,9 @@ export function createDialogDrafts(db: DraftsDb, clock: Clock): DialogDrafts {
         .select("value")
         .where("key", "=", key)
         .executeTakeFirst();
-      return row === undefined ? undefined : (JSON.parse(row.value) as unknown);
+      if (row === undefined) return undefined;
+      const stored: unknown = JSON.parse(row.value);
+      return stored;
     },
     async save(key, value) {
       const row = { key, value: JSON.stringify(value), updated_at: clock.now().getTime() };

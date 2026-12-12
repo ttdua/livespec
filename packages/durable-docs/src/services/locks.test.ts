@@ -134,7 +134,7 @@ forEachRepository((setup) => {
     const [cap, r1, r2] = await seedCapability(h);
     await h.write(changeReq(cap, r1, A));
     await h.write({ ...changeReq(cap, r2, B), content: content.requirement(cap, "Burst") });
-    expect((await h.docs.locks(P)).map((l) => l.changeId).sort()).toEqual([A, B]);
+    expect((await h.docs.locks(P)).map((l) => l.changeId).toSorted()).toEqual([A, B]);
   });
 
   test("Capability rename blocked by a requirement lock", async () => {
@@ -206,9 +206,7 @@ forEachRepository((setup) => {
       h.docs.writeDelta(changeReq(cap, req, B)),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(results.filter((r) => !r.ok).map((r) => (r.ok ? "" : r.error.code))).toEqual([
-      "spec-locked",
-    ]);
+    expect(results.flatMap((r) => (r.ok ? [] : [r.error.code]))).toEqual(["spec-locked"]);
     expect(await h.docs.locks(P)).toHaveLength(1);
   });
 

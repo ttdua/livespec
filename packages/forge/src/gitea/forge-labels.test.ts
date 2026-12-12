@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { withMarker } from "@livespec/contracts";
 import { MARKER, pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
-const json = (body: string | undefined) => JSON.parse(body ?? "null");
+const json = (body: string | undefined): unknown => JSON.parse(body ?? "null");
 const issueJson = (extra: object = {}) => ({
   number: 4,
   title: "T",

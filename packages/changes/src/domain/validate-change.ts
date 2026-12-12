@@ -63,7 +63,7 @@ function idField<K extends "project" | "change" | "shaping">(
   issues: ChangeIssue[],
 ) {
   const parsed = typeof raw === "string" ? parseId(kind, raw) : undefined;
-  if (parsed?.ok) return parsed.value;
+  if (parsed?.ok === true) return parsed.value;
   issues.push({ path, message: `must be a valid ${kind} id` });
   return undefined;
 }

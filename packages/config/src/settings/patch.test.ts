@@ -4,7 +4,6 @@ import { defaults } from "../defaults.ts";
 import type { SettingLayers } from "../merge.ts";
 import { toConfigPatch } from "./patch.ts";
 import type { SettingField } from "../fields.ts";
-import type { SettingsPatch } from "./types.ts";
 import { buildSettingsView } from "./view.ts";
 
 const base = defaults("linux", "/d");
@@ -22,7 +21,6 @@ const fileDsn = viewWith({ file: { telemetry: { dsn: DSN } } });
 const envDsn = viewWith({ env: { telemetry: { dsn: DSN } } });
 
 /** Tests pass deliberately invalid keys or values; the type admits only known scalars. */
-const asPatch = (value: unknown): SettingsPatch => JSON.parse(JSON.stringify(value));
 
 const envRefusal = (field: SettingField) => ({
   field,
@@ -46,7 +44,7 @@ describe("toConfigPatch", () => {
   });
 
   test("omitted and undefined entries are skipped", () => {
-    expect(toConfigPatch(asPatch({ level: undefined }), defaultView)).toEqual(ok({}));
+    expect(toConfigPatch({ level: undefined }, defaultView)).toEqual(ok({}));
   });
 
   test("null at source default is skipped without an empty section", () => {
@@ -76,7 +74,7 @@ describe("toConfigPatch", () => {
   });
 
   test("several refusals in one patch are all returned", () => {
-    const result = toConfigPatch(asPatch({ browser: 1, level: "warn" }), envLevel);
+    const result = toConfigPatch({ browser: 1, level: "warn" }, envLevel);
     expect(result).toEqual(err([{ message: "unknown setting" }, envRefusal("level")]));
   });
 
@@ -87,23 +85,21 @@ describe("toConfigPatch", () => {
 
   test("unknown keys are form-level issues without a field", () => {
     for (const key of ["browser", "dsn", "constructor", "__proto__"]) {
-      const patch = asPatch(JSON.parse(`{"${key}": "x"}`));
+      const patch = Object.fromEntries([[key, "x"]]);
       expect(toConfigPatch(patch, defaultView)).toEqual(err([{ message: "unknown setting" }]));
     }
   });
 
   test("a non-scalar value is a field issue with the field rule", () => {
-    expect(toConfigPatch(asPatch({ level: {} }), defaultView)).toEqual(
+    expect(toConfigPatch({ level: {} }, defaultView)).toEqual(
       err([{ field: "level", message: "must be one of debug, info, warn, error" }]),
     );
-    expect(toConfigPatch(asPatch({ port: [1] }), defaultView)).toEqual(
+    expect(toConfigPatch({ port: [1] }, defaultView)).toEqual(
       err([{ field: "port", message: "must be an integer from 1 to 65535" }]),
     );
   });
 
   test("a wrongly typed scalar is not refused here", () => {
-    expect(toConfigPatch(asPatch({ port: "80" }), defaultView)).toEqual(
-      ok({ server: { port: "80" } }),
-    );
+    expect(toConfigPatch({ port: "80" }, defaultView)).toEqual(ok({ server: { port: "80" } }));
   });
 });

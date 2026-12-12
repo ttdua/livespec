@@ -303,7 +303,7 @@ describe("GitCli credentialed commands", () => {
   });
 
   test("a failed merge leaves no MERGE_HEAD and needs no identity", async () => {
-    const bare = cliSubject({ runner: undefined });
+    const bare = cliSubject();
     const clone = join(bare.workDir, "clone");
     must(await bare.git.clone(bare.remoteUrl, clone));
     const mk = async (name: string, content: string) => {

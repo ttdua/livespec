@@ -1,5 +1,6 @@
+import * as v from "valibot";
 import { ok } from "@livespec/contracts";
-import type { GithubHttp, GithubRequest } from "../../src/github/http.ts";
+import type { GithubHttp } from "../../src/github/http.ts";
 import { describe, expect, test } from "bun:test";
 import { createSandbox, fixtureMode } from "./sandbox.ts";
 
@@ -25,12 +26,11 @@ describe("createSandbox", () => {
   test("creates ref and commit per call", async () => {
     const calls: string[] = [];
     const http: GithubHttp = {
-      request: async <T>(r: GithubRequest) => {
+      // The answer is parsed by the schema the caller passes, as the real transport does.
+      request: async (r, schema) => {
         calls.push(`${r.method} ${r.path} ${JSON.stringify(r.body ?? null)}`);
-        // The sandbox reads only `object.sha` of the ref answer.
-        const body = { object: { sha: "S" } };
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic T of the port; the stub answers the one shape the sandbox asks for
-        return ok({ status: 200, headers: new Headers(), body: body as T });
+        const body = v.parse(schema, { object: { sha: "S" } });
+        return ok({ kind: "ok", status: 200, headers: new Headers(), body });
       },
       all: async () => ok([]),
     };

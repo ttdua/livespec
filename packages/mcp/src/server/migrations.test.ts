@@ -10,7 +10,7 @@ test("migration creates mcp_tool_calls and its session index", async () => {
   const cols = await sql<{
     name: string;
   }>`select name from pragma_table_info('mcp_tool_calls')`.execute(db);
-  expect(cols.rows.map((r) => r.name).sort()).toEqual(
+  expect(cols.rows.map((r) => r.name).toSorted()).toEqual(
     [
       "called_at",
       "duration_ms",
@@ -21,7 +21,7 @@ test("migration creates mcp_tool_calls and its session index", async () => {
       "role",
       "session_id",
       "tool",
-    ].sort(),
+    ].toSorted(),
   );
   const idx = await sql<{ name: string }>`
     select name from sqlite_master where type = 'index' and name = 'mcp_tool_calls_session_called_at'

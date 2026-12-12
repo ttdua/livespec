@@ -73,7 +73,7 @@ export class InMemoryUsage implements UsagePort {
   list(q: UsageQuery): Promise<readonly UsageRecord[]> {
     const listed = [...this.#records.values()]
       .filter((r) => matches(r, q))
-      .sort(byTimeThenId)
+      .toSorted(byTimeThenId)
       .map(copyRecord);
     return Promise.resolve(listed);
   }

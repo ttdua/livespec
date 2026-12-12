@@ -87,10 +87,10 @@ describe("ShortcutTable", () => {
     table.add("global", "r", () => ran.push("r"));
     table.add("global", "mod+k", () => ran.push("k"));
     table.add("global", "esc", () => ran.push("esc"));
-    const target = Object.assign(new EventTarget(), { tagName: "TEXTAREA" });
-    expect(table.dispatch(ev("r", { target }), null)).toBe(false);
-    expect(table.dispatch(ev("k", { ctrlKey: true, target }), null)).toBe(true);
-    expect(table.dispatch(ev("Escape", { target }), null)).toBe(true);
+    const textArea = target({ tagName: "TEXTAREA" });
+    expect(table.dispatch(ev("r", { target: textArea }), null)).toBe(false);
+    expect(table.dispatch(ev("k", { ctrlKey: true, target: textArea }), null)).toBe(true);
+    expect(table.dispatch(ev("Escape", { target: textArea }), null)).toBe(true);
     expect(ran).toEqual(["k", "esc"]);
   });
 });

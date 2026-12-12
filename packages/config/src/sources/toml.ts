@@ -16,12 +16,12 @@ export type ParsedConfigToml = {
 /** Extracts `(line, column)` from a toml-patch syntax error; the message itself quotes the source. */
 export function syntaxPosition(message: string): string | undefined {
   const match = /^Error parsing TOML \((\d+), (\d+)\)/.exec(message);
-  return match ? `line ${match[1]}, column ${match[2]}` : undefined;
+  return match !== null ? `line ${match[1]}, column ${match[2]}` : undefined;
 }
 
 function syntaxIssue(error: unknown): ConfigIssue {
   const position = syntaxPosition(error instanceof Error ? error.message : "");
-  const message = position ? `${position}: invalid TOML` : "invalid TOML";
+  const message = position !== undefined ? `${position}: invalid TOML` : "invalid TOML";
   return { source: SOURCE, path: "", message };
 }
 

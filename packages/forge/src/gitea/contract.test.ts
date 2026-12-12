@@ -1,4 +1,5 @@
 import { afterAll } from "bun:test";
+import * as v from "valibot";
 import { describeForgeContract } from "@livespec/contracts/testing";
 import { noopLogger, noopTracer, systemClock } from "@livespec/contracts/system";
 import { ok, type RepoRef } from "@livespec/contracts";
@@ -12,7 +13,7 @@ import {
   replayFetch,
   saveCassette,
   type Cassette,
-  type CassetteMeta,
+  CassetteMetaSchema,
 } from "../../test/support/cassette.ts";
 import { createGiteaSandbox, giteaFixtureMode, giteaHygiene } from "../../test/gitea/sandbox.ts";
 import type { FetchFn } from "../rest/fetch.ts";
@@ -24,7 +25,8 @@ const CASSETTE = `${FIXTURES}contract.json`;
 const CASSETTE_TMP = `${CASSETTE}.tmp`;
 const BASE_BRANCH = "main";
 
-type GiteaMeta = CassetteMeta & { readonly baseUrl: string };
+const GiteaMetaSchema = v.object({ ...CassetteMetaSchema.entries, baseUrl: v.string() });
+type GiteaMeta = v.InferOutput<typeof GiteaMetaSchema>;
 
 type Harness = {
   readonly fetch: FetchFn;
@@ -87,7 +89,7 @@ function replayHarness(cassette: Cassette<GiteaMeta>): Harness {
 async function openHarness(): Promise<Harness> {
   const mode = giteaFixtureMode(process.env);
   if (mode.kind === "record") return recordHarness(mode);
-  return replayHarness(await loadCassette<GiteaMeta>(CASSETTE));
+  return replayHarness(await loadCassette(CASSETTE, GiteaMetaSchema));
 }
 
 const harness = await openHarness();

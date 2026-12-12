@@ -146,7 +146,7 @@ describe("/mcp route", () => {
     expect(response.status).toBe(200);
     const result = await resultOf(response);
     const tools = Array.isArray(result.tools) ? result.tools : [];
-    expect(tools.map((t) => (isRecord(t) ? t.name : undefined)).sort()).toEqual([
+    expect(tools.map((t) => (isRecord(t) ? String(t.name) : "")).toSorted()).toEqual([
       "get_status",
       "read_forge",
       "read_item",

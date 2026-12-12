@@ -17,7 +17,7 @@ const commentJson = {
   body: "c",
   created_at: "2026-10-21T07:00:00Z",
 };
-const json = (r: { body: string | undefined }) => JSON.parse(r.body ?? "null");
+const json = (r: { body: string | undefined }): unknown => JSON.parse(r.body ?? "null");
 const label = { name: "livespec:x", color: "ededed" };
 
 describe("issue writes", () => {

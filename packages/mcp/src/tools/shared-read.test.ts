@@ -35,7 +35,7 @@ import { recordingLogger, recordingTracer } from "../testing/recording.ts";
 import { InMemoryStatusReader } from "../testing/status-reader.ts";
 import { createSharedReadTools } from "./shared-read.ts";
 
-const idField = (x: unknown): unknown => (isRecord(x) ? x.id : undefined);
+const idField = (x: unknown): string => (isRecord(x) && typeof x.id === "string" ? x.id : "");
 
 const P1 = idOf("project", "p1");
 const P2 = idOf("project", "p2");
@@ -203,7 +203,7 @@ describe("shared read tools", () => {
     const r = await s.calls.call(bind(), "search_project", { query: "cache" });
     expect(r.outcome).toBe("ok");
     const ids = r.outcome === "ok" && Array.isArray(r.data) ? r.data.map((x) => idField(x)) : [];
-    expect(ids.toSorted()).toEqual(["c1", "c2"]);
+    expect(ids.toSorted((a, b) => a.localeCompare(b))).toEqual(["c1", "c2"]);
   });
 
   test("Out-of-range search arguments", async () => {
@@ -220,11 +220,10 @@ describe("shared read tools", () => {
   test("Read an issue from the project's forge", async () => {
     const s = await setup();
     const r = await s.calls.call(bind(), "read_forge", { item: "issue", number: s.issueNo });
-    expect(r).toMatchObject({
-      outcome: "ok",
-      data: { title: "Bug", comments: [{ body: expect.stringContaining("first comment") }] },
-    });
-    expect(JSON.stringify(r.outcome === "ok" ? r.data : undefined)).toContain("details");
+    expect(r).toMatchObject({ outcome: "ok", data: { title: "Bug" } });
+    const serialised = JSON.stringify(r.outcome === "ok" ? r.data : undefined);
+    expect(serialised).toContain("first comment");
+    expect(serialised).toContain("details");
   });
 
   test("Read checks of a pull request", async () => {

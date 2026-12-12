@@ -123,11 +123,14 @@ describe("deliver", () => {
     const calls: string[] = [];
     const spy: AgentSessionPort = {
       ...gate.port,
-      state: (id) => (calls.push("state"), gate.port.state(id)),
-      deliver: (id, input) => (
-        calls.push(`deliver ${input.inputId}`),
-        gate.port.deliver(id, input)
-      ),
+      state: (id) => {
+        calls.push("state");
+        return gate.port.state(id);
+      },
+      deliver: (id, input) => {
+        calls.push(`deliver ${input.inputId}`);
+        return gate.port.deliver(id, input);
+      },
     };
     const delivery = createInputDelivery({ ...t.deps, port: spy });
     const first = delivery.deliver(s, { wake: true });

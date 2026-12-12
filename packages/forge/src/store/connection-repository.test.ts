@@ -24,7 +24,10 @@ describe("Kysely ConnectionRepository", () => {
     const store = await createTestStore<ForgeTables & OutboxTables>({
       modules: [forgeMigrations],
     });
-    return { repo: createConnectionRepository(store.db), [Symbol.asyncDispose]: store.dispose };
+    return {
+      repo: createConnectionRepository(store.db),
+      [Symbol.asyncDispose]: () => store.dispose(),
+    };
   });
 });
 
@@ -89,7 +92,7 @@ describe("forge migration", () => {
     const { rows } = await sql<{ name: string }>`pragma table_info(forge_connections)`.execute(
       store.db,
     );
-    expect(rows.map((r) => r.name).sort()).toEqual(
+    expect(rows.map((r) => r.name).toSorted()).toEqual(
       [
         "base_url",
         "created_at",
@@ -100,7 +103,7 @@ describe("forge migration", () => {
         "scope_report",
         "tea_login",
         "user",
-      ].sort(),
+      ].toSorted(),
     );
   });
 });

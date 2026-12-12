@@ -62,6 +62,7 @@ export type HarnessOptions = {
   readonly plugin?: KyselyPlugin;
   readonly withChangeDir?: boolean;
   readonly stopTimeoutMs?: number;
+  readonly knownSecrets?: () => readonly string[];
 };
 
 export async function createHarness(options: HarnessOptions = {}) {
@@ -104,7 +105,7 @@ export async function createHarness(options: HarnessOptions = {}) {
     clock,
     ids: new SequentialIdGenerator(),
     signals,
-    knownSecrets: () => ["ghp_known"],
+    knownSecrets: options.knownSecrets ?? (() => ["ghp_known"]),
     logger,
     tracer,
     ...(options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs }),

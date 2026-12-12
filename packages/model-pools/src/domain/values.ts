@@ -40,7 +40,8 @@ export type WorkerAgent = Readonly<{
 export type NewAgentInput = {
   readonly id: string;
   readonly command: string;
-  readonly args?: readonly string[];
+  /** Untrusted input: validated to be an array of strings. */
+  readonly args?: unknown;
   readonly skillDelivery: string;
   readonly sessionLimit: number;
   readonly enabled?: boolean;
@@ -48,7 +49,8 @@ export type NewAgentInput = {
 
 export type AgentPatch = {
   readonly command?: string;
-  readonly args?: readonly string[];
+  /** Untrusted input: validated to be an array of strings. */
+  readonly args?: unknown;
   readonly skillDelivery?: string;
   readonly sessionLimit?: number;
   readonly enabled?: boolean;

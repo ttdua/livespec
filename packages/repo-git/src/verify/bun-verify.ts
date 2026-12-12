@@ -130,7 +130,7 @@ export class BunVerify implements VerifyPort {
   async #precheck(
     req: VerifyRequest,
   ): Promise<{ kind: "failed"; reason: EarlyFailure } | { kind: "ready"; child: Child }> {
-    if (req.signal?.aborted) return { kind: "failed", reason: "cancelled" };
+    if (req.signal?.aborted === true) return { kind: "failed", reason: "cancelled" };
     if (!(await isDirectory(req.cwd))) return { kind: "failed", reason: "no-directory" };
     try {
       return { kind: "ready", child: spawnShell(req.command, req.cwd) };
@@ -145,7 +145,7 @@ export class BunVerify implements VerifyPort {
     const timer = setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
     const onAbort = () => supervision.stop("cancelled");
     req.signal?.addEventListener("abort", onAbort, { once: true });
-    if (req.signal?.aborted) onAbort();
+    if (req.signal?.aborted === true) onAbort();
     void child.exited.then(() => supervision.leaderExited());
     try {
       await Promise.race([Promise.all([pump.run(), child.exited]), supervision.abandoned]);

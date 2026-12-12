@@ -84,16 +84,16 @@ export class ProjectClones {
     opts: OpenProjectOptions,
   ): Async<void, RepoWorkspaceErrorCode> {
     const emitter = this.#emitter(ref, opts);
-    if (opts.signal?.aborted) {
+    if (opts.signal?.aborted === true) {
       await emitter?.finish("cancelled");
       return err(cancelled());
     }
     try {
       const result = await this.#git.clone(opts.url, path, opts.auth, {
-        ...(opts.signal ? { signal: opts.signal } : {}),
-        ...(emitter ? { onProgress: emitter.onProgress } : {}),
+        ...(opts.signal === undefined ? {} : { signal: opts.signal }),
+        ...(emitter === undefined ? {} : { onProgress: (p) => emitter.onProgress(p) }),
       });
-      if (emitter) {
+      if (emitter !== undefined) {
         const outcome = result.ok
           ? "succeeded"
           : result.error.details?.cancelled === true

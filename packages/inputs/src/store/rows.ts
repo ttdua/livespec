@@ -1,4 +1,5 @@
 import type { Selectable } from "kysely";
+import * as v from "valibot";
 import { isOneOf, parseId, type DeliverResult, type IdKind, type Id } from "@livespec/contracts";
 import {
   INPUT_CLASSES,
@@ -77,15 +78,10 @@ export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
   };
 }
 
+const evidenceJson = v.pipe(v.string(), v.parseJson(), v.array(v.string()));
+
 export function parseEvidence(owner: string, text: string): readonly string[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    raw = undefined;
-  }
-  if (!Array.isArray(raw) || !raw.every((x) => typeof x === "string")) {
-    throw new Error(`corrupt routing ${owner}: evidence is not a string list`);
-  }
-  return raw;
+  const parsed = v.safeParse(evidenceJson, text);
+  if (!parsed.success) throw new Error(`corrupt routing ${owner}: evidence is not a string list`);
+  return parsed.output;
 }

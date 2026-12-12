@@ -1,4 +1,5 @@
 import type { CapabilityTag, Scored, TagNeed } from "@livespec/contracts";
+import { assertNever } from "./exhaustive.ts";
 import type {
   ImplementerWork,
   MainWork,
@@ -105,5 +106,7 @@ export function workProfile(work: Work): readonly TagNeed[] {
       return merge(reviewerNeeds(work));
     case "verifier":
       return merge(core(["verification"]));
+    default:
+      return assertNever(work);
   }
 }

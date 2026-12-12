@@ -1,3 +1,4 @@
+import { assertNever } from "./exhaustive.ts";
 import { workProfile } from "./profile.ts";
 import type { Work } from "./work.ts";
 
@@ -15,6 +16,8 @@ function baseScore(work: Work): number {
       return 1.8;
     case "implementer":
       return { low: 0.8, medium: 1.3, high: 1.8 }[work.difficulty];
+    default:
+      return assertNever(work);
   }
 }
 

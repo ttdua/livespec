@@ -39,8 +39,9 @@ export function createModel(env: NodeJS.ProcessEnv = process.env): Exclude<Langu
   }
   const baseURL = env.E2E_MODEL_BASE_URL?.trim();
   const modelId = env.E2E_MODEL_ID?.trim();
-  const missing = REQUIRED.filter((name) => !env[name]?.trim());
-  if (!baseURL || !modelId || missing.length > 0) {
+  const apiKey = env.E2E_MODEL_API_KEY?.trim();
+  const missing = REQUIRED.filter((name) => (env[name]?.trim() ?? "") === "");
+  if (baseURL === undefined || baseURL === "" || modelId === undefined || modelId === "") {
     throw new Error(
       `E2E model is not configured: export ${missing.join(", ")} in your shell profile (no .env file is read)`,
     );
@@ -48,7 +49,7 @@ export function createModel(env: NodeJS.ProcessEnv = process.env): Exclude<Langu
   return createOpenAICompatible({
     name: "e2e-model",
     baseURL,
-    apiKey: env.E2E_MODEL_API_KEY?.trim() || undefined,
+    ...(apiKey !== undefined && apiKey !== "" ? { apiKey } : {}),
     supportsStructuredOutputs: true,
   }).chatModel(modelId);
 }

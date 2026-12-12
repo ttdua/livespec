@@ -27,7 +27,7 @@ export function readArgv(argv: readonly string[]): Result<ArgvSettings, ConfigIs
   }
 
   const settings: ArgvSettings = {};
-  if (values["no-open"]) settings.open = false;
+  if (values["no-open"] === true) settings.open = false;
   if (values.port !== undefined) {
     const field = PORT_FIELD;
     const parsed = field.fromString(values.port);

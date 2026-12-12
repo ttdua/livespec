@@ -18,18 +18,16 @@ export interface ResolveOptions {
 
 const TELEMETRY_PLACEHOLDER = "%livespec.telemetry%";
 
-/** Status of a kit `Response`; anything else (test doubles) counts as 200. */
-const statusOf = (result: unknown): number => (result instanceof Response ? result.status : 200);
+const statusOf = (result: Response): number => result.status;
 
 /**
  * Kit answers a failing remote call with a 200 JSON body, so the response status says nothing;
  * `reportServerError` leaves the real status on the locals.
  */
-const callStatus = (event: RequestEventLike, result: unknown): number =>
+const callStatus = (event: RequestEventLike, result: Response): number =>
   event.locals.remoteFailure?.status ?? statusOf(result);
 
-const isEventStream = (result: unknown): result is Response & { body: ReadableStream } =>
-  result instanceof Response &&
+const isEventStream = (result: Response): result is Response & { body: ReadableStream } =>
   result.body !== null &&
   (result.headers.get("content-type") ?? "").startsWith("text/event-stream");
 
@@ -37,12 +35,12 @@ const isEventStream = (result: unknown): result is Response & { body: ReadableSt
  * Runs `resolve` as a named remote call when the request is one, and wraps an event-stream body in
  * a stream span. Without telemetry the response is returned untouched.
  */
-async function traceRemote<E extends RequestEventLike, R>(
+async function traceRemote(
   web: WebTelemetry,
-  event: E,
+  event: RequestEventLike,
   remoteFiles: Readonly<Record<string, string>>,
-  resolve: () => R | Promise<R>,
-): Promise<R> {
+  resolve: () => Response | Promise<Response>,
+): Promise<Response> {
   const call = parseRemoteCall(new URL(event.request.url).pathname, remoteFiles);
   const resolved = await web.nameRemoteCall(
     call,
@@ -56,10 +54,7 @@ async function traceRemote<E extends RequestEventLike, R>(
     resolved.body,
     () => event.request.signal.aborted,
   );
-  // The handle is generic over the response type; `isEventStream` proved it is a `Response`, so the
-  // wrapped copy has the same type. TypeScript cannot express "same class as R".
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic R vs concrete Response
-  return new Response(body, resolved) as R;
+  return new Response(body, resolved);
 }
 
 /**
@@ -71,14 +66,14 @@ export function createHandle(
   getApp: () => Scope | Promise<Scope>,
   remoteFiles: Readonly<Record<string, string>> = {},
 ) {
-  return async <E extends RequestEventLike, R>(input: {
+  return async <E extends RequestEventLike>(input: {
     event: E;
-    resolve: (event: E, opts?: ResolveOptions) => R | Promise<R>;
-  }): Promise<R> => {
+    resolve: (event: E, opts?: ResolveOptions) => Response | Promise<Response>;
+  }): Promise<Response> => {
     const scope = (await getApp()).createScope("request");
     const { event } = input;
     event.locals.scope = scope;
-    let result: R;
+    let result: Response;
     try {
       const web = scope.resolve(WebTelemetryToken);
       result = await web.traceRequest(
@@ -109,9 +104,11 @@ export interface ServerErrorLike {
   kind: "app" | "framework" | "unknown" | "validation";
   error: unknown;
   /** Validation failures only: the schema issues (their messages and values are never read). */
-  issues?: readonly { path?: readonly unknown[]; message?: string }[];
+  issues?:
+    | readonly { path?: readonly unknown[] | undefined; message?: string | undefined }[]
+    | undefined;
   /** Validation failures only: the remote function, as kit reports it. */
-  remote?: { name?: string; file?: string };
+  remote?: { name?: string | undefined; file?: string | undefined } | undefined;
   event: {
     locals: { scope?: Scope; remoteFailure?: { status: number } };
     route: { id: string | null };

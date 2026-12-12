@@ -1,4 +1,4 @@
-import { isRecord } from "@livespec/contracts";
+import * as v from "valibot";
 import type { TeaLogin } from "../domain/account.ts";
 import type { TeaLogins } from "../ports.ts";
 
@@ -23,7 +23,15 @@ async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
+/** Logins are read leniently: a field of another type counts as absent. */
+const TextSchema = v.fallback(v.string(), "");
+const LoginSchema = v.object({
+  name: TextSchema,
+  url: TextSchema,
+  user: TextSchema,
+  token: TextSchema,
+});
+const ConfigSchema = v.object({ logins: v.array(v.unknown()) });
 
 function parseLogins(text: string): TeaLogin[] {
   let doc: unknown;
@@ -32,15 +40,13 @@ function parseLogins(text: string): TeaLogin[] {
   } catch {
     return [];
   }
-  const logins = isRecord(doc) ? doc["logins"] : undefined;
-  if (!Array.isArray(logins)) return [];
+  const config = v.safeParse(ConfigSchema, doc);
+  if (!config.success) return [];
   const result: TeaLogin[] = [];
-  for (const e of logins as readonly unknown[]) {
-    if (!isRecord(e)) continue;
-    const name = str(e["name"]);
-    const url = str(e["url"]);
-    if (name === "" || url === "") continue;
-    result.push({ name, url, user: str(e["user"]), token: str(e["token"]) });
+  for (const entry of config.output.logins) {
+    const login = v.safeParse(LoginSchema, entry);
+    if (!login.success || login.output.name === "" || login.output.url === "") continue;
+    result.push(login.output);
   }
   return result;
 }

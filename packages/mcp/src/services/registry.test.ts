@@ -83,7 +83,7 @@ describe("createToolRegistry", () => {
     for (const [tool, reason] of cases) {
       const e = refusal(tool);
       expect(e.tool).toBe(tool.name);
-      if (reason) expect(e.reason).toBe(reason);
+      if (reason !== undefined) expect(e.reason).toBe(reason);
     }
   });
 

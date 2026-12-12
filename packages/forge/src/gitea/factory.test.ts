@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
@@ -46,9 +47,8 @@ describe("createGiteaForgeFactory", () => {
     const forge = f.forConnection(dana);
     if (!forge.ok) throw new Error("expected a forge");
     await forge.value.createIssue(REPO, { title: "T", body: "B" });
-    expect(JSON.parse(nth(requests, 0).body ?? "{}").body).toStartWith(
-      "🤖 Written by the livespec agent on behalf of @dana.",
-    );
+    const sent = v.parse(v.object({ body: v.string() }), JSON.parse(nth(requests, 0).body ?? "{}"));
+    expect(sent.body).toStartWith("🤖 Written by the livespec agent on behalf of @dana.");
   });
 
   test("a base URL with a path prefix is kept", async () => {

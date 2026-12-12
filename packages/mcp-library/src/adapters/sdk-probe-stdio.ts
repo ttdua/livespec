@@ -9,9 +9,9 @@ const STDERR_TAIL_BYTES = 4096;
 export type StdioSession = {
   readonly transport: StdioClientTransport;
   /** Last bytes the child wrote to stderr. */
-  stderrTail(): string;
+  readonly stderrTail: () => string;
   /** SIGKILL the child at once; no-op when it is gone. */
-  kill(): void;
+  readonly kill: () => void;
 };
 
 /** Builds a stdio transport whose env is the SDK default set plus the spec env only. */

@@ -9,6 +9,7 @@ import { markerLine } from "../domain/marker.ts";
 import { createTokenSource, type TokenSource } from "../services/token-source.ts";
 import { FakeTeaLogins } from "../testing.ts";
 import {
+  CassetteMetaSchema,
   loadCassette,
   recordingFetch,
   replayFetch,
@@ -85,7 +86,7 @@ function replayHarness(cassette: Cassette): Harness {
 async function openHarness(): Promise<Harness> {
   const mode = fixtureMode(process.env);
   if (mode.kind === "record") return recordHarness(mode);
-  return replayHarness(await loadCassette(CASSETTE));
+  return replayHarness(await loadCassette(CASSETTE, CassetteMetaSchema));
 }
 
 const harness = await openHarness();

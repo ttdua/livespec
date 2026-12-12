@@ -3,9 +3,14 @@
 // and (with --apply) edits the GitHub issues.
 // Usage: bun update-bodies.ts <repo-root> <owner/repo> <state.json> [--apply]
 import { $ } from "bun";
+import process from "node:process";
+import * as v from "valibot";
 import { briefs } from "./briefs.ts";
+import { readJson, rowsSchema, type Row } from "./schemas.ts";
 
 const [root, repo, statePath, flag] = process.argv.slice(2);
+if (root === undefined || repo === undefined || statePath === undefined)
+  throw new Error("usage: <repo-root> <owner/repo> <state.json> [--apply]");
 const DESIGN_DIR = `${root}/docs/design/workbench`;
 const WEB = `https://github.com/${repo}/blob/main/docs/design/workbench`;
 const FILES: Record<string, string> = {
@@ -16,9 +21,8 @@ const FILES: Record<string, string> = {
   O: "00-overview.md",
 };
 
-type Row = [string, string, string, string[]];
-const rows: Row[] = await Bun.file(`${DESIGN_DIR}/03-change-breakdown.json`).json();
-const state: { issues: Record<string, number> } = await Bun.file(statePath).json();
+const rows = await readJson(`${DESIGN_DIR}/03-change-breakdown.json`, rowsSchema);
+const state = await readJson(statePath, v.object({ issues: v.record(v.string(), v.number()) }));
 
 // GitHub heading anchors, with -1, -2 suffixes for duplicates.
 const anchors: Record<string, Map<string, string>> = {};
@@ -42,7 +46,7 @@ for (const [key, file] of Object.entries(FILES)) {
 }
 const link = ([key, heading]: [string, string]) => {
   const slug = anchors[key]?.get(heading);
-  if (!slug) throw new Error(`missing heading ${key} "${heading}"`);
+  if (slug === undefined) throw new Error(`missing heading ${key} "${heading}"`);
   return `[${FILES[key]} › ${heading}](${WEB}/${FILES[key]}#${slug})`;
 };
 
@@ -56,14 +60,19 @@ const waveOf = (id: string): number => {
   return value;
 };
 const dependents = (id: string) => rows.filter((r) => r[3].includes(id)).map((r) => r[1]);
-const num = (id: string) => state.issues[`change:${id}`];
+const num = (id: string): number => {
+  const number = state.issues[`change:${id}`];
+  if (number === undefined) throw new Error(`no issue recorded for change ${id}`);
+  return number;
+};
+const nonEmpty = (xs: readonly unknown[] | undefined): boolean => xs !== undefined && xs.length > 0;
 
-const missing = rows.filter((r) => !briefs[r[1]]).map((r) => r[1]);
-if (missing.length) throw new Error(`no brief for: ${missing.join(", ")}`);
+const missing = rows.filter((r) => briefs[r[1]] === undefined).map((r) => r[1]);
+if (missing.length > 0) throw new Error(`no brief for: ${missing.join(", ")}`);
 
 function followUpSection(f: NonNullable<(typeof briefs)[string]["followUpOf"]>): string[] {
   const ref = (c: { id: string; pr?: number }) =>
-    `\`${c.id}\` #${num(c.id)}${c.pr ? ` (PR #${c.pr})` : ""}`;
+    `\`${c.id}\` #${num(c.id)}${c.pr === undefined ? "" : ` (PR #${c.pr})`}`;
   return [
     "## Follow-up of",
     "",
@@ -80,6 +89,7 @@ function followUpSection(f: NonNullable<(typeof briefs)[string]["followUpOf"]>):
 
 function body([module, id, , depIds]: Row): string {
   const b = briefs[id];
+  if (b === undefined) throw new Error(`no brief for ${id}`);
   const n = num(id);
   const list = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
   const prompt = [
@@ -89,11 +99,11 @@ function body([module, id, , depIds]: Row): string {
     `Goal: ${b.goal}`,
     "Before brainstorming, read the issue and every design section it links. Scope, out of scope,",
     "approved decisions and acceptance criteria in the issue are settled: do not reopen them;",
-    `brainstorm only the open questions listed there${b.open?.length ? "" : " (none listed: confirm the design and move on)"}.`,
-    depIds.length
+    `brainstorm only the open questions listed there${nonEmpty(b.open) ? "" : " (none listed: confirm the design and move on)"}.`,
+    depIds.length > 0
       ? `Merged dependencies to build on: ${depIds.map((d) => `${d} (#${num(d)})`).join(", ")}.`
       : "No dependencies.",
-    b.modifies?.length
+    b.modifies !== undefined && b.modifies.length > 0
       ? `Capabilities (modified specs): ${b.modifies.join(", ")}; no new capability.`
       : `Capability (new spec): ${id}.`,
     "Use the ports and in-memory fakes from domain-contracts for anything owned by another change.",
@@ -120,24 +130,26 @@ function body([module, id, , depIds]: Row): string {
     "",
     list(b.scope),
     "",
-    ...(b.out?.length ? ["## Out of scope", "", list(b.out), ""] : []),
+    ...(b.out !== undefined && b.out.length > 0 ? ["## Out of scope", "", list(b.out), ""] : []),
     "## Acceptance criteria",
     "",
     list(b.accept),
     "",
-    ...(b.provides ? ["## Provides to later changes", "", b.provides, ""] : []),
+    ...(b.provides !== undefined ? ["## Provides to later changes", "", b.provides, ""] : []),
     "## Open questions for the brainstorm",
     "",
-    b.open?.length ? list(b.open) : "- None. The design is settled; confirm it and move on.",
+    b.open !== undefined && b.open.length > 0
+      ? list(b.open)
+      : "- None. The design is settled; confirm it and move on.",
     "",
     "## Dependencies",
     "",
-    depIds.length
+    depIds.length > 0
       ? list(depIds.map((d) => `\`${d}\` #${num(d)} (must be merged first)`))
       : "- None: can start now.",
     "",
     `Unblocks: ${
-      dependents(id).length
+      dependents(id).length > 0
         ? dependents(id)
             .map((d) => `\`${d}\` #${num(d)}`)
             .join(", ")
@@ -147,7 +159,9 @@ function body([module, id, , depIds]: Row): string {
     "## Design references",
     "",
     list(b.refs.map(link)),
-    ...(b.external?.length ? ["", "Other references:", "", list(b.external)] : []),
+    ...(b.external !== undefined && b.external.length > 0
+      ? ["", "Other references:", "", list(b.external)]
+      : []),
     "",
     "## Conventions",
     "",

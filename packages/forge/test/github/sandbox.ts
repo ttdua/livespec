@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type { GithubHttp } from "../../src/github/http.ts";
 
 export type FixtureMode =
@@ -16,7 +17,15 @@ export function fixtureMode(env: Readonly<Record<string, string | undefined>>): 
   const sandbox = env.LIVESPEC_GITHUB_SANDBOX;
   const user = env.LIVESPEC_GITHUB_USER;
   const [owner, name, ...rest] = (sandbox ?? "").split("/");
-  if (!owner || !name || rest.length > 0 || !user) {
+  if (
+    owner === undefined ||
+    owner === "" ||
+    name === undefined ||
+    name === "" ||
+    rest.length > 0 ||
+    user === undefined ||
+    user === ""
+  ) {
     throw new Error(
       "LIVESPEC_GITHUB_RECORD=1 needs LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> and LIVESPEC_GITHUB_USER=<user>",
     );
@@ -44,31 +53,40 @@ export function createSandbox(o: SandboxOptions): { nextHeadBranch(): Promise<st
       n += 1;
       const branch = `livespec-fixture/${o.runId}-${n}`;
       const ref = must(
-        await o.http.request<{ object: { sha: string } }>({
-          op: "sandbox.baseRef",
-          method: "GET",
-          path: `${base}/git/ref/heads/${o.baseBranch}`,
-        }),
-      );
-      must(
-        await o.http.request({
-          op: "sandbox.createRef",
-          method: "POST",
-          path: `${base}/git/refs`,
-          body: { ref: `refs/heads/${branch}`, sha: ref.body.object.sha },
-        }),
-      );
-      must(
-        await o.http.request({
-          op: "sandbox.commit",
-          method: "PUT",
-          path: `${base}/contents/fixtures/${o.runId}-${n}.txt`,
-          body: {
-            message: `fixture ${o.runId}-${n}`,
-            content: Buffer.from(String(n)).toString("base64"),
-            branch,
+        await o.http.request(
+          {
+            op: "sandbox.baseRef",
+            method: "GET",
+            path: `${base}/git/ref/heads/${o.baseBranch}`,
           },
-        }),
+          v.object({ object: v.object({ sha: v.string() }) }),
+        ),
+      );
+      must(
+        await o.http.request(
+          {
+            op: "sandbox.createRef",
+            method: "POST",
+            path: `${base}/git/refs`,
+            body: { ref: `refs/heads/${branch}`, sha: ref.body.object.sha },
+          },
+          v.unknown(),
+        ),
+      );
+      must(
+        await o.http.request(
+          {
+            op: "sandbox.commit",
+            method: "PUT",
+            path: `${base}/contents/fixtures/${o.runId}-${n}.txt`,
+            body: {
+              message: `fixture ${o.runId}-${n}`,
+              content: Buffer.from(String(n)).toString("base64"),
+              branch,
+            },
+          },
+          v.unknown(),
+        ),
       );
       return branch;
     },

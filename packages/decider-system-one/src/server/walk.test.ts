@@ -99,7 +99,7 @@ test("every entry failing returns no value and failed in order", async () => {
     ask,
   );
 
-  expect(result).toEqual({ entry: undefined, value: undefined, failed: ["A", "B"] });
+  expect(result).toEqual({ failed: ["A", "B"] });
 });
 
 test("a disabled entry is never asked", async () => {
@@ -122,7 +122,7 @@ test("an empty order asks nobody and returns no value", async () => {
   const { ask, asked } = harness({});
   const result = await walk([], ask);
   expect(asked).toEqual([]);
-  expect(result).toEqual({ entry: undefined, value: undefined, failed: [] });
+  expect(result).toEqual({ failed: [] });
 });
 
 test("stops at the first ok and never asks the later entries", async () => {

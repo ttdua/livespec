@@ -12,7 +12,11 @@ const S1 = idOf("session", "s-1");
 const P1 = idOf("project", "p-1");
 type Testbed = Awaited<ReturnType<typeof setupInputs>>;
 
-async function enqueue(s: Testbed, n: number, over: Record<string, unknown> = {}) {
+async function enqueue(
+  s: Testbed,
+  n: number,
+  over: { sessionId?: string; projectId?: string } = {},
+) {
   const r = await s.queue.enqueue({
     projectId: "p-1",
     sessionId: "s-1",

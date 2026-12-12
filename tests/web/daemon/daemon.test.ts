@@ -11,7 +11,13 @@ import {
   type RunningServer,
 } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
 import type { FetchHandler } from "../../../apps/web/src/lib/server/daemon/guard.ts";
-import { DisposeOnlyScope, defined, hookTimers, stubServer } from "../support/helpers.ts";
+import {
+  DisposeOnlyScope,
+  defined,
+  parseRecord,
+  stubServer,
+  trackTimers,
+} from "../support/helpers.ts";
 import type { Scope } from "@livespec/di";
 import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
 
@@ -42,15 +48,26 @@ function setup(
   } = {},
 ) {
   const { config, busy = [], ...depOver } = over;
-  const calls = {
-    serve: [] as number[],
-    spawn: [] as string[][],
-    out: [] as string[],
-    err: [] as string[],
-    exit: [] as number[],
-    stops: [] as (boolean | undefined)[],
-    order: [] as string[],
-    origins: [] as string[],
+  const calls: {
+    serve: number[];
+    spawn: string[][];
+    out: string[];
+    err: string[];
+    exit: number[];
+    stops: (boolean | undefined)[];
+    order: string[];
+    origins: string[];
+    compose: number;
+    dispose: number;
+  } = {
+    serve: [],
+    spawn: [],
+    out: [],
+    err: [],
+    exit: [],
+    stops: [],
+    order: [],
+    origins: [],
     compose: 0,
     dispose: 0,
   };
@@ -121,7 +138,7 @@ describe("runDaemon", () => {
     expect(t.calls.spawn).toHaveLength(1);
     const url = defined(defined(t.calls.spawn[0])[1]);
     expect(url).toBe("http://127.0.0.1:4317/");
-    const rec = JSON.parse(await readFile(instanceFile(), "utf8"));
+    const rec = parseRecord(await readFile(instanceFile(), "utf8"));
     expect(rec).toEqual({ pid: process.pid, port: 4317 });
     const res = await t.fetchFn()(
       new Request("http://127.0.0.1:4317/", { headers: { host: "127.0.0.1:4317" } }),
@@ -255,23 +272,20 @@ describe("runDaemon", () => {
 
   test("a stream through the guard gets heartbeats", async () => {
     // Shrinks the 15 s heartbeat interval so the test does not wait for it.
-    const timers = hookTimers({ delay: (ms) => (ms === 15_000 ? 20 : ms), track: () => false });
-    try {
-      const stream = new ReadableStream<Uint8Array>();
-      const t = setup({
-        handler: () => new Response(stream, { headers: { "content-type": "text/event-stream" } }),
-      });
-      await runDaemon(t.deps);
-      const res = await t.fetchFn()(
-        new Request("http://127.0.0.1:4317/live", { headers: { host: "127.0.0.1:4317" } }),
-      );
-      expect(res.body).not.toBe(stream);
-      const reader = defined(res.body).getReader();
-      expect(new TextDecoder().decode((await reader.read()).value)).toBe(": heartbeat\n\n");
-      await reader.cancel();
-    } finally {
-      timers.restore();
-    }
+    const timers = trackTimers({ delay: (ms) => (ms === 15_000 ? 20 : ms), track: () => false });
+    const stream = new ReadableStream<Uint8Array>();
+    const t = setup({
+      timers,
+      handler: () => new Response(stream, { headers: { "content-type": "text/event-stream" } }),
+    });
+    await runDaemon(t.deps);
+    const res = await t.fetchFn()(
+      new Request("http://127.0.0.1:4317/live", { headers: { host: "127.0.0.1:4317" } }),
+    );
+    expect(res.body).not.toBe(stream);
+    const reader = defined(res.body).getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(": heartbeat\n\n");
+    await reader.cancel();
   });
 
   test("SIGTERM runs hooks, removes instance file, exit 0", async () => {

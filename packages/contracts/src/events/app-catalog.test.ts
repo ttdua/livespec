@@ -27,18 +27,16 @@ function assertNever(x: never): never {
   throw new Error(`unhandled ${String(x)}`);
 }
 
-// Handles "app.settings-changed"; the error below proves exhaustiveness is checked.
+// `switch-exhaustiveness-check` fails the lint gate when a type is added to the catalog and not handled here.
 function describeAppType(e: AppEvent): string {
   switch (e.type) {
     case "app.settings-changed":
-      return e.type;
     case "pools.changed":
-      return e.type;
+    case "forge.connection-changed":
     case "usage.settings-changed":
       return e.type;
     default:
-      // @ts-expect-error "forge.connection-changed" is not handled
-      return assertNever(e.type);
+      return assertNever(e);
   }
 }
 
@@ -60,7 +58,7 @@ describe("app event catalog", () => {
     const asApp: AppEvent = buildApp("app.settings-changed");
     expect("projectId" in asApp).toBe(false);
     // @ts-expect-error app events have no project
-    void asApp.projectId;
+    expect(asApp.projectId).toBeUndefined();
   });
 
   test("project and app events are not interchangeable", () => {

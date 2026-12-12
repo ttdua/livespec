@@ -6,7 +6,12 @@ import {
   listRemoteFiles,
   remoteFileMap,
 } from "../../apps/web/remote-files-plugin.ts";
+import * as v from "valibot";
 import { ROOT } from "./helpers.ts";
+
+const kitHashModule = v.object({
+  hash: v.pipe(v.function(), v.args(v.tuple([v.string()])), v.returns(v.string())),
+});
 
 const WEB = resolve(ROOT, "apps/web");
 const KIT_HASH = resolve(
@@ -16,7 +21,7 @@ const KIT_HASH = resolve(
 
 describe("remote id hash", () => {
   test("matches SvelteKit's utils/hash.js for every remote file", async () => {
-    const kit: { hash: (...values: string[]) => string } = await import(KIT_HASH);
+    const kit = v.parse(kitHashModule, await import(KIT_HASH));
     const files = [...listRemoteFiles(WEB), "src/a.remote.ts", "", "é/ü.remote.ts"];
     for (const file of files) expect(kitHash(file)).toBe(kit.hash(file));
   });

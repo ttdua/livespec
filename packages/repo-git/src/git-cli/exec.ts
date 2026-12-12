@@ -73,12 +73,12 @@ export class GitExec {
     const timeoutMs = opts.network === true ? this.#networkTimeoutMs : this.#localTimeoutMs;
     try {
       const result = await this.#runner(args, {
-        cwd: opts.cwd,
+        ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
         env,
         timeoutMs,
-        signal: opts.signal,
-        onStderr: opts.onStderr,
-        onSpawn: opts.onSpawn,
+        ...(opts.signal === undefined ? {} : { signal: opts.signal }),
+        ...(opts.onStderr === undefined ? {} : { onStderr: opts.onStderr }),
+        ...(opts.onSpawn === undefined ? {} : { onSpawn: opts.onSpawn }),
       });
       if (result.aborted === true) return err(cancelled());
       if (result.timedOut) return err(domainError("failed", `git ${args[0]} timed out`));

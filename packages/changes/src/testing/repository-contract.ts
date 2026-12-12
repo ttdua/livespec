@@ -3,7 +3,7 @@ import { idOf } from "@livespec/contracts";
 import type { Change, TimelineStep } from "../domain/change.ts";
 import type { ChangeRepository } from "../server/ports.ts";
 
-type Setup = () => Promise<{ repo: ChangeRepository; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ repo: ChangeRepository; dispose: () => Promise<void> }>;
 
 const P1 = idOf("project", "p1");
 const id = (raw: string) => idOf("change", raw);

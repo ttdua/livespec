@@ -1,5 +1,8 @@
+import * as v from "valibot";
 import type { Connection } from "./account.ts";
+import { parseJson } from "../rest/json.ts";
 import type { ScopeFix } from "./fixes.ts";
+import { GITEA_SCOPES } from "./scopes.ts";
 
 export type ScopeReport =
   | { readonly status: "ok" }
@@ -16,44 +19,26 @@ export function encodeReport(report: ScopeReport): string {
   return JSON.stringify(report);
 }
 
+const ScopeFixSchema = v.variant("kind", [
+  v.object({ kind: v.literal("command"), command: v.string() }),
+  v.object({
+    kind: v.literal("new-token"),
+    settingsUrl: v.string(),
+    scopes: v.array(v.picklist(GITEA_SCOPES)),
+    commands: v.array(v.string()),
+  }),
+]);
+
+const ScopeReportSchema: v.GenericSchema<unknown, ScopeReport> = v.variant("status", [
+  v.object({ status: v.literal("ok") }),
+  v.object({ status: v.literal("missing"), missing: v.array(v.string()), fix: ScopeFixSchema }),
+  v.object({ status: v.literal("unknown"), reason: v.string() }),
+]);
+
 /** `undefined` for corrupt JSON or any shape that is not a `ScopeReport`. */
 export function decodeReport(json: string): ScopeReport | undefined {
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    return undefined;
-  }
-  return isReport(value) ? value : undefined;
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-const isStrings = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((s) => typeof s === "string");
-
-function isFix(v: unknown): v is ScopeFix {
-  if (!isRecord(v)) return false;
-  if (v["kind"] === "command") return typeof v["command"] === "string";
-  return (
-    v["kind"] === "new-token" &&
-    typeof v["settingsUrl"] === "string" &&
-    isStrings(v["scopes"]) &&
-    isStrings(v["commands"])
-  );
-}
-
-function isReport(v: unknown): v is ScopeReport {
-  if (!isRecord(v)) return false;
-  switch (v["status"]) {
-    case "ok":
-      return true;
-    case "missing":
-      return isStrings(v["missing"]) && isFix(v["fix"]);
-    case "unknown":
-      return typeof v["reason"] === "string";
-    default:
-      return false;
-  }
+  const parsed = parseJson(json);
+  if (!parsed.ok) return undefined;
+  const report = v.safeParse(ScopeReportSchema, parsed.value);
+  return report.success ? report.output : undefined;
 }

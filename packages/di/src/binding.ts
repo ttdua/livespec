@@ -32,7 +32,7 @@ export interface BindingOptions<T> {
 }
 
 export function singleton<T>(factory: (r: Resolver) => T, opts?: BindingOptions<T>): Binding<T> {
-  return { kind: "singleton", factory, dispose: opts?.dispose };
+  return { kind: "singleton", factory, ...disposeOf(opts) };
 }
 
 export function scoped<T>(
@@ -40,13 +40,17 @@ export function scoped<T>(
   factory: (r: Resolver) => T,
   opts?: BindingOptions<T>,
 ): Binding<T> {
-  return { kind: "scoped", level, factory, dispose: opts?.dispose };
+  return { kind: "scoped", level, factory, ...disposeOf(opts) };
 }
 
 export function transient<T>(factory: (r: Resolver) => T, opts?: BindingOptions<T>): Binding<T> {
-  return { kind: "transient", factory, dispose: opts?.dispose };
+  return { kind: "transient", factory, ...disposeOf(opts) };
 }
 
 export function value<T>(v: T, opts?: BindingOptions<T>): Binding<T> {
-  return { kind: "value", value: v, dispose: opts?.dispose };
+  return { kind: "value", value: v, ...disposeOf(opts) };
+}
+
+function disposeOf<T>(opts: BindingOptions<T> | undefined): BindingOptions<T> {
+  return opts?.dispose === undefined ? {} : { dispose: opts.dispose };
 }

@@ -13,7 +13,7 @@ type RecordedLog = { level: string; msg: string; fields?: LogFields };
 function recordingLogger(): Logger & { logs: RecordedLog[] } {
   const logs: RecordedLog[] = [];
   const record = (level: string) => (msg: string, fields?: LogFields) => {
-    logs.push({ level, msg, fields });
+    logs.push({ level, msg, ...(fields !== undefined ? { fields } : {}) });
   };
   return {
     logs,

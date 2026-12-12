@@ -1,4 +1,5 @@
-import { DraftBuffer, type DraftEntry } from "../domain.ts";
+import type * as v from "valibot";
+import { DraftBuffer, readStoredDraft, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
 
 export interface DialogDraft<T> {
@@ -16,15 +17,15 @@ const save = <T>(entry: DraftEntry<T> | undefined): void => {
 
 class DialogDraftState<T> implements DialogDraft<T> {
   readonly #key: () => string;
-  readonly #isDraft: (value: unknown) => value is T;
+  readonly #schema: v.GenericSchema<unknown, T>;
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
   #local = $state<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(key: () => string, isDraft: (value: unknown) => value is T) {
+  constructor(key: () => string, schema: v.GenericSchema<unknown, T>) {
     this.#key = key;
-    this.#isDraft = isDraft;
+    this.#schema = schema;
     this.#stored = $derived(getDraft(key()));
     // Teardown runs when the dialog unmounts on close: flush what the debounce still holds.
     $effect(() => () => this.#flush());
@@ -32,8 +33,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
 
   get value(): T | undefined {
     if (this.#local?.key === this.#key()) return this.#local.value;
-    const stored = this.#stored.current;
-    return this.#isDraft(stored) ? stored : undefined;
+    return readStoredDraft(this.#schema, this.#stored.current);
   }
 
   set = (value: T): void => {
@@ -60,10 +60,10 @@ class DialogDraftState<T> implements DialogDraft<T> {
   }
 }
 
-/** `isDraft` validates the stored JSON; a value that fails it reads as no draft. */
+/** `schema` validates the stored JSON; a value that fails it reads as no draft. */
 export function useDialogDraft<T>(
   key: () => string,
-  isDraft: (value: unknown) => value is T,
+  schema: v.GenericSchema<unknown, T>,
 ): DialogDraft<T> {
-  return new DialogDraftState<T>(key, isDraft);
+  return new DialogDraftState<T>(key, schema);
 }

@@ -79,13 +79,16 @@ describe("locksFor", () => {
   });
 
   test("term and decision lock their item", () => {
-    for (const [kind, doc] of [
-      ["glossary-term", term({ id: id("t") })],
-      ["decision", decision({ id: id("d") })],
-    ] as const) {
-      expect(
-        locksFor(deltaOp({ itemId: doc.id, kind, op: "add", content: doc.content }), living),
-      ).toEqual([{ projectId: project, key: doc.id, scope: "item", capabilityId: null }]);
+    const t = term({ id: id("t") });
+    const d = decision({ id: id("d") });
+    const ops = [
+      deltaOp({ itemId: t.id, kind: t.kind, op: "add", content: t.content }),
+      deltaOp({ itemId: d.id, kind: d.kind, op: "add", content: d.content }),
+    ];
+    for (const o of ops) {
+      expect(locksFor(o, living)).toEqual([
+        { projectId: project, key: o.itemId, scope: "item", capabilityId: null },
+      ]);
     }
   });
 });

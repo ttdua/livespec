@@ -7,6 +7,7 @@ import { guard, type FetchHandler } from "./guard";
 import { acquireInstance, type InstanceResult } from "./instance";
 import { listen } from "./listen";
 import { withStreamHeartbeat } from "./stream-heartbeat";
+import type { Timers } from "./timers";
 import {
   createShutdown,
   defaultRegistry,
@@ -36,6 +37,8 @@ export interface DaemonDeps {
   onSignal: (signal: "SIGINT" | "SIGTERM", cb: () => void) => void;
   /** Hook registry run on shutdown; defaults to the one behind `onShutdown`. */
   registry?: ShutdownRegistry;
+  /** Timers behind the stream heartbeat; defaults to the runtime's. */
+  timers?: Timers;
   /** Test-only: budget for waiting on another starting instance (ms). */
   instanceWaitMs?: number;
 }
@@ -75,11 +78,23 @@ async function serveFresh(
   let bound = 0;
   let server: RunningServer | undefined;
   let stopping = false;
+  // Read through a function: TypeScript keeps the `false` it narrowed a `let` to across awaits.
+  const isStopping = () => stopping;
   let composing: Promise<Scope> | undefined;
-  const handler = guard({ port: () => bound, handler: withStreamHeartbeat(deps.handler) });
+  const handler = guard({
+    port: () => bound,
+    handler: withStreamHeartbeat(
+      deps.handler,
+      deps.timers === undefined ? {} : { timers: deps.timers },
+    ),
+  });
 
   const shutdown = createShutdown({
-    server: { stop: async (force) => void (await server?.stop(force)) },
+    server: {
+      stop: async (force) => {
+        await server?.stop(force);
+      },
+    },
     hooks: registry,
     dispose: () => disposeComposed(composing),
     cleanup: () => instance.release(),
@@ -96,13 +111,13 @@ async function serveFresh(
   try {
     composing = deps.compose(config);
     const app = await composing;
-    if (stopping) return;
+    if (isStopping()) return;
     installApp(app);
     server = listen({ port: config.server.port, serve: (port) => deps.serve(port, handler) });
     if (server.port === undefined) {
       throw new Error("Server started without a port");
     }
-    if (stopping) {
+    if (isStopping()) {
       await server.stop(true);
       return;
     }
@@ -115,7 +130,7 @@ async function serveFresh(
     await instance.release();
     throw error;
   }
-  if (stopping) return;
+  if (isStopping()) return;
   deps.out(`Listening on ${appUrl(bound)}`);
   present(appUrl(bound), config, deps);
 }
@@ -127,7 +142,7 @@ async function acquire(config: AppConfig, deps: DaemonDeps): Promise<InstanceRes
     pid: deps.pid,
     isAlive: deps.isAlive,
     probe: deps.probe,
-    waitMs: deps.instanceWaitMs,
+    ...(deps.instanceWaitMs === undefined ? {} : { waitMs: deps.instanceWaitMs }),
   });
 }
 

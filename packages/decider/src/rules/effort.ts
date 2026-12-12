@@ -53,12 +53,12 @@ function clampTo(target: Effort, offered: readonly Effort[]): Effort {
 export function decideEffort(input: {
   work: Work;
   modelRule: ModelRule;
-  offered?: readonly Effort[];
+  offered?: readonly Effort[] | undefined;
 }): { effort: Effort; rule: EffortRule; clamped: boolean } {
   let effort = workEffort(input.work);
   let rule: EffortRule = "work";
 
-  if (input.work.risky && rank(effort) < rank("high")) {
+  if (input.work.risky === true && rank(effort) < rank("high")) {
     effort = "high";
     rule = "risk-floor";
   }
@@ -69,7 +69,7 @@ export function decideEffort(input: {
   if (rank(effort) > rank("xhigh")) effort = "xhigh";
 
   let clamped = false;
-  if (input.offered && input.offered.length > 0 && !input.offered.includes(effort)) {
+  if (input.offered !== undefined && input.offered.length > 0 && !input.offered.includes(effort)) {
     effort = clampTo(effort, input.offered);
     rule = "clamp";
     clamped = true;

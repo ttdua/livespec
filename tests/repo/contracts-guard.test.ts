@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, readJson, stripComments, type PackageJson } from "./helpers.ts";
+import { ROOT, readJson, stripComments, packageJson } from "./helpers.ts";
 
 const SRC = "packages/contracts/src/";
 
@@ -63,7 +63,7 @@ async function loadSources(): Promise<SourceFile[]> {
 
 describe("contracts guard", () => {
   test("declares no dependencies", async () => {
-    const pkg = await readJson<PackageJson>("packages/contracts/package.json");
+    const pkg = await readJson("packages/contracts/package.json", packageJson);
     expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
   });
 

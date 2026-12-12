@@ -20,11 +20,16 @@ export type IndexOp =
 
 /**
  * Turns domain events into index operations. `trx` is the app's composed
- * transaction (`any` database); each source narrows it to its own tables.
+ * transaction; each source narrows it to its own tables.
+ *
+ * `any` is the database parameter because no checked type exists: the projector
+ * only knows `ReferencesTables`, and making it generic over the app database hits
+ * the same Kysely limit as `transact` (an unresolved `DB extends X` is not
+ * assignable to `X` through Kysely's conditional types, TS2322).
  */
 export type ItemSource = Readonly<{
   name: string;
   eventTypes: readonly EventType[];
-  // oxlint-disable-next-line typescript/no-explicit-any -- composed transaction, narrowed by each source
+  // oxlint-disable-next-line typescript/no-explicit-any -- see the comment above: Kysely cannot relate an unresolved app database to a source's tables
   read(trx: Transaction<any>, event: DomainEvent): Promise<readonly IndexOp[]>;
 }>;

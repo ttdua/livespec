@@ -11,7 +11,7 @@ export function tierMix(
   const withSession = records.filter((r) => r.role !== "decider" && r.sessionId !== undefined);
   const sessions = [...groupBy(withSession, (r) => r.sessionId).values()];
   const tiers = sessions.map(
-    (rs) => [...rs].sort(byInstantThenId).find((r) => r.tier !== undefined)?.tier ?? "none",
+    (rs) => [...rs].toSorted(byInstantThenId).find((r) => r.tier !== undefined)?.tier ?? "none",
   );
   const share = (tier: ModelTier | "none") =>
     (tiers.filter((t) => t === tier).length / tiers.length) * 100;

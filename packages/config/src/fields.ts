@@ -81,10 +81,10 @@ const integer = (min: number, max = Number.MAX_SAFE_INTEGER): ScalarSchema =>
 
 function define(spec: Spec): Field {
   const { coerce, secret, ...rest } = spec;
-  const candidate = `${secret ? "_" : ""}${spec.prop}`;
+  const candidate = `${secret === true ? "_" : ""}${spec.prop}`;
   return {
     ...rest,
-    name: spec.fileKey !== undefined && isOneOf(SETTING_NAMES, candidate) ? candidate : undefined,
+    ...(spec.fileKey !== undefined && isOneOf(SETTING_NAMES, candidate) ? { name: candidate } : {}),
     secret: secret ?? false,
     fromString(raw) {
       const parsed = v.safeParse(spec.schema, coerce(raw));
@@ -96,7 +96,7 @@ function define(spec: Spec): Field {
 const text = (section: Section, prop: string, fileKey: string | undefined, env: string): Spec => ({
   section,
   prop,
-  fileKey,
+  ...(fileKey !== undefined ? { fileKey } : {}),
   env,
   schema: nonEmpty,
   rule: "must be a non-empty string",
