@@ -37,9 +37,9 @@ Blocked by: 1
 
 Blocked by: 4
 
-- [ ] 5.1 Add `fragments` keyed by role to `packages/packs/bundled/agent-skills/manifest.yaml` (`main` in every phase; `reviewer` in `build` and `review`)
-- [ ] 5.2 Regenerate `packages/packs/src/bundled/bundled-files.ts` with `bun packages/packs/scripts/gen-bundled-packs.ts` and run the whole test suite
-- [ ] 5.3 Test that the bundled `define` phase entry for `main` shows the note naming `spec-driven-development` and that the fragment keys are exactly as specified
+- [x] 5.1 Add `fragments` keyed by role to `packages/packs/bundled/agent-skills/manifest.yaml` (`main` in every phase; `reviewer` in `build` and `review`)
+- [x] 5.2 Regenerate `packages/packs/src/bundled/bundled-files.ts` with `bun packages/packs/scripts/gen-bundled-packs.ts` and run the whole test suite
+- [x] 5.3 Test that the bundled `define` phase entry for `main` shows the note naming `spec-driven-development` and that the fragment keys are exactly as specified
 
 ## 6. Fingerprint and gate
 
