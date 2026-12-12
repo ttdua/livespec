@@ -7,6 +7,7 @@
       "devDependencies": {
         "@ai-sdk/openai-compatible": "3.0.104",
         "@e2e-dev/web": "0.17.2",
+        "@livespec/changes": "workspace:*",
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
         "@livespec/decider": "workspace:*",
@@ -85,6 +86,17 @@
       },
       "peerDependencies": {
         "@sveltejs/kit": "3.5.0",
+      },
+    },
+    "packages/changes": {
+      "name": "@livespec/changes",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+      "devDependencies": {
+        "@livespec/packs": "workspace:*",
       },
     },
     "packages/config": {
@@ -364,6 +376,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@livespec/adapter-bun": ["@livespec/adapter-bun@workspace:packages/adapter-bun"],
+
+    "@livespec/changes": ["@livespec/changes@workspace:packages/changes"],
 
     "@livespec/config": ["@livespec/config@workspace:packages/config"],
 
