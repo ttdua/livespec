@@ -9,11 +9,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Create `packages/changes` from `packages/sample` (`@livespec/changes`, exports `.`, `./fakes`, `./testing`; dependencies `@livespec/contracts`, `@livespec/store`, `kysely` exact) and run `bun install`
-- [ ] 2.2 Add `tests/repo/changes-entries.test.ts` (entries import, allowed dependencies only) and `tests/repo/changes-guard.test.ts` (pure domain, style of `projects-guard.test.ts`)
-- [ ] 2.3 Add the Change types (state union, pin, phase position, context package, timeline step, refusal codes) and `validateNewChange` with dotted field paths
-- [ ] 2.4 Add `allocateName` (pattern, ≤ 41, suffixes, truncation) with tests for every Change names scenario
-- [ ] 2.5 Add the dependency graph rule (`findCycle`) and the slot order with tests
+- [x] 2.1 Create `packages/changes` from `packages/sample` (`@livespec/changes`, exports `.`, `./fakes`, `./testing`; dependencies `@livespec/contracts`, `@livespec/store`, `kysely` exact) and run `bun install`
+- [x] 2.2 Add `tests/repo/changes-entries.test.ts` (entries import, allowed dependencies only) and `tests/repo/changes-guard.test.ts` (pure domain, style of `projects-guard.test.ts`)
+- [x] 2.3 Add the Change types (state union, pin, phase position, context package, timeline step, refusal codes) and `validateNewChange` with dotted field paths
+- [x] 2.4 Add `allocateName` (pattern, ≤ 41, suffixes, truncation) with tests for every Change names scenario
+- [x] 2.5 Add the dependency graph rule (`findCycle`) and the slot order with tests
 
 ## 3. Domain decisions: lifecycle, phase moves, status, scope
 
