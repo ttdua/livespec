@@ -19,11 +19,11 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add decide functions for start, pause, resume, interrupt, abandon, context note, priority and dependencies, returning the new change, timeline steps and events
-- [ ] 3.2 Add `decideNextPhase` and `decideMerge` over a flow (phases, gates, loops) and exit facts (spec delta, gate approval and escalation per iteration, `planGate`, exit-check issues, dependency block), collecting every issue
-- [ ] 3.3 Add `decideReturn` (target validation, reason, iteration numbers, change-iterations count, `stuck-raised` at the cap, allowing Stuck answer restarting the count, `stuck-not-allowing`)
-- [ ] 3.4 Add status reasons and `deriveStatus` (reason → status map, precedence, `in-progress` fallback, `dependency-wait` rows, abandoned dependencies, closed statuses)
-- [ ] 3.5 Add `scopeState` (from the current phase position in the flow) and `decideScope` with a 16-cell table test
+- [x] 3.1 Add decide functions for start, pause, resume, interrupt, abandon, context note, priority and dependencies, returning the new change, timeline steps and events
+- [x] 3.2 Add `decideNextPhase` and `decideMerge` over a flow (phases, gates, loops) and exit facts (spec delta, gate approval and escalation per iteration, `planGate`, exit-check issues, dependency block), collecting every issue
+- [x] 3.3 Add `decideReturn` (target validation, reason, iteration numbers, change-iterations count, `stuck-raised` at the cap, allowing Stuck answer restarting the count, `stuck-not-allowing`)
+- [x] 3.4 Add status reasons and `deriveStatus` (reason → status map, precedence, `in-progress` fallback, `dependency-wait` rows, abandoned dependencies, closed statuses)
+- [x] 3.5 Add `scopeState` (from the current phase position in the flow) and `decideScope` with a 16-cell table test
 
 ## 4. Persistence and fakes
 
