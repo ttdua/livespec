@@ -36,7 +36,7 @@ describe("bundled pack notes", () => {
   });
 
   test("fragment keys per phase", async () => {
-    const keys = (await bundledPhases()).map((p) => [p.id, Object.keys(p.fragments).sort()]);
+    const keys = (await bundledPhases()).map((p) => [p.id, Object.keys(p.fragments).toSorted()]);
     expect(keys).toEqual([
       ["define", ["main"]],
       ["plan", ["main"]],
