@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Write the seven core skills (`livespec-routing`, `-shaping`, `-working`, `-scouting`, `-implementing`, `-reviewing`, `-verifying`) as embedded `SKILL.md` texts exported as skill files
-- [ ] 2.2 Add `coreSkillName(role)` and the test that every core skill passes `parseSkill` with its own name and that roles do not share one
-- [ ] 2.3 Cover the required content of `livespec-working` (turn loop, requests, `next_phase` and `phase-incomplete`, `return_to_phase`, `stuck-raised` and `stuckRequestId`) and `livespec-routing` (four decisions, no attach without explicit reference, one Shaping per message)
+- [x] 2.1 Write the seven core skills (`livespec-routing`, `-shaping`, `-working`, `-scouting`, `-implementing`, `-reviewing`, `-verifying`) as embedded `SKILL.md` texts exported as skill files
+- [x] 2.2 Add `coreSkillName(role)` and the test that every core skill passes `parseSkill` with its own name and that roles do not share one
+- [x] 2.3 Cover the required content of `livespec-working` (turn loop, requests, `next_phase` and `phase-incomplete`, `return_to_phase`, `stuck-raised` and `stuckRequestId`) and `livespec-routing` (four decisions, no attach without explicit reference, one Shaping per message)
 
 ## 3. Role prompts
 
