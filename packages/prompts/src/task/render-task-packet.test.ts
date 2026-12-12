@@ -50,13 +50,13 @@ describe("renderTaskPacket", () => {
     const b = render(
       req({ goal: "two", data: [{ source: "diff", content: "x" }], doneWhen: "other" }),
     );
-    const head = (t: string) => t.slice(0, t.indexOf(LABELS["task"] ?? ""));
+    const head = (t: string) => t.slice(0, t.indexOf(LABELS["task"]));
     expect(head(a)).toBe(head(b));
     expect(head(a)).toContain("Phase: review (kind: review)");
     expect(head(a)).toContain("## Pack notes\nrn");
     expect(head(a)).toContain("## Skills (pack: addyosmani/agent-skills)");
-    expect(head(a)).not.toContain(LABELS["asks"] ?? "");
-    expect(head(a)).not.toContain(LABELS["outputs"] ?? "");
+    expect(head(a)).not.toContain(LABELS["asks"]);
+    expect(head(a)).not.toContain(LABELS["outputs"]);
   });
 
   test("carries the return section", () => {

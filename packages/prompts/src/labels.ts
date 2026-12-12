@@ -1,4 +1,4 @@
-export const LABELS: Readonly<Record<string, string>> = {
+export const LABELS = {
   facts: "## Facts",
   returned: "## Returned from an earlier phase",
   asks: "## What this phase asks",
@@ -13,4 +13,6 @@ export const LABELS: Readonly<Record<string, string>> = {
   doneWhen: "Done when:",
   earlierGates: "Gate approvals of earlier iterations do not count.",
   readSkill: "Read this skill before your first action:",
-};
+} as const satisfies Readonly<Record<string, string>>;
+
+export type LabelKey = keyof typeof LABELS;

@@ -1,4 +1,4 @@
-import type { IssueCollector } from "./issues";
+import type { IssueCollector } from "./issues.ts";
 
 export type DataBlock = Readonly<{ source: string; content: string }>;
 

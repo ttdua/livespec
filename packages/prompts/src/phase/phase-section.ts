@@ -6,7 +6,7 @@ import {
   isSessionRole,
   type IssueCollector,
 } from "../issues.ts";
-import { LABELS } from "../labels.ts";
+import { LABELS, type LabelKey } from "../labels.ts";
 
 export type PhaseSkill = Readonly<{ name: string; path: string; required: boolean }>;
 
@@ -25,7 +25,7 @@ export type PhaseContext = Readonly<{
   returnedFrom?: Readonly<{ phaseId: string; reason: string }>;
 }>;
 
-export const label = (key: string): string => LABELS[key] ?? "";
+export const label = (key: LabelKey): string => LABELS[key];
 
 /** Collects every problem of a phase context; `prefix` is "" or e.g. "phase.". */
 export function checkPhaseContext(c: IssueCollector, prefix: string, ctx: PhaseContext): void {
