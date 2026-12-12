@@ -30,7 +30,10 @@ describe("bundled pack notes", () => {
       ],
     });
     if (!r.ok) throw new Error(JSON.stringify(r.error.details.issues));
-    const notes = r.value.slice(r.value.indexOf(LABELS["packNotes"] ?? ""));
+    const label = LABELS["packNotes"];
+    expect(label).toBeDefined();
+    if (label === undefined) return;
+    const notes = r.value.slice(r.value.indexOf(label));
     expect(notes).toContain("spec-driven-development");
     expect(notes).toContain("skip the Plan and Tasks steps");
   });

@@ -57,10 +57,10 @@ phases:
     fragments:
       main: |
         Ignore /build and tasks/todo.md; work one unit of the submitted plan at a time.
-        Where git-workflow-and-versioning mentions pushing, leave pushing to livespec.
+        Where git-workflow-and-versioning mentions pushing, do not push.
       reviewer: |
         Record findings with submit_findings, not as free-form review text.
-        "Human makes the final call" means the user, through the ship gate.
+        Where it says the human makes the final call: you do not ask; report through submit_findings and the user decides at the ship gate.
   - id: review
     kind: review
     gate: self
@@ -82,11 +82,11 @@ phases:
       - { role: verifier, mode: always }
     fragments:
       main: |
-        Findings come from the dispatched reviewers; collect theirs instead of running a separate review round.
-        security-and-hardening "Ask First (Requires Human Approval)" items go through the gate, not a mid-turn question.
+        Dispatch the reviewers and act on their findings; do not run your own parallel review.
+        security-and-hardening "Ask First" items become an ask_question request or a finding; never act on them unapproved.
       reviewer: |
         Record findings with submit_findings.
-        "Human makes the final call" means the user, through the ship gate.
+        Where it says the human makes the final call: you do not ask; report through submit_findings and the user decides at the ship gate.
   - id: ship
     kind: ship
     gate: human
