@@ -7,3 +7,7 @@ export { REVIEWER_PERSONAS } from "./role/roles.ts";
 export type { ReviewerPersona } from "./role/roles.ts";
 export { renderRolePrompt } from "./role/render-role-prompt.ts";
 export type { RolePromptRequest } from "./role/render-role-prompt.ts";
+export { renderPhaseEntry } from "./phase/render-phase-entry.ts";
+export type { PhaseContext, PhaseSkill } from "./phase/phase-section.ts";
+export { renderTaskPacket } from "./task/render-task-packet.ts";
+export type { TaskPacketRequest } from "./task/render-task-packet.ts";

@@ -4,7 +4,9 @@ import {
   coreSkillName,
   PROMPT_SET_VERSION,
   REVIEWER_PERSONAS,
+  renderPhaseEntry,
   renderRolePrompt,
+  renderTaskPacket,
 } from "@livespec/prompts";
 
 describe("@livespec/prompts entries", () => {
@@ -20,5 +22,10 @@ describe("@livespec/prompts entries", () => {
   test("root entry exports renderRolePrompt and REVIEWER_PERSONAS", () => {
     expect(typeof renderRolePrompt).toBe("function");
     expect(REVIEWER_PERSONAS).toHaveLength(4);
+  });
+
+  test("root entry exports renderPhaseEntry and renderTaskPacket", () => {
+    expect(typeof renderPhaseEntry).toBe("function");
+    expect(typeof renderTaskPacket).toBe("function");
   });
 });
