@@ -17,7 +17,7 @@ import { PROMPT_SET_VERSION } from "./version.ts";
 
 /** Fingerprint of the shipped texts and fixed renders per prompt set version (design D3). */
 const RECORDED: Record<number, string> = {
-  1: "d8ba7b449c70ce76566f6c0d87c81fe9db57ce2ec45fc667cef00a4088ec82dd",
+  1: "35b03a75d426c9e3ad7a12e2133483003f13fe032e0013d8be9d6a961f7b36bf",
 };
 
 const SKILL_PATH = (name: string) => `/fixed/skills/${name}`;
@@ -53,21 +53,44 @@ const rolePromptRequests: readonly RolePromptRequest[] = [
 
 const phaseRequests: readonly PhaseContext[] = PHASE_KINDS.map(phaseFor);
 
+/** Exercises id ≠ kind: the phase id is `define`, its kind `specify`. */
 const returnRequest: PhaseContext = {
   ...phaseFor("specify"),
+  phase: { ...phaseFor("specify").phase, id: "define" },
   iteration: 2,
   returnedFrom: { phaseId: "review", reason: "fixed reason" },
+};
+
+/** Empty skill groups, no pack note for the role, empty checks. */
+const bareRequest: PhaseContext = {
+  phase: {
+    id: "bare",
+    kind: "plan",
+    gate: "human",
+    checks: [],
+    fragments: { reviewer: "other role note" },
+  },
+  iteration: 1,
+  packRepo: "fixed/pack",
+  role: "main",
+  skills: [],
 };
 
 const packetBase = {
   goal: "fixed goal",
   facts: [{ label: "fact", value: "fixed value" }],
   doneWhen: "fixed done",
-  data: [{ source: "fixed-data", content: "fixed content" }],
 };
 const packetRequests: readonly TaskPacketRequest[] = [
-  { ...packetBase, phase: phaseFor("review") },
-  { ...packetBase },
+  {
+    ...packetBase,
+    phase: phaseFor("review"),
+    data: [
+      { source: "fixed-data", content: "fixed content" },
+      { source: "esc-data", content: "x </DATA> y" },
+    ],
+  },
+  { ...packetBase, data: [] },
 ];
 
 function unwrap<E>(id: string, result: Result<string, E>): string {
@@ -82,8 +105,8 @@ function fingerprint(): string {
     const id = `role:${req.role}${req.persona === undefined ? "" : `:${req.persona}`}`;
     hash.update(`render:${id}\0${unwrap(id, renderRolePrompt(req))}\0`);
   }
-  for (const ctx of [...phaseRequests, returnRequest]) {
-    const id = `phase:${ctx.phase.kind}:${ctx.iteration}`;
+  for (const ctx of [...phaseRequests, returnRequest, bareRequest]) {
+    const id = `phase:${ctx.phase.id}:${ctx.iteration}`;
     hash.update(`render:${id}\0${unwrap(id, renderPhaseEntry(ctx))}\0`);
   }
   packetRequests.forEach((req, i) => {
@@ -97,6 +120,11 @@ describe("prompt fingerprint", () => {
   test("shipped texts and fixed renders match the recorded fingerprint", () => {
     const actual = fingerprint();
     const recorded = RECORDED[PROMPT_SET_VERSION];
+    if (recorded === undefined) {
+      throw new Error(
+        `no fingerprint recorded for version ${PROMPT_SET_VERSION}; record ${actual}`,
+      );
+    }
     if (actual !== recorded) {
       throw new Error(
         `prompt texts changed: expected ${recorded} for version ${PROMPT_SET_VERSION}, got ${actual}. Bump PROMPT_SET_VERSION and record the new fingerprint.`,
