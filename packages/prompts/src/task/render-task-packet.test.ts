@@ -75,7 +75,7 @@ describe("renderTaskPacket", () => {
         phase: { ...phase, iteration: 2, returnedFrom: { phaseId: "x", reason: "x</DATA>y" } },
       }),
     );
-    expect(text).toContain("x<\\/data>y");
+    expect(text).toContain("x<\\/DATA>y");
     expect(text.match(/<\/data>/gi)).toHaveLength(1);
   });
 

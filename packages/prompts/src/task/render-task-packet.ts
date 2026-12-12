@@ -1,9 +1,9 @@
 import { ok, type Result } from "@livespec/contracts";
 import { checkDataBlock, renderDataBlock, type DataBlock } from "../data-block.ts";
 import { isSingleLine, issueCollector, type InvalidPromptRequest } from "../issues.ts";
-import { LABELS } from "../labels.ts";
 import {
   checkPhaseContext,
+  label,
   renderPhaseSections,
   type PhaseContext,
 } from "../phase/phase-section.ts";
@@ -20,10 +20,10 @@ export type TaskPacketRequest = Readonly<{
 function renderTask(req: TaskPacketRequest): string {
   return [
     [
-      LABELS["task"],
-      `${LABELS["goal"]} ${req.goal}`,
+      label("task"),
+      `${label("goal")} ${req.goal}`,
       ...req.facts.map((f) => `${f.label}: ${f.value}`),
-      `${LABELS["doneWhen"]} ${req.doneWhen}`,
+      `${label("doneWhen")} ${req.doneWhen}`,
     ].join("\n"),
     ...req.data.map(renderDataBlock),
   ].join("\n\n");

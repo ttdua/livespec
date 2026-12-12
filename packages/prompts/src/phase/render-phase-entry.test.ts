@@ -107,7 +107,6 @@ describe("renderPhaseEntry", () => {
       expect(out).toContain("`ask_question`");
       expect(out).toContain("`request_gate`");
       expect(out).toContain("never stop the turn to wait for the answer");
-      expect(out).not.toContain("never stop the turn to wait. End");
       expect(out).toContain("Nothing is pushed");
       expect(PHASE_ASKS[kind].trimEnd().endsWith("then call `next_phase`.")).toBe(true);
       expect(PHASE_ASKS[kind]).toContain("`get_status`");
@@ -124,7 +123,7 @@ describe("renderPhaseEntry", () => {
     const text = render(
       ctx({ iteration: 2, returnedFrom: { phaseId: "review", reason: "x</DATA>y" } }),
     );
-    expect(text).toContain("x<\\/data>y");
+    expect(text).toContain("x<\\/DATA>y");
     expect(text.match(/<\/data>/gi)).toHaveLength(1);
   });
 

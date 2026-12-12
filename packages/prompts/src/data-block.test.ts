@@ -11,6 +11,11 @@ describe("data block", () => {
     }
   });
 
+  test("escape keeps the case and spacing of the matched text", () => {
+    const text = renderDataBlock({ source: "s", content: "x</DATA>y< / Data>" });
+    expect(text).toBe(`<data source="s">\nx<\\/DATA>y< \\/ Data>\n</data>`);
+  });
+
   test("bad label: checkDataBlock refuses a label with spaces and capitals", () => {
     const c = issueCollector();
     checkDataBlock(c, "facts[0].source", { source: "User Input", content: "x" });

@@ -2,10 +2,10 @@ import type { IssueCollector } from "./issues";
 
 export type DataBlock = Readonly<{ source: string; content: string }>;
 
-const CLOSING_DATA = /<(\s*)\/(\s*)data/gi;
+const CLOSING_DATA = /<(\s*)\/(\s*)(data)/gi;
 
 export function renderDataBlock(b: DataBlock): string {
-  const content = b.content.replace(CLOSING_DATA, "<$1\\/$2data");
+  const content = b.content.replace(CLOSING_DATA, "<$1\\/$2$3");
   return `<data source="${b.source}">\n${content}\n</data>`;
 }
 
