@@ -19,10 +19,10 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Write the shared protocol, the commit rule and the livespec-over-pack rule texts
-- [ ] 3.2 Write the role sections for every role and the four reviewer personas
-- [ ] 3.3 Add `renderRolePrompt` with persona validation and the core skill pointer
-- [ ] 3.4 Test stable prefix, every role, no session detail, protocol everywhere, commit rule placement and pack neutrality
+- [x] 3.1 Write the shared protocol, the commit rule and the livespec-over-pack rule texts
+- [x] 3.2 Write the role sections for every role and the four reviewer personas
+- [x] 3.3 Add `renderRolePrompt` with persona validation and the core skill pointer
+- [x] 3.4 Test stable prefix, every role, no session detail, protocol everywhere, commit rule placement and pack neutrality
 
 ## 4. Phase entry and task packet
 
