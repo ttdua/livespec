@@ -45,5 +45,5 @@ Blocked by: 4
 
 Blocked by: 2, 3, 4
 
-- [ ] 6.1 Add the fingerprint test over every shipped text and the renderer outputs for a fixed input set, with the recorded hash for version 1
-- [ ] 6.2 Export the public API from `packages/prompts/src/index.ts` and run `bun run check`
+- [x] 6.1 Add the fingerprint test over every shipped text and the renderer outputs for a fixed input set, with the recorded hash for version 1
+- [x] 6.2 Export the public API from `packages/prompts/src/index.ts` and run `bun run check`
