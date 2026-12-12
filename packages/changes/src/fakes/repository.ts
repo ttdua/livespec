@@ -1,9 +1,9 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { Change, StepKind, TimelineStep } from "../domain/change.ts";
-import type { ChangeRepository, ChangeRepositoryFactory } from "../server/ports.ts";
+import type { ChangeRepository } from "../server/ports.ts";
 
 /** One shared in-memory state; the returned factory ignores its executor. */
-export function inMemoryChangeRepositories(): ChangeRepositoryFactory {
+export function inMemoryChangeRepositories(): () => ChangeRepository {
   const changes = new Map<ChangeId, Change>();
   const keys = new Map<string, ChangeId>();
   const steps: TimelineStep[] = [];

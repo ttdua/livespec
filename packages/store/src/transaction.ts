@@ -54,7 +54,8 @@ export async function transact<DB extends OutboxTables, E, T>(
       },
       enqueueEffect: async (effect) => {
         const result = await enqueueEffect(
-          // Kysely cannot relate a generic Transaction<DB> to Transaction<OutboxTables>; DB extends OutboxTables.
+          // Kysely cannot relate a generic Transaction<DB> to Transaction<OutboxTables> although DB extends OutboxTables.
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript limitation: Kysely's invariant table parameter
           trx as unknown as Transaction<OutboxTables>,
           clock,
           effect,

@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { TeaLogin } from "../domain/account.ts";
 import type { TeaLogins } from "../ports.ts";
 
@@ -31,12 +32,11 @@ function parseLogins(text: string): TeaLogin[] {
   } catch {
     return [];
   }
-  const logins = (doc as { logins?: unknown } | null)?.logins;
+  const logins = isRecord(doc) ? doc["logins"] : undefined;
   if (!Array.isArray(logins)) return [];
   const result: TeaLogin[] = [];
-  for (const entry of logins as unknown[]) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const e = entry as Record<string, unknown>;
+  for (const e of logins as readonly unknown[]) {
+    if (!isRecord(e)) continue;
     const name = str(e["name"]);
     const url = str(e["url"]);
     if (name === "" || url === "") continue;

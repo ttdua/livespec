@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, workspaceManifests, type PackageJson } from "./helpers";
 
 const pkg = await readJson<PackageJson>("package.json");
@@ -38,14 +39,15 @@ test("only the Bun lockfile exists", () => {
 });
 
 test("workspaces are linked", async () => {
-  const lock = Bun.JSONC.parse(await Bun.file(`${ROOT}/bun.lock`).text()) as {
-    workspaces: Record<string, { name?: string }>;
-  };
+  const lock: unknown = Bun.JSONC.parse(await Bun.file(`${ROOT}/bun.lock`).text());
+  if (!isRecord(lock) || !isRecord(lock.workspaces)) throw new Error("bun.lock has no workspaces");
+  const workspaces = lock.workspaces;
   const manifests = (await workspaceManifests()).filter((m) => m.path !== "package.json");
   const dirs = manifests.map((m) => m.path.replace(/\/package\.json$/, ""));
   expect(dirs).toContain("apps/web");
   for (const { path, json } of manifests) {
     const dir = path.replace(/\/package\.json$/, "");
-    expect(lock.workspaces[dir]?.name).toBe(json.name);
+    const entry = workspaces[dir];
+    expect(isRecord(entry) ? entry.name : undefined).toBe(json.name);
   }
 });

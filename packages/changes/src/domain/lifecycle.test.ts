@@ -24,6 +24,7 @@ import {
   notStarted,
   startedAt,
   types,
+  withoutMainSession,
 } from "./testkit.ts";
 
 const startInput = {
@@ -138,10 +139,7 @@ describe("decideInterrupt", () => {
   test("refusals", () => {
     expect(code(decideInterrupt(notStarted(), facts()))).toBe("not-started");
     expect(code(decideInterrupt(closedMerged(), facts()))).toBe("change-closed");
-    const { mainSession: _drop, ...rest } = startedAt("build").state as Extract<
-      ReturnType<typeof startedAt>["state"],
-      { stage: "started" }
-    >;
+    const rest = withoutMainSession(startedAt("build"));
     expect(code(decideInterrupt(notStarted({ state: rest }), facts()))).toBe("no-main-session");
   });
 });
@@ -175,9 +173,9 @@ describe("decideAppendContext", () => {
     const v = value(decideAppendContext(notStarted(), "use redis", facts()));
     expect(v.change.context.notes).toEqual(["use redis"]);
     expect(v.steps.map((s) => s.kind)).toEqual(["context-amended"]);
-    expect(v.events.map((e) => [e.type, (e.payload as { step?: string }).step])).toEqual([
-      ["change.step-recorded", "context-amended"],
-    ]);
+    expect(v.events.map((e) => [e.type, "step" in e.payload ? e.payload.step : undefined])).toEqual(
+      [["change.step-recorded", "context-amended"]],
+    );
   });
 
   test("started and closed are refused; blank note is invalid", () => {
@@ -235,10 +233,7 @@ describe("main session decisions", () => {
   const s1 = idOf("session", "s-1");
   const s2 = idOf("session", "s-2");
   test("session opened is stored once", () => {
-    const { mainSession: _d, ...rest } = startedAt("define").state as Extract<
-      ReturnType<typeof startedAt>["state"],
-      { stage: "started" }
-    >;
+    const rest = withoutMainSession(startedAt("define"));
     const bare = notStarted({ state: rest });
     const v = value(decideSessionOpened(bare, s1, facts()));
     expect(v.change.state).toMatchObject({ mainSession: s1 });
@@ -262,10 +257,7 @@ describe("main session decisions", () => {
   });
 
   test("replace without a session is refused", () => {
-    const { mainSession: _d, ...rest } = startedAt("define").state as Extract<
-      ReturnType<typeof startedAt>["state"],
-      { stage: "started" }
-    >;
+    const rest = withoutMainSession(startedAt("define"));
     expect(code(decideSessionReplaced(notStarted({ state: rest }), s2, facts()))).toBe(
       "no-main-session",
     );

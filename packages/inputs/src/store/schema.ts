@@ -1,3 +1,4 @@
+import type { OutboxTables } from "@livespec/store";
 import type { Generated } from "kysely";
 
 /** Row of `inputs`. Times are epoch milliseconds; `position` is the queue order. */
@@ -50,3 +51,6 @@ export interface InputsTables {
   routing_records: RoutingRecordsTable;
   routing_redirects: RoutingRedirectsTable;
 }
+
+/** What the repositories and services run against: the inputs tables plus the shared outbox. */
+export type InputsDb = OutboxTables & InputsTables;

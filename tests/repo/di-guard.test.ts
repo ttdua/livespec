@@ -1,6 +1,7 @@
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, stripComments, type PackageJson } from "./helpers.ts";
 
 const DI = "@livespec/di";
@@ -33,8 +34,8 @@ export function findDiViolations(files: SourceFile[], manifests: Manifest[]): st
   for (const { path, json } of manifests) {
     if (exempt(path)) continue;
     for (const field of DEP_FIELDS) {
-      const deps = (json[field] ?? {}) as Record<string, string>;
-      if (DI in deps) violations.push(`${path}: declares ${DI} in ${field}`);
+      const deps = json[field];
+      if (isRecord(deps) && DI in deps) violations.push(`${path}: declares ${DI} in ${field}`);
     }
   }
   return violations;

@@ -23,11 +23,7 @@ function toListed(row: Selectable<ForgeConnectionsTable>): ListedConnection {
   return { ...toConnection(row), scope: { report, checkedAt: new Date(row.scope_checked_at) } };
 }
 
-export function createConnectionRepository<DB extends ForgeTables>(
-  db: Kysely<DB>,
-): ConnectionRepository {
-  // DB extends ForgeTables, but Kysely cannot resolve generic table lookups; narrow once here.
-  const forge = db as unknown as Kysely<ForgeTables>;
+export function createConnectionRepository(forge: Kysely<ForgeTables>): ConnectionRepository {
   return {
     async add(c) {
       const result = await forge

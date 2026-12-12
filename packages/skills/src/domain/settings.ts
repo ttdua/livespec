@@ -21,9 +21,10 @@ function limit<T extends string>(
 ): Result<readonly T[] | null, DomainError<"invalid-setting">> {
   if (values === null || values === undefined) return ok(null);
   if (values.length === 0) return invalid(`${label} limit must not be empty`);
+  const known = values.filter(guard);
   const bad = values.find((v) => !guard(v));
   if (bad !== undefined) return invalid(`unknown ${label}: ${bad}`);
-  return ok(values as readonly T[]);
+  return ok(known);
 }
 
 export function validateSetting(

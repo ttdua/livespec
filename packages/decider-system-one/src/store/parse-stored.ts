@@ -1,20 +1,23 @@
 import {
   EFFORTS,
+  type Effort,
   isOneOf,
+  isRecord,
+  parseId,
   PROJECT_MODES,
-  type ChangeId,
-  type ProjectId,
-  type SessionId,
 } from "@livespec/contracts";
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionKind, DecisionRecord } from "../domain/records.ts";
 import type { DeciderEntriesTable, DecisionsTable, EffortParamsTable } from "./schema.ts";
 
-const KINDS: readonly DecisionKind[] = ["session", "effort", "build-mode", "scoring"];
+const KINDS = [
+  "session",
+  "effort",
+  "build-mode",
+  "scoring",
+] as const satisfies readonly DecisionKind[];
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 function parseJson(text: string): unknown {
@@ -56,8 +59,9 @@ export function parseStoredParameters(row: EffortParamsTable): EffortParameters 
   if (!isOneOf(PROJECT_MODES, row.mode)) problems.push("mode: not a project mode");
   if (!values.every(isNumber)) problems.push("values: must be finite numbers");
   if (problems.length > 0) throw corrupt(`effort parameters ${row.mode}`, problems);
+  if (!isOneOf(PROJECT_MODES, row.mode)) throw corrupt(`effort parameters ${row.mode}`, ["mode"]);
   return {
-    mode: row.mode as EffortParameters["mode"],
+    mode: row.mode,
     lowMax: row.low_max,
     mediumMax: row.medium_max,
     highMax: row.high_max,
@@ -65,11 +69,45 @@ export function parseStoredParameters(row: EffortParamsTable): EffortParameters 
   };
 }
 
+function parseEffortParams(v: unknown): EffortParameters | undefined {
+  if (!isRecord(v) || !isOneOf(PROJECT_MODES, v["mode"])) return undefined;
+  const { lowMax, mediumMax, highMax, lowerMargin } = v;
+  if (!isNumber(lowMax) || !isNumber(mediumMax) || !isNumber(highMax) || !isNumber(lowerMargin)) {
+    return undefined;
+  }
+  return { mode: v["mode"], lowMax, mediumMax, highMax, lowerMargin };
+}
+
+function parseProbabilities(v: unknown): Partial<Record<Effort, number>> | undefined | null {
+  if (v === undefined) return undefined;
+  if (!isRecord(v)) return null;
+  const out: Partial<Record<Effort, number>> = {};
+  for (const [key, value] of Object.entries(v)) {
+    if (!isOneOf(EFFORTS, key) || !isNumber(value)) return null;
+    out[key] = value;
+  }
+  return out;
+}
+
 function parseEffort(raw: string): DecisionRecord["effort"] | undefined {
   const v = parseJson(raw);
-  if (!isObject(v) || !isObject(v.params)) return undefined;
-  if (!isOneOf(EFFORTS, v.level) || typeof v.noop !== "boolean") return undefined;
-  return v as unknown as DecisionRecord["effort"];
+  if (!isRecord(v)) return undefined;
+  const params = parseEffortParams(v["params"]);
+  const level = v["level"];
+  const noop = v["noop"];
+  const probabilities = parseProbabilities(v["probabilities"]);
+  const score = v["score"];
+  if (params === undefined || !isOneOf(EFFORTS, level) || typeof noop !== "boolean") {
+    return undefined;
+  }
+  if (probabilities === null || (score !== undefined && !isNumber(score))) return undefined;
+  return {
+    params,
+    level,
+    noop,
+    ...(probabilities === undefined ? {} : { probabilities }),
+    ...(score === undefined ? {} : { score }),
+  };
 }
 
 /** Parses a stored decision row; throws `corrupt decision <id>: …` on any defect. */
@@ -77,6 +115,12 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   const problems: string[] = [];
   const occurredAt = new Date(row.occurred_at);
   if (Number.isNaN(occurredAt.getTime())) problems.push("occurredAt: must be an ISO date");
+  const projectId = parseId("project", row.project_id);
+  if (!projectId.ok) problems.push("projectId: invalid");
+  const changeId = row.change_id === null ? undefined : parseId("change", row.change_id);
+  if (changeId?.ok === false) problems.push("changeId: invalid");
+  const sessionId = row.session_id === null ? undefined : parseId("session", row.session_id);
+  if (sessionId?.ok === false) problems.push("sessionId: invalid");
   if (!isOneOf(KINDS, row.kind)) problems.push(`kind: must be one of ${KINDS.join(", ")}`);
   const failed = parseJson(row.failed_entries);
   if (!Array.isArray(failed) || !failed.every((f) => typeof f === "string")) {
@@ -86,18 +130,26 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   if (row.answer !== null && answer === undefined) problems.push("answer: must be JSON");
   const effort = row.effort === null ? undefined : parseEffort(row.effort);
   if (row.effort !== null && effort === undefined) problems.push("effort: malformed");
-  if (problems.length > 0) throw corrupt(`decision ${row.id}`, problems);
+  if (
+    problems.length > 0 ||
+    !projectId.ok ||
+    !isOneOf(KINDS, row.kind) ||
+    !Array.isArray(failed) ||
+    !failed.every((f): f is string => typeof f === "string")
+  ) {
+    throw corrupt(`decision ${row.id}`, problems);
+  }
   return {
     id: row.id,
-    projectId: row.project_id as ProjectId,
-    ...(row.change_id === null ? {} : { changeId: row.change_id as ChangeId }),
-    ...(row.session_id === null ? {} : { sessionId: row.session_id as SessionId }),
+    projectId: projectId.value,
+    ...(changeId?.ok ? { changeId: changeId.value } : {}),
+    ...(sessionId?.ok ? { sessionId: sessionId.value } : {}),
     ...(row.milestone_id === null ? {} : { milestoneId: row.milestone_id }),
-    kind: row.kind as DecisionKind,
+    kind: row.kind,
     requestId: row.request_id,
     occurredAt,
     entry: row.entry,
-    failedEntries: failed as string[],
+    failedEntries: failed,
     answer,
     reason: row.reason,
     ...(effort === undefined ? {} : { effort }),

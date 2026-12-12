@@ -1,6 +1,8 @@
 import { domainError, type DomainError } from "../../kernel/errors.ts";
+import { parseId } from "../../kernel/ids.ts";
+import { isRecord } from "../../kernel/guards.ts";
 import { err, ok, type Result } from "../../kernel/result.ts";
-import { sameModel, type ModelRef } from "../../kernel/records.ts";
+import { sameModel } from "../../kernel/records.ts";
 import {
   BUILD_MODES,
   CAPABILITY_TAGS,
@@ -22,7 +24,6 @@ import type {
 } from "./port.ts";
 
 type Invalid = DomainError<"invalid-answer">;
-type Fields = Record<string, unknown>;
 
 const SCORED: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
 
@@ -30,10 +31,12 @@ function invalid(what: string): Result<never, Invalid> {
   return err(domainError("invalid-answer", `Decider answer is invalid: ${what}`));
 }
 
-function asRecord(value: unknown): Fields | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Fields)
-    : null;
+function asRecord(value: unknown): Readonly<Record<string, unknown>> | null {
+  return isRecord(value) ? value : null;
+}
+
+function isComplete(scores: Partial<Record<Scored, number>>): scores is Record<Scored, number> {
+  return SCORED.every((key) => scores[key] !== undefined);
 }
 
 export function validateSessionDecision(
@@ -43,11 +46,13 @@ export function validateSessionDecision(
   const a = asRecord(answer);
   const m = asRecord(a?.["model"]);
   if (a === null || m === null) return invalid("expected an object with a model");
+  const agentId = typeof m["agentId"] === "string" ? parseId("agent", m["agentId"]) : null;
+  const modelId = m["modelId"];
   const candidate = req.candidates.find(
     (c) =>
-      typeof m["agentId"] === "string" &&
-      typeof m["modelId"] === "string" &&
-      sameModel(c.model, { agentId: m["agentId"] as ModelRef["agentId"], modelId: m["modelId"] }),
+      agentId?.ok === true &&
+      typeof modelId === "string" &&
+      sameModel(c.model, { agentId: agentId.value, modelId }),
   );
   if (candidate === undefined) return invalid("model was not offered");
   const effort = a["effort"];
@@ -116,13 +121,14 @@ export function validateModelScoring(
   if (a === null || raw === null) return invalid("expected an object with scores");
   const tier = a["tier"];
   if (!isOneOf(MODEL_TIERS, tier)) return invalid("unknown tier");
-  const scores = {} as Record<Scored, number>;
+  const scores: Partial<Record<Scored, number>> = {};
   for (const key of SCORED) {
     const v = raw[key];
     if (typeof v !== "number" || !(v >= 0 && v <= 1))
       return invalid(`score ${key} must be in [0,1]`);
     scores[key] = v;
   }
+  if (!isComplete(scores)) return invalid("scores must cover every capability and trait");
   const breaks = a["effortChangeBreaksCache"];
   if (breaks !== undefined && typeof breaks !== "boolean") {
     return invalid("effortChangeBreaksCache must be a boolean when present");

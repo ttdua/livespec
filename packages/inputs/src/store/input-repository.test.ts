@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import { defined } from "../../test/delivery-fixtures.ts";
 import { INPUT_STATES, type Input } from "../domain/values.ts";
 import { sqliteInputsRepositories } from "./index.ts";
 import type { NewInputRecord } from "./input-repository.ts";
@@ -200,7 +201,7 @@ describe("history", () => {
     const h = await repo.history(a.id);
     expect(h.map((t) => t.kind)).toEqual(["queued", "delivered", "read"]);
     expect(h.map((t) => t.delivery)).toEqual([undefined, "started", undefined]);
-    expect("delivery" in h[0]!).toBe(false);
+    expect("delivery" in defined(h[0])).toBe(false);
   });
 });
 
@@ -209,5 +210,24 @@ describe("corrupt rows", () => {
     const a = await put();
     await store.db.updateTable("inputs").set({ class: "bogus" }).where("id", "=", a.id).execute();
     await expect(repo.find(a.id)).rejects.toThrow(a.id);
+  });
+});
+
+describe("corrupt enum columns", () => {
+  test("a stored unknown state throws naming the id", async () => {
+    const a = await put();
+    await store.db.updateTable("inputs").set({ state: "bogus" }).where("id", "=", a.id).execute();
+    await expect(repo.find(a.id)).rejects.toThrow(`corrupt input ${a.id}`);
+  });
+
+  test("a stored unknown transition kind or delivery throws naming the id", async () => {
+    const a = await put();
+    await store.db.updateTable("input_transitions").set({ kind: "bogus" }).execute();
+    await expect(repo.history(a.id)).rejects.toThrow(`corrupt input ${a.id}`);
+    await store.db
+      .updateTable("input_transitions")
+      .set({ kind: "queued", delivery: "bogus" })
+      .execute();
+    await expect(repo.history(a.id)).rejects.toThrow(`corrupt input ${a.id}`);
   });
 });

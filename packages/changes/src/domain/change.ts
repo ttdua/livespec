@@ -66,25 +66,28 @@ export type Change = Readonly<{
   version: number;
 }>;
 
-export type Actor = "user" | "agent" | "application";
+export const ACTORS = ["user", "agent", "application"] as const;
+export type Actor = (typeof ACTORS)[number];
 
-export type StepKind =
-  | "created"
-  | "context-amended"
-  | "started"
-  | "session-opened"
-  | "session-replaced"
-  | "phase-entered"
-  | "phase-returned"
-  | "dependency-wait"
-  | "paused"
-  | "resumed"
-  | "interrupted"
-  | "priority-changed"
-  | "dependencies-changed"
-  | "stuck-raised"
-  | "abandoned"
-  | "merged";
+export const STEP_KINDS = [
+  "created",
+  "context-amended",
+  "started",
+  "session-opened",
+  "session-replaced",
+  "phase-entered",
+  "phase-returned",
+  "dependency-wait",
+  "paused",
+  "resumed",
+  "interrupted",
+  "priority-changed",
+  "dependencies-changed",
+  "stuck-raised",
+  "abandoned",
+  "merged",
+] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
 
 /**
  * `detail` by step kind: `phase-returned`: the Stuck request id spent to pass the cap

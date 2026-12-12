@@ -1,5 +1,6 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, ItemVersion, SpecLock } from "../domain/records.ts";
+import { docItem } from "../domain/content.ts";
 import { compareCodePoints } from "../domain/text.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
 
@@ -28,15 +29,7 @@ class InMemoryTx implements DocsTx {
     return [...latest.values()]
       .filter((v) => !v.removed)
       .sort((a, b) => compareCodePoints(a.itemId, b.itemId))
-      .map(
-        (v) =>
-          ({
-            id: v.itemId,
-            kind: v.kind,
-            version: v.version,
-            content: structuredClone(v.content),
-          }) as DocItem,
-      );
+      .map((v) => docItem(v.itemId, v.kind, v.version, structuredClone(v.content)));
   }
 
   async history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]> {

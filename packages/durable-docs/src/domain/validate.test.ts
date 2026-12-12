@@ -20,7 +20,9 @@ function codesOf(issues: readonly ValidationIssue[]): ValidationCode[] {
 function one(docs: DocItem[], code: ValidationCode): ValidationIssue {
   const found = validate(docs).filter((i) => i.code === code);
   expect(found).toHaveLength(1);
-  return found[0] as ValidationIssue;
+  const [issue] = found;
+  if (issue === undefined) throw new Error(`no ${code} issue`);
+  return issue;
 }
 
 describe("validate: requirements", () => {

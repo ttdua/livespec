@@ -6,15 +6,15 @@ import { decideScope, scopeState } from "./scope.ts";
 import { FLOW, closedMerged, facts, notStarted, startedAt } from "./testkit.ts";
 
 const classes: RequestClass[] = ["defect", "clarification", "correction", "enhancement"];
-const TABLE: Record<ScopeState, ScopeOutcome[]> = {
-  "before-define-approved": ["amend", "amend", "amend", "amend"],
-  "define-approved": ["amend", "amend", "amend-back-to-define", "new-change"],
-  "plan-approved": ["amend", "amend", "ask", "new-change"],
-  closed: ["new-change", "new-change", "new-change", "new-change"],
-};
+const TABLE: readonly (readonly [ScopeState, ScopeOutcome[]])[] = [
+  ["before-define-approved", ["amend", "amend", "amend", "amend"]],
+  ["define-approved", ["amend", "amend", "amend-back-to-define", "new-change"]],
+  ["plan-approved", ["amend", "amend", "ask", "new-change"]],
+  ["closed", ["new-change", "new-change", "new-change", "new-change"]],
+];
 
 describe("decideScope", () => {
-  for (const [state, expected] of Object.entries(TABLE) as [ScopeState, ScopeOutcome[]][]) {
+  for (const [state, expected] of TABLE) {
     test(state, () => {
       expect(classes.map((c) => decideScope(state, c))).toEqual(expected);
     });

@@ -52,6 +52,12 @@ export type Harness = {
   seed(items: readonly SeedItem[], p?: ProjectId): Promise<DocId[]>;
 } & AsyncDisposable;
 
+/** A value that must exist (a destructured seed id, a lookup); throws otherwise. */
+export function must<T>(value: T | undefined | null): T {
+  if (value === undefined || value === null) throw new Error("expected a value, got none");
+  return value;
+}
+
 /** Value of a successful result; throws on a refusal. */
 export const unwrap = <T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T => {
   if (!r.ok) throw new Error(`unexpected refusal: ${JSON.stringify(r.error)}`);

@@ -19,7 +19,7 @@ function ev(key: string, init: Partial<KeyboardEventLike> = {}): KeyboardEventLi
   };
 }
 
-const target = (stub: object): EventTarget => stub as unknown as EventTarget;
+const target = (stub: object): EventTarget => Object.assign(new EventTarget(), stub);
 
 describe("matches", () => {
   test("plain key matches without modifiers only", () => {
@@ -87,7 +87,7 @@ describe("ShortcutTable", () => {
     table.add("global", "r", () => ran.push("r"));
     table.add("global", "mod+k", () => ran.push("k"));
     table.add("global", "esc", () => ran.push("esc"));
-    const target = { tagName: "TEXTAREA" } as unknown as EventTarget;
+    const target = Object.assign(new EventTarget(), { tagName: "TEXTAREA" });
     expect(table.dispatch(ev("r", { target }), null)).toBe(false);
     expect(table.dispatch(ev("k", { ctrlKey: true, target }), null)).toBe(true);
     expect(table.dispatch(ev("Escape", { target }), null)).toBe(true);

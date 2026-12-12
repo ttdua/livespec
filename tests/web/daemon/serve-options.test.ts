@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { defined, hookTimers } from "../support/helpers.ts";
 import {
   IDLE_TIMEOUT_SECONDS,
   serveOptions,
@@ -38,15 +39,7 @@ describe("serveOptions", () => {
   });
 
   test("a client abort aborts request.signal through the heartbeat wrapper", async () => {
-    const real = globalThis.setTimeout;
-    const realClear = globalThis.clearTimeout;
-    const live = new Set<unknown>();
-    globalThis.setTimeout = ((fn: () => void, ms?: number) => {
-      const id = real(() => (live.delete(id), fn()), ms);
-      if (ms === 60_000) live.add(id);
-      return id;
-    }) as unknown as typeof setTimeout;
-    globalThis.clearTimeout = ((id: never) => (live.delete(id), realClear(id))) as never;
+    const timers = hookTimers({ track: (ms) => ms === 60_000 });
     try {
       let signal: AbortSignal | undefined;
       const aborted = Promise.withResolvers<void>();
@@ -65,19 +58,18 @@ describe("serveOptions", () => {
       servers.push(server);
       const controller = new AbortController();
       const res = await fetch(`http://127.0.0.1:${server.port}/`, { signal: controller.signal });
-      const reader = res.body!.getReader();
+      const reader = defined(res.body).getReader();
       expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: hi\n\n");
       await sleep(50);
       expect(signal?.aborted).toBe(false);
-      expect(live.size).toBe(1);
+      expect(timers.live.size).toBe(1);
       controller.abort();
       await Promise.race([aborted.promise, sleep(5_000)]);
       expect(signal?.aborted).toBe(true);
       await sleep(50);
-      expect(live.size).toBe(0);
+      expect(timers.live.size).toBe(0);
     } finally {
-      globalThis.setTimeout = real;
-      globalThis.clearTimeout = realClear;
+      timers.restore();
     }
   });
 });

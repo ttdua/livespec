@@ -28,6 +28,9 @@ test("max is ignored", () => {
 });
 
 test("prototype keys are not levels", () => {
+  const probabilities = { high: 0.5, toString: 0.5, constructor: 0.5 };
+  // The point of the test is off-type level names; no typed value can express them.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- deliberately invalid levels
   const offered = ["high", "toString", "constructor"] as never;
-  expect(effortScore({ high: 0.5, toString: 0.5, constructor: 0.5 } as never, offered)).toBe(2);
+  expect(effortScore(probabilities, offered)).toBe(2);
 });

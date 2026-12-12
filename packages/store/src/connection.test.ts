@@ -91,8 +91,8 @@ describe("openStore", () => {
         expect(() => other.run("insert into t (id) values (1)")).toThrow(/locked|busy/);
       });
       other.run("insert into t (id) values (1)");
-      const rows = other.query("select count(*) as n from t").get() as { n: number };
-      expect(rows.n).toBe(1);
+      const rows = other.query<{ n: number }, []>("select count(*) as n from t").get();
+      expect(rows?.n).toBe(1);
     } finally {
       other.close();
       await db.destroy();

@@ -1,3 +1,4 @@
+import { defined } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { githubAccount, giteaAccount, type Connection } from "../domain/account.ts";
 import { FakeGhCli, FakeTeaLogins } from "../testing.ts";
@@ -5,7 +6,7 @@ import { readToken } from "./token-reader.ts";
 
 const at = new Date("2026-12-07T00:00:00Z");
 const gitea = (url = "https://git.example:3000", user = "dana"): Connection => ({
-  ...giteaAccount({ name: "work", url, user, token: "" })!,
+  ...defined(giteaAccount({ name: "work", url, user, token: "" })),
   connectedAt: at,
 });
 

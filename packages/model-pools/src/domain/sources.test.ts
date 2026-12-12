@@ -1,20 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import {
-  CAPABILITY_TAGS,
-  OPERATING_TRAITS,
-  idOf,
-  type ModelScoring,
-  type Scored,
-} from "@livespec/contracts";
+import { idOf, type ModelScoring } from "@livespec/contracts";
+import { uniformScores } from "../fakes/scores.ts";
 import { applyMeasuredLoss, applyScoring, applySeed } from "./sources.ts";
 import type { WorkerModel } from "./values.ts";
 
 const pi = idOf("agent", "pi");
-const SCORED: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
-
-function allScores(value: number): Record<Scored, number> {
-  return Object.fromEntries(SCORED.map((k) => [k, value])) as Record<Scored, number>;
-}
+const allScores = uniformScores;
 
 function base(overrides: Partial<WorkerModel> = {}): WorkerModel {
   return {

@@ -116,7 +116,7 @@ describe("ScriptedAgentSession", () => {
     const req = request("s");
     await fake.create(req);
     await fake.deliver(req.sessionId, { inputId: i1, text: "a" });
-    (fake.delivered(req.sessionId) as unknown[]).pop();
+    Reflect.apply(Array.prototype.pop, fake.delivered(req.sessionId), []);
     expect(fake.delivered(req.sessionId)).toHaveLength(1);
   });
 

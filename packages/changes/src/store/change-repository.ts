@@ -1,10 +1,10 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { ChangeRepository } from "../server/ports.ts";
 import { changeToRow, rowToChange, rowToStep, stepToRow } from "./rows.ts";
-import type { ChangesTables, ChangeTable } from "./schema.ts";
+import type { ChangesDb, ChangeTable } from "./schema.ts";
 
-export function sqliteChangeRepository(db: Kysely<ChangesTables>): ChangeRepository {
+export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository {
   async function hydrate(rows: readonly ChangeTable[]) {
     if (rows.length === 0) return [];
     const deps = await db
@@ -15,7 +15,7 @@ export function sqliteChangeRepository(db: Kysely<ChangesTables>): ChangeReposit
         "in",
         rows.map((r) => r.id),
       )
-      .orderBy("rowid" as never)
+      .orderBy(sql`rowid`)
       .execute();
     const byChange = new Map<string, string[]>();
     for (const d of deps)

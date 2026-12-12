@@ -28,7 +28,7 @@ export async function runHttpBackend(req: Request, cfg: CgiConfig): Promise<Resp
   const length = req.headers.get("content-length");
   if (length !== null) env.CONTENT_LENGTH = length;
 
-  let proc: ReturnType<typeof Bun.spawn>;
+  let proc: Bun.Subprocess<"ignore" | Request, "pipe", "pipe">;
   try {
     proc = Bun.spawn(["git", "http-backend"], {
       env,
@@ -40,8 +40,8 @@ export async function runHttpBackend(req: Request, cfg: CgiConfig): Promise<Resp
     throw new Error(`cannot run \`git http-backend\`; is git installed? ${String(cause)}`);
   }
   const [outBytes, stderr] = await Promise.all([
-    new Response(proc.stdout as ReadableStream).arrayBuffer(),
-    new Response(proc.stderr as ReadableStream).text(),
+    new Response(proc.stdout).arrayBuffer(),
+    new Response(proc.stderr).text(),
   ]);
   const out = Buffer.from(outBytes);
   const code = await proc.exited;

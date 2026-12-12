@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { docItem } from "./content.ts";
 import type { DocItem } from "./records.ts";
 import { applyDelta } from "./apply-delta.ts";
 import { capability, decision, deltaOp, requirement, term } from "./builders.ts";
@@ -13,7 +14,7 @@ describe("applyDelta", () => {
       [],
       [deltaOp({ itemId: t.id, kind: "glossary-term", op: "add", content: t.content })],
     );
-    expect(out).toEqual([{ ...t, version: 0 } as DocItem]);
+    expect(out).toEqual([{ ...t, version: 0 } satisfies DocItem]);
   });
 
   test("change replaces content and keeps version", () => {
@@ -23,7 +24,7 @@ describe("applyDelta", () => {
       [t],
       [deltaOp({ itemId: t.id, kind: "glossary-term", op: "change", content })],
     );
-    expect(out).toEqual([{ ...t, content } as DocItem]);
+    expect(out).toEqual([docItem(t.id, t.kind, t.version, content)]);
   });
 
   test("remove drops item", () => {

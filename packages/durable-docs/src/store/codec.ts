@@ -1,14 +1,12 @@
-import type { DocId } from "@livespec/contracts";
+import { isRecord, type DocId } from "@livespec/contracts";
 import { decodeStored } from "../domain/decode.ts";
-import type { DocKind, RequirementBase, StoredContent } from "../domain/records.ts";
+import type { ContentOf, DocKind, RequirementBase, StoredContent } from "../domain/records.ts";
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
+  if (isRecord(value)) {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value).sort()) {
-      out[key] = canonical((value as Record<string, unknown>)[key]);
-    }
+    for (const key of Object.keys(value).sort()) out[key] = canonical(value[key]);
     return out;
   }
   return value;
@@ -33,9 +31,24 @@ export function decodeContent(
   return decoded.value;
 }
 
+/** Decodes a version row's content: unlike an op, a stored decision always has its number. */
+export function decodeVersionContent(
+  itemId: DocId | string,
+  kind: DocKind,
+  json: string,
+): ContentOf<DocKind> {
+  const content = decodeContent("docs_versions", itemId, kind, json);
+  if (!("status" in content)) return content;
+  const { number } = content;
+  if (number === undefined) {
+    throw new Error(`docs_versions ${itemId}: stored decision has no number`);
+  }
+  return { ...content, number };
+}
+
 function isBase(x: unknown): x is RequirementBase {
-  if (typeof x !== "object" || x === null) return false;
-  const { itemId, version } = x as Record<string, unknown>;
+  if (!isRecord(x)) return false;
+  const { itemId, version } = x;
   return (
     typeof itemId === "string" &&
     itemId.length > 0 &&

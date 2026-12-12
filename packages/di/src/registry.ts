@@ -16,6 +16,8 @@ export function createRegistry(): Registry {
     bind<T>(token: Token<T>, binding: Binding<T>): Registry {
       if (built) throw new RegistryFrozenError();
       if (bindings.has(token)) throw new DuplicateBindingError(token);
+      // Binding<T> is not assignable to Binding<unknown> (the disposer is contravariant).
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- heterogeneous map stores erased bindings; resolve restores T through the token
       bindings.set(token, binding as Binding<unknown>);
       return registry;
     },

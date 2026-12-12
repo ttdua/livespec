@@ -1,6 +1,7 @@
 import {
   idOf,
   isOneOf,
+  isRecord,
   type ChangeId,
   type ProjectId,
   type SessionId,
@@ -48,6 +49,17 @@ function checked<T extends string>(values: readonly T[], id: string, what: strin
   return v;
 }
 
+function parseTarget(r: VerifyRunRow): VerifyTarget {
+  const raw: unknown = JSON.parse(r.target);
+  if (!isRecord(raw) || !isRecord(raw["ref"]) || raw["kind"] !== r.target_kind) {
+    throw new Error(
+      `corrupt verify_runs ${r.id}: target does not match target kind ${r.target_kind}`,
+    );
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape written by `insert` from a typed VerifyTarget; kind and ref were just checked
+  return raw as VerifyTarget;
+}
+
 function toRun(r: VerifyRunRow): VerifyRun {
   const finished = r.state === "finished";
   return {
@@ -57,7 +69,7 @@ function toRun(r: VerifyRunRow): VerifyRun {
     ...(r.unit_id === null ? {} : { unitId: idOf("unit", r.unit_id) as UnitId }),
     ...(r.session_id === null ? {} : { sessionId: idOf("session", r.session_id) as SessionId }),
     targetKind: checked(KINDS, r.id, "target kind", r.target_kind),
-    target: JSON.parse(r.target) as VerifyTarget,
+    target: parseTarget(r),
     ...(r.base_sha === null ? {} : { baseSha: r.base_sha }),
     command: r.command,
     timeoutMs: r.timeout_ms,

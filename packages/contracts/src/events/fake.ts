@@ -16,6 +16,7 @@ export class InMemoryEventBus implements EventBus {
   subscribe<T extends AppEventType>(type: T, h: EventHandler<AppEventOf<T>>): () => void;
   subscribe(type: "*", h: EventHandler<DomainEvent>): () => void;
   subscribe(type: EventType | AppEventType | "*", h: EventHandler<never>): () => void {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- overload implementation: the overloads guarantee `h` matches `type`
     return this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);
   }
 

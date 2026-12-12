@@ -20,7 +20,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "change.phase-entered": { changeId, phaseId: "p1", phaseKind: "build" },
   "change.abandoned": { changeId },
   "change.merged": { changeId, sha: "abc" },
-  "change.priority-changed": { changeId, priority: "high" as Priority },
+  "change.priority-changed": { changeId, priority: "high" satisfies Priority },
   "change.dependencies-changed": { changeId, dependsOn: [changeId] },
   "change.phase-returned": {
     changeId,
@@ -309,8 +309,7 @@ describe("event catalog", () => {
   });
 
   test("one payload sample per type builds an event of that type", () => {
-    const keys = Object.keys(samples) as EventType[];
-    const events: DomainEvent[] = keys.map((t) => build(t) as DomainEvent);
+    const events = EVENT_TYPES.map((t) => build(t));
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CloneOptions, GitAuth, ProjectId, Result } from "@livespec/contracts";
+import { idOf, type CloneOptions, type GitAuth, type Result } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -620,7 +620,7 @@ describe("commitDirectory", () => {
 });
 
 describe("RepoWorkspace clone events", () => {
-  const EVENTS = { projectId: "project-1" as ProjectId, host: "github.com" };
+  const EVENTS = { projectId: idOf("project", "project-1"), host: "github.com" };
   const types = (bus: InMemoryEventBus) => bus.published.map((e) => e.type);
   const payloads = (bus: InMemoryEventBus) =>
     bus.published.map((e) => e.payload as Record<string, unknown>);
@@ -660,8 +660,8 @@ describe("RepoWorkspace clone events", () => {
     });
     expect(payloads(bus).at(-2)).toMatchObject({ phase: "resolving", percent: 100 });
     for (const e of events) {
-      expect((e as { projectId: string }).projectId).toBe("project-1");
-      expect((e.payload as { repo: unknown }).repo).toEqual({
+      expect<unknown>("projectId" in e ? e.projectId : undefined).toBe("project-1");
+      expect("repo" in e.payload ? e.payload.repo : undefined).toEqual({
         host: "github.com",
         owner: "acme",
         name: "app",
@@ -839,7 +839,7 @@ describe("RepoWorkspace clone events", () => {
     } catch (error) {
       thrown = error;
     }
-    expect((thrown as Error)?.message).toBe("boom");
+    expect(thrown instanceof Error && thrown.message).toBe("boom");
     expect(armed.size).toBe(0);
     await new Promise((r) => setTimeout(r, 0));
     expect(types(bus)).not.toContain("project.clone-finished");

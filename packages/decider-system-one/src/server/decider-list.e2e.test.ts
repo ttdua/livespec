@@ -49,14 +49,14 @@ describe("decider list on SQLite", () => {
     // session: round-robin start rotates A, B, C
     const winners: string[] = [];
     for (let i = 0; i < 3; i++) {
-      for (const id of ["A", "B", "C"]) k.deciders[id]!.answerNext("session", sessionAnswer);
+      for (const id of ["A", "B", "C"]) k.decider(id).answerNext("session", sessionAnswer);
       const r = await k.list.decideSession(sessionRequest(), context(), rules);
       if (r.ok) winners.push(r.value.entry);
     }
     expect(winners).toEqual(["A", "B", "C"]);
 
     // build mode: fallback to rules
-    for (const id of ["A", "B", "C"]) k.deciders[id]!.failNext("buildMode", "timeout");
+    for (const id of ["A", "B", "C"]) k.decider(id).failNext("buildMode", "timeout");
     const build = await k.list.decideBuildMode(buildModeRequest, context(), () => ({
       buildMode: "inline",
       reason: "rules",
@@ -64,14 +64,14 @@ describe("decider list on SQLite", () => {
     expect(build.ok && [build.value.entry, build.value.failedEntries.length]).toEqual(["rules", 3]);
 
     // scoring: unavailable, still recorded
-    for (const id of ["A", "B", "C"]) k.deciders[id]!.failNext("scoring", "timeout");
+    for (const id of ["A", "B", "C"]) k.decider(id).failNext("scoring", "timeout");
     const scoring = await k.list.scoreModel(scoringRequest, context());
     expect(!scoring.ok && scoring.error.code).toBe("unavailable");
 
     // effort: answered once
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
-    k.deciders["B"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
-    k.deciders["C"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("B").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("C").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const first = await k.list.decideEffort(effortReq, context());
     expect(first.ok && first.value.source).toBe("decider");
 
@@ -98,14 +98,14 @@ describe("decider list on SQLite", () => {
     const store = await open();
     const one = await buildKit({ store, ids });
     await one.list.setStrategy("round-robin");
-    for (const id of ["A", "B", "C"]) one.deciders[id]!.answerNext("session", sessionAnswer);
+    for (const id of ["A", "B", "C"]) one.decider(id).answerNext("session", sessionAnswer);
     await one.list.decideSession(sessionRequest(), context(), rules);
-    for (const id of ["A", "B", "C"]) one.deciders[id]!.answerNext("session", sessionAnswer);
+    for (const id of ["A", "B", "C"]) one.decider(id).answerNext("session", sessionAnswer);
     const second = await one.list.decideSession(sessionRequest(), context(), rules);
     expect(second.ok && second.value.entry).toBe("B");
 
     const two = await buildKit({ store, ids });
-    for (const id of ["A", "B", "C"]) two.deciders[id]!.answerNext("session", sessionAnswer);
+    for (const id of ["A", "B", "C"]) two.decider(id).answerNext("session", sessionAnswer);
     const restarted = await two.list.decideSession(sessionRequest(), context(), rules);
     expect(restarted.ok && restarted.value.entry).toBe("A");
   });

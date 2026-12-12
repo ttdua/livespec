@@ -5,7 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, type AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
-import { runDaemon, type DaemonDeps } from "../../../apps/web/src/lib/server/daemon/daemon.ts";
+import {
+  runDaemon,
+  type DaemonDeps,
+  type RunningServer,
+} from "../../../apps/web/src/lib/server/daemon/daemon.ts";
+import type { FetchHandler } from "../../../apps/web/src/lib/server/daemon/guard.ts";
+import { DisposeOnlyScope, defined, hookTimers, stubServer } from "../support/helpers.ts";
 import type { Scope } from "@livespec/di";
 import { createRegistry } from "../../../apps/web/src/lib/server/daemon/shutdown.ts";
 
@@ -22,10 +28,12 @@ const exists = (p: string) =>
     () => false,
   );
 
-const fakeScope = (onDispose: () => void): Scope =>
-  ({
-    dispose: async () => onDispose(),
-  }) as unknown as Scope;
+const fakeScope = (onDispose: () => void): Scope => new DisposeOnlyScope(onDispose);
+
+const fakeServer = (port: number | undefined, stops: (boolean | undefined)[]): RunningServer => ({
+  port,
+  stop: async (force?: boolean) => void stops.push(force),
+});
 
 function setup(
   over: Partial<DaemonDeps> & {
@@ -50,7 +58,7 @@ function setup(
   let onExit: (code: number) => void = () => {};
   // Resolves on the first exit call; shutdown runs asynchronously after a signal.
   const exited = new Promise<number>((resolve) => (onExit = resolve));
-  let fetchFn: DaemonDeps["handler"] | undefined;
+  let fetchFn: FetchHandler | undefined;
   const deps: DaemonDeps = {
     loadConfig: async () =>
       testAppConfig({
@@ -69,10 +77,7 @@ function setup(
       calls.serve.push(port);
       if (busy.includes(port)) throw Object.assign(new Error("in use"), { code: "EADDRINUSE" });
       fetchFn = fetch;
-      return {
-        port,
-        stop: async (force?: boolean) => void calls.stops.push(force),
-      } as unknown as Bun.Server<undefined>;
+      return fakeServer(port, calls.stops);
     },
     spawn: (cmd, args) => {
       calls.spawn.push([cmd, ...args]);
@@ -101,7 +106,9 @@ function setup(
     registry: createRegistry(),
     ...depOver,
   };
-  return { deps, calls, signals, exited, fetchFn: () => fetchFn! };
+  const signal = (name: string) => defined(signals[name], `${name} handler`)();
+  const fetchApp = (request: Request) => defined(fetchFn, "fetch handler")(request, stubServer());
+  return { deps, calls, signal, exited, fetchFn: () => fetchApp };
 }
 
 const URL_RE = /^http:\/\/127\.0\.0\.1:4317\/$/;
@@ -112,13 +119,12 @@ describe("runDaemon", () => {
     await runDaemon(t.deps);
     expect(t.calls.out[0]).toBe("Listening on http://127.0.0.1:4317/");
     expect(t.calls.spawn).toHaveLength(1);
-    const url = t.calls.spawn[0]![1]!;
+    const url = defined(defined(t.calls.spawn[0])[1]);
     expect(url).toBe("http://127.0.0.1:4317/");
     const rec = JSON.parse(await readFile(instanceFile(), "utf8"));
     expect(rec).toEqual({ pid: process.pid, port: 4317 });
     const res = await t.fetchFn()(
       new Request("http://127.0.0.1:4317/", { headers: { host: "127.0.0.1:4317" } }),
-      {} as never,
     );
     expect(res.status).toBe(200);
   });
@@ -155,7 +161,7 @@ describe("runDaemon", () => {
     const t = setup();
     await runDaemon(t.deps);
     expect(t.calls.serve).toHaveLength(0);
-    expect(t.calls.spawn[0]![1]).toBe("http://127.0.0.1:4400/");
+    expect(defined(t.calls.spawn[0])[1]).toBe("http://127.0.0.1:4400/");
     expect(t.calls.exit).toEqual([0]);
   });
 
@@ -226,11 +232,7 @@ describe("runDaemon", () => {
 
   test("server without port → stop(true), release, exit 1", async () => {
     const t = setup({
-      serve: () =>
-        ({
-          port: undefined,
-          stop: async (f?: boolean) => void t.calls.stops.push(f),
-        }) as unknown as Bun.Server<undefined>,
+      serve: () => fakeServer(undefined, t.calls.stops),
     });
     await runDaemon(t.deps);
     expect(t.calls.stops).toContain(true);
@@ -243,21 +245,17 @@ describe("runDaemon", () => {
     await runDaemon(t.deps);
     const ok = await t.fetchFn()(
       new Request("http://127.0.0.1:5555/x", { headers: { host: "127.0.0.1:5555" } }),
-      {} as never,
     );
     expect(ok.status).toBe(200);
     const denied = await t.fetchFn()(
       new Request("http://127.0.0.1:4317/x", { headers: { host: "127.0.0.1:4317" } }),
-      {} as never,
     );
     expect(denied.status).toBe(403);
   });
 
   test("a stream through the guard gets heartbeats", async () => {
-    const real = globalThis.setTimeout;
     // Shrinks the 15 s heartbeat interval so the test does not wait for it.
-    globalThis.setTimeout = ((fn: () => void, ms?: number) =>
-      real(fn, ms === 15_000 ? 20 : ms)) as unknown as typeof setTimeout;
+    const timers = hookTimers({ delay: (ms) => (ms === 15_000 ? 20 : ms), track: () => false });
     try {
       const stream = new ReadableStream<Uint8Array>();
       const t = setup({
@@ -266,14 +264,13 @@ describe("runDaemon", () => {
       await runDaemon(t.deps);
       const res = await t.fetchFn()(
         new Request("http://127.0.0.1:4317/live", { headers: { host: "127.0.0.1:4317" } }),
-        {} as never,
       );
       expect(res.body).not.toBe(stream);
-      const reader = res.body!.getReader();
+      const reader = defined(res.body).getReader();
       expect(new TextDecoder().decode((await reader.read()).value)).toBe(": heartbeat\n\n");
       await reader.cancel();
     } finally {
-      globalThis.setTimeout = real;
+      timers.restore();
     }
   });
 
@@ -283,7 +280,7 @@ describe("runDaemon", () => {
     registry.add("h", () => void ran.push("h"));
     const t = setup({ registry });
     await runDaemon(t.deps);
-    t.signals.SIGTERM!();
+    t.signal("SIGTERM");
     await t.exited;
     expect(ran).toEqual(["h"]);
     expect(await exists(instanceFile())).toBe(false);
@@ -309,7 +306,7 @@ describe("runDaemon", () => {
     const t = setup();
     const base = t.deps.serve;
     t.deps.serve = (port, fetch) => {
-      t.signals.SIGTERM!();
+      t.signal("SIGTERM");
       return base(port, fetch);
     };
     await runDaemon(t.deps);
@@ -323,16 +320,15 @@ describe("runDaemon", () => {
   test("signal while recording prints nothing and opens no browser", async () => {
     const t = setup();
     let reads = 0;
-    t.deps.serve = () =>
-      ({
-        get port() {
-          reads += 1;
-          // Second read binds the port, after the early `stopping` check and before `record`.
-          if (reads === 2) t.signals.SIGTERM!();
-          return 5555;
-        },
-        stop: async (force?: boolean) => void t.calls.stops.push(force),
-      }) as unknown as Bun.Server<undefined>;
+    t.deps.serve = () => ({
+      get port() {
+        reads += 1;
+        // Second read binds the port, after the early `stopping` check and before `record`.
+        if (reads === 2) t.signal("SIGTERM");
+        return 5555;
+      },
+      stop: async (force?: boolean) => void t.calls.stops.push(force),
+    });
     await runDaemon(t.deps);
     await t.exited;
     expect(t.calls.out).toHaveLength(0);
@@ -385,7 +381,7 @@ describe("runDaemon", () => {
         t.calls.dispose += 1;
       });
     await runDaemon(t.deps);
-    t.signals.SIGTERM!();
+    t.signal("SIGTERM");
     await t.exited;
     expect(t.calls.order.indexOf("hook")).toBeLessThan(t.calls.order.indexOf("dispose"));
     expect(t.calls.dispose).toBe(1);
@@ -395,7 +391,7 @@ describe("runDaemon", () => {
   test("signal during compose disposes the new container", async () => {
     const t = setup();
     t.deps.compose = async () => {
-      t.signals.SIGTERM!();
+      t.signal("SIGTERM");
       await Bun.sleep(5);
       return fakeScope(() => void (t.calls.dispose += 1));
     };

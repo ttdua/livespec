@@ -22,7 +22,7 @@ export function createProgressParser(onProgress: (p: CloneProgress) => void): {
   function line(text: string): void {
     const match = LINE.exec(text);
     if (match === null) return;
-    const phase = PHASES[match[1] as string];
+    const phase = PHASES[match[1] ?? ""];
     const percent = Number(match[2]);
     if (phase === undefined || percent > 100) return;
     if (percent < (highest.get(phase) ?? 0)) return;

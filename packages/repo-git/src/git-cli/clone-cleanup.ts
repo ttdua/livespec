@@ -1,5 +1,6 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { errnoCode } from "./fs-errors.ts";
 
 const SWEEPS = 3;
 const SWEEP_DELAY_MS = 50;
@@ -25,7 +26,7 @@ export async function targetState(target: string): Promise<TargetState> {
   try {
     return (await readdir(target)).length === 0 ? "empty" : "occupied";
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "occupied";
+    return errnoCode(error) === "ENOENT" ? "absent" : "occupied";
   }
 }
 

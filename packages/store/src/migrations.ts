@@ -48,8 +48,7 @@ export async function migrateToLatest<DB>(
   const provider: MigrationProvider = {
     getMigrations: async () => Object.assign({}, ...modules.map((m) => m.migrations)),
   };
-  // Migrator is typed over Kysely<any>; migrations never see the typed schema.
-  const migrator = new Migrator({ db: db as Kysely<any>, provider });
+  const migrator = new Migrator({ db, provider });
   const { error, results } = await migrator.migrateToLatest();
   if (error) throw error;
   return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);

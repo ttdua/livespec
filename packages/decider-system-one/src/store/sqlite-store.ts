@@ -1,5 +1,5 @@
-import { domainError, err, ok } from "@livespec/contracts";
-import type { Kysely } from "kysely";
+import { domainError, err, isRecord, ok } from "@livespec/contracts";
+import { sql, type Kysely } from "kysely";
 import { EFFORT_SEED, validateParameters } from "../domain/effort-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
 import type { DeciderStore } from "../server/ports.ts";
@@ -13,7 +13,7 @@ const STRATEGIES: readonly DeciderStrategy[] = ["ordered", "round-robin", "rando
 /** True when the error is a primary-key or unique violation, the duplicate-row case. */
 function isDuplicateKey(error: unknown): boolean {
   return (
-    error instanceof Error && DUPLICATE_CODES.includes((error as { code?: string }).code ?? "")
+    error instanceof Error && isRecord(error) && DUPLICATE_CODES.includes(String(error["code"]))
   );
 }
 
@@ -24,8 +24,8 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .selectFrom("decider_entries")
         .selectAll()
         .orderBy("position")
-        // Kysely does not type SQLite's implicit rowid, hence the cast.
-        .orderBy((eb) => eb.ref("rowid" as never))
+        // Kysely does not type SQLite's implicit rowid, hence the raw reference.
+        .orderBy(sql`rowid`)
         .execute();
       return rows.map(parseStoredEntry);
     },
@@ -148,8 +148,8 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .selectAll()
         .where("change_id", "=", changeId)
         .orderBy("occurred_at")
-        // Kysely does not type SQLite's implicit rowid, hence the cast.
-        .orderBy((eb) => eb.ref("rowid" as never))
+        // Kysely does not type SQLite's implicit rowid, hence the raw reference.
+        .orderBy(sql`rowid`)
         .execute();
       return rows.map(parseStoredDecision);
     },

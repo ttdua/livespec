@@ -7,10 +7,10 @@ import { failingMarkRead, failOnceMarkDelivered, type InputsTestbed } from "../t
 const setup = testbeds();
 
 const stateEvents = (t: InputsTestbed) =>
-  t.bus.published.filter((e) => e.type === "input.state-changed") as Extract<
-    DomainEvent,
-    { type: "input.state-changed" }
-  >[];
+  t.bus.published.filter(
+    (e): e is Extract<DomainEvent, { type: "input.state-changed" }> =>
+      e.type === "input.state-changed",
+  );
 
 describe("acknowledge events", () => {
   test("Refused or repeated changes publish nothing", async () => {
@@ -80,10 +80,10 @@ describe("delivery events", () => {
     const s = await t.openSession("s-1", "running");
     await enqueue(t, s, "notice");
     let again: Promise<unknown> | undefined;
-    t.bus.subscribe("input.state-changed", () => {
+    t.bus.subscribe("input.state-changed", async () => {
       if (again !== undefined) return;
       again = t.delivery.deliver(s, { wake: true });
-      return again as Promise<void>;
+      await again;
     });
     expect((await t.delivery.deliver(s, { wake: true })).ok).toBe(true);
     expect(again).toBeDefined();
@@ -177,8 +177,8 @@ describe("lifecycle events", () => {
     await t.delivery.settled(s);
     must(await t.queue.acknowledge(id));
     must(await t.queue.acknowledge(id));
-    const mine = t.bus.published.filter((e) => (e.payload as { inputId?: unknown }).inputId === id);
-    expect(mine.map((e) => [e.type, (e.payload as { state?: string }).state])).toEqual([
+    const mine = t.bus.published.filter((e) => "inputId" in e.payload && e.payload.inputId === id);
+    expect(mine.map((e) => [e.type, "state" in e.payload ? e.payload.state : undefined])).toEqual([
       ["input.queued", undefined],
       ["input.state-changed", "delivered"],
       ["input.state-changed", "read"],

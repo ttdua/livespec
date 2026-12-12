@@ -1,5 +1,6 @@
+import { defined, nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
-import { domainError, err, idOf, ok } from "@livespec/contracts";
+import { domainError, err, idOf, ok, type BusEvent } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
 import { githubAccount, giteaAccount, type Connection } from "../domain/account.ts";
 import { giteaFix } from "../domain/fixes.ts";
@@ -18,9 +19,15 @@ import { createTokenSource } from "./token-source.ts";
 const at = new Date("2026-12-07T00:00:00Z");
 const bob: Connection = { ...githubAccount({ host: "github.com", user: "bob" }), connectedAt: at };
 const work = (url = "https://git.example:3000"): Connection => ({
-  ...giteaAccount({ name: "work", url, user: "dana", token: "" })!,
+  ...defined(giteaAccount({ name: "work", url, user: "dana", token: "" })),
   connectedAt: at,
 });
+
+function changedKeys(events: readonly BusEvent[]): string[] {
+  return events.flatMap((e) =>
+    e.type === "forge.connection-changed" ? [e.payload.connectionKey] : [],
+  );
+}
 
 function setup() {
   const gh = new FakeGhCli();
@@ -328,11 +335,11 @@ describe("check all", () => {
     expect(outcomes.map((o) => o.result.ok)).toEqual([true, false, true]);
     expect(outcomes.map((o) => o.ref)).toEqual(three.map((c) => c.ref));
     expect((await stored(repo)).map((x) => x !== undefined)).toEqual([true, false, true]);
-    const second = outcomes[1]!.result;
+    const second = nth(outcomes, 1).result;
     expect(!second.ok && second.error.code).toBe("unauthorized");
-    const keys = bus.published.map((e) => (e.payload as { connectionKey: string }).connectionKey);
+    const keys = changedKeys(bus.published);
     expect(keys).toHaveLength(2);
-    expect(keys.toSorted()).toEqual([three[0]!.ref, three[2]!.ref].toSorted());
+    expect(keys.toSorted()).toEqual([nth(three, 0).ref, nth(three, 2).ref].toSorted());
   });
 
   test("Empty list", async () => {
@@ -345,7 +352,7 @@ describe("check all", () => {
     const { repo, bus, scopeCheck } = setupMany();
     for (const c of many) await repo.add(c);
     await scopeCheck.checkAll(many);
-    const keys = bus.published.map((e) => (e.payload as { connectionKey: string }).connectionKey);
+    const keys = changedKeys(bus.published);
     expect(keys.toSorted()).toEqual(many.map((c) => c.ref).toSorted());
   });
 
@@ -355,14 +362,14 @@ describe("check all", () => {
     for (const c of three) await repo.add(c);
     const save = repo.saveReport.bind(repo);
     repo.saveReport = async (ref, report, checkedAt) => {
-      if (ref === three[1]!.ref) throw new Error("db down tok-u2");
+      if (ref === nth(three, 1).ref) throw new Error("db down tok-u2");
       return save(ref, report, checkedAt);
     };
     githubScopes.set("github.com", ok(["repo", "read:org"]));
     const outcomes = await scopeCheck.checkAll(three);
     expect(outcomes.map((o) => o.ref)).toEqual(three.map((c) => c.ref));
     expect(outcomes.map((o) => o.result.ok)).toEqual([true, false, true]);
-    const second = outcomes[1]!.result;
+    const second = nth(outcomes, 1).result;
     expect(!second.ok && second.error.code).toBe("unavailable");
     expect((await stored(repo)).map((x) => x !== undefined)).toEqual([true, false, true]);
     expect(bus.published).toHaveLength(2);

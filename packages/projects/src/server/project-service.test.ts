@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, idOf, ok, type IdGenerator, type ProjectId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  idOf,
+  isRecord,
+  ok,
+  type IdGenerator,
+  type ProjectId,
+} from "@livespec/contracts";
 import type { WorkflowPackGuard } from "./guard.ts";
 import { apiRepo, setupServices } from "./test-support.ts";
 
@@ -99,10 +107,10 @@ describe("changeSettings", () => {
   test("every invalid field is reported", async () => {
     const { s, p } = await added();
     const r = await s.projects.changeSettings(p.id, 1, { planGate: "sometimes", mode: "turbo" });
-    const paths =
-      !r.ok && r.error.code === "invalid-settings"
-        ? (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path)
-        : [];
+    const issues = !r.ok && isRecord(r.error.details) ? r.error.details.issues : [];
+    const paths = Array.isArray(issues)
+      ? issues.map((i) => (isRecord(i) ? i.path : undefined))
+      : [];
     expect(paths).toContain("settings.planGate");
     expect(paths).toContain("settings.mode");
     expect(must(await s.projects.history(p.id))).toHaveLength(1);
@@ -195,9 +203,10 @@ describe("list", () => {
     const projectIds = ["project-z", "project-a"];
     let n = 0;
     let e = 0;
-    const ids = {
-      next: (kind: string) => (kind === "project" ? projectIds[n++] : `${kind}-${++e}`),
-    } as IdGenerator;
+    const ids: IdGenerator = {
+      next: (kind) =>
+        idOf(kind, kind === "project" ? (projectIds[n++] ?? "none") : `${kind}-${++e}`),
+    };
     const s = await setup({ ids });
     const a = must(await s.projects.add(apiRepo()));
     s.clock.advance(1);

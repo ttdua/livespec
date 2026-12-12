@@ -22,7 +22,7 @@ const fileDsn = viewWith({ file: { telemetry: { dsn: DSN } } });
 const envDsn = viewWith({ env: { telemetry: { dsn: DSN } } });
 
 /** Tests pass deliberately invalid keys or values; the type admits only known scalars. */
-const asPatch = (value: unknown): SettingsPatch => value as SettingsPatch;
+const asPatch = (value: unknown): SettingsPatch => JSON.parse(JSON.stringify(value));
 
 const envRefusal = (field: SettingField) => ({
   field,

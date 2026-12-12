@@ -1,9 +1,4 @@
-import {
-  domainError,
-  type DomainError,
-  type PhaseKind,
-  type SessionRole,
-} from "@livespec/contracts";
+import { type DomainError, type PhaseKind, type SessionRole } from "@livespec/contracts";
 import type { CheckName } from "./catalog.ts";
 
 export const GATES = ["human", "self", "escalating"] as const;
@@ -50,9 +45,7 @@ export type InvalidManifest = DomainError<"invalid-manifest"> & {
 
 export function invalidManifest(issues: readonly ManifestIssue[]): InvalidManifest {
   const summary = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-  return domainError("invalid-manifest", `invalid manifest: ${summary}`, {
-    issues,
-  }) as InvalidManifest;
+  return { code: "invalid-manifest", message: `invalid manifest: ${summary}`, details: { issues } };
 }
 
 export type SkillReference = Readonly<{ path: string; name: string }>;

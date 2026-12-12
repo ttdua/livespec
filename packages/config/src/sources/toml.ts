@@ -1,6 +1,6 @@
 import { parse } from "@decimalturn/toml-patch";
 import * as v from "valibot";
-import { err, ok, type Result } from "@livespec/contracts";
+import { err, isRecord, ok, type Result } from "@livespec/contracts";
 import { SECTIONS, type ConfigFileValues, type Scalar, type Section } from "../app-config.ts";
 import type { ConfigIssue } from "../errors.ts";
 import { FIELDS, fieldPath } from "../fields.ts";
@@ -9,7 +9,7 @@ const SOURCE = "config.toml";
 
 export type ParsedConfigToml = {
   /** The full parsed document, including unknown keys; used by the patcher. */
-  raw: Record<string, unknown>;
+  raw: Readonly<Record<string, unknown>>;
   values: ConfigFileValues;
 };
 
@@ -25,13 +25,9 @@ function syntaxIssue(error: unknown): ConfigIssue {
   return { source: SOURCE, path: "", message };
 }
 
-function isTable(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function readSection(
   section: Section,
-  table: Record<string, unknown>,
+  table: Readonly<Record<string, unknown>>,
   issues: ConfigIssue[],
 ): Record<string, Scalar> {
   const out: Record<string, Scalar> = {};
@@ -40,7 +36,7 @@ function readSection(
     const value = table[field.fileKey];
     if (value === undefined) continue;
     const checked = v.safeParse(field.schema, value);
-    if (checked.success) out[field.fileKey] = checked.output as Scalar;
+    if (checked.success) out[field.fileKey] = checked.output;
     else issues.push({ source: SOURCE, path: fieldPath(field), message: field.rule });
   }
   return out;
@@ -48,18 +44,19 @@ function readSection(
 
 /** Parses and validates `config.toml`; unknown keys and sections are ignored. */
 export function parseConfigToml(text: string): Result<ParsedConfigToml, ConfigIssue[]> {
-  let raw: Record<string, unknown>;
+  let raw: unknown;
   try {
-    raw = parse(text) as Record<string, unknown>;
+    raw = parse(text);
   } catch (error) {
     return err([syntaxIssue(error)]);
   }
+  if (!isRecord(raw)) return err([syntaxIssue(undefined)]);
   const values: ConfigFileValues = {};
   const issues: ConfigIssue[] = [];
   for (const section of SECTIONS) {
     const table = raw[section];
     if (table === undefined) continue;
-    if (!isTable(table)) {
+    if (!isRecord(table)) {
       issues.push({ source: SOURCE, path: section, message: "must be a table" });
       continue;
     }

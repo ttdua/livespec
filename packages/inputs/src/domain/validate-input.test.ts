@@ -17,7 +17,7 @@ function code(raw: unknown): string | undefined {
 describe("validateNewInput", () => {
   test("valid instruction passes", () => {
     const r = validateNewInput(valid);
-    expect(r.ok && r.value).toEqual(valid as never);
+    expect<unknown>(r.ok && r.value).toEqual(valid);
   });
   test("unknown class", () => {
     expect(code({ ...valid, class: "chat" })).toBe("invalid-input");

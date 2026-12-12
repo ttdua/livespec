@@ -18,7 +18,7 @@ describeChangeRepositoryContract("sqlite", async () => {
 });
 
 describeChangeRepositoryContract("in-memory", async () => ({
-  repo: inMemoryChangeRepositories()(undefined as never),
+  repo: inMemoryChangeRepositories()(),
   dispose: async () => {},
 }));
 
@@ -35,6 +35,34 @@ describe("sqlite specifics", () => {
       } finally {
         await reopened.destroy();
       }
+    } finally {
+      await store.dispose();
+    }
+  });
+
+  test("a corrupt priority makes the read throw naming the change", async () => {
+    const store = await createTestStore<Db>({ modules: [changesMigrations] });
+    try {
+      const repo = sqliteChangeRepositories(store.db);
+      await repo.insert(changeOf("a", "alpha"));
+      await store.db.updateTable("change").set({ priority: "someday" }).execute();
+      await expect(repo.get(idOf("change", "a"))).rejects.toThrow("corrupt priority for change a");
+    } finally {
+      await store.dispose();
+    }
+  });
+
+  test("a corrupt step kind makes the timeline read throw naming the change", async () => {
+    const store = await createTestStore<Db>({ modules: [changesMigrations] });
+    try {
+      const repo = sqliteChangeRepositories(store.db);
+      const change = changeOf("a", "alpha");
+      await repo.insert(change);
+      await repo.appendSteps([
+        { changeId: change.id, seq: 1, kind: "created", at: new Date(1), actor: "user" },
+      ]);
+      await store.db.updateTable("change_step").set({ kind: "exploded" }).execute();
+      await expect(repo.timeline(change.id)).rejects.toThrow("change a");
     } finally {
       await store.dispose();
     }

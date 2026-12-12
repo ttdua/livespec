@@ -1,12 +1,15 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
 
-export type DocKind =
-  | "capability"
-  | "requirement"
-  | "product"
-  | "constraints"
-  | "glossary-term"
-  | "decision";
+export const DOC_KINDS = [
+  "capability",
+  "requirement",
+  "product",
+  "constraints",
+  "glossary-term",
+  "decision",
+] as const;
+
+export type DocKind = (typeof DOC_KINDS)[number];
 
 export type DocsErrorCode =
   | "invalid-op"

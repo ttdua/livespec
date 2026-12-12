@@ -32,7 +32,7 @@ export function parseStatus(text: string): Pick<GitStatus, "branch" | "changed">
   const header = entries.shift() ?? "";
   const changed: string[] = [];
   for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i] as string;
+    const entry = entries[i] ?? "";
     changed.push(entry.slice(3));
     if (entry[0] === "R" || entry[0] === "C") i++;
   }

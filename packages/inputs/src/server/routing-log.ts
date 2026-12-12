@@ -69,7 +69,10 @@ async function record(
       );
     }
     uow.recordEvent(messageRouted(deps, projectId, messageId, valid.value.routing));
-    return ok((await routing.find(projectId, messageId)) as RoutingRecord);
+    const stored = await routing.find(projectId, messageId);
+    if (stored === undefined)
+      throw new Error(`routing ${projectId}/${messageId} vanished after insert`);
+    return ok(stored);
   });
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
@@ -87,7 +90,9 @@ async function redirect(
     const { routing } = reposFor(deps.repos, uow);
     if (!(await routing.appendRedirect(p, m, valid.value, deps.clock.now()))) return notFound(p, m);
     uow.recordEvent(messageRouted(deps, p, m, valid.value));
-    return ok((await routing.find(p, m)) as RoutingRecord);
+    const stored = await routing.find(p, m);
+    if (stored === undefined) throw new Error(`routing ${p}/${m} vanished after redirect`);
+    return ok(stored);
   });
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;

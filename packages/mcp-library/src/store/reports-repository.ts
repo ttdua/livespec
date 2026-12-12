@@ -1,6 +1,8 @@
+import { isRecord } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { RuntimeReport } from "../domain/values.ts";
-import { isRecord, isStrings, parseJson } from "./json.ts";
+import { isStrings, parseJson } from "./json.ts";
 import type { McpLibraryTables } from "./schema.ts";
 
 export type StoredReport = { reportedAt: string; report: RuntimeReport };
@@ -9,7 +11,7 @@ const isServers = (v: unknown): v is RuntimeReport["servers"] =>
   Array.isArray(v) &&
   v.every((s) => isRecord(s) && typeof s.name === "string" && isStrings(s.tools));
 
-export function reportsRepository(db: Kysely<McpLibraryTables>) {
+export function reportsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {
     /** Replaces any earlier report of the agent. */
     async saveReport(agentId: string, reportedAt: string, report: RuntimeReport): Promise<void> {

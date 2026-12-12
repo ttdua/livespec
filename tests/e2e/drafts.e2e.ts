@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { isRecord } from "@livespec/contracts";
 import { getDraft, resetFixture, saveDraft } from "./support/fixture.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -10,7 +11,10 @@ async function fillDraft(page: Page, key: string, notes: string): Promise<void> 
   await top(page).getByRole("radio").first().click();
   await top(page).getByLabel("Notes").fill(notes);
   await expect
-    .poll(async () => ((await getDraft(page, key)) as { notes?: string } | null)?.notes)
+    .poll(async () => {
+      const draft = await getDraft(page, key);
+      return isRecord(draft) ? draft.notes : undefined;
+    })
     .toBe(notes);
 }
 

@@ -4,7 +4,7 @@ import {
   createFactRepository,
   SettingsRepository,
   SqliteUsage,
-  type UsageTables,
+  type UsageDb,
 } from "../store/index.ts";
 import { validateUsageSettings } from "../domain/settings.ts";
 import type { UsageDeps } from "./deps.ts";
@@ -53,8 +53,7 @@ export function createRetentionSweep(deps: RetentionSweepDeps): RetentionSweep {
     await deps.beforeDelete?.();
     const cutoff = new Date(deps.clock.now().getTime() - value.retentionDays * DAY_MS);
     return deps.db.transaction().execute(async (trx) => {
-      // The transaction only adds outbox tables to the usage ones; the repositories use the latter.
-      const handle = trx as unknown as Kysely<UsageTables>;
+      const handle: Kysely<UsageDb> = trx;
       return {
         records: await new SqliteUsage(handle).deleteBefore(cutoff),
         facts: await createFactRepository(handle).deleteBefore(cutoff),

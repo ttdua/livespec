@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { describe, expect, test } from "bun:test";
 import { startDaemonTelemetry, type SentryBunModule } from "./daemon.ts";
 import type { TelemetrySettings } from "./settings.ts";
@@ -11,8 +12,8 @@ const settings: TelemetrySettings = {
 };
 
 function stubModule(flush: boolean) {
-  const calls = { init: [] as Record<string, unknown>[], close: [] as number[] };
-  const mod = {
+  const calls = { init: [] as unknown[], close: [] as number[] };
+  const stub = {
     init: (o: Record<string, unknown>) => void calls.init.push(o),
     startSpan: (_o: unknown, fn: (s: unknown) => unknown) =>
       fn({ setAttribute() {}, setStatus() {} }),
@@ -21,8 +22,10 @@ function stubModule(flush: boolean) {
     getTraceData: () => ({ "sentry-trace": "t" }),
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     close: (t: number) => (calls.close.push(t), Promise.resolve(flush)),
-  } as unknown as SentryBunModule;
-  return { mod, calls };
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- partial stub of the SDK module (startSpanManual, getActiveSpan, withActiveSpan are unused here)
+  const mod = stub as unknown as SentryBunModule;
+  return { mod, stub, calls };
 }
 
 describe("startDaemonTelemetry", () => {
@@ -30,14 +33,14 @@ describe("startDaemonTelemetry", () => {
     const { mod, calls } = stubModule(true);
     await startDaemonTelemetry(settings, { load: async () => mod });
     expect(calls.init).toHaveLength(1);
-    const o = calls.init[0] as {
-      dsn: string;
-      initialScope: { tags: { service: string } };
-      integrations: (d: { name: string }[]) => { name: string }[];
-    };
-    expect(o.dsn).toBe(settings.dsn);
-    expect(o.initialScope.tags.service).toBe("daemon");
-    expect(o.integrations([{ name: "BunServer" }, { name: "Http" }])).toEqual([{ name: "Http" }]);
+    const o = calls.init[0];
+    expect(o).toMatchObject({
+      dsn: settings.dsn,
+      initialScope: { tags: { service: "daemon" } },
+    });
+    const integrations = isRecord(o) ? o.integrations : undefined;
+    if (typeof integrations !== "function") throw new Error("integrations is not a function");
+    expect(integrations([{ name: "BunServer" }, { name: "Http" }])).toEqual([{ name: "Http" }]);
   });
 
   test("close() flushes with 2000ms", async () => {
@@ -54,9 +57,8 @@ describe("startDaemonTelemetry", () => {
   });
 
   test("close() resolves when the SDK close rejects", async () => {
-    const { mod } = stubModule(true);
-    (mod as unknown as { close: () => Promise<boolean> }).close = () =>
-      Promise.reject(new Error("flush failed"));
+    const { mod, stub } = stubModule(true);
+    stub.close = () => Promise.reject(new Error("flush failed"));
     const t = await startDaemonTelemetry(settings, { load: async () => mod });
     await expect(t.close()).resolves.toBeUndefined();
   });

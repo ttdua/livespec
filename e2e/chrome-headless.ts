@@ -10,6 +10,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BrowserProvider } from "@e2e-dev/web";
+import { isRecord } from "@livespec/contracts";
 
 const HOST = "127.0.0.1";
 // CI runners (Ubuntu 24.04) restrict the user namespaces the Chrome sandbox needs; e2e.config.ts
@@ -94,8 +95,11 @@ async function waitForEndpoint(
       const res = await fetch(`http://${HOST}:${port}/json/version`, {
         signal: AbortSignal.timeout(500),
       });
-      if (res.ok)
-        return ((await res.json()) as { webSocketDebuggerUrl: string }).webSocketDebuggerUrl;
+      if (res.ok) {
+        const version: unknown = await res.json();
+        if (isRecord(version) && typeof version.webSocketDebuggerUrl === "string")
+          return version.webSocketDebuggerUrl;
+      }
     } catch {
       // not listening yet
     }
@@ -108,14 +112,15 @@ async function waitForEndpoint(
 
 function stop({ child, profile }: Running): Promise<void> {
   const cleanup = () => rmSync(profile, { recursive: true, force: true });
-  if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) {
+  const pid = child.pid;
+  if (child.exitCode !== null || child.signalCode !== null || pid === undefined) {
     cleanup();
     return Promise.resolve();
   }
   const signalGroup = (sig: NodeJS.Signals) => {
     try {
       if (process.platform === "win32") child.kill(sig);
-      else process.kill(-child.pid!, sig);
+      else process.kill(-pid, sig);
     } catch {
       // already gone
     }

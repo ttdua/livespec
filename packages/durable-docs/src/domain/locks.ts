@@ -1,11 +1,6 @@
 import type { ChangeId, DocId } from "@livespec/contracts";
-import type {
-  CapabilityContent,
-  DeltaOp,
-  DocItem,
-  RequirementContent,
-  SpecLock,
-} from "./records.ts";
+import { capabilityIdOf, capabilityNameOf } from "./content.ts";
+import type { DeltaOp, DocItem, SpecLock } from "./records.ts";
 import { compareCodePoints } from "./text.ts";
 
 export type WantedLock = Omit<SpecLock, "changeId">;
@@ -15,10 +10,9 @@ function livingItem(living: readonly DocItem[], id: DocId): DocItem | undefined 
 }
 
 function requirementLock(op: DeltaOp, living: readonly DocItem[]): WantedLock {
-  const stored = op.content as RequirementContent | null;
   const existing = livingItem(living, op.itemId);
   const capabilityId =
-    stored?.capabilityId ??
+    capabilityIdOf(op.content) ??
     (existing?.kind === "requirement" ? existing.content.capabilityId : null);
   return { projectId: op.projectId, key: op.itemId, scope: "item", capabilityId };
 }
@@ -27,7 +21,7 @@ function capabilityScope(op: DeltaOp, living: readonly DocItem[]): "item" | "cap
   if (op.op === "remove") return "capability";
   if (op.op === "add") return "item";
   const existing = livingItem(living, op.itemId);
-  const name = (op.content as CapabilityContent | null)?.name;
+  const name = capabilityNameOf(op.content);
   return existing?.kind === "capability" && name !== undefined && name !== existing.content.name
     ? "capability"
     : "item";

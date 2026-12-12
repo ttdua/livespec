@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "@livespec/contracts";
+import { err, isRecord, ok, type Result } from "@livespec/contracts";
 import { invalidUsageSettings, type InvalidUsageSettings } from "./issues.ts";
 
 export type UsageSettings = { readonly retentionDays: number };
@@ -10,7 +10,7 @@ export const DEFAULT_USAGE_SETTINGS: UsageSettings = { retentionDays: 92 };
 export const MAX_RETENTION_DAYS = 3650;
 
 export function validateUsageSettings(raw: unknown): Result<UsageSettings, InvalidUsageSettings> {
-  const days = (raw as { retentionDays?: unknown } | null)?.retentionDays;
+  const days = isRecord(raw) ? raw.retentionDays : undefined;
   if (
     typeof days !== "number" ||
     !Number.isInteger(days) ||

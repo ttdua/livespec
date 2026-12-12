@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { recordAt } from "../support/helpers.ts";
 import { itemsOf, startFakeIngest, traceOf } from "../../support/fake-ingest.ts";
 import { launchServer, remoteUrl } from "../../support/web-binary.ts";
 
@@ -7,8 +8,7 @@ setDefaultTimeout(60_000);
 const TRACE_ID = "0123456789abcdef0123456789abcdef";
 const PARENT_SPAN = "0123456789abcdef";
 
-const tagsOf = (payload: Record<string, unknown>) =>
-  (payload.tags ?? {}) as Record<string, unknown>;
+const tagsOf = (payload: Record<string, unknown>) => recordAt(payload, "tags");
 
 /**
  * A `command` is called with `POST` and JSON `{ "payload": "" }` (empty payload = no argument), and

@@ -1,5 +1,6 @@
 import type { DocId } from "@livespec/contracts";
-import type { DeltaOp, RequirementBase, RequirementContent } from "../domain/records.ts";
+import { capabilityIdOf } from "../domain/content.ts";
+import type { DeltaOp, RequirementBase } from "../domain/records.ts";
 import { compareCodePoints } from "../domain/text.ts";
 import type { WriteContext } from "./checks.ts";
 import type { Merged } from "./merge-op.ts";
@@ -9,10 +10,6 @@ export type Cascade = {
   readonly put: DeltaOp | undefined;
   readonly drop: readonly DocId[];
 };
-
-function capabilityOf(content: unknown): DocId | undefined {
-  return (content as RequirementContent | null)?.capabilityId;
-}
 
 /** Living requirements of a capability with their versions, by id. */
 export function livingRequirementsOf(
@@ -27,8 +24,8 @@ export function livingRequirementsOf(
 
 /** Capability of a requirement op; a remove has no content, so it comes from the living item. */
 function opCapability(op: DeltaOp, living: WriteContext["living"]): DocId | undefined {
-  if (op.op !== "remove") return capabilityOf(op.content);
-  return capabilityOf(living.find((i) => i.id === op.itemId)?.content);
+  if (op.op !== "remove") return capabilityIdOf(op.content);
+  return capabilityIdOf(living.find((i) => i.id === op.itemId)?.content);
 }
 
 function ownRequirementOps(capabilityId: DocId, ctx: WriteContext): readonly DocId[] {

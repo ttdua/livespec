@@ -1,3 +1,5 @@
+import { ok } from "@livespec/contracts";
+import type { GithubHttp, GithubRequest } from "../../src/github/http.ts";
 import { describe, expect, test } from "bun:test";
 import { createSandbox, fixtureMode } from "./sandbox.ts";
 
@@ -22,18 +24,18 @@ describe("fixtureMode", () => {
 describe("createSandbox", () => {
   test("creates ref and commit per call", async () => {
     const calls: string[] = [];
-    const http = {
-      request: async (r: { method: string; path: string; body?: unknown }) => {
+    const http: GithubHttp = {
+      request: async <T>(r: GithubRequest) => {
         calls.push(`${r.method} ${r.path} ${JSON.stringify(r.body ?? null)}`);
-        return {
-          ok: true,
-          value: { status: 200, headers: new Headers(), body: { object: { sha: "S" } } },
-        };
+        // The sandbox reads only `object.sha` of the ref answer.
+        const body = { object: { sha: "S" } };
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic T of the port; the stub answers the one shape the sandbox asks for
+        return ok({ status: 200, headers: new Headers(), body: body as T });
       },
-      all: async () => ({ ok: true, value: [] }),
+      all: async () => ok([]),
     };
     const sb = createSandbox({
-      http: http as never,
+      http,
       repo: { owner: "acme", name: "app" },
       baseBranch: "main",
       runId: "r1",

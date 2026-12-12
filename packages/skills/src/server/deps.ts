@@ -28,16 +28,12 @@ export type SkillLibraryDeps = {
 
 export type SkillsUnit = UnitOfWork<OutboxTables & SkillsTables, never>;
 
-/**
- * Repository bound to the unit's transaction. Kysely cannot relate
- * `Transaction<OutboxTables & SkillsTables>` to `Kysely<SkillsTables>`;
- * the former only adds tables, so the narrowing is safe.
- */
+/** Repository bound to the unit's transaction. */
 export function reposFor(uow: SkillsUnit): SkillsRepository {
-  return skillsRepository(uow.trx as unknown as Kysely<SkillsTables>);
+  return skillsRepository(uow.trx);
 }
 
 /** Repository for reads outside a unit. Never call it while a unit is open: the store has one connection. */
 export function readRepos(db: SkillLibraryDeps["db"]): SkillsRepository {
-  return skillsRepository(db as unknown as Kysely<SkillsTables>);
+  return skillsRepository(db);
 }

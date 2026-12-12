@@ -42,8 +42,8 @@ describe("discoverSkills", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error.code).toBe("invalid-skill");
-    const issues = (r.error.details as { issues: { path: string }[] }).issues;
-    expect(issues.map((i) => i.path)).toContain("b/SKILL.md");
+    if (r.error.code !== "invalid-skill") throw new Error("expected invalid-skill");
+    expect(r.error.details.issues.map((i) => i.path)).toContain("b/SKILL.md");
   });
 
   test("no SKILL.md gives no-skills", () => {
@@ -58,7 +58,8 @@ describe("discoverSkills", () => {
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    const paths = (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path);
+    if (r.error.code !== "invalid-skill") throw new Error("expected invalid-skill");
+    const paths = r.error.details.issues.map((i) => i.path);
     expect(paths).toContain("a/SKILL.md");
     expect(paths).toContain("b/SKILL.md");
   });

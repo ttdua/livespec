@@ -15,6 +15,9 @@ function issuePaths(r: Result<WorkerAgent, InvalidAgent>): string[] {
   return r.ok ? [] : r.error.details.issues.map((i) => i.path);
 }
 
+/** Tests pass deliberately wrong `args`; the type admits only string arrays. */
+const wrongArgs = (value: unknown): string[] => JSON.parse(JSON.stringify(value));
+
 describe("validateNewAgent", () => {
   test("reserved id is refused", () => {
     const r = validateNewAgent({ ...VALID, id: "pi-ai" });
@@ -57,7 +60,7 @@ describe("validateAgentPatch", () => {
 
   test("non-array args are refused with path args, not spread", () => {
     for (const args of ["abc", 5, {}]) {
-      const r = validateNewAgent({ ...VALID, args: args as unknown as string[] });
+      const r = validateNewAgent({ ...VALID, args: wrongArgs(args) });
       expect(r.ok).toBe(false);
       expect(!r.ok && r.error.code).toBe("invalid-agent");
       expect(issuePaths(r)).toEqual(["args"]);
@@ -74,7 +77,7 @@ describe("validateAgentPatch", () => {
   test("non-array patch args are refused with path args, not spread", () => {
     const agent = value(validateNewAgent(VALID));
     for (const args of ["abc", 5, {}]) {
-      const r = validateAgentPatch(agent, { args: args as unknown as string[] });
+      const r = validateAgentPatch(agent, { args: wrongArgs(args) });
       expect(!r.ok && r.error.code).toBe("invalid-agent");
       expect(issuePaths(r)).toEqual(["args"]);
     }

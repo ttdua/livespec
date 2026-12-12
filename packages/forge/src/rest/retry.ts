@@ -140,6 +140,8 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
     const parsed = parseJson(raw.value.text);
     if (!parsed.ok)
       return fail("unavailable", `${label} ${r.op} answered ${raw.value.status} without JSON`);
+    // The caller names the body shape it expects; the wire gives `unknown` and TS cannot check `T`.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic T is an unchecked caller contract
     return ok({ status: raw.value.status, headers: raw.value.headers, body: parsed.value as T });
   }
 

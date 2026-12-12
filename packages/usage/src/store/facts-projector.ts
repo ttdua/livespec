@@ -119,7 +119,8 @@ export function createUsageFactsProjector<DB extends UsageTables>(): Projector<D
   return {
     name: "usage-facts",
     async project(trx, events) {
-      // A Transaction<DB> with DB extends UsageTables only adds tables; narrowing is safe.
+      // TypeScript cannot relate Transaction<DB> (DB extends UsageTables) to Kysely<UsageTables>; DB only adds tables.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic Kysely variance limitation
       const db = trx as unknown as Db;
       for (const event of events) await apply(db, event);
     },

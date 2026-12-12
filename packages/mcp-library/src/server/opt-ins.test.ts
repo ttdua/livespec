@@ -51,7 +51,8 @@ describe("opt-ins", () => {
 
   test("Unknown phase kind is refused", async () => {
     const { library } = await setup();
-    const r = await library.optIn(p1, "docs", { phaseKinds: ["nope" as never] });
+    // @ts-expect-error deliberately not a phase kind
+    const r = await library.optIn(p1, "docs", { phaseKinds: ["nope"] });
     expect(codeOf(r)).toBe("invalid-setting");
   });
 

@@ -1,12 +1,6 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
-import type {
-  DecisionContent,
-  DeltaOp,
-  DocItem,
-  RequirementContent,
-  StoredContent,
-  WriteContent,
-} from "../domain/records.ts";
+import { capabilityIdOf, decisionNumberOf, positionOf } from "../domain/content.ts";
+import type { DeltaOp, DocKind, StoredContent } from "../domain/records.ts";
 import type { CheckedWrite, WriteContext } from "./checks.ts";
 
 /** Effect of one write on the change's delta. */
@@ -23,27 +17,25 @@ function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
     ...ctx.living.map((i) => i.content),
     ...ctx.ops.filter((o) => o.op !== "remove").map((o) => o.content),
   ]
-    .filter((c) => (c as RequirementContent | null)?.capabilityId === capabilityId)
-    .map((c) => (c as RequirementContent).position);
+    .filter((c) => capabilityIdOf(c) === capabilityId)
+    .map((c) => positionOf(c) ?? 0);
   return Math.max(0, ...positions) + 1;
 }
 
 /** Position and number come from what the item already is; a new requirement goes last. */
-function storedContent(w: CheckedWrite, ctx: WriteContext): StoredContent<DeltaOp["kind"]> {
-  const content = w.content as WriteContent<DeltaOp["kind"]>;
-  const before: DocItem["content"] | undefined =
-    (w.own?.content as DocItem["content"] | null) ?? w.living?.content;
-  if (w.kind === "requirement") {
-    const c = content as WriteContent<"requirement">;
-    const position =
-      (before as RequirementContent | undefined)?.position ?? nextPosition(c.capabilityId, ctx);
-    return { ...c, position };
+function storedContent(w: CheckedWrite, ctx: WriteContext): StoredContent<DocKind> {
+  const content = w.content;
+  if (content === null) throw new Error(`${w.op} write of a ${w.kind} has no content`);
+  const before = w.own?.content ?? w.living?.content;
+  if ("capabilityId" in content) {
+    const position = positionOf(before) ?? nextPosition(content.capabilityId, ctx);
+    return { ...content, position };
   }
-  if (w.kind === "decision") {
-    const number = (before as Partial<DecisionContent> | undefined)?.number;
+  if ("status" in content) {
+    const number = decisionNumberOf(before);
     return number === undefined ? content : { ...content, number };
   }
-  return content as StoredContent<DeltaOp["kind"]>;
+  return content;
 }
 
 function opKind(w: CheckedWrite): DeltaOp["op"] {

@@ -1,4 +1,5 @@
-import type { PhaseKind, SessionRole } from "@livespec/contracts";
+import { isOneOf, PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { Limits } from "../domain/values.ts";
 import { isStrings, parseJson } from "./json.ts";
@@ -9,10 +10,18 @@ export type StoredOptIn = Limits & { serverName: string };
 const encode = (v: readonly string[] | null): string | null =>
   v === null ? null : JSON.stringify(v);
 
-const decode = <T extends string>(text: string | null, owner: string): readonly T[] | null =>
-  text === null ? null : (parseJson(text, owner, isStrings) as T[]);
+const decode = <const T extends readonly string[]>(
+  allowed: T,
+  text: string | null,
+  owner: string,
+): readonly T[number][] | null => {
+  if (text === null) return null;
+  const isKnown = (v: unknown): v is T[number][] =>
+    isStrings(v) && v.every((x) => isOneOf(allowed, x));
+  return parseJson(text, owner, isKnown);
+};
 
-export function optInsRepository(db: Kysely<McpLibraryTables>) {
+export function optInsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {
     async upsertOptIn(projectId: string, serverName: string, l: Limits): Promise<void> {
       const values = { roles: encode(l.roles), phase_kinds: encode(l.phaseKinds) };
@@ -42,8 +51,8 @@ export function optInsRepository(db: Kysely<McpLibraryTables>) {
         const owner = `project_mcp_servers ${r.project_id}/${r.server_name}`;
         return {
           serverName: r.server_name,
-          roles: decode<SessionRole>(r.roles, `${owner} roles`),
-          phaseKinds: decode<PhaseKind>(r.phase_kinds, `${owner} phase_kinds`),
+          roles: decode(SESSION_ROLES, r.roles, `${owner} roles`),
+          phaseKinds: decode(PHASE_KINDS, r.phase_kinds, `${owner} phase_kinds`),
         };
       });
     },

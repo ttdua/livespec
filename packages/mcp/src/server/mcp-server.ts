@@ -16,7 +16,7 @@ export function buildServer(
     tools: registry.list(binding.role).map((t) => ({
       name: t.name,
       description: t.description,
-      inputSchema: t.inputSchema as { type: "object"; [key: string]: unknown },
+      inputSchema: { ...t.inputSchema },
     })),
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) =>

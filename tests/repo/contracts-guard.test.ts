@@ -126,7 +126,8 @@ function reachable(files: SourceFile[], entry: string): SourceFile[] {
   const seen = new Set<string>();
   const queue = [`${SRC}${entry}`];
   while (queue.length > 0) {
-    const path = queue.pop() as string;
+    const path = queue.pop();
+    if (path === undefined) break;
     if (seen.has(path)) continue;
     seen.add(path);
     const text = byPath.get(path)?.text;

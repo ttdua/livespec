@@ -70,7 +70,7 @@ const kinds = ["change", "requirement", "issue"] as const;
 test("Batch resolution runs one query per kind", async () => {
   const db = await newDb();
   const refs = Array.from({ length: 50 }, (_, i) => ({
-    kind: kinds[i % 3]!,
+    kind: kinds[i % kinds.length] ?? "change",
     id: `i${i}`,
     version: 1,
   }));

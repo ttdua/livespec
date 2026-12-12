@@ -3,8 +3,9 @@ import { admits, validateLimits } from "./limits.ts";
 
 describe("validateLimits", () => {
   test("empty roles and unknown roles are refused", () => {
-    for (const input of [{ roles: [] }, { roles: ["designer"] }] as never[]) {
-      const r = validateLimits(input);
+    // @ts-expect-error deliberately not a session role
+    const unknownRole = validateLimits({ roles: ["designer"] });
+    for (const r of [validateLimits({ roles: [] }), unknownRole]) {
       expect(!r.ok && r.error.code).toBe("invalid-setting");
     }
   });

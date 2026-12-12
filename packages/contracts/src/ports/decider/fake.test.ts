@@ -31,7 +31,17 @@ describe("ScriptedDecider", () => {
     decider.failNext("effort", "timeout");
     const effort = await decider.decideEffort(effortReq);
     expect(!effort.ok && effort.error.code).toBe("timeout");
-    const session = await decider.decideSession({} as never);
+    const session = await decider.decideSession({
+      requestId: "r",
+      role: "implementer",
+      needs: [],
+      mode: "standard",
+      frontierAllowed: false,
+      attempt: 1,
+      triedModels: [],
+      candidates: [],
+      offeredEfforts: ["low"],
+    });
     expect(!session.ok && session.error.code).toBe("unavailable");
   });
 
@@ -73,7 +83,7 @@ describe("ScriptedDecider", () => {
     });
     const result = await decider.decideSession(req);
     if (!result.ok) throw new Error("expected ok");
-    (result.value.model as { modelId: string }).modelId = "changed";
+    Reflect.set(result.value.model, "modelId", "changed");
     expect(req.candidates[0]?.model.modelId).toBe("m");
   });
 

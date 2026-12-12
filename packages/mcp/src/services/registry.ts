@@ -14,7 +14,12 @@ export class ToolRegistrationError extends Error {
   }
 }
 
-export type ListedTool = Readonly<{ name: string; description: string; inputSchema: JsonSchema }>;
+export type ObjectJsonSchema = JsonSchema & { readonly type: "object" };
+export type ListedTool = Readonly<{
+  name: string;
+  description: string;
+  inputSchema: ObjectJsonSchema;
+}>;
 
 export type ToolRegistry = {
   register(tool: AnyTool): void;
@@ -28,7 +33,7 @@ function refuse(tool: string, reason: string): never {
   throw new ToolRegistrationError(tool, reason);
 }
 
-function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): JsonSchema {
+function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): ObjectJsonSchema {
   const { name } = tool;
   if (typeof name !== "string" || !NAME.test(name)) refuse(String(name), "invalid name");
   if (existing.has(name)) refuse(name, "already registered");
@@ -40,11 +45,11 @@ function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): JsonSc
   if (inputSchema["type"] !== "object") refuse(name, "args must be an object schema");
   const bad = forbiddenParameter(inputSchema);
   if (bad) refuse(name, `${bad.rule} parameter ${bad.key}`);
-  return inputSchema;
+  return { ...inputSchema, type: "object" };
 }
 
 export function createToolRegistry(): ToolRegistry {
-  const tools = new Map<string, { tool: AnyTool; inputSchema: JsonSchema }>();
+  const tools = new Map<string, { tool: AnyTool; inputSchema: ObjectJsonSchema }>();
   return {
     register(tool) {
       const inputSchema = validate(tool, tools);

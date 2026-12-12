@@ -53,9 +53,9 @@ async function api(baseUrl: string, token: string, path: string, init?: RequestI
 
 /** Squash commit on main must carry the recorded merge title. */
 async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean> {
-  const cassette = (await Bun.file(TMP).json()) as {
+  const cassette: {
     exchanges: { request: { method: string; path: string; body?: Record<string, unknown> } }[];
-  };
+  } = await Bun.file(TMP).json();
   const merge = cassette.exchanges.find(
     (e) => e.request.method === "POST" && /\/pulls\/\d+\/merge$/.test(e.request.path),
   );
@@ -69,7 +69,7 @@ async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean>
     `merge-title check: request carries merge_title_field=${JSON.stringify(title)}, merge_message_field ${typeof message === "string" ? "present" : "MISSING"}`,
   );
   const res = await api(baseUrl, token, `/repos/${USER}/${REPO}/commits?sha=main&limit=50`);
-  const commits = (await res.json()) as { commit: { message: string } }[];
+  const commits: { commit: { message: string } }[] = await res.json();
   const found = commits.some((c) => c.commit.message.split("\n")[0] === title);
   console.log(
     `merge-title check: squash commit on main with title ${JSON.stringify(title)}: ${found ? "FOUND" : "NOT FOUND"}`,

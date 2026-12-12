@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { UsageRecord } from "@livespec/contracts";
+import { idOf, type UsageRecord } from "@livespec/contracts";
 import { costOf, type RecordCost } from "./cost.ts";
 import { aggregate } from "./aggregate.ts";
 import type { ResolvedPrice } from "./prices.ts";
@@ -61,7 +61,7 @@ describe("aggregate", () => {
   test("provider is the model id prefix, else the agent id", () => {
     const records = [
       usageRecord({ modelId: "anthropic/claude-x" }),
-      usageRecord({ modelId: "gpt-y", agentId: "codex" as UsageRecord["agentId"] }),
+      usageRecord({ modelId: "gpt-y", agentId: idOf("agent", "codex") }),
     ];
     const result = aggregate(records, priced, "provider", "UTC");
     expect(result.rows.map((r) => r.key)).toEqual(["anthropic", "codex"]);
@@ -111,22 +111,22 @@ describe("aggregate", () => {
   });
 
   test("steps of one session keep their own phase and unit", () => {
-    const session = "session-1" as UsageRecord["sessionId"];
+    const session = idOf("session", "session-1");
     const records = [
       usageRecord({
         sessionId: session,
         phaseKind: "build",
-        unitId: "unit-a" as UsageRecord["unitId"],
+        unitId: idOf("unit", "unit-a"),
       }),
       usageRecord({
         sessionId: session,
         phaseKind: "build",
-        unitId: "unit-a" as UsageRecord["unitId"],
+        unitId: idOf("unit", "unit-a"),
       }),
       usageRecord({
         sessionId: session,
         phaseKind: "review",
-        unitId: "unit-b" as UsageRecord["unitId"],
+        unitId: idOf("unit", "unit-b"),
       }),
     ];
     const result = aggregate(records, priced, "phase", "UTC");
@@ -147,9 +147,7 @@ describe("aggregate", () => {
 
   test("provider of model id `anthropic/` is `anthropic`, with an empty model", () => {
     // parseModelId splits at the first `/`: provider `anthropic`, model `` (empty).
-    const records = [
-      usageRecord({ modelId: "anthropic/", agentId: "codex" as UsageRecord["agentId"] }),
-    ];
+    const records = [usageRecord({ modelId: "anthropic/", agentId: idOf("agent", "codex") })];
     const result = aggregate(records, priced, "provider", "UTC");
     expect(result.rows.map((r) => r.key)).toEqual(["anthropic"]);
   });

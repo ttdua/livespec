@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { MODE_TARGETS } from "@livespec/decider";
 
 /** Target tier mix of a project mode (an entry of `MODE_TARGETS`). */
@@ -10,20 +11,18 @@ export type DeciderContext = {
 
 const MIX_KEYS = ["basic", "broad", "deep", "frontierCap"] as const;
 
+const isFinite2 = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
 const EMPTY_MIX: ModeTarget = { basic: 0, broad: 0, deep: 0, frontierCap: 0 };
 
 function emptyContext(): DeciderContext {
   return { targetMix: { ...EMPTY_MIX }, riskSignals: [] };
 }
 
+const recordOrNull = (v: unknown) => (isRecord(v) ? v : null);
+
 export function encodeDeciderContext(context: DeciderContext): string {
   return JSON.stringify({ targetMix: context.targetMix, riskSignals: context.riskSignals });
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }
 
 /** Never throws: a missing or malformed value gives an empty context. */
@@ -35,16 +34,15 @@ export function decodeDeciderContext(raw: string | undefined): DeciderContext {
   } catch {
     return emptyContext();
   }
-  const top = asRecord(parsed);
-  const mix = asRecord(top?.["targetMix"]);
+  const top = recordOrNull(parsed);
+  const mix = recordOrNull(top?.["targetMix"]);
   const signals = top?.["riskSignals"];
   if (mix === null || !Array.isArray(signals)) return emptyContext();
-  if (!signals.every((s) => typeof s === "string")) return emptyContext();
-  const numbers = MIX_KEYS.map((k) => mix[k]);
-  if (!numbers.every((n) => typeof n === "number" && Number.isFinite(n))) return emptyContext();
-  const [basic, broad, deep, frontierCap] = numbers as [number, number, number, number];
-  return {
-    targetMix: { basic, broad, deep, frontierCap },
-    riskSignals: signals as string[],
-  };
+  const [basic, broad, deep, frontierCap] = MIX_KEYS.map((k) => mix[k]);
+  if (!isFinite2(basic) || !isFinite2(broad) || !isFinite2(deep) || !isFinite2(frontierCap)) {
+    return emptyContext();
+  }
+  const riskSignals = signals.filter((s): s is string => typeof s === "string");
+  if (riskSignals.length !== signals.length) return emptyContext();
+  return { targetMix: { basic, broad, deep, frontierCap }, riskSignals };
 }

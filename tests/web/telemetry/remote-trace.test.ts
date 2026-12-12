@@ -1,6 +1,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isRecord } from "@livespec/contracts";
+import { arrayAt, bodyOf, numberAt, parseRecord } from "../support/helpers.ts";
 import { type Item, itemsOf, startFakeIngest, traceOf } from "../../support/fake-ingest.ts";
 import { launchServer, remoteUrl, waitFor } from "../../support/web-binary.ts";
 
@@ -30,8 +32,9 @@ function streamSpansOf(root: Item, items: Item[]) {
   ].filter((s) => s.trace_id === trace.trace_id);
 }
 
-type Span = { description?: string; op?: string; status?: string; parent_span_id?: string };
-const spansOf = (payload: Record<string, unknown>) => (payload.spans ?? []) as Span[];
+type Span = Readonly<Record<string, unknown>>;
+const spansOf = (payload: Record<string, unknown>): Span[] =>
+  arrayAt(payload, "spans").filter(isRecord);
 const transactions = (items: Item[]) => items.filter((i) => i.type === "transaction");
 const requestTransaction = (items: Item[], name: string) =>
   transactions(items).find((i) => i.payload.transaction === name);
@@ -70,7 +73,7 @@ test("remote calls and live streams reach the ingest under their function names"
       headers: { accept: "text/event-stream" },
       signal: client.signal,
     });
-    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    const reader = bodyOf(stream).getReader();
     expect(new TextDecoder().decode((await reader.read()).value)).toStartWith("data: ");
     const liveRequest = `GET ${live.pathname}`;
     const liveRoot = await waitFor(
@@ -130,7 +133,7 @@ test("remote calls and live streams reach the ingest under their function names"
       parent_span_id: rootTrace.span_id,
     });
     // Ended on close, not with the request span (both timestamps from the server's clock).
-    const streamEnd = Number((streamSpan as { timestamp?: unknown }).timestamp);
+    const streamEnd = numberAt(streamSpan, "timestamp");
     expect(streamEnd - Number(liveRoot.payload.timestamp)).toBeGreaterThanOrEqual(
       (HOLD_MS * 0.8) / 1000,
     );
@@ -145,7 +148,7 @@ test("remote calls and live streams reach the ingest under their function names"
     const lines = log
       .trim()
       .split("\n")
-      .map((line) => JSON.parse(line) as Record<string, unknown>);
+      .map((line) => parseRecord(line));
     const validation = lines.filter((l) => l.msg === "remote validation failed");
     expect(validation).toHaveLength(1);
     expect(validation[0]).toMatchObject({ level: "debug", call: `${ATTENTION}/waitingForYou` });
@@ -176,10 +179,12 @@ test("dialog calls getItem and watchItems are traced under their function names"
   try {
     const getUrl = remoteUrl(server.base, ITEM, "getItem", [{ kind: 1, id: 2 }, "unknown", "a"]);
     const got = await fetch(getUrl);
-    const body = (await got.json()) as { type: string; data: string };
+    const body = await got.json();
+    if (!isRecord(body) || typeof body.data !== "string")
+      throw new Error("expected a remote result");
     expect(body.type).toBe("result");
     // Kit wraps the value; the unknown kind resolves to `null` (devalue slot 1 of the result).
-    expect((JSON.parse(body.data) as unknown[])[1]).toBeNull();
+    expect(arrayAt({ v: JSON.parse(body.data) }, "v")[1]).toBeNull();
 
     const watchUrl = remoteUrl(server.base, ITEM, "watchItems", [[1], UNKNOWN_REF, "unknown", "a"]);
     const client = new AbortController();
@@ -187,7 +192,7 @@ test("dialog calls getItem and watchItems are traced under their function names"
       headers: { accept: "text/event-stream" },
       signal: client.signal,
     });
-    const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+    const reader = bodyOf(stream).getReader();
     expect(new TextDecoder().decode((await reader.read()).value)).toStartWith("data: ");
     const watchRoot = await waitFor(
       () => requestTransaction(itemsOf(ingest.envelopes()), `GET ${watchUrl.pathname}`),
@@ -214,7 +219,7 @@ test("dialog calls getItem and watchItems are traced under their function names"
       op: "http.server.stream",
       status: "ok",
     });
-    const end = Number((streamSpans[0] as { timestamp?: unknown }).timestamp);
+    const end = numberAt(streamSpans[0], "timestamp");
     expect(end - Number(watchRoot.payload.timestamp)).toBeGreaterThanOrEqual(
       (HOLD_MS * 0.8) / 1000,
     );

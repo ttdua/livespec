@@ -1,10 +1,13 @@
 import { domainError, err, ok } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { AppSettingsRepository } from "../server/ports.ts";
 import { appHistoryToRow, parseAppSettings, rowToAppHistory } from "./rows.ts";
 import type { ProjectsTables } from "./schema.ts";
 
-export function sqliteAppSettingsRepository(db: Kysely<ProjectsTables>): AppSettingsRepository {
+export function sqliteAppSettingsRepository(
+  db: Kysely<OutboxTables & ProjectsTables>,
+): AppSettingsRepository {
   return {
     async get() {
       const row = await db

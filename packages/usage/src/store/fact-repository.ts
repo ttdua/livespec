@@ -1,11 +1,10 @@
 import {
+  idOf,
   isOneOf,
   PHASE_KINDS,
   REQUEST_KINDS,
   type ChangeId,
-  type EventId,
   type ProjectId,
-  type RequestId,
   type UnitId,
 } from "@livespec/contracts";
 import type { Kysely, Selectable } from "kysely";
@@ -23,7 +22,7 @@ import type {
   UsageDecisionsTable,
   UsageRequestsTable,
   UsageReviewsTable,
-  UsageTables,
+  UsageDb,
   UsageUnitAttemptsTable,
 } from "./schema.ts";
 
@@ -80,9 +79,9 @@ function stringArray(table: string, id: string, what: string, json: string): str
 }
 
 const toChange = (r: Selectable<UsageChangeEventsTable>): ChangeFact => ({
-  eventId: r.event_id as EventId,
-  projectId: r.project_id as ProjectId,
-  changeId: r.change_id as ChangeId,
+  eventId: idOf("event", r.event_id),
+  projectId: idOf("project", r.project_id),
+  changeId: idOf("change", r.change_id),
   kind: checked(CHANGE_FACT_KINDS, "usage_change_events", r.event_id, "kind", r.kind),
   ...(r.phase_kind === null
     ? {}
@@ -93,19 +92,19 @@ const toChange = (r: Selectable<UsageChangeEventsTable>): ChangeFact => ({
 });
 
 const toRequest = (r: Selectable<UsageRequestsTable>): RequestFact => ({
-  requestId: r.request_id as RequestId,
-  projectId: r.project_id as ProjectId,
-  ...(r.change_id === null ? {} : { changeId: r.change_id as ChangeId }),
+  requestId: idOf("request", r.request_id),
+  projectId: idOf("project", r.project_id),
+  ...(r.change_id === null ? {} : { changeId: idOf("change", r.change_id) }),
   kind: checked(REQUEST_KINDS, "usage_requests", r.request_id, "kind", r.kind),
   openedAt: new Date(r.opened_at),
   ...(r.answered_at === null ? {} : { answeredAt: new Date(r.answered_at) }),
 });
 
 const toReview = (r: Selectable<UsageReviewsTable>): ReviewFact => ({
-  eventId: r.event_id as EventId,
-  projectId: r.project_id as ProjectId,
-  changeId: r.change_id as ChangeId,
-  ...(r.unit_id === null ? {} : { unitId: r.unit_id as UnitId }),
+  eventId: idOf("event", r.event_id),
+  projectId: idOf("project", r.project_id),
+  changeId: idOf("change", r.change_id),
+  ...(r.unit_id === null ? {} : { unitId: idOf("unit", r.unit_id) }),
   phaseKind: checked(PHASE_KINDS, "usage_reviews", r.event_id, "phase", r.phase_kind),
   ...(r.persona === null ? {} : { persona: r.persona }),
   round: r.round,
@@ -114,18 +113,18 @@ const toReview = (r: Selectable<UsageReviewsTable>): ReviewFact => ({
 });
 
 const toAttempt = (r: Selectable<UsageUnitAttemptsTable>): AttemptFact => ({
-  eventId: r.event_id as EventId,
-  projectId: r.project_id as ProjectId,
-  changeId: r.change_id as ChangeId,
-  unitId: r.unit_id as UnitId,
+  eventId: idOf("event", r.event_id),
+  projectId: idOf("project", r.project_id),
+  changeId: idOf("change", r.change_id),
+  unitId: idOf("unit", r.unit_id),
   round: r.round,
   outcome: checked(OUTCOMES, "usage_unit_attempts", r.event_id, "outcome", r.outcome),
   at: new Date(r.at),
 });
 
 const toDecision = (r: Selectable<UsageDecisionsTable>): DecisionFact => ({
-  eventId: r.event_id as EventId,
-  projectId: r.project_id as ProjectId,
+  eventId: idOf("event", r.event_id),
+  projectId: idOf("project", r.project_id),
   decision: checked(DECISIONS, "usage_decisions", r.event_id, "decision", r.decision),
   entry: r.entry,
   failedEntries: stringArray("usage_decisions", r.event_id, "failed_entries", r.failed_entries),
@@ -145,7 +144,7 @@ function scoped<Q extends Scoped<Q>>(query: Q, q: FactQuery, withChange = true):
   return out;
 }
 
-export function createFactRepository(db: Kysely<UsageTables>): FactRepository {
+export function createFactRepository(db: Kysely<UsageDb>): FactRepository {
   const changeQuery = (q: FactQuery) =>
     scoped(
       db
@@ -246,7 +245,7 @@ export function createFactRepository(db: Kysely<UsageTables>): FactRepository {
 
     async mergedChangeIds(q) {
       const rows = await changeQuery(q).where("kind", "=", "merged").execute();
-      return [...new Set(rows.map((r) => r.change_id as ChangeId))];
+      return [...new Set(rows.map((r) => idOf("change", r.change_id)))];
     },
 
     async deleteBefore(cutoff) {

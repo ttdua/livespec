@@ -137,3 +137,12 @@ test("listRunning returns only running rows", async () => {
   });
   expect((await repo.listRunning()).map((r) => String(r.id))).toEqual(["r1"]);
 });
+
+test("a stored target that disagrees with its kind makes the read throw naming the run", async () => {
+  const store = await createTestStore<DB>({ modules: [verifyMigrations] });
+  stores.push(store);
+  const repo = createRunRepository(store.db);
+  await repo.insert(run("r1"));
+  await store.db.updateTable("verify_runs").set({ target: '{"kind":"unit"}' }).execute();
+  await expect(repo.get(idOf("verify-run", "r1"))).rejects.toThrow(/corrupt verify_runs r1/);
+});

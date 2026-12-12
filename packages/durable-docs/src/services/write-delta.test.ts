@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { idOf, type DocId } from "@livespec/contracts";
-import { P, change, content, forEachRepository, unwrap, type Harness } from "./harness.ts";
+import type { DeltaWrite } from "./durable-docs.ts";
+import { positionOf } from "../domain/content.ts";
+import { P, change, content, forEachRepository, unwrap, type Harness, must } from "./harness.ts";
 
 const A = change("a");
 const B = change("b");
@@ -16,10 +18,10 @@ async function expectInvalidOp(r: Promise<{ ok: boolean; error?: { code: string 
 async function seedCapability(h: Harness): Promise<[DocId, DocId, DocId]> {
   const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
   const [r1, r2] = await h.seed([
-    { kind: "requirement", content: content.requirement(cap!, "Per-IP cap") },
-    { kind: "requirement", content: content.requirement(cap!, "Burst") },
+    { kind: "requirement", content: content.requirement(must(cap), "Per-IP cap") },
+    { kind: "requirement", content: content.requirement(must(cap), "Burst") },
   ]);
-  return [cap!, r1!, r2!];
+  return [must(cap), must(r1), must(r2)];
 }
 
 /** Merges a change of `req` by `by`, so its version moves up by one. */
@@ -129,7 +131,7 @@ forEachRepository((setup) => {
     const before = await h.docs.delta(A);
 
     await expectInvalidOp(
-      h.docs.writeDelta({ projectId: P, changeId: A, op: "remove", itemId: d! }),
+      h.docs.writeDelta({ projectId: P, changeId: A, op: "remove", itemId: must(d) }),
     );
     expect(await h.docs.delta(A)).toEqual(before);
   });
@@ -169,7 +171,7 @@ forEachRepository((setup) => {
         projectId: P,
         changeId: A,
         op: "change",
-        itemId: term!,
+        itemId: must(term),
         content: content.term(),
       }),
     );
@@ -211,7 +213,7 @@ forEachRepository((setup) => {
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: { ...content.requirement(cap!), scenarios: [] },
+      content: { ...content.requirement(must(cap)), scenarios: [] },
     });
 
     const issues = await h.docs.validate(P, A);
@@ -222,15 +224,21 @@ forEachRepository((setup) => {
   test("malformed content refused", async () => {
     await using h = await setup();
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
+    // Malformed input from outside the type system; `writeDelta` is a method, so this widening is allowed.
+    type RawWriter = { write(w: Record<string, unknown>): ReturnType<typeof h.docs.writeDelta> };
+    const raw: RawWriter = {
+      write(w: DeltaWrite) {
+        return h.docs.writeDelta(w);
+      },
+    };
+    const writeRaw = (w: Record<string, unknown>) => raw.write(w);
     const write = (raw: unknown, kind = "requirement") =>
-      h.docs.writeDelta({ projectId: P, changeId: A, op: "add", kind, content: raw } as never);
-    await expectInvalidOp(write({ ...content.requirement(cap!), name: "Per-IP\ncap" }));
-    await expectInvalidOp(write({ ...content.requirement(cap!), text: 3 }));
+      writeRaw({ projectId: P, changeId: A, op: "add", kind, content: raw });
+    await expectInvalidOp(write({ ...content.requirement(must(cap)), name: "Per-IP\ncap" }));
+    await expectInvalidOp(write({ ...content.requirement(must(cap)), text: 3 }));
     await expectInvalidOp(write(content.capability("Not Kebab"), "capability"));
     await expectInvalidOp(write(content.term(), "unknown-kind"));
-    await expectInvalidOp(
-      h.docs.writeDelta({ projectId: P, changeId: A, op: "rename", itemId: cap! } as never),
-    );
+    await expectInvalidOp(writeRaw({ projectId: P, changeId: A, op: "rename", itemId: cap }));
     expect(await h.docs.delta(A)).toEqual([]);
   });
 
@@ -374,32 +382,32 @@ forEachRepository((setup) => {
   test("change after own remove refused", async () => {
     await using h = await setup();
     const [term] = await h.seed([{ kind: "glossary-term", content: content.term() }]);
-    await h.write({ projectId: P, changeId: A, op: "remove", itemId: term! });
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: must(term) });
     await expectInvalidOp(
       h.docs.writeDelta({
         projectId: P,
         changeId: A,
         op: "change",
-        itemId: term!,
+        itemId: must(term),
         content: content.term(),
       }),
     );
     await expectInvalidOp(
-      h.docs.writeDelta({ projectId: P, changeId: A, op: "remove", itemId: term! }),
+      h.docs.writeDelta({ projectId: P, changeId: A, op: "remove", itemId: must(term) }),
     );
   });
 
   test("change of a removed item refused", async () => {
     await using h = await setup();
     const [term] = await h.seed([{ kind: "glossary-term", content: content.term() }]);
-    await h.write({ projectId: P, changeId: B, op: "remove", itemId: term! });
+    await h.write({ projectId: P, changeId: B, op: "remove", itemId: must(term) });
     await h.apply(B);
     await expectInvalidOp(
       h.docs.writeDelta({
         projectId: P,
         changeId: A,
         op: "change",
-        itemId: term!,
+        itemId: must(term),
         content: content.term(),
       }),
     );
@@ -437,9 +445,7 @@ forEachRepository((setup) => {
       kind: "requirement",
       content: content.requirement(cap, "Fourth"),
     });
-    expect(
-      (await h.docs.delta(A)).map((o) => (o.content as { position: number }).position),
-    ).toEqual([3, 4]);
+    expect((await h.docs.delta(A)).map((o) => positionOf(o.content))).toEqual([3, 4]);
   });
 
   test("changing decision 2 to superseded keeps number 2 on the op", async () => {
@@ -452,8 +458,8 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: d2!,
-      content: content.decision("Second", "superseded", d1!),
+      itemId: must(d2),
+      content: content.decision("Second", "superseded", must(d1)),
     });
     expect(await h.docs.delta(A)).toMatchObject([{ content: { number: 2, status: "superseded" } }]);
   });
@@ -468,7 +474,7 @@ forEachRepository((setup) => {
         changeId: A,
         op: "change",
         itemId: r1,
-        content: content.requirement(other!),
+        content: content.requirement(must(other)),
       }),
     );
   });

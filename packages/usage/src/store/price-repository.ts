@@ -1,12 +1,12 @@
 import type { Kysely } from "kysely";
 import type { ModelAlias, ModelRates, PriceBook, PriceOverride } from "../domain/prices.ts";
-import type { UsageTables } from "./schema.ts";
+import type { UsageDb } from "./schema.ts";
 
 type FlatRates = Omit<ModelRates, "tiers">;
 
 /** Stores price overrides and model aliases. */
 export class PriceRepository {
-  constructor(private readonly db: Kysely<UsageTables>) {}
+  constructor(private readonly db: Kysely<UsageDb>) {}
 
   async book(): Promise<PriceBook> {
     const prices = await this.db.selectFrom("usage_prices").selectAll().execute();

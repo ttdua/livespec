@@ -1,3 +1,4 @@
+import type { OutboxTables } from "@livespec/store";
 import type { Selectable } from "kysely";
 
 /** Row of `usage_records`. Times are epoch milliseconds. */
@@ -107,5 +108,8 @@ export interface UsageTables {
   usage_aliases: UsageAliasesTable;
   usage_settings: UsageSettingsTable;
 }
+
+/** Handle the usage repositories run on: a plain connection or a unit's transaction. */
+export type UsageDb = OutboxTables & UsageTables;
 
 export type UsageRecordRow = Selectable<UsageRecordsTable>;

@@ -46,6 +46,8 @@ class ScopeNode implements Scope {
   }
 
   resolve<T>(token: Token<T>): T {
+    // Tokens carry T only as a phantom type; the binding map is type-erased.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript cannot relate a heterogeneous Token<unknown> map to Token<T>
     return this.#get(token, []) as T;
   }
 
@@ -121,7 +123,11 @@ class ScopeNode implements Scope {
   }
 
   #resolverFor(path: Path): Resolver {
-    return { resolve: <T>(token: Token<T>): T => this.#get(token, path) as T };
+    return {
+      // Same type-erased lookup as `resolve`.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript cannot relate a heterogeneous Token<unknown> map to Token<T>
+      resolve: <T>(token: Token<T>): T => this.#get(token, path) as T,
+    };
   }
 
   #ownerOf(level: ScopeLevel, path: Path): ScopeNode {

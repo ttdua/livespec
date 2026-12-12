@@ -1,20 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import type {
-  AgentId,
-  BuildModeRequest,
-  EffortDecisionRequest,
-  ModelScoringRequest,
-  SessionDecisionRequest,
-  SessionId,
-  UnitId,
+import {
+  idOf,
+  type BuildModeRequest,
+  type EffortDecisionRequest,
+  type ModelScoringRequest,
+  type SessionDecisionRequest,
 } from "@livespec/contracts";
 import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
 import { MODE_TARGETS } from "@livespec/decider";
 import { encodeDeciderContext } from "./context.ts";
 import { fromAnswers, toQuestions } from "./wire.ts";
+import { defined } from "../testing/defined.ts";
 
-const A = { agentId: "agent-a" as AgentId, modelId: "m-a" };
-const B = { agentId: "agent-b" as AgentId, modelId: "m-b" };
+const A = { agentId: idOf("agent", "agent-a"), modelId: "m-a" };
+const B = { agentId: idOf("agent", "agent-b"), modelId: "m-b" };
 
 const session: SessionDecisionRequest = {
   requestId: "r1",
@@ -36,7 +35,7 @@ const session: SessionDecisionRequest = {
 
 const effort: EffortDecisionRequest = {
   requestId: "r2",
-  sessionId: "s1" as SessionId,
+  sessionId: idOf("session", "s1"),
   currentEffort: "medium",
   offeredEfforts: ["low", "medium", "high", "xhigh"],
   context: "",
@@ -44,7 +43,7 @@ const effort: EffortDecisionRequest = {
 
 const buildMode: BuildModeRequest = {
   requestId: "r3",
-  unitId: "u1" as UnitId,
+  unitId: idOf("unit", "u1"),
   difficulty: "high",
   tags: ["backend"],
   unitCount: 3,
@@ -66,8 +65,11 @@ describe("toQuestions", () => {
   test("session: choice over candidate ids and over offered efforts", () => {
     const w = toQuestions("session", session);
     expect(w.questions["model"]?.type).toBe("choice");
-    expect(Object.keys(w.questions["model"]!.criteria)).toEqual(["agent-a/m-a", "agent-b/m-b"]);
-    expect(Object.keys(w.questions["effort"]!.criteria)).toEqual(["low", "high"]);
+    expect(Object.keys(defined(w.questions["model"]).criteria)).toEqual([
+      "agent-a/m-a",
+      "agent-b/m-b",
+    ]);
+    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual(["low", "high"]);
   });
 
   test("session state holds profile, mode, frontier, attempt, tried, implementer, candidates, context", () => {
@@ -82,7 +84,8 @@ describe("toQuestions", () => {
       targetMix: MODE_TARGETS.standard,
       riskSignals: ["payments"],
     });
-    expect((state["candidates"] as unknown[])[0]).toEqual({
+    const listed = state["candidates"];
+    expect(Array.isArray(listed) ? listed[0] : undefined).toEqual({
       id: "agent-a/m-a",
       tier: "broad",
       scores: { backend: 0.8 },
@@ -103,12 +106,14 @@ describe("toQuestions", () => {
 
   test("effort: offered efforts exactly, never max", () => {
     const w = toQuestions("effort", effort);
-    expect(Object.keys(w.questions["effort"]!.criteria)).toEqual([...effort.offeredEfforts]);
+    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual([
+      ...effort.offeredEfforts,
+    ]);
   });
 
   test("build-mode: choice over build modes", () => {
     const w = toQuestions("build-mode", buildMode);
-    expect(Object.keys(w.questions["buildMode"]!.criteria)).toEqual(["inline", "subagent"]);
+    expect(Object.keys(defined(w.questions["buildMode"]).criteria)).toEqual(["inline", "subagent"]);
   });
 
   test("scoring: tier choice and one noul per tag and trait", () => {
@@ -125,7 +130,7 @@ describe("fromAnswers", () => {
       model: pick("agent-b/m-b", ["agent-a/m-a", "agent-b/m-b"]),
       effort: pick("high", ["low", "high"]),
     });
-    expect(r.ok && r.value.model).toBe(session.candidates[1]!.model);
+    expect(r.ok && r.value.model).toBe(defined(session.candidates[1]).model);
     expect(r.ok && r.value.effort).toBe("high");
   });
 

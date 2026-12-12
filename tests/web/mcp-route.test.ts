@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { verifyFakes } from "./composition/verify-fakes.ts";
-import type { Scope } from "@livespec/di";
-import { idOf, type DomainEvent } from "@livespec/contracts";
+import { requestScope } from "./support/helpers.ts";
+import { idOf, isRecord, type DomainEvent } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -97,7 +97,7 @@ async function setup() {
   const rpc = (method: string, params: unknown = {}) =>
     handle({
       event: {
-        locals: {} as { scope: Scope },
+        locals: {},
         request: new Request("http://127.0.0.1/mcp", {
           method: "POST",
           headers: {
@@ -109,21 +109,34 @@ async function setup() {
         }),
         route: { id: "/mcp" },
       },
-      resolve: (e) => serveMcp(e),
+      resolve: (e) => serveMcp({ locals: { scope: requestScope(e) }, request: e.request }),
     });
   const get = () =>
     handle({
       event: {
-        locals: {} as { scope: Scope },
+        locals: {},
         request: new Request("http://127.0.0.1/mcp", {
           method: "GET",
           headers: { authorization: `Bearer ${token.value}` },
         }),
         route: { id: "/mcp" },
       },
-      resolve: (e) => serveMcp(e),
+      resolve: (e) => serveMcp({ locals: { scope: requestScope(e) }, request: e.request }),
     });
   return { ts, app, tracer, rpc, get };
+}
+
+/** Reads `result` from a JSON-RPC response body. */
+async function resultOf(response: Response): Promise<Readonly<Record<string, unknown>>> {
+  const body: unknown = await response.json();
+  if (!isRecord(body) || !isRecord(body.result)) throw new Error("expected a JSON-RPC result");
+  return body.result;
+}
+
+function textOf(result: Readonly<Record<string, unknown>>): string {
+  const first: unknown = Array.isArray(result.content) ? result.content[0] : undefined;
+  if (!isRecord(first) || typeof first.text !== "string") throw new Error("expected text content");
+  return first.text;
 }
 
 describe("/mcp route", () => {
@@ -131,8 +144,9 @@ describe("/mcp route", () => {
     const { ts, app, rpc } = await setup();
     const response = await rpc("tools/list");
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { result: { tools: { name: string }[] } };
-    expect(body.result.tools.map((t) => t.name).sort()).toEqual([
+    const result = await resultOf(response);
+    const tools = Array.isArray(result.tools) ? result.tools : [];
+    expect(tools.map((t) => (isRecord(t) ? t.name : undefined)).sort()).toEqual([
       "get_status",
       "read_forge",
       "read_item",
@@ -148,11 +162,9 @@ describe("/mcp route", () => {
       name: "search_project",
       arguments: { query: "cache" },
     });
-    const body = (await response.json()) as {
-      result: { isError?: boolean; content: { type: string; text: string }[] };
-    };
-    expect(body.result.isError).toBeFalsy();
-    const data = JSON.parse(body.result.content[0]?.text ?? "null") as unknown;
+    const result = await resultOf(response);
+    expect(result.isError).toBeFalsy();
+    const data: unknown = JSON.parse(textOf(result));
     expect(JSON.stringify(data)).toContain("Cache layer");
     const span = tracer.spans.find((s) => s.name === "mcp.tool_call");
     expect(span?.attributes).toMatchObject({

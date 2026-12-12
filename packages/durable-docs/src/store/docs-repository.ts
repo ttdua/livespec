@@ -1,49 +1,63 @@
 import type { Kysely, Selectable, Transaction } from "kysely";
-import { idOf, type ChangeId, type ProjectId } from "@livespec/contracts";
+import { idOf, isOneOf, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { Clock, OutboxTables } from "@livespec/store";
 import { transact } from "@livespec/store";
-import type {
-  ContentOf,
-  DeltaOp,
-  DocItem,
-  DocKind,
-  ItemVersion,
-  SpecLock,
+import { docItem } from "../domain/content.ts";
+import {
+  DOC_KINDS,
+  type DeltaOp,
+  type DocItem,
+  type DocKind,
+  type ItemVersion,
+  type SpecLock,
 } from "../domain/records.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
-import { canonicalJson, decodeBases, decodeContent } from "./codec.ts";
+import { canonicalJson, decodeBases, decodeContent, decodeVersionContent } from "./codec.ts";
 import type { DocsDeltaOpsTable, DocsLocksTable, DocsTables, DocsVersionsTable } from "./schema.ts";
 
 type Db = Kysely<DocsTables & OutboxTables>;
 type Trx = Transaction<DocsTables & OutboxTables>;
 
-type VersionRow = Selectable<DocsVersionsTable> & { kind: DocKind };
+type VersionRow = Selectable<DocsVersionsTable> & { kind: string };
 
-const toVersion = (r: VersionRow): ItemVersion => ({
-  itemId: idOf("doc", r.item_id),
-  kind: r.kind,
-  version: r.version,
-  content: decodeContent("docs_versions", r.item_id, r.kind, r.content) as ContentOf<DocKind>,
-  removed: r.removed === 1,
-  changeId: idOf("change", r.change_id),
-  createdAt: new Date(r.created_at),
-});
+/** A stored kind outside the known set is a defect: the row is corrupt. */
+function kindOf(table: string, itemId: string, kind: string): DocKind {
+  if (!isOneOf(DOC_KINDS, kind))
+    throw new Error(`corrupt ${table} row for item ${itemId}: unknown kind ${kind}`);
+  return kind;
+}
 
-const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => ({
-  changeId: idOf("change", r.change_id),
-  projectId: idOf("project", r.project_id),
-  itemId: idOf("doc", r.item_id),
-  kind: r.kind,
-  op: r.op,
-  baseVersion: r.base_version,
-  content:
-    r.content === null ? null : decodeContent("docs_delta_ops", r.item_id, r.kind, r.content),
-  requirementBases:
-    r.requirement_bases === null
-      ? null
-      : decodeBases("docs_delta_ops", r.item_id, r.requirement_bases),
-  seq: r.seq,
-});
+const toVersion = (r: VersionRow): ItemVersion => {
+  const kind = kindOf("docs_items", r.item_id, r.kind);
+  return {
+    itemId: idOf("doc", r.item_id),
+    kind,
+    version: r.version,
+    content: decodeVersionContent(r.item_id, kind, r.content),
+    removed: r.removed === 1,
+    changeId: idOf("change", r.change_id),
+    createdAt: new Date(r.created_at),
+  };
+};
+
+const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => {
+  const kind = kindOf("docs_delta_ops", r.item_id, r.kind);
+  return {
+    changeId: idOf("change", r.change_id),
+    projectId: idOf("project", r.project_id),
+    itemId: idOf("doc", r.item_id),
+    kind,
+    op: r.op,
+    baseVersion: r.base_version,
+    content:
+      r.content === null ? null : decodeContent("docs_delta_ops", r.item_id, kind, r.content),
+    requirementBases:
+      r.requirement_bases === null
+        ? null
+        : decodeBases("docs_delta_ops", r.item_id, r.requirement_bases),
+    seq: r.seq,
+  };
+};
 
 const toLock = (r: Selectable<DocsLocksTable>): SpecLock => ({
   projectId: idOf("project", r.project_id),
@@ -88,7 +102,7 @@ function createTx(trx: Trx): DocsTx {
         .execute();
       return rows.map((r): DocItem => {
         const v = toVersion(r);
-        return { id: v.itemId, kind: v.kind, version: v.version, content: v.content } as DocItem;
+        return docItem(v.itemId, v.kind, v.version, v.content);
       });
     },
     async history(p, itemId) {
@@ -210,15 +224,10 @@ function createTx(trx: Trx): DocsTx {
  * SQLite `DocsRepository`. `clock` is part of the contract but unused: every
  * timestamp comes from the values passed in.
  */
-export function createDocsRepository<DB extends OutboxTables & DocsTables>(
-  db: Kysely<DB>,
-  clock: Clock,
-): DocsRepository {
-  // DB extends the table sets, but Kysely cannot resolve generic table lookups; narrow once here.
-  const docs = db as unknown as Db;
+export function createDocsRepository(db: Db, clock: Clock): DocsRepository {
   return {
     async transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
-      const { value } = await transact<DocsTables & OutboxTables, never, T>(docs, clock, (uow) =>
+      const { value } = await transact<DocsTables & OutboxTables, never, T>(db, clock, (uow) =>
         work(createTx(uow.trx)),
       );
       return value;

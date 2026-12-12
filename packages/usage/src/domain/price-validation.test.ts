@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { DomainError, Result } from "@livespec/contracts";
+import type { Result } from "@livespec/contracts";
+import type { InvalidPrice } from "./issues.ts";
 import { validateAlias, validateOverride } from "./price-validation.ts";
 
 const rates = { input: 1, output: 2, cacheRead: 0.5, cacheWrite: 0 };
@@ -43,10 +44,10 @@ describe("validateAlias", () => {
   });
 });
 
-const paths = (r: Result<unknown, DomainError<string>>) => {
+const paths = (r: Result<unknown, InvalidPrice>) => {
   expect(r.ok).toBe(false);
   if (r.ok) return [];
-  return (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path);
+  return r.error.details.issues.map((i) => i.path);
 };
 
 describe("field issues", () => {

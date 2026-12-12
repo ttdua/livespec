@@ -17,12 +17,12 @@ function create(text = "", { argv = [], env = {} }: Options = {}) {
 }
 
 /** Tests pass deliberately invalid keys or values; the type admits only known scalars. */
-const asPatch = (value: unknown): SettingsPatch => value as SettingsPatch;
+const asPatch = (value: unknown): SettingsPatch => JSON.parse(JSON.stringify(value));
 
 async function refusedIssues(promise: Promise<{ ok: boolean; error?: unknown }>) {
   const result = await promise;
   if (result.ok) throw new Error("expected the write to be refused");
-  return result.error as { field?: string; message: string }[];
+  return Array.isArray(result.error) ? result.error : [];
 }
 
 const DSN = "https://a@e.example/1";
@@ -139,7 +139,7 @@ describe("settings service", () => {
     const invalid = create('[log]\nlevel = "verbose"\n');
     const error = await invalid.settings.readSettingsView().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ConfigError);
-    expect((error as ConfigError).message.startsWith("config.toml:")).toBe(true);
+    expect(error instanceof ConfigError && error.message.startsWith("config.toml:")).toBe(true);
   });
 
   test("The DSN never appears in the view", async () => {

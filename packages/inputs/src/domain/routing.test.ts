@@ -21,7 +21,7 @@ describe("validateRouting", () => {
   });
   test("attach keeps change and input", () => {
     const r = validateRouting({ decision: "attach", changeId: "c1", inputId: "i1" });
-    expect(r.ok && r.value).toEqual({ decision: "attach", changeId: "c1", inputId: "i1" } as never);
+    expect<unknown>(r.ok && r.value).toEqual({ decision: "attach", changeId: "c1", inputId: "i1" });
   });
   test("attach refuses empty or non-string ids", () => {
     for (const bad of ["", 5, null, ["i1"]]) {

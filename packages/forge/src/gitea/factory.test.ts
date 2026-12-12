@@ -1,3 +1,4 @@
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
 import { ManualClock, noopLogger, noopTracer } from "@livespec/contracts/fakes";
@@ -45,7 +46,7 @@ describe("createGiteaForgeFactory", () => {
     const forge = f.forConnection(dana);
     if (!forge.ok) throw new Error("expected a forge");
     await forge.value.createIssue(REPO, { title: "T", body: "B" });
-    expect(JSON.parse(requests[0]!.body ?? "{}").body).toStartWith(
+    expect(JSON.parse(nth(requests, 0).body ?? "{}").body).toStartWith(
       "🤖 Written by the livespec agent on behalf of @dana.",
     );
   });
@@ -55,7 +56,7 @@ describe("createGiteaForgeFactory", () => {
     const forge = f.forConnection({ ...dana, baseUrl: "https://example.org/gitea" });
     if (!forge.ok) throw new Error("expected a forge");
     await forge.value.getIssue(REPO, 5);
-    expect(requests[0]!.url).toBe("https://example.org/gitea/api/v1/repos/acme/app/issues/5");
+    expect(nth(requests, 0).url).toBe("https://example.org/gitea/api/v1/repos/acme/app/issues/5");
   });
 
   test("a GitHub connection is invalid", () => {

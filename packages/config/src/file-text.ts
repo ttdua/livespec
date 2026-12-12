@@ -1,6 +1,6 @@
 import { patch } from "@decimalturn/toml-patch";
-import { err, ok, type Result } from "@livespec/contracts";
-import { SECTIONS, type ConfigFileValues, type ConfigPatch, type Section } from "./app-config.ts";
+import { err, isRecord, ok, type Result } from "@livespec/contracts";
+import { SECTIONS, type ConfigFileValues, type ConfigPatch } from "./app-config.ts";
 import type { ConfigIssue } from "./errors.ts";
 import { FIELDS } from "./fields.ts";
 import { parseConfigToml } from "./sources/toml.ts";
@@ -34,17 +34,16 @@ function unknownKeyIssues(patchValues: ConfigPatch): ConfigIssue[] {
 }
 
 function applyPatch(
-  raw: Record<string, unknown>,
+  raw: Readonly<Record<string, unknown>>,
   patchValues: ConfigPatch,
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...raw };
-  for (const [section, table] of Object.entries(patchValues) as [
-    Section,
-    Record<string, unknown>,
-  ][]) {
-    const copy: Record<string, unknown> = {
-      ...(next[section] as Record<string, unknown> | undefined),
-    };
+  // Unknown sections were refused by `unknownKeyIssues`, so the known ones are all that remain.
+  for (const section of SECTIONS) {
+    const table = patchValues[section];
+    if (table === undefined) continue;
+    const existing = next[section];
+    const copy: Record<string, unknown> = { ...(isRecord(existing) ? existing : {}) };
     for (const [key, value] of Object.entries(table)) {
       if (value === null) delete copy[key];
       else copy[key] = value;
@@ -57,7 +56,7 @@ function applyPatch(
 /** Wraps the TOML patch library; its error messages may echo values, so they are never surfaced. */
 export function safePatch(
   text: string,
-  next: Record<string, unknown>,
+  next: Readonly<Record<string, unknown>>,
   patchFn: (text: string, next: Record<string, unknown>) => string = patch,
 ): Result<string, ConfigIssue[]> {
   try {

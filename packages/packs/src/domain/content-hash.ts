@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { PackSkill } from "@livespec/skills";
 import type { PackManifest } from "./manifest.ts";
 
@@ -5,10 +6,10 @@ const encoder = new TextEncoder();
 
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
-  if (value !== null && typeof value === "object") {
+  if (isRecord(value)) {
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(value).sort()) {
-      out[key] = sortKeys((value as Record<string, unknown>)[key]);
+      out[key] = sortKeys(value[key]);
     }
     return out;
   }

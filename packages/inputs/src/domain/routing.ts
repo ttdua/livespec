@@ -39,6 +39,7 @@ export type ValidRecord = {
 };
 
 const nonBlank = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+const nonBlankList = (v: unknown): v is string[] => Array.isArray(v) && v.every(nonBlank);
 
 export function validateRecord(raw: unknown): Result<ValidRecord, Invalid> {
   if (!isObject(raw)) return invalid("record must be an object");
@@ -46,7 +47,7 @@ export function validateRecord(raw: unknown): Result<ValidRecord, Invalid> {
   if (!projectId.ok) return invalid("invalid projectId");
   if (!nonBlank(raw.messageId)) return invalid("messageId must not be blank");
   if (!nonBlank(raw.reason)) return invalid("reason must not be blank");
-  if (!Array.isArray(raw.evidence) || raw.evidence.length === 0 || !raw.evidence.every(nonBlank)) {
+  if (!nonBlankList(raw.evidence) || raw.evidence.length === 0) {
     return invalid("evidence must be a non-empty list of non-blank quotes");
   }
   const routing = validateRouting(raw.routing);
@@ -56,7 +57,7 @@ export function validateRecord(raw: unknown): Result<ValidRecord, Invalid> {
     messageId: raw.messageId,
     routing: routing.value,
     reason: raw.reason,
-    evidence: raw.evidence as string[],
+    evidence: raw.evidence,
   });
 }
 

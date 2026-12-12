@@ -1,4 +1,5 @@
 import type { GiteaHttp } from "../../src/gitea/http.ts";
+import { isRecord } from "@livespec/contracts";
 import { scrubEmails, type Exchange } from "../support/cassette.ts";
 
 const VARIABLES = [
@@ -74,7 +75,7 @@ export function giteaHygiene(repo: string): (ex: Exchange) => Exchange {
     const path = ex.request.path.split("?")[0];
     const body =
       path === "/api/v1/user/repos" && Array.isArray(ex.response.body)
-        ? ex.response.body.filter((r) => (r as { full_name?: unknown } | null)?.full_name === repo)
+        ? ex.response.body.filter((r: unknown) => isRecord(r) && r["full_name"] === repo)
         : ex.response.body;
     const response = { ...ex.response, ...(body === undefined ? {} : { body: scrubEmails(body) }) };
     return { request: ex.request, response };

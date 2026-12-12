@@ -43,6 +43,11 @@ async function failure(run: Promise<unknown>): Promise<ConfigError> {
   throw new Error("expected ConfigError");
 }
 
+/** Strict-mode assignment: throws when the target is frozen, where `Reflect.set` only returns false. */
+function assign(target: object, key: string, value: unknown): void {
+  if (!Reflect.set(target, key, value)) throw new TypeError(`cannot assign ${key}`);
+}
+
 describe("AppConfig value", () => {
   test("Defaults when nothing is configured", async () => {
     const config = await load();
@@ -66,13 +71,9 @@ describe("AppConfig value", () => {
   });
 
   test("The value is frozen", async () => {
-    const config = (await load()) as any;
-    expect(() => {
-      config.log.level = "debug";
-    }).toThrow();
-    expect(() => {
-      config.server = {};
-    }).toThrow();
+    const config = await load();
+    expect(() => assign(config.log, "level", "debug")).toThrow();
+    expect(() => assign(config, "server", {})).toThrow();
     expect(config.log.level).toBe("info");
   });
 
@@ -241,10 +242,10 @@ describe("forge section", () => {
   });
 
   test("teaConfigPaths is frozen", async () => {
-    const config = (await load({ env: { LIVESPEC_FORGE_TEA_CONFIG: "/etc/tea.yml" } })) as any;
+    const config = await load({ env: { LIVESPEC_FORGE_TEA_CONFIG: "/etc/tea.yml" } });
     expect(config.forge.teaConfigPaths).toEqual(["/etc/tea.yml"]);
     expect(() => {
-      config.forge.teaConfigPaths.push("/other");
+      Reflect.apply(Array.prototype.push, config.forge.teaConfigPaths, ["/other"]);
     }).toThrow();
   });
 });

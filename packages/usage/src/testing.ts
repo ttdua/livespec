@@ -1,5 +1,6 @@
 import {
   idOf,
+  isRecord,
   type DomainEvent,
   type LogFields,
   type Logger,
@@ -156,3 +157,11 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
 }
 
 export type UsageTestbed = Awaited<ReturnType<typeof setupUsage>>;
+
+/** Paths of the `issues` in a refusal's `details`; empty when the details carry none. */
+export function issuePaths(details: unknown): string[] {
+  if (!isRecord(details) || !Array.isArray(details.issues)) return [];
+  return details.issues.flatMap((i: unknown) =>
+    isRecord(i) && typeof i.path === "string" ? [i.path] : [],
+  );
+}

@@ -1,7 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type EventOf,
+  type EventPayloads,
+  type EventType,
+} from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
-import type { Kysely } from "kysely";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { createFactRepository } from "./fact-repository.ts";
 import { createUsageFactsProjector } from "./facts-projector.ts";
@@ -27,14 +32,14 @@ const pA = idOf("project", "pa");
 const pB = idOf("project", "pb");
 const u1 = idOf("unit", "u1");
 
-function ev(type: EventType, id: string, project: typeof pA, payload: object, at: Date) {
-  return {
-    id: idOf("event", id),
-    type,
-    occurredAt: at,
-    projectId: project,
-    payload,
-  } as unknown as DomainEvent;
+function ev<T extends EventType>(
+  type: T,
+  id: string,
+  project: typeof pA,
+  payload: EventPayloads[T],
+  at: Date,
+): EventOf<T> {
+  return { id: idOf("event", id), type, occurredAt: at, projectId: project, payload };
 }
 
 async function seed(db: Awaited<ReturnType<typeof setup>>) {
@@ -158,7 +163,7 @@ test("works on a transaction handle", async () => {
   const db = await setup();
   await seed(db);
   const out = await db.transaction().execute(async (trx) => {
-    const repo = createFactRepository(trx as unknown as Kysely<UsageTables>);
+    const repo = createFactRepository(trx);
     return {
       changes: (await repo.list({ ...W })).changes.length,
       attempts: (await repo.attemptsOfUnits([u1])).length,
@@ -188,6 +193,24 @@ test("a corrupt failed_entries row names its table and id", async () => {
     .execute();
   await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
     "corrupt usage_decisions bad: unknown failed_entries",
+  );
+});
+
+test("a corrupt change-event kind names its table and id", async () => {
+  const db = await setup();
+  await db
+    .insertInto("usage_change_events")
+    .values({
+      event_id: "bad-kind",
+      project_id: "pa",
+      change_id: "c1",
+      kind: "exploded",
+      phase_kind: null,
+      at: day(5).getTime(),
+    })
+    .execute();
+  await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
+    "corrupt usage_change_events bad-kind: unknown kind exploded",
   );
 });
 

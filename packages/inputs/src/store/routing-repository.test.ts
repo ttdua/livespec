@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import { defined } from "../../test/delivery-fixtures.ts";
 import { currentRouting } from "../domain/routing.ts";
 import { sqliteInputsRepositories } from "./index.ts";
 import { inputsMigrations } from "./migrations.ts";
@@ -67,7 +68,7 @@ test("redirects come back in seq order and current is the last", async () => {
     { decision: "attach", changeId: C, inputId: I, at: new Date(7000) },
   ]);
   expect(found?.routing).toEqual({ decision: "reply" });
-  expect(found?.current).toEqual(currentRouting(found!));
+  expect(found?.current).toEqual(currentRouting(defined(found)));
   expect(found?.current).toEqual({ decision: "attach", changeId: C, inputId: I });
 });
 
@@ -87,4 +88,17 @@ test("findMany returns records with redirects, keyed by message id", async () =>
 
 test("findMany with no ids returns an empty map", async () => {
   expect((await repo.findMany(P, [])).size).toBe(0);
+});
+
+test("a stored unknown decision throws naming the record", async () => {
+  await repo.insert({
+    projectId: P,
+    messageId: "m1",
+    routing: { decision: "reply" },
+    reason: "r",
+    evidence: ["q"],
+    at: new Date(1),
+  });
+  await store.db.updateTable("routing_records").set({ decision: "bogus" }).execute();
+  await expect(repo.find(P, "m1")).rejects.toThrow(`corrupt routing ${P}/m1`);
 });

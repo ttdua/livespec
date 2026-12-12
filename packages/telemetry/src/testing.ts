@@ -52,12 +52,12 @@ export function createRecordingSentry(): RecordingSentry {
     events,
     logs,
     startSpan(options, fn) {
-      const span = open(options, als.getStore());
-      const finish = () => handles.get(span.spanId)?.end();
+      const { span, handle } = open(options, als.getStore());
+      const finish = () => handle.end();
       const ctx = { traceId: span.traceId, spanId: span.spanId };
       let result: ReturnType<typeof fn>;
       try {
-        result = als.run(ctx, () => fn(handles.get(span.spanId) as ManualSpan));
+        result = als.run(ctx, () => fn(handle));
       } catch (error) {
         finish();
         throw error;
@@ -68,14 +68,16 @@ export function createRecordingSentry(): RecordingSentry {
     },
     startSpanManual(options, parent) {
       const parentCtx = parent === undefined ? als.getStore() : contexts.get(parent);
-      const span = open(options, parentCtx);
-      return handles.get(span.spanId) as ManualSpan;
+      return open(options, parentCtx).handle;
     },
     getActiveSpan() {
       const spanId = als.getStore()?.spanId;
       return spanId === undefined ? undefined : handles.get(spanId);
     },
-    withActiveSpan: (span, fn) => als.run(contexts.get(span) as Context, fn),
+    withActiveSpan: (span, fn) => {
+      const ctx = contexts.get(span);
+      return ctx === undefined ? fn() : als.run(ctx, fn);
+    },
     captureException(error) {
       const ctx = als.getStore();
       events.push({ error, traceId: ctx?.traceId, spanId: ctx?.spanId });
@@ -83,7 +85,7 @@ export function createRecordingSentry(): RecordingSentry {
     continueTrace(headers, fn) {
       const match = SENTRY_TRACE.exec(headers.sentryTrace ?? "");
       const ctx: Context = match
-        ? { traceId: match[1] as string, spanId: match[2] as string }
+        ? { traceId: match[1] ?? "", spanId: match[2] }
         : { traceId: newTraceId(), spanId: undefined };
       return als.run(ctx, fn);
     },
@@ -108,7 +110,7 @@ export function createRecordingSentry(): RecordingSentry {
   function open(
     options: Parameters<SentryApi["startSpan"]>[0],
     parent: Context | undefined,
-  ): RecordedSpan {
+  ): { span: RecordedSpan; handle: ManualSpan } {
     const traceId = parent?.traceId ?? newTraceId();
     const spanId = hex(++spanCount, 16);
     const span: RecordedSpan = {
@@ -135,7 +137,7 @@ export function createRecordingSentry(): RecordingSentry {
     };
     handles.set(spanId, handle);
     contexts.set(handle, { traceId, spanId });
-    return span;
+    return { span, handle };
   }
 
   function record(level: string, message: string, attributes?: Record<string, unknown>): void {

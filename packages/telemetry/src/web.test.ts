@@ -84,7 +84,10 @@ describe("captureError", () => {
       },
       ok,
     );
-    expect(sentry.events.map((e) => (e.error as Error).message)).toEqual(["a", "b"]);
+    expect(sentry.events.map((e) => (e.error instanceof Error ? e.error.message : ""))).toEqual([
+      "a",
+      "b",
+    ]);
     expect(sentry.events[0]?.spanId).toBe(sentry.spans[0]?.spanId);
   });
 });

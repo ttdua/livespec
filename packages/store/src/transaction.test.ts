@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import {
   idOf,
-  type AppEvent,
+  type AppEventOf,
   type AppEventPayloads,
   type AppEventType,
   type DomainEvent,
@@ -208,8 +208,8 @@ test("projectors are per handle", async () => {
   }
 });
 
-function appEvent<T extends AppEventType>(type: T, payload: AppEventPayloads[T]): AppEvent {
-  return { id: idOf("event", `event-${type}`), type, occurredAt: new Date(0), payload } as AppEvent;
+function appEvent<T extends AppEventType>(type: T, payload: AppEventPayloads[T]): AppEventOf<T> {
+  return { id: idOf("event", `event-${type}`), type, occurredAt: new Date(0), payload };
 }
 
 const a1 = appEvent("pools.changed", { scope: "orchestrator" });
@@ -268,7 +268,13 @@ test("app events do not reach projectors", async () => {
 });
 
 test("channels cannot be mixed up", async () => {
-  const domainEvent = {} as DomainEvent;
+  const domainEvent: DomainEvent = {
+    id: idOf("event", "e1"),
+    type: "project.added",
+    occurredAt: new Date(0),
+    projectId: idOf("project", "p1"),
+    payload: { repo: { host: "h", owner: "o", name: "n" } },
+  };
   await expect(
     transact(db, clock, async (uow: UnitOfWork<Database, DomainEvent>) => {
       // @ts-expect-error an app event is not a domain event

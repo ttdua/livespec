@@ -1,9 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import type { DocKind } from "./records.ts";
 import { decodeStored, decodeWrite } from "./decode.ts";
 
 const doc1 = idOf("doc", "doc-1");
 const req = { capabilityId: doc1, name: "Per-IP cap", text: "The API SHALL cap.", scenarios: [] };
+
+// A kind outside DocKind, as untrusted callers can send; method bivariance avoids a cast.
+type AnyKindDecoder = { decode(kind: string, raw: unknown): ReturnType<typeof decodeWrite> };
+const anyKind: AnyKindDecoder = {
+  decode(kind: DocKind, raw: unknown) {
+    return decodeWrite(kind, raw);
+  },
+};
+const decodeAnyKind = (kind: string, raw: unknown) => anyKind.decode(kind, raw);
 
 describe("decodeWrite", () => {
   test("valid requirement", () => {
@@ -22,7 +32,7 @@ describe("decodeWrite", () => {
   });
 
   test("unknown kind", () => {
-    const r = decodeWrite("nope" as never, {});
+    const r = decodeAnyKind("nope", {});
     expect(r).toMatchObject({ ok: false, error: { code: "invalid-op" } });
   });
 

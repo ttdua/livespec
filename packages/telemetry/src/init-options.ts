@@ -19,6 +19,7 @@ export type InitOptions = {
 };
 
 function initOptions(s: TelemetrySettings, x: Scrubber, service: string): InitOptions {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scrubber is a structure-preserving deep copy; the SDK hooks need the event type back
   const scrubbed = <T>(v: T): T => x.scrub(v) as T;
   return {
     dsn: s.dsn,
@@ -32,6 +33,7 @@ function initOptions(s: TelemetrySettings, x: Scrubber, service: string): InitOp
     beforeSend: scrubbed,
     beforeSendTransaction: scrubbed,
     beforeBreadcrumb: scrubbed,
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the scrubber is a structure-preserving deep copy; the SDK hooks need the event type back
     beforeSendLog: <T>(log: T) => x.scrubLog(log) as T,
   };
 }

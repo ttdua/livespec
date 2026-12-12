@@ -33,7 +33,7 @@ function startedChange(projectId: ProjectId, id: string, name: string): Change {
 describeHolderSourceContract(
   "change holder source",
   () => {
-    const repo = inMemoryChangeRepositories()(undefined as never);
+    const repo = inMemoryChangeRepositories()();
     return {
       source: createChangeHolderSource(repo),
       hold: (projectId, holder) =>

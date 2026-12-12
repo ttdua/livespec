@@ -1,5 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type EventOf,
+  type EventPayloads,
+  type EventType,
+} from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { computeWorkflowMetrics } from "../domain/metrics/index.ts";
@@ -23,14 +29,19 @@ async function setup() {
 
 const T = (hhmm: string) => new Date(`2026-12-01T${hhmm}:00.000Z`);
 
-function ev(type: EventType, id: string, payload: object, at = "10:00"): DomainEvent {
+function ev<E extends EventType>(
+  type: E,
+  id: string,
+  payload: EventPayloads[E],
+  at = "10:00",
+): EventOf<E> {
   return {
     id: idOf("event", id),
     type,
     occurredAt: T(at),
     projectId: idOf("project", "p1"),
     payload,
-  } as unknown as DomainEvent;
+  };
 }
 
 const c1 = idOf("change", "c1");

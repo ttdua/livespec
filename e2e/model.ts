@@ -26,7 +26,7 @@ export function createModel(env: NodeJS.ProcessEnv = process.env): Exclude<Langu
     const raw = createOpenAICompatible({
       name: "e2e-model",
       baseURL: "http://127.0.0.1:9/v1",
-      fetch: Object.assign(async () => deny(), { preconnect: deny }) as typeof fetch,
+      fetch: Object.assign(async () => deny(), { preconnect: deny }) satisfies typeof fetch,
     }).chatModel("replay-only");
     return wrapLanguageModel({
       model: raw,
@@ -37,16 +37,18 @@ export function createModel(env: NodeJS.ProcessEnv = process.env): Exclude<Langu
       },
     });
   }
+  const baseURL = env.E2E_MODEL_BASE_URL?.trim();
+  const modelId = env.E2E_MODEL_ID?.trim();
   const missing = REQUIRED.filter((name) => !env[name]?.trim());
-  if (missing.length > 0) {
+  if (!baseURL || !modelId || missing.length > 0) {
     throw new Error(
       `E2E model is not configured: export ${missing.join(", ")} in your shell profile (no .env file is read)`,
     );
   }
   return createOpenAICompatible({
     name: "e2e-model",
-    baseURL: env.E2E_MODEL_BASE_URL!.trim(),
+    baseURL,
     apiKey: env.E2E_MODEL_API_KEY?.trim() || undefined,
     supportsStructuredOutputs: true,
-  }).chatModel(env.E2E_MODEL_ID!.trim());
+  }).chatModel(modelId);
 }

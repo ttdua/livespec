@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { type EffortDecisionRequest } from "@livespec/contracts";
-import { buildKit, context, SESSION } from "../testing/service-kit.ts";
+import { isRecord, type EffortDecisionRequest } from "@livespec/contracts";
+import { buildKit, CHANGE, context, SESSION } from "../testing/service-kit.ts";
 
 const req: EffortDecisionRequest = {
   requestId: "req-e",
@@ -14,14 +14,14 @@ const P = { low: 0.1, medium: 0.2, high: 0.5, xhigh: 0.2 };
 describe("effort decision", () => {
   test("score, level, margin and no-op are recorded", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const r = await k.list.decideEffort(req, context({ current: "high" }));
     expect(r.ok && [r.value.value.level, r.value.value.score, r.value.entry]).toEqual([
       "high",
       1.8,
       "A",
     ]);
-    const [rec] = await k.store.listDecisions(context().changeId!);
+    const [rec] = await k.store.listDecisions(CHANGE);
     expect(rec?.effort).toMatchObject({ score: 1.8, level: "high", noop: true, probabilities: P });
     expect(rec?.effort?.params).toMatchObject({
       lowMax: 0.38,
@@ -41,9 +41,10 @@ describe("effort decision", () => {
       highMax: 1.7,
       lowerMargin: 0.1,
     });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const r = await k.list.decideEffort(req, context({ current: "low" }));
-    expect((k.deciders["A"]!.requests[0] as EffortDecisionRequest).offeredEfforts).toEqual([
+    const sent = k.decider("A").requests[0];
+    expect(isRecord(sent) ? sent["offeredEfforts"] : undefined).toEqual([
       "low",
       "medium",
       "high",
@@ -54,7 +55,7 @@ describe("effort decision", () => {
 
   test("no probabilities: all-zero map uses the answer's own level", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", {
+    k.decider("A").answerNext("effort", {
       effort: "high",
       reason: "r",
       probabilities: { low: 0, medium: 0, high: 0, xhigh: 0 },
@@ -65,7 +66,7 @@ describe("effort decision", () => {
 
   test("current max does not crash the lowering comparison", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", {
+    k.decider("A").answerNext("effort", {
       effort: "low",
       reason: "r",
       probabilities: { low: 1, medium: 0, high: 0, xhigh: 0 },
@@ -76,29 +77,29 @@ describe("effort decision", () => {
 
   test("a repeated milestone id returns the recorded decision with no entry call", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const first = await k.list.decideEffort(req, context());
     const second = await k.list.decideEffort(req, context());
-    expect(k.deciders["A"]!.requests).toHaveLength(1);
+    expect(k.decider("A").requests).toHaveLength(1);
     expect(second.ok && first.ok && second.value.recordId === first.value.recordId).toBe(true);
     expect(k.bus.published).toHaveLength(1);
   });
 
   test("two concurrent calls for one id make one entry call and one record", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const [a, b] = await Promise.all([
       k.list.decideEffort(req, context()),
       k.list.decideEffort(req, context()),
     ]);
-    expect(k.deciders["A"]!.requests).toHaveLength(1);
+    expect(k.decider("A").requests).toHaveLength(1);
     expect(a.ok && b.ok && a.value.recordId === b.value.recordId).toBe(true);
-    expect(await k.store.listDecisions(context().changeId!)).toHaveLength(1);
+    expect(await k.store.listDecisions(CHANGE)).toHaveLength(1);
   });
 
   test("a store decision-exists conflict returns the stored decision", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const real = k.store.findDecisionByMilestone.bind(k.store);
     let hidden = true;
     k.store.findDecisionByMilestone = async (s, m) => (hidden ? undefined : real(s, m));
@@ -132,14 +133,14 @@ describe("effort decision", () => {
 
   test("failure keeps the level, records rules with failed entries, no retry", async () => {
     const k = await buildKit({ entryIds: ["A", "B"] });
-    k.deciders["A"]!.stallNext("effort");
-    k.deciders["B"]!.failNext("effort", "unavailable");
+    k.decider("A").stallNext("effort");
+    k.decider("B").failNext("effort", "unavailable");
     const r = await k.list.decideEffort(req, context({ current: "high" }));
     expect(
       r.ok && [r.value.value.level, r.value.source, r.value.entry, r.value.failedEntries],
     ).toEqual(["high", "kept", "rules", ["A", "B"]]);
     const again = await k.list.decideEffort(req, context({ current: "high" }));
-    expect(k.deciders["A"]!.requests).toHaveLength(1);
+    expect(k.decider("A").requests).toHaveLength(1);
     expect(again.ok && [again.value.source, again.value.value.level]).toEqual(["kept", "high"]);
     expect(k.bus.published).toHaveLength(1);
   });
@@ -155,7 +156,7 @@ describe("effort decision", () => {
       "rules",
       "rules",
     ]);
-    expect(k.deciders["A"]!.requests).toHaveLength(0);
+    expect(k.decider("A").requests).toHaveLength(0);
     expect(k.bus.published).toHaveLength(1);
   });
 
@@ -173,19 +174,19 @@ describe("effort decision", () => {
     const k = await buildKit({ entryIds: ["A"] });
     const r = await k.list.decideEffort(req, context(over));
     expect(r.ok && [r.value.source, r.value.value.level]).toEqual(["kept", "medium"]);
-    expect(k.deciders["A"]!.requests).toHaveLength(0);
+    expect(k.decider("A").requests).toHaveLength(0);
     expect(k.bus.published).toHaveLength(0);
   });
 
   test("without a session the dedupe key is the milestone id alone", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.deciders["A"]!.answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const ctx = context({ sessionId: undefined });
     const [a, b] = await Promise.all([
       k.list.decideEffort(req, ctx),
       k.list.decideEffort(req, ctx),
     ]);
-    expect(k.deciders["A"]!.requests).toHaveLength(1);
+    expect(k.decider("A").requests).toHaveLength(1);
     expect(a.ok && b.ok && a.value.recordId === b.value.recordId).toBe(true);
   });
 });

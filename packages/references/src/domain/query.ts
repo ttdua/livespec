@@ -11,8 +11,9 @@ const PREFIXED = /^\s*([^\s:]+):(.*)$/s;
 
 export function parseQuery(raw: string): SearchQuery {
   const m = PREFIXED.exec(raw);
-  const kind = m === null ? undefined : kindOf(m[1] as string);
-  const rest = kind === undefined ? raw : (m?.[2] as string);
+  const prefix = m?.[1];
+  const kind = prefix === undefined ? undefined : kindOf(prefix);
+  const rest = kind === undefined ? raw : (m?.[2] ?? raw);
   const term = rest.trim().toLowerCase();
   const words = splitWords(term);
   return kind === undefined ? { term, words } : { kind, term, words };

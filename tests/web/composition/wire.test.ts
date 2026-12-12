@@ -255,16 +255,17 @@ describe("wireApp", () => {
       connection: "conn-1",
       orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
     });
-    const projectId = added.ok ? added.value.id : undefined;
+    if (!added.ok) throw new Error("project not added");
+    const projectId = added.value.id;
     const library = app.resolve(McpLibraryToken);
     await library.addServer({
       name: "docs",
       transport: { kind: "stdio", command: "/usr/local/bin/docs-mcp", args: [] },
       variables: ["DOCS_TOKEN"],
     });
-    await library.optIn(projectId as never, "docs");
+    await library.optIn(projectId, "docs");
     const planned = await library.planSession({
-      projectId: projectId as never,
+      projectId: projectId,
       agentId: idOf("agent", "pi"),
       role: "main",
       baseTools: [],
@@ -412,8 +413,8 @@ limits: {}
         type: "change.merged",
         occurredAt: new Date("2026-12-07T00:00:00Z"),
         projectId,
-        payload: { changeId },
-      } as DomainEvent);
+        payload: { changeId, sha: "abc123" },
+      } satisfies DomainEvent);
     });
     const q = {
       from: new Date("2026-11-30T00:00:00Z"),

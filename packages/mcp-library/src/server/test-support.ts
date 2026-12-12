@@ -131,7 +131,7 @@ export type PlanOver = { role?: SessionRole; phaseKind?: PhaseKind; baseTools?: 
 export const planRequest = (over: PlanOver = {}) => ({
   projectId: p1,
   agentId: pi,
-  role: over.role ?? ("implementer" as SessionRole),
+  role: over.role ?? "implementer",
   ...(over.phaseKind === undefined ? {} : { phaseKind: over.phaseKind }),
   baseTools: over.baseTools ?? ["read", "bash"],
 });

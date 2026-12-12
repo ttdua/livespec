@@ -1,4 +1,4 @@
-import { domainError, err, ok, type Result } from "@livespec/contracts";
+import { domainError, err, isRecord, ok, type Result } from "@livespec/contracts";
 import { contentHash } from "./content-hash.ts";
 import {
   MAX_DESCRIPTION_LENGTH,
@@ -19,7 +19,7 @@ const SKILL_FILE = "SKILL.md";
 export function invalidSkill(issues: readonly SkillIssue[]): InvalidSkill {
   const first = issues[0];
   const message = first ? `${first.path}: ${first.message}` : "invalid skill";
-  return domainError("invalid-skill", message, { issues }) as InvalidSkill;
+  return { ...domainError("invalid-skill", message), details: { issues } };
 }
 
 /** A snapshot path is POSIX, relative, with no `.`/`..`, backslash, NUL or empty segment. */
@@ -38,7 +38,7 @@ function extractFrontMatter(raw: string): string | null {
   return end < 0 ? null : lines.slice(1, end).join("\n");
 }
 
-function fieldIssues(meta: Record<string, unknown>): SkillIssue[] {
+function fieldIssues(meta: Readonly<Record<string, unknown>>): SkillIssue[] {
   const issues: SkillIssue[] = [];
   const { name, description } = meta;
   if (typeof name !== "string" || name.length === 0 || name.length > MAX_NAME_LENGTH) {
@@ -68,7 +68,7 @@ function fieldIssues(meta: Record<string, unknown>): SkillIssue[] {
 function parseMeta(
   skillMd: SnapshotFile,
   codec: SkillCodec,
-): Result<Record<string, unknown>, SkillIssue> {
+): Result<Readonly<Record<string, unknown>>, SkillIssue> {
   const front = extractFrontMatter(new TextDecoder().decode(skillMd.bytes));
   if (front === null) return err({ path: SKILL_FILE, message: "missing front matter" });
   if (new TextEncoder().encode(front).length > MAX_FRONT_MATTER_BYTES) {
@@ -80,10 +80,10 @@ function parseMeta(
   } catch {
     return err({ path: SKILL_FILE, message: "front matter is not valid YAML" });
   }
-  if (typeof meta !== "object" || meta === null || Array.isArray(meta)) {
+  if (!isRecord(meta)) {
     return err({ path: SKILL_FILE, message: "front matter must be a YAML mapping" });
   }
-  return ok(meta as Record<string, unknown>);
+  return ok(meta);
 }
 
 function fileIssues(files: readonly SnapshotFile[]): SkillIssue[] {
@@ -133,9 +133,14 @@ export function parseSkill(
   if (!meta.ok) return err(invalidSkill([meta.error]));
   const issues = fieldIssues(meta.value);
   if (issues.length > 0) return err(invalidSkill(issues));
+  const { name, description } = meta.value;
+  // fieldIssues proved both are strings; this narrows them for the type checker.
+  if (typeof name !== "string" || typeof description !== "string") {
+    return err(invalidSkill([{ path: SKILL_FILE, message: "name and description are required" }]));
+  }
   return ok({
-    name: meta.value.name as string,
-    description: meta.value.description as string,
+    name,
+    description,
     dir,
     files,
     contentHash: contentHash(files, codec),

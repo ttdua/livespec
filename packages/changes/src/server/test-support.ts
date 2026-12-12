@@ -179,6 +179,20 @@ export function must<T>(r: Res<T>): T {
   return r.value;
 }
 
+/** The value, or a failure naming what was missing (replaces `!` in tests). */
+export function present<T>(value: T | undefined, what: string): T {
+  if (value === undefined) throw new Error(`expected ${what} to be present`);
+  return value;
+}
+
+/** The listed row of a change in project `P1`. */
+export async function rowOf(h: Harness, id: ChangeId) {
+  return present(
+    (await h.service.listChanges(P1)).find((r) => r.id === id),
+    `the row of change ${id}`,
+  );
+}
+
 export function codeOf(r: Res<unknown>): string {
   if (r.ok) throw new Error("expected a refusal");
   return r.error.code;

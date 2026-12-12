@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 export const DEFAULT_PORT = 4317;
 
 export interface ListenOptions<S> {
@@ -18,5 +19,5 @@ export function listen<S>(options: ListenOptions<S>): S {
 }
 
 function isAddressInUse(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === "EADDRINUSE";
+  return isRecord(error) && error.code === "EADDRINUSE";
 }

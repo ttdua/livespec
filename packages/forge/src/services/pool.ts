@@ -9,7 +9,9 @@ export async function mapBounded<T, R>(
   async function worker(): Promise<void> {
     while (next < items.length) {
       const i = next++;
-      results[i] = await fn(items[i]!);
+      const item = items[i];
+      if (item === undefined) throw new Error(`pool: missing item at index ${i}`);
+      results[i] = await fn(item);
     }
   }
   const workers = Math.max(1, Math.min(limit, items.length));

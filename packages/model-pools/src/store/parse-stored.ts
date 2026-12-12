@@ -1,11 +1,4 @@
-import {
-  isOneOf,
-  MODEL_TIERS,
-  parseId,
-  type AgentId,
-  type ModelRef,
-  type Scored,
-} from "@livespec/contracts";
+import { isOneOf, MODEL_TIERS, parseId, type ModelRef, type Scored } from "@livespec/contracts";
 import {
   isNonNegativeNumber,
   isObject,
@@ -97,7 +90,8 @@ export function parseStoredAgent(row: AgentsTable): WorkerAgent {
   if (!nonEmpty(row.command)) c.at("command", "must be a non-empty string");
   const args = parseJson(row.args);
   if (!isStringArray(args)) c.at("args", "must be an array of strings");
-  if (!isOneOf(SKILL_DELIVERIES, row.skill_delivery)) {
+  const skillDelivery = row.skill_delivery;
+  if (!isOneOf(SKILL_DELIVERIES, skillDelivery)) {
     c.at("skillDelivery", `must be one of ${SKILL_DELIVERIES.join(", ")}`);
   }
   if (!isPositiveInteger(row.session_limit)) {
@@ -105,12 +99,19 @@ export function parseStoredAgent(row: AgentsTable): WorkerAgent {
   }
   if (row.enabled !== 0 && row.enabled !== 1) c.at("enabled", "must be 0 or 1");
   const lastCheck = row.last_check === null ? undefined : parseCheck(c, parseJson(row.last_check));
-  if (c.issues.length > 0 || !id.ok) throw corrupt(`agent ${row.id}`, c.issues);
+  if (
+    c.issues.length > 0 ||
+    !id.ok ||
+    !isStringArray(args) ||
+    !isOneOf(SKILL_DELIVERIES, skillDelivery)
+  ) {
+    throw corrupt(`agent ${row.id}`, c.issues);
+  }
   return omitUndefined({
     id: id.value,
     command: row.command,
-    args: args as readonly string[],
-    skillDelivery: row.skill_delivery as WorkerAgent["skillDelivery"],
+    args,
+    skillDelivery,
     sessionLimit: row.session_limit,
     enabled: row.enabled === 1,
     lastCheck,
@@ -148,14 +149,17 @@ function parseScores(c: IssueCollector, raw: unknown): Partial<Record<Scored, nu
 
 /** Parses a stored model row; throws `corrupt model <agent>/<model>: …` on any defect. */
 export function parseStoredModel(row: AgentModelsTable): WorkerModel {
-  const ref: ModelRef = { agentId: row.agent_id as AgentId, modelId: row.model_id };
   const owner = `model ${row.agent_id}/${row.model_id}`;
+  const agentId = parseId("agent", row.agent_id);
+  if (!agentId.ok) throw corrupt(owner, [{ path: "agentId", message: "must be a valid agent id" }]);
+  const ref: ModelRef = { agentId: agentId.value, modelId: row.model_id };
   const raw = parseJson(row.data);
   if (!isObject(raw)) throw corrupt(owner, [{ path: "data", message: "must be an object" }]);
   const c = new IssueCollector();
-  if (!isBoolean(raw.enabled)) c.at("enabled", "must be a boolean");
-  if (!isBoolean(raw.available)) c.at("available", "must be a boolean");
-  if (!isStringArray(raw.thinkingLevels)) c.at("thinkingLevels", "must be an array of strings");
+  const { enabled, available, thinkingLevels } = raw;
+  if (!isBoolean(enabled)) c.at("enabled", "must be a boolean");
+  if (!isBoolean(available)) c.at("available", "must be a boolean");
+  if (!isStringArray(thinkingLevels)) c.at("thinkingLevels", "must be an array of strings");
   const cost = parseCost(c, raw.cost);
   const tier = optional(c, raw, "tier", isTier, TIER_TEXT);
   const tierSource = optional(c, raw, "tierSource", isScoreSource, SCORE_SOURCE_TEXT);
@@ -170,12 +174,19 @@ export function parseStoredModel(row: AgentModelsTable): WorkerModel {
     isPositiveInteger,
     "an integer of at least 1",
   );
-  if (c.issues.length > 0) throw corrupt(owner, c.issues);
+  if (
+    c.issues.length > 0 ||
+    !isBoolean(enabled) ||
+    !isBoolean(available) ||
+    !isStringArray(thinkingLevels)
+  ) {
+    throw corrupt(owner, c.issues);
+  }
   return omitUndefined({
     ref,
-    enabled: raw.enabled as boolean,
-    available: raw.available as boolean,
-    thinkingLevels: raw.thinkingLevels as string[],
+    enabled,
+    available,
+    thinkingLevels,
     cost,
     tier,
     tierSource,

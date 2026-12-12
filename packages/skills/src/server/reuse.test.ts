@@ -6,7 +6,7 @@ import { domainError, err } from "@livespec/contracts";
 import { makeWritable } from "../adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
 import type { LinkExcludes } from "../ports.ts";
-import { skillMd } from "../testing/files.ts";
+import { must, skillMd } from "../testing/files.ts";
 import { reuseSession } from "./reuse.ts";
 import {
   buildLibrary,
@@ -47,7 +47,7 @@ describe("reuseSession", () => {
     await rm(join(wt, ".claude"), { recursive: true });
     const again = await library.prepareSession(req);
     expect(again.ok && again.value).toEqual(first.value);
-    const target = first.value.links[0]!.target;
+    const target = must(first.value.links[0]).target;
     expect(await readlink(join(wt, ".agents/skills/a"))).toBe(target);
     expect(await readlink(join(wt, ".claude/skills/a"))).toBe(target);
     const stored = await library.deliveryFor(sessionId("s1"));
@@ -59,7 +59,7 @@ describe("reuseSession", () => {
     const { library, deps } = await setup();
     const first = await library.prepareSession(request());
     if (!first.ok) throw new Error("prepare failed");
-    const folder = first.value.skillPaths[0]!;
+    const folder = must(first.value.skillPaths[0]);
     await makeWritable(join(folder, ".."));
     await rm(join(folder, ".."), { recursive: true });
     const again = await reuseSession(deps, first.value.record, request());
@@ -71,7 +71,7 @@ describe("reuseSession", () => {
     const { library, deps } = await setup();
     const first = await library.prepareSession(request());
     if (!first.ok) throw new Error("prepare failed");
-    const hash = first.value.record.items[0]!.contentHash;
+    const hash = must(first.value.record.items[0]).contentHash;
     await deps.db.deleteFrom("skill_files").where("content_hash", "=", hash).execute();
     await expect(reuseSession(deps, first.value.record, request())).rejects.toThrow(hash);
   });

@@ -1,6 +1,11 @@
 // Fake ACP agent for probe tests. Run as `bun fake-acp-agent.ts <scenario.json>`.
 import { appendFileSync, readFileSync } from "node:fs";
-import { agent, ndJsonStream, RequestError } from "@agentclientprotocol/sdk";
+import {
+  agent,
+  ndJsonStream,
+  RequestError,
+  type SessionConfigOption,
+} from "@agentclientprotocol/sdk";
 
 type Scenario = {
   mode?:
@@ -32,7 +37,7 @@ let current = 0;
 
 function configOptions() {
   const model = scenario.models[current];
-  const options: unknown[] = [];
+  const options: SessionConfigOption[] = [];
   if (mode !== "no-model-option") {
     options.push({
       id: "model",
@@ -50,11 +55,11 @@ function configOptions() {
       name: "Thinking level",
       type: "select",
       category: "thought_level",
-      currentValue: levels[0],
+      currentValue: levels[0] ?? "",
       options: levels.map((l) => ({ value: l, name: l })),
     });
   }
-  return options as never[];
+  return options;
 }
 
 const app = agent()

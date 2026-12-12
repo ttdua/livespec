@@ -15,10 +15,13 @@ export async function acknowledge(
     const input = await inputs.find(id);
     const decision = acknowledgeDecision(input);
     if (!decision.ok) return err(decision.error);
-    if (input === undefined || decision.value === "already") return ok(input as Input);
+    if (input === undefined) throw new Error(`input ${id} vanished after the decision`);
+    if (decision.value === "already") return ok(input);
     await inputs.acknowledge(id, deps.clock.now());
     uow.recordEvent(inputStateChanged(deps, input, input.sessionId, "acknowledged"));
-    return ok((await inputs.find(id)) as Input);
+    const updated = await inputs.find(id);
+    if (updated === undefined) throw new Error(`input ${id} vanished during acknowledge`);
+    return ok(updated);
   });
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;

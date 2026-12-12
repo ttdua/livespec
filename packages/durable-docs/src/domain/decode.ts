@@ -1,7 +1,9 @@
 import {
   domainError,
   err,
+  isRecord,
   ok,
+  parseId,
   type DocId,
   type DomainError,
   type Result,
@@ -19,9 +21,8 @@ function bad(what: string): never {
 }
 
 function record(raw: unknown, what: string): Rec {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
-    bad(`${what} must be an object`);
-  return raw as Rec;
+  if (!isRecord(raw)) bad(`${what} must be an object`);
+  return raw;
 }
 
 function str(o: Rec, key: string): string {
@@ -77,9 +78,13 @@ function scenarios(o: Rec): readonly Scenario[] {
 }
 
 function docId(o: Rec, key: string): DocId {
-  const v = str(o, key);
-  if (v.length === 0) bad(`${key} must not be empty`);
-  return v as DocId;
+  return idValue(str(o, key), key);
+}
+
+function idValue(v: string, key: string): DocId {
+  const parsed = parseId("doc", v);
+  if (!parsed.ok) bad(`${key} must be a valid id`);
+  return parsed.value;
 }
 
 function decision(o: Rec) {
@@ -92,7 +97,7 @@ function decision(o: Rec) {
     title: line(o, "title"),
     body: text(o, "body"),
     status,
-    supersededBy: by === null ? null : (by as DocId),
+    supersededBy: by === null ? null : idValue(by, "supersededBy"),
   } as const;
 }
 
@@ -134,6 +139,7 @@ function decode(kind: DocKind, raw: unknown, stored: boolean): unknown {
 
 function run<T>(kind: DocKind, raw: unknown, stored: boolean): Result<T, Fail> {
   try {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decode() returns the union for the runtime `kind`; the public generic K ties T to it, which TypeScript cannot express
     return ok(decode(kind, raw, stored) as T);
   } catch (e) {
     if (e instanceof Invalid) return err(domainError("invalid-op", e.message));

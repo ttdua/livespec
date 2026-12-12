@@ -4,7 +4,7 @@ import { describeEventBusContract } from "../testing/event-bus.ts";
 import type { EventBusSubject } from "../testing/event-bus.ts";
 import { InMemoryEventBus } from "./fake.ts";
 
-function subject(bus = new InMemoryEventBus()): EventBusSubject {
+function subject(bus = new InMemoryEventBus()): EventBusSubject & { bus: InMemoryEventBus } {
   let n = 0;
   return {
     bus,
@@ -41,7 +41,7 @@ describe("InMemoryEventBus", () => {
     const e2 = s.event("change.paused", { changeId });
     await s.bus.publish([e1]);
     await s.bus.publish([e2]);
-    expect((s.bus as InMemoryEventBus).published).toEqual([e1, e2]);
+    expect(s.bus.published).toEqual([e1, e2]);
   });
 
   test("records app events", async () => {
@@ -49,7 +49,7 @@ describe("InMemoryEventBus", () => {
     const d = s.event("change.started", { changeId });
     const a = s.appEvent("pools.changed", { scope: "orchestrator" });
     await s.bus.publish([d, a]);
-    expect((s.bus as InMemoryEventBus).published).toEqual([d, a]);
+    expect(s.bus.published).toEqual([d, a]);
   });
 
   test("subscribe on the concrete class keeps precise handler types", () => {

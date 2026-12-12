@@ -44,6 +44,7 @@ export function parseId<K extends IdKind>(
   if (!VALID_ID.test(raw)) {
     return err(domainError("invalid-id", `invalid ${kind} id`));
   }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the only place a validated string is branded
   return ok(raw as Id<K>);
 }
 

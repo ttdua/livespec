@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { EFFORT_SEED, validateParameters, type EffortParameters } from "./effort-params.ts";
+import { defined } from "../testing/defined.ts";
 
-const base: EffortParameters = EFFORT_SEED[0]!;
+const base: EffortParameters = defined(EFFORT_SEED[0]);
 const code = (p: EffortParameters) => {
   const r = validateParameters(p);
   return r.ok ? "ok" : r.error.code;

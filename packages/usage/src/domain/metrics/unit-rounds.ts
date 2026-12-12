@@ -41,8 +41,9 @@ function costPerRound(
     records,
     (r) => `${r.unitId}\u0000${roundOf(r, unitAttempts.get(r.unitId) ?? [])}`,
   );
-  return [...rows.values()].map((rs) => {
-    const first = rs[0] as UnitRecord;
+  return [...rows.values()].flatMap((rs) => {
+    const [first] = rs;
+    if (first === undefined) return [];
     return {
       unitId: first.unitId,
       round: roundOf(first, unitAttempts.get(first.unitId) ?? []),

@@ -1,3 +1,4 @@
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
@@ -42,7 +43,7 @@ describe("issue reads", () => {
         },
       ],
     });
-    const u = urlOf(t.requests[0]!.url);
+    const u = urlOf(nth(t.requests, 0).url);
     expect(u.pathname).toBe("/user/repos");
     expect(u.searchParams.get("per_page")).toBe("100");
     expect(u.searchParams.get("sort")).toBe("full_name");
@@ -59,7 +60,7 @@ describe("issue reads", () => {
     const t = setup(pages(2, (p) => [issue(p), issue(p + 10, { pull_request: {} })]));
     const r = await t.forge.listOpenIssues(REPO);
     expect(r.ok && r.value.map((i) => i.number)).toEqual([1, 2]);
-    const u = urlOf(t.requests[0]!.url);
+    const u = urlOf(nth(t.requests, 0).url);
     expect(u.pathname).toBe("/repos/acme/app/issues");
     expect(u.searchParams.get("state")).toBe("open");
     expect(u.searchParams.get("per_page")).toBe("100");
@@ -76,7 +77,7 @@ describe("issue reads", () => {
     const r = await t.forge.searchIssues(REPO, 'login "x"');
     expect(r.ok && r.value.map((i) => i.number)).toEqual([1]);
     expect(t.requests).toHaveLength(1);
-    const u = urlOf(t.requests[0]!.url);
+    const u = urlOf(nth(t.requests, 0).url);
     expect(u.pathname).toBe("/search/issues");
     expect(u.searchParams.get("q")).toBe('login "x" repo:acme/app is:issue');
     expect(u.searchParams.get("per_page")).toBe("50");
@@ -87,7 +88,7 @@ describe("issue reads", () => {
     const r = await t.forge.getIssue(REPO, 7);
     expect(r.ok && r.value.comments.map((c) => c.id)).toEqual(["1", "2"]);
     expect(r.ok && r.value.labels).toEqual(["bug"]);
-    expect(urlOf(t.requests[1]!.url).pathname).toBe("/repos/acme/app/issues/7/comments");
+    expect(urlOf(nth(t.requests, 1).url).pathname).toBe("/repos/acme/app/issues/7/comments");
   });
 
   test("getIssue with eleven comment pages is unavailable", async () => {

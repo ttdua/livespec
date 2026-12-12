@@ -1,8 +1,9 @@
-import { isOneOf } from "@livespec/contracts";
+import { isOneOf, isRecord } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import { CHECK_OUTCOMES } from "../domain/check-outcomes.ts";
 import type { ServerCheck, ServerDefinition, ServerTransport, ToolInfo } from "../domain/values.ts";
-import { isRecord, isStrings, parseJson } from "./json.ts";
+import { isStrings, parseJson } from "./json.ts";
 import type { McpLibraryTables, McpServersTable } from "./schema.ts";
 
 export type StoredServer = ServerDefinition & { check: ServerCheck | null };
@@ -57,7 +58,7 @@ const noCheck = {
   checked_at: null,
 } as const;
 
-export function serversRepository(db: Kysely<McpLibraryTables>) {
+export function serversRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {
     async insertServer(d: ServerDefinition): Promise<void> {
       await db

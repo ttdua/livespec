@@ -1,33 +1,31 @@
 import {
   idOf,
+  isOneOf,
+  isRecord,
   PHASE_KINDS,
   PRIORITIES,
-  type ChangeId,
   type PhaseKind,
-  type Priority,
-  type SessionId,
 } from "@livespec/contracts";
-import type {
-  Actor,
-  Change,
-  ChangeState,
-  ContextPackage,
-  PackPin,
-  PhasePosition,
-  StepKind,
-  TimelineStep,
+import {
+  ACTORS,
+  STEP_KINDS,
+  type Change,
+  type ChangeState,
+  type ContextPackage,
+  type PackPin,
+  type PhasePosition,
+  type TimelineStep,
 } from "../domain/change.ts";
 import type { ChangeStepTable, ChangeTable } from "./schema.ts";
 
-type Json = Record<string, unknown>;
+type Json = Readonly<Record<string, unknown>>;
 
 function corrupt(id: string, what: string): never {
   throw new Error(`corrupt ${what} for change ${id}`);
 }
 
 function record(id: string, what: string, value: unknown): Json {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) corrupt(id, what);
-  return value as Json;
+  return isRecord(value) ? value : corrupt(id, what);
 }
 
 function str(id: string, what: string, value: unknown): string {
@@ -39,8 +37,8 @@ function int(id: string, what: string, value: unknown): number {
 }
 
 function strings(id: string, what: string, value: unknown): readonly string[] {
-  if (!Array.isArray(value) || !value.every((x) => typeof x === "string")) corrupt(id, what);
-  return value as string[];
+  if (!Array.isArray(value)) return corrupt(id, what);
+  return value.map((x: unknown) => (typeof x === "string" ? x : corrupt(id, what)));
 }
 
 function parseJson(id: string, what: string, text: string): unknown {
@@ -52,9 +50,7 @@ function parseJson(id: string, what: string, text: string): unknown {
 }
 
 function phaseKind(id: string, what: string, value: unknown): PhaseKind {
-  return (PHASE_KINDS as readonly unknown[]).includes(value)
-    ? (value as PhaseKind)
-    : corrupt(id, what);
+  return isOneOf(PHASE_KINDS, value) ? value : corrupt(id, what);
 }
 
 function pinOf(id: string, value: unknown): PackPin {
@@ -116,7 +112,7 @@ export function parseState(id: string, text: string): ChangeState {
         paused: bool(id, "state.paused", o["paused"]),
         ...(session === undefined
           ? {}
-          : { mainSession: idOf("session", str(id, "state.mainSession", session)) as SessionId }),
+          : { mainSession: idOf("session", str(id, "state.mainSession", session)) }),
         sessionGeneration: int(id, "state.sessionGeneration", o["sessionGeneration"]),
         startedAt: new Date(int(id, "state.startedAt", o["startedAt"])),
         changeIterations: int(id, "state.changeIterations", o["changeIterations"]),
@@ -173,14 +169,14 @@ export function changeToRow(change: Change, key: string | undefined): ChangeTabl
 }
 
 export function rowToChange(row: ChangeTable, dependsOn: readonly string[]): Change {
-  if (!(PRIORITIES as readonly string[]).includes(row.priority)) corrupt(row.id, "priority");
+  if (!isOneOf(PRIORITIES, row.priority)) return corrupt(row.id, "priority");
   return {
     id: idOf("change", row.id),
     projectId: idOf("project", row.project_id),
     name: row.name,
     createdAt: new Date(row.created_at),
-    priority: row.priority as Priority,
-    dependsOn: dependsOn.map((d) => idOf("change", d) as ChangeId),
+    priority: row.priority,
+    dependsOn: dependsOn.map((d) => idOf("change", d)),
     ...(row.follow_up_of === null ? {} : { followUpOf: idOf("change", row.follow_up_of) }),
     ...(row.shaping_id === null ? {} : { shapingId: idOf("shaping", row.shaping_id) }),
     context: parseContext(row.id, row.context),
@@ -205,14 +201,20 @@ export function stepToRow(step: TimelineStep): ChangeStepTable {
 }
 
 export function rowToStep(row: ChangeStepTable): TimelineStep {
+  const owner = `step ${row.seq} of change ${row.change_id}`;
+  if (!isOneOf(STEP_KINDS, row.kind)) return corrupt(row.change_id, `${owner} kind`);
+  if (!isOneOf(ACTORS, row.actor)) return corrupt(row.change_id, `${owner} actor`);
+  if (row.phase_kind !== null && !isOneOf(PHASE_KINDS, row.phase_kind)) {
+    return corrupt(row.change_id, `${owner} phase kind`);
+  }
   return {
     changeId: idOf("change", row.change_id),
     seq: row.seq,
-    kind: row.kind as StepKind,
+    kind: row.kind,
     at: new Date(row.at),
-    actor: row.actor as Actor,
+    actor: row.actor,
     ...(row.phase_id === null ? {} : { phaseId: row.phase_id }),
-    ...(row.phase_kind === null ? {} : { phaseKind: row.phase_kind as PhaseKind }),
+    ...(row.phase_kind === null ? {} : { phaseKind: row.phase_kind }),
     ...(row.iteration === null ? {} : { iteration: row.iteration }),
     ...(row.reason === null ? {} : { reason: row.reason }),
     ...(row.detail === null ? {} : { detail: row.detail }),

@@ -33,7 +33,7 @@ describe("slotOrder", () => {
       started("C", "normal", 9),
       started("D", "urgent", 8, true),
     ]);
-    expect(order).toEqual(["B", "C", "A"] as never);
+    expect(order).toEqual([idOf("change", "B"), idOf("change", "C"), idOf("change", "A")]);
   });
   test("ties on priority and time fall back to id; unstarted and closed are excluded", () => {
     const notStarted: Change = { ...started("N", "urgent", 1), state: { stage: "not-started" } };
@@ -42,6 +42,6 @@ describe("slotOrder", () => {
       state: { stage: "closed", outcome: { kind: "abandoned" }, closedAt: new Date(0) },
     };
     const order = slotOrder([started("b", "low", 5), started("a", "low", 5), notStarted, closed]);
-    expect(order).toEqual(["a", "b"] as never);
+    expect(order).toEqual([idOf("change", "a"), idOf("change", "b")]);
   });
 });

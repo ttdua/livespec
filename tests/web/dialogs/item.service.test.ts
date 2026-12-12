@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import {
   loadItem,
   stackVersions,
@@ -21,7 +20,7 @@ function stub() {
       const version = versions.get(id) ?? null;
       return version === null
         ? null
-        : ({ ref: { kind: "fx", id }, title: "A", version, related: {}, body: null } as ItemView);
+        : { ref: { kind: "fx", id }, title: "A", version, related: {}, body: null };
     },
     watch: (_id, cb) => {
       const entry = () => cb();

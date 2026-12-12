@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
-import { file, skillMd } from "../testing/files.ts";
+import { file, must, skillMd } from "../testing/files.ts";
 import { readRepos } from "./deps.ts";
 import { pinSet } from "./pin.ts";
 import {
@@ -83,7 +83,7 @@ describe("pinSet", () => {
     const path = await importSkills(b.library, { "a/SKILL.md": skillMd("a") });
     cleanups.push(() => rm(path, { recursive: true, force: true }));
     await writeFolder(path, { "a/SKILL.md": skillMd("a", "v2") });
-    await b.library.updateSource((await readRepos(b.deps.db).listSources())[0]!.id);
+    await b.library.updateSource(must((await readRepos(b.deps.db).listSources())[0]).id);
     const r = await pinSet(b.deps, request());
     expect(r.ok && r.value.pinned[0]).toMatchObject({ name: "a", kind: "shared", version: 2 });
     expect(r.ok && r.value.pinned[0]?.files.map((f) => f.path)).toEqual(["SKILL.md"]);

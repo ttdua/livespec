@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { githubAccount, giteaAccount } from "./account.ts";
 import { githubFix, giteaFix } from "./fixes.ts";
-import { GITEA_SCOPES, type GiteaScope } from "./scopes.ts";
+import { GITEA_SCOPES } from "./scopes.ts";
 
 const bob = githubAccount({ host: "github.com", user: "bob" });
 const work = giteaAccount({ name: "work", url: "https://git.example:3000", user: "d", token: "" });
@@ -35,10 +35,9 @@ describe("fixes", () => {
   test("new-token scopes are a copy", () => {
     const fix = giteaFix(work);
     if (fix.kind !== "new-token") throw new Error("fixture");
-    (fix.scopes as GiteaScope[]).push("read:user");
-    const again = giteaFix(work);
-    expect(again.kind === "new-token" && again.scopes).toEqual(GITEA_SCOPES);
-    expect(again.kind === "new-token" && again.scopes).not.toBe(GITEA_SCOPES);
+    expect(fix.scopes).toEqual(GITEA_SCOPES);
+    expect(fix.scopes).not.toBe(GITEA_SCOPES);
+    expect(giteaFix(work)).not.toBe(fix);
   });
   test("new-token instructions keep a path prefix", () => {
     const p = giteaAccount({ name: "w", url: "https://h/gitea", user: "d", token: "" });

@@ -4,6 +4,7 @@ import { idOf } from "@livespec/contracts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import { decisionOf } from "../testing/store-contract.ts";
 import type { DeciderStore } from "./ports.ts";
+import { defined } from "../testing/defined.ts";
 
 function counting(): { store: DeciderStore; reads: () => number } {
   const inner = memoryDeciderStore();
@@ -29,7 +30,7 @@ describe("reads", () => {
     const listing = await k.list.listDeciders();
     expect(listing.entries.map((e) => e.id)).toEqual(["C", "A", "B"]);
     expect(listing.strategy).toBe("round-robin");
-    expect(Object.keys(listing.entries[0]!).sort()).toEqual(
+    expect(Object.keys(defined(listing.entries[0])).sort()).toEqual(
       ["enabled", "id", "keyEnv", "model", "position", "timeoutMs", "url"].sort(),
     );
   });
@@ -64,6 +65,6 @@ describe("reads", () => {
       await k.list.listDeciders();
       counts.push(c.reads() - before);
     }
-    expect(counts[0]).toBe(counts[1]!);
+    expect(counts[0]).toBe(defined(counts[1]));
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { domainError, err, idOf, ok } from "@livespec/contracts";
+import { domainError, err, idOf, isRecord, ok } from "@livespec/contracts";
 import { ManualClock } from "@livespec/contracts/fakes";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -170,6 +170,14 @@ describe("MCP endpoint authentication", () => {
   });
 });
 
+/** Text of the first content block of a tool result. */
+function firstText(res: object): string {
+  const content = "content" in res ? res.content : undefined;
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  if (!isRecord(first) || typeof first.text !== "string") throw new Error("no text content");
+  return first.text;
+}
+
 describe("MCP endpoint", () => {
   test("Listing over MCP", async () => {
     const s = setup();
@@ -178,7 +186,7 @@ describe("MCP endpoint", () => {
     const { tools } = await client.listTools();
     const expected = s.registry.list("shaping");
     expect(tools.map((t) => t.name)).toEqual(expected.map((t) => t.name));
-    expect(tools.map((t) => t.inputSchema)).toEqual(expected.map((t) => t.inputSchema as never));
+    expect(tools.map((t) => t.inputSchema)).toEqual(expected.map((t) => ({ ...t.inputSchema })));
   });
 
   test("Call over MCP", async () => {
@@ -186,8 +194,7 @@ describe("MCP endpoint", () => {
     const client = await s.connect(s.issue("main"));
     const res = await client.callTool({ name: "echo_items", arguments: { query: "x" } });
     expect(res.isError).toBeFalsy();
-    const content = res.content as { type: string; text: string }[];
-    expect(JSON.parse(content[0]!.text)).toEqual([{ id: "c1" }]);
+    expect(JSON.parse(firstText(res))).toEqual([{ id: "c1" }]);
     const obj = await client.callTool({ name: "get_obj", arguments: {} });
     expect(obj.structuredContent).toEqual({ a: 1 });
   });
@@ -197,10 +204,10 @@ describe("MCP endpoint", () => {
     const client = await s.connect(s.issue("main"));
     const bad = await client.callTool({ name: "echo_items", arguments: { query: 1 } });
     expect(bad.isError).toBe(true);
-    expect((bad.content as { text: string }[])[0]!.text).toContain("invalid");
+    expect(firstText(bad)).toContain("invalid");
     const failed = await client.callTool({ name: "fails", arguments: {} });
     expect(failed.isError).toBe(true);
-    expect((failed.content as { text: string }[])[0]!.text).toBe("failed: not-found: nothing here");
+    expect(firstText(failed)).toBe("failed: not-found: nothing here");
   });
 
   test("Refused call over MCP", async () => {
@@ -208,6 +215,6 @@ describe("MCP endpoint", () => {
     const client = await s.connect(s.issue("scout"));
     const res = await client.callTool({ name: "submit_finding", arguments: {} });
     expect(res.isError).toBe(true);
-    expect((res.content as { text: string }[])[0]!.text).toContain("unavailable");
+    expect(firstText(res)).toContain("unavailable");
   });
 });

@@ -20,7 +20,6 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { Kysely, KyselyPlugin } from "kysely";
 import { createInputDelivery } from "./server/input-delivery.ts";
@@ -30,7 +29,7 @@ import {
   inputsMigrations,
   sqliteInputsRepositories,
   type InputsRepositories,
-  type InputsTables,
+  type InputsDb,
 } from "./store/index.ts";
 
 export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
@@ -224,14 +223,15 @@ function queryCounter(): {
 
 /** A migrated store (unless `db` is given), fakes, recording collaborators and the services. */
 export async function setupInputs(
-  opts: { repos?: InputsRepositories; db?: Kysely<OutboxTables & InputsTables> } = {},
+  opts: { repos?: InputsRepositories; db?: Kysely<InputsDb> } = {},
 ) {
   const store =
     opts.db === undefined
-      ? await createTestStore<OutboxTables & InputsTables>({ modules: [inputsMigrations] })
+      ? await createTestStore<InputsDb>({ modules: [inputsMigrations] })
       : undefined;
   const counter = queryCounter();
-  const base = (opts.db ?? store?.db) as Kysely<OutboxTables & InputsTables>;
+  const base = opts.db ?? store?.db;
+  if (base === undefined) throw new Error("setupInputs needs a db or a store");
   const db = base.withPlugin(counter.plugin);
   const repos = opts.repos ?? sqliteInputsRepositories;
   const clock = new ManualClock(new Date("2026-12-08T00:00:00Z"));

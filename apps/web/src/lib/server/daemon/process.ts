@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { HEALTH_PATH } from "./guard";
 
 const PROBE_TIMEOUT_MS = 1000;
@@ -8,7 +9,7 @@ export function isAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as { code?: unknown } | null)?.code === "EPERM";
+    return isRecord(error) && error.code === "EPERM";
   }
 }
 

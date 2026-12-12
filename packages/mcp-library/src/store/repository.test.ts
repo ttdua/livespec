@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import type { PhaseKind, SessionRole } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
@@ -46,7 +45,7 @@ test("a server and its check round-trip", async () => {
 test("Update keeps opt-ins and clears the check", async () => {
   await repo.servers.insertServer(def("a"));
   await repo.servers.saveCheck("a", check);
-  await repo.optIns.upsertOptIn("p1", "a", { roles: ["main" as SessionRole], phaseKinds: null });
+  await repo.optIns.upsertOptIn("p1", "a", { roles: ["main"], phaseKinds: null });
   await repo.servers.updateServer(def("a", "https://y"));
   const s = await repo.servers.serverByName("a");
   expect(s?.check).toBeNull();
@@ -69,7 +68,7 @@ test("deleteServer returns the opted-in projects and removes their opt-ins", asy
 test("upsertOptIn replaces limits and deleteOptIn removes", async () => {
   await repo.servers.insertServer(def("a"));
   await repo.optIns.upsertOptIn("p1", "a", open);
-  await repo.optIns.upsertOptIn("p1", "a", { roles: null, phaseKinds: ["review" as PhaseKind] });
+  await repo.optIns.upsertOptIn("p1", "a", { roles: null, phaseKinds: ["review"] });
   expect((await repo.optIns.optInsFor("p1"))[0]?.phaseKinds).toEqual(["review"]);
   await repo.optIns.deleteOptIn("p1", "a");
   expect(await repo.optIns.optInsFor("p1")).toEqual([]);
@@ -129,4 +128,18 @@ test("a denial row with an unknown role or kind throws", async () => {
   await sql`delete from runtime_tool_denials`.execute(store.db);
   await insert("*", "bogus");
   await expect(repo.denials.denials("p1")).rejects.toThrow(/kind/);
+});
+
+test("an opt-in with an unknown role or phase kind throws naming the record", async () => {
+  await repo.servers.insertServer(def("a"));
+  await sql`insert into project_mcp_servers (project_id, server_name, roles, phase_kinds) values ('p1', 'a', '["designer"]', null)`.execute(
+    store.db,
+  );
+  await expect(repo.optIns.optInsFor("p1")).rejects.toThrow(/project_mcp_servers p1\/a roles/);
+  await sql`update project_mcp_servers set roles = null, phase_kinds = '["bogus"]'`.execute(
+    store.db,
+  );
+  await expect(repo.optIns.optInsFor("p1")).rejects.toThrow(
+    /project_mcp_servers p1\/a phase_kinds/,
+  );
 });

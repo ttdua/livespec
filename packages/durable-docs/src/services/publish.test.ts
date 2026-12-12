@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { DocId } from "@livespec/contracts";
-import { P, change, content, forEachRepository, type Harness } from "./harness.ts";
+import { idOf } from "@livespec/contracts";
+import { P, change, content, forEachRepository, type Harness, must } from "./harness.ts";
 
 const A = change("a");
 
@@ -28,13 +28,13 @@ forEachRepository((setup) => {
   test("refused write publishes nothing", async () => {
     await using h = await setup();
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     await h.write({
       projectId: P,
       changeId: change("b"),
       op: "change",
-      itemId: req!,
-      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 9."),
+      itemId: must(req),
+      content: content.requirement(must(cap), "Per-IP cap", "The API SHALL cap at 9."),
     });
     h.events.length = 0;
 
@@ -42,14 +42,14 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: req!,
-      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 5."),
+      itemId: must(req),
+      content: content.requirement(must(cap), "Per-IP cap", "The API SHALL cap at 5."),
     });
     const invalid = await h.docs.writeDelta({
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: "doc_missing" as DocId,
+      itemId: idOf("doc", "doc_missing"),
       content: content.term(),
     });
 
@@ -71,20 +71,20 @@ forEachRepository((setup) => {
   test("removing a living capability publishes it and its dropped requirement op", async () => {
     await using h = await setup();
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     await h.write({
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: req!,
-      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 5."),
+      itemId: must(req),
+      content: content.requirement(must(cap), "Per-IP cap", "The API SHALL cap at 5."),
     });
     h.events.length = 0;
 
-    await h.write({ projectId: P, changeId: A, op: "remove", itemId: cap! });
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: must(cap) });
 
     expect(h.events[0]?.type).toBe("doc.delta-changed");
-    expect(h.events[0]?.payload).toEqual({ changeId: A, itemIds: [cap!, req!] });
+    expect(h.events[0]?.payload).toEqual({ changeId: A, itemIds: [must(cap), must(req)] });
   });
 
   test("dropping an own capability publishes its requirement and itself", async () => {
@@ -214,14 +214,14 @@ forEachRepository((setup) => {
     await using h = await setup();
     h.setMode("detect");
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     const edit = (changeId: ReturnType<typeof change>, text: string) =>
       h.write({
         projectId: P,
         changeId,
         op: "change",
-        itemId: req!,
-        content: content.requirement(cap!, "Per-IP cap", text),
+        itemId: must(req),
+        content: content.requirement(must(cap), "Per-IP cap", text),
       });
     await edit(A, "The API SHALL cap at 3.");
     await edit(change("b"), "The API SHALL cap at 4.");

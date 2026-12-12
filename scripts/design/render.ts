@@ -2,8 +2,9 @@ const rows: [string, string, string, string[]][] = await Bun.file(process.argv[2
 const deps = new Map(rows.map((r) => [r[1], r[3]]));
 const wave = new Map<string, number>();
 const w = (id: string): number => {
-  if (wave.has(id)) return wave.get(id)!;
-  const v = Math.max(-1, ...deps.get(id)!.map(w)) + 1;
+  const known = wave.get(id);
+  if (known !== undefined) return known;
+  const v = Math.max(-1, ...(deps.get(id) ?? []).map(w)) + 1;
   wave.set(id, v);
   return v;
 };

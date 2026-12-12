@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import type { Kysely } from "kysely";
 import {
   SETTINGS,
   describeRepositoryContract,
@@ -51,6 +50,14 @@ describe("sqlite specifics", () => {
     await expect(repos.projects.list()).rejects.toThrow(/p1/);
   });
 
+  test("a stored forge outside the known kinds makes the read throw naming the project", async () => {
+    const repos = await seed();
+    await store.db.updateTable("projects").set({ forge: "svn" }).where("id", "=", "p1").execute();
+    await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(
+      /corrupt forge for project p1/,
+    );
+  });
+
   test("corrupt app settings make get reject", async () => {
     const repos = sqliteRepositories(store.db);
     await store.db
@@ -78,7 +85,7 @@ describe("sqlite specifics", () => {
     const result = await store.db
       .transaction()
       .execute((trx) =>
-        sqliteRepositories(trx as unknown as Kysely<ProjectsTables>).projects.insert(
+        sqliteRepositories(trx).projects.insert(
           projectOf("p2", "api", 2000),
           historyOf(1, SETTINGS),
         ),

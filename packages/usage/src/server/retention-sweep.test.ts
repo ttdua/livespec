@@ -33,7 +33,7 @@ async function seed(b: Bed) {
         occurredAt: ago(b, days),
         projectId: idOf("project", "proj-a"),
         payload: { changeId: idOf("change", "c"), name: "n" },
-      } as unknown as DomainEvent,
+      } satisfies DomainEvent,
     ]);
   }
 }

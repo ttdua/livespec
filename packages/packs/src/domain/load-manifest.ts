@@ -47,9 +47,13 @@ export function loadManifest(
   if (!manifest.ok) return manifest;
   const discovered = discoverSkills(snapshot, codec);
   if (!discovered.ok) {
-    const details = (discovered.error as { details?: { issues?: ManifestIssue[] } }).details;
+    const { error } = discovered;
     return err(
-      invalidManifest(details?.issues ?? [{ path: "", message: discovered.error.message }]),
+      invalidManifest(
+        error.code === "invalid-skill"
+          ? error.details.issues
+          : [{ path: "", message: error.message }],
+      ),
     );
   }
   const skills: readonly PackSkill[] = discovered.value.map((s) => ({

@@ -1,4 +1,4 @@
-import { PROJECT_MODES, err, type Result } from "@livespec/contracts";
+import { PROJECT_MODES, err, ok, type ModelRef, type Result } from "@livespec/contracts";
 import { checkEnum, checkModel, isAbsolutePath, isObject, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import {
@@ -12,66 +12,81 @@ import {
 } from "./values.ts";
 
 /** Returns the validated value, or `undefined` after reporting an issue. */
-type Check = (c: IssueCollector, path: string, value: unknown) => unknown;
+type Check<V> = (c: IssueCollector, path: string, value: unknown) => V | undefined;
+/** Checks one raw value and stores the result on the draft when it is valid. */
+type Apply<D> = (c: IssueCollector, path: string, value: unknown, out: D) => void;
 
-const text: Check = (c, path, v) => {
+const text: Check<string> = (c, path, v) => {
   if (nonEmpty(v)) return v;
   c.at(path, "must be a non-empty string");
   return undefined;
 };
-const bool: Check = (c, path, v) => {
+const bool: Check<boolean> = (c, path, v) => {
   if (typeof v === "boolean") return v;
   c.at(path, "must be a boolean");
   return undefined;
 };
-const model: Check = (c, path, v) => checkModel(c, path, v);
+const model: Check<ModelRef> = (c, path, v) => checkModel(c, path, v);
 const oneOf =
-  (values: readonly string[]): Check =>
+  <const T extends readonly string[]>(values: T): Check<T[number]> =>
   (c, path, v) =>
     checkEnum(c, path, values, v) ? v : undefined;
-const positiveInt: Check = (c, path, v) => {
+const positiveInt: Check<number> = (c, path, v) => {
   if (typeof v === "number" && Number.isInteger(v) && v >= 1) return v;
   c.at(path, "must be a positive integer");
   return undefined;
 };
 
+type Mutable<T> = { -readonly [K in keyof T]?: T[K] };
+type ProjectDraft = Mutable<ProjectSettings>;
+type LimitsDraft = { totalSessions?: number; shapingSessions?: number };
+
+const fieldOf =
+  <D>() =>
+  <K extends keyof D & string>(key: K, check: Check<D[K]>): [string, Apply<D>] => [
+    key,
+    (c, path, value, out) => {
+      const checked = check(c, path, value);
+      if (checked !== undefined) out[key] = checked;
+    },
+  ];
+const projectField = fieldOf<ProjectDraft>();
+const limitField = fieldOf<LimitsDraft>();
+
 // A Map, not an object literal: lookups never reach Object.prototype.
-const PROJECT_CHECKS: ReadonlyMap<string, Check> = new Map<string, Check>([
-  ["connection", text],
-  ["orchestratorModel", model],
-  ["mode", oneOf(PROJECT_MODES)],
-  ["frontier", bool],
-  ["planGate", oneOf(PLAN_GATES)],
-  ["dependencyBlock", oneOf(DEPENDENCY_BLOCKS)],
-  ["specConcurrency", oneOf(SPEC_CONCURRENCIES)],
-  ["workflowPack", text],
+const PROJECT_CHECKS: ReadonlyMap<string, Apply<ProjectDraft>> = new Map([
+  projectField("connection", text),
+  projectField("orchestratorModel", model),
+  projectField("mode", oneOf(PROJECT_MODES)),
+  projectField("frontier", bool),
+  projectField("planGate", oneOf(PLAN_GATES)),
+  projectField("dependencyBlock", oneOf(DEPENDENCY_BLOCKS)),
+  projectField("specConcurrency", oneOf(SPEC_CONCURRENCIES)),
+  projectField("workflowPack", text),
 ]);
 
-const LIMIT_CHECKS: ReadonlyMap<string, Check> = new Map<string, Check>([
-  ["totalSessions", positiveInt],
-  ["shapingSessions", positiveInt],
+const LIMIT_CHECKS: ReadonlyMap<string, Apply<LimitsDraft>> = new Map([
+  limitField("totalSessions", positiveInt),
+  limitField("shapingSessions", positiveInt),
 ]);
 
 const notObject = () => err(invalidSettings([{ path: "settings", message: "must be an object" }]));
+const incomplete = () => err(invalidSettings([{ path: "settings", message: "incomplete" }]));
 
 /** Checks every own key of `raw` against `checks`; returns the validated entries. */
-function checkEntries(
+function checkEntries<D>(
   c: IssueCollector,
   prefix: string,
   raw: Readonly<Record<string, unknown>>,
-  checks: ReadonlyMap<string, Check>,
-): Record<string, unknown> {
-  const out: [string, unknown][] = [];
+  checks: ReadonlyMap<string, Apply<D>>,
+  out: D,
+): D {
   for (const [key, value] of Object.entries(raw)) {
     const check = checks.get(key);
-    if (check === undefined) {
-      c.at(`${prefix}.${key}`, "unknown setting");
-      continue;
-    }
-    const checked = check(c, `${prefix}.${key}`, value);
-    if (checked !== undefined) out.push([key, checked]);
+    if (check === undefined) c.at(`${prefix}.${key}`, "unknown setting");
+    else check(c, `${prefix}.${key}`, value, out);
   }
-  return Object.fromEntries(out);
+  return out;
 }
 
 export function validateProjectSettingsPatch(
@@ -79,8 +94,7 @@ export function validateProjectSettingsPatch(
 ): Result<ProjectSettingsPatch, InvalidSettings> {
   if (!isObject(patch)) return notObject();
   const c = new IssueCollector();
-  const checked = checkEntries(c, "settings", patch, PROJECT_CHECKS);
-  return c.finish(checked as ProjectSettingsPatch);
+  return c.finish(checkEntries(c, "settings", patch, PROJECT_CHECKS, {}));
 }
 
 const SHAPING_PATH = "settings.limits.shapingSessions";
@@ -106,9 +120,7 @@ function checkLimits(
     c.at("settings.limits", "must be an object");
     return undefined;
   }
-  const limits = checkEntries(c, "settings.limits", raw, LIMIT_CHECKS) as NonNullable<
-    AppSettingsPatch["limits"]
-  >;
+  const limits = checkEntries<LimitsDraft>(c, "settings.limits", raw, LIMIT_CHECKS, {});
   const bothValid = !c.issues.some((i) => i.path.startsWith("settings.limits."));
   if (bothValid) {
     checkShapingWithinTotal(
@@ -149,9 +161,33 @@ function requireKeys(c: IssueCollector, prefix: string, raw: object, keys: Itera
 export function validateProjectSettings(value: unknown): Result<ProjectSettings, InvalidSettings> {
   if (!isObject(value)) return notObject();
   const c = new IssueCollector();
-  const checked = checkEntries(c, "settings", value, PROJECT_CHECKS);
+  const checked = checkEntries<ProjectDraft>(c, "settings", value, PROJECT_CHECKS, {});
   requireKeys(c, "settings", value, PROJECT_CHECKS.keys());
-  return c.finish(checked as ProjectSettings);
+  if (c.issues.length > 0) return err(invalidSettings(c.issues));
+  const { connection, orchestratorModel, mode, frontier, planGate } = checked;
+  const { dependencyBlock, specConcurrency, workflowPack } = checked;
+  if (
+    connection === undefined ||
+    orchestratorModel === undefined ||
+    mode === undefined ||
+    frontier === undefined ||
+    planGate === undefined ||
+    dependencyBlock === undefined ||
+    specConcurrency === undefined ||
+    workflowPack === undefined
+  ) {
+    return incomplete();
+  }
+  return ok({
+    connection,
+    orchestratorModel,
+    mode,
+    frontier,
+    planGate,
+    dependencyBlock,
+    specConcurrency,
+    workflowPack,
+  });
 }
 
 export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
@@ -160,17 +196,23 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
   for (const key of Object.keys(value)) {
     if (key !== "projectsRoot" && key !== "limits") c.at(`settings.${key}`, "unknown setting");
   }
-  const root = value["projectsRoot"];
+  const root = Object.hasOwn(value, "projectsRoot")
+    ? checkRoot(c, value["projectsRoot"])
+    : undefined;
   if (!Object.hasOwn(value, "projectsRoot")) c.at("settings.projectsRoot", "required");
-  else checkRoot(c, root);
   const rawLimits = value["limits"];
-  let limits: Record<string, unknown> = {};
+  const limits: LimitsDraft = {};
   if (!Object.hasOwn(value, "limits")) c.at("settings.limits", "required");
   else if (!isObject(rawLimits)) c.at("settings.limits", "must be an object");
   else {
-    limits = checkEntries(c, "settings.limits", rawLimits, LIMIT_CHECKS);
+    checkEntries(c, "settings.limits", rawLimits, LIMIT_CHECKS, limits);
     requireKeys(c, "settings.limits", rawLimits, LIMIT_CHECKS.keys());
-    checkShapingWithinTotal(c, limits["shapingSessions"], limits["totalSessions"]);
+    checkShapingWithinTotal(c, limits.shapingSessions, limits.totalSessions);
   }
-  return c.finish({ projectsRoot: root, limits } as AppSettings);
+  if (c.issues.length > 0) return err(invalidSettings(c.issues));
+  const { totalSessions, shapingSessions } = limits;
+  if (root === undefined || totalSessions === undefined || shapingSessions === undefined) {
+    return incomplete();
+  }
+  return ok({ projectsRoot: root, limits: { totalSessions, shapingSessions } });
 }

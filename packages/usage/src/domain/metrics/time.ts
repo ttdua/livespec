@@ -41,12 +41,11 @@ function timePerPhase(changes: readonly ChangeFact[], now: Date): TimeMetrics["t
 }
 
 function waiting(requests: readonly RequestFact[], now: Date): TimeMetrics["waiting"] {
-  const answered = requests.filter((r) => r.answeredAt !== undefined);
+  const answered = requests.flatMap((r) =>
+    r.answeredAt === undefined ? [] : [{ openedAt: r.openedAt, answeredAt: r.answeredAt }],
+  );
   return {
-    answeredMs: answered.reduce(
-      (n, r) => n + ((r.answeredAt as Date).getTime() - r.openedAt.getTime()),
-      0,
-    ),
+    answeredMs: answered.reduce((n, r) => n + (r.answeredAt.getTime() - r.openedAt.getTime()), 0),
     answered: answered.length,
     open: requests
       .filter((r) => r.answeredAt === undefined)

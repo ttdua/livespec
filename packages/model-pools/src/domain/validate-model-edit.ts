@@ -8,7 +8,7 @@ import {
 } from "@livespec/contracts";
 import { isNonNegativeNumber, isObject, isPositiveInteger, isScore, omit } from "./fields.ts";
 import { IssueCollector, invalidModel, type InvalidModel } from "./issues.ts";
-import type { ModelCost, ModelPatch, WorkerModel } from "./values.ts";
+import type { ModelPatch, WorkerModel } from "./values.ts";
 
 const SCORED: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
 const COST_KEYS = ["input", "output", "cacheRead", "cacheWrite"] as const;
@@ -48,14 +48,14 @@ function applyCost(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel
     c.at("cost", "must be an object");
     return m;
   }
-  const cost: Record<string, number> = {};
+  const cost: Partial<Record<(typeof COST_KEYS)[number], number>> = {};
   for (const key of COST_KEYS) {
     const value = raw[key];
     if (value === undefined) continue;
     if (isNonNegativeNumber(value)) cost[key] = value;
     else c.at(`cost.${key}`, "must be a non-negative number");
   }
-  return { ...m, cost: cost as ModelCost };
+  return { ...m, cost };
 }
 
 function applyBreaksCache(c: IssueCollector, m: WorkerModel, raw: unknown): WorkerModel {

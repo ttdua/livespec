@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import { idOf, type DomainEvent } from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql, type Kysely } from "kysely";
@@ -24,14 +24,18 @@ const itemsModule = {
   },
 };
 
-function event(type: EventType, project: string, changeId = "c1"): DomainEvent {
-  return {
+type ChangeEventType = "change.created" | "change.started" | "change.abandoned";
+
+function event(type: ChangeEventType, project: string, changeId = "c1"): DomainEvent {
+  const base = {
     id: idOf("event", `e-${type}-${changeId}`),
-    type,
     occurredAt: new Date(0),
     projectId: idOf("project", project),
-    payload: { changeId: idOf("change", changeId), name: "n" },
-  } as unknown as DomainEvent;
+  };
+  const changeIdValue = idOf("change", changeId);
+  return type === "change.created"
+    ? { ...base, type, payload: { changeId: changeIdValue, name: "n" } }
+    : { ...base, type, payload: { changeId: changeIdValue } };
 }
 
 function upsert(version: number, id = "c1", title = `t${version}`): IndexOp {

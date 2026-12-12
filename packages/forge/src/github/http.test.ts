@@ -1,3 +1,4 @@
+import { listAt, nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { ManualClock } from "@livespec/contracts/fakes";
 import type { Connection } from "../domain/account.ts";
@@ -62,7 +63,7 @@ describe("request", () => {
   test("github.com URL, headers and redirect", async () => {
     const t = setup([{ status: 200, body: [] }]);
     await t.http.request({ ...GET, query: { per_page: "100" } });
-    const req = t.requests[0]!;
+    const req = nth(t.requests, 0);
     expect(req.url).toBe("https://api.github.com/repos/acme/app/issues?per_page=100");
     expect(req.headers["authorization"]).toBe("Bearer t1");
     expect(req.headers["accept"]).toBe("application/vnd.github+json");
@@ -73,13 +74,13 @@ describe("request", () => {
   test("an enterprise host uses /api/v3", async () => {
     const t = setup([{ status: 200, body: {} }], { host: "ghe.example" });
     await t.http.request(GET);
-    expect(t.requests[0]!.url).toBe("https://ghe.example/api/v3/repos/acme/app/issues");
+    expect(nth(t.requests, 0).url).toBe("https://ghe.example/api/v3/repos/acme/app/issues");
   });
 
   test("a body is sent as JSON", async () => {
     const t = setup([{ status: 201, body: {} }]);
     await t.http.request({ ...GET, method: "POST", body: { title: "x" } });
-    expect(t.requests[0]!.body).toBe('{"title":"x"}');
+    expect(nth(t.requests, 0).body).toBe('{"title":"x"}');
   });
 
   test("204 with an empty body → ok, body undefined", async () => {
@@ -129,7 +130,7 @@ describe("token refresh", () => {
     const t = setup([{ status: 401 }, { status: 200, body: {} }]);
     expect((await t.http.request(GET)).ok).toBe(true);
     expect(t.calls.fresh).toBe(1);
-    expect(t.requests[1]!.headers["authorization"]).toBe("Bearer t2");
+    expect(nth(t.requests, 1).headers["authorization"]).toBe("Bearer t2");
   });
 
   test("401 twice → unauthorized after two requests", async () => {
@@ -223,8 +224,10 @@ describe("all", () => {
     ]);
     await t.http.all(GET, { atCap: "fail" });
     await t.http.all({ ...GET, query: { per_page: "50", state: "open" } }, { atCap: "fail" });
-    expect(t.requests[0]!.url).toBe("https://api.github.com/repos/acme/app/issues?per_page=100");
-    expect(t.requests[1]!.url).toBe(
+    expect(nth(t.requests, 0).url).toBe(
+      "https://api.github.com/repos/acme/app/issues?per_page=100",
+    );
+    expect(nth(t.requests, 1).url).toBe(
       "https://api.github.com/repos/acme/app/issues?per_page=50&state=open",
     );
   });
@@ -236,7 +239,7 @@ describe("all", () => {
     ]);
     const r = await t.http.all<number>(GET, { atCap: "fail" });
     expect(r.ok && r.value).toEqual([1, 2, 3]);
-    expect(t.requests[1]!.url).toBe("https://api.github.com/repos/acme/app/issues?page=2");
+    expect(nth(t.requests, 1).url).toBe("https://api.github.com/repos/acme/app/issues?page=2");
   });
 
   test("a next link on another origin → unavailable after one request", async () => {
@@ -273,7 +276,7 @@ describe("all", () => {
     ]);
     const r = await t.http.all<string>(GET, {
       atCap: "fail",
-      items: (b) => (b as { check_runs: string[] }).check_runs,
+      items: listAt<string>("check_runs"),
     });
     expect(r.ok && r.value).toEqual(["a", "b", "c"]);
   });
@@ -289,21 +292,21 @@ describe("logging", () => {
     const t = setup([{ status: 401, body: { message: "t1" } }, { status: 401 }]);
     await t.http.request(GET);
     expect(JSON.stringify(t.records)).not.toContain("t1");
-    expect(t.records[0]!.fields).toMatchObject({
+    expect(nth(t.records, 0).fields).toMatchObject({
       op: "getThing",
       method: "GET",
       path: "/repos/acme/app/issues",
       status: 401,
       attempt: 1,
     });
-    expect(Object.keys(t.records[0]!.fields).sort()).toEqual([
+    expect(Object.keys(nth(t.records, 0).fields).sort()).toEqual([
       "attempt",
       "method",
       "op",
       "path",
       "status",
     ]);
-    expect(t.records[0]!.fields["path"]).toBe("/repos/acme/app/issues");
+    expect(nth(t.records, 0).fields["path"]).toBe("/repos/acme/app/issues");
   });
 
   test("the path is logged without the query", async () => {
@@ -315,7 +318,7 @@ describe("logging", () => {
   test("a network error logs no status", async () => {
     const t = setup([]);
     await t.http.request(GET);
-    expect(t.records[0]!.fields).toEqual({
+    expect(nth(t.records, 0).fields).toEqual({
       op: "getThing",
       method: "GET",
       path: "/repos/acme/app/issues",

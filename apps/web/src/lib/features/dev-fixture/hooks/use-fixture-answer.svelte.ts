@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { useDialogDraft } from "#lib/features/dialogs/index.ts";
 
 export type FixtureOption = "A" | "B";
@@ -12,13 +13,18 @@ export interface FixtureAnswer {
   submit(): Promise<void>;
 }
 
+const isFixtureDraft = (value: unknown): value is FixtureDraft =>
+  isRecord(value) &&
+  (value.option === null || value.option === "A" || value.option === "B") &&
+  typeof value.notes === "string";
+
 const EMPTY: FixtureDraft = { option: null, notes: "" };
 
 class FixtureAnswerState implements FixtureAnswer {
   readonly #draft;
 
   constructor(key: () => string) {
-    this.#draft = useDialogDraft<FixtureDraft>(key);
+    this.#draft = useDialogDraft(key, isFixtureDraft);
   }
 
   get option(): FixtureOption | null {

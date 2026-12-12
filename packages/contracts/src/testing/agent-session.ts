@@ -83,9 +83,9 @@ export function describeAgentSessionContract(
       const ended = kinds(updates, "turn-ended");
       expect(ended).toHaveLength(1);
       expect(ended[0]).toMatchObject({ reason: "completed" });
-      const usage = (ended[0] as Extract<SessionUpdate, { kind: "turn-ended" }>).usage;
-      expect(typeof usage.input).toBe("number");
-      expect(typeof usage.output).toBe("number");
+      const usage = ended[0]?.kind === "turn-ended" ? ended[0].usage : undefined;
+      expect(typeof usage?.input).toBe("number");
+      expect(typeof usage?.output).toBe("number");
     });
 
     test("repeated delivery is idempotent", async () => {

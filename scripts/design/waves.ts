@@ -5,10 +5,11 @@ for (const [, id, , d] of rows)
   for (const x of d) if (!ids.has(x)) throw new Error(`${id} -> unknown ${x}`);
 const wave = new Map<string, number>();
 const w = (id: string, seen = new Set<string>()): number => {
-  if (wave.has(id)) return wave.get(id)!;
+  const known = wave.get(id);
+  if (known !== undefined) return known;
   if (seen.has(id)) throw new Error("cycle " + id);
   seen.add(id);
-  const v = Math.max(-1, ...deps.get(id)!.map((x) => w(x, seen))) + 1;
+  const v = Math.max(-1, ...(deps.get(id) ?? []).map((x) => w(x, seen))) + 1;
   wave.set(id, v);
   return v;
 };

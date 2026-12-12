@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { isRecord } from "@livespec/contracts";
 import { buildLibrary, p1, p2, stdioServer, type Built } from "./test-support.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -10,10 +11,11 @@ async function setup(): Promise<Built> {
   cleanups.push(() => b.dispose());
   return b;
 }
+const fieldIn = (details: unknown): unknown => (isRecord(details) ? details.field : undefined);
 const codeOf = (r: { ok: boolean; error?: { code: string; details?: unknown } }) =>
   r.ok ? "ok" : r.error?.code;
 const fieldOf = (r: { ok: boolean; error?: { details?: unknown } }) =>
-  r.ok ? null : (r.error?.details as { field?: string } | undefined)?.field;
+  r.ok ? null : fieldIn(r.error?.details);
 
 describe("server lifecycle", () => {
   test("Valid stdio server", async () => {

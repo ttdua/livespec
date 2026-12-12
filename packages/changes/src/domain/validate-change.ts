@@ -5,6 +5,7 @@ import {
   parseId,
   domainError,
   isOneOf,
+  isRecord,
   type ChangeId,
   type DomainError,
   type Priority,
@@ -33,7 +34,6 @@ export type InvalidChange = DomainError<"invalid-change"> & {
 };
 
 type Obj = Readonly<Record<string, unknown>>;
-const isObject = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const CONTROL = /\p{Cc}/u;
 const KNOWN = [
   "projectId",
@@ -53,7 +53,7 @@ function strings(raw: unknown, path: string, issues: ChangeIssue[]): readonly st
     issues.push({ path, message: "must be a list of strings" });
     return [];
   }
-  return raw as string[];
+  return raw.filter((v): v is string => typeof v === "string");
 }
 
 function idField<K extends "project" | "change" | "shaping">(
@@ -69,8 +69,8 @@ function idField<K extends "project" | "change" | "shaping">(
 }
 
 function checkContext(raw: unknown, issues: ChangeIssue[]): ContextPackage {
-  const ctx: Obj = isObject(raw) ? raw : {};
-  if (!isObject(raw)) issues.push({ path: "context", message: "must be an object" });
+  const ctx: Obj = isRecord(raw) ? raw : {};
+  if (!isRecord(raw)) issues.push({ path: "context", message: "must be an object" });
   for (const k of Object.keys(ctx)) {
     if (!CONTEXT_KNOWN.includes(k)) issues.push({ path: `context.${k}`, message: "unknown field" });
   }
@@ -110,15 +110,16 @@ function checkDependsOn(raw: unknown, issues: ChangeIssue[]): readonly ChangeId[
 
 export function validateNewChange(input: unknown): Result<NewChange, InvalidChange> {
   const issues: ChangeIssue[] = [];
-  const raw: Obj = isObject(input) ? input : {};
-  if (!isObject(input)) issues.push({ path: "", message: "must be an object" });
+  const raw: Obj = isRecord(input) ? input : {};
+  if (!isRecord(input)) issues.push({ path: "", message: "must be an object" });
   for (const k of Object.keys(raw)) {
     if (!KNOWN.includes(k)) issues.push({ path: k, message: "unknown field" });
   }
   const projectId = idField("project", raw.projectId, "projectId", issues);
   const base = checkBase(raw.base, issues);
-  const priority = raw.priority ?? "normal";
-  if (!isOneOf(PRIORITIES, priority)) {
+  const requested = raw.priority ?? "normal";
+  const priority = isOneOf(PRIORITIES, requested) ? requested : undefined;
+  if (priority === undefined) {
     issues.push({ path: "priority", message: `must be one of ${PRIORITIES.join(", ")}` });
   }
   const dependsOn = checkDependsOn(raw.dependsOn, issues);
@@ -135,16 +136,17 @@ export function validateNewChange(input: unknown): Result<NewChange, InvalidChan
   if (key !== undefined && (typeof key !== "string" || key === "" || CONTROL.test(key))) {
     issues.push({ path: "key", message: "must be a non-empty string" });
   }
-  if (issues.length > 0 || !projectId) {
+  if (issues.length > 0 || !projectId || priority === undefined) {
     const summary = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-    return err(
-      domainError("invalid-change", `invalid change: ${summary}`, { issues }) as InvalidChange,
-    );
+    return err({
+      ...domainError("invalid-change", `invalid change: ${summary}`),
+      details: { issues },
+    });
   }
   return ok({
     projectId,
     base,
-    priority: priority as Priority,
+    priority,
     dependsOn,
     ...(followUpOf ? { followUpOf } : {}),
     ...(shapingId ? { shapingId } : {}),

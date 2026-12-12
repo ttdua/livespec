@@ -15,7 +15,9 @@ export function createReferencesProjector<DB extends ReferencesTables>(
   return {
     name: "references",
     async project(trx, events) {
-      // A Transaction<DB> with DB extends ReferencesTables only adds tables; narrowing is safe.
+      // Transaction<DB> with DB extends ReferencesTables only adds tables, but Kysely is invariant
+      // in DB so TypeScript cannot relate it to Kysely<ReferencesTables>; narrow once here.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Kysely DB-parameter invariance
       const index = trx as unknown as Kysely<ReferencesTables>;
       for (const event of events) {
         for (const source of sources) {

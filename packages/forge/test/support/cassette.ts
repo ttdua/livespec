@@ -173,7 +173,8 @@ export function recordingFetch<M extends CassetteMeta>(
     fetch,
     cassette: () => {
       const cleaned: Cassette<M> = { version: 1, meta, exchanges: exchanges.map(hygiene) };
-      return JSON.parse(redactTokens(JSON.stringify(cleaned), tokens())) as Cassette<M>;
+      const redacted: Cassette<M> = JSON.parse(redactTokens(JSON.stringify(cleaned), tokens()));
+      return redacted;
     },
   };
 }
@@ -181,7 +182,8 @@ export function recordingFetch<M extends CassetteMeta>(
 export async function loadCassette<M extends CassetteMeta = CassetteMeta>(
   path: string,
 ): Promise<Cassette<M>> {
-  return (await Bun.file(path).json()) as Cassette<M>;
+  const cassette: Cassette<M> = await Bun.file(path).json();
+  return cassette;
 }
 
 export async function saveCassette(path: string, c: Cassette<CassetteMeta>): Promise<void> {

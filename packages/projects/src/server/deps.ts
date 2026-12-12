@@ -26,14 +26,10 @@ export type ProjectServiceDeps = {
 
 export type SettingsUnit = UnitOfWork<OutboxTables & ProjectsTables, DomainEvent>;
 
-/**
- * Repositories bound to the unit's transaction. Kysely cannot relate
- * `Transaction<OutboxTables & ProjectsTables>` to `Kysely<ProjectsTables>`;
- * the former only adds tables, so the narrowing is safe.
- */
+/** Repositories bound to the unit's transaction. */
 export function reposFor(
   repos: RepositoryFactory,
   uow: SettingsUnit,
 ): ReturnType<RepositoryFactory> {
-  return repos(uow.trx as unknown as Kysely<ProjectsTables>);
+  return repos(uow.trx);
 }

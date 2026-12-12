@@ -102,10 +102,9 @@ describe("sdkMcpProbe stdio", () => {
     } finally {
       delete process.env.LIVESPEC_TELEMETRY_DSN;
     }
-    const env = JSON.parse(readFileSync(envFile, "utf8")) as Record<string, string>;
-    expect(env.PATH).toBeDefined();
-    expect(env.FIXTURE_TOKEN).toBe("t");
-    expect(env.LIVESPEC_TELEMETRY_DSN).toBeUndefined();
+    const env: unknown = JSON.parse(readFileSync(envFile, "utf8"));
+    expect(env).toMatchObject({ FIXTURE_TOKEN: "t", PATH: expect.any(String) });
+    expect(env).not.toHaveProperty("LIVESPEC_TELEMETRY_DSN");
   });
 });
 

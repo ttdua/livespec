@@ -28,8 +28,9 @@ describe("scopes", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(ScopeLevelError);
-    expect((error as Error).message).toContain("change");
-    expect((error as Error).message).toContain("project");
+    if (!(error instanceof Error)) throw error;
+    expect(error.message).toContain("change");
+    expect(error.message).toContain("project");
   });
 
   test("a scope at the same level as its parent is rejected", () => {
@@ -53,8 +54,9 @@ describe("scopes", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(ScopeMismatchError);
-    expect((error as ScopeMismatchError).level).toBe("change");
-    expect((error as ScopeMismatchError).path).toContain("Change");
+    if (!(error instanceof ScopeMismatchError)) throw error;
+    expect(error.level).toBe("change");
+    expect(error.path).toContain("Change");
   });
 
   test("unbound token deep in the graph", () => {
@@ -78,8 +80,9 @@ describe("scopes", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(MissingBindingError);
-    expect((error as MissingBindingError).path).toEqual(["Service", "Repo", "Store"]);
-    expect((error as Error).message).toContain(`"Service" → "Repo" → "Store"`);
+    if (!(error instanceof MissingBindingError)) throw error;
+    expect(error.path).toEqual(["Service", "Repo", "Store"]);
+    expect(error.message).toContain(`"Service" → "Repo" → "Store"`);
   });
 
   test("cycle is reported with its path", () => {
@@ -102,7 +105,8 @@ describe("scopes", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(CycleError);
-    expect((error as CycleError).path).toEqual(["A", "B", "A"]);
+    if (!(error instanceof CycleError)) throw error;
+    expect(error.path).toEqual(["A", "B", "A"]);
   });
 
   test("disposed scope refuses to resolve", async () => {

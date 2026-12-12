@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentSessionPort, SessionId } from "@livespec/contracts";
+import { idOf, type AgentSessionPort, type SessionId } from "@livespec/contracts";
 import { sqliteInputsRepositories, type InputsRepositories } from "../store/index.ts";
 import {
   failingPort,
@@ -217,7 +217,7 @@ describe("deliver", () => {
 
   test("unknown session returns not-found and keeps Inputs queued", async () => {
     const t = await setup();
-    const s = "s-9" as SessionId;
+    const s = idOf("session", "s-9");
     const id = await enqueue(t, s, "answer");
     const r = await t.delivery.deliver(s, { wake: true });
     expect(r.ok === false && r.error.code).toBe("not-found");

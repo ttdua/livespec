@@ -153,5 +153,10 @@ export async function buildKit(options: KitOptions = {}) {
     logger,
     tracer,
   });
-  return { list, store, deciders, bus, clock, tracer, logger };
+  const decider = (id: string): ScriptedDecider => {
+    const found = deciders[id];
+    if (found === undefined) throw new Error(`no scripted decider for entry ${id}`);
+    return found;
+  };
+  return { list, store, deciders, decider, bus, clock, tracer, logger };
 }

@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import type { Effort } from "@livespec/contracts";
 import { effortLevel } from "./effort-level.ts";
 import { EFFORT_SEED, type EffortParameters } from "./effort-params.ts";
+import { defined } from "../testing/defined.ts";
 
-const params: EffortParameters = EFFORT_SEED[1]!;
+const params: EffortParameters = defined(EFFORT_SEED[1]);
 const ALL: readonly Effort[] = ["low", "medium", "high", "xhigh"];
 
 const level = (

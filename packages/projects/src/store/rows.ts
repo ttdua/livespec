@@ -1,11 +1,11 @@
-import type { ProjectId } from "@livespec/contracts";
+import { idOf, isOneOf } from "@livespec/contracts";
 import { validateAppSettings, validateProjectSettings } from "../domain/validate-settings.ts";
-import type {
-  AppSettings,
-  ForgeKind,
-  HistoryEntry,
-  Project,
-  ProjectSettings,
+import {
+  FORGE_KINDS,
+  type AppSettings,
+  type HistoryEntry,
+  type Project,
+  type ProjectSettings,
 } from "../domain/values.ts";
 import type {
   AppSettingsVersionsTable,
@@ -63,9 +63,13 @@ export function projectToRow(project: Project): ProjectsTable {
 }
 
 export function rowToProject(row: ProjectsTable): Project {
+  const forge = row.forge;
+  if (!isOneOf(FORGE_KINDS, forge)) {
+    throw new Error(`corrupt forge for project ${row.id}: ${JSON.stringify(forge)}`);
+  }
   return {
-    id: row.id as ProjectId,
-    repo: { forge: row.forge as ForgeKind, host: row.host, owner: row.owner, name: row.name },
+    id: idOf("project", row.id),
+    repo: { forge, host: row.host, owner: row.owner, name: row.name },
     integrationBranch: row.integration_branch,
     clonePath: row.clone_path,
     createdAt: new Date(row.created_at),

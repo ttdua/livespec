@@ -1,5 +1,7 @@
+import type { DocItem } from "../domain/records.ts";
+import { decisionNumberOf } from "../domain/content.ts";
 import { expect, test } from "bun:test";
-import { P, START, change, content, forEachRepository, unwrap } from "./harness.ts";
+import { P, START, change, content, forEachRepository, unwrap, must } from "./harness.ts";
 
 const A = change("a");
 const B = change("b");
@@ -8,21 +10,21 @@ forEachRepository((setup) => {
   test("Merge produces new versions", async () => {
     await using h = await setup();
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     await h.write({
       projectId: P,
       changeId: B,
       op: "change",
-      itemId: req!,
-      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 2."),
+      itemId: must(req),
+      content: content.requirement(must(cap), "Per-IP cap", "The API SHALL cap at 2."),
     });
     await h.apply(B);
     await h.write({
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: req!,
-      content: content.requirement(cap!, "Per-IP cap", "The API SHALL cap at 3."),
+      itemId: must(req),
+      content: content.requirement(must(cap), "Per-IP cap", "The API SHALL cap at 3."),
     });
     const term = await h.write({
       projectId: P,
@@ -37,7 +39,7 @@ forEachRepository((setup) => {
     const result = unwrap(await h.docs.applyOnMerge(P, A));
 
     expect(result.versions).toEqual([
-      { itemId: req!, version: 3 },
+      { itemId: must(req), version: 3 },
       { itemId: term, version: 1 },
     ]);
     expect(result.events.map((e) => e.type)).toEqual([
@@ -45,7 +47,7 @@ forEachRepository((setup) => {
       "doc.version-created",
     ]);
     expect(result.events.map((e) => e.payload)).toEqual([
-      { docId: req!, version: 3 },
+      { docId: must(req), version: 3 },
       { docId: term, version: 1 },
     ]);
     for (const e of result.events) {
@@ -80,8 +82,8 @@ forEachRepository((setup) => {
     await h.apply(A);
 
     const living = await h.docs.living(P);
-    const number = (id: string) => living.find((i) => i.id === id)?.content as { number: number };
-    expect([number(b).number, number(c).number]).toEqual([2, 3]);
+    const number = (id: string) => decisionNumberOf(living.find((i) => i.id === id)?.content);
+    expect([number(b), number(c)]).toEqual([2, 3]);
   });
 
   test("Superseding keeps the decision number", async () => {
@@ -101,7 +103,7 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: d2!,
+      itemId: must(d2),
       content: content.decision("Second", "superseded", next),
     });
     await h.apply(A);
@@ -124,7 +126,7 @@ forEachRepository((setup) => {
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: content.requirement(cap!, "Burst"),
+      content: content.requirement(must(cap), "Burst"),
     });
 
     const spec = async (c?: typeof A) =>
@@ -160,7 +162,7 @@ forEachRepository((setup) => {
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: content.requirement(cap!, "Burst"),
+      content: content.requirement(must(cap), "Burst"),
     });
     await h.write({
       projectId: P,
@@ -190,7 +192,7 @@ forEachRepository((setup) => {
         projectId: P,
         changeId: c,
         op: "change",
-        itemId: term!,
+        itemId: must(term),
         content: content.term("Unit", `by ${c}`),
       });
     }
@@ -203,9 +205,9 @@ forEachRepository((setup) => {
     if (r.ok) return;
     expect(r.error.code).toBe("spec-conflict");
     expect(r.error.details).toEqual({
-      conflicts: [{ itemId: term!, kind: "glossary-term", baseVersion: 1, currentVersion: 2 }],
+      conflicts: [{ itemId: must(term), kind: "glossary-term", baseVersion: 1, currentVersion: 2 }],
     });
-    expect(unwrap(await h.docs.history(P, term!))).toHaveLength(2);
+    expect(unwrap(await h.docs.history(P, must(term)))).toHaveLength(2);
     expect(await h.docs.delta(B)).toEqual(delta);
   });
 
@@ -217,7 +219,7 @@ forEachRepository((setup) => {
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: { ...content.requirement(cap!), scenarios: [] },
+      content: { ...content.requirement(must(cap)), scenarios: [] },
     });
     const locks = await h.docs.locks(P);
 
@@ -283,7 +285,7 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: A,
       op: "change",
-      itemId: term!,
+      itemId: must(term),
       content: content.term("Unit", "x"),
     });
     expect(h.logs).toEqual([]);
@@ -292,14 +294,14 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: B,
       op: "change",
-      itemId: term!,
+      itemId: must(term),
       content: content.term(),
     });
     expect(h.logs).toEqual([
       {
         level: "info",
         msg: "delta write refused",
-        fields: { projectId: P, changeId: B, itemId: term!, code: "spec-locked" },
+        fields: { projectId: P, changeId: B, itemId: must(term), code: "spec-locked" },
       },
     ]);
 
@@ -318,8 +320,8 @@ forEachRepository((setup) => {
     const y = await h.write({ ...base, op: "add", content: content.decision("Y") });
     await h.write({ ...base, op: "change", itemId: x, content: content.decision("X2") });
 
-    const number = (items: readonly { id: string; content: unknown }[], id: string) =>
-      (items.find((i) => i.id === id)!.content as { number: number }).number;
+    const number = (items: readonly DocItem[], id: string) =>
+      decisionNumberOf(items.find((i) => i.id === id)?.content);
     const preview = await h.docs.preview(P, A);
     expect([number(preview, x), number(preview, y)]).toEqual([2, 3]);
 
@@ -336,7 +338,7 @@ forEachRepository((setup) => {
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: { ...content.requirement(cap!), scenarios: [] },
+      content: { ...content.requirement(must(cap)), scenarios: [] },
     });
 
     const r = await h.docs.applyOnMerge(P, A);

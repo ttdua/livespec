@@ -1,10 +1,9 @@
-import { err, ok, type Result } from "@livespec/contracts";
+import { err, isRecord, ok, type Result } from "@livespec/contracts";
 import { invalidPrice, type InvalidPrice, type UsageIssue } from "./issues.ts";
 import type { ModelAlias, PriceOverride } from "./prices.ts";
 
 const RATE_KEYS = ["input", "output", "cacheRead", "cacheWrite"] as const;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isId = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const isRate = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
@@ -22,14 +21,18 @@ export function validateOverride(raw: unknown): Result<PriceOverride, InvalidPri
       });
     }
   }
-  if (issues.length > 0 || rates === undefined || !isId(o.modelId)) {
+  const { input, output, cacheRead, cacheWrite } = rates ?? {};
+  if (
+    issues.length > 0 ||
+    !isId(o.modelId) ||
+    !isRate(input) ||
+    !isRate(output) ||
+    !isRate(cacheRead) ||
+    !isRate(cacheWrite)
+  ) {
     return err(invalidPrice(issues));
   }
-  const [input, output, cacheRead, cacheWrite] = RATE_KEYS.map((k) => rates[k]);
-  return ok({
-    modelId: o.modelId.trim(),
-    rates: { input, output, cacheRead, cacheWrite } as PriceOverride["rates"],
-  });
+  return ok({ modelId: o.modelId.trim(), rates: { input, output, cacheRead, cacheWrite } });
 }
 
 export function validateAlias(raw: unknown): Result<ModelAlias, InvalidPrice> {

@@ -1,3 +1,4 @@
+import { listAt, nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
 import { ManualClock } from "@livespec/contracts/fakes";
@@ -57,6 +58,12 @@ function setup(
   return { http, ...script, calls, sleeps, records };
 }
 
+const stubTokens: TokenSource = {
+  token: async () => err(domainError("unavailable", "unused")),
+  fresh: async () => err(domainError("unavailable", "unused")),
+  clear: () => {},
+};
+
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
 
 describe("giteaApiBase", () => {
@@ -72,7 +79,7 @@ describe("createGiteaHttp", () => {
     expect(() =>
       createGiteaHttp({
         connection: noBase,
-        tokens: {} as TokenSource,
+        tokens: stubTokens,
         knownTokens: createKnownTokens(),
         clock: new ManualClock(NOW),
         logger: recordingLogger().logger,
@@ -85,7 +92,7 @@ describe("request", () => {
   test("URL, headers and redirect", async () => {
     const t = setup([{ status: 200, body: [] }]);
     await t.http.request(GET);
-    const req = t.requests[0]!;
+    const req = nth(t.requests, 0);
     expect(req.url).toBe(`${BASE}/api/v1/repos/acme/app/issues`);
     expect(req.headers["authorization"]).toBe("token t1");
     expect(req.headers["accept"]).toBe("application/json");
@@ -95,14 +102,14 @@ describe("request", () => {
   test("a body is sent as JSON", async () => {
     const t = setup([{ status: 201, body: {} }]);
     await t.http.request({ ...GET, method: "POST", body: { a: 1 } });
-    expect(t.requests[0]!.headers["content-type"]).toBe("application/json");
-    expect(t.requests[0]!.body).toBe('{"a":1}');
+    expect(nth(t.requests, 0).headers["content-type"]).toBe("application/json");
+    expect(nth(t.requests, 0).body).toBe('{"a":1}');
   });
 
   test("query parameters are sent", async () => {
     const t = setup([{ status: 200, body: [] }]);
     await t.http.request({ ...GET, query: { state: "open", q: "a b" } });
-    const url = new URL(t.requests[0]!.url);
+    const url = new URL(nth(t.requests, 0).url);
     expect(url.searchParams.get("state")).toBe("open");
     expect(url.searchParams.get("q")).toBe("a b");
   });
@@ -164,7 +171,7 @@ describe("retries", () => {
     const t = setup([{ status: 401 }, { status: 200, body: {} }]);
     expect(code(await t.http.request(GET))).toBe("ok");
     expect(t.calls.fresh).toBe(1);
-    expect(t.requests[1]!.headers["authorization"]).toBe("token t2");
+    expect(nth(t.requests, 1).headers["authorization"]).toBe("token t2");
   });
 
   test("401, 401 is unauthorized after two sends", async () => {
@@ -292,7 +299,7 @@ describe("all", () => {
     const t = setup([{ status: 200, body: { statuses: [1, 2] } }]);
     const r = await t.http.all<number>(GET, {
       atCap: "fail",
-      items: (b) => (b as { statuses: number[] }).statuses,
+      items: listAt<number>("statuses"),
     });
     expect(r.ok && r.value).toEqual([1, 2]);
   });
@@ -301,7 +308,7 @@ describe("all", () => {
     const t = setup([{ status: 200, body: {} }]);
     const r = await t.http.all(GET, {
       atCap: "fail",
-      items: (b) => (b as { statuses: number[] }).statuses,
+      items: listAt<number>("statuses"),
     });
     expect(code(r)).toBe("unavailable");
   });

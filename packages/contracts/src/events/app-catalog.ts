@@ -33,9 +33,9 @@ const APP_EVENT_TYPE_KEYS = {
 } as const satisfies Record<AppEventType, true>;
 
 /** Every app event type, in catalog order. */
-export const APP_EVENT_TYPES: readonly AppEventType[] = Object.keys(
-  APP_EVENT_TYPE_KEYS,
-) as AppEventType[];
+export const APP_EVENT_TYPES: readonly AppEventType[] = Object.keys(APP_EVENT_TYPE_KEYS).filter(
+  (k): k is AppEventType => k in APP_EVENT_TYPE_KEYS,
+);
 
 type Disjoint = Extract<AppEventType, EventType> extends never ? true : never;
 const disjoint: Disjoint = true;

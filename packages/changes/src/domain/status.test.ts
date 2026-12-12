@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { ChangeId, ChangeStatus } from "@livespec/contracts";
 import type { StatusReason } from "./change.ts";
 import { deriveStatus } from "./status.ts";
-import { cid, closedAbandoned, closedMerged, notStarted, startedAt } from "./testkit.ts";
+import {
+  cid,
+  closedAbandoned,
+  closedMerged,
+  notStarted,
+  startedAt,
+  withoutMainSession,
+} from "./testkit.ts";
 
 type Ctx = Parameters<typeof deriveStatus>[1];
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({
@@ -82,10 +89,7 @@ describe("deriveStatus", () => {
   });
 
   test("main session missing blocks", () => {
-    const { mainSession: _d, ...rest } = startedAt("build").state as Extract<
-      ReturnType<typeof startedAt>["state"],
-      { stage: "started" }
-    >;
+    const rest = withoutMainSession(startedAt("build"));
     const r = deriveStatus(notStarted({ state: rest }), ctx());
     expect(r).toEqual({ status: "blocked", reasons: [{ code: "main-session-missing" }] });
   });

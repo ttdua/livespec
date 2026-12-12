@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import {
   idOf,
   type DomainEvent,
-  type EventType,
   type Span,
   type SpanAttributes,
   type Tracer,
@@ -34,18 +33,18 @@ function recordingTracer(): Tracer & { spans: Recorded[] } {
   };
 }
 
-function event(type: EventType): DomainEvent {
-  return {
-    id: idOf("event", `e-${type}`),
-    type,
-    occurredAt: new Date(0),
-    projectId: p1,
-    payload: { changeId: idOf("change", "c1"), name: "n" },
-  } as unknown as DomainEvent;
+type ChangeEventType = "change.created" | "change.abandoned";
+
+function event(type: ChangeEventType): DomainEvent {
+  const base = { id: idOf("event", `e-${type}`), occurredAt: new Date(0), projectId: p1 };
+  const changeId = idOf("change", "c1");
+  return type === "change.created"
+    ? { ...base, type, payload: { changeId, name: "n" } }
+    : { ...base, type, payload: { changeId } };
 }
 
 const clock = new ManualClock(new Date(0));
-const run = (db: Awaited<ReturnType<typeof newDb>>, type: EventType) =>
+const run = (db: Awaited<ReturnType<typeof newDb>>, type: ChangeEventType) =>
   transact(db, clock, async (uow: UnitOfWork<TestDb, DomainEvent>) => {
     uow.recordEvent(event(type));
   });

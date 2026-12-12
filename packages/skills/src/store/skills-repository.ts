@@ -1,6 +1,14 @@
 import type { Kysely, Selectable } from "kysely";
-import type { AgentId, PhaseKind, ProjectId, SessionId, SessionRole } from "@livespec/contracts";
-import type { SkillDelivery } from "@livespec/model-pools";
+import {
+  idOf,
+  isOneOf,
+  isRecord,
+  PHASE_KINDS,
+  SESSION_ROLES,
+  type ProjectId,
+  type SessionId,
+} from "@livespec/contracts";
+import { SKILL_DELIVERIES } from "@livespec/model-pools";
 import type {
   DeliveryItem,
   DeliveryRecord,
@@ -12,7 +20,7 @@ import type {
   SourceRecord,
   SourceSpec,
 } from "../domain/values.ts";
-import type { SkillsTables } from "./schema.ts";
+import type { SkillsDb, SkillsTables } from "./schema.ts";
 
 export type SkillsRepository = ReturnType<typeof skillsRepository>;
 
@@ -26,8 +34,8 @@ function parseJson(text: string, owner: string): unknown {
 }
 
 function parseSpec(text: string, owner: string): SourceSpec {
-  const v = parseJson(text, owner) as Record<string, unknown> | null;
-  if (v !== null && typeof v === "object") {
+  const v = parseJson(text, owner);
+  if (isRecord(v)) {
     if (v.kind === "git" && typeof v.url === "string" && typeof v.ref === "string") {
       return { kind: "git", url: v.url, ref: v.ref };
     }
@@ -36,14 +44,35 @@ function parseSpec(text: string, owner: string): SourceSpec {
   throw new Error(`corrupt ${owner}: not a source spec`);
 }
 
-function parseStrings<T extends string>(text: string | null, owner: string): readonly T[] | null {
+function parseStrings<const V extends readonly string[]>(
+  values: V,
+  text: string | null,
+  owner: string,
+): readonly V[number][] | null {
   if (text === null) return null;
   const v = parseJson(text, owner);
-  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) {
-    throw new Error(`corrupt ${owner}: not an array of strings`);
-  }
-  return v as T[];
+  if (!Array.isArray(v)) throw new Error(`corrupt ${owner}: not an array of strings`);
+  return v.map((x: unknown) => {
+    if (!isOneOf(values, x)) throw new Error(`corrupt ${owner}: unknown value ${String(x)}`);
+    return x;
+  });
 }
+
+/** Reads one enum column; a stored value outside `values` is corruption, named by `owner`. */
+function stored<const V extends readonly string[]>(
+  values: V,
+  value: string,
+  what: string,
+  owner: string,
+): V[number] {
+  if (!isOneOf(values, value)) throw new Error(`corrupt ${owner}: unknown ${what} ${value}`);
+  return value;
+}
+
+const SKILL_KINDS = ["shared", "workflow"] as const;
+const ITEM_OUTCOMES = ["delivered", "not-delivered"] as const;
+const ITEM_REASONS = ["shadowed-by-pack", "path-exists", "link-failed"] as const;
+const WARNING_CODES = ["skill-collision", "path-exists", "link-failed"] as const;
 
 const toDate = (iso: string, owner: string): Date => {
   const d = new Date(iso);
@@ -68,7 +97,7 @@ const toSkill = (r: SkillsTables["skills"]): SkillRecord => ({
   orphaned: r.orphaned === 1,
 });
 
-export function skillsRepository(db: Kysely<SkillsTables>) {
+export function skillsRepository(db: Kysely<SkillsDb>) {
   return {
     async insertSource(spec: SourceSpec, revision: string, at: Date): Promise<number> {
       const row = await db
@@ -247,8 +276,8 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         return {
           name: r.name,
           enabled: r.enabled === 1,
-          roles: parseStrings<SessionRole>(r.roles, `${owner} roles`),
-          phaseKinds: parseStrings<PhaseKind>(r.phase_kinds, `${owner} phase kinds`),
+          roles: parseStrings(SESSION_ROLES, r.roles, `${owner} roles`),
+          phaseKinds: parseStrings(PHASE_KINDS, r.phase_kinds, `${owner} phase kinds`),
         };
       });
     },
@@ -301,28 +330,33 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         .where("session_id", "=", sessionId)
         .orderBy("seq")
         .execute();
+      const owner = `delivery ${sessionId}`;
       return {
         sessionId,
-        projectId: head.project_id as ProjectId,
-        agentId: head.agent_id as AgentId,
-        role: head.role as SessionRole,
-        phaseKind: head.phase_kind as PhaseKind | null,
+        projectId: idOf("project", head.project_id),
+        agentId: idOf("agent", head.agent_id),
+        role: stored(SESSION_ROLES, head.role, "role", owner),
+        phaseKind:
+          head.phase_kind === null ? null : stored(PHASE_KINDS, head.phase_kind, "phase", owner),
         packVersionId: head.pack_version_id,
-        method: head.method as SkillDelivery,
+        method: stored(SKILL_DELIVERIES, head.method, "method", owner),
         worktreeDir: head.worktree_dir,
-        createdAt: toDate(head.created_at, `delivery ${sessionId}`),
+        createdAt: toDate(head.created_at, owner),
         items: items.map((i): DeliveryItem => ({
           position: i.position,
           name: i.name,
-          kind: i.kind as DeliveryItem["kind"],
+          kind: stored(SKILL_KINDS, i.kind, "kind", `${owner} item ${i.name}`),
           version: i.version,
           contentHash: i.content_hash,
           path: i.path,
-          outcome: i.outcome as DeliveryItem["outcome"],
-          reason: i.reason as DeliveryItem["reason"],
+          outcome: stored(ITEM_OUTCOMES, i.outcome, "outcome", `${owner} item ${i.name}`),
+          reason:
+            i.reason === null
+              ? null
+              : stored(ITEM_REASONS, i.reason, "reason", `${owner} item ${i.name}`),
         })),
         warnings: warnings.map((w): DeliveryWarning => ({
-          code: w.code as DeliveryWarning["code"],
+          code: stored(WARNING_CODES, w.code, "warning code", `${owner} warning ${w.skill}`),
           skill: w.skill,
           ...(w.path === null ? {} : { path: w.path }),
         })),

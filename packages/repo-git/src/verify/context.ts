@@ -1,11 +1,4 @@
-import {
-  redactAndTail,
-  type DomainEvent,
-  type EventOf,
-  type EventType,
-  type ProjectId,
-  type VerifyRunId,
-} from "@livespec/contracts";
+import { redactAndTail, type EventOf, type ProjectId, type VerifyRunId } from "@livespec/contracts";
 import { createRunRepository, type RunRepository } from "./run-repository.ts";
 import type { VerifyRun, VerifyRunnerDeps } from "./types.ts";
 
@@ -53,12 +46,12 @@ export function verifyEvent<T extends "verify.started" | "verify.finished" | "ve
   type: T,
   projectId: ProjectId,
   payload: EventOf<T>["payload"],
-): DomainEvent {
+): EventOf<T> {
   return {
     id: ctx.deps.ids.next("event"),
     type,
     occurredAt: ctx.deps.clock.now(),
     projectId,
     payload,
-  } as DomainEvent & { type: EventType };
+  };
 }

@@ -1,3 +1,4 @@
+import { fetchStub } from "../../test/support/fetch-stub.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createGiteaProbe } from "./gitea-probe.ts";
 
@@ -13,6 +14,11 @@ const ROUTES = {
   repos: "POST /api/v1/user/repos",
   issues: "POST /api/v1/repos/livespec-scope-probe/livespec-scope-probe/issues",
 } as const;
+
+const routeNames = Object.keys(ROUTES).filter(isRouteName);
+function isRouteName(k: string): k is keyof typeof ROUTES {
+  return k in ROUTES;
+}
 
 let servers: ReturnType<typeof Bun.serve>[] = [];
 afterEach(async () => {
@@ -33,7 +39,7 @@ function gitea(answers: Partial<Record<keyof typeof ROUTES, Answer>> = {}, prefi
         authorization: req.headers.get("authorization"),
       });
       const key = `${req.method} ${path.slice(prefix.length)}`;
-      const name = (Object.keys(ROUTES) as (keyof typeof ROUTES)[]).find((k) => ROUTES[k] === key);
+      const name = routeNames.find((k) => ROUTES[k] === key);
       const a = (name && answers[name]) ?? { status: 200 };
       return new Response(JSON.stringify({ message: a.message ?? "" }), { status: a.status });
     },
@@ -89,9 +95,9 @@ describe("gitea probe", () => {
   });
 
   test("error message does not embed userinfo", async () => {
-    const failing = (async () => {
+    const failing = fetchStub(async () => {
       throw new Error("down");
-    }) as unknown as typeof fetch;
+    });
     const r = await createGiteaProbe({ fetch: failing }).run("https://u:p@git.example/", TOKEN);
     expect(!r.ok && r.error.message).toContain("git.example");
     expect(JSON.stringify(r)).not.toContain("u:p");
@@ -117,10 +123,10 @@ describe("gitea probe", () => {
 
   test("requests use redirect error", async () => {
     const inits: (RequestInit | undefined)[] = [];
-    const fake = (async (_u: unknown, init?: RequestInit) => {
+    const fake = fetchStub(async (_u, init) => {
       inits.push(init);
       return new Response("{}");
-    }) as unknown as typeof fetch;
+    });
     await createGiteaProbe({ fetch: fake }).run("https://h", TOKEN);
     expect(inits).toHaveLength(4);
     expect(inits.every((i) => i?.redirect === "error")).toBe(true);

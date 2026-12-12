@@ -32,15 +32,20 @@ describe("giteaFixtureMode", () => {
   });
 });
 
+/** `request` is the only call the sandbox makes; `all` is never reached. */
+const stubHttp = (request: (r: GiteaRequest) => ReturnType<GiteaHttp["request"]>): GiteaHttp => ({
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stub answers one body shape for the generic port method
+  request: request as GiteaHttp["request"],
+  all: async () => err({ code: "unavailable", message: "unused" }),
+});
+
 describe("createGiteaSandbox", () => {
   const make = (calls: GiteaRequest[]) =>
     createGiteaSandbox({
-      http: {
-        request: async (r: GiteaRequest) => {
-          calls.push(r);
-          return ok({ status: 201, headers: new Headers(), body: {} });
-        },
-      } as unknown as GiteaHttp,
+      http: stubHttp(async (r) => {
+        calls.push(r);
+        return ok({ status: 201, headers: new Headers(), body: {} });
+      }),
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
       runId: "r1",
@@ -66,9 +71,7 @@ describe("createGiteaSandbox", () => {
 
   test("a failed request throws", async () => {
     const sb = createGiteaSandbox({
-      http: {
-        request: async () => err({ code: "unavailable", message: "down" }),
-      } as unknown as GiteaHttp,
+      http: stubHttp(async () => err({ code: "unavailable", message: "down" })),
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
       runId: "r1",

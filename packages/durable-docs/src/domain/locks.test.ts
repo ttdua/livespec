@@ -32,7 +32,7 @@ const want = (l: SpecLock) => {
 
 describe("locksFor", () => {
   test("requirement add/change uses content capabilityId", () => {
-    const content = requirement({ id: id("r2"), capabilityId: capId }).content as never;
+    const content = requirement({ id: id("r2"), capabilityId: capId }).content;
     for (const op of ["add", "change"] as const) {
       expect(
         locksFor(deltaOp({ itemId: id("r2"), kind: "requirement", op, content }), living),
@@ -47,7 +47,7 @@ describe("locksFor", () => {
   });
 
   test("capability add and purpose-only change are item locks", () => {
-    const add = capability({ id: id("new"), name: "x" }).content as never;
+    const add = capability({ id: id("new"), name: "x" }).content;
     expect(
       locksFor(deltaOp({ itemId: id("new"), kind: "capability", op: "add", content: add }), living),
     ).toEqual([want(item(id("new"), id("new")))]);
@@ -84,10 +84,7 @@ describe("locksFor", () => {
       ["decision", decision({ id: id("d") })],
     ] as const) {
       expect(
-        locksFor(
-          deltaOp({ itemId: doc.id, kind, op: "add", content: doc.content as never }),
-          living,
-        ),
+        locksFor(deltaOp({ itemId: doc.id, kind, op: "add", content: doc.content }), living),
       ).toEqual([{ projectId: project, key: doc.id, scope: "item", capabilityId: null }]);
     }
   });

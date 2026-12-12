@@ -12,6 +12,8 @@ import {
   must,
   newChange,
   phaseOf,
+  present,
+  rowOf,
   setupChanges,
   started,
   type Harness,
@@ -158,7 +160,7 @@ describe("Context package before Start", () => {
     expect(h.eventTypes()).toEqual(["change.created", "change.step-recorded"]);
     must(await h.service.start(change.id, "user"));
     expect(h.inputs.inputs).toHaveLength(1);
-    const text = h.inputs.inputs[0]!.text;
+    const text = present(h.inputs.inputs[0], "the delivered input").text;
     expect(text).toContain("Summary of ctx");
     expect(text).toContain("docs/a.md");
     expect(text).toContain("Mind the cache.");
@@ -206,7 +208,7 @@ describe("Interrupt", () => {
     const inBuild = await moveTo(h, change.id, "build");
     const session = inBuild.state.stage === "started" ? inBuild.state.mainSession : undefined;
     const after = must(await h.service.interrupt(change.id, "user"));
-    expect(h.sessions.interrupts).toEqual([session!]);
+    expect(h.sessions.interrupts).toEqual([present(session, "the main session")]);
     expect(phaseOf(after)).toEqual({ phaseId: "build", kind: "build", iteration: 1 });
     expect((await kinds(h, change.id)).at(-1)).toBe("interrupted");
     expect(h.eventTypes().at(-1)).toBe("change.interrupted");
@@ -235,7 +237,7 @@ describe("Abandon", () => {
     const a = await create(h, "a");
     const b = await create(h, "b", { dependsOn: [a.id] });
     must(await h.service.abandon(a.id, "user"));
-    const row = (await h.service.listChanges(P1)).find((r) => r.id === b.id)!;
+    const row = await rowOf(h, b.id);
     expect(row.status).toEqual({
       status: "blocked",
       reasons: [{ code: "dependency-abandoned", changeId: a.id }],
@@ -248,7 +250,7 @@ describe("Abandon", () => {
     const session = change.state.stage === "started" ? change.state.mainSession : undefined;
     const closed = must(await h.service.abandon(change.id, "user"));
     expect(closed.state).toMatchObject({ stage: "closed", outcome: { kind: "abandoned" } });
-    expect(h.sessions.closed).toEqual([session!]);
+    expect(h.sessions.closed).toEqual([present(session, "the main session")]);
     expect(codeOf(await h.service.abandon(change.id, "user"))).toBe("change-closed");
   });
 });
@@ -340,7 +342,8 @@ async function refusalFixture(h: Harness) {
 
 type Fixture = Awaited<ReturnType<typeof refusalFixture>>;
 
-const REFUSALS: readonly [string, string, (h: Harness, f: Fixture) => Promise<unknown>][] = [
+type Refusal = Parameters<typeof codeOf>[0];
+const REFUSALS: readonly [string, string, (h: Harness, f: Fixture) => Promise<Refusal>][] = [
   ["create invalid", "invalid-change", (h) => h.service.create(newChange("Bad_Name"), "user")],
   [
     "create unknown dependency",
@@ -436,7 +439,7 @@ describe("refusal table", () => {
       const h = await setup();
       const f = await refusalFixture(h);
       const before = await snapshot(h);
-      const result = (await run(h, f)) as Parameters<typeof codeOf>[0];
+      const result = await run(h, f);
       expect(codeOf(result)).toBe(code);
       expect(await snapshot(h)).toEqual(before);
     });

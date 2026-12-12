@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { targetDirectory, validateRequest } from "./targets.ts";
-import type { VerifyRunRequest, VerifyTarget } from "./types.ts";
+import type { VerifyRunRequest } from "./types.ts";
 
 const REF = { root: "/p", owner: "acme", repo: "app", change: "add-login" };
 const req = (over: Partial<VerifyRunRequest> = {}): VerifyRunRequest => ({
@@ -12,7 +12,9 @@ const req = (over: Partial<VerifyRunRequest> = {}): VerifyRunRequest => ({
   timeoutMs: 1000,
   ...over,
 });
-const baseReq = (base: string) => req({ target: { kind: "base", ref: REF, base } as VerifyTarget });
+const baseReq = (base: string) => req({ target: { kind: "base", ref: REF, base } });
+/** An id no parser would accept; the type admits only parsed ids, so the test builds it from JSON. */
+const emptyId = <T>(): T => JSON.parse('""');
 const code = (r: ReturnType<typeof validateRequest>) => (r.ok ? "ok" : r.error.code);
 
 test("empty or whitespace command is refused", () => {
@@ -29,8 +31,8 @@ test("timeout must be an integer from 1 to 86 400 000", () => {
 });
 
 test("empty ids are refused", () => {
-  expect(code(validateRequest(req({ projectId: "" as never })))).toBe("invalid-request");
-  expect(code(validateRequest(req({ changeId: "" as never })))).toBe("invalid-request");
+  expect(code(validateRequest(req({ projectId: emptyId() })))).toBe("invalid-request");
+  expect(code(validateRequest(req({ changeId: emptyId() })))).toBe("invalid-request");
 });
 
 test("invalid names are refused", () => {

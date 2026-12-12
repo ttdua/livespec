@@ -28,13 +28,10 @@ export function checkModel(c: IssueCollector, path: string, value: unknown): Mod
     if (key !== "agentId" && key !== "modelId") c.at(`${path}.${key}`, "unknown setting");
   }
   const agent = typeof value.agentId === "string" ? parseId("agent", value.agentId) : undefined;
-  const agentOk = agent?.ok === true;
-  if (!agentOk) c.at(`${path}.agentId`, "must be a valid agent id");
-  const modelOk = nonEmpty(value.modelId);
-  if (!modelOk) c.at(`${path}.modelId`, "must be a non-empty string");
-  return agent?.ok === true && modelOk
-    ? { agentId: agent.value, modelId: value.modelId as string }
-    : undefined;
+  if (agent?.ok !== true) c.at(`${path}.agentId`, "must be a valid agent id");
+  const modelId = value.modelId;
+  if (!nonEmpty(modelId)) c.at(`${path}.modelId`, "must be a non-empty string");
+  return agent?.ok === true && nonEmpty(modelId) ? { agentId: agent.value, modelId } : undefined;
 }
 
 export function checkEnum<const T extends readonly string[]>(

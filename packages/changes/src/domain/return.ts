@@ -5,7 +5,7 @@ import {
   type RequestId,
   type Result,
 } from "@livespec/contracts";
-import type { Change, ChangeErrorCode, ChangeState, Flow } from "./change.ts";
+import type { Change, ChangeErrorCode, ChangeState, Flow, FlowPhase } from "./change.ts";
 import {
   advance,
   makeEvent,
@@ -82,12 +82,12 @@ function move(
   change: Change,
   state: StartedState,
   flow: Flow,
+  target: FlowPhase,
   input: ReturnInput,
   count: number,
   f: Facts,
   usedRequest?: RequestId,
 ): ReturnDecision {
-  const target = flow.phases.find((p) => p.id === input.phaseId)!;
   const firstPlan = flow.phases.findIndex((p) => p.kind === "plan");
   const targetIndex = flow.phases.indexOf(target);
   const entered = enterPhase(state, target);
@@ -137,14 +137,17 @@ export function decideReturn(
   const state = started.value;
   const refused = validate(state, flow, input);
   if (refused) return refused;
-  const target = flow.phases.find((p) => p.id === input.phaseId)!;
+  const target = flow.phases.find((p) => p.id === input.phaseId);
+  if (target === undefined) {
+    return refuse("invalid-return-target", "the target is not an earlier phase of the flow");
+  }
   const counts = target.kind === "specify" && state.leftPlan;
-  if (!counts) return ok(move(change, state, flow, input, state.changeIterations, f));
+  if (!counts) return ok(move(change, state, flow, target, input, state.changeIterations, f));
   if (state.changeIterations + 1 <= flow.changeIterations) {
-    return ok(move(change, state, flow, input, state.changeIterations + 1, f));
+    return ok(move(change, state, flow, target, input, state.changeIterations + 1, f));
   }
   if (input.stuck === "allowing") {
-    return ok(move(change, state, flow, input, 1, f, input.stuckRequestId));
+    return ok(move(change, state, flow, target, input, 1, f, input.stuckRequestId));
   }
   if (input.stuck === "pending" || input.stuck === "not-allowing") {
     return refuse("stuck-not-allowing", "the stuck request does not allow the return");

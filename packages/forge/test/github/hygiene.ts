@@ -1,8 +1,9 @@
+import { isRecord } from "@livespec/contracts";
 import { scrubEmails, type Exchange } from "../support/cassette.ts";
 
 function keepOnlyRepo(body: unknown, repo: string): unknown {
   if (!Array.isArray(body)) return body;
-  return body.filter((r) => (r as { full_name?: unknown } | null)?.full_name === repo);
+  return body.filter((r: unknown) => isRecord(r) && r["full_name"] === repo);
 }
 
 /** Keeps only the sandbox repo in `/user/repos` answers and redacts e-mail addresses. */

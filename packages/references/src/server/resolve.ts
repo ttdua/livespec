@@ -63,7 +63,8 @@ export async function resolveReference(
   ref: Reference,
 ): Promise<Resolution> {
   const [resolution] = await resolveReferences(db, projectId, [ref]);
-  return resolution!;
+  if (resolution === undefined) throw new Error("resolveReferences returned no resolution");
+  return resolution;
 }
 
 export async function resolveChipsOf(
@@ -79,7 +80,12 @@ export async function resolveChipsOf(
   );
   let next = 0;
   return chipsPerText.map((chips) =>
-    chips.map((chip) => ({ chip, resolution: resolutions[next++]! })),
+    chips.map((chip) => {
+      const resolution = resolutions[next++];
+      if (resolution === undefined)
+        throw new Error("resolveReferences returned too few resolutions");
+      return { chip, resolution };
+    }),
   );
 }
 
@@ -89,5 +95,6 @@ export async function resolveChips(
   text: string,
 ): Promise<readonly ChipResolution[]> {
   const [chips] = await resolveChipsOf(db, projectId, [text]);
-  return chips!;
+  if (chips === undefined) throw new Error("resolveChipsOf returned no entry");
+  return chips;
 }

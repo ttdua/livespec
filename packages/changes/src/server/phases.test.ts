@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { ChangeId } from "@livespec/contracts";
+import { isRecord, type ChangeId } from "@livespec/contracts";
 import type { ExitIssue, Flow } from "../domain/change.ts";
 import type { ReturnOutcome } from "./changes-service.ts";
 import {
@@ -10,6 +10,8 @@ import {
   moveTo,
   must,
   phaseOf,
+  present,
+  rowOf,
   setupChanges,
   started,
   type Harness,
@@ -20,6 +22,12 @@ const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
   (current = await setupChanges(options));
 afterEach(() => current?.dispose());
 
+const isExitIssue = (v: unknown): v is ExitIssue =>
+  isRecord(v) &&
+  typeof v.source === "string" &&
+  typeof v.code === "string" &&
+  typeof v.message === "string";
+
 const finding = (n: number, severity = "minor"): ExitIssue => ({
   source: "review-findings",
   code: "open-finding",
@@ -27,11 +35,13 @@ const finding = (n: number, severity = "minor"): ExitIssue => ({
   subject: `F${n}`,
 });
 
-const issuesOf = (r: { ok: boolean; error?: { details?: Record<string, unknown> } }) =>
-  (r.error?.details?.issues ?? []) as readonly ExitIssue[];
+const issuesOf = (r: { ok: boolean; error?: { details?: Record<string, unknown> } }) => {
+  const issues = r.error?.details?.issues ?? [];
+  if (!Array.isArray(issues)) throw new Error("expected issues to be a list");
+  return issues.filter(isExitIssue);
+};
 
-const statusOf = async (h: Harness, id: ChangeId) =>
-  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+const statusOf = async (h: Harness, id: ChangeId) => (await rowOf(h, id)).status;
 
 async function returnTo(h: Harness, id: ChangeId, phaseId: string, extra = {}) {
   return h.service.returnToPhase(id, { phaseId, reason: `back to ${phaseId}`, ...extra }, "agent");
@@ -389,7 +399,10 @@ describe("Pinned flow", () => {
     };
     h.flows.setFlow(PIN_V2.versionId, v2);
     const change = await started(h, "x");
-    h.flows.setFlow("v3", { changeIterations: 3, phases: [v2.phases[0]!, v2.phases[2]!] });
+    h.flows.setFlow("v3", {
+      changeIterations: 3,
+      phases: [present(v2.phases[0], "phase 0"), present(v2.phases[2], "phase 2")],
+    });
     h.flows.setPin(P1, { packId: "agent-skills", versionId: "v3", number: 3 });
     expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
   });
@@ -432,7 +445,7 @@ describe("Merge recorded", () => {
     });
     expect((await statusOf(h, a.id)).status).toBe("done");
     expect((await statusOf(h, b.id)).status).toBe("ready");
-    expect(h.sessions.closed).toEqual([session!]);
+    expect(h.sessions.closed).toEqual([present(session, "the main session")]);
   });
 
   test("merge applies the start dependency rule", async () => {

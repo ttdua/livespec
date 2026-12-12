@@ -40,15 +40,14 @@ export function makeEvent<T extends EventType>(
   change: Change,
   type: T,
   payload: EventPayloads[T],
-): DomainEvent {
-  const event: EventOf<T> = {
+): EventOf<T> {
+  return {
     id: f.eventId(),
     type,
     occurredAt: f.now,
     projectId: change.projectId,
     payload,
   };
-  return event as DomainEvent;
 }
 
 export const makeStep = (

@@ -1,6 +1,7 @@
 import {
   domainError,
   err,
+  idOf,
   ok,
   type DomainError,
   type Result,
@@ -37,8 +38,10 @@ function checkTarget(target: VerifyTarget): string | undefined {
 }
 
 function unitOf(target: VerifyTarget): UnitId | undefined {
-  if (target.kind === "unit") return target.ref.unit as UnitId;
-  return target.kind === "base" ? (target.unit as UnitId | undefined) : undefined;
+  if (target.kind === "unit") return idOf("unit", target.ref.unit);
+  return target.kind === "base" && target.unit !== undefined
+    ? idOf("unit", target.unit)
+    : undefined;
 }
 
 export function validateRequest(

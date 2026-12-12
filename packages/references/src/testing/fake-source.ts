@@ -1,4 +1,4 @@
-import type { DomainEvent, EventType } from "@livespec/contracts";
+import { EVENT_TYPES, type DomainEvent, type EventType } from "@livespec/contracts";
 import type { IndexOp, ItemSource } from "../server/item-source.ts";
 
 /** Item source driven by a per-event-type map; an `Error` result is thrown. */
@@ -8,7 +8,7 @@ export function fakeItemSource(
 ): ItemSource {
   return {
     name,
-    eventTypes: Object.keys(map) as EventType[],
+    eventTypes: EVENT_TYPES.filter((t) => t in map),
     async read(_trx, event) {
       const result = map[event.type]?.(event) ?? [];
       if (result instanceof Error) throw result;

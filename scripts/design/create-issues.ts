@@ -12,8 +12,11 @@ const rows: Row[] = await Bun.file(breakdownPath).json();
 const depsOf = new Map(rows.map((r) => [r[1], r[3]]));
 const wave = new Map<string, number>();
 const waveOf = (id: string): number => {
-  if (!wave.has(id)) wave.set(id, Math.max(-1, ...depsOf.get(id)!.map(waveOf)) + 1);
-  return wave.get(id)!;
+  const known = wave.get(id);
+  if (known !== undefined) return known;
+  const value = Math.max(-1, ...(depsOf.get(id) ?? []).map(waveOf)) + 1;
+  wave.set(id, value);
+  return value;
 };
 rows.forEach((r) => waveOf(r[1]));
 

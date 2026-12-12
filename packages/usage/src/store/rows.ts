@@ -3,15 +3,9 @@ import {
   MODEL_TIERS,
   PHASE_KINDS,
   SESSION_ROLES,
+  idOf,
   isOneOf,
-  type AgentId,
-  type ChangeId,
-  type ProjectId,
-  type SessionId,
-  type ShapingId,
-  type UnitId,
   type UsageRecord,
-  type UsageRecordId,
 } from "@livespec/contracts";
 import type { Insertable } from "kysely";
 import type { UsageRecordRow, UsageRecordsTable } from "./schema.ts";
@@ -58,16 +52,16 @@ export function rowToRecord(row: UsageRecordRow): UsageRecord {
     throw corrupt(row.id, "effort", row.effort);
   }
   return {
-    id: row.id as UsageRecordId,
+    id: idOf("usage-record", row.id),
     at: new Date(row.at),
-    projectId: row.project_id as ProjectId,
-    ...(row.shaping_id === null ? {} : { shapingId: row.shaping_id as ShapingId }),
-    ...(row.change_id === null ? {} : { changeId: row.change_id as ChangeId }),
-    ...(row.unit_id === null ? {} : { unitId: row.unit_id as UnitId }),
-    ...(row.session_id === null ? {} : { sessionId: row.session_id as SessionId }),
+    projectId: idOf("project", row.project_id),
+    ...(row.shaping_id === null ? {} : { shapingId: idOf("shaping", row.shaping_id) }),
+    ...(row.change_id === null ? {} : { changeId: idOf("change", row.change_id) }),
+    ...(row.unit_id === null ? {} : { unitId: idOf("unit", row.unit_id) }),
+    ...(row.session_id === null ? {} : { sessionId: idOf("session", row.session_id) }),
     role: row.role,
     ...(row.phase_kind === null ? {} : { phaseKind: row.phase_kind }),
-    ...(row.agent_id === null ? {} : { agentId: row.agent_id as AgentId }),
+    ...(row.agent_id === null ? {} : { agentId: idOf("agent", row.agent_id) }),
     modelId: row.model_id,
     ...(row.tier === null ? {} : { tier: row.tier }),
     ...(row.effort === null ? {} : { effort: row.effort }),

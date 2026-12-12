@@ -1,3 +1,4 @@
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
@@ -31,7 +32,7 @@ describe("Gitea issue reads", () => {
       ["git.example:3000", "r1"],
       ["git.example:3000", "r2"],
     ]);
-    expect(urlOf(t.requests[0]!.url).pathname).toBe("/api/v1/user/repos");
+    expect(urlOf(nth(t.requests, 0).url).pathname).toBe("/api/v1/user/repos");
   });
 
   test("listRepositories truncates at ten pages", async () => {
@@ -45,7 +46,7 @@ describe("Gitea issue reads", () => {
     const t = setup([{ status: 200, body: [issue(1), issue(2, { pull_request: {} })] }]);
     const r = await t.forge.listOpenIssues(REPO);
     expect(r.ok && r.value.map((i) => i.number)).toEqual([1]);
-    const u = urlOf(t.requests[0]!.url);
+    const u = urlOf(nth(t.requests, 0).url);
     expect(u.origin + u.pathname).toBe("https://git.example:3000/api/v1/repos/acme/app/issues");
     expect(Object.fromEntries(u.searchParams)).toEqual({
       state: "open",
@@ -66,7 +67,7 @@ describe("Gitea issue reads", () => {
     const r = await t.forge.searchIssues(REPO, "login");
     expect(r.ok && r.value.map((i) => i.number)).toEqual([1]);
     expect(t.requests).toHaveLength(1);
-    const u = urlOf(t.requests[0]!.url);
+    const u = urlOf(nth(t.requests, 0).url);
     expect(u.pathname).toBe("/api/v1/repos/acme/app/issues");
     expect(u.searchParams.get("q")).toBe("login");
     expect(u.searchParams.get("state")).toBe("all");
@@ -83,7 +84,7 @@ describe("Gitea issue reads", () => {
     expect(r.ok && r.value.comments.map((c) => c.id)).toEqual(["1", "2"]);
     expect(r.ok && r.value.labels).toEqual(["bug"]);
     expect(t.requests).toHaveLength(2);
-    expect(urlOf(t.requests[1]!.url).pathname).toBe("/api/v1/repos/acme/app/issues/7/comments");
+    expect(urlOf(nth(t.requests, 1).url).pathname).toBe("/api/v1/repos/acme/app/issues/7/comments");
   });
 
   test("getIssue of a pull request is not-found", async () => {

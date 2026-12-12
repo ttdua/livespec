@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { gunzipSync, inflateSync } from "node:zlib";
 
 /** One envelope item: its header (`type`, ...) and its payload (JSON when parseable). */
@@ -16,7 +17,7 @@ export const itemsOf = (envelopes: Envelope[]): Item[] =>
   envelopes.flatMap((e) =>
     e.items.map((i) => ({
       type: String(i.header.type),
-      payload: (i.payload ?? {}) as Record<string, unknown>,
+      payload: isRecord(i.payload) ? i.payload : {},
     })),
   );
 
@@ -31,7 +32,7 @@ export type TraceContext = {
 };
 
 export const traceOf = (payload: Record<string, unknown>): TraceContext =>
-  (payload.contexts as { trace?: TraceContext } | undefined)?.trace ?? {};
+  isRecord(payload.contexts) && isRecord(payload.contexts.trace) ? payload.contexts.trace : {};
 
 const ENVELOPE_PATH = /^\/api\/[^/]+\/envelope\/?$/;
 
@@ -40,6 +41,12 @@ function decodeBody(bytes: Uint8Array, encoding: string | null): Uint8Array {
   if (encoding === "deflate") return inflateSync(bytes);
   return bytes;
 }
+
+const parseObject = (text: string): Record<string, unknown> => {
+  const value: unknown = JSON.parse(text);
+  if (!isRecord(value)) throw new Error("envelope header is not an object");
+  return value;
+};
 
 const parseJson = (text: string): unknown => {
   try {
@@ -63,12 +70,12 @@ export function parseEnvelope(bytes: Uint8Array): Envelope {
     offset = stop + 1;
     return line;
   };
-  const header = JSON.parse(readLine()) as Record<string, unknown>;
+  const header = parseObject(readLine());
   const items: EnvelopeItem[] = [];
   while (offset < bytes.length) {
     const line = readLine();
     if (line.trim() === "") continue;
-    const itemHeader = JSON.parse(line) as Record<string, unknown>;
+    const itemHeader = parseObject(line);
     let payload: string;
     if (typeof itemHeader.length === "number") {
       payload = decoder.decode(bytes.subarray(offset, offset + itemHeader.length));

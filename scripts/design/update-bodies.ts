@@ -18,7 +18,7 @@ const FILES: Record<string, string> = {
 
 type Row = [string, string, string, string[]];
 const rows: Row[] = await Bun.file(`${DESIGN_DIR}/03-change-breakdown.json`).json();
-const state = await Bun.file(statePath).json();
+const state: { issues: Record<string, number> } = await Bun.file(statePath).json();
 
 // GitHub heading anchors, with -1, -2 suffixes for duplicates.
 const anchors: Record<string, Map<string, string>> = {};
@@ -28,7 +28,7 @@ for (const [key, file] of Object.entries(FILES)) {
   for (const line of (await Bun.file(`${DESIGN_DIR}/${file}`).text()).split("\n")) {
     const m = /^#{1,6}\s+(.*)$/.exec(line);
     if (!m) continue;
-    const text = m[1].trim();
+    const text = (m[1] ?? "").trim();
     let slug = text
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s_-]/gu, "")
@@ -49,11 +49,14 @@ const link = ([key, heading]: [string, string]) => {
 const deps = new Map(rows.map((r) => [r[1], r[3]]));
 const wave = new Map<string, number>();
 const waveOf = (id: string): number => {
-  if (!wave.has(id)) wave.set(id, Math.max(-1, ...deps.get(id)!.map(waveOf)) + 1);
-  return wave.get(id)!;
+  const known = wave.get(id);
+  if (known !== undefined) return known;
+  const value = Math.max(-1, ...(deps.get(id) ?? []).map(waveOf)) + 1;
+  wave.set(id, value);
+  return value;
 };
 const dependents = (id: string) => rows.filter((r) => r[3].includes(id)).map((r) => r[1]);
-const num = (id: string) => state.issues[`change:${id}`] as number;
+const num = (id: string) => state.issues[`change:${id}`];
 
 const missing = rows.filter((r) => !briefs[r[1]]).map((r) => r[1]);
 if (missing.length) throw new Error(`no brief for: ${missing.join(", ")}`);

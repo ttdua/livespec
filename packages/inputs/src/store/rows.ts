@@ -1,12 +1,5 @@
 import type { Selectable } from "kysely";
-import {
-  isOneOf,
-  type ChangeId,
-  type DeliverResult,
-  type InputId,
-  type ProjectId,
-  type SessionId,
-} from "@livespec/contracts";
+import { isOneOf, parseId, type DeliverResult, type IdKind, type Id } from "@livespec/contracts";
 import {
   INPUT_CLASSES,
   INPUT_STATES,
@@ -20,6 +13,13 @@ import type { InputTransitionsTable, InputsTable, RoutingRecordsTable } from "./
 const TRANSITION_KINDS = [...INPUT_STATES, "transferred"] as const;
 const DELIVER_RESULTS = ["started", "steered"] as const satisfies readonly DeliverResult[];
 
+/** Reads a stored id; an invalid one means the row is corrupt. */
+export function storedId<K extends IdKind>(kind: K, owner: string, raw: string): Id<K> {
+  const parsed = parseId(kind, raw);
+  if (!parsed.ok) throw new Error(`corrupt ${owner}: invalid ${kind} id`);
+  return parsed.value;
+}
+
 export function rowToInput(row: Selectable<InputsTable>): Input {
   if (!isOneOf(INPUT_CLASSES, row.class)) {
     throw new Error(`corrupt input ${row.id}: unknown class ${row.class}`);
@@ -28,9 +28,9 @@ export function rowToInput(row: Selectable<InputsTable>): Input {
     throw new Error(`corrupt input ${row.id}: unknown state ${row.state}`);
   }
   return {
-    id: row.id as InputId,
-    projectId: row.project_id as ProjectId,
-    sessionId: row.session_id as SessionId,
+    id: storedId("input", `input ${row.id}`, row.id),
+    projectId: storedId("project", `input ${row.id}`, row.project_id),
+    sessionId: storedId("session", `input ${row.id}`, row.session_id),
     class: row.class,
     text: row.text,
     idempotencyKey: row.idempotency_key,
@@ -44,7 +44,11 @@ export function rowToTransition(row: InputTransitionsTable): InputTransition {
   if (!isOneOf(TRANSITION_KINDS, row.kind)) {
     throw new Error(`corrupt input ${row.input_id}: unknown transition kind ${row.kind}`);
   }
-  const base = { kind: row.kind, sessionId: row.session_id as SessionId, at: new Date(row.at) };
+  const base = {
+    kind: row.kind,
+    sessionId: storedId("session", `input ${row.input_id}`, row.session_id),
+    at: new Date(row.at),
+  };
   if (row.delivery === null) return base;
   if (!isOneOf(DELIVER_RESULTS, row.delivery)) {
     throw new Error(`corrupt input ${row.input_id}: unknown delivery ${row.delivery}`);
@@ -64,8 +68,12 @@ export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
   }
   return {
     decision: row.decision,
-    ...(row.change_id === null ? {} : { changeId: row.change_id as ChangeId }),
-    ...(row.input_id === null ? {} : { inputId: row.input_id as InputId }),
+    ...(row.change_id === null
+      ? {}
+      : { changeId: storedId("change", `routing ${owner}`, row.change_id) }),
+    ...(row.input_id === null
+      ? {}
+      : { inputId: storedId("input", `routing ${owner}`, row.input_id) }),
   };
 }
 

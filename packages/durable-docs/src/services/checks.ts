@@ -6,14 +6,9 @@ import {
   type DomainError,
   type Result,
 } from "@livespec/contracts";
+import { capabilityIdOf } from "../domain/content.ts";
 import { decodeWrite } from "../domain/decode.ts";
-import type {
-  DeltaOp,
-  DocItem,
-  DocKind,
-  RequirementContent,
-  WriteContent,
-} from "../domain/records.ts";
+import type { DeltaOp, DocItem, DocKind, WriteContent } from "../domain/records.ts";
 import type { DeltaWrite } from "./durable-docs.ts";
 
 /** What a delta write is checked against: the living docs and the change's own ops. */
@@ -79,8 +74,7 @@ function capabilityState(id: DocId, ctx: WriteContext): "present" | "missing" | 
 
 /** Capability of an existing requirement: from its own add op, else from the living item. */
 function existingCapability(t: Target): DocId | undefined {
-  const stored = t.own?.op === "add" ? t.own.content : t.living?.content;
-  return (stored as RequirementContent | undefined)?.capabilityId;
+  return capabilityIdOf(t.own?.op === "add" ? t.own.content : t.living?.content);
 }
 
 function checkRequirement(
@@ -90,7 +84,7 @@ function checkRequirement(
   ctx: WriteContext,
 ): Checked<void> {
   const existing = existingCapability(t);
-  const wanted = (content as RequirementContent | null)?.capabilityId ?? existing;
+  const wanted = capabilityIdOf(content) ?? existing;
   if (op === "change" && wanted !== existing) {
     return invalid("a requirement cannot move to another capability");
   }

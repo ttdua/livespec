@@ -17,6 +17,10 @@ export const CHECK_CATALOG = {
 
 export type CheckName = keyof typeof CHECK_CATALOG;
 
+export const isCheckName = (v: unknown): v is CheckName =>
+  typeof v === "string" && Object.hasOwn(CHECK_CATALOG, v);
+
 export function checkAllowedIn(name: CheckName, kind: PhaseKind): boolean {
-  return (CHECK_CATALOG[name] as readonly PhaseKind[]).includes(kind);
+  const allowed: readonly PhaseKind[] = CHECK_CATALOG[name];
+  return allowed.includes(kind);
 }

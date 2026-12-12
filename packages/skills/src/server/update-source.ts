@@ -67,9 +67,15 @@ async function write(
 ): Promise<void> {
   const at = deps.clock.now();
   const byName = new Map(u.skills.map((s) => [s.name, s]));
+  const parsed = (name: string): ParsedSkill => {
+    const s = byName.get(name);
+    if (s === undefined)
+      throw new Error(`update diff names a skill missing from the source: ${name}`);
+    return s;
+  };
   await inUnit(deps, async (tx) => {
     for (const name of u.diff.added) {
-      const s = byName.get(name)!;
+      const s = parsed(name);
       await tx.insertSkill({
         name,
         description: s.description,
@@ -80,9 +86,9 @@ async function write(
       });
       await storeVersion(tx, s, u.revision, at);
     }
-    for (const name of u.diff.updated) await storeVersion(tx, byName.get(name)!, u.revision, at);
+    for (const name of u.diff.updated) await storeVersion(tx, parsed(name), u.revision, at);
     for (const name of [...u.diff.updated, ...u.diff.restored]) {
-      await tx.setDescription(name, byName.get(name)!.description);
+      await tx.setDescription(name, parsed(name).description);
     }
     for (const name of u.diff.orphaned) await tx.setOrphaned(name, true);
     for (const name of u.diff.restored) await tx.setOrphaned(name, false);

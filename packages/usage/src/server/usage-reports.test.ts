@@ -1,5 +1,5 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import { idOf, type EventOf, type EventPayloads, type EventType } from "@livespec/contracts";
 import { costOf } from "../domain/cost.ts";
 import { costPerMergedChange } from "../domain/metrics/change-costs.ts";
 import { resolvePrice, type PriceBook } from "../domain/prices.ts";
@@ -57,14 +57,12 @@ test("from >= to and an unknown time zone are invalid-query", async () => {
   expect(!wf.ok && wf.error.code).toBe("invalid-query");
 });
 
-const ev = (type: EventType, id: string, payload: object, at: Date): DomainEvent =>
-  ({
-    id: idOf("event", id),
-    type,
-    occurredAt: at,
-    projectId: P1,
-    payload,
-  }) as unknown as DomainEvent;
+const ev = <E extends EventType>(
+  type: E,
+  id: string,
+  payload: EventPayloads[E],
+  at: Date,
+): EventOf<E> => ({ id: idOf("event", id), type, occurredAt: at, projectId: P1, payload });
 
 test("workflow reports cost per merged change and first-attempt green rate", async () => {
   const b = await bed();

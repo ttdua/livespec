@@ -1,6 +1,9 @@
 import * as v from "valibot";
 import { err, ok, type Result } from "@livespec/contracts";
-import type { Section } from "./app-config.ts";
+import { isOneOf } from "@livespec/contracts";
+import type { Scalar, Section } from "./app-config.ts";
+
+type ScalarSchema = v.GenericSchema<unknown, Scalar>;
 
 export type Field = {
   readonly section: Section;
@@ -14,9 +17,9 @@ export type Field = {
   readonly secret: boolean;
   readonly env: string;
   /** Validates a typed value (file source). */
-  readonly schema: v.GenericSchema<unknown, unknown>;
+  readonly schema: ScalarSchema;
   /** Strict coercion for env and argv strings; the error is a fixed message. */
-  readonly fromString: (raw: string) => Result<unknown, string>;
+  readonly fromString: (raw: string) => Result<Scalar, string>;
   /** Fixed rule text used in issues; never includes the value. */
   readonly rule: string;
 };
@@ -27,25 +30,28 @@ export function fieldPath(field: Field): string {
 }
 
 /** Names a setting in the settings view and in settings patches. */
-export type SettingField =
-  | "port"
-  | "open"
-  | "databasePath"
-  | "busyTimeoutMs"
-  | "_dsn"
-  | "environment"
-  | "release"
-  | "tracesSampleRate"
-  | "logs"
-  | "level"
-  | "teaConfig";
+const SETTING_NAMES = [
+  "port",
+  "open",
+  "databasePath",
+  "busyTimeoutMs",
+  "_dsn",
+  "environment",
+  "release",
+  "tracesSampleRate",
+  "logs",
+  "level",
+  "teaConfig",
+] as const;
+
+export type SettingField = (typeof SETTING_NAMES)[number];
 
 type Spec = {
   section: Section;
   prop: string;
   fileKey?: string;
   env: string;
-  schema: v.GenericSchema<unknown, unknown>;
+  schema: ScalarSchema;
   rule: string;
   coerce: (raw: string) => unknown;
   secret?: boolean;
@@ -70,15 +76,15 @@ function isHttpUrl(value: string): boolean {
 }
 
 const nonEmpty = v.pipe(v.string(), v.nonEmpty());
-const integer = (min: number, max = Number.MAX_SAFE_INTEGER): v.GenericSchema<unknown, unknown> =>
+const integer = (min: number, max = Number.MAX_SAFE_INTEGER): ScalarSchema =>
   v.pipe(v.number(), v.integer(), v.minValue(min), v.maxValue(max));
 
 function define(spec: Spec): Field {
   const { coerce, secret, ...rest } = spec;
+  const candidate = `${secret ? "_" : ""}${spec.prop}`;
   return {
     ...rest,
-    name:
-      spec.fileKey === undefined ? undefined : (`${secret ? "_" : ""}${spec.prop}` as SettingField),
+    name: spec.fileKey !== undefined && isOneOf(SETTING_NAMES, candidate) ? candidate : undefined,
     secret: secret ?? false,
     fromString(raw) {
       const parsed = v.safeParse(spec.schema, coerce(raw));

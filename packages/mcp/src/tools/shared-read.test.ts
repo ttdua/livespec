@@ -3,6 +3,7 @@ import {
   SESSION_ROLES,
   domainError,
   idOf,
+  isRecord,
   type ProjectId,
   type RepoRef,
   type SessionRole,
@@ -33,6 +34,8 @@ import { RecordingAuditLog } from "../testing/recording-audit-log.ts";
 import { recordingLogger, recordingTracer } from "../testing/recording.ts";
 import { InMemoryStatusReader } from "../testing/status-reader.ts";
 import { createSharedReadTools } from "./shared-read.ts";
+
+const idField = (x: unknown): unknown => (isRecord(x) ? x.id : undefined);
 
 const P1 = idOf("project", "p1");
 const P2 = idOf("project", "p2");
@@ -174,8 +177,7 @@ describe("shared read tools", () => {
       outcome: "ok",
       data: { status: "changed", referencedVersion: 2, item: { version: 3 } },
     });
-    const data = (r as { data: { item: { updatedAt: unknown } } }).data;
-    expect(data.item.updatedAt).toBe(new Date(0).toISOString());
+    expect(r).toMatchObject({ data: { item: { updatedAt: new Date(0).toISOString() } } });
   });
 
   test("Malformed reference", async () => {
@@ -200,8 +202,8 @@ describe("shared read tools", () => {
     const s = await setup();
     const r = await s.calls.call(bind(), "search_project", { query: "cache" });
     expect(r.outcome).toBe("ok");
-    const ids = (r as { data: { id: string }[] }).data.map((x) => x.id).toSorted();
-    expect(ids).toEqual(["c1", "c2"]);
+    const ids = r.outcome === "ok" && Array.isArray(r.data) ? r.data.map((x) => idField(x)) : [];
+    expect(ids.toSorted()).toEqual(["c1", "c2"]);
   });
 
   test("Out-of-range search arguments", async () => {
@@ -222,7 +224,7 @@ describe("shared read tools", () => {
       outcome: "ok",
       data: { title: "Bug", comments: [{ body: expect.stringContaining("first comment") }] },
     });
-    expect(JSON.stringify((r as { data: unknown }).data)).toContain("details");
+    expect(JSON.stringify(r.outcome === "ok" ? r.data : undefined)).toContain("details");
   });
 
   test("Read checks of a pull request", async () => {

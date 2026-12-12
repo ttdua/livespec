@@ -1,6 +1,7 @@
 import type { DocId } from "@livespec/contracts";
 import { compareCodePoints } from "./text.ts";
-import type { DecisionContent, DeltaOp, DocItem, StoredContent } from "./records.ts";
+import { docItem } from "./content.ts";
+import type { DecisionContent, DeltaOp, DocItem } from "./records.ts";
 
 function bySeq(a: DeltaOp, b: DeltaOp): number {
   return a.seq - b.seq;
@@ -10,27 +11,35 @@ function byKindThenId(a: DocItem, b: DocItem): number {
   return compareCodePoints(a.kind, b.kind) || compareCodePoints(a.id, b.id);
 }
 
-function item(id: DocId, kind: DocItem["kind"], version: number, content: unknown): DocItem {
-  return { id, kind, version, content } as DocItem;
-}
-
 function maxDecisionNumber(items: Iterable<DocItem>): number {
   let max = 0;
   for (const i of items) if (i.kind === "decision") max = Math.max(max, i.content.number);
   return max;
 }
 
+function decisionContent(op: DeltaOp): Omit<DecisionContent, "number"> & { number?: number } {
+  const c = op.content;
+  if (c === null || !("status" in c)) {
+    throw new Error(`decision op for ${op.itemId} has no decision content`);
+  }
+  return c;
+}
+
+function contentOf(op: DeltaOp): NonNullable<DeltaOp["content"]> {
+  if (op.content === null) throw new Error(`${op.op} op for ${op.itemId} has no content`);
+  return op.content;
+}
+
 function withNumber(op: DeltaOp, number: number): DecisionContent {
-  const c = op.content as StoredContent<"decision">;
-  return { ...c, number };
+  return { ...decisionContent(op), number };
 }
 
 function changedDecision(op: DeltaOp): DecisionContent {
-  const c = op.content as StoredContent<"decision">;
-  if (c.number === undefined) {
+  const { number } = decisionContent(op);
+  if (number === undefined) {
     throw new Error(`decision change op for ${op.itemId} has no stored number`);
   }
-  return withNumber(op, c.number);
+  return withNumber(op, number);
 }
 
 /**
@@ -56,9 +65,9 @@ export function applyDelta(
       if (op.kind === "capability") removedCapabilities.add(op.itemId);
     } else if (op.kind === "decision") {
       const content = op.op === "add" ? withNumber(op, (nextNumber += 1)) : changedDecision(op);
-      items.set(op.itemId, item(op.itemId, "decision", prior?.version ?? 0, content));
+      items.set(op.itemId, docItem(op.itemId, "decision", prior?.version ?? 0, content));
     } else {
-      items.set(op.itemId, item(op.itemId, op.kind, prior?.version ?? 0, op.content));
+      items.set(op.itemId, docItem(op.itemId, op.kind, prior?.version ?? 0, contentOf(op)));
     }
   }
 

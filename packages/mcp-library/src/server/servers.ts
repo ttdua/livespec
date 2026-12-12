@@ -1,4 +1,4 @@
-import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
+import { domainError, err, idOf, ok, type Async, type ProjectId } from "@livespec/contracts";
 import { validateServer } from "../domain/server-definition.ts";
 import type { ServerDefinition } from "../domain/values.ts";
 import { serverNotFound as notFound } from "./errors.ts";
@@ -41,7 +41,7 @@ export async function removeServer(
 ): Async<{ optedIn: readonly ProjectId[] }, "server-not-found"> {
   return inUnit(deps, async (repo) => {
     if ((await repo.servers.serverByName(name)) === undefined) return notFound(name);
-    const optedIn = (await repo.servers.deleteServer(name)) as readonly ProjectId[];
+    const optedIn = (await repo.servers.deleteServer(name)).map((id) => idOf("project", id));
     return ok({ optedIn });
   });
 }

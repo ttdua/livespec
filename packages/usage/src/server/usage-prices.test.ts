@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { idOf, type DomainError, type Result } from "@livespec/contracts";
-import { StaticPriceCatalog, setupUsage, usageRecord } from "../testing.ts";
+import { StaticPriceCatalog, issuePaths, setupUsage, usageRecord } from "../testing.ts";
 
 const rates = (input: number) => ({ input, output: 0, cacheRead: 0, cacheWrite: 0 });
 const registry = new StaticPriceCatalog([
@@ -60,7 +60,7 @@ test("removal trims ids", async () => {
 
 const types = (b: Awaited<ReturnType<typeof bed>>) => b.bus.published.map((e) => e.type);
 const changed = (b: Awaited<ReturnType<typeof bed>>) =>
-  b.bus.published.map((e) => (e.payload as { changed?: unknown }).changed);
+  b.bus.published.map((e) => ("changed" in e.payload ? e.payload.changed : undefined));
 
 test("a price change is announced after it is stored", async () => {
   const b = await bed();
@@ -113,7 +113,7 @@ test("a refused price publishes nothing and names its fields", async () => {
   expect(o.ok).toBe(false);
   expect(a.ok).toBe(false);
   const paths = (r: Result<unknown, DomainError<"invalid-price">>) =>
-    !r.ok ? (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path) : [];
+    !r.ok ? issuePaths(r.error.details) : [];
   expect(paths(o)).toContain("rates.input");
   expect(paths(a).length).toBeGreaterThan(0);
 });

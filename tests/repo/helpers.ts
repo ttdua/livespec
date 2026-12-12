@@ -16,7 +16,8 @@ export type PackageJson = {
 };
 
 export async function readJson<T>(relPath: string): Promise<T> {
-  return Bun.file(resolve(ROOT, relPath)).json() as Promise<T>;
+  const json: T = await Bun.file(resolve(ROOT, relPath)).json();
+  return json;
 }
 
 export async function workspaceManifests(): Promise<{ path: string; json: PackageJson }[]> {

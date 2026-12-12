@@ -28,7 +28,8 @@ export async function checkJourneys(dir: string, scenarios: Set<string>): Promis
     if (path === "support/seed.ts") problems.push(...checkSeed(text));
     if (!path.endsWith(".journey.ts")) continue;
     for (const match of text.matchAll(TITLE)) {
-      const title = match[2]!;
+      const title = match[2];
+      if (title === undefined) continue;
       if (!scenarios.has(title)) problems.push(`${path}: unknown scenario "${title}"`);
       const first = seen.get(title);
       if (first !== undefined) problems.push(`${path}: duplicate "${title}" (also in ${first})`);
@@ -40,13 +41,13 @@ export async function checkJourneys(dir: string, scenarios: Set<string>): Promis
 
 function checkSeed(text: string): string[] {
   const used = new Set(
-    [...text.matchAll(/\.(seed\w*|reset\w*|bump\w*|edit\w*|remove\w*|set\w*|save\w*)\b/g)].map(
-      (m) => m[1]!,
+    [...text.matchAll(/\.(seed\w*|reset\w*|bump\w*|edit\w*|remove\w*|set\w*|save\w*)\b/g)].flatMap(
+      (m) => m[1] ?? [],
     ),
   );
-  const fnNames = [...text.matchAll(/\bfn:\s*"(\w+)"/g)].map((m) => m[1]!);
-  const callFns = [...text.matchAll(/callFixture(?:<[^>]*>)?\(\s*[^,]+,\s*"(\w+)"/g)].map(
-    (m) => m[1]!,
+  const fnNames = [...text.matchAll(/\bfn:\s*"(\w+)"/g)].flatMap((m) => m[1] ?? []);
+  const callFns = [...text.matchAll(/callFixture(?:<[^>]*>)?\(\s*[^,]+,\s*"(\w+)"/g)].flatMap(
+    (m) => m[1] ?? [],
   );
   return [...new Set([...fnNames, ...callFns, ...used])]
     .filter((name) => !SEED_ALLOWED.has(name))

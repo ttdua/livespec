@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, type ChangeId } from "@livespec/contracts";
+import { idOf } from "@livespec/contracts";
 import { findCycle } from "./dependencies.ts";
 
-const [A, B, C] = ["A", "B", "C"].map((s) => idOf("change", s)) as [ChangeId, ChangeId, ChangeId];
+const A = idOf("change", "A");
+const B = idOf("change", "B");
+const C = idOf("change", "C");
 
 describe("findCycle", () => {
   test("names the cycle starting at the changed change", () => {

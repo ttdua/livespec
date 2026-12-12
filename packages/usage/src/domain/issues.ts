@@ -13,14 +13,12 @@ export type InvalidUsageSettings = DomainError<"invalid-settings"> & {
 const summarize = (issues: readonly UsageIssue[]) =>
   issues.map((i) => `${i.path}: ${i.message}`).join("; ");
 
-const invalid = <C extends "invalid-price" | "invalid-settings">(
-  code: C,
-  label: string,
-  issues: readonly UsageIssue[],
-) => domainError(code, `${label}: ${summarize(issues)}`, { issues });
+export const invalidPrice = (issues: readonly UsageIssue[]): InvalidPrice => ({
+  ...domainError("invalid-price", `invalid price: ${summarize(issues)}`),
+  details: { issues },
+});
 
-export const invalidPrice = (issues: readonly UsageIssue[]): InvalidPrice =>
-  invalid("invalid-price", "invalid price", issues) as InvalidPrice;
-
-export const invalidUsageSettings = (issues: readonly UsageIssue[]): InvalidUsageSettings =>
-  invalid("invalid-settings", "invalid settings", issues) as InvalidUsageSettings;
+export const invalidUsageSettings = (issues: readonly UsageIssue[]): InvalidUsageSettings => ({
+  ...domainError("invalid-settings", `invalid settings: ${summarize(issues)}`),
+  details: { issues },
+});

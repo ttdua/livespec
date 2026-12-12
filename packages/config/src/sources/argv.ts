@@ -34,7 +34,9 @@ export function readArgv(argv: readonly string[]): Result<ArgvSettings, ConfigIs
     if (!parsed.ok) {
       return err([{ source: "--port", path: fieldPath(field), message: parsed.error }]);
     }
-    settings.port = parsed.value as number;
+    if (typeof parsed.value !== "number")
+      throw new Error("config field server.port is not numeric");
+    settings.port = parsed.value;
   }
   return ok(settings);
 }

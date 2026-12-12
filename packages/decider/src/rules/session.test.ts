@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { Effort, ModelRef, ModelTier, Scored } from "@livespec/contracts";
+import { idOf, type Effort, type ModelRef, type ModelTier, type Scored } from "@livespec/contracts";
 import type { RuleCandidate } from "./candidate.ts";
 import { decideSessionByRules, type SessionRulesInput } from "./session.ts";
 import type { Work } from "./work.ts";
 
 const ALL: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
-const ref = (id: string): ModelRef => ({ agentId: "test", modelId: id }) as ModelRef;
+const ref = (id: string): ModelRef => ({ agentId: idOf("agent", "test"), modelId: id });
 const cand = (
   id: string,
   tier: ModelTier,

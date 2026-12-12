@@ -51,3 +51,9 @@ export const stateOf = async (t: Pick<InputsTestbed, "queue">, id: InputId) =>
 
 export const kindsOf = async (t: Pick<InputsTestbed, "queue">, id: InputId) =>
   must(await t.queue.history(id)).map((h) => h.kind);
+
+/** Narrows a value a test has just established is present. */
+export function defined<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("expected a value");
+  return value;
+}

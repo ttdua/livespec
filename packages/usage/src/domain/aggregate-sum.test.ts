@@ -49,7 +49,11 @@ const PROJECTS = ["p1", "p2", "p3"];
 
 function generate(count: number): readonly UsageRecord[] {
   const next = lcg(42);
-  const pick = <T>(xs: readonly T[]): T => xs[next(xs.length)] as T;
+  const pick = <T>(xs: readonly T[]): T => {
+    const i = next(xs.length);
+    for (const [j, x] of xs.entries()) if (j === i) return x;
+    throw new Error("pick from an empty list");
+  };
   const tokenCount = () => next(5_000_000);
   return Array.from({ length: count }, (_, i) => {
     const tier = pick(TIERS);
@@ -103,7 +107,7 @@ describe("Totals equal the sum of their rows", () => {
       // Each row's cost equals sumCosts over its own records, grouped by the same key.
       const byKey = new Map<string | null, RecordCost[]>();
       for (const r of records) {
-        const key = groupKey(r, grouping as UsageGrouping, TZ);
+        const key = groupKey(r, grouping, TZ);
         const list = byKey.get(key) ?? [];
         list.push(costOfRecord(r));
         byKey.set(key, list);

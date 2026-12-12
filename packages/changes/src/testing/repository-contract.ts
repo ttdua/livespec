@@ -37,7 +37,13 @@ export const STARTED: Change["state"] = {
 };
 
 function step(changeId: string, seq: number, kind: TimelineStep["kind"], at = 100 + seq) {
-  return { changeId: id(changeId), seq, kind, at: new Date(at), actor: "user" } as TimelineStep;
+  return {
+    changeId: id(changeId),
+    seq,
+    kind,
+    at: new Date(at),
+    actor: "user",
+  } satisfies TimelineStep;
 }
 
 export function describeChangeRepositoryContract(label: string, setup: Setup): void {

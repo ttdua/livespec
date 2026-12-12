@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { bodyOf } from "./support/helpers.ts";
 import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -539,7 +540,7 @@ test("a quiet live query stays open, gets a heartbeat, and closing it leaves the
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toStartWith("text/event-stream");
 
-  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  const reader = bodyOf(response).getReader();
   const decoder = new TextDecoder();
   const opened = Date.now();
   const idleUntil = opened + 20_000;

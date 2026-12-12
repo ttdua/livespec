@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { remoteSpanName, type WebTelemetry } from "@livespec/telemetry";
 import { parseRemoteCall } from "./remote-call.ts";
@@ -55,6 +56,9 @@ async function traceRemote<E extends RequestEventLike, R>(
     resolved.body,
     () => event.request.signal.aborted,
   );
+  // The handle is generic over the response type; `isEventStream` proved it is a `Response`, so the
+  // wrapped copy has the same type. TypeScript cannot express "same class as R".
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic R vs concrete Response
   return new Response(body, resolved) as R;
 }
 
@@ -125,7 +129,7 @@ const MAX_PATH_LENGTH = 64;
 function fieldPath(path: readonly unknown[] | undefined): string {
   const parts: string[] = [];
   for (const item of path ?? []) {
-    const key = typeof item === "object" && item !== null ? (item as { key?: unknown }).key : item;
+    const key = isRecord(item) ? item.key : item;
     if (typeof key === "string" || typeof key === "number") parts.push(String(key));
   }
   return parts.join(".").slice(0, MAX_PATH_LENGTH);
@@ -135,7 +139,7 @@ function fieldPath(path: readonly unknown[] | undefined): string {
 function failureStatus(caught: ServerErrorLike): number | undefined {
   if (caught.kind === "validation") return 400;
   if (caught.kind === "unknown") return 500;
-  const status = (caught.error as { status?: unknown } | null)?.status;
+  const status = isRecord(caught.error) ? caught.error.status : undefined;
   return typeof status === "number" ? status : undefined;
 }
 
@@ -167,14 +171,15 @@ export function reportServerError(caught: ServerErrorLike): void {
   try {
     const scope = caught.event.locals.scope;
     if (scope === undefined) return; // before the handle created the request scope
+    const errorStatus = isRecord(caught.error) ? caught.error.status : undefined;
     const status =
-      caught.kind === "unknown" ? undefined : (caught.error as { status?: number }).status;
+      caught.kind === "unknown" || typeof errorStatus !== "number" ? undefined : errorStatus;
     if (status !== undefined && status < 500) return;
     scope.resolve(WebTelemetryToken).captureError(caught.error, status);
     const message =
       caught.error instanceof Error
         ? caught.error.message
-        : String((caught.error as { message?: unknown } | null)?.message ?? caught.error);
+        : String((isRecord(caught.error) ? caught.error.message : undefined) ?? caught.error);
     scope
       .resolve(LoggerToken)
       .error("unexpected server error", { status, route: caught.event.route.id, message });

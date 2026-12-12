@@ -8,8 +8,8 @@ import type {
   InputTransition,
   TransitionKind,
 } from "../domain/values.ts";
-import { rowToInput, rowToTransition } from "./rows.ts";
-import type { InputsTables } from "./schema.ts";
+import { rowToInput, rowToTransition, storedId } from "./rows.ts";
+import type { InputsDb } from "./schema.ts";
 
 export type NewInputRecord = Omit<Input, "position" | "state">;
 
@@ -35,7 +35,7 @@ export interface InputRepository {
 
 /** Appends a transition with the next `seq` of the Input. Runs in the caller's transaction. */
 async function appendTransition(
-  db: Kysely<InputsTables>,
+  db: Kysely<InputsDb>,
   id: string,
   kind: TransitionKind,
   sessionId: string,
@@ -56,11 +56,11 @@ async function appendTransition(
 }
 
 const toRef = (r: { id: string; project_id: string }): InputRef => ({
-  id: r.id as InputId,
-  projectId: r.project_id as ProjectId,
+  id: storedId("input", `input ${r.id}`, r.id),
+  projectId: storedId("project", `input ${r.id}`, r.project_id),
 });
 
-export function sqliteInputRepository(db: Kysely<InputsTables>): InputRepository {
+export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
   const findByKey = (key: string) =>
     db.selectFrom("inputs").selectAll().where("idempotency_key", "=", key).executeTakeFirst();
 

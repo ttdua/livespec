@@ -14,6 +14,9 @@ import {
   type ShutdownReason,
 } from "./shutdown";
 
+/** The slice of `Bun.Server` the daemon uses; lets tests supply a fake without a real socket. */
+export type RunningServer = Pick<Bun.Server<undefined>, "port" | "stop">;
+
 export interface DaemonDeps {
   /** Resolves the start-up settings; rejects with `ConfigError` when they are invalid. */
   loadConfig: () => Promise<AppConfig>;
@@ -23,7 +26,7 @@ export interface DaemonDeps {
   handler: FetchHandler;
   /** Sets the public origin the application sees. */
   setOrigin: (origin: string) => void;
-  serve: (port: number, fetch: FetchHandler) => Bun.Server<undefined>;
+  serve: (port: number, fetch: FetchHandler) => RunningServer;
   spawn: Spawner;
   isAlive: (pid: number) => boolean;
   probe: (port: number) => Promise<boolean>;
@@ -70,7 +73,7 @@ async function serveFresh(
   registry: ShutdownRegistry,
 ): Promise<void> {
   let bound = 0;
-  let server: Bun.Server<undefined> | undefined;
+  let server: RunningServer | undefined;
   let stopping = false;
   let composing: Promise<Scope> | undefined;
   const handler = guard({ port: () => bound, handler: withStreamHeartbeat(deps.handler) });
