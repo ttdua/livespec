@@ -206,6 +206,22 @@ describe("history", () => {
 });
 
 describe("corrupt rows", () => {
+  test("a stored invalid project or session id throws naming the input", async () => {
+    const a = await put();
+    await store.db
+      .updateTable("inputs")
+      .set({ project_id: "bad id" })
+      .where("id", "=", a.id)
+      .execute();
+    await expect(repo.find(a.id)).rejects.toThrow(`corrupt input ${a.id}: invalid project id`);
+    await store.db
+      .updateTable("inputs")
+      .set({ project_id: a.projectId, session_id: "bad id" })
+      .where("id", "=", a.id)
+      .execute();
+    await expect(repo.find(a.id)).rejects.toThrow(`corrupt input ${a.id}: invalid session id`);
+  });
+
   test("a stored unknown class throws naming the id", async () => {
     const a = await put();
     await store.db.updateTable("inputs").set({ class: "bogus" }).where("id", "=", a.id).execute();
