@@ -1,1 +1,8 @@
-{ "rules": { "no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }] } }
+{
+	"rules": {
+		"no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }],
+		"typescript/await-thenable": "off",
+		"typescript/no-base-to-string": "off",
+		"typescript/no-floating-promises": "off"
+	}
+}
