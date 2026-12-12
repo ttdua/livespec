@@ -56,8 +56,8 @@ Blocked by: 1, 5
 
 Blocked by: none
 
-- [ ] 7.1 Mirror the review-findings additions of issues #23, #24 and #25 in `scripts/design/briefs.ts` and `docs/design/workbench/04-change-briefs.md`
-- [ ] 7.2 Record in the `change-lifecycle` brief and `01-workflow.md` that changes have no kind and that `nextPhase` and `returnToPhase` move phases; note the spec-init and fix briefs build on a change created with a base name and context package
+- [x] 7.1 Mirror the review-findings additions of issues #23, #24 and #25 in `scripts/design/briefs.ts` and `docs/design/workbench/04-change-briefs.md`
+- [x] 7.2 Record in the `change-lifecycle` brief and `01-workflow.md` that changes have no kind and that `nextPhase` and `returnToPhase` move phases; note the spec-init and fix briefs build on a change created with a base name and context package
 
 ## 8. Final gate
 
