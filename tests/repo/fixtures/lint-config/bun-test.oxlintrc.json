@@ -1,0 +1,4 @@
+{
+  "jsPlugins": ["../../../../scripts/lint/bun-test-plugin.ts"],
+  "rules": { "bun-test/await-async-expect": "error" }
+}
