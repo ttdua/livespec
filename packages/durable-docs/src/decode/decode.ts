@@ -9,7 +9,7 @@ import {
   type Result,
 } from "@livespec/contracts";
 import * as v from "valibot";
-import { normaliseText } from "./text.ts";
+import { normaliseText } from "../domain/text.ts";
 import {
   DOC_KINDS,
   type DocKind,
@@ -18,7 +18,7 @@ import {
   type VersionContent,
   type WriteContent,
   type WrittenContent,
-} from "./records.ts";
+} from "../domain/records.ts";
 
 type Fail = DomainError<"invalid-op">;
 

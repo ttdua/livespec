@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
-import { DraftBuffer, readStoredDraft } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { DraftBuffer } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { readStoredDraft } from "../../../apps/web/src/lib/features/dialogs/schemas/stored-draft.ts";
 
 describe("draft buffer", () => {
   test("holds the latest value until taken", () => {

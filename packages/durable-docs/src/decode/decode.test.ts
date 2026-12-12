@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import type { DocKind } from "./records.ts";
+import type { DocKind } from "../domain/records.ts";
 import { decodeStored, decodeWrite } from "./decode.ts";
 
 const doc1 = idOf("doc", "doc-1");

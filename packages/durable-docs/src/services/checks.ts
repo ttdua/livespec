@@ -8,7 +8,7 @@ import {
 } from "@livespec/contracts";
 import { capabilityIdOf } from "../domain/content.ts";
 import { withoutContent } from "../domain/content.ts";
-import { decodeWritten } from "../domain/decode.ts";
+import { decodeWritten } from "../decode/decode.ts";
 import type {
   DeltaOp,
   DocItem,

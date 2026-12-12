@@ -1,6 +1,6 @@
 import { isRecord, type DocId } from "@livespec/contracts";
 import * as v from "valibot";
-import { decodeStoredTagged, decodeVersion, docIdSchema } from "../domain/decode.ts";
+import { decodeStoredTagged, decodeVersion, docIdSchema } from "../decode/decode.ts";
 import type { DocKind, RequirementBase, StoredTagged, VersionContent } from "../domain/records.ts";
 
 function canonical(value: unknown): unknown {

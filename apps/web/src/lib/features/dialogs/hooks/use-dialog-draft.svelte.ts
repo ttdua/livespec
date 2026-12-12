@@ -1,6 +1,7 @@
 import type * as v from "valibot";
-import { DraftBuffer, readStoredDraft, type DraftEntry } from "../domain.ts";
+import { DraftBuffer, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
+import { readStoredDraft } from "../schemas/stored-draft.ts";
 
 export interface DialogDraft<T> {
   /** The draft being edited; `undefined` when none exists. */

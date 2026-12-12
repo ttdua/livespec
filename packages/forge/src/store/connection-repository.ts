@@ -1,6 +1,7 @@
 import type { Kysely, Selectable } from "kysely";
 import type { Connection } from "../domain/account.ts";
-import { decodeReport, encodeReport, type ListedConnection } from "../domain/scope-report.ts";
+import type { ListedConnection } from "../domain/scope-report.ts";
+import { decodeReport, encodeReport } from "./scope-report-codec.ts";
 import type { ConnectionRepository } from "../ports.ts";
 import type { ForgeConnectionsTable, ForgeTables } from "./schema.ts";
 
