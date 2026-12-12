@@ -1,0 +1,166 @@
+import {
+  domainError,
+  err,
+  ok,
+  type ChangeId,
+  type SessionId,
+  type Span,
+} from "@livespec/contracts";
+import type { Actor, Change, ContextPackage } from "../domain/change.ts";
+import { refuse, requireStarted } from "../domain/decision.ts";
+import {
+  decideSessionOpened,
+  decideSessionReplaced,
+  decideStart,
+  startableRefusal,
+  type StartInput,
+} from "../domain/lifecycle.ts";
+import { readRepo, type ChangesServiceDeps } from "./deps.ts";
+import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
+import { logPortFailure, mainSessionOf } from "./port-effects.ts";
+import { fromDecision, noFacts, notFound, runCommand, type ChangeResult } from "./run-command.ts";
+
+const unavailable = (): ChangeResult<never> =>
+  err(domainError("session-unavailable", "the main session is unavailable"));
+
+export const contextKey = (id: ChangeId) => `change:${id}:context`;
+
+/** The context package as the text of the main session's first instruction. */
+export function contextText(context: ContextPackage): string {
+  const list = (title: string, items: readonly string[]) =>
+    items.length === 0 ? [] : [`## ${title}`, ...items.map((item) => `- ${item}`)];
+  return [
+    "# Change context",
+    context.summary,
+    ...list("References", context.references),
+    ...list("Notes", context.notes),
+  ].join("\n\n");
+}
+
+async function gatherStart(
+  deps: ChangesServiceDeps,
+  change: Change,
+  actor: Actor,
+): Promise<ChangeResult<StartInput>> {
+  const early = startableRefusal(change, actor);
+  if (early !== undefined && !early.ok) return early;
+  const pin = await deps.flows.pin(change.projectId);
+  if (!pin.ok) return pin;
+  const flow = await pinnedFlow(deps, pin.value.versionId);
+  if (!flow.ok) return flow;
+  const rules = await projectRules(deps, change);
+  if (!rules.ok) return rules;
+  return ok({
+    pin: pin.value,
+    flow: flow.value,
+    dependencyBlock: rules.value.dependencyBlock,
+    unmerged: await unmergedDependencies(deps, change),
+  });
+}
+
+/** Second unit of Start: stores the session, keeping one another call stored first. */
+async function storeSession(
+  deps: ChangesServiceDeps,
+  span: Span,
+  id: ChangeId,
+  session: SessionId,
+) {
+  const ran = await runCommand(deps, span, id, {
+    actor: "application",
+    gather: noFacts,
+    decide: (change, _facts, { f }) => fromDecision(decideSessionOpened(change, session, f)),
+  });
+  return ran.result;
+}
+
+async function deliverContext(deps: ChangesServiceDeps, change: Change, session: SessionId) {
+  const enqueued = await deps.inputs.enqueue({
+    projectId: change.projectId,
+    sessionId: session,
+    key: contextKey(change.id),
+    text: contextText(change.context),
+  });
+  if (enqueued.ok) return ok(change);
+  logPortFailure(deps, "InputSink.enqueue", change, enqueued.error.code);
+  return unavailable();
+}
+
+/** Opens (idempotently per generation) and stores the main session, then delivers the context. */
+async function openAndDeliver(
+  deps: ChangesServiceDeps,
+  span: Span,
+  change: Change,
+): Promise<ChangeResult<Change>> {
+  const state = requireStarted(change);
+  if (!state.ok) return state;
+  let current = change;
+  if (state.value.mainSession === undefined) {
+    const opened = await deps.sessions.open({
+      projectId: change.projectId,
+      changeId: change.id,
+      generation: state.value.sessionGeneration,
+    });
+    if (!opened.ok) {
+      logPortFailure(deps, "MainSessions.open", change, opened.error.code);
+      return unavailable();
+    }
+    const stored = await storeSession(deps, span, change.id, opened.value);
+    if (!stored.ok) return stored;
+    current = stored.value;
+  }
+  return deliverContext(deps, current, mainSessionOf(current)!);
+}
+
+export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) {
+  const ran = await runCommand<StartInput, Change>(deps, span, id, {
+    actor,
+    gather: (change) => gatherStart(deps, change, actor),
+    decide: (change, input, { f }) => fromDecision(decideStart(change, input, f)),
+  });
+  if (!ran.result.ok) return ran.result;
+  const delivered = await openAndDeliver(deps, span, ran.result.value);
+  if (delivered.ok) return delivered;
+  // Start committed; the session is retried by ensureMainSession.
+  const latest = await readRepo(deps).get(id);
+  return ok(latest ?? ran.result.value);
+}
+
+export async function ensureMainSession(deps: ChangesServiceDeps, span: Span, id: ChangeId) {
+  const change = await readRepo(deps).get(id);
+  if (change === undefined) return notFound(id);
+  span.setAttribute("project.id", change.projectId);
+  return openAndDeliver(deps, span, change);
+}
+
+function replaceable(change: Change) {
+  const state = requireStarted(change);
+  if (!state.ok) return state;
+  const from = state.value.mainSession;
+  if (from === undefined) return refuse("no-main-session", "the change has no main session");
+  return ok({ from, generation: state.value.sessionGeneration + 1 });
+}
+
+export async function replaceMainSession(
+  deps: ChangesServiceDeps,
+  span: Span,
+  id: ChangeId,
+  actor: Actor,
+) {
+  const read = await readRepo(deps).get(id);
+  if (read === undefined) return notFound(id);
+  span.setAttribute("project.id", read.projectId);
+  const slot = replaceable(read);
+  if (!slot.ok) return slot;
+  const replaced = await deps.sessions.replace({ changeId: id, ...slot.value });
+  if (!replaced.ok) {
+    logPortFailure(deps, "MainSessions.replace", read, replaced.error.code);
+    return unavailable();
+  }
+  const ran = await runCommand(deps, span, id, {
+    actor,
+    gather: noFacts,
+    decide: (change, _facts, { f }) =>
+      fromDecision(decideSessionReplaced(change, replaced.value, f)),
+  });
+  return ran.result;
+}

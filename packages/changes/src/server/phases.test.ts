@@ -1,0 +1,450 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { ChangeId } from "@livespec/contracts";
+import type { ExitIssue, Flow } from "../domain/change.ts";
+import type { ReturnOutcome } from "./changes-service.ts";
+import {
+  P1,
+  PIN_V2,
+  codeOf,
+  create,
+  moveTo,
+  must,
+  phaseOf,
+  setupChanges,
+  started,
+  type Harness,
+} from "./test-support.ts";
+
+let current: Harness | undefined;
+const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
+  (current = await setupChanges(options));
+afterEach(() => current?.dispose());
+
+const finding = (n: number, severity = "minor"): ExitIssue => ({
+  source: "review-findings",
+  code: "open-finding",
+  message: `finding ${n} is open (${severity})`,
+  subject: `F${n}`,
+});
+
+const issuesOf = (r: { ok: boolean; error?: { details?: Record<string, unknown> } }) =>
+  (r.error?.details?.issues ?? []) as readonly ExitIssue[];
+
+const statusOf = async (h: Harness, id: ChangeId) =>
+  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+
+async function returnTo(h: Harness, id: ChangeId, phaseId: string, extra = {}) {
+  return h.service.returnToPhase(id, { phaseId, reason: `back to ${phaseId}`, ...extra }, "agent");
+}
+
+const moved = (r: ReturnOutcome) => {
+  if (r.kind !== "moved") throw new Error(`expected a move, got ${r.kind}`);
+  return r.change;
+};
+
+async function merge(h: Harness, id: ChangeId, sha = "abc") {
+  await moveTo(h, id, "ship");
+  h.gates.approve(id, "ship", 1);
+  return must(await h.service.recordMerge(id, sha));
+}
+
+describe("One change type", () => {
+  test("A change without a spec delta and one with a delta share the flow", async () => {
+    const h = await setup();
+    const plain = await started(h, "plain");
+    const withDelta = await started(h, "with-delta");
+    h.deltas.add(withDelta.id);
+    expect(phaseOf(plain)).toEqual(phaseOf(withDelta));
+    expect(phaseOf(must(await h.service.nextPhase(plain.id, "agent"))).phaseId).toBe("plan");
+    const refused = await h.service.nextPhase(withDelta.id, "agent");
+    expect(codeOf(refused)).toBe("phase-incomplete");
+    expect(issuesOf(refused).map((i) => i.code)).toEqual(["gate-not-approved"]);
+  });
+});
+
+describe("Next phase", () => {
+  test("Moves exactly one phase", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "plan");
+    const after = must(await h.service.nextPhase(change.id, "agent"));
+    expect(phaseOf(after)).toEqual({ phaseId: "build", kind: "build", iteration: 1 });
+    expect(h.bus.published.at(-1)).toMatchObject({
+      type: "change.phase-entered",
+      payload: { changeId: change.id, phaseId: "build", phaseKind: "build" },
+    });
+  });
+
+  test("Every missing condition is listed", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "review");
+    h.exitCheck.report(change.id, "review", [finding(1), finding(2, "major")]);
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(codeOf(result)).toBe("phase-incomplete");
+    expect(issuesOf(result)).toEqual([finding(1), finding(2, "major")]);
+    expect(phaseOf(must(await h.service.get(change.id))).phaseId).toBe("review");
+  });
+
+  test("lists gate, findings and dependency issues together", async () => {
+    const h = await setup({ rules: { dependencyBlock: "build", planGate: "always" } });
+    const dep = await create(h, "dep");
+    const change = await started(h, "x", { dependsOn: [dep.id] });
+    await moveTo(h, change.id, "plan");
+    h.gates.approve(change.id, "plan", 2); // another iteration
+    h.exitCheck.report(change.id, "plan", [finding(1)]);
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(result).map((i) => [i.source, i.subject])).toEqual([
+      ["gate", "plan"],
+      ["review-findings", "F1"],
+      ["dependency", dep.id],
+    ]);
+  });
+
+  test("Paused change cannot move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    must(await h.service.pause(change.id, "user"));
+    expect(codeOf(await h.service.nextPhase(change.id, "agent"))).toBe("change-paused");
+  });
+
+  test("Last phase", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const atShip = await moveTo(h, change.id, "ship");
+    expect(codeOf(await h.service.nextPhase(change.id, "agent"))).toBe("last-phase");
+    expect(must(await h.service.get(change.id))).toEqual(atShip);
+  });
+
+  test("not-started and closed changes cannot move", async () => {
+    const h = await setup();
+    const draft = await create(h, "draft");
+    expect(codeOf(await h.service.nextPhase(draft.id, "agent"))).toBe("not-started");
+    must(await h.service.abandon(draft.id, "user"));
+    expect(codeOf(await h.service.nextPhase(draft.id, "agent"))).toBe("change-closed");
+  });
+});
+
+describe("Spec phase without a spec delta", () => {
+  test("A fix without a spec change passes define in one call", async () => {
+    const h = await setup();
+    const change = await started(h, "fix");
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+  });
+
+  test("A delta requires the Define gate", async () => {
+    const h = await setup();
+    const change = await started(h, "fix");
+    h.deltas.add(change.id);
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(result)).toEqual([
+      expect.objectContaining({ source: "gate", code: "gate-not-approved", subject: "define" }),
+    ]);
+  });
+});
+
+describe("Gates on phase exit", () => {
+  test("Escalating gate with on-escalation", async () => {
+    const h = await setup({ rules: { dependencyBlock: "build", planGate: "on-escalation" } });
+    const change = await started(h, "x");
+    must(await h.service.nextPhase(change.id, "agent"));
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("build");
+  });
+
+  test("an escalated plan needs its gate under on-escalation", async () => {
+    const h = await setup({ rules: { dependencyBlock: "build", planGate: "on-escalation" } });
+    const change = await started(h, "x");
+    must(await h.service.nextPhase(change.id, "agent"));
+    h.gates.escalate(change.id, "plan", 1);
+    expect(codeOf(await h.service.nextPhase(change.id, "agent"))).toBe("phase-incomplete");
+  });
+
+  test("planGate always requires the escalating gate", async () => {
+    const h = await setup({ rules: { dependencyBlock: "build", planGate: "always" } });
+    const change = await started(h, "x");
+    must(await h.service.nextPhase(change.id, "agent"));
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(result)).toEqual([
+      expect.objectContaining({ source: "gate", subject: "plan" }),
+    ]);
+  });
+
+  test("Approval of an earlier iteration does not count", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.deltas.add(change.id);
+    await moveTo(h, change.id, "build");
+    const back = moved(must(await returnTo(h, change.id, "define")));
+    expect(phaseOf(back)).toMatchObject({ phaseId: "define", iteration: 2 });
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(result)).toEqual([
+      expect.objectContaining({ source: "gate", subject: "define" }),
+    ]);
+  });
+});
+
+describe("Phase exit checks", () => {
+  test("Open findings of any severity block the phase", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.exitCheck.report(change.id, "define", [finding(1, "minor")]);
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(result)).toEqual([finding(1, "minor")]);
+  });
+
+  test("A phase without a review passes", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "plan");
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("build");
+  });
+
+  test("The flow decides where review happens", async () => {
+    const h = await setup();
+    const short: Flow = {
+      changeIterations: 3,
+      phases: [
+        { id: "define", kind: "specify", gate: "human", checks: [] },
+        { id: "build", kind: "build", gate: "self", checks: [] },
+        { id: "ship", kind: "ship", gate: "human", checks: [] },
+      ],
+    };
+    const agent = await started(h, "agent");
+    h.flows.setFlow("v-short", short);
+    h.flows.setPin(P1, { packId: "short", versionId: "v-short", number: 1 });
+    const shortChange = await started(h, "short");
+    await moveTo(h, shortChange.id, "build");
+    expect(phaseOf(must(await h.service.nextPhase(shortChange.id, "agent"))).phaseId).toBe("ship");
+    await moveTo(h, agent.id, "build");
+    expect(phaseOf(must(await h.service.nextPhase(agent.id, "agent"))).phaseId).toBe("review");
+  });
+});
+
+describe("Dependency block before build", () => {
+  test("Plan runs in parallel, build waits", async () => {
+    const h = await setup();
+    const dep = await started(h, "dep");
+    const change = await started(h, "x", { dependsOn: [dep.id] });
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+    const refused = await h.service.nextPhase(change.id, "agent");
+    expect(issuesOf(refused)).toEqual([
+      expect.objectContaining({ source: "dependency", subject: dep.id }),
+    ]);
+    expect(await statusOf(h, change.id)).toEqual({
+      status: "blocked",
+      reasons: [{ code: "dependency-not-merged", changeId: dep.id }],
+    });
+    const again = await h.service.nextPhase(change.id, "agent");
+    expect(codeOf(again)).toBe("phase-incomplete");
+    const waits = (await h.service.timeline(change.id)).filter((s) => s.kind === "dependency-wait");
+    expect(waits).toEqual([
+      expect.objectContaining({ phaseId: "plan", iteration: 1, detail: dep.id }),
+    ]);
+    await merge(h, dep.id);
+    expect((await statusOf(h, change.id)).status).not.toBe("blocked");
+  });
+});
+
+describe("Return to an earlier phase", () => {
+  test("Back to any earlier phase", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "review");
+    const back = moved(
+      must(
+        await h.service.returnToPhase(
+          change.id,
+          { phaseId: "plan", reason: "U3 needs a new unit" },
+          "agent",
+        ),
+      ),
+    );
+    expect(phaseOf(back)).toEqual({ phaseId: "plan", kind: "plan", iteration: 2 });
+    expect((await h.service.timeline(change.id)).at(-1)).toMatchObject({
+      kind: "phase-returned",
+      phaseId: "plan",
+      iteration: 2,
+      reason: "U3 needs a new unit",
+    });
+    expect(h.eventTypes().slice(-2)).toEqual(["change.phase-returned", "change.phase-entered"]);
+  });
+
+  test("Forward or same phase is refused", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "plan");
+    expect(codeOf(await returnTo(h, change.id, "plan"))).toBe("invalid-return-target");
+    expect(codeOf(await returnTo(h, change.id, "ship"))).toBe("invalid-return-target");
+    expect(phaseOf(must(await h.service.get(change.id))).phaseId).toBe("plan");
+  });
+});
+
+describe("Change iterations cap", () => {
+  async function capped(h: Harness) {
+    const change = await started(h, "x");
+    for (let n = 1; n <= 3; n++) {
+      await moveTo(h, change.id, "build");
+      moved(must(await returnTo(h, change.id, "define")));
+    }
+    await moveTo(h, change.id, "build");
+    return change;
+  }
+
+  test("The cap raises Stuck", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const before = must(await h.service.get(change.id));
+    const result = must(await returnTo(h, change.id, "define"));
+    expect(result.kind).toBe("stuck-raised");
+    expect(must(await h.service.get(change.id))).toEqual(before);
+    expect(h.stuck.raised).toEqual([
+      expect.objectContaining({ changeId: change.id, iterations: 3 }),
+    ]);
+    expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("stuck-raised");
+    expect(h.bus.published.at(-1)).toMatchObject({
+      type: "change.step-recorded",
+      payload: { changeId: change.id, step: "stuck-raised" },
+    });
+  });
+
+  test("a repeated over-cap return gives the same request and records no row", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const first = must(await returnTo(h, change.id, "define"));
+    const rows = (await h.service.timeline(change.id)).length;
+    const board = await h.service.boardVersion(P1);
+    const second = must(await returnTo(h, change.id, "define"));
+    expect(second).toEqual(first);
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
+    expect(await h.service.boardVersion(P1)).toBe(board);
+    expect(h.stuck.raised).toHaveLength(1);
+  });
+
+  test("An allowing answer moves past the cap", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const raised = must(await returnTo(h, change.id, "define"));
+    if (raised.kind !== "stuck-raised") throw new Error("expected stuck-raised");
+    h.stuck.setAnswer(raised.requestId, "allowing");
+    const back = moved(
+      must(await returnTo(h, change.id, "define", { stuckRequestId: raised.requestId })),
+    );
+    expect(phaseOf(back)).toMatchObject({ phaseId: "define", iteration: 5 });
+    expect(back.state).toMatchObject({ changeIterations: 1 });
+  });
+
+  test("An unanswered Stuck request does not move", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const raised = must(await returnTo(h, change.id, "define"));
+    if (raised.kind !== "stuck-raised") throw new Error("expected stuck-raised");
+    const before = must(await h.service.get(change.id));
+    const result = await returnTo(h, change.id, "define", { stuckRequestId: raised.requestId });
+    expect(codeOf(result)).toBe("stuck-not-allowing");
+    expect(must(await h.service.get(change.id))).toEqual(before);
+  });
+});
+
+describe("Pinned flow", () => {
+  test("A started change keeps the flow of its pinned version", async () => {
+    const h = await setup();
+    const v2: Flow = {
+      changeIterations: 3,
+      phases: [
+        { id: "define", kind: "specify", gate: "human", checks: [] },
+        { id: "plan", kind: "plan", gate: "self", checks: [] },
+        { id: "build", kind: "build", gate: "self", checks: [] },
+      ],
+    };
+    h.flows.setFlow(PIN_V2.versionId, v2);
+    const change = await started(h, "x");
+    h.flows.setFlow("v3", { changeIterations: 3, phases: [v2.phases[0]!, v2.phases[2]!] });
+    h.flows.setPin(P1, { packId: "agent-skills", versionId: "v3", number: 3 });
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+  });
+
+  test("A later project pack switch does not change the pin", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await merge(h, change.id);
+    h.flows.setPin(P1, { packId: "superpowers", versionId: "sp-1", number: 1 });
+    const read = must(await h.service.get(change.id));
+    expect(read.state).toMatchObject({ stage: "closed", pin: PIN_V2 });
+  });
+});
+
+describe("Merge recorded", () => {
+  test("Merge needs the Ship gate", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    const result = await h.service.recordMerge(change.id, "abc");
+    expect(issuesOf(result)).toEqual([
+      expect.objectContaining({ source: "gate", subject: "ship" }),
+    ]);
+    expect(must(await h.service.get(change.id)).state.stage).toBe("started");
+  });
+
+  test("Merge satisfies dependents", async () => {
+    const h = await setup();
+    const a = await started(h, "a");
+    const b = await create(h, "b", { dependsOn: [a.id] });
+    const session = a.state.stage === "started" ? a.state.mainSession : undefined;
+    const merged = await merge(h, a.id, "abc");
+    expect(merged.state).toMatchObject({
+      stage: "closed",
+      outcome: { kind: "merged", sha: "abc" },
+    });
+    expect(h.bus.published.at(-1)).toMatchObject({
+      type: "change.merged",
+      payload: { changeId: a.id, sha: "abc" },
+    });
+    expect((await statusOf(h, a.id)).status).toBe("done");
+    expect((await statusOf(h, b.id)).status).toBe("ready");
+    expect(h.sessions.closed).toEqual([session!]);
+  });
+
+  test("merge applies the start dependency rule", async () => {
+    const h = await setup();
+    const dep = await create(h, "dep");
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    must(await h.service.setDependencies(change.id, [dep.id], "user"));
+    h.gates.approve(change.id, "ship", 1);
+    const result = await h.service.recordMerge(change.id, "abc");
+    expect(issuesOf(result)).toEqual([
+      expect.objectContaining({ source: "dependency", subject: dep.id }),
+    ]);
+  });
+});
+
+describe("stale facts", () => {
+  test("a change saved between fact gathering and the unit gives a version conflict retry", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    let asked = 0;
+    h.deps.deltas.has = async (id) => {
+      asked += 1;
+      if (asked === 1) must(await h.service.setPriority(id, "high", "user"));
+      return false;
+    };
+    const after = must(await h.service.nextPhase(change.id, "agent"));
+    expect(asked).toBe(2);
+    expect(after.priority).toBe("high");
+    expect(phaseOf(after).phaseId).toBe("plan");
+  });
+
+  test("a unit that keeps conflicting throws", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    let flip = false;
+    h.deps.deltas.has = async (id) => {
+      flip = !flip;
+      must(await h.service.setPriority(id, flip ? "high" : "low", "user"));
+      return false;
+    };
+    await expect(h.service.nextPhase(change.id, "agent")).rejects.toThrow(
+      `change ${change.id} kept changing`,
+    );
+  });
+});

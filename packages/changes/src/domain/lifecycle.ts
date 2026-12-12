@@ -24,10 +24,17 @@ export type StartInput = Readonly<{
 
 const subject = (change: Change) => ({ changeId: change.id });
 
-function startRefusal(change: Change, input: StartInput, f: Facts): Decision | undefined {
-  if (f.actor !== "user") return refuse("actor-not-allowed", "only the user starts a change");
+/** The refusal of a Start by `actor` that needs no pack or project facts. */
+export function startableRefusal(change: Change, actor: Facts["actor"]): Decision | undefined {
+  if (actor !== "user") return refuse("actor-not-allowed", "only the user starts a change");
   if (change.state.stage === "started") return refuse("change-started", "the change is started");
   if (change.state.stage === "closed") return refuse("change-closed", "the change is closed");
+  return undefined;
+}
+
+function startRefusal(change: Change, input: StartInput, f: Facts): Decision | undefined {
+  const refused = startableRefusal(change, f.actor);
+  if (refused) return refused;
   if (input.flow.phases.length === 0) {
     return refuse("pack-not-installed", "the pinned flow has no phase");
   }
