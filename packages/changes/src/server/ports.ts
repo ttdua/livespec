@@ -1,0 +1,99 @@
+import type { Async, ChangeId, ProjectId, RequestId, SessionId } from "@livespec/contracts";
+import type { Kysely } from "kysely";
+import type {
+  Change,
+  ExitIssue,
+  Flow,
+  FlowPhase,
+  PackPin,
+  StatusReason,
+  StepKind,
+  TimelineStep,
+} from "../domain/change.ts";
+import type { ChangesTables } from "../store/schema.ts";
+
+/** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
+export type ChangeRepository = {
+  get(id: ChangeId): Promise<Change | undefined>;
+  byProject(projectId: ProjectId): Promise<readonly Change[]>;
+  byIds(ids: readonly ChangeId[]): Promise<readonly Change[]>;
+  byKey(projectId: ProjectId, key: string): Promise<Change | undefined>;
+  /** Every name ever used in the project, closed changes included. */
+  names(projectId: ProjectId): Promise<ReadonlySet<string>>;
+  /** Rejects on a duplicate id, name or key. */
+  insert(change: Change, key?: string): Promise<void>;
+  /** Writes `change` (its own `version` is the new one) if the stored version is `expectedVersion`. */
+  save(change: Change, expectedVersion: number): Promise<boolean>;
+  appendSteps(steps: readonly TimelineStep[]): Promise<void>;
+  timeline(changeId: ChangeId): Promise<readonly TimelineStep[]>;
+  stepsOfKind(projectId: ProjectId, kind: StepKind): Promise<readonly TimelineStep[]>;
+  bumpBoard(projectId: ProjectId): Promise<number>;
+  board(projectId: ProjectId): Promise<number>;
+};
+
+export type ChangeRepositoryFactory = (db: Kysely<ChangesTables>) => ChangeRepository;
+
+export type PackFlows = {
+  pin(projectId: ProjectId): Async<PackPin, "project-not-found" | "pack-not-installed">;
+  flow(versionId: string): Promise<Flow | undefined>;
+};
+
+export type ProjectRuleValues = Readonly<{
+  dependencyBlock: "start" | "build";
+  planGate: "always" | "on-escalation";
+}>;
+
+export type ProjectRules = {
+  rules(projectId: ProjectId): Promise<ProjectRuleValues | undefined>;
+};
+
+export type SpecDeltas = { has(changeId: ChangeId): Promise<boolean> };
+
+export type GateStatus = {
+  approved(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
+  escalated(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
+};
+
+export type PhaseExitCheck = {
+  issues(input: {
+    change: Change;
+    phase: FlowPhase;
+    iteration: number;
+  }): Promise<readonly ExitIssue[]>;
+};
+
+export type StatusSignalSource = {
+  signals(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, readonly StatusReason[]>>;
+};
+
+export type MainSessions = {
+  open(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    generation: number;
+  }): Async<SessionId, "unavailable">;
+  replace(req: {
+    changeId: ChangeId;
+    from: SessionId;
+    generation: number;
+  }): Async<SessionId, "unavailable">;
+  interrupt(session: SessionId): Async<void, "unavailable">;
+  close(session: SessionId): Promise<void>;
+};
+
+export type InputSink = {
+  enqueue(req: {
+    projectId: ProjectId;
+    sessionId: SessionId;
+    key: string;
+    text: string;
+  }): Async<void, "invalid-input">;
+};
+
+export type StuckRequests = {
+  raise(req: { changeId: ChangeId; iterations: number; reason: string }): Promise<RequestId>;
+  answer(req: {
+    changeId: ChangeId;
+    id: RequestId;
+  }): Promise<"allowing" | "not-allowing" | "pending">;
+};

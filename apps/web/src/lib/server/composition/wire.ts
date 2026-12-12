@@ -1,3 +1,13 @@
+import {
+  createChangeHolderSource,
+  createChangesService,
+  sqliteChangeRepositories,
+  type GateStatus,
+  type MainSessions,
+  type PhaseExitCheck,
+  type StatusSignalSource,
+  type StuckRequests,
+} from "@livespec/changes";
 import type { SystemOneTransport } from "@livespec/decider-system-one/server";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -102,6 +112,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   AttentionSourceToken,
+  ChangesToken,
   ClockToken,
   DialogDraftsToken,
   DialogItemSourcesToken,
@@ -139,6 +150,15 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import {
+  inMemoryStuckRequests,
+  inputSinkOf,
+  noGateStatus,
+  packFlowsOf,
+  projectRulesOf,
+  specDeltasOf,
+  unavailableMainSessions,
+} from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
 
@@ -187,6 +207,16 @@ export interface AppAdapters {
   dialogItemSources?: DialogItemSources;
   /** Work that holds a project's pack; absent → none. */
   holderSources?: readonly HolderSource[];
+  /** Opens the main session of a change; absent → `unavailable`. */
+  mainSessions?: MainSessions;
+  /** Gate approvals and escalations; absent → none approved. */
+  gateStatus?: GateStatus;
+  /** Extra phase exit checks; absent → none. */
+  phaseExitChecks?: readonly PhaseExitCheck[];
+  /** Extra status signal sources; absent → none. */
+  statusSignals?: readonly StatusSignalSource[];
+  /** Stuck requests; absent → kept in memory. */
+  stuckRequests?: StuckRequests;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
   /** Process environment that decider entries read their keys from; absent → empty. */
@@ -204,7 +234,10 @@ export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   const packsRepo = sqlitePacksRepository(a.store);
-  const holderSources = a.holderSources ?? [];
+  const holderSources = [
+    createChangeHolderSource(sqliteChangeRepositories(a.store)),
+    ...(a.holderSources ?? []),
+  ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(a.referenceSources ?? []),
     createUsageFactsProjector<AppDatabase>(),
@@ -269,6 +302,29 @@ export function wireApp(a: AppAdapters): Scope {
           },
           holderSources,
           clock: r.resolve(ClockToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
+    .bind(
+      ChangesToken,
+      singleton((r) =>
+        createChangesService({
+          db: r.resolve(StoreToken),
+          repos: sqliteChangeRepositories,
+          flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
+          projects: projectRulesOf(r.resolve(ProjectsToken)),
+          deltas: specDeltasOf(r.resolve(DurableDocsToken)),
+          gates: a.gateStatus ?? noGateStatus,
+          exitChecks: a.phaseExitChecks ?? [],
+          signals: a.statusSignals ?? [],
+          sessions: a.mainSessions ?? unavailableMainSessions,
+          inputs: inputSinkOf(r.resolve(InputQueueToken)),
+          stuck: a.stuckRequests ?? inMemoryStuckRequests(),
+          clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          bus: r.resolve(EventBusToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
         }),

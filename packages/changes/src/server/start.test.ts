@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type ChangeId } from "@livespec/contracts";
+import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { changesMigrations } from "../store/index.ts";
+import { createChangesService } from "./changes-service.ts";
+import {
+  P1,
+  P2,
+  PIN_V2,
+  codeOf,
+  create,
+  must,
+  setupChanges,
+  started,
+  type Db,
+  type Harness,
+} from "./test-support.ts";
+
+let current: Harness | undefined;
+const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
+  (current = await setupChanges(options));
+afterEach(() => current?.dispose());
+
+const sessionOf = async (h: Harness, id: ChangeId) => {
+  const change = must(await h.service.get(id));
+  return change.state.stage === "started" ? change.state.mainSession : undefined;
+};
+const reasonsOf = async (h: Harness, id: ChangeId) =>
+  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+
+describe("Start pins the workflow pack", () => {
+  test("Start pins the current pack version", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    const result = must(await h.service.start(change.id, "user"));
+    expect(result.state).toMatchObject({
+      stage: "started",
+      pin: PIN_V2,
+      phase: { phaseId: "define", kind: "specify", iteration: 1 },
+    });
+    expect(h.eventTypes()).toEqual([
+      "change.created",
+      "change.started",
+      "change.phase-entered",
+      "change.step-recorded",
+    ]);
+    expect((await h.service.timeline(change.id)).map((s) => s.kind)).toEqual([
+      "created",
+      "started",
+      "phase-entered",
+      "session-opened",
+    ]);
+  });
+
+  test("Only the user starts a change", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    expect(codeOf(await h.service.start(change.id, "agent"))).toBe("actor-not-allowed");
+    expect(must(await h.service.get(change.id)).state.stage).toBe("not-started");
+  });
+
+  test("Dependencies block Start", async () => {
+    const h = await setup({ rules: { dependencyBlock: "start", planGate: "always" } });
+    const dep = await create(h, "dep");
+    const change = await create(h, "x", { dependsOn: [dep.id] });
+    const result = await h.service.start(change.id, "user");
+    expect(codeOf(result)).toBe("dependencies-not-merged");
+    if (!result.ok) expect(result.error.details?.dependencies).toEqual([dep.id]);
+    expect(must(await h.service.get(change.id)).state.stage).toBe("not-started");
+  });
+
+  test("Build block lets the change start", async () => {
+    const h = await setup();
+    const dep = await create(h, "dep");
+    const change = await create(h, "x", { dependsOn: [dep.id] });
+    const result = must(await h.service.start(change.id, "user"));
+    expect(result.state).toMatchObject({ stage: "started", phase: { phaseId: "define" } });
+  });
+
+  test("a pin resolution failure is returned unchanged and stores nothing", async () => {
+    const h = await setup();
+    const change = await create(h, "x", { projectId: P2 });
+    expect(codeOf(await h.service.start(change.id, "user"))).toBe("pack-not-installed");
+    expect(must(await h.service.get(change.id)).state.stage).toBe("not-started");
+    expect(await h.service.boardVersion(P2)).toBe(1);
+  });
+
+  test("a pinned version missing from the flows is pack-not-installed", async () => {
+    const h = await setup();
+    h.flows.setPin(P2, { packId: "gone", versionId: "v-gone", number: 1 });
+    const change = await create(h, "x", { projectId: P2 });
+    expect(codeOf(await h.service.start(change.id, "user"))).toBe("pack-not-installed");
+  });
+
+  test("Restart keeps the changes", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const timeline = await h.service.timeline(change.id);
+    const board = await h.service.boardVersion(P1);
+    const reopened = openStore<Db>(h.store.path);
+    try {
+      await migrateToLatest(reopened, [storeMigrations, changesMigrations]);
+      const service = createChangesService({ ...h.deps, db: reopened });
+      const read = must(await service.get(change.id));
+      expect(read).toEqual(must(await h.service.get(change.id)));
+      expect(read.state).toMatchObject({ pin: PIN_V2, phase: { phaseId: "define", iteration: 1 } });
+      expect(await service.timeline(change.id)).toEqual(timeline);
+      expect(await service.boardVersion(P1)).toBe(board);
+    } finally {
+      await reopened.destroy();
+    }
+  });
+});
+
+describe("Main session", () => {
+  test("Start opens the session and delivers the package", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    must(await h.service.start(change.id, "user"));
+    const session = await sessionOf(h, change.id);
+    expect(session).toBe(idOf("session", "main-session-1"));
+    expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id, generation: 1 }]);
+    expect(h.inputs.inputs).toEqual([
+      expect.objectContaining({
+        projectId: P1,
+        sessionId: session!,
+        key: `change:${change.id}:context`,
+      }),
+    ]);
+  });
+
+  test("A failed session open is retried", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.sessions.failNext();
+    const afterStart = must(await h.service.start(change.id, "user"));
+    expect(afterStart.state).toMatchObject({ stage: "started" });
+    expect((await reasonsOf(h, change.id)).reasons).toContainEqual({
+      code: "main-session-missing",
+    });
+    expect(h.inputs.inputs).toEqual([]);
+    must(await h.service.ensureMainSession(change.id));
+    expect(await sessionOf(h, change.id)).toBeDefined();
+    expect(h.inputs.inputs).toHaveLength(1);
+  });
+
+  test("ensureMainSession twice enqueues one Input", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.sessions.failNext();
+    must(await h.service.start(change.id, "user"));
+    must(await h.service.ensureMainSession(change.id));
+    const board = await h.service.boardVersion(P1);
+    const events = h.bus.published.length;
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs).toHaveLength(1);
+    expect(h.sessions.opened).toHaveLength(1);
+    expect(await h.service.boardVersion(P1)).toBe(board);
+    expect(h.bus.published).toHaveLength(events);
+  });
+
+  test("ensureMainSession codes", async () => {
+    const h = await setup();
+    const draft = await create(h, "draft");
+    expect(codeOf(await h.service.ensureMainSession(draft.id))).toBe("not-started");
+    must(await h.service.abandon(draft.id, "user"));
+    expect(codeOf(await h.service.ensureMainSession(draft.id))).toBe("change-closed");
+    expect(codeOf(await h.service.ensureMainSession(idOf("change", "nope")))).toBe(
+      "change-not-found",
+    );
+    const change = await create(h, "x");
+    h.sessions.failNext();
+    must(await h.service.start(change.id, "user"));
+    h.sessions.failNext();
+    expect(codeOf(await h.service.ensureMainSession(change.id))).toBe("session-unavailable");
+    expect(await sessionOf(h, change.id)).toBeUndefined();
+  });
+
+  test("New main session", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const replaced = must(await h.service.replaceMainSession(change.id, "user"));
+    expect(replaced.state).toMatchObject({
+      mainSession: idOf("session", "main-session-2"),
+      sessionGeneration: 2,
+    });
+    expect(h.sessions.replaced).toEqual([
+      { changeId: change.id, from: idOf("session", "main-session-1"), generation: 2 },
+    ]);
+    expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("session-replaced");
+    expect(h.bus.published.at(-1)).toMatchObject({
+      type: "change.session-replaced",
+      payload: { changeId: change.id, sessionId: idOf("session", "main-session-2") },
+    });
+  });
+
+  test("replacing without a main session is no-main-session", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.sessions.failNext();
+    must(await h.service.start(change.id, "user"));
+    expect(codeOf(await h.service.replaceMainSession(change.id, "user"))).toBe("no-main-session");
+    expect(h.sessions.replaced).toEqual([]);
+  });
+});

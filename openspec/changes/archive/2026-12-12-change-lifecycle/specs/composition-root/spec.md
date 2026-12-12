@@ -1,0 +1,117 @@
+## MODIFIED Requirements
+
+### Requirement: Composition root
+The web application SHALL build its app container from an `AppConfig`, the user's home directory and the process environment in one composition root under `apps/web/src/lib/server/composition/`; the callers take the home directory and the environment from `@livespec/config`'s process input. It SHALL open the store at `storage.databasePath` with `storage.busyTimeoutMs`, migrate it with the store's own migrations, the `forge` migrations, the `projects` migrations, the `docs` migrations, the `references` migrations, the `inputs` migrations, the `pools` migrations, the `mcp` migrations, the `usage` migrations, the `skills` migrations, the `packs` migrations, the `mcplibrary` migrations, the `dialogs` migrations and the `changes` migrations, attach the references projector with the configured item sources and the usage facts projector to the store, ensure the app settings with that home directory, and bind the store, the system `Clock`, `IdGenerator` and `EventBus`, a `Logger`, a `Tracer`, the web telemetry and the trace propagator, the forge account services (account directory, connections, token source and scope check) built from the real `gh`, tea config, GitHub and Gitea adapters with `forge.teaConfigPaths`, the project and app settings services, the durable docs service built from the SQLite docs repository with `specConcurrency` fixed to `lock`, the reference search service, the Input queue and routing log services, and the model pools service built from the store, the ACP agent probe, pi's built-in model registry, an in-memory slot ledger whose session limits are read from the app settings service, the `Clock`, the `Logger` and the `Tracer`, and the MCP services: the tool registry with the shared read tools registered, the session token service, the tool call dispatcher writing to the SQLite audit log, and the MCP HTTP handler, and the usage services (the SQLite `UsagePort`, usage reports, prices, usage settings and the retention sweep, with the price catalog read from pi's model registry), and the skill library service built from the store, the real source fetchers, the materialiser rooted at `<data dir>/skills`, the file-system agent skill scanner with that home directory, link excludes over the `GitPort`, the pack skills adapter over the stored pack versions, the `Clock`, the `Logger` and the `Tracer`, and the workflow packs service built from the store, the real source fetcher, the bundled `agent-skills` pack (installed when absent), the change holder source built from the changes repository on the store, followed by the holder sources passed to the wiring as adapters (none → only the change holder source; until `shaping` provides its own), the pack switch guard passed to the project service, the `Clock`, the `Logger` and the `Tracer`, and the changes service built from the store, the packs service and repository for pins and flows, the project service for `dependencyBlock` and `planGate`, the durable docs service for spec deltas, the Input queue for the context package, and the main sessions, gate status, phase exit checks, status signal sources and Stuck request adapters passed to the wiring (absent → main sessions that answer `unavailable`, a gate status that reports no gate approved and none escalated, no exit checks, no signal sources, and a Stuck request sink that records requests in memory), with the `Clock`, `IdGenerator`, `EventBus`, `Logger` and `Tracer`, and the MCP library service built from the store, the secret source that reads the process environment then the OS keychain, the MCP SDK probe, a project directory over the project service, the `Logger` and the `Tracer`, and the dialog drafts repository on the store, the item sources map of the dialog kinds (empty in the built binary; the `fixture` source on the development server) and the attention source that reports 0 for every project; after composition it SHALL start the retention sweep, and disposal SHALL stop it before the store is closed. The status reader and the project forge used by the shared read tools are adapters passed to the wiring; when none is passed, the wiring MUST bind ones that answer every read with `failed` and code `unavailable`. When `telemetry.dsn` is not set it MUST bind the local file `Logger`, the no-op `Tracer` and the no-op web telemetry and propagator. When `telemetry.dsn` is set it MUST bind the Sentry `Tracer`, a `Logger` that writes the local file and forwards to Sentry, and the Sentry web telemetry and propagator, as the observability capability defines. The store MUST be created first, so that it is disposed last, and the telemetry client MUST be disposed after every other adapter except the store. Tests SHALL run the same wiring with fakes.
+
+#### Scenario: Container from AppConfig
+- **WHEN** the composition root builds the container from an `AppConfig` whose data directory is a new temporary directory
+- **THEN** `<data dir>/livespec.db` exists with the outbox, `forge`, `projects`, `docs`, `references`, `inputs`, `pools`, `mcp`, `usage`, `skills`, `packs`, `mcplibrary`, `dialogs` and `changes` migrations applied, and the store, `Clock`, `IdGenerator`, `EventBus`, `Logger`, `Tracer`, the four forge service tokens, the project service, the app settings service, the durable docs, the reference search service, the Input queue, the routing log, the model pools service, the tool registry, the session tokens, the tool call dispatcher, the MCP handler and the usage tokens (`UsagePort`, reports, prices, settings, retention sweep), the skill library service, the workflow packs service, the changes service, the MCP library service, the dialog drafts, the item sources and the attention source tokens resolve
+
+#### Scenario: Default attention source reports nothing
+- **WHEN** the container is built from an `AppConfig` and the resolved attention source is asked for any project's count
+- **THEN** it returns 0
+
+#### Scenario: App settings default from the home directory
+- **WHEN** the container is built for the first time on a new data directory with home `/home/u`
+- **THEN** the app settings service returns version 1 with `projectsRoot` `/home/u/ls_projects`
+
+#### Scenario: Settings reach the adapters
+- **WHEN** the container is built from an `AppConfig` with `storage.busyTimeoutMs` 7000 and `log.level` `warn`
+- **THEN** the store connection reports a `busy_timeout` of 7000, and an `info` entry logged through the resolved `Logger` is not written while a `warn` entry is
+
+#### Scenario: Store is closed last
+- **WHEN** the built container is disposed
+- **THEN** the store is closed after every other disposable app instance and further queries through it fail
+
+#### Scenario: Container from fakes
+- **WHEN** a test wires the container with a test store, `ManualClock`, `SequentialIdGenerator`, `InMemoryEventBus`, the no-op logger, the no-op tracer and the forge fakes
+- **THEN** resolving `Clock` returns the `ManualClock`, resolving `IdGenerator` yields `change-1` for the first change id, and adding a project through the resolved project service records a `project.added` event on the `InMemoryEventBus`
+
+#### Scenario: Wired item sources feed the index
+- **WHEN** a test wires the container with fakes, a test store migrated with the `references` migrations and the fake item source mapping `change.created` to an upsert, and a unit on the resolved store records a `change.created` event
+- **THEN** the resolved reference search service finds the item after commit
+
+#### Scenario: Input queue from fakes
+- **WHEN** a test wires the container with a test store, `ManualClock`, `SequentialIdGenerator`, `InMemoryEventBus`, the no-op logger, the no-op tracer and the forge fakes, and enqueues an Input through the resolved Input queue
+- **THEN** an `input.queued` event with that input id is recorded on the `InMemoryEventBus`
+
+#### Scenario: Tea config path reaches the forge services
+- **WHEN** the container is built from an `AppConfig` whose `forge.teaConfigPaths` names a temporary tea config with login `work`
+- **THEN** listing accounts through the resolved account directory includes `work`
+
+#### Scenario: No DSN binds the no-op tracer
+- **WHEN** the container is built from an `AppConfig` without `telemetry.dsn`
+- **THEN** resolving `Tracer` returns the no-op tracer and no Sentry SDK module was evaluated
+
+#### Scenario: DSN binds the Sentry adapters
+- **WHEN** the container is built from an `AppConfig` with `telemetry.dsn` set and a recording SDK fake in place of the Sentry SDK
+- **THEN** resolving `Tracer` returns the Sentry tracer, and disposing the container flushes the telemetry client before the store is closed
+
+#### Scenario: Durable docs service uses the app store
+- **WHEN** through the resolved durable docs service of a container built from an `AppConfig`, change A adds the product doc, change B then adds the product doc, and A's delta is applied on merge
+- **THEN** B's write is refused with `spec-locked` (the default `lock` mode) and version 1 of the product is stored in `<data dir>/livespec.db`
+
+#### Scenario: Model pools service uses the app store and limits
+- **WHEN** through the resolved model pools service of a container built from an `AppConfig`, `anthropic/claude-opus-5` is added to the orchestrator pool, and app settings are changed to `totalSessions` 1
+- **THEN** the orchestrator pool lists the model from `<data dir>/livespec.db`, and after one `work` slot is acquired a second `work` acquire is refused naming `total`
+
+#### Scenario: Data directory from before the mcp migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations, `pools` included, but not the `mcp` migrations
+- **THEN** the build succeeds and `mcp_tool_calls` exists
+
+#### Scenario: Data directory from before the dialogs migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations, `mcp`, `usage` and `skills` included, but not the `dialogs` migrations
+- **THEN** the build succeeds and `dialog_drafts` exists
+
+#### Scenario: Data directory from before the mcplibrary migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations but not the `mcplibrary` migrations
+- **THEN** the build succeeds and `mcp_servers` exists
+
+#### Scenario: Shared read tools are registered
+- **WHEN** a test wires the container with fakes and lists the resolved tool registry's tools for a `verifier` binding
+- **THEN** the list is `get_status`, `read_forge`, `read_item` and `search_project`
+
+#### Scenario: Unwired status reader answers unavailable
+- **WHEN** a container is wired without a status reader and a `main` session calls `get_status` through the resolved dispatcher
+- **THEN** the result is `failed` with code `unavailable` and an audit row is written to `mcp_tool_calls`
+
+#### Scenario: Unwired project forge answers unavailable
+- **WHEN** a container is wired without a project forge and a `main` session calls `read_forge` with `{ item: "issue", number: 1 }` through the resolved dispatcher
+- **THEN** the result is `failed` with code `unavailable`
+
+#### Scenario: Usage from fakes
+- **WHEN** a test wires the container with a test store migrated with the `usage` migrations and the other fakes, records a usage record through the resolved `UsagePort`, and a unit on the resolved store records a `change.merged` event
+- **THEN** the resolved usage reports list the record's cost and count the change as merged
+
+#### Scenario: Retention sweep stops on dispose
+- **WHEN** the container built with a fake scheduler is disposed
+- **THEN** the retention sweep's scheduled run is cancelled before the store is closed
+
+#### Scenario: Skill library service uses the app store and data dir
+- **WHEN** through the resolved skill library service of a container built from an `AppConfig`, a folder holding skill `a` is imported and a session of a project with delivery method `flag` is prepared without a pack
+- **THEN** skill `a` is stored in `<data dir>/livespec.db`, and the session's skill path is under `<data dir>/skills/`
+
+#### Scenario: MCP library service reads variables from the process environment
+- **WHEN** a container is built from an `AppConfig` with environment `{ DOCS_TOKEN: "s3cret" }`, a stdio server `docs` with command `/usr/local/bin/docs-mcp` declaring variable `DOCS_TOKEN` is added through the resolved MCP library service, an added project opts in, and a session of that project is planned
+- **THEN** the plan's `docs` server carries `DOCS_TOKEN=s3cret` in its environment, and no column of `<data dir>/livespec.db` contains `s3cret`
+
+#### Scenario: Bundled pack is installed and resolvable
+- **WHEN** the container is built on a new data directory and a project with the default settings is resolved for a pin
+- **THEN** the packs service returns the current version of `agent-skills`, and the skill library's pack skills port returns that pack's skills for its phases
+
+#### Scenario: Pack switch guard is wired
+- **WHEN** the container is built with a holder source that reports a holder and the project's `workflowPack` is changed to another installed pack
+- **THEN** the project service refuses with `pack-switch-refused`
+
+#### Scenario: Data directory from before the packs migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations but not the `packs` migrations
+- **THEN** the build succeeds, `workflow_pack_version` exists and the bundled pack is installed
+
+#### Scenario: Started change holds the project's pack
+- **WHEN** the container is built from fakes, a change of a project is created and started, and the project's `workflowPack` is changed to another installed pack
+- **THEN** the project service refuses with `pack-switch-refused` naming that change, and the packs list for the project names it as a holder
+
+#### Scenario: Data directory from before the changes migrations
+- **WHEN** the container is built on a data directory whose database already ran every other module's migrations but not the `changes` migrations
+- **THEN** the build succeeds and the `change` table exists
+

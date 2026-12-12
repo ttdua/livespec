@@ -17,6 +17,7 @@ import {
 } from "@livespec/forge";
 import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/testing";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
+import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
@@ -64,6 +65,7 @@ import {
   UsageSettingsToken,
   UsageToken,
   PacksToken,
+  ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
   SessionTokensToken,
@@ -177,6 +179,7 @@ describe("composeApp", () => {
     expect(await exists(join(dir, "livespec.db"))).toBe(true);
     app.resolve(SkillLibraryToken);
     app.resolve(PacksToken);
+    expect(await app.resolve(ChangesToken).boardVersion(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
       entries: [],
@@ -204,6 +207,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612120000_dialogs_create_drafts");
     expect(applied).toContain("202612150000_mcplibrary_create_tables");
     expect(applied).toContain("202612170000_packs_create_tables");
+    expect(applied).toContain("202612190000_changes_create_tables");
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -561,6 +565,32 @@ describe("composeApp", () => {
     if (!added.ok) throw new Error(added.error.code);
     const pin = await app.resolve(PacksToken).resolvePin(added.value.id);
     expect(pin.ok && pin.value.packId).toBe("agent-skills");
+  });
+
+  test("Data directory from before the changes migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("change").selectAll().execute();
+    expect(rows).toEqual([]);
+    expect(await app.resolve(ChangesToken).listChanges(idOf("project", "p"))).toEqual([]);
   });
 
   test("Pack switch guard is wired", async () => {
