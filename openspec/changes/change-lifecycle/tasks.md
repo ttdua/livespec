@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `change.priority-changed`, `change.dependencies-changed`, `change.phase-returned`, `change.session-replaced`, `change.step-recorded` with their payloads to `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (37 types, Change lifecycle events scenario)
-- [ ] 1.2 Handle the new types wherever an exhaustive switch over `DomainEvent["type"]` fails the typecheck; run `bun run typecheck`
+- [x] 1.1 Add `change.priority-changed`, `change.dependencies-changed`, `change.phase-returned`, `change.session-replaced`, `change.step-recorded` with their payloads to `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (37 types, Change lifecycle events scenario)
+- [x] 1.2 Handle the new types wherever an exhaustive switch over `DomainEvent["type"]` fails the typecheck; run `bun run typecheck`
 
 ## 2. Package scaffold and pure domain
 
