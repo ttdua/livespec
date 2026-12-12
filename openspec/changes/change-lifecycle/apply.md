@@ -59,6 +59,12 @@
 
 ---
 
+## Known follow-ups
+
+- Type assertions (`as`, `as unknown as`, `as never`, `!`) in this change are accepted for now by the user; removing them across the whole codebase and enforcing it with oxlint rules is tracked in ttdua/livespec#153.
+
+---
+
 ## Next step
 
 Run `/opsx-verify`.
