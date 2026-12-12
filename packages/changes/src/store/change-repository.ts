@@ -1,0 +1,137 @@
+import type { ChangeId, ProjectId } from "@livespec/contracts";
+import type { Kysely } from "kysely";
+import type { ChangeRepository } from "../server/ports.ts";
+import { changeToRow, rowToChange, rowToStep, stepToRow } from "./rows.ts";
+import type { ChangesTables, ChangeTable } from "./schema.ts";
+
+export function sqliteChangeRepository(db: Kysely<ChangesTables>): ChangeRepository {
+  async function hydrate(rows: readonly ChangeTable[]) {
+    if (rows.length === 0) return [];
+    const deps = await db
+      .selectFrom("change_dependency")
+      .select(["change_id", "depends_on"])
+      .where(
+        "change_id",
+        "in",
+        rows.map((r) => r.id),
+      )
+      .orderBy("rowid" as never)
+      .execute();
+    const byChange = new Map<string, string[]>();
+    for (const d of deps)
+      byChange.set(d.change_id, [...(byChange.get(d.change_id) ?? []), d.depends_on]);
+    return rows.map((r) => rowToChange(r, byChange.get(r.id) ?? []));
+  }
+
+  async function writeDependencies(id: string, dependsOn: readonly string[]) {
+    await db.deleteFrom("change_dependency").where("change_id", "=", id).execute();
+    if (dependsOn.length === 0) return;
+    await db
+      .insertInto("change_dependency")
+      .values(dependsOn.map((depends_on) => ({ change_id: id, depends_on })))
+      .execute();
+  }
+
+  return {
+    async get(id) {
+      const row = await db.selectFrom("change").selectAll().where("id", "=", id).executeTakeFirst();
+      return row === undefined ? undefined : (await hydrate([row]))[0];
+    },
+    async byProject(projectId: ProjectId) {
+      const rows = await db
+        .selectFrom("change")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .orderBy("created_at", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return hydrate(rows);
+    },
+    async byIds(ids: readonly ChangeId[]) {
+      if (ids.length === 0) return [];
+      const rows = await db.selectFrom("change").selectAll().where("id", "in", ids).execute();
+      const found = new Map((await hydrate(rows)).map((c) => [c.id, c]));
+      return ids.flatMap((id) => found.get(id) ?? []);
+    },
+    async byKey(projectId, key) {
+      const row = await db
+        .selectFrom("change")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .where("idempotency_key", "=", key)
+        .executeTakeFirst();
+      return row === undefined ? undefined : (await hydrate([row]))[0];
+    },
+    async names(projectId) {
+      const rows = await db
+        .selectFrom("change")
+        .select("name")
+        .where("project_id", "=", projectId)
+        .execute();
+      return new Set(rows.map((r) => r.name));
+    },
+    async insert(change, key) {
+      await db.insertInto("change").values(changeToRow(change, key)).execute();
+      await writeDependencies(change.id, change.dependsOn);
+    },
+    async save(change, expectedVersion) {
+      const { id: _id, idempotency_key: _key, ...set } = changeToRow(change, undefined);
+      const updated = await db
+        .updateTable("change")
+        .set(set)
+        .where("id", "=", change.id)
+        .where("version", "=", expectedVersion)
+        .executeTakeFirst();
+      if (updated.numUpdatedRows === 0n) return false;
+      await writeDependencies(change.id, change.dependsOn);
+      return true;
+    },
+    async appendSteps(steps) {
+      if (steps.length === 0) return;
+      await db.insertInto("change_step").values(steps.map(stepToRow)).execute();
+    },
+    async timeline(changeId) {
+      const rows = await db
+        .selectFrom("change_step")
+        .selectAll()
+        .where("change_id", "=", changeId)
+        .orderBy("seq", "asc")
+        .execute();
+      return rows.map(rowToStep);
+    },
+    async stepsOfKind(projectId, kind) {
+      const rows = await db
+        .selectFrom("change_step")
+        .innerJoin("change", "change.id", "change_step.change_id")
+        .selectAll("change_step")
+        .where("change.project_id", "=", projectId)
+        .where("change_step.kind", "=", kind)
+        .orderBy("change_step.at", "asc")
+        .orderBy("change_step.change_id", "asc")
+        .orderBy("change_step.seq", "asc")
+        .execute();
+      return rows.map(rowToStep);
+    },
+    async bumpBoard(projectId) {
+      const row = await db
+        .insertInto("change_board")
+        .values({ project_id: projectId, version: 1 })
+        .onConflict((oc) =>
+          oc
+            .column("project_id")
+            .doUpdateSet((eb) => ({ version: eb("change_board.version", "+", 1) })),
+        )
+        .returning("version")
+        .executeTakeFirstOrThrow();
+      return row.version;
+    },
+    async board(projectId) {
+      const row = await db
+        .selectFrom("change_board")
+        .select("version")
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      return row?.version ?? 0;
+    },
+  };
+}

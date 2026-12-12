@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Change, TimelineStep } from "../domain/change.ts";
+import type { ChangeRepository } from "../server/ports.ts";
+
+type Setup = () => Promise<{ repo: ChangeRepository; dispose(): Promise<void> }>;
+
+const P1 = idOf("project", "p1");
+const id = (raw: string) => idOf("change", raw);
+
+export function changeOf(raw: string, name: string, overrides: Partial<Change> = {}): Change {
+  return {
+    id: id(raw),
+    projectId: P1,
+    name,
+    createdAt: new Date(1000),
+    priority: "normal",
+    dependsOn: [],
+    context: { summary: "s", references: ["r1"], notes: ["n1"] },
+    state: { stage: "not-started" },
+    version: 1,
+    ...overrides,
+  };
+}
+
+export const STARTED: Change["state"] = {
+  stage: "started",
+  pin: { packId: "superpowers", versionId: "v1", number: 3 },
+  phase: { phaseId: "build", kind: "build", iteration: 2 },
+  paused: true,
+  mainSession: idOf("session", "s1"),
+  sessionGeneration: 2,
+  startedAt: new Date(5000),
+  changeIterations: 1,
+  leftPlan: true,
+  phaseIterations: { specify: 1, build: 2 },
+};
+
+function step(changeId: string, seq: number, kind: TimelineStep["kind"], at = 100 + seq) {
+  return { changeId: id(changeId), seq, kind, at: new Date(at), actor: "user" } as TimelineStep;
+}
+
+export function describeChangeRepositoryContract(label: string, setup: Setup): void {
+  describe(`change repository contract: ${label}`, () => {
+    let repo: ChangeRepository;
+    let dispose: () => Promise<void>;
+    beforeEach(async () => {
+      ({ repo, dispose } = await setup());
+    });
+    afterEach(() => dispose());
+
+    test("insert and get round-trip state, dependencies and dates", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      const full = changeOf("b", "beta", {
+        dependsOn: [id("a")],
+        followUpOf: id("a"),
+        shapingId: idOf("shaping", "sh1"),
+        priority: "urgent",
+        state: STARTED,
+        version: 4,
+      });
+      await repo.insert(full);
+      expect(await repo.get(id("b"))).toEqual(full);
+      expect(await repo.get(id("zzz"))).toBeUndefined();
+    });
+
+    test("closed state round-trips", async () => {
+      const closed = changeOf("c", "gamma", {
+        state: {
+          stage: "closed",
+          outcome: { kind: "merged", sha: "abc" },
+          pin: { packId: "p", versionId: "v", number: 1 },
+          phase: { phaseId: "ship", kind: "ship", iteration: 1 },
+          startedAt: new Date(10),
+          closedAt: new Date(20),
+        },
+      });
+      await repo.insert(closed);
+      expect(await repo.get(id("c"))).toEqual(closed);
+    });
+
+    test("byIds, byProject", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      await repo.insert(changeOf("b", "beta", { createdAt: new Date(2000) }));
+      await repo.insert(changeOf("c", "gamma", { projectId: idOf("project", "p2") }));
+      expect((await repo.byIds([id("b"), id("a"), id("none")])).map((c) => c.name)).toEqual([
+        "beta",
+        "alpha",
+      ]);
+      expect((await repo.byProject(P1)).map((c) => c.name)).toEqual(["alpha", "beta"]);
+    });
+
+    test("names include closed changes", async () => {
+      await repo.insert(
+        changeOf("a", "alpha", {
+          state: { stage: "closed", outcome: { kind: "abandoned" }, closedAt: new Date(1) },
+        }),
+      );
+      await repo.insert(changeOf("b", "beta"));
+      expect(await repo.names(P1)).toEqual(new Set(["alpha", "beta"]));
+    });
+
+    test("unique index refuses a duplicate name", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      await expect(repo.insert(changeOf("b", "alpha"))).rejects.toThrow();
+      await repo.insert(changeOf("c", "alpha", { projectId: idOf("project", "p2") }));
+    });
+
+    test("a duplicate key is refused and byKey finds the change", async () => {
+      await repo.insert(changeOf("a", "alpha"), "k1");
+      await expect(repo.insert(changeOf("b", "beta"), "k1")).rejects.toThrow();
+      expect((await repo.byKey(P1, "k1"))?.id).toBe(id("a"));
+      expect(await repo.byKey(P1, "other")).toBeUndefined();
+    });
+
+    test("save writes with the expected version and refuses a stale one", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      const next = changeOf("a", "alpha", { version: 2, dependsOn: [id("x")], state: STARTED });
+      expect(await repo.save(next, 1)).toBe(true);
+      expect(await repo.get(id("a"))).toEqual(next);
+      expect(await repo.save({ ...next, version: 3 }, 1)).toBe(false);
+      expect((await repo.get(id("a")))?.version).toBe(2);
+    });
+
+    test("appendSteps keeps seq order and detail fields", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      const full: TimelineStep = {
+        ...step("a", 2, "phase-returned"),
+        phaseId: "build",
+        phaseKind: "build",
+        iteration: 2,
+        reason: "why",
+        detail: "d",
+      };
+      await repo.appendSteps([full, step("a", 1, "created")]);
+      expect(await repo.timeline(id("a"))).toEqual([step("a", 1, "created"), full]);
+    });
+
+    test("stepsOfKind selects by project and kind", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      await repo.insert(changeOf("c", "gamma", { projectId: idOf("project", "p2") }));
+      await repo.appendSteps([step("a", 1, "created"), step("a", 2, "dependency-wait")]);
+      await repo.appendSteps([step("c", 1, "dependency-wait")]);
+      expect((await repo.stepsOfKind(P1, "dependency-wait")).map((s) => s.changeId)).toEqual([
+        id("a"),
+      ]);
+    });
+
+    test("bumpBoard starts at 1 from 0", async () => {
+      expect(await repo.board(P1)).toBe(0);
+      expect(await repo.bumpBoard(P1)).toBe(1);
+      expect(await repo.bumpBoard(P1)).toBe(2);
+      expect(await repo.board(P1)).toBe(2);
+    });
+  });
+}
