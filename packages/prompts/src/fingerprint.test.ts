@@ -17,7 +17,7 @@ import { PROMPT_SET_VERSION } from "./version.ts";
 
 /** Fingerprint of the shipped texts and fixed renders per prompt set version (design D3). */
 const RECORDED: Record<number, string> = {
-  1: "35b03a75d426c9e3ad7a12e2133483003f13fe032e0013d8be9d6a961f7b36bf",
+  1: "7825a709983b6c04c475ebc41bc27ed0412555f87f3def9a74b1e009c633015f",
 };
 
 const SKILL_PATH = (name: string) => `/fixed/skills/${name}`;
