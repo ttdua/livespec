@@ -4,7 +4,7 @@ import { decideMerge, decideNextPhase, type MoveDecision } from "../domain/phase
 import { decideReturn, type ReturnDecision } from "../domain/return.ts";
 import type { ReturnOutcome, ReturnRequest } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
-import { gatherExitFacts, pinnedFlow, type PhaseFacts } from "./gather-exit-facts.ts";
+import { NO_FLOW, gatherExitFacts, pinnedFlow, type PhaseFacts } from "./gather-exit-facts.ts";
 import { closeMainSession } from "./port-effects.ts";
 import { refused, runCommand, type ChangeResult, type Effect } from "./run-command.ts";
 
@@ -35,8 +35,6 @@ export async function recordMerge(deps: ChangesServiceDeps, span: Span, id: Chan
   if (ran.result.ok && ran.before !== undefined) await closeMainSession(deps, ran.before);
   return ran.result;
 }
-
-const NO_FLOW: Flow = { phases: [], changeIterations: 0 };
 
 type ReturnFacts = Readonly<{
   flow: Flow;

@@ -5,11 +5,11 @@ import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import type { ProjectRuleValues } from "./ports.ts";
 import type { ChangeResult } from "./run-command.ts";
 
+export const NO_FLOW: Flow = { phases: [], changeIterations: 0 };
+
 type Started = Extract<ChangeState, { stage: "started" }>;
 
 export type PhaseFacts = Readonly<{ flow: Flow; exit: ExitFacts }>;
-
-const NO_FLOW: Flow = { phases: [], changeIterations: 0 };
 
 /** Facts of a change that is not started: every decision refuses it before reading them. */
 const IDLE: PhaseFacts = {

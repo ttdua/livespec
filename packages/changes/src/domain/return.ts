@@ -26,7 +26,7 @@ export type ReturnInput = Readonly<{
   stuck?: "allowing" | "not-allowing" | "pending";
   /** The Stuck request behind `stuck`; an allowing move records it so it cannot be reused. */
   stuckRequestId?: RequestId;
-  /** A `stuck-raised` row exists since the change last returned (the current episode). */
+  /** A `stuck-raised` row exists since the last allowing return (the current episode). */
   stuckAlreadyRaised: boolean;
   /** Stuck requests already used to pass the cap; each one started a new budget. */
   spentEpisodes?: number;

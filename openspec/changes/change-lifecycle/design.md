@@ -202,6 +202,10 @@ Migration set `changes` added in `compose.ts`.
 - [Bundled pack sets `change_iterations: 5`, the workflow text says 3] → the
   pack's loops win (packs define loops, `30-platform.md` §4); 3 is the default
   when absent.
+- [The default Stuck request sink is in memory: ids restart after a restart and
+  nothing can answer a request until `requests` #23 binds its adapter] → a
+  change at the cap stays stuck until then; acceptable because the cap is
+  rarely reached before #23 ships.
 - [Two-step Start can leave a started change without a session] → reason
   `main-session-missing` and idempotent `ensureMainSession`.
 

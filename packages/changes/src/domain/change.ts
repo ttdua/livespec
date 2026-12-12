@@ -86,6 +86,11 @@ export type StepKind =
   | "abandoned"
   | "merged";
 
+/**
+ * `detail` by step kind: `phase-returned`: the Stuck request id spent to pass the cap
+ * (absent otherwise); `dependency-wait`: comma-joined unmerged change ids; `stuck-raised`:
+ * the total iteration count; `priority-changed`: the priority.
+ */
 export type TimelineStep = Readonly<{
   changeId: ChangeId;
   seq: number;

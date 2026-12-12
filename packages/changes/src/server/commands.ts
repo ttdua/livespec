@@ -185,7 +185,11 @@ export async function interrupt(deps: ChangesServiceDeps, span: Span, id: Change
   span.setAttribute("project.id", read.projectId);
   const checked = decideInterrupt(read, factsOf(deps, actor));
   if (!checked.ok) return checked;
-  const interrupted = await deps.sessions.interrupt(mainSessionOf(read)!);
+  const session = mainSessionOf(read);
+  if (session === undefined) {
+    return err(domainError("no-main-session", "the change has no main session"));
+  }
+  const interrupted = await deps.sessions.interrupt(session);
   if (!interrupted.ok) {
     logPortFailure(deps, "MainSessions.interrupt", read, interrupted.error.code);
     return err(domainError("session-unavailable", "the main session is unavailable"));

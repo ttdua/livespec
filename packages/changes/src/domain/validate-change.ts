@@ -38,7 +38,6 @@ const CONTROL = /\p{Cc}/u;
 const KNOWN = [
   "projectId",
   "base",
-  "name",
   "priority",
   "dependsOn",
   "followUpOf",
@@ -117,7 +116,7 @@ export function validateNewChange(input: unknown): Result<NewChange, InvalidChan
     if (!KNOWN.includes(k)) issues.push({ path: k, message: "unknown field" });
   }
   const projectId = idField("project", raw.projectId, "projectId", issues);
-  const base = checkBase(raw.base ?? raw.name, issues);
+  const base = checkBase(raw.base, issues);
   const priority = raw.priority ?? "normal";
   if (!isOneOf(PRIORITIES, priority)) {
     issues.push({ path: "priority", message: `must be one of ${PRIORITIES.join(", ")}` });

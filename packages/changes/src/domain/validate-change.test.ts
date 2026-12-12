@@ -46,6 +46,12 @@ describe("validateNewChange", () => {
   test("unknown priority", () => {
     expect(paths({ ...valid, priority: "asap" })).toEqual(["priority"]);
   });
+  test("a name field instead of base is unknown and the base is missing", () => {
+    const { base: _base, ...rest } = valid;
+    expect(paths({ ...rest, name: "add-login" }).toSorted()).toEqual(["name", "name"]);
+    const r = validateNewChange({ ...rest, name: "add-login" });
+    expect(r.ok ? [] : r.error.details.issues.map((i) => i.message)).toContain("unknown field");
+  });
   test("unknown field", () => {
     expect(paths({ ...valid, kind: "bug" })).toEqual(["kind"]);
     expect(paths({ ...valid, context: { summary: "x", extra: 1 } })).toEqual(["context.extra"]);
