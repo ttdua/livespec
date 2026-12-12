@@ -37,12 +37,12 @@ Blocked by: 2
 
 Blocked by: 1, 3, 4
 
-- [ ] 5.1 Add create (idempotent key, `followUpOf` checks), context note, priority, dependencies, pause, resume, interrupt and abandon as transactions that write steps, bump the board version and publish after commit, inside `changes.<command>` spans
-- [ ] 5.2 Add Start (user actor only) with the pin, then `ensureMainSession` (session open and context Input, idempotent) and main session replacement
-- [ ] 5.3 Add `nextPhase`, merge (ship exit conditions) and `returnToPhase` reading the pinned flow and the ports, with the Stuck request on the cap and the `dependency-wait` row
-- [ ] 5.4 Add reads: `get`, `listChanges` (fixed query count, one call per signal source), `timeline`, `boardVersion`, `slotOrder`, `scopeOf`
-- [ ] 5.5 Add the change holder source built from the repository alone; add a `kinds` option to the `HolderSource` contract suite of `@livespec/packs/testing` and run it against the change source with `kinds: ["change"]` (dev dependency)
-- [ ] 5.6 Add service tests for every service scenario of the spec, including restart and rollback
+- [x] 5.1 Add create (idempotent key, `followUpOf` checks), context note, priority, dependencies, pause, resume, interrupt and abandon as transactions that write steps, bump the board version and publish after commit, inside `changes.<command>` spans
+- [x] 5.2 Add Start (user actor only) with the pin, then `ensureMainSession` (session open and context Input, idempotent) and main session replacement
+- [x] 5.3 Add `nextPhase`, merge (ship exit conditions) and `returnToPhase` reading the pinned flow and the ports, with the Stuck request on the cap and the `dependency-wait` row
+- [x] 5.4 Add reads: `get`, `listChanges` (fixed query count, one call per signal source), `timeline`, `boardVersion`, `slotOrder`, `scopeOf`
+- [x] 5.5 Add the change holder source built from the repository alone; add a `kinds` option to the `HolderSource` contract suite of `@livespec/packs/testing` and run it against the change source with `kinds: ["change"]` (dev dependency)
+- [x] 5.6 Add service tests for every service scenario of the spec, including restart and rollback
 
 ## 6. Composition root
 
