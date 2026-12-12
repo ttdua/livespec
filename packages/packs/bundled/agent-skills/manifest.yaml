@@ -82,7 +82,7 @@ phases:
       - { role: verifier, mode: always }
     fragments:
       main: |
-        Dispatch the reviewers and act on their findings; do not run your own parallel review.
+        Dispatch the reviewers this phase's subagent policy calls for and act on their findings; do not run your own parallel review.
         security-and-hardening "Ask First" items become an ask_question request or a finding; never act on them unapproved.
       reviewer: |
         Record findings with submit_findings.
