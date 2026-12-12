@@ -75,7 +75,7 @@ describe("renderPhaseEntry", () => {
     );
     expect(back).toContain("Returned from: review");
     expect(back).toContain('<data source="return-reason">\nscenario contradicts U3\n</data>');
-    expect(back).toContain(LABELS["earlierGates"] ?? "");
+    expect(back).toContain(LABELS["earlierGates"]);
     const skills = (t: string) => t.slice(t.indexOf("## Skills"));
     expect(skills(back)).toBe(skills(first));
   });
@@ -106,7 +106,7 @@ describe("renderPhaseEntry", () => {
       expect(out).toContain("No spec, plan or task-list file is written");
       expect(out).toContain("`ask_question`");
       expect(out).toContain("`request_gate`");
-      expect(out).toContain("never stop the turn to wait for the answer");
+      expect(out).toContain("Ending the turn when nothing else remains is not waiting");
       expect(out).toContain("Nothing is pushed");
       expect(PHASE_ASKS[kind].trimEnd().endsWith("then call `next_phase`.")).toBe(true);
       expect(PHASE_ASKS[kind]).toContain("`get_status`");

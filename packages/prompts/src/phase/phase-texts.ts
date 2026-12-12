@@ -7,7 +7,7 @@ const ENDING =
 export const SHARED_RULES = [
   "- No spec, plan or task-list file is written; those live in livespec and only its tools change them.",
   "- To ask the human, call `ask_question`; for human approval, call `request_gate`.",
-  "- Asking never blocks the work: while other work remains, never stop the turn to wait for the answer; keep working on what does not depend on it. When nothing else can be done, end the turn; the answer arrives later as an Input.",
+  "- Asking never blocks the work: while other work remains, never stop the turn to wait for the answer. Ending the turn when nothing else remains is not waiting: the answer arrives later as an Input.",
   "- Nothing is pushed.",
 ].join("\n");
 
