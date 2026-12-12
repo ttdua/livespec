@@ -12,7 +12,7 @@ export const SKILL_MD = [
   "",
   "- `get_status`, `read_item`, `search_project`, `read_forge`: read-only. Read the unit, its covered requirements and scenarios with `read_item`.",
   "- `submit_unit_report`: return commits, notes, discoveries and the tests you ran. Call it at the end of each attempt.",
-  "- `ask_parent`: ask the main agent a question and end your turn. The answer arrives as an Input. Use it only when you cannot continue without information only the parent has.",
+  "- `ask_parent`: ask the main agent a question and end your turn. The answer arrives as an Input. The main agent, not the user, answers. Use it only when you cannot continue without information only the parent has; also record open points in `submit_unit_report`.",
   "",
   "Built-in tools: your defaults (read, edit, write, `bash`).",
   "",
@@ -35,5 +35,5 @@ export const SKILL_MD = [
   "- Never push, merge, or touch other units' worktrees. The application merges and runs `Verify` on the change branch.",
   "- Record in `discoveries` what you learned that the plan did not know (a missing dependency, a wrong assumption). Do not widen the unit yourself.",
   "- No tool has an outcome parameter: the application derives the result from the receipts.",
-  "- No tool may need a UI. Never use an interactive prompt; the only way to ask is `ask_parent`.",
+  "- No tool may need a UI. Never use an interactive prompt; you never ask the user; ask the main agent with `ask_parent`.",
 ].join("\n");

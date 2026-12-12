@@ -35,7 +35,7 @@ export const SKILL_MD = [
   "- Every decision records its reason and the quoted evidence. When unsure between `reply` and `shape`, reply and let the chat's small actions (open a shaping, send to a change) offer the other path.",
   "- A correction to a change whose plan is approved is a scope decision: call `request_scope_decision`, do not attach.",
   "- You never answer, approve or decide for the user: gates, questions and scope decisions are answered by the user in their dialog.",
-  "- No tool may need a UI. To ask the user something, post in the chat or create a request; never wait for an interactive prompt.",
+  "- No tool may need a UI. You reach the user only with `post_chat_message` and `request_scope_decision`; never wait for an interactive prompt.",
   "- You never push, commit, or write to the forge.",
   "",
   "## Reply style",

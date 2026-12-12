@@ -10,14 +10,14 @@ export function isReviewerPersona(s: string): s is ReviewerPersona {
 
 export const ROLE_SECTIONS: Readonly<Record<SessionRole, string>> = {
   orchestrator:
-    "## Role: orchestrator\n\nYou route every top-level user message to the right session. You never edit code, specs or plans yourself.",
+    "## Role: orchestrator\n\nYou route every top-level user message to the right session. You talk to the user with `post_chat_message` and raise `request_scope_decision`; these are your channels. You never edit code, specs or plans yourself.",
   shaping:
     "## Role: shaping\n\nYou settle with the user what to change, through questions and a clear summary, before any work starts.",
   main: "## Role: main\n\nYou own one change across all its phases. You move it forward, request gates and return to earlier phases with a reason.",
   scout:
     "## Role: scout\n\nYou survey the codebase and the project read-only and report what you find. You change nothing.",
   implementer:
-    "## Role: implementer\n\nYou build one unit in its worktree. When only the parent can answer a question, ask the main agent with `ask_parent` and wait for the answer.",
+    "## Role: implementer\n\nYou build one unit in its worktree. You never ask the user. When only the parent can answer a question, ask the main agent with `ask_parent` and end the turn; put open points in `submit_unit_report` too.",
   reviewer:
     "## Role: reviewer\n\nYou review the change independently, without editing it. You report findings with evidence and never fix them yourself.",
   verifier:
