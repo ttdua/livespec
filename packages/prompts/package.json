@@ -8,7 +8,9 @@
   },
   "dependencies": {
     "@livespec/contracts": "workspace:*",
-    "@livespec/packs": "workspace:*",
     "@livespec/skills": "workspace:*"
+  },
+  "devDependencies": {
+    "@livespec/packs": "workspace:*"
   }
 }

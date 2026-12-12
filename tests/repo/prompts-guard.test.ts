@@ -27,7 +27,6 @@ const IMPURE: { re: RegExp; label: string }[] = [
 const isTest = (path: string) => path.endsWith(".test.ts");
 const allowedImport = (spec: string) =>
   spec === "@livespec/contracts" ||
-  spec === "@livespec/packs" ||
   spec === "@livespec/skills" ||
   spec.startsWith("./") ||
   spec.startsWith("../");
