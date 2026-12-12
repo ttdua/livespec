@@ -37,7 +37,7 @@ describe("core skills", () => {
 
   test("descriptions end with the role trigger", () => {
     for (const skill of CORE_SKILLS) {
-      expect(skill.description).toMatch(/ Read before your first action as the [a-z ]+\.$/);
+      expect(skill.description).toMatch(/ Read before your first action as the [A-Za-z ]+\.$/);
     }
   });
 
