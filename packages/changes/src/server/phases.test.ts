@@ -333,6 +333,37 @@ describe("Change iterations cap", () => {
     expect(back.state).toMatchObject({ changeIterations: 1 });
   });
 
+  test("a new episode raises a new request and the old allowing request no longer moves", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const first = must(await returnTo(h, change.id, "define"));
+    if (first.kind !== "stuck-raised") throw new Error("expected stuck-raised");
+    h.stuck.setAnswer(first.requestId, "allowing");
+    moved(must(await returnTo(h, change.id, "define", { stuckRequestId: first.requestId })));
+    for (let n = 2; n <= 3; n++) {
+      await moveTo(h, change.id, "build");
+      moved(must(await returnTo(h, change.id, "define")));
+    }
+    await moveTo(h, change.id, "build");
+
+    const reused = await returnTo(h, change.id, "define", { stuckRequestId: first.requestId });
+    expect(codeOf(reused)).toBe("stuck-not-allowing");
+    expect(phaseOf(must(await h.service.get(change.id))).phaseId).toBe("build");
+
+    const second = must(await returnTo(h, change.id, "define"));
+    if (second.kind !== "stuck-raised") throw new Error("expected stuck-raised");
+    expect(second.requestId).not.toBe(first.requestId);
+    expect(h.stuck.raised).toHaveLength(2);
+    const rows = (await h.service.timeline(change.id)).filter((s) => s.kind === "stuck-raised");
+    expect(rows).toHaveLength(2);
+
+    h.stuck.setAnswer(second.requestId, "allowing");
+    const back = moved(
+      must(await returnTo(h, change.id, "define", { stuckRequestId: second.requestId })),
+    );
+    expect(back.state).toMatchObject({ changeIterations: 1 });
+  });
+
   test("An unanswered Stuck request does not move", async () => {
     const h = await setup();
     const change = await capped(h);

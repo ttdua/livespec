@@ -1,4 +1,10 @@
-import { ok, type DomainError, type DomainEvent, type Result } from "@livespec/contracts";
+import {
+  ok,
+  type DomainError,
+  type DomainEvent,
+  type RequestId,
+  type Result,
+} from "@livespec/contracts";
 import type { Change, ChangeErrorCode, ChangeState, Flow } from "./change.ts";
 import {
   advance,
@@ -18,7 +24,12 @@ export type ReturnInput = Readonly<{
   phaseId: string;
   reason: string;
   stuck?: "allowing" | "not-allowing" | "pending";
+  /** The Stuck request behind `stuck`; an allowing move records it so it cannot be reused. */
+  stuckRequestId?: RequestId;
+  /** A `stuck-raised` row exists since the change last returned (the current episode). */
   stuckAlreadyRaised: boolean;
+  /** Stuck requests already used to pass the cap; each one started a new budget. */
+  spentEpisodes?: number;
 }>;
 
 export type ReturnDecision =
@@ -50,16 +61,17 @@ function validate(state: StartedState, flow: Flow, input: ReturnInput) {
 function capReached(
   change: Change,
   state: StartedState,
+  flow: Flow,
   input: ReturnInput,
   f: Facts,
 ): ReturnDecision {
-  if (input.stuckAlreadyRaised) {
-    return { kind: "cap-reached", iterations: state.changeIterations, steps: [], events: [] };
-  }
+  // Total change iterations over every budget, so each episode raises its own request.
+  const iterations = (input.spentEpisodes ?? 0) * flow.changeIterations + state.changeIterations;
+  if (input.stuckAlreadyRaised) return { kind: "cap-reached", iterations, steps: [], events: [] };
   return {
     kind: "cap-reached",
-    iterations: state.changeIterations,
-    steps: [makeStep(change, "stuck-raised", f, { detail: String(state.changeIterations) })],
+    iterations,
+    steps: [makeStep(change, "stuck-raised", f, { detail: String(iterations) })],
     events: [
       makeEvent(f, change, "change.step-recorded", { changeId: change.id, step: "stuck-raised" }),
     ],
@@ -73,6 +85,7 @@ function move(
   input: ReturnInput,
   count: number,
   f: Facts,
+  usedRequest?: RequestId,
 ): ReturnDecision {
   const target = flow.phases.find((p) => p.id === input.phaseId)!;
   const firstPlan = flow.phases.findIndex((p) => p.kind === "plan");
@@ -93,6 +106,7 @@ function move(
         phaseKind: target.kind,
         iteration,
         reason: input.reason,
+        ...(usedRequest && { detail: usedRequest }),
       }),
     ],
     events: [
@@ -129,9 +143,11 @@ export function decideReturn(
   if (state.changeIterations + 1 <= flow.changeIterations) {
     return ok(move(change, state, flow, input, state.changeIterations + 1, f));
   }
-  if (input.stuck === "allowing") return ok(move(change, state, flow, input, 1, f));
+  if (input.stuck === "allowing") {
+    return ok(move(change, state, flow, input, 1, f, input.stuckRequestId));
+  }
   if (input.stuck === "pending" || input.stuck === "not-allowing") {
     return refuse("stuck-not-allowing", "the stuck request does not allow the return");
   }
-  return ok(capReached(change, state, input, f));
+  return ok(capReached(change, state, flow, input, f));
 }

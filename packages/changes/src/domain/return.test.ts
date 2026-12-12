@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { decideReturn } from "./return.ts";
 import { FLOW, closedMerged, facts, notStarted, startedAt, types } from "./testkit.ts";
 
@@ -118,6 +119,27 @@ describe("decideReturn", () => {
       changeIterations: 1,
       phase: { phaseId: "define", iteration: 2 },
     });
+  });
+
+  test("an allowing move records the request it used on its row", () => {
+    const c = startedAt("build", { state: { leftPlan: true, changeIterations: 3 } });
+    const stuckRequestId = idOf("request", "stuck-1");
+    const m = moved(
+      decideReturn(
+        c,
+        FLOW,
+        input({ stuck: "allowing", stuckRequestId, stuckAlreadyRaised: true }),
+        facts(),
+      ),
+    );
+    expect(m.steps[0]).toMatchObject({ kind: "phase-returned", detail: stuckRequestId });
+  });
+
+  test("a move within the cap records no request", () => {
+    const c = startedAt("build", { state: { leftPlan: true, changeIterations: 1 } });
+    const stuckRequestId = idOf("request", "stuck-1");
+    const m = moved(decideReturn(c, FLOW, input({ stuck: "allowing", stuckRequestId }), facts()));
+    expect(m.steps[0]?.detail).toBeUndefined();
   });
 
   test("pending or not-allowing does not move", () => {
