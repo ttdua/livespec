@@ -169,7 +169,11 @@ export function startRun(
         return Promise.resolve(err(domainError("stopped", "the verify runner is stopped")));
       }
       const pending = startValid(ctx, valid.value);
-      const tracked = pending.catch(() => undefined).finally(() => ctx.starting.delete(tracked));
+      const tracked = pending
+        .catch(() => undefined)
+        .finally(() => {
+          ctx.starting.delete(tracked);
+        });
       ctx.starting.add(tracked);
       return pending;
     });

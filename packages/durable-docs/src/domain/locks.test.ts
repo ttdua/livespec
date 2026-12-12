@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { capability, decision, deltaOp, requirement, term } from "./builders.ts";
+import { capability, decision, deltaOp, requirement, term } from "../testing/builders.ts";
 import { lockHolder, locksFor } from "./locks.ts";
 import type { SpecLock } from "./records.ts";
 

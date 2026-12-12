@@ -1,7 +1,7 @@
 // oxlint-disable unicorn/no-thenable -- Scenario.then is part of the contract
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { capability, decision, requirement, term } from "./builders.ts";
+import { capability, decision, requirement, term } from "../testing/builders.ts";
 import { render } from "./render.ts";
 import type { DocItem } from "./records.ts";
 import { slugify } from "./slug.ts";

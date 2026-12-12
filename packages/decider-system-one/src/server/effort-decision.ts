@@ -154,7 +154,11 @@ export function createEffortDecision(deps: Deps) {
       const run = pending ?? decide(req, ctx);
       if (pending === undefined && key !== undefined) {
         inFlight.set(key, run);
-        void run.finally(() => inFlight.delete(key)).catch(() => undefined);
+        void run
+          .finally(() => {
+            inFlight.delete(key);
+          })
+          .catch(() => undefined);
       }
       const result = await run;
       if (result.ok) span.setAttribute("decider.entry", result.value.entry);

@@ -105,7 +105,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
         })
         .onConflict((oc) => oc.column("event_id").doNothing())
         .execute();
-      return;
+      break;
     case "change.dependencies-changed":
     case "change.interrupted":
     case "change.paused":
@@ -134,7 +134,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "verify.finished":
     case "verify.output":
     case "verify.started":
-      return;
+      break;
   }
 }
 

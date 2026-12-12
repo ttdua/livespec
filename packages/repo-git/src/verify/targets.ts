@@ -1,6 +1,7 @@
 import {
   domainError,
   err,
+  hasAsciiControl,
   idOf,
   ok,
   parseId,
@@ -18,8 +19,8 @@ export type ValidRequest = VerifyRunRequest & { readonly unitId?: UnitId };
 const invalid = (message: string): Result<never, DomainError<"invalid-request">> =>
   err(domainError("invalid-request", message));
 
-// eslint-disable-next-line no-control-regex
-const FORBIDDEN_REV = /[\s\u0000-\u001f\u007f:]|\.\./u;
+/** Whitespace, `:` or `..` in a base revision; control characters are checked by `hasAsciiControl`. */
+const FORBIDDEN_REV = /[\s:]|\.\./u;
 
 /** Directory a change or unit target runs in; a base target has no fixed directory. */
 export function targetDirectory(target: VerifyTarget): string {
@@ -34,7 +35,9 @@ function checkTarget(target: VerifyTarget): string | undefined {
   if (target.kind !== "base") return undefined;
   if (target.unit !== undefined && !isName(target.unit)) return "invalid unit name";
   const rev = target.base;
-  if (rev === "" || rev.startsWith("-") || FORBIDDEN_REV.test(rev)) return "invalid base revision";
+  if (rev === "" || rev.startsWith("-") || hasAsciiControl(rev) || FORBIDDEN_REV.test(rev)) {
+    return "invalid base revision";
+  }
   return undefined;
 }
 

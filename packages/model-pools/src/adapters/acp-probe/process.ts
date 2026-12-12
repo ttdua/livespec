@@ -86,7 +86,7 @@ function killGroup(proc: Bun.Subprocess): void {
   }
 }
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => Bun.sleep(ms);
 
 async function drainStderr(stream: ReadableStream<Uint8Array>, append: (text: string) => void) {
   const decoder = new TextDecoder();

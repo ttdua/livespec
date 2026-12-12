@@ -44,6 +44,7 @@ import {
   type SentryBunModule,
 } from "@livespec/telemetry";
 import { ensureDataDir } from "../daemon/data-dir.ts";
+import { processOutput } from "../daemon/output.ts";
 import {
   AppSettingsToken,
   DeciderStoreToken,
@@ -94,7 +95,7 @@ export async function composeApp(
     ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
   },
 ): Promise<Scope> {
-  const err = deps.err ?? console.error;
+  const err = deps.err ?? processOutput.err;
   const settings = telemetrySettings(config);
   let telemetry: DaemonTelemetry | undefined;
   let store: Store | undefined;

@@ -69,9 +69,9 @@ function mapOutcome(status: ExitStatus, stopper: Stopper | null): Outcome {
 class Supervision {
   #stopper: Stopper | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #abandon: () => void = () => {};
+  readonly #abandoned = Promise.withResolvers<void>();
   /** Resolves when waiting for the output pipes should stop. */
-  readonly abandoned = new Promise<void>((resolve) => (this.#abandon = resolve));
+  readonly abandoned = this.#abandoned.promise;
 
   constructor(
     private readonly child: Child,
@@ -89,14 +89,14 @@ class Supervision {
     signalGroup(this.child.pid, "SIGTERM");
     this.#timer = setTimeout(() => {
       signalGroup(this.child.pid, "SIGKILL");
-      this.#timer = setTimeout(this.#abandon, this.graceMs);
+      this.#timer = setTimeout(this.#abandoned.resolve, this.graceMs);
     }, this.graceMs);
   }
 
   /** The leader is gone; a descendant holding the pipe gets a short grace to finish writing. */
   leaderExited(): void {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(this.#abandon, this.graceMs);
+    this.#timer = setTimeout(this.#abandoned.resolve, this.graceMs);
   }
 
   dispose(): void {

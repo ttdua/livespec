@@ -5,7 +5,7 @@ import { pathOf } from "./paths.ts";
 import type { DocItem } from "./records.ts";
 import { slugify } from "./slug.ts";
 import { validate, type ValidationCode, type ValidationIssue } from "./validate.ts";
-import { capability, decision, requirement, term } from "./builders.ts";
+import { capability, decision, requirement, term } from "../testing/builders.ts";
 
 const id = (n: string) => idOf("doc", n);
 

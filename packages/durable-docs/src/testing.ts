@@ -1,6 +1,6 @@
 import type { LogFields, Logger, LogLevel } from "@livespec/contracts";
 
-export * from "./domain/builders.ts";
+export * from "./testing/builders.ts";
 export { InMemoryDocsRepository } from "./store/in-memory-repository.ts";
 export { fixedSpecConcurrency } from "./ports.ts";
 

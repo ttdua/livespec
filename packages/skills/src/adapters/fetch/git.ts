@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { domainError, err, ok, type Async } from "@livespec/contracts";
+import { domainError, err, hasAsciiControl, ok, type Async } from "@livespec/contracts";
 import { bunCommandRunner, type CommandResult, type CommandRunner } from "@livespec/repo-git";
 import type { SourceFetcher } from "../../ports.ts";
 import type { FetchErrorCode, Snapshot } from "../../domain/values.ts";
@@ -15,8 +15,8 @@ export type GitFetcherOpts = {
 
 const TIMEOUT_MS = 120_000;
 const DEFAULT_SCHEMES = ["https:"] as const;
-// eslint-disable-next-line no-control-regex
-const FORBIDDEN_REF_CHARS = /[\u0000-\u0020\u007f~^:?*[\\]/;
+/** Punctuation git refuses in a ref; control characters are checked by `hasAsciiControl`. */
+const FORBIDDEN_REF_CHARS = /[ ~^:?*[\\]/;
 
 function validRef(ref: string): boolean {
   return (
@@ -30,6 +30,7 @@ function validRef(ref: string): boolean {
     !ref.includes("@{") &&
     !ref.includes("//") &&
     ref !== "@" &&
+    !hasAsciiControl(ref) &&
     !FORBIDDEN_REF_CHARS.test(ref)
   );
 }

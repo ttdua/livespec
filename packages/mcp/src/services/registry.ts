@@ -35,7 +35,7 @@ function refuse(tool: string, reason: string): never {
 
 function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): ObjectJsonSchema {
   const { name } = tool;
-  if (typeof name !== "string" || !NAME.test(name)) refuse(String(name), "invalid name");
+  if (!NAME.test(name)) refuse(name, "invalid name");
   if (existing.has(name)) refuse(name, "already registered");
   if (tool.roles.length === 0) refuse(name, "no roles");
   for (const role of tool.roles) {

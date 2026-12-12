@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { DocItem } from "./records.ts";
 import { applyDelta } from "./apply-delta.ts";
-import { capability, decision, deltaOp, requirement, term } from "./builders.ts";
+import { capability, decision, deltaOp, requirement, term } from "../testing/builders.ts";
 
 const id = (n: string) => idOf("doc", n);
 

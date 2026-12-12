@@ -85,8 +85,7 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
   // Mutated from timer and abort callbacks; a plain `let` would be narrowed to `false` after the awaits.
   const state = { timedOut: false, aborted: false };
   let killTimer: ReturnType<typeof setTimeout> | undefined;
-  let abandon: () => void = () => {};
-  const abandoned = new Promise<void>((resolve) => (abandon = resolve));
+  const { promise: abandoned, resolve: abandon } = Promise.withResolvers<void>();
   // SIGTERM, then SIGKILL after the grace period, then stop waiting for pipes.
   const stop = () => {
     if (killTimer !== undefined) return;

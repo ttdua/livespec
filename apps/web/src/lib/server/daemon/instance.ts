@@ -171,7 +171,7 @@ const makeLock = (file: string, pid: number): InstanceResult => ({
 
 export const acquireInstance = async (deps: InstanceDeps): Promise<InstanceResult> => {
   const budget = deps.waitMs ?? DEFAULT_WAIT_MS;
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = deps.sleep ?? ((ms: number) => Bun.sleep(ms));
   const file = join(deps.dir, "instance.json");
   const fresh = JSON.stringify({ pid: deps.pid, port: null });
   const now = deps.now ?? Date.now;

@@ -11,6 +11,23 @@ interface McpServerEntry {
   config: unknown;
 }
 
+/** Writes one diagnostic line to stderr, which pi shows in its extension log. */
+function report(message: string, detail?: unknown): void {
+  const suffix = detail === undefined ? "" : ` ${describe(detail)}`;
+  process.stderr.write(`pi-acp-bridge: ${message}${suffix}\n`);
+}
+
+function describe(detail: unknown): string {
+  if (detail instanceof Error) return detail.message;
+  try {
+    // lib.d.ts types JSON.stringify as string, but it returns undefined for undefined/functions.
+    const json: unknown = JSON.stringify(detail);
+    return typeof json === "string" ? json : String(detail);
+  } catch {
+    return String(detail);
+  }
+}
+
 function isMcpServerEntry(value: unknown): value is McpServerEntry {
   return (
     typeof value === "object" &&
@@ -29,22 +46,22 @@ export default function (pi: PiExtensionApi): void {
   try {
     entries = JSON.parse(raw);
   } catch (error) {
-    console.error("pi-acp-bridge: invalid PI_ACP_MCP_SERVERS:", error);
+    report("invalid PI_ACP_MCP_SERVERS:", error);
     return;
   }
   if (!Array.isArray(entries)) {
-    console.error("pi-acp-bridge: PI_ACP_MCP_SERVERS is not a JSON array");
+    report("PI_ACP_MCP_SERVERS is not a JSON array");
     return;
   }
   for (const entry of entries) {
     if (!isMcpServerEntry(entry)) {
-      console.error("pi-acp-bridge: skipping malformed MCP server entry:", entry);
+      report("skipping malformed MCP server entry:", entry);
       continue;
     }
     try {
       pi.registerMcpServer(entry.name, entry.config);
     } catch (error) {
-      console.error(`pi-acp-bridge: cannot register MCP server "${entry.name}":`, error);
+      report(`cannot register MCP server "${entry.name}":`, error);
     }
   }
 }

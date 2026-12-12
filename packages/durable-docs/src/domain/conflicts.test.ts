@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { deltaOp } from "./builders.ts";
+import { deltaOp } from "../testing/builders.ts";
 import { findConflicts, type CurrentVersions } from "./conflicts.ts";
 
 const id = (n: string) => idOf("doc", n);

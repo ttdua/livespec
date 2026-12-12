@@ -56,15 +56,15 @@ export function skillReferences(manifest: PackManifest): readonly SkillReference
   manifest.phases.forEach((phase, p) => {
     for (const [role, set] of Object.entries(phase.skills)) {
       for (const list of ["required", "optional"] as const) {
-        set[list].forEach((name, i) =>
-          refs.push({ path: `phases.${p}.skills.${role}.${list}.${i}`, name }),
-        );
+        set[list].forEach((name, i) => {
+          refs.push({ path: `phases.${p}.skills.${role}.${list}.${i}`, name });
+        });
       }
     }
     phase.subagents.forEach((sub, s) =>
-      (sub.skills ?? []).forEach((name, i) =>
-        refs.push({ path: `phases.${p}.subagents.${s}.skills.${i}`, name }),
-      ),
+      (sub.skills ?? []).forEach((name, i) => {
+        refs.push({ path: `phases.${p}.subagents.${s}.skills.${i}`, name });
+      }),
     );
   });
   return refs;

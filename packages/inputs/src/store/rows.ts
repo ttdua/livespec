@@ -30,7 +30,7 @@ export function rowToInput(row: Selectable<InputsTable>): Input {
     text: row.text,
     idempotencyKey: row.idempotency_key,
     state: row.state,
-    position: Number(row.position),
+    position: row.position,
     enqueuedAt: new Date(row.enqueued_at),
   };
 }
