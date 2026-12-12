@@ -60,7 +60,8 @@ function rootEntryViolations(files: SourceFile[]): string[] {
   const out: string[] = [];
   const queue = [ENTRY];
   while (queue.length > 0) {
-    const path = queue.pop() as string;
+    const path = queue.pop();
+    if (path === undefined) break;
     if (seen.has(path)) continue;
     seen.add(path);
     const text = byPath.get(path);

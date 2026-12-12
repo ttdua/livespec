@@ -6,8 +6,8 @@ import { idOf } from "../kernel/ids.ts";
 
 export type EventBusSubject = {
   bus: EventBus;
-  event<T extends EventType>(type: T, payload: EventPayloads[T]): EventOf<T>;
-  appEvent<T extends AppEventType>(type: T, payload: AppEventPayloads[T]): AppEventOf<T>;
+  event: <T extends EventType>(type: T, payload: EventPayloads[T]) => EventOf<T>;
+  appEvent: <T extends AppEventType>(type: T, payload: AppEventPayloads[T]) => AppEventOf<T>;
 };
 
 /** Behaviour every `EventBus` must satisfy; run against each adapter and fake. */

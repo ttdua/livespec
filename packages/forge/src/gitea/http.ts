@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   ok,
   type Async,
@@ -10,7 +11,7 @@ import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import type { TokenSource } from "../services/token-source.ts";
 import type { FetchFn } from "../rest/fetch.ts";
-import { createExchange, type SendOutcome } from "../rest/retry.ts";
+import { createExchange, type Expected, type RestAnswer, type SendOutcome } from "../rest/retry.ts";
 import { nextLink } from "../rest/links.ts";
 
 export type GiteaForgeOptions = {
@@ -33,26 +34,24 @@ export type GiteaRequest = {
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?: unknown;
-  /** A status listed here is returned as an answer instead of a failure. */
-  readonly expect?: readonly number[];
 };
 
-export type GiteaAnswer<T> = {
-  readonly status: number;
-  readonly headers: Headers;
-  /** `undefined` for an empty body. */
-  readonly body: T;
+export type GiteaAnswer<T, E = never> = RestAnswer<T, E>;
+
+/** What `all` reads from every page: the schema turns a page body into its items. */
+export type GiteaPage<T> = {
+  readonly atCap: "truncate" | "fail";
+  readonly schema: v.GenericSchema<unknown, readonly T[]>;
 };
 
 export interface GiteaHttp {
-  request<T>(r: GiteaRequest): Async<GiteaAnswer<T>, ForgeErrorCode>;
-  all<T>(
+  /** A body that does not satisfy its schema is `unavailable`. */
+  request: <T, E = never>(
     r: GiteaRequest,
-    opts: {
-      readonly atCap: "truncate" | "fail";
-      readonly items?: (body: unknown) => readonly T[];
-    },
-  ): Async<readonly T[], ForgeErrorCode>;
+    schema: v.GenericSchema<unknown, T>,
+    expected?: Expected<E>,
+  ) => Async<GiteaAnswer<T, E>, ForgeErrorCode>;
+  all: <T>(r: GiteaRequest, page: GiteaPage<T>) => Async<readonly T[], ForgeErrorCode>;
 }
 
 /** The API root of a Gitea base URL: one `/` between the parts. */
@@ -105,7 +104,7 @@ export function createGiteaHttp(opts: Omit<GiteaForgeOptions, "marker" | "tracer
     }
   }
 
-  const { fail, answer, itemsOf } = createExchange<GiteaRequest>({
+  const { fail, answer } = createExchange<GiteaRequest>({
     label: "Gitea",
     logName: "gitea request",
     connection: opts.connection,
@@ -118,33 +117,20 @@ export function createGiteaHttp(opts: Omit<GiteaForgeOptions, "marker" | "tracer
   });
 
   /** Pages are built on the API root; `Link` only tells whether another page exists. */
-  async function all<T>(
-    r: GiteaRequest,
-    page: {
-      readonly atCap: "truncate" | "fail";
-      readonly items?: (body: unknown) => readonly T[];
-    },
-  ): Async<readonly T[], ForgeErrorCode> {
-    const request: GiteaRequest = { ...r, expect: undefined };
+  async function all<T>(r: GiteaRequest, page: GiteaPage<T>): Async<readonly T[], ForgeErrorCode> {
     const collected: T[] = [];
     for (let n = 1; ; n++) {
       const query = { ...r.query, limit: PAGE_SIZE, page: String(n) };
-      const res = await answer<unknown>(request, buildUrl(base, r, query));
+      const res = await answer(r, buildUrl(base, r, query), page.schema);
       if (!res.ok) return res;
-      const items = itemsOf(r, res.value.body, page.items);
-      if (!items.ok) return items;
-      collected.push(...items.value);
-      if (nextLink(res.value.headers) === undefined) break;
+      collected.push(...res.value.body);
+      if (nextLink(res.value.headers) === undefined) return ok(collected);
       if (n >= MAX_PAGES) {
-        if (page.atCap === "truncate") break;
+        if (page.atCap === "truncate") return ok(collected);
         return fail("unavailable", `Gitea ${r.op} has more than ${MAX_PAGES} pages`);
       }
     }
-    return ok(collected);
   }
 
-  return {
-    request: <T>(r: GiteaRequest) => answer<T>(r, buildUrl(base, r)),
-    all,
-  };
+  return { request: (r, schema, expected) => answer(r, buildUrl(base, r), schema, expected), all };
 }

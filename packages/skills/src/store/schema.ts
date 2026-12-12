@@ -1,3 +1,4 @@
+import type { OutboxTables } from "@livespec/store";
 import type { Generated } from "kysely";
 
 /** Row of `skill_sources`; `spec` is JSON of a `SourceSpec`, `fetched_at` an ISO date. */
@@ -71,6 +72,9 @@ export interface SkillDeliveryWarningsTable {
   skill: string;
   path: string | null;
 }
+
+/** Handle the repository runs on: a plain connection or a unit's transaction. */
+export type SkillsDb = OutboxTables & SkillsTables;
 
 export interface SkillsTables {
   skill_sources: SkillSourcesTable;

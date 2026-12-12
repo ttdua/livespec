@@ -1,6 +1,6 @@
-import type { ProjectId } from "@livespec/contracts";
+import { isOneOf, type ProjectId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
-import { kindOf, type ReferenceKind } from "../domain/kinds.ts";
+import { REFERENCE_KINDS, type ReferenceKind } from "../domain/kinds.ts";
 import type { ReferencesTables } from "./schema.ts";
 
 export type TitleRow = Readonly<{
@@ -27,15 +27,31 @@ export async function titlesOf(
 ): Promise<readonly TitleRow[]> {
   let q = db
     .selectFrom("reference_items")
-    .select(["id", "kind", "item_id", "version", "title", "path", "state", "open", "updated_at"])
+    .select([
+      "id",
+      "project_id",
+      "kind",
+      "item_id",
+      "version",
+      "title",
+      "path",
+      "state",
+      "open",
+      "updated_at",
+    ])
     .where("project_id", "=", projectId);
   if (kind !== undefined) q = q.where("kind", "=", kind);
   const rows = await q.execute();
-  return rows.flatMap((r) => {
-    const k = kindOf(r.kind);
-    if (k === undefined) return [];
-    return [toRow(r, k)];
-  });
+  return rows.map((r) => toRow(r, storedKind(r)));
+}
+
+/** A stored kind outside the closed list is a defect: the row is corrupt. */
+function storedKind(r: { project_id: string; item_id: string; kind: string }): ReferenceKind {
+  if (!isOneOf(REFERENCE_KINDS, r.kind))
+    throw new Error(
+      `corrupt reference_items row for project ${r.project_id} item ${r.item_id}: unknown kind ${r.kind}`,
+    );
+  return r.kind;
 }
 
 /** Row ids whose title, path or text contains `term` as one literal phrase. */

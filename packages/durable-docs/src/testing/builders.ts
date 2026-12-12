@@ -1,12 +1,13 @@
+import { withoutContent } from "../domain/content.ts";
 import { idOf, type ChangeId, type DocId, type ProjectId } from "@livespec/contracts";
 import type {
   DecisionContent,
   DeltaOp,
-  DocItem,
+  ItemByKind,
   Scenario,
-  StoredContent,
+  StoredTagged,
   DocKind,
-} from "./records.ts";
+} from "../domain/records.ts";
 
 let counter = 0;
 
@@ -19,7 +20,7 @@ type Base = { id?: DocId; version?: number };
 
 export function capability(
   o: Base & { name?: string; purpose?: string; paths?: readonly string[] } = {},
-): DocItem {
+): ItemByKind["capability"] {
   return {
     id: o.id ?? nextId(),
     kind: "capability",
@@ -36,7 +37,7 @@ export function requirement(
     position?: number;
     scenarios?: readonly Scenario[];
   },
-): DocItem {
+): ItemByKind["requirement"] {
   return {
     id: o.id ?? nextId(),
     kind: "requirement",
@@ -54,7 +55,9 @@ export function requirement(
   };
 }
 
-export function term(o: Base & { term?: string; definition?: string } = {}): DocItem {
+export function term(
+  o: Base & { term?: string; definition?: string } = {},
+): ItemByKind["glossary-term"] {
   return {
     id: o.id ?? nextId(),
     kind: "glossary-term",
@@ -63,7 +66,7 @@ export function term(o: Base & { term?: string; definition?: string } = {}): Doc
   };
 }
 
-export function decision(o: Base & Partial<DecisionContent> = {}): DocItem {
+export function decision(o: Base & Partial<DecisionContent> = {}): ItemByKind["decision"] {
   return {
     id: o.id ?? nextId(),
     kind: "decision",
@@ -78,27 +81,36 @@ export function decision(o: Base & Partial<DecisionContent> = {}): DocItem {
   };
 }
 
-/** A delta op with defaults; `seq` is the write order. */
-export function deltaOp(o: {
+type OpFields = {
   itemId: DocId;
-  kind: DocKind;
   op: DeltaOp["op"];
-  content?: StoredContent<DocKind> | null;
   seq?: number;
   baseVersion?: number | null;
   requirementBases?: DeltaOp["requirementBases"];
   changeId?: ChangeId;
   projectId?: ProjectId;
-}): DeltaOp {
-  return {
-    changeId: o.changeId ?? idOf("change", "change-1"),
-    projectId: o.projectId ?? idOf("project", "project-1"),
-    itemId: o.itemId,
-    kind: o.kind,
-    op: o.op,
-    baseVersion: o.baseVersion ?? (o.op === "add" ? null : 1),
-    content: o.content ?? null,
-    requirementBases: o.requirementBases ?? null,
-    seq: o.seq ?? 1,
+};
+
+/** A kind with its content (correlated per kind), or a kind without content. */
+type OpContent =
+  | StoredTagged
+  | { [K in DocKind]: { readonly kind: K; readonly content?: null } }[DocKind];
+
+function hasContent(t: OpContent): t is StoredTagged {
+  return t.content !== undefined && t.content !== null;
+}
+
+/** A delta op with defaults; `seq` is the write order. */
+export function deltaOp(o: OpFields & OpContent): DeltaOp {
+  const { itemId, op, seq, baseVersion, requirementBases, changeId, projectId, ...tagged } = o;
+  const base = {
+    changeId: changeId ?? idOf("change", "change-1"),
+    projectId: projectId ?? idOf("project", "project-1"),
+    itemId,
+    op,
+    baseVersion: baseVersion ?? (op === "add" ? null : 1),
+    requirementBases: requirementBases ?? null,
+    seq: seq ?? 1,
   };
+  return { ...base, ...(hasContent(tagged) ? tagged : withoutContent(tagged.kind)) };
 }

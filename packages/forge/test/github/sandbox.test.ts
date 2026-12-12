@@ -1,3 +1,6 @@
+import * as v from "valibot";
+import { ok } from "@livespec/contracts";
+import type { GithubHttp } from "../../src/github/http.ts";
 import { describe, expect, test } from "bun:test";
 import { createSandbox, fixtureMode } from "./sandbox.ts";
 
@@ -22,18 +25,17 @@ describe("fixtureMode", () => {
 describe("createSandbox", () => {
   test("creates ref and commit per call", async () => {
     const calls: string[] = [];
-    const http = {
-      request: async (r: { method: string; path: string; body?: unknown }) => {
+    const http: GithubHttp = {
+      // The answer is parsed by the schema the caller passes, as the real transport does.
+      request: async (r, schema) => {
         calls.push(`${r.method} ${r.path} ${JSON.stringify(r.body ?? null)}`);
-        return {
-          ok: true,
-          value: { status: 200, headers: new Headers(), body: { object: { sha: "S" } } },
-        };
+        const body = v.parse(schema, { object: { sha: "S" } });
+        return ok({ kind: "ok", status: 200, headers: new Headers(), body });
       },
-      all: async () => ({ ok: true, value: [] }),
+      all: async () => ok([]),
     };
     const sb = createSandbox({
-      http: http as never,
+      http,
       repo: { owner: "acme", name: "app" },
       baseBranch: "main",
       runId: "r1",

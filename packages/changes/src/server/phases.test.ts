@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { ChangeId } from "@livespec/contracts";
+import { isRecord, type ChangeId } from "@livespec/contracts";
 import type { ExitIssue, Flow } from "../domain/change.ts";
 import type { ReturnOutcome } from "./changes-service.ts";
 import {
@@ -10,6 +10,8 @@ import {
   moveTo,
   must,
   phaseOf,
+  present,
+  rowOf,
   setupChanges,
   started,
   type Harness,
@@ -20,6 +22,12 @@ const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
   (current = await setupChanges(options));
 afterEach(() => current?.dispose());
 
+const isExitIssue = (v: unknown): v is ExitIssue =>
+  isRecord(v) &&
+  typeof v.source === "string" &&
+  typeof v.code === "string" &&
+  typeof v.message === "string";
+
 const finding = (n: number, severity = "minor"): ExitIssue => ({
   source: "review-findings",
   code: "open-finding",
@@ -27,11 +35,13 @@ const finding = (n: number, severity = "minor"): ExitIssue => ({
   subject: `F${n}`,
 });
 
-const issuesOf = (r: { ok: boolean; error?: { details?: Record<string, unknown> } }) =>
-  (r.error?.details?.issues ?? []) as readonly ExitIssue[];
+const issuesOf = (r: { ok: boolean; error?: { details?: Record<string, unknown> } }) => {
+  const issues = r.error?.details?.issues ?? [];
+  if (!Array.isArray(issues)) throw new Error("expected issues to be a list");
+  return issues.filter(isExitIssue);
+};
 
-const statusOf = async (h: Harness, id: ChangeId) =>
-  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+const statusOf = async (h: Harness, id: ChangeId) => (await rowOf(h, id)).status;
 
 async function returnTo(h: Harness, id: ChangeId, phaseId: string, extra = {}) {
   return h.service.returnToPhase(id, { phaseId, reason: `back to ${phaseId}`, ...extra }, "agent");
@@ -137,8 +147,8 @@ describe("Spec phase without a spec delta", () => {
     const change = await started(h, "fix");
     h.deltas.add(change.id);
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", code: "gate-not-approved", subject: "define" }),
+    expect(issuesOf(result)).toMatchObject([
+      { source: "gate", code: "gate-not-approved", subject: "define" },
     ]);
   });
 });
@@ -164,9 +174,7 @@ describe("Gates on phase exit", () => {
     const change = await started(h, "x");
     must(await h.service.nextPhase(change.id, "agent"));
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "plan" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "plan" }]);
   });
 
   test("Approval of an earlier iteration does not count", async () => {
@@ -177,9 +185,7 @@ describe("Gates on phase exit", () => {
     const back = moved(must(await returnTo(h, change.id, "define")));
     expect(phaseOf(back)).toMatchObject({ phaseId: "define", iteration: 2 });
     const result = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "define" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "define" }]);
   });
 });
 
@@ -227,9 +233,7 @@ describe("Dependency block before build", () => {
     const change = await started(h, "x", { dependsOn: [dep.id] });
     expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
     const refused = await h.service.nextPhase(change.id, "agent");
-    expect(issuesOf(refused)).toEqual([
-      expect.objectContaining({ source: "dependency", subject: dep.id }),
-    ]);
+    expect(issuesOf(refused)).toMatchObject([{ source: "dependency", subject: dep.id }]);
     expect(await statusOf(h, change.id)).toEqual({
       status: "blocked",
       reasons: [{ code: "dependency-not-merged", changeId: dep.id }],
@@ -237,9 +241,7 @@ describe("Dependency block before build", () => {
     const again = await h.service.nextPhase(change.id, "agent");
     expect(codeOf(again)).toBe("phase-incomplete");
     const waits = (await h.service.timeline(change.id)).filter((s) => s.kind === "dependency-wait");
-    expect(waits).toEqual([
-      expect.objectContaining({ phaseId: "plan", iteration: 1, detail: dep.id }),
-    ]);
+    expect(waits).toMatchObject([{ phaseId: "plan", iteration: 1, detail: dep.id }]);
     await merge(h, dep.id);
     expect((await statusOf(h, change.id)).status).not.toBe("blocked");
   });
@@ -297,9 +299,7 @@ describe("Change iterations cap", () => {
     const result = must(await returnTo(h, change.id, "define"));
     expect(result.kind).toBe("stuck-raised");
     expect(must(await h.service.get(change.id))).toEqual(before);
-    expect(h.stuck.raised).toEqual([
-      expect.objectContaining({ changeId: change.id, iterations: 3 }),
-    ]);
+    expect(h.stuck.raised).toMatchObject([{ changeId: change.id, iterations: 3 }]);
     expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("stuck-raised");
     expect(h.bus.published.at(-1)).toMatchObject({
       type: "change.step-recorded",
@@ -389,7 +389,10 @@ describe("Pinned flow", () => {
     };
     h.flows.setFlow(PIN_V2.versionId, v2);
     const change = await started(h, "x");
-    h.flows.setFlow("v3", { changeIterations: 3, phases: [v2.phases[0]!, v2.phases[2]!] });
+    h.flows.setFlow("v3", {
+      changeIterations: 3,
+      phases: [present(v2.phases[0], "phase 0"), present(v2.phases[2], "phase 2")],
+    });
     h.flows.setPin(P1, { packId: "agent-skills", versionId: "v3", number: 3 });
     expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
   });
@@ -410,9 +413,7 @@ describe("Merge recorded", () => {
     const change = await started(h, "x");
     await moveTo(h, change.id, "ship");
     const result = await h.service.recordMerge(change.id, "abc");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "gate", subject: "ship" }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "ship" }]);
     expect(must(await h.service.get(change.id)).state.stage).toBe("started");
   });
 
@@ -432,7 +433,7 @@ describe("Merge recorded", () => {
     });
     expect((await statusOf(h, a.id)).status).toBe("done");
     expect((await statusOf(h, b.id)).status).toBe("ready");
-    expect(h.sessions.closed).toEqual([session!]);
+    expect(h.sessions.closed).toEqual([present(session, "the main session")]);
   });
 
   test("merge applies the start dependency rule", async () => {
@@ -443,9 +444,7 @@ describe("Merge recorded", () => {
     must(await h.service.setDependencies(change.id, [dep.id], "user"));
     h.gates.approve(change.id, "ship", 1);
     const result = await h.service.recordMerge(change.id, "abc");
-    expect(issuesOf(result)).toEqual([
-      expect.objectContaining({ source: "dependency", subject: dep.id }),
-    ]);
+    expect(issuesOf(result)).toMatchObject([{ source: "dependency", subject: dep.id }]);
   });
 });
 

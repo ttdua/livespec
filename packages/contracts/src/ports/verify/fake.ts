@@ -25,7 +25,7 @@ export class ScriptedVerify implements VerifyPort {
   async run(req: VerifyRequest): Promise<VerifyOutcome> {
     if (!this.#directories.has(req.cwd)) return cannotRun("no-directory", 0);
     await Promise.resolve();
-    if (req.signal?.aborted) return cannotRun("cancelled", 0);
+    if (req.signal?.aborted === true) return cannotRun("cancelled", 0);
     const script = this.#commands.get(req.command);
     if (script === undefined || script.notFound === true) return cannotRun("not-found", 0);
     if (script.durationMs > req.timeoutMs) return cannotRun("timeout", req.timeoutMs);

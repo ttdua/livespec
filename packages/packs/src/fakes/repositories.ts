@@ -14,13 +14,13 @@ export class InMemoryPackRepository implements PackRepository {
   }
 
   async list() {
-    return [...this.packs.values()].sort((a, b) => (a.id < b.id ? -1 : 1)).map(copy);
+    return [...this.packs.values()].toSorted((a, b) => (a.id < b.id ? -1 : 1)).map(copy);
   }
 
   async versions(packId: string) {
     return [...this.stored.values()]
       .filter((v) => v.packId === packId)
-      .sort((a, b) => a.number - b.number)
+      .toSorted((a, b) => a.number - b.number)
       .map(copy);
   }
 

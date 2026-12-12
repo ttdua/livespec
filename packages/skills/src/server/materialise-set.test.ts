@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { file } from "../testing/files.ts";
+import { file, must } from "../testing/files.ts";
 import { materialiseSet } from "./materialise-set.ts";
 import { buildLibrary, type BuiltLibrary } from "./test-support.ts";
 
@@ -20,6 +20,6 @@ describe("materialiseSet", () => {
     ] as const;
     const paths = await materialiseSet(built.deps, pinned);
     expect(paths.map((p) => p.name)).toEqual(["b", "a"]);
-    expect(await readFile(join(paths[1]!.path, "SKILL.md"), "utf8")).toBe("A");
+    expect(await readFile(join(must(paths[1]).path, "SKILL.md"), "utf8")).toBe("A");
   });
 });

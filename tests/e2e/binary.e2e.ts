@@ -13,7 +13,11 @@ function freePort(): Promise<number> {
   return new Promise((done, fail) => {
     const probe = createServer().listen(0, "127.0.0.1", () => {
       const address = probe.address();
-      probe.close(() => (typeof address === "object" && address ? done(address.port) : fail()));
+      probe.close(() =>
+        typeof address === "object" && address !== null
+          ? done(address.port)
+          : fail(new Error("probe server has no TCP address")),
+      );
     });
   });
 }

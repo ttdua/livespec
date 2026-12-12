@@ -27,11 +27,11 @@ describe("discoverSkills", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const by = Object.fromEntries(r.value.map((s) => [s.name, s]));
-    expect(Object.keys(by).sort()).toEqual(["a", "b", "inner"]);
-    expect(by.a?.files.map((f) => f.path).sort()).toEqual(["SKILL.md", "x.md"]);
+    expect(Object.keys(by).toSorted()).toEqual(["a", "b", "inner"]);
+    expect(by.a?.files.map((f) => f.path).toSorted()).toEqual(["SKILL.md", "x.md"]);
     expect(by.a?.dir).toBe("a");
     expect(by.b?.dir).toBe("nested/b");
-    expect(by.inner?.files.map((f) => f.path).sort()).toEqual(["SKILL.md", "z.md"]);
+    expect(by.inner?.files.map((f) => f.path).toSorted()).toEqual(["SKILL.md", "z.md"]);
   });
 
   test("one invalid skill fails with its path", () => {
@@ -42,8 +42,8 @@ describe("discoverSkills", () => {
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error.code).toBe("invalid-skill");
-    const issues = (r.error.details as { issues: { path: string }[] }).issues;
-    expect(issues.map((i) => i.path)).toContain("b/SKILL.md");
+    if (r.error.code !== "invalid-skill") throw new Error("expected invalid-skill");
+    expect(r.error.details.issues.map((i) => i.path)).toContain("b/SKILL.md");
   });
 
   test("no SKILL.md gives no-skills", () => {
@@ -58,7 +58,8 @@ describe("discoverSkills", () => {
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    const paths = (r.error.details as { issues: { path: string }[] }).issues.map((i) => i.path);
+    if (r.error.code !== "invalid-skill") throw new Error("expected invalid-skill");
+    const paths = r.error.details.issues.map((i) => i.path);
     expect(paths).toContain("a/SKILL.md");
     expect(paths).toContain("b/SKILL.md");
   });

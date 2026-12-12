@@ -32,7 +32,7 @@ export function scriptedTransport(...initial: ScriptedResponse[]): ScriptedTrans
       if (next !== "stall") return Promise.resolve(next);
       return new Promise<Response>((_resolve, reject) => {
         const abort = () => reject(new DOMException("aborted", "AbortError"));
-        if (init.signal?.aborted) abort();
+        if (init.signal?.aborted === true) abort();
         else init.signal?.addEventListener("abort", abort, { once: true });
       });
     },

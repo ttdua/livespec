@@ -1,4 +1,4 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { err, ok, type DomainError, type Result } from "@livespec/contracts";
 
 export type SettingsIssue = Readonly<{ path: string; message: string }>;
 
@@ -8,9 +8,7 @@ export type InvalidSettings = DomainError<"invalid-settings"> & {
 
 export function invalidSettings(issues: readonly SettingsIssue[]): InvalidSettings {
   const summary = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-  return domainError("invalid-settings", `invalid settings: ${summary}`, {
-    issues,
-  }) as InvalidSettings;
+  return { code: "invalid-settings", message: `invalid settings: ${summary}`, details: { issues } };
 }
 
 export class IssueCollector {

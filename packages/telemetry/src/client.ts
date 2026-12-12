@@ -1,4 +1,5 @@
 import type * as SentrySvelteKit from "@sentry/sveltekit";
+import * as v from "valibot";
 import { browserInitOptions } from "./init-options.ts";
 import { scrub, scrubLog } from "./scrub.ts";
 import type { TelemetrySettings } from "./settings.ts";
@@ -16,35 +17,38 @@ export type PageConfig = TelemetrySettings & { sentryTrace?: string; baggage?: s
 
 const CONFIG_ID = "livespec-telemetry";
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+/** The part of `Document` the page config is read from; a real `Document` satisfies it. */
+export type PageDocument = {
+  getElementById(id: string): { readonly textContent: string | null } | null;
+  querySelector(selector: string): { getAttribute(name: string): string | null } | null;
+};
 
-function metaContent(doc: Document, name: string): string | undefined {
+const settingsSchema = v.object({
+  dsn: v.pipe(v.string(), v.minLength(1)),
+  environment: v.string(),
+  release: v.optional(v.string()),
+  tracesSampleRate: v.pipe(v.number(), v.finite()),
+  logs: v.boolean(),
+});
+
+function metaContent(doc: PageDocument, name: string): string | undefined {
   return doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? undefined;
 }
 
-function parseSettings(raw: unknown): TelemetrySettings | undefined {
-  if (!isRecord(raw)) return undefined;
-  const { dsn, environment, release, tracesSampleRate, logs } = raw;
-  if (typeof dsn !== "string" || dsn === "" || typeof environment !== "string") return undefined;
-  if (typeof tracesSampleRate !== "number" || !Number.isFinite(tracesSampleRate)) return undefined;
-  if (typeof logs !== "boolean") return undefined;
-  if (release !== undefined && typeof release !== "string") return undefined;
-  return { dsn, environment, release, tracesSampleRate, logs };
-}
-
 /** Page settings plus trace meta; `undefined` when absent or malformed (never throws). */
-export function readPageConfig(doc: Document): PageConfig | undefined {
+export function readPageConfig(doc: PageDocument): PageConfig | undefined {
   const text = doc.getElementById(CONFIG_ID)?.textContent;
-  if (!text) return undefined;
+  if (text === undefined || text === null || text === "") return undefined;
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
     return undefined;
   }
-  const settings = parseSettings(raw);
-  if (settings === undefined) return undefined;
+  const parsed = v.safeParse(settingsSchema, raw);
+  if (!parsed.success) return undefined;
+  const { dsn, environment, release, tracesSampleRate, logs } = parsed.output;
+  const settings: TelemetrySettings = { dsn, environment, release, tracesSampleRate, logs };
   const sentryTrace = metaContent(doc, "sentry-trace");
   const baggage = metaContent(doc, "baggage");
   return {
@@ -61,7 +65,7 @@ let started: SentrySvelteKitModule | undefined;
  * The SDK's pageload span reads the page's `sentry-trace`/`baggage` meta tags itself.
  */
 export async function startBrowserTelemetry(
-  doc: Document,
+  doc: PageDocument,
   deps: { load?: () => Promise<SentrySvelteKitModule> } = {},
 ): Promise<boolean> {
   const config = readPageConfig(doc);

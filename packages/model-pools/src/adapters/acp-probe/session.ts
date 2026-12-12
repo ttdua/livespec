@@ -45,7 +45,7 @@ async function discover(agent: ClientContext, cwd: string): Promise<ProbeReport>
     const levels = selectByCategory(updated.configOptions, "thought_level");
     models.push({ id, thinkingLevels: levels === undefined ? [] : valuesOf(levels) });
   }
-  if (init.agentCapabilities?.sessionCapabilities?.close != null) {
+  if (init.agentCapabilities?.sessionCapabilities?.close !== undefined) {
     await agent.request("session/close", { sessionId: session.sessionId });
   }
   return { models };

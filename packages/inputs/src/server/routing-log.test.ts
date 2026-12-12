@@ -54,7 +54,7 @@ describe("routing records", () => {
       await s.routing.record(base({ evidence: [] })),
       await s.routing.record(base({ evidence: [""] })),
     ];
-    expect(results.map(code)).toEqual(Array(4).fill("invalid-routing"));
+    expect(results.map(code)).toEqual(Array.from({ length: 4 }, () => "invalid-routing"));
     expect(code(await s.routing.get(P1, "m-1"))).toBe("routing-not-found");
     expect(s.tracer.spans.at(-1)).toMatchObject({
       name: "routing.record",

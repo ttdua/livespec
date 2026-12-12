@@ -10,7 +10,7 @@ import type {
   StepKind,
   TimelineStep,
 } from "../domain/change.ts";
-import type { ChangesTables } from "../store/schema.ts";
+import type { ChangesDb } from "../store/schema.ts";
 
 /** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
 export type ChangeRepository = {
@@ -31,7 +31,7 @@ export type ChangeRepository = {
   board(projectId: ProjectId): Promise<number>;
 };
 
-export type ChangeRepositoryFactory = (db: Kysely<ChangesTables>) => ChangeRepository;
+export type ChangeRepositoryFactory = (db: Kysely<ChangesDb>) => ChangeRepository;
 
 export type PackFlows = {
   pin(projectId: ProjectId): Async<PackPin, "project-not-found" | "pack-not-installed">;

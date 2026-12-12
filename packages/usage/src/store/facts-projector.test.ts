@@ -1,5 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type EventOf,
+  type EventPayloads,
+  type EventType,
+} from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { computeWorkflowMetrics } from "../domain/metrics/index.ts";
@@ -17,20 +23,25 @@ afterAll(() => Promise.all(stores.map((s) => s.dispose())));
 async function setup() {
   const store = await createTestStore<DB>({ modules: [usageMigrations] });
   stores.push(store);
-  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector<DB>()]);
+  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector()]);
   return store.db;
 }
 
 const T = (hhmm: string) => new Date(`2026-12-01T${hhmm}:00.000Z`);
 
-function ev(type: EventType, id: string, payload: object, at = "10:00"): DomainEvent {
+function ev<E extends EventType>(
+  type: E,
+  id: string,
+  payload: EventPayloads[E],
+  at = "10:00",
+): EventOf<E> {
   return {
     id: idOf("event", id),
     type,
     occurredAt: T(at),
     projectId: idOf("project", "p1"),
     payload,
-  } as unknown as DomainEvent;
+  };
 }
 
 const c1 = idOf("change", "c1");
@@ -69,7 +80,7 @@ test("one row per relevant event for all seven types", async () => {
     ev("decider.decided", "e8", { decision: "session", entry: "x", failedEntries: ["a", "b"] }),
   );
   const f = await createFactRepository(db).list({ ...WINDOW });
-  expect(f.changes.map((c) => c.kind).sort()).toEqual([
+  expect(f.changes.map((c) => c.kind).toSorted()).toEqual([
     "abandoned",
     "created",
     "merged",

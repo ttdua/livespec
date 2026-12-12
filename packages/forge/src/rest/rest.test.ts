@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { messageOf, parseJson } from "./json.ts";
+import { parseJson } from "../parse-json.ts";
+import { messageOf } from "./json.ts";
 import { nextLink } from "./links.ts";
 import { summarise } from "./summary.ts";
 

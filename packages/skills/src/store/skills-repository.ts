@@ -1,6 +1,14 @@
 import type { Kysely, Selectable } from "kysely";
-import type { AgentId, PhaseKind, ProjectId, SessionId, SessionRole } from "@livespec/contracts";
-import type { SkillDelivery } from "@livespec/model-pools";
+import * as v from "valibot";
+import {
+  isOneOf,
+  PHASE_KINDS,
+  SESSION_ROLES,
+  type ProjectId,
+  type SessionId,
+} from "@livespec/contracts";
+import { SKILL_DELIVERIES } from "@livespec/model-pools";
+import { parseStoredJson, storedId } from "@livespec/store";
 import type {
   DeliveryItem,
   DeliveryRecord,
@@ -12,38 +20,43 @@ import type {
   SourceRecord,
   SourceSpec,
 } from "../domain/values.ts";
-import type { SkillsTables } from "./schema.ts";
+import type { SkillsDb, SkillsTables } from "./schema.ts";
 
 export type SkillsRepository = ReturnType<typeof skillsRepository>;
 
-/** Parses stored JSON; throws a defect naming the owner when it is not valid. */
-function parseJson(text: string, owner: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`corrupt ${owner}: invalid JSON`);
-  }
-}
+const SourceSpecSchema = v.variant("kind", [
+  v.object({ kind: v.literal("git"), url: v.string(), ref: v.string() }),
+  v.object({ kind: v.literal("folder"), path: v.string() }),
+]);
 
 function parseSpec(text: string, owner: string): SourceSpec {
-  const v = parseJson(text, owner) as Record<string, unknown> | null;
-  if (v !== null && typeof v === "object") {
-    if (v.kind === "git" && typeof v.url === "string" && typeof v.ref === "string") {
-      return { kind: "git", url: v.url, ref: v.ref };
-    }
-    if (v.kind === "folder" && typeof v.path === "string") return { kind: "folder", path: v.path };
-  }
-  throw new Error(`corrupt ${owner}: not a source spec`);
+  return parseStoredJson(SourceSpecSchema, text, owner);
 }
 
-function parseStrings<T extends string>(text: string | null, owner: string): readonly T[] | null {
+function parseStrings<const V extends readonly string[]>(
+  values: V,
+  text: string | null,
+  owner: string,
+): readonly V[number][] | null {
   if (text === null) return null;
-  const v = parseJson(text, owner);
-  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) {
-    throw new Error(`corrupt ${owner}: not an array of strings`);
-  }
-  return v as T[];
+  return parseStoredJson(v.array(v.picklist(values)), text, owner);
 }
+
+/** Reads one enum column; a stored value outside `values` is corruption, named by `owner`. */
+function stored<const V extends readonly string[]>(
+  values: V,
+  value: string,
+  what: string,
+  owner: string,
+): V[number] {
+  if (!isOneOf(values, value)) throw new Error(`corrupt ${owner}: unknown ${what} ${value}`);
+  return value;
+}
+
+const SKILL_KINDS = ["shared", "workflow"] as const;
+const ITEM_OUTCOMES = ["delivered", "not-delivered"] as const;
+const ITEM_REASONS = ["shadowed-by-pack", "path-exists", "link-failed"] as const;
+const WARNING_CODES = ["skill-collision", "path-exists", "link-failed"] as const;
 
 const toDate = (iso: string, owner: string): Date => {
   const d = new Date(iso);
@@ -68,7 +81,7 @@ const toSkill = (r: SkillsTables["skills"]): SkillRecord => ({
   orphaned: r.orphaned === 1,
 });
 
-export function skillsRepository(db: Kysely<SkillsTables>) {
+export function skillsRepository(db: Kysely<SkillsDb>) {
   return {
     async insertSource(spec: SourceSpec, revision: string, at: Date): Promise<number> {
       const row = await db
@@ -141,7 +154,7 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
     /** Appends the next version of a skill and returns its number. */
     async addVersion(
       name: string,
-      v: { contentHash: string; revision: string; at: Date },
+      source: { contentHash: string; revision: string; at: Date },
     ): Promise<number> {
       const last = await db
         .selectFrom("skill_versions")
@@ -154,9 +167,9 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         .values({
           name,
           version,
-          content_hash: v.contentHash,
-          revision: v.revision,
-          fetched_at: v.at.toISOString(),
+          content_hash: source.contentHash,
+          revision: source.revision,
+          fetched_at: source.at.toISOString(),
         })
         .execute();
       await db
@@ -247,8 +260,8 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         return {
           name: r.name,
           enabled: r.enabled === 1,
-          roles: parseStrings<SessionRole>(r.roles, `${owner} roles`),
-          phaseKinds: parseStrings<PhaseKind>(r.phase_kinds, `${owner} phase kinds`),
+          roles: parseStrings(SESSION_ROLES, r.roles, `${owner} roles`),
+          phaseKinds: parseStrings(PHASE_KINDS, r.phase_kinds, `${owner} phase kinds`),
         };
       });
     },
@@ -301,28 +314,33 @@ export function skillsRepository(db: Kysely<SkillsTables>) {
         .where("session_id", "=", sessionId)
         .orderBy("seq")
         .execute();
+      const owner = `delivery ${sessionId}`;
       return {
         sessionId,
-        projectId: head.project_id as ProjectId,
-        agentId: head.agent_id as AgentId,
-        role: head.role as SessionRole,
-        phaseKind: head.phase_kind as PhaseKind | null,
+        projectId: storedId("project", owner, head.project_id),
+        agentId: storedId("agent", owner, head.agent_id),
+        role: stored(SESSION_ROLES, head.role, "role", owner),
+        phaseKind:
+          head.phase_kind === null ? null : stored(PHASE_KINDS, head.phase_kind, "phase", owner),
         packVersionId: head.pack_version_id,
-        method: head.method as SkillDelivery,
+        method: stored(SKILL_DELIVERIES, head.method, "method", owner),
         worktreeDir: head.worktree_dir,
-        createdAt: toDate(head.created_at, `delivery ${sessionId}`),
+        createdAt: toDate(head.created_at, owner),
         items: items.map((i): DeliveryItem => ({
           position: i.position,
           name: i.name,
-          kind: i.kind as DeliveryItem["kind"],
+          kind: stored(SKILL_KINDS, i.kind, "kind", `${owner} item ${i.name}`),
           version: i.version,
           contentHash: i.content_hash,
           path: i.path,
-          outcome: i.outcome as DeliveryItem["outcome"],
-          reason: i.reason as DeliveryItem["reason"],
+          outcome: stored(ITEM_OUTCOMES, i.outcome, "outcome", `${owner} item ${i.name}`),
+          reason:
+            i.reason === null
+              ? null
+              : stored(ITEM_REASONS, i.reason, "reason", `${owner} item ${i.name}`),
         })),
         warnings: warnings.map((w): DeliveryWarning => ({
-          code: w.code as DeliveryWarning["code"],
+          code: stored(WARNING_CODES, w.code, "warning code", `${owner} warning ${w.skill}`),
           skill: w.skill,
           ...(w.path === null ? {} : { path: w.path }),
         })),

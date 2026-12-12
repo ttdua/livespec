@@ -1,3 +1,5 @@
+import { defined, stubServer, trackTimers } from "../support/helpers.ts";
+import type { Timers } from "../../../apps/web/src/lib/server/daemon/timers.ts";
 import { describe, expect, test } from "bun:test";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -34,8 +36,14 @@ function source(): Source {
   };
 }
 
-const wrap = (response: Response, intervalMs = 40) =>
-  withStreamHeartbeat(() => response, { intervalMs })(new Request("http://x/"), {} as never);
+const wrap = (response: Response, intervalMs = 40, timers?: Timers) =>
+  withStreamHeartbeat(() => response, { intervalMs, ...(timers === undefined ? {} : { timers }) })(
+    new Request("http://x/"),
+    stubServer(),
+  );
+
+const wrapBody = async (response: Response, intervalMs?: number, timers?: Timers) =>
+  defined((await wrap(response, intervalMs, timers)).body, "response body");
 
 /** Reads chunks in the background so each test can observe them over time. */
 function collect(body: ReadableStream<Uint8Array>) {
@@ -62,7 +70,7 @@ describe("withStreamHeartbeat", () => {
 
   test("writes a heartbeat after the idle interval", async () => {
     const s = source();
-    const out = collect((await wrap(new Response(s.stream, { headers: SSE }))).body!);
+    const out = collect(await wrapBody(new Response(s.stream, { headers: SSE })));
     await sleep(100);
     expect(out.chunks.length).toBeGreaterThanOrEqual(1);
     expect(out.chunks.every((c) => c === HB)).toBe(true);
@@ -72,7 +80,7 @@ describe("withStreamHeartbeat", () => {
 
   test("a chunk restarts the timer", async () => {
     const s = source();
-    const out = collect((await wrap(new Response(s.stream, { headers: SSE }), 400)).body!);
+    const out = collect(await wrapBody(new Response(s.stream, { headers: SSE }), 400));
     await sleep(200);
     s.push("data: 1\n\n");
     await sleep(200);
@@ -85,17 +93,17 @@ describe("withStreamHeartbeat", () => {
 
   test("chunk bytes and order are unchanged", async () => {
     const bytes = [new Uint8Array([0, 255, 10]), new Uint8Array([1, 2]), new Uint8Array([])];
-    const source = new ReadableStream<Uint8Array>({
+    const chunks = new ReadableStream<Uint8Array>({
       start(c) {
         for (const b of bytes) c.enqueue(b);
         c.close();
       },
     });
-    const body = (await wrap(new Response(source, { headers: SSE }), 10_000)).body!;
+    const body = await wrapBody(new Response(chunks, { headers: SSE }), 10_000);
     const seen: Uint8Array[] = [];
     for await (const chunk of body) seen.push(chunk);
     expect(seen).toEqual(bytes);
-    expect(seen[0]).toBe(bytes[0]!);
+    expect(seen[0]).toBe(defined(bytes[0]));
   });
 
   test("keeps status and headers", async () => {
@@ -121,7 +129,7 @@ describe("withStreamHeartbeat", () => {
 
   test("no heartbeat after the source closes", async () => {
     const s = source();
-    const out = collect((await wrap(new Response(s.stream, { headers: SSE }), 30)).body!);
+    const out = collect(await wrapBody(new Response(s.stream, { headers: SSE }), 30));
     s.close();
     expect(await out.done).toBe("closed");
     const count = out.chunks.length;
@@ -131,7 +139,7 @@ describe("withStreamHeartbeat", () => {
 
   test("source error surfaces and stops heartbeats", async () => {
     const s = source();
-    const out = collect((await wrap(new Response(s.stream, { headers: SSE }), 30)).body!);
+    const out = collect(await wrapBody(new Response(s.stream, { headers: SSE }), 30));
     s.fail(new Error("boom"));
     expect(await out.done).toBe("errored");
     const count = out.chunks.length;
@@ -141,7 +149,7 @@ describe("withStreamHeartbeat", () => {
 
   test("cancel reaches the source and stops heartbeats", async () => {
     const s = source();
-    const body = (await wrap(new Response(s.stream, { headers: SSE }), 30)).body!;
+    const body = await wrapBody(new Response(s.stream, { headers: SSE }), 30);
     const reader = body.getReader();
     expect((await reader.read()).value).toEqual(enc.encode(HB));
     const pendingRead = reader.read();
@@ -151,28 +159,15 @@ describe("withStreamHeartbeat", () => {
   });
 
   test("cancel during an idle wait leaves no pending timer", async () => {
-    const real = globalThis.setTimeout;
-    const live = new Set<unknown>();
-    globalThis.setTimeout = ((fn: () => void, ms?: number) => {
-      const id = real(() => (live.delete(id), fn()), ms);
-      live.add(id);
-      return id;
-    }) as unknown as typeof setTimeout;
-    const realClear = globalThis.clearTimeout;
-    globalThis.clearTimeout = ((id: never) => (live.delete(id), realClear(id))) as never;
-    try {
-      const s = source();
-      const body = (await wrap(new Response(s.stream, { headers: SSE }), 10_000)).body!;
-      const reader = body.getReader();
-      const pendingRead = reader.read();
-      await sleep(20);
-      expect(live.size).toBe(1);
-      await reader.cancel();
-      await pendingRead;
-      expect(live.size).toBe(0);
-    } finally {
-      globalThis.setTimeout = real;
-      globalThis.clearTimeout = realClear;
-    }
+    const timers = trackTimers();
+    const s = source();
+    const body = await wrapBody(new Response(s.stream, { headers: SSE }), 10_000, timers);
+    const reader = body.getReader();
+    const pendingRead = reader.read();
+    await sleep(20);
+    expect(timers.live.size).toBe(1);
+    await reader.cancel();
+    await pendingRead;
+    expect(timers.live.size).toBe(0);
   });
 });

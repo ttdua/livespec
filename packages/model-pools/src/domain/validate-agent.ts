@@ -1,4 +1,4 @@
-import { isOneOf, parseId, type AgentId, type Result } from "@livespec/contracts";
+import { err, isOneOf, ok, parseId, type AgentId, type Result } from "@livespec/contracts";
 import { isPositiveInteger, isStringArray, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidAgent, type InvalidAgent } from "./issues.ts";
 import {
@@ -6,7 +6,6 @@ import {
   SKILL_DELIVERIES,
   type AgentPatch,
   type NewAgentInput,
-  type SkillDelivery,
   type WorkerAgent,
 } from "./values.ts";
 
@@ -35,26 +34,28 @@ type CheckedFields = Pick<
 >;
 
 /**
- * Validates the editable fields and returns them narrowed. The narrowing is only
- * meaningful when `c` has no issues; callers must call `c.finish` before using the value.
+ * Validates the editable fields and returns them narrowed, or `undefined` after
+ * reporting every defect to `c`.
  */
-function checkFields(c: IssueCollector, f: AgentFields): CheckedFields {
-  if (!nonEmpty(f.command)) c.at("command", "must be a non-empty string");
-  if (!isStringArray(f.args)) c.at("args", "must be an array of strings");
-  if (!isOneOf(SKILL_DELIVERIES, f.skillDelivery)) {
+function checkFields(c: IssueCollector, f: AgentFields): CheckedFields | undefined {
+  const { command, args, skillDelivery, sessionLimit, enabled } = f;
+  if (!nonEmpty(command)) c.at("command", "must be a non-empty string");
+  if (!isStringArray(args)) c.at("args", "must be an array of strings");
+  if (!isOneOf(SKILL_DELIVERIES, skillDelivery)) {
     c.at("skillDelivery", `must be one of ${SKILL_DELIVERIES.join(", ")}`);
   }
-  if (!isPositiveInteger(f.sessionLimit)) {
-    c.at("sessionLimit", "must be an integer of at least 1");
+  if (!isPositiveInteger(sessionLimit)) c.at("sessionLimit", "must be an integer of at least 1");
+  if (typeof enabled !== "boolean") c.at("enabled", "must be a boolean");
+  if (
+    !nonEmpty(command) ||
+    !isStringArray(args) ||
+    !isOneOf(SKILL_DELIVERIES, skillDelivery) ||
+    !isPositiveInteger(sessionLimit) ||
+    typeof enabled !== "boolean"
+  ) {
+    return undefined;
   }
-  if (typeof f.enabled !== "boolean") c.at("enabled", "must be a boolean");
-  return {
-    command: f.command as string,
-    args: f.args as readonly string[],
-    skillDelivery: f.skillDelivery as SkillDelivery,
-    sessionLimit: f.sessionLimit as number,
-    enabled: f.enabled as boolean,
-  };
+  return { command, args: [...args], skillDelivery, sessionLimit, enabled };
 }
 
 export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, InvalidAgent> {
@@ -67,7 +68,8 @@ export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, Invali
     sessionLimit: raw.sessionLimit,
     enabled: raw.enabled ?? true,
   });
-  return c.finish(() => ({ ...fields, args: [...fields.args], id: id as AgentId }), invalidAgent);
+  if (id === undefined || fields === undefined) return err(invalidAgent(c.issues));
+  return ok({ ...fields, id });
 }
 
 export function validateAgentPatch(
@@ -82,5 +84,6 @@ export function validateAgentPatch(
     sessionLimit: patch.sessionLimit ?? agent.sessionLimit,
     enabled: patch.enabled ?? agent.enabled,
   });
-  return c.finish(() => ({ ...agent, ...fields, args: [...fields.args] }), invalidAgent);
+  if (fields === undefined) return err(invalidAgent(c.issues));
+  return ok({ ...agent, ...fields });
 }

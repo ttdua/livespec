@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { ROOT, readJson, type PackageJson } from "./helpers";
+import { ROOT, readJson, packageJson } from "./helpers";
 
 test("web app is configured in vite.config.ts only", () => {
   expect(existsSync(`${ROOT}/apps/web/vite.config.ts`)).toBe(true);
@@ -16,7 +16,7 @@ test("vite config enables runes, async and remote functions", async () => {
 });
 
 test("#lib resolves through package imports", async () => {
-  const pkg = await readJson<PackageJson>("apps/web/package.json");
+  const pkg = await readJson("apps/web/package.json", packageJson);
   expect(pkg.imports).toEqual({
     "#lib": "./src/lib/index.ts",
     "#lib/*": "./src/lib/*",

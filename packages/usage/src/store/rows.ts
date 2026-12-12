@@ -4,15 +4,9 @@ import {
   PHASE_KINDS,
   SESSION_ROLES,
   isOneOf,
-  type AgentId,
-  type ChangeId,
-  type ProjectId,
-  type SessionId,
-  type ShapingId,
-  type UnitId,
   type UsageRecord,
-  type UsageRecordId,
 } from "@livespec/contracts";
+import { storedId } from "@livespec/store";
 import type { Insertable } from "kysely";
 import type { UsageRecordRow, UsageRecordsTable } from "./schema.ts";
 
@@ -47,6 +41,7 @@ export function recordToRow(r: UsageRecord): Insertable<UsageRecordsTable> {
 }
 
 export function rowToRecord(row: UsageRecordRow): UsageRecord {
+  const owner = `usage record ${row.id}`;
   if (!isOneOf(ROLES, row.role)) throw corrupt(row.id, "role", row.role);
   if (row.phase_kind !== null && !isOneOf(PHASE_KINDS, row.phase_kind)) {
     throw corrupt(row.id, "phase", row.phase_kind);
@@ -58,16 +53,16 @@ export function rowToRecord(row: UsageRecordRow): UsageRecord {
     throw corrupt(row.id, "effort", row.effort);
   }
   return {
-    id: row.id as UsageRecordId,
+    id: storedId("usage-record", owner, row.id),
     at: new Date(row.at),
-    projectId: row.project_id as ProjectId,
-    ...(row.shaping_id === null ? {} : { shapingId: row.shaping_id as ShapingId }),
-    ...(row.change_id === null ? {} : { changeId: row.change_id as ChangeId }),
-    ...(row.unit_id === null ? {} : { unitId: row.unit_id as UnitId }),
-    ...(row.session_id === null ? {} : { sessionId: row.session_id as SessionId }),
+    projectId: storedId("project", owner, row.project_id),
+    ...(row.shaping_id === null ? {} : { shapingId: storedId("shaping", owner, row.shaping_id) }),
+    ...(row.change_id === null ? {} : { changeId: storedId("change", owner, row.change_id) }),
+    ...(row.unit_id === null ? {} : { unitId: storedId("unit", owner, row.unit_id) }),
+    ...(row.session_id === null ? {} : { sessionId: storedId("session", owner, row.session_id) }),
     role: row.role,
     ...(row.phase_kind === null ? {} : { phaseKind: row.phase_kind }),
-    ...(row.agent_id === null ? {} : { agentId: row.agent_id as AgentId }),
+    ...(row.agent_id === null ? {} : { agentId: storedId("agent", owner, row.agent_id) }),
     modelId: row.model_id,
     ...(row.tier === null ? {} : { tier: row.tier }),
     ...(row.effort === null ? {} : { effort: row.effort }),

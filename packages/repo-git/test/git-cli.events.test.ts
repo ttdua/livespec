@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ProjectId } from "@livespec/contracts";
+import { idOf, isRecord } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
 import { GitCli, RepoWorkspace, bunCommandRunner, type CommandRunner } from "../src/index.ts";
 import { cliSubject } from "./support/subject.ts";
@@ -39,7 +39,11 @@ function expectOrderedProgress(events: readonly { type: string; payload: unknown
   expect(progress.length).toBeGreaterThan(0);
   const seen = new Map<string, number>();
   for (const { payload } of progress) {
-    const { phase, percent } = payload as { phase: string; percent: number };
+    if (!isRecord(payload)) throw new Error("progress payload is not an object");
+    const { phase, percent } = payload;
+    if (typeof phase !== "string" || typeof percent !== "number") {
+      throw new Error("progress payload lacks phase or percent");
+    }
     expect(PHASES).toContain(phase);
     expect(Number.isInteger(percent) && percent >= 0 && percent <= 100).toBe(true);
     expect(percent).toBeGreaterThanOrEqual(seen.get(phase) ?? 0);
@@ -65,7 +69,7 @@ test("opening a project over authenticated http publishes events without the tok
     {
       url: server.url("acme/app"),
       auth: { username: USER, token: TOKEN },
-      events: { projectId: "project-1" as ProjectId, host: "localhost" },
+      events: { projectId: idOf("project", "project-1"), host: "localhost" },
     },
   );
   expect(result.ok).toBe(true);
@@ -96,7 +100,7 @@ test("aborting a hanging real clone cancels it, leaves no directory and allows a
   const pending = ws.openProject(ref, {
     url: s.remoteUrl,
     signal: controller.signal,
-    events: { projectId: "project-1" as ProjectId, host: "localhost" },
+    events: { projectId: idOf("project", "project-1"), host: "localhost" },
   });
   setTimeout(() => controller.abort(), 300);
   const result = await pending;

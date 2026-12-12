@@ -1,4 +1,4 @@
-import { idOf, type ChangeId, type DomainEvent, type EventId } from "@livespec/contracts";
+import { idOf, type ChangeId, type DomainEvent } from "@livespec/contracts";
 import type { Change, ChangeState, Flow, PackPin } from "./change.ts";
 import type { Facts } from "./decision.ts";
 
@@ -22,7 +22,7 @@ export const NOW = new Date(Date.UTC(2026, 11, 20, 10));
 
 export function facts(actor: Facts["actor"] = "user"): Facts {
   let n = 0;
-  return { now: NOW, actor, eventId: () => idOf("event", `e-${++n}`) as EventId };
+  return { now: NOW, actor, eventId: () => idOf("event", `e-${++n}`) };
 }
 
 export const types = (events: readonly DomainEvent[]): string[] => events.map((e) => e.type);
@@ -42,6 +42,13 @@ export function notStarted(over: Partial<Change> = {}): Change {
   };
 }
 
+/** A started state that lost its main session. */
+export function withoutMainSession(change: Change): Extract<ChangeState, { stage: "started" }> {
+  if (change.state.stage !== "started") throw new Error("expected a started change");
+  const { mainSession: _dropped, ...rest } = change.state;
+  return rest;
+}
+
 export function startedAt(
   phaseId: string,
   over: {
@@ -50,7 +57,8 @@ export function startedAt(
     change?: Partial<Change>;
   } = {},
 ): Change {
-  const phase = FLOW.phases.find((p) => p.id === phaseId)!;
+  const phase = FLOW.phases.find((p) => p.id === phaseId);
+  if (phase === undefined) throw new Error(`unknown phase in the test flow: ${phaseId}`);
   return notStarted({
     state: {
       stage: "started",

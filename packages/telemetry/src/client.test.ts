@@ -3,13 +3,14 @@ import {
   browserHandleError,
   readPageConfig,
   startBrowserTelemetry,
+  type PageDocument,
   type SentrySvelteKitModule,
 } from "./client.ts";
 
-type StubDoc = { json?: string; meta?: Record<string, string> };
+type StubDoc = { json?: string | undefined; meta?: Record<string, string> };
 
-/** Minimal `Document`: the config script element and `<meta>` lookups. */
-function stubDoc({ json, meta = {} }: StubDoc): Document {
+/** Minimal page document: the config script element and `<meta>` lookups. */
+function stubDoc({ json, meta = {} }: StubDoc): PageDocument {
   return {
     getElementById: (id: string) =>
       id === "livespec-telemetry" && json !== undefined ? { textContent: json } : null,
@@ -18,7 +19,7 @@ function stubDoc({ json, meta = {} }: StubDoc): Document {
       const content = meta[name];
       return content === undefined ? null : { getAttribute: () => content };
     },
-  } as unknown as Document;
+  };
 }
 
 const page = {
@@ -37,8 +38,8 @@ function stubSentry() {
     init: mock((_options: unknown) => undefined),
     browserTracingIntegration: mock(() => tracing),
     captureException: mock((_e: unknown) => "id"),
-  };
-  return { sentry, tracing, module: sentry as unknown as SentrySvelteKitModule };
+  } satisfies SentrySvelteKitModule;
+  return { sentry, tracing, module: sentry };
 }
 
 describe("readPageConfig", () => {
@@ -86,7 +87,7 @@ describe("startBrowserTelemetry", () => {
     });
     expect(await startBrowserTelemetry(doc, { load: async () => module })).toBe(true);
     expect(sentry.init).toHaveBeenCalledTimes(1);
-    const options = sentry.init.mock.calls[0]?.[0] as Record<string, unknown>;
+    const options = sentry.init.mock.calls[0]?.[0];
     expect(options).toMatchObject({
       dsn: page.dsn,
       environment: "prod",
@@ -95,7 +96,7 @@ describe("startBrowserTelemetry", () => {
       sendDefaultPii: false,
       initialScope: { tags: { service: "browser" } },
     });
-    expect(options.integrations).toEqual([tracing]);
+    expect(options).toMatchObject({ integrations: [tracing] });
     // Trace meta never goes into init options: the SDK's pageload span reads the tags itself.
     expect(JSON.stringify(options)).not.toContain(TRACE);
   });

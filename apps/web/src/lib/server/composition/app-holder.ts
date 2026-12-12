@@ -1,17 +1,19 @@
 import type { Scope } from "@livespec/di";
 
-const KEY = Symbol.for("livespec.app");
-type Holder = { [KEY]?: Scope };
+declare global {
+  // `var` is the only way to type a globalThis property
+  var __livespecApp: Scope | undefined;
+}
 
 /** Stores the app scope process-wide (shared across bundled module copies). */
 export function installApp(scope: Scope): void {
-  (globalThis as Holder)[KEY] = scope;
+  globalThis.__livespecApp = scope;
 }
 
 export function currentApp(): Scope | undefined {
-  return (globalThis as Holder)[KEY];
+  return globalThis.__livespecApp;
 }
 
 export function uninstallApp(): void {
-  delete (globalThis as Holder)[KEY];
+  globalThis.__livespecApp = undefined;
 }

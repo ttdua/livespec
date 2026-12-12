@@ -1,3 +1,5 @@
+import * as v from "valibot";
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
 import { ManualClock, noopLogger, noopTracer } from "@livespec/contracts/fakes";
@@ -45,9 +47,8 @@ describe("createGithubForgeFactory", () => {
     const forge = f.forConnection(github);
     if (!forge.ok) throw new Error("expected a forge");
     await forge.value.createIssue(REPO, { title: "T", body: "B" });
-    expect(JSON.parse(requests[0]!.body ?? "{}").body).toBe(
-      "🤖 Written by the livespec agent on behalf of @bob.\n\nB",
-    );
+    const sent = v.parse(v.object({ body: v.string() }), JSON.parse(nth(requests, 0).body ?? "{}"));
+    expect(sent.body).toBe("🤖 Written by the livespec agent on behalf of @bob.\n\nB");
   });
 
   test("a Gitea connection is invalid", () => {

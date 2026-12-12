@@ -21,11 +21,12 @@ test("docs migration sorts after every earlier module migration", () => {
 });
 
 // Forge as it was when `docs` merged: the later scope report migration is not part of it.
+const connectionsMigration = forgeMigrations.migrations["202612070100_forge_create_connections"];
+if (connectionsMigration === undefined) throw new Error("forge connections migration is missing");
 const forgeThenDocs = {
   module: forgeMigrations.module,
   migrations: {
-    "202612070100_forge_create_connections":
-      forgeMigrations.migrations["202612070100_forge_create_connections"]!,
+    "202612070100_forge_create_connections": connectionsMigration,
   },
 };
 

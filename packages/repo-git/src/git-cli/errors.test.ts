@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import type { GitErrorCode } from "@livespec/contracts";
 import { mapGitError } from "./errors.ts";
 
-const table: [string, string][] = [
+const table: [string, GitErrorCode][] = [
   ["fatal: a branch named 'x' already exists", "exists"],
   ["fatal: destination path 'd' already exists and is not an empty directory.", "exists"],
   ["fatal: not a git repository", "not-found"],
@@ -19,7 +20,7 @@ const table: [string, string][] = [
 describe("mapGitError", () => {
   for (const [stderr, code] of table) {
     test(`${stderr} -> ${code}`, () => {
-      expect(mapGitError(stderr)).toBe(code as never);
+      expect(mapGitError(stderr)).toBe(code);
     });
   }
 

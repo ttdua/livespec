@@ -1,9 +1,13 @@
-import { parseId } from "@livespec/contracts";
-import type { ProjectService } from "@livespec/projects";
+import { parseId, type ProjectId, type Result } from "@livespec/contracts";
+
+/** What `projectSummary` reads of the project service. */
+export type ProjectLookup = {
+  get(id: ProjectId): Promise<Result<{ repo: { owner: string; name: string } }, unknown>>;
+};
 
 /** `{ id, name: "owner/name" }`, or `null` when `raw` is malformed or names no project. */
 export async function projectSummary(
-  projects: ProjectService,
+  projects: ProjectLookup,
   raw: string,
 ): Promise<{ id: string; name: string } | null> {
   const id = parseId("project", raw);

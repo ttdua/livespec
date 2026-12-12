@@ -55,8 +55,7 @@ export type RoutingDecision = (typeof ROUTING_DECISIONS)[number];
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 // Compile-time guard: the inputs vocabulary must match the contracts event vocabulary.
-const routedDecisionMatches: Same<RoutingDecision, RoutedDecision> = true;
-void routedDecisionMatches;
+true satisfies Same<RoutingDecision, RoutedDecision>;
 
 export type Routing = {
   readonly decision: RoutingDecision;

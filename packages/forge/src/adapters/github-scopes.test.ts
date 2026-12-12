@@ -1,3 +1,5 @@
+import { fetchStub } from "../../test/support/fetch-stub.ts";
+import { nth } from "../../test/support/lookup.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ForgeErrorCode } from "../ports.ts";
 import { createGithubScopes } from "./github-scopes.ts";
@@ -62,9 +64,9 @@ describe("github scopes", () => {
   });
 
   test("closed port is unavailable", async () => {
-    const refused = (async () => {
+    const refused = fetchStub(async () => {
       throw new TypeError("Unable to connect. Is the computer able to access the url?");
-    }) as unknown as typeof fetch;
+    });
     const r = await createGithubScopes({ fetch: refused }).read("github.com", TOKEN);
     expect(!r.ok && r.error.code).toBe("unavailable");
     expect(JSON.stringify(r)).not.toContain(TOKEN);
@@ -72,10 +74,10 @@ describe("github scopes", () => {
 
   test("Enterprise host API", async () => {
     const seen: { url: string; init: RequestInit | undefined }[] = [];
-    const fake = (async (input: unknown, init?: RequestInit) => {
-      seen.push({ url: String(input), init });
+    const fake = fetchStub(async (input, init) => {
+      seen.push({ url: input instanceof Request ? input.url : String(input), init });
       return new Response("{}");
-    }) as unknown as typeof fetch;
+    });
     const scopes = createGithubScopes({ fetch: fake });
     await scopes.read("ghe.example", TOKEN);
     await scopes.read("github.com", TOKEN);
@@ -88,7 +90,7 @@ describe("github scopes", () => {
 
   test("a redirect is not followed", async () => {
     const target = serve(() => new Response("{}"));
-    const targetUrl = `http://localhost:${servers[0]!.port}/stolen`;
+    const targetUrl = `http://localhost:${nth(servers, 0).port}/stolen`;
     const { scopes } = serve(
       () => new Response("", { status: 302, headers: { Location: targetUrl } }),
     );

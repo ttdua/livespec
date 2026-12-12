@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { bodyOf } from "../support/helpers.ts";
 import { IDLE_TIMEOUT_SECONDS } from "../../../apps/web/src/lib/server/daemon/serve-options.ts";
 import { HEARTBEAT_INTERVAL_MS } from "../../../apps/web/src/lib/server/daemon/stream-heartbeat.ts";
 import { launchServer, remoteUrl } from "../../support/web-binary.ts";
@@ -14,7 +15,7 @@ const REFS = [[1], { kind: 2, id: 3 }, "unknown", "a"];
 /** Reads a live stream in the background, counting SSE frames (split on a blank line). */
 function watch(response: Response) {
   const seen = { data: 0, comments: 0, closed: false };
-  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  const reader = bodyOf(response).getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   void (async () => {

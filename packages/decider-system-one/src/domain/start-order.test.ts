@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { DeciderEntry } from "./entry.ts";
 import { startOrder } from "./start-order.ts";
+import { defined } from "../testing/defined.ts";
 
 function entry(id: string, position: number, enabled = true): DeciderEntry {
   return {
@@ -31,7 +32,7 @@ test("round-robin over A, B, C gives A, B, C then A", () => {
   const starts: string[] = [];
   for (let i = 0; i < 4; i++) {
     const result = startOrder(abc, "round-robin", last, noRandom);
-    starts.push(result.startId!);
+    starts.push(defined(result.startId));
     last = result.startId;
   }
   expect(starts).toEqual(["A", "B", "C", "A"]);
@@ -44,7 +45,7 @@ test("round-robin wraps the order and asks each entry once", () => {
 
 test("random starts at the index the source returns, then the next", () => {
   const source = [1, 2];
-  const random = () => source.shift()!;
+  const random = () => defined(source.shift());
   expect(startOrder(abc, "random", undefined, random).startId).toBe("B");
   expect(startOrder(abc, "random", undefined, random).startId).toBe("C");
 });

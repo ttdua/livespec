@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   ok,
   type Async,
@@ -10,7 +11,7 @@ import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import type { TokenSource } from "../services/token-source.ts";
 import type { FetchFn } from "../rest/fetch.ts";
-import { createExchange, type SendOutcome } from "../rest/retry.ts";
+import { createExchange, type Expected, type RestAnswer, type SendOutcome } from "../rest/retry.ts";
 import { nextLink } from "../rest/links.ts";
 
 export type { FetchFn };
@@ -36,26 +37,24 @@ export type GithubRequest = {
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?: unknown;
-  /** A status listed here is returned as an answer instead of a failure. */
-  readonly expect?: readonly number[];
 };
 
-export type GithubAnswer<T> = {
-  readonly status: number;
-  readonly headers: Headers;
-  /** `undefined` for an empty body. */
-  readonly body: T;
+export type GithubAnswer<T, E = never> = RestAnswer<T, E>;
+
+/** What `all` reads from every page: the schema turns a page body into its items. */
+export type GithubPage<T> = {
+  readonly atCap: "truncate" | "fail";
+  readonly schema: v.GenericSchema<unknown, readonly T[]>;
 };
 
 export interface GithubHttp {
-  request<T>(r: GithubRequest): Async<GithubAnswer<T>, ForgeErrorCode>;
-  all<T>(
+  /** A body that does not satisfy its schema is `unavailable`. */
+  request: <T, E = never>(
     r: GithubRequest,
-    opts: {
-      readonly atCap: "truncate" | "fail";
-      readonly items?: (body: unknown) => readonly T[];
-    },
-  ): Async<readonly T[], ForgeErrorCode>;
+    schema: v.GenericSchema<unknown, T>,
+    expected?: Expected<E>,
+  ) => Async<GithubAnswer<T, E>, ForgeErrorCode>;
+  all: <T>(r: GithubRequest, page: GithubPage<T>) => Async<readonly T[], ForgeErrorCode>;
 }
 
 export const githubApiBase = (host: string): string =>
@@ -113,7 +112,7 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
     }
   }
 
-  const { fail, answer, itemsOf } = createExchange<GithubRequest>({
+  const { fail, answer } = createExchange<GithubRequest>({
     label: "GitHub",
     logName: "github request",
     connection: opts.connection,
@@ -127,40 +126,27 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
 
   async function all<T>(
     r: GithubRequest,
-    page: {
-      readonly atCap: "truncate" | "fail";
-      readonly items?: (body: unknown) => readonly T[];
-    },
+    page: GithubPage<T>,
   ): Async<readonly T[], ForgeErrorCode> {
-    const request: GithubRequest = {
-      ...r,
-      query: { per_page: "100", ...r.query },
-      expect: undefined,
-    };
+    const request: GithubRequest = { ...r, query: { per_page: "100", ...r.query } };
     const collected: T[] = [];
-    let url: string | undefined = buildUrl(base, request);
-    for (let n = 1; url !== undefined; n++) {
-      const res = await answer<unknown>(request, url);
+    let url = buildUrl(base, request);
+    for (let n = 1; ; n++) {
+      const res = await answer(request, url, page.schema);
       if (!res.ok) return res;
-      const items = itemsOf(r, res.value.body, page.items);
-      if (!items.ok) return items;
-      collected.push(...items.value);
+      collected.push(...res.value.body);
       const next = nextLink(res.value.headers);
-      if (next === undefined) break;
+      if (next === undefined) return ok(collected);
       if (!sameOrigin(next, base)) {
         return fail("unavailable", `GitHub ${r.op} paginated to another origin`);
       }
       if (n >= MAX_PAGES) {
-        if (page.atCap === "truncate") break;
+        if (page.atCap === "truncate") return ok(collected);
         return fail("unavailable", `GitHub ${r.op} has more than ${MAX_PAGES} pages`);
       }
       url = next;
     }
-    return ok(collected);
   }
 
-  return {
-    request: <T>(r: GithubRequest) => answer<T>(r, buildUrl(base, r)),
-    all,
-  };
+  return { request: (r, schema, expected) => answer(r, buildUrl(base, r), schema, expected), all };
 }

@@ -1,5 +1,7 @@
+import type * as v from "valibot";
 import { DraftBuffer, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
+import { readStoredDraft } from "../schemas/stored-draft.ts";
 
 export interface DialogDraft<T> {
   /** The draft being edited; `undefined` when none exists. */
@@ -16,13 +18,15 @@ const save = <T>(entry: DraftEntry<T> | undefined): void => {
 
 class DialogDraftState<T> implements DialogDraft<T> {
   readonly #key: () => string;
+  readonly #schema: v.GenericSchema<unknown, T>;
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
   #local = $state<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(key: () => string) {
+  constructor(key: () => string, schema: v.GenericSchema<unknown, T>) {
     this.#key = key;
+    this.#schema = schema;
     this.#stored = $derived(getDraft(key()));
     // Teardown runs when the dialog unmounts on close: flush what the debounce still holds.
     $effect(() => () => this.#flush());
@@ -30,7 +34,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
 
   get value(): T | undefined {
     if (this.#local?.key === this.#key()) return this.#local.value;
-    return (this.#stored.current ?? undefined) as T | undefined;
+    return readStoredDraft(this.#schema, this.#stored.current);
   }
 
   set = (value: T): void => {
@@ -57,6 +61,10 @@ class DialogDraftState<T> implements DialogDraft<T> {
   }
 }
 
-export function useDialogDraft<T>(key: () => string): DialogDraft<T> {
-  return new DialogDraftState<T>(key);
+/** `schema` validates the stored JSON; a value that fails it reads as no draft. */
+export function useDialogDraft<T>(
+  key: () => string,
+  schema: v.GenericSchema<unknown, T>,
+): DialogDraft<T> {
+  return new DialogDraftState<T>(key, schema);
 }

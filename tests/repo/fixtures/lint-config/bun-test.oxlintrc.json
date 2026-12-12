@@ -1,0 +1,4 @@
+{
+  "jsPlugins": ["../../../../scripts/lint/livespec-plugin.ts"],
+  "rules": { "livespec/await-async-expect": "error" }
+}

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { AgentId, ProjectId, SessionId } from "@livespec/contracts";
+import { idOf } from "@livespec/contracts";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import type { DeliveryRecord } from "../domain/values.ts";
+import { must } from "../testing/files.ts";
 import { skillsMigrations } from "./migrations.ts";
 import type { SkillsTables } from "./schema.ts";
 import { skillsRepository } from "./skills-repository.ts";
@@ -72,7 +73,7 @@ describe("skills repository", () => {
   });
 
   test("settings: none gives [], put replaces, delete removes", async () => {
-    const p = "project_1" as ProjectId;
+    const p = idOf("project", "project_1");
     expect(await repo.settings(p)).toEqual([]);
     await repo.putSetting(p, {
       name: "a",
@@ -90,9 +91,9 @@ describe("skills repository", () => {
 
   test("delivery record round trip keeps item order and warnings", async () => {
     const record: DeliveryRecord = {
-      sessionId: "session_1" as SessionId,
-      projectId: "project_1" as ProjectId,
-      agentId: "agent_1" as AgentId,
+      sessionId: idOf("session", "session_1"),
+      projectId: idOf("project", "project_1"),
+      agentId: idOf("agent", "agent_1"),
       role: "implementer",
       phaseKind: null,
       packVersionId: null,
@@ -131,12 +132,78 @@ describe("skills repository", () => {
     const got = await repo.findDelivery(record.sessionId);
     expect(got?.items.map((i) => i.position)).toEqual([0, 1]);
     expect(got?.warnings).toEqual(record.warnings);
-    expect(got).toEqual({ ...record, items: [record.items[1]!, record.items[0]!] });
+    expect(got).toEqual({ ...record, items: [must(record.items[1]), must(record.items[0])] });
+  });
+
+  test("a corrupt delivery enum column throws naming the delivery", async () => {
+    const sessionId = idOf("session", "session_bad");
+    await repo.insertDelivery({
+      sessionId,
+      projectId: idOf("project", "project_1"),
+      agentId: idOf("agent", "agent_1"),
+      role: "implementer",
+      phaseKind: null,
+      packVersionId: null,
+      method: "project-dir",
+      worktreeDir: "/wt",
+      createdAt: AT,
+      items: [],
+      warnings: [],
+    });
+    await sql`update skill_deliveries set role = 'wizard' where session_id = ${sessionId}`.execute(
+      store.db,
+    );
+    await expect(repo.findDelivery(sessionId)).rejects.toThrow(
+      "corrupt delivery session_bad: unknown role wizard",
+    );
+  });
+
+  test("a corrupt stored agent id throws naming the delivery", async () => {
+    const sessionId = idOf("session", "session_bad");
+    await repo.insertDelivery({
+      sessionId,
+      projectId: idOf("project", "project_1"),
+      agentId: idOf("agent", "agent_1"),
+      role: "implementer",
+      phaseKind: null,
+      packVersionId: null,
+      method: "project-dir",
+      worktreeDir: "/wt",
+      createdAt: AT,
+      items: [],
+      warnings: [],
+    });
+    await sql`update skill_deliveries set agent_id = 'bad id' where session_id = ${sessionId}`.execute(
+      store.db,
+    );
+    await expect(repo.findDelivery(sessionId)).rejects.toThrow(
+      "corrupt delivery session_bad: invalid agent id",
+    );
+  });
+
+  test("a corrupt setting role throws naming the setting", async () => {
+    const p = idOf("project", "project_1");
+    await repo.putSetting(p, {
+      name: "a",
+      enabled: true,
+      roles: ["implementer"],
+      phaseKinds: null,
+    });
+    await sql`update project_skill_settings set roles = '["wizard"]'`.execute(store.db);
+    await expect(repo.settings(p)).rejects.toThrow("corrupt setting project_1/a roles");
   });
 
   test("a corrupt spec throws and names the source id", async () => {
     const id = await repo.insertSource(GIT, "r1", AT);
     await sql`update skill_sources set spec = '{nope' where id = ${id}`.execute(store.db);
     await expect(repo.findSource(id)).rejects.toThrow(`source ${id}`);
+  });
+
+  test("a spec of valid JSON but the wrong shape throws and names the source id", async () => {
+    const id = await repo.insertSource(GIT, "r1", AT);
+    await sql`update skill_sources set spec = '{"kind":"git","url":1}' where id = ${id}`.execute(
+      store.db,
+    );
+    await expect(repo.findSource(id)).rejects.toThrow(`corrupt source ${id}: url:`);
   });
 });

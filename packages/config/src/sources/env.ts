@@ -1,5 +1,5 @@
 import { err, ok, type Result } from "@livespec/contracts";
-import type { PartialSettings, Scalar } from "../app-config.ts";
+import type { PartialSettings } from "../app-config.ts";
 import type { ConfigIssue } from "../errors.ts";
 import { FIELDS, fieldPath } from "../fields.ts";
 
@@ -18,7 +18,7 @@ export function readEnv(
       continue;
     }
     const section = (settings[field.section] ??= {});
-    section[field.prop] = parsed.value as Scalar;
+    section[field.prop] = parsed.value;
   }
   return issues.length > 0 ? err(issues) : ok(settings);
 }

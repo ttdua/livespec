@@ -28,17 +28,17 @@ import type { WalkResult } from "./walk.ts";
 type Deps = { ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
 
 export type Decisions = {
-  session(
+  session: (
     req: SessionDecisionRequest,
     ctx: DecisionContext,
     rules: () => SessionDecision,
-  ): DecisionResult<SessionDecision>;
-  buildMode(
+  ) => DecisionResult<SessionDecision>;
+  buildMode: (
     req: BuildModeRequest,
     ctx: DecisionContext,
     rules: () => BuildModeDecision,
-  ): DecisionResult<BuildModeDecision>;
-  scoring(req: ModelScoringRequest, ctx: DecisionContext): DecisionResult<ModelScoring>;
+  ) => DecisionResult<BuildModeDecision>;
+  scoring: (req: ModelScoringRequest, ctx: DecisionContext) => DecisionResult<ModelScoring>;
 };
 
 /** An entry answer is checked again here, so an unoffered value never reaches the result. */

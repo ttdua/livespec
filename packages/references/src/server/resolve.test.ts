@@ -25,7 +25,7 @@ test("Stale reference reports the change", async () => {
 test("Changed carries content, not a diff", async () => {
   const db = await newDb();
   await seed(db, p1, item("New", { id: "r1", kind: "requirement", version: 3 }));
-  expect(Object.keys(await resolveReference(db, p1, req(2))).sort()).toEqual([
+  expect(Object.keys(await resolveReference(db, p1, req(2))).toSorted()).toEqual([
     "item",
     "referencedVersion",
     "status",
@@ -70,7 +70,7 @@ const kinds = ["change", "requirement", "issue"] as const;
 test("Batch resolution runs one query per kind", async () => {
   const db = await newDb();
   const refs = Array.from({ length: 50 }, (_, i) => ({
-    kind: kinds[i % 3]!,
+    kind: kinds[i % kinds.length] ?? "change",
     id: `i${i}`,
     version: 1,
   }));

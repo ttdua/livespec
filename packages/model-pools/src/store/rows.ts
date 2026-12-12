@@ -1,4 +1,3 @@
-import { omit } from "../domain/fields.ts";
 import {
   PI_AI_AGENT_ID,
   type OrchestratorModel,
@@ -29,9 +28,10 @@ export function agentToRow(a: WorkerAgent): AgentsTable {
 }
 
 export function modelToRow(m: WorkerModel): AgentModelsTable {
+  const { ref, ...data } = m;
   return {
-    agent_id: m.ref.agentId,
-    model_id: m.ref.modelId,
-    data: JSON.stringify(omit(m, ["ref"])),
+    agent_id: ref.agentId,
+    model_id: ref.modelId,
+    data: JSON.stringify(data),
   };
 }

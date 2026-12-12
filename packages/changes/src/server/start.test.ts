@@ -10,6 +10,8 @@ import {
   codeOf,
   create,
   must,
+  present,
+  rowOf,
   setupChanges,
   started,
   type Db,
@@ -25,8 +27,7 @@ const sessionOf = async (h: Harness, id: ChangeId) => {
   const change = must(await h.service.get(id));
   return change.state.stage === "started" ? change.state.mainSession : undefined;
 };
-const reasonsOf = async (h: Harness, id: ChangeId) =>
-  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+const reasonsOf = async (h: Harness, id: ChangeId) => (await rowOf(h, id)).status;
 
 describe("Start pins the workflow pack", () => {
   test("Start pins the current pack version", async () => {
@@ -120,12 +121,12 @@ describe("Main session", () => {
     const session = await sessionOf(h, change.id);
     expect(session).toBe(idOf("session", "main-session-1"));
     expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id, generation: 1 }]);
-    expect(h.inputs.inputs).toEqual([
-      expect.objectContaining({
+    expect(h.inputs.inputs).toMatchObject([
+      {
         projectId: P1,
-        sessionId: session!,
+        sessionId: present(session, "the main session"),
         key: `change:${change.id}:context`,
-      }),
+      },
     ]);
   });
 

@@ -140,7 +140,8 @@ describe("wireApp", () => {
     expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
-    expect(app.resolve(IdGeneratorToken).next("change") as string).toBe("change-1");
+    const changeId: string = app.resolve(IdGeneratorToken).next("change");
+    expect(changeId).toBe("change-1");
     await app.resolve(AppSettingsToken).ensure("/home/u");
     const added = await app.resolve(ProjectsToken).add({
       repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
@@ -255,16 +256,17 @@ describe("wireApp", () => {
       connection: "conn-1",
       orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
     });
-    const projectId = added.ok ? added.value.id : undefined;
+    if (!added.ok) throw new Error("project not added");
+    const projectId = added.value.id;
     const library = app.resolve(McpLibraryToken);
     await library.addServer({
       name: "docs",
       transport: { kind: "stdio", command: "/usr/local/bin/docs-mcp", args: [] },
       variables: ["DOCS_TOKEN"],
     });
-    await library.optIn(projectId as never, "docs");
+    await library.optIn(projectId, "docs");
     const planned = await library.planSession({
-      projectId: projectId as never,
+      projectId: projectId,
       agentId: idOf("agent", "pi"),
       role: "main",
       baseTools: [],
@@ -412,8 +414,8 @@ limits: {}
         type: "change.merged",
         occurredAt: new Date("2026-12-07T00:00:00Z"),
         projectId,
-        payload: { changeId },
-      } as DomainEvent);
+        payload: { changeId, sha: "abc123" },
+      } satisfies DomainEvent);
     });
     const q = {
       from: new Date("2026-11-30T00:00:00Z"),
@@ -855,8 +857,10 @@ describe("wireApp verify runner", () => {
     });
     expect(started.ok).toBe(true);
     await app.dispose();
-    const finished = bus.published.filter((e) => e.type === "verify.finished");
-    expect(finished.map((e) => (e.payload as { outcome: string }).outcome)).toEqual(["cannot-run"]);
+    const outcomes = bus.published.flatMap((e) =>
+      e.type === "verify.finished" ? [e.payload.outcome] : [],
+    );
+    expect(outcomes).toEqual(["cannot-run"]);
   });
 
   test("finished run queues a real signal Input", async () => {
@@ -878,7 +882,7 @@ describe("wireApp verify runner", () => {
     const rows = await ts.db.selectFrom("inputs").selectAll().execute();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.class).toBe("signal");
-    expect(rows[0]?.session_id).toBe(sessionId as string);
+    expect(rows[0]?.session_id).toBe(sessionId);
     expect(rows[0]?.idempotency_key).toBe(`verify:${started.value.id}`);
     await app.dispose();
   });

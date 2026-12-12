@@ -1,7 +1,12 @@
-import type { LogFields, Logger, LogLevel } from "@livespec/contracts";
+import { isRecord, type LogFields, type Logger, type LogLevel } from "@livespec/contracts";
 import type { FileLogger } from "@livespec/logging";
 import type { SentryApi } from "./sentry-api.ts";
 import { scrub } from "./scrub.ts";
+
+function scrubbedFields(fields: LogFields): Record<string, unknown> {
+  const scrubbed = scrub(fields);
+  return isRecord(scrubbed) ? scrubbed : {};
+}
 
 const RANK: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
@@ -19,7 +24,7 @@ export function createForwardingLogger(
       target[level](msg, fields);
       if (!opts.logs || RANK[level] < RANK[opts.level]) return;
       try {
-        api.log[level](msg, scrub({ ...context, ...fields }) as Record<string, unknown>);
+        api.log[level](msg, scrubbedFields({ ...context, ...fields }));
       } catch {
         // Forwarding must never break logging.
       }

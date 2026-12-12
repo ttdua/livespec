@@ -43,8 +43,8 @@ const linkIn =
     if (state === "blocked") return "link-failed";
     try {
       for (const parent of parentsOf(spec)) {
-        await mkdir(parent).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "EEXIST") throw error;
+        await mkdir(parent).catch((error: unknown) => {
+          if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
         });
       }
       for (const parent of parentsOf(spec)) {

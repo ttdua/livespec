@@ -5,7 +5,7 @@ import { pathOf } from "./paths.ts";
 import type { DocItem } from "./records.ts";
 import { slugify } from "./slug.ts";
 import { validate, type ValidationCode, type ValidationIssue } from "./validate.ts";
-import { capability, decision, requirement, term } from "./builders.ts";
+import { capability, decision, requirement, term } from "../testing/builders.ts";
 
 const id = (n: string) => idOf("doc", n);
 
@@ -20,7 +20,9 @@ function codesOf(issues: readonly ValidationIssue[]): ValidationCode[] {
 function one(docs: DocItem[], code: ValidationCode): ValidationIssue {
   const found = validate(docs).filter((i) => i.code === code);
   expect(found).toHaveLength(1);
-  return found[0] as ValidationIssue;
+  const [issue] = found;
+  if (issue === undefined) throw new Error(`no ${code} issue`);
+  return issue;
 }
 
 describe("validate: requirements", () => {
@@ -230,7 +232,7 @@ describe("validate: output", () => {
       ["specs/rate-limit/spec.md", "no-scenario", id("r-a")],
       ["specs/rate-limit/spec.md", "no-scenario", id("r-b")],
     ]);
-    expect(issues.every((i) => i.severity === "error")).toBe(true);
+    expect(new Set(issues.map((i) => i.severity))).toEqual(new Set(["error"]));
   });
 });
 

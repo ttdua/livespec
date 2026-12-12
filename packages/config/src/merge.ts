@@ -6,6 +6,7 @@ import type {
   Scalar,
   Section,
 } from "./app-config.ts";
+import { isScalar } from "./app-config.ts";
 import { FIELDS, type Field } from "./fields.ts";
 
 /** Where a setting's effective value comes from. */
@@ -42,8 +43,9 @@ export function resolveSetting(
     const value = layers[name][field.section]?.[field.prop];
     if (value !== undefined) return { value, source: name };
   }
-  const value = (base[field.section] as Record<string, Scalar | undefined>)[field.prop];
-  return { value, source: "default" };
+  const table: Readonly<Record<string, unknown>> = base[field.section];
+  const value = table[field.prop];
+  return { value: isScalar(value) ? value : undefined, source: "default" };
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -61,7 +63,8 @@ function draftOf(base: AppConfig): Draft {
 
 function setField(draft: Draft, section: Section, prop: string, value: Scalar): void {
   // `prop` comes from the FIELDS table, which names real keys of `AppConfig[section]`.
-  (draft[section] as Record<string, Scalar>)[prop] = value;
+  const table: Record<string, unknown> = draft[section];
+  table[prop] = value;
 }
 
 /** Per field: argv, then env, then file, then default. A relative database path resolves against the data dir. */

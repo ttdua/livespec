@@ -5,7 +5,7 @@ import {
   type PhaseKind,
   type SessionRole,
 } from "@livespec/contracts";
-import { CHECK_CATALOG, checkAllowedIn, type CheckName } from "./catalog.ts";
+import { CHECK_CATALOG, checkAllowedIn, isCheckName, type CheckName } from "./catalog.ts";
 import type { IssueCollector } from "./issues.ts";
 import {
   GATES,
@@ -39,11 +39,11 @@ function validateChecks(
   const out: CheckName[] = [];
   value.forEach((raw, i) => {
     const at = join(path, i);
-    if (typeof raw !== "string" || !Object.hasOwn(CHECK_CATALOG, raw)) {
+    if (!isCheckName(raw)) {
       c.at(at, `unknown check ${String(raw)}`);
       return;
     }
-    const name = raw as CheckName;
+    const name = raw;
     if (kind !== undefined && !checkAllowedIn(name, kind)) {
       c.at(
         at,

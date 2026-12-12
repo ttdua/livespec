@@ -1,4 +1,4 @@
-import type { AgentId, ProjectId, SessionRole } from "@livespec/contracts";
+import type { AgentId, ProjectId } from "@livespec/contracts";
 import { isForgeName } from "../domain/flags.ts";
 import type { Denial, DeniedFor, LibraryServerView, RuntimeView } from "../domain/values.ts";
 import { readRepos, type McpLibraryDeps } from "./deps.ts";
@@ -25,7 +25,7 @@ function deniedFor(denials: readonly Denial[], kind: Denial["kind"], name: strin
   const hits = denials.filter((d) => d.kind === kind && d.name === name);
   if (hits.length === 0) return null;
   if (hits.some((d) => d.role === null)) return "all";
-  return hits.map((d) => d.role as SessionRole);
+  return hits.flatMap((d) => (d.role === null ? [] : [d.role]));
 }
 
 /** Two queries: the agent's report and the project's denials. */

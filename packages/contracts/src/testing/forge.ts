@@ -58,13 +58,13 @@ export function describeForgeContract(
     test("labels are added and removed", async () => {
       const s = await setup();
       const { number } = must(await s.forge.createIssue(s.repo, { title: "T", body: "B" }));
-      const label = { name: "livespec:x", color: "ededed" };
-      must(await s.forge.ensureLabel(s.repo, label));
-      must(await s.forge.addLabels(s.repo, number, [label.name]));
-      expect(must(await s.forge.getIssue(s.repo, number)).labels).toContain(label.name);
-      must(await s.forge.removeLabel(s.repo, number, label.name));
-      expect(must(await s.forge.getIssue(s.repo, number)).labels).not.toContain(label.name);
-      expect(codeOf(await s.forge.ensureLabel(s.repo, label))).toBe("ok");
+      const labelSpec = { name: "livespec:x", color: "ededed" };
+      must(await s.forge.ensureLabel(s.repo, labelSpec));
+      must(await s.forge.addLabels(s.repo, number, [labelSpec.name]));
+      expect(must(await s.forge.getIssue(s.repo, number)).labels).toContain(labelSpec.name);
+      must(await s.forge.removeLabel(s.repo, number, labelSpec.name));
+      expect(must(await s.forge.getIssue(s.repo, number)).labels).not.toContain(labelSpec.name);
+      expect(codeOf(await s.forge.ensureLabel(s.repo, labelSpec))).toBe("ok");
     });
 
     test(

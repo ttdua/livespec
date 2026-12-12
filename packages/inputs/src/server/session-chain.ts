@@ -17,10 +17,10 @@ export function createSessionChains(): SessionChains {
   return {
     run<T>(ids: readonly SessionId[], fn: () => Promise<T>): Promise<T> {
       const unique = [...new Set(ids)];
-      const result = Promise.all(unique.map((id) => tails.get(id))).then(fn);
+      const result = Promise.all(unique.map((id) => tails.get(id) ?? Promise.resolve())).then(fn);
       const done = result.then(ignore, ignore);
       for (const id of unique) tails.set(id, done);
-      void done.then(() => {
+      void done.finally(() => {
         for (const id of unique) if (tails.get(id) === done) tails.delete(id);
       });
       return result;

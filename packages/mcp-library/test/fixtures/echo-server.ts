@@ -7,9 +7,9 @@ if (process.env.FIXTURE_TOKEN !== "t") {
   process.exit(1);
 }
 const pidFile = process.env.FIXTURE_PID_FILE;
-if (pidFile) writeFileSync(pidFile, String(process.pid));
+if (pidFile !== undefined && pidFile !== "") writeFileSync(pidFile, String(process.pid));
 const envFile = process.env.FIXTURE_ENV_FILE;
-if (envFile) writeFileSync(envFile, JSON.stringify(process.env));
+if (envFile !== undefined && envFile !== "") writeFileSync(envFile, JSON.stringify(process.env));
 
 const server = new McpServer({ name: "echo", version: "1.0.0" });
 server.registerTool("echo", { description: "Echo text" }, () => ({

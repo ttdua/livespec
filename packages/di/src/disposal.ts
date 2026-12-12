@@ -22,7 +22,7 @@ export class DisposalLedger {
   async #run(before: () => Promise<void>): Promise<void> {
     const errors: unknown[] = [];
     await settle(errors, before);
-    for (const dispose of this.#owned.slice().reverse()) {
+    for (const dispose of this.#owned.toReversed()) {
       await settle(errors, dispose);
     }
     this.#owned.length = 0;

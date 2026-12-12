@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { DocId } from "@livespec/contracts";
-import { P, change, content, forEachRepository, type Harness } from "./harness.ts";
+import { P, change, content, forEachRepository, type Harness, must } from "./harness.ts";
 
 const A = change("a");
 const B = change("b");
@@ -10,10 +10,10 @@ const FIX_LIMITS = change("fix-limits");
 async function seedCapability(h: Harness): Promise<[DocId, DocId, DocId]> {
   const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
   const [r1, r2] = await h.seed([
-    { kind: "requirement", content: content.requirement(cap!, "Per-IP cap") },
-    { kind: "requirement", content: content.requirement(cap!, "Burst") },
+    { kind: "requirement", content: content.requirement(must(cap), "Per-IP cap") },
+    { kind: "requirement", content: content.requirement(must(cap), "Burst") },
   ]);
-  return [cap!, r1!, r2!];
+  return [must(cap), must(r1), must(r2)];
 }
 
 type Refusal = { ok: boolean; error?: { code: string; message: string; details?: unknown } };
@@ -97,7 +97,7 @@ forEachRepository((setup) => {
         projectId: P,
         changeId,
         op: "change",
-        itemId: term!,
+        itemId: must(term),
         content: content.term("Unit", "x"),
       });
     expect((await write(A)).ok).toBe(true);
@@ -134,7 +134,7 @@ forEachRepository((setup) => {
     const [cap, r1, r2] = await seedCapability(h);
     await h.write(changeReq(cap, r1, A));
     await h.write({ ...changeReq(cap, r2, B), content: content.requirement(cap, "Burst") });
-    expect((await h.docs.locks(P)).map((l) => l.changeId).sort()).toEqual([A, B]);
+    expect((await h.docs.locks(P)).map((l) => l.changeId).toSorted()).toEqual([A, B]);
   });
 
   test("Capability rename blocked by a requirement lock", async () => {
@@ -206,9 +206,7 @@ forEachRepository((setup) => {
       h.docs.writeDelta(changeReq(cap, req, B)),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(results.filter((r) => !r.ok).map((r) => (r.ok ? "" : r.error.code))).toEqual([
-      "spec-locked",
-    ]);
+    expect(results.flatMap((r) => (r.ok ? [] : [r.error.code]))).toEqual(["spec-locked"]);
     expect(await h.docs.locks(P)).toHaveLength(1);
   });
 

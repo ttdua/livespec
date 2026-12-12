@@ -57,20 +57,23 @@ export class GitCli implements GitPort {
     const reporter = onProgress === undefined ? undefined : new CloneReporter(onProgress);
     const args = ["clone", "--origin", "origin"];
     if (reporter !== undefined) args.push("--progress");
-    let spawned = false;
+    // A field, not a `let`: the callback assigns it during the awaited call, which flow analysis cannot see.
+    const spawn = { happened: false };
     try {
       const result = await this.#exec.run([...args, "--", url, target], {
-        auth,
+        ...(auth === undefined ? {} : { auth }),
         network: true,
-        signal,
-        onStderr: reporter?.pushStderr,
-        onSpawn: () => (spawned = true),
+        ...(signal === undefined ? {} : { signal }),
+        ...(reporter === undefined ? {} : { onStderr: reporter.pushStderr }),
+        onSpawn: () => {
+          spawn.happened = true;
+        },
       });
       if (result.ok) {
         reporter?.finish();
         return ok(undefined);
       }
-      if (spawned)
+      if (spawn.happened)
         await this.#discardClone(target, before, result.error.details?.cancelled === true);
       return result;
     } finally {
@@ -124,7 +127,11 @@ export class GitCli implements GitPort {
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     return this.#discard(
-      await this.#exec.run(["fetch", "--prune", "origin"], { cwd: cwd.value, auth, network: true }),
+      await this.#exec.run(["fetch", "--prune", "origin"], {
+        cwd: cwd.value,
+        ...(auth === undefined ? {} : { auth }),
+        network: true,
+      }),
     );
   }
 
@@ -313,7 +320,7 @@ export class GitCli implements GitPort {
     return this.#discard(
       await this.#exec.run(["push", "--no-verify", opts.url, refspec], {
         cwd: cwd.value,
-        auth: opts.auth,
+        ...(opts.auth === undefined ? {} : { auth: opts.auth }),
         network: true,
       }),
     );

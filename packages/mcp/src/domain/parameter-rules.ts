@@ -1,3 +1,5 @@
+import { isOneOf, isRecord } from "@livespec/contracts";
+
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
 export const DECISION_WORDS = [
@@ -24,17 +26,14 @@ export const SCOPE_KEYS = [
 
 type Violation = { key: string; rule: "decision" | "scope" };
 
-const isRecord = (x: unknown): x is JsonSchema =>
-  typeof x === "object" && x !== null && !Array.isArray(x);
-
 function classify(key: string): "decision" | "scope" | undefined {
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .split(/[\s_-]+/);
-  if (words.some((w) => (DECISION_WORDS as readonly string[]).includes(w))) return "decision";
+  if (words.some((w) => isOneOf(DECISION_WORDS, w))) return "decision";
   const flat = key.toLowerCase().replace(/[_-]/g, "");
-  if ((SCOPE_KEYS as readonly string[]).includes(flat)) return "scope";
+  if (isOneOf(SCOPE_KEYS, flat)) return "scope";
   return undefined;
 }
 

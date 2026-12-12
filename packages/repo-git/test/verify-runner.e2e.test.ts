@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { idOf } from "@livespec/contracts";
+import { compareCodePoints, idOf } from "@livespec/contracts";
 import { systemClock } from "@livespec/contracts/system";
 import {
   InMemoryEventBus,
@@ -163,7 +163,9 @@ describe("verify runner on real git and shell", () => {
       status: gitSync(s.change, s.env, "status", "--porcelain"),
       head: gitSync(s.change, s.env, "rev-parse", "HEAD"),
       branch: gitSync(s.change, s.env, "branch", "--show-current"),
-      files: [...new Bun.Glob("**/*").scanSync({ cwd: s.change, dot: true })].sort(),
+      files: [...new Bun.Glob("**/*").scanSync({ cwd: s.change, dot: true })].toSorted(
+        compareCodePoints,
+      ),
     });
     const before = snapshot();
 

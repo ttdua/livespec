@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { decodeStored, decodeWrite } from "./decode.ts";
+import { decodeStored, decodeWrite, decodeWritten } from "./decode.ts";
 
 const doc1 = idOf("doc", "doc-1");
 const req = { capabilityId: doc1, name: "Per-IP cap", text: "The API SHALL cap.", scenarios: [] };
@@ -22,7 +22,7 @@ describe("decodeWrite", () => {
   });
 
   test("unknown kind", () => {
-    const r = decodeWrite("nope" as never, {});
+    const r = decodeWritten("nope", {});
     expect(r).toMatchObject({ ok: false, error: { code: "invalid-op" } });
   });
 

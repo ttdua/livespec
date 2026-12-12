@@ -29,8 +29,8 @@ test("compareResults orders tier, open, recency, title", () => {
     { ...base, title: "a" },
     base,
   ] as const;
-  const sorted = [...rows]
-    .sort(compareResults)
+  const sorted = rows
+    .toSorted(compareResults)
     .map((r) => `${r.tier}${r.open}${r.updatedAt}${r.title}`);
   expect(sorted).toEqual(["1true5a", "1true5b", "1true1b", "1false5b", "2true5z"]);
 });

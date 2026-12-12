@@ -1,18 +1,22 @@
 import {
   domainError,
   err,
+  isOneOf,
   ok,
   type DocId,
   type DomainError,
   type Result,
 } from "@livespec/contracts";
-import { decodeWrite } from "../domain/decode.ts";
-import type {
-  DeltaOp,
-  DocItem,
-  DocKind,
-  RequirementContent,
-  WriteContent,
+import { capabilityIdOf } from "../domain/content.ts";
+import { withoutContent } from "../domain/content.ts";
+import { decodeWritten } from "../decode/decode.ts";
+import {
+  DOC_KINDS,
+  type DeltaOp,
+  type DocItem,
+  type DocKind,
+  type NoContent,
+  type WrittenContent,
 } from "../domain/records.ts";
 import type { DeltaWrite } from "./durable-docs.ts";
 
@@ -25,17 +29,14 @@ export type WriteContext = {
 /** A write that passed every `invalid-op` check. */
 export type CheckedWrite = {
   readonly op: DeltaWrite["op"];
-  readonly kind: DocKind;
   /** `null` for an add: the id is assigned after the checks. */
   readonly itemId: DocId | null;
-  readonly content: WriteContent<DocKind> | null;
   readonly living: DocItem | undefined;
   readonly own: DeltaOp | undefined;
-};
+} & (WrittenContent | NoContent);
 
 type Checked<T> = Result<T, DomainError<"invalid-op">>;
 
-const OPS: ReadonlySet<string> = new Set(["add", "change", "remove"]);
 const NOT_REMOVABLE: ReadonlySet<DocKind> = new Set(["decision", "product", "constraints"]);
 const SINGLETONS: ReadonlySet<DocKind> = new Set(["product", "constraints"]);
 
@@ -54,8 +55,10 @@ function resolveTarget(itemId: unknown, ctx: WriteContext): Checked<Target> {
 }
 
 function targetOf(w: DeltaWrite, ctx: WriteContext): Checked<Target> {
-  if (!OPS.has(w.op)) return invalid(`unknown operation ${String(w.op)}`);
-  if (w.op === "add") return ok({ kind: w.kind, living: undefined, own: undefined });
+  if (w.op === "add") {
+    if (!isOneOf(DOC_KINDS, w.kind)) return invalid(`unknown kind ${w.kind}`);
+    return ok({ kind: w.kind, living: undefined, own: undefined });
+  }
   const target = resolveTarget(w.itemId, ctx);
   if (target.ok && w.op === "remove" && NOT_REMOVABLE.has(target.value.kind)) {
     return invalid(`a ${target.value.kind} cannot be removed`);
@@ -79,18 +82,17 @@ function capabilityState(id: DocId, ctx: WriteContext): "present" | "missing" | 
 
 /** Capability of an existing requirement: from its own add op, else from the living item. */
 function existingCapability(t: Target): DocId | undefined {
-  const stored = t.own?.op === "add" ? t.own.content : t.living?.content;
-  return (stored as RequirementContent | undefined)?.capabilityId;
+  return capabilityIdOf(t.own?.op === "add" ? t.own : t.living);
 }
 
 function checkRequirement(
   op: DeltaWrite["op"],
   t: Target,
-  content: WriteContent<DocKind> | null,
+  written: WrittenContent | NoContent,
   ctx: WriteContext,
 ): Checked<void> {
   const existing = existingCapability(t);
-  const wanted = (content as RequirementContent | null)?.capabilityId ?? existing;
+  const wanted = capabilityIdOf(written) ?? existing;
   if (op === "change" && wanted !== existing) {
     return invalid("a requirement cannot move to another capability");
   }
@@ -101,28 +103,28 @@ function checkRequirement(
   return ok(undefined);
 }
 
-function decodeContent(w: DeltaWrite, kind: DocKind): Checked<WriteContent<DocKind> | null> {
-  return w.op === "remove" ? ok(null) : decodeWrite(kind, w.content);
+function decodeContent(w: DeltaWrite, kind: DocKind): Checked<WrittenContent | NoContent> {
+  return w.op === "remove" ? ok(withoutContent(kind)) : decodeWritten(kind, w.content);
 }
 
 /** Runs every `invalid-op` check of a delta write; writes nothing. */
 export function checkWrite(w: DeltaWrite, ctx: WriteContext): Checked<CheckedWrite> {
   const target = targetOf(w, ctx);
   if (!target.ok) return target;
-  const { kind } = target.value;
-  const content = decodeContent(w, kind);
-  if (!content.ok) return content;
+  const { kind, ...place } = target.value;
+  const tagged = decodeContent(w, kind);
+  if (!tagged.ok) return tagged;
   if (w.op === "add" && SINGLETONS.has(kind) && hasSingleton(kind, ctx)) {
     return invalid(`the project already has a ${kind}`);
   }
   if (kind === "requirement") {
-    const checked = checkRequirement(w.op, target.value, content.value, ctx);
+    const checked = checkRequirement(w.op, target.value, tagged.value, ctx);
     if (!checked.ok) return checked;
   }
   return ok({
-    ...target.value,
+    ...place,
+    ...tagged.value,
     op: w.op,
     itemId: w.op === "add" ? null : w.itemId,
-    content: content.value,
   });
 }

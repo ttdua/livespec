@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { CloneOptions, GitAuth, ProjectId, Result } from "@livespec/contracts";
+import { idOf, isRecord, type CloneOptions, type GitAuth, type Result } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -591,14 +591,15 @@ describe("commitDirectory", () => {
     let peak = 0;
     const git = new Proxy(base, {
       get(target, prop) {
-        const value = Reflect.get(target, prop, target);
+        const value: unknown = Reflect.get(target, prop, target);
         if (typeof value !== "function") return value;
         return async (...args: unknown[]) => {
           inFlight++;
           peak = Math.max(peak, inFlight);
           try {
             await new Promise((r) => setTimeout(r, 0));
-            return await value.apply(target, args);
+            const result: unknown = await Reflect.apply(value, target, args);
+            return result;
           } finally {
             inFlight--;
           }
@@ -620,12 +621,15 @@ describe("commitDirectory", () => {
 });
 
 describe("RepoWorkspace clone events", () => {
-  const EVENTS = { projectId: "project-1" as ProjectId, host: "github.com" };
+  const EVENTS = { projectId: idOf("project", "project-1"), host: "github.com" };
   const types = (bus: InMemoryEventBus) => bus.published.map((e) => e.type);
-  const payloads = (bus: InMemoryEventBus) =>
-    bus.published.map((e) => e.payload as Record<string, unknown>);
+  const payloads = (bus: InMemoryEventBus): Readonly<Record<string, unknown>>[] =>
+    bus.published.map((e) => (isRecord(e.payload) ? e.payload : {}));
 
-  function evented(over: Partial<RepoWorkspaceDeps> = {}) {
+  type EventDep = "bus" | "clock" | "ids";
+
+  /** `without` leaves the named event dependencies out of the workspace deps. */
+  function evented(over: Partial<RepoWorkspaceDeps> = {}, without: readonly EventDep[] = []) {
     const git = new InMemoryGit();
     git.createRemote(URL_, { "README.md": "x" }, AUTH);
     const bus = new InMemoryEventBus();
@@ -635,9 +639,11 @@ describe("RepoWorkspace clone events", () => {
       git,
       logger: recordingLogger(entries),
       tracer: noopTracer,
-      bus,
-      clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
-      ids: new SequentialIdGenerator(),
+      ...(without.includes("bus") ? {} : { bus }),
+      ...(without.includes("clock")
+        ? {}
+        : { clock: new ManualClock(new Date("2026-01-01T00:00:00Z")) }),
+      ...(without.includes("ids") ? {} : { ids: new SequentialIdGenerator() }),
       schedule: (fn) => {
         timers.push(fn);
         return () => {};
@@ -660,8 +666,8 @@ describe("RepoWorkspace clone events", () => {
     });
     expect(payloads(bus).at(-2)).toMatchObject({ phase: "resolving", percent: 100 });
     for (const e of events) {
-      expect((e as { projectId: string }).projectId).toBe("project-1");
-      expect((e.payload as { repo: unknown }).repo).toEqual({
+      expect<unknown>("projectId" in e ? e.projectId : undefined).toBe("project-1");
+      expect("repo" in e.payload ? e.payload.repo : undefined).toEqual({
         host: "github.com",
         owner: "acme",
         name: "app",
@@ -713,7 +719,7 @@ describe("RepoWorkspace clone events", () => {
     const a = evented();
     must(await a.ws.openProject(REPO, { url: URL_, auth: AUTH }));
     expect(a.bus.published).toEqual([]);
-    const b = evented({ bus: undefined });
+    const b = evented({}, ["bus"]);
     const clone = must(await b.ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
     expect(clone.reused).toBe(false);
     expect(b.bus.published).toEqual([]);
@@ -809,8 +815,9 @@ describe("RepoWorkspace clone events", () => {
     const throwing = new Proxy(git, {
       get(target, prop) {
         if (prop !== "clone") {
-          const value = Reflect.get(target, prop, target);
-          return typeof value === "function" ? value.bind(target) : value;
+          const value: unknown = Reflect.get(target, prop, target);
+          if (typeof value !== "function") return value;
+          return (...args: unknown[]): unknown => Reflect.apply(value, target, args);
         }
         return async (_url: string, _dir: string, _auth?: GitAuth, opts?: CloneOptions) => {
           opts?.onProgress?.({ phase: "receiving", percent: 1 });
@@ -839,7 +846,7 @@ describe("RepoWorkspace clone events", () => {
     } catch (error) {
       thrown = error;
     }
-    expect((thrown as Error)?.message).toBe("boom");
+    expect(thrown instanceof Error && thrown.message).toBe("boom");
     expect(armed.size).toBe(0);
     await new Promise((r) => setTimeout(r, 0));
     expect(types(bus)).not.toContain("project.clone-finished");
@@ -909,12 +916,13 @@ describe("RepoWorkspace clone events", () => {
   });
 
   test("partial deps publish nothing and still clone", async () => {
-    for (const over of [
-      { bus: undefined, ids: undefined },
-      { bus: undefined, clock: undefined },
-      { clock: undefined, ids: undefined },
-    ] as const) {
-      const { bus, ws } = evented(over);
+    const omissions: readonly (readonly EventDep[])[] = [
+      ["bus", "ids"],
+      ["bus", "clock"],
+      ["clock", "ids"],
+    ];
+    for (const without of omissions) {
+      const { bus, ws } = evented({}, without);
       const clone = must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
       expect(clone.reused).toBe(false);
       expect(bus.published).toEqual([]);

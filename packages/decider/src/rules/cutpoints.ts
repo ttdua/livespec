@@ -53,7 +53,7 @@ function windowCutPoints(
   scores: readonly number[],
   target: (typeof MODE_TARGETS)[ProjectMode],
 ): CutPoints {
-  const sorted = [...scores].sort((a, b) => a - b);
+  const sorted = scores.toSorted((a, b) => a - b);
   const basicMax = target.basic === 0 ? -Infinity : quantileAt(sorted, target.basic);
   const broadMax = quantileAt(sorted, target.basic + target.broad);
   return { basicMax, broadMax, frontierMin: frontierCut(sorted, broadMax, target.frontierCap) };

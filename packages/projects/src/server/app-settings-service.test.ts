@@ -91,7 +91,7 @@ test("a failing ensure records the error on the span and rethrows it", async () 
   const s = await setup({ ensure: false });
   await expect(s.appSettings.ensure("home/u")).rejects.toThrow("invalid home");
   expect(s.tracer.spans.map((x) => x.name)).toEqual(["projects.ensure-app-settings"]);
-  expect(s.tracer.errors.map((e) => (e as Error).message)).toEqual([
+  expect(s.tracer.errors.map((e) => (e instanceof Error ? e.message : String(e)))).toEqual([
     "invalid home: invalid settings: home: must be an absolute path",
   ]);
 });

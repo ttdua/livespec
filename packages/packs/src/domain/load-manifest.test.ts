@@ -45,9 +45,9 @@ describe("loadManifest", () => {
 
   test("missing skill is refused at the reference", () => {
     const r = loadManifest(snap(yaml("x"), "a"), bunSkillCodec);
-    expect(!r.ok && r.error.details.issues).toEqual([
-      { path: "phases.0.skills.main.required.0", message: expect.stringContaining("x") },
-    ]);
+    const issues = !r.ok ? r.error.details.issues : [];
+    expect(issues.map((i) => i.path)).toEqual(["phases.0.skills.main.required.0"]);
+    expect(issues[0]?.message).toContain("x");
   });
 
   test("subagent skill references are checked", () => {

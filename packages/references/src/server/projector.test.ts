@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import { idOf, type DomainEvent } from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql, type Kysely } from "kysely";
 import { referencesMigrations } from "../store/migrations.ts";
 import type { ReferencesTables } from "../store/schema.ts";
 import { fakeItemSource } from "../testing/fake-source.ts";
-import type { IndexedItem, IndexOp } from "./item-source.ts";
+import type { IndexedItem, IndexOp, ItemSource } from "./item-source.ts";
 import { createReferencesProjector } from "./projector.ts";
 
 type DB = OutboxTables & ReferencesTables & { items: { id: string } };
@@ -24,14 +24,18 @@ const itemsModule = {
   },
 };
 
-function event(type: EventType, project: string, changeId = "c1"): DomainEvent {
-  return {
+type ChangeEventType = "change.created" | "change.started" | "change.abandoned";
+
+function event(type: ChangeEventType, project: string, changeId = "c1"): DomainEvent {
+  const base = {
     id: idOf("event", `e-${type}-${changeId}`),
-    type,
     occurredAt: new Date(0),
     projectId: idOf("project", project),
-    payload: { changeId: idOf("change", changeId), name: "n" },
-  } as unknown as DomainEvent;
+  };
+  const changeIdValue = idOf("change", changeId);
+  return type === "change.created"
+    ? { ...base, type, payload: { changeId: changeIdValue, name: "n" } }
+    : { ...base, type, payload: { changeId: changeIdValue } };
 }
 
 function upsert(version: number, id = "c1", title = `t${version}`): IndexOp {
@@ -49,9 +53,9 @@ function upsert(version: number, id = "c1", title = `t${version}`): IndexOp {
   return { op: "upsert", item };
 }
 
-async function setup(sources: Parameters<typeof createReferencesProjector>[0]) {
+async function setup(sources: readonly ItemSource<DB>[]) {
   const { db } = await createTestStore<DB>({ modules: [referencesMigrations, itemsModule] });
-  attachProjectors(db, [createReferencesProjector<DB>(sources)]);
+  attachProjectors(db, [createReferencesProjector<DB>(sources, (index) => index)]);
   return db;
 }
 

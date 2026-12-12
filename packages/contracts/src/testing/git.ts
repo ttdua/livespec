@@ -3,6 +3,10 @@ import type { DomainError } from "../kernel/errors.ts";
 import type { Result } from "../kernel/result.ts";
 import type { CloneProgress, GitAuth, GitErrorCode, GitPort } from "../ports/git/port.ts";
 
+/** An options fragment carrying `auth` only when present (exactOptionalPropertyTypes). */
+const withAuth = (auth: GitAuth | undefined): { auth?: GitAuth } =>
+  auth === undefined ? {} : { auth };
+
 export type GitSubject = {
   git: GitPort;
   /** Remote with branch `main` holding one commit that contains `README.md`. */
@@ -146,7 +150,7 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const second = await cloneFresh(s, "second");
       const wt = await branchOff(s, second, "f", "f");
       const pushed = await commitFile(s, wt, "f.txt", "f");
-      must(await s.git.push(wt, { url: s.remoteUrl, branch: "f", auth: s.auth }));
+      must(await s.git.push(wt, { url: s.remoteUrl, branch: "f", ...withAuth(s.auth) }));
       must(await s.git.fetch(first, s.auth));
       expect(must(await s.git.resolveRef(first, "origin/f"))).toBe(pushed.sha);
     });
@@ -304,7 +308,7 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const clone = await cloneFresh(s, "clone");
       const wt = await branchOff(s, clone, "x", "livespec/x");
       const pushed = (await commitFile(s, wt, "a.txt", "a")).sha;
-      must(await s.git.push(wt, { url: s.remoteUrl, branch: "livespec/x", auth: s.auth }));
+      must(await s.git.push(wt, { url: s.remoteUrl, branch: "livespec/x", ...withAuth(s.auth) }));
       const again = await cloneFresh(s, "again");
       expect(must(await s.git.resolveRef(again, "origin/livespec/x"))).toBe(pushed);
     });
@@ -316,12 +320,14 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const first = await branchOff(s, one, "one", "livespec/d");
       const second = await branchOff(s, two, "two", "livespec/d");
       const published = (await commitFile(s, first, "d.txt", "one")).sha;
-      must(await s.git.push(first, { url: s.remoteUrl, branch: "livespec/d", auth: s.auth }));
+      must(
+        await s.git.push(first, { url: s.remoteUrl, branch: "livespec/d", ...withAuth(s.auth) }),
+      );
       await commitFile(s, second, "d.txt", "two");
       const result = await s.git.push(second, {
         url: s.remoteUrl,
         branch: "livespec/d",
-        auth: s.auth,
+        ...withAuth(s.auth),
       });
       expect(codeOf(result)).toBe("rejected");
       const check = await cloneFresh(s, "check");

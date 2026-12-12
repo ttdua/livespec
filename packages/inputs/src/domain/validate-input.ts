@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   isOneOf,
+  isRecord,
   ok,
   parseId,
   type DomainError,
@@ -15,8 +16,8 @@ const KEY = /^[^\p{Cc}]{1,200}$/u;
 const invalid = (message: string) => err(domainError("invalid-input", message));
 
 export function validateNewInput(raw: unknown): Result<NewInput, DomainError<"invalid-input">> {
-  if (typeof raw !== "object" || raw === null) return invalid("input must be an object");
-  const r = raw as Record<string, unknown>;
+  if (!isRecord(raw)) return invalid("input must be an object");
+  const r = raw;
   if (!isOneOf(INPUT_CLASSES, r.class)) return invalid("unknown input class");
   if (typeof r.text !== "string" || r.text.trim() === "") return invalid("text must not be blank");
   if (typeof r.idempotencyKey !== "string" || !KEY.test(r.idempotencyKey)) {

@@ -12,7 +12,10 @@ afterAll(cleanupTemp);
 
 const OK = { code: 0, stdout: "git version 2.45.0\n", stderr: "", timedOut: false };
 
-type Script = (args: readonly string[], opts: Parameters<CommandRunner>[1]) => Promise<unknown>;
+type Script = (
+  args: readonly string[],
+  opts: Parameters<CommandRunner>[1],
+) => ReturnType<CommandRunner>;
 
 /** Fake runner: answers `--version`, delegates clone to `script`, records args. */
 function fakeRunner(script: Script): CommandRunner & { readonly calls: (readonly string[])[] } {
@@ -21,13 +24,13 @@ function fakeRunner(script: Script): CommandRunner & { readonly calls: (readonly
     if (args[0] === "--version") return OK;
     calls.push(args);
     opts.onSpawn?.();
-    return (await script(args, opts)) as Awaited<ReturnType<CommandRunner>>;
+    return script(args, opts);
   };
   return Object.assign(runner, { calls });
 }
 
 const done = { code: 0, stdout: "", stderr: "", timedOut: false };
-const target = (args: readonly string[]) => args.at(-1) as string;
+const target = (args: readonly string[]) => args.at(-1) ?? "";
 
 function setup(script: Script) {
   const runner = fakeRunner(script);

@@ -176,7 +176,7 @@ export function validate(docs: readonly DocItem[]): ValidationIssue[] {
   };
   for (const item of docs) checkItem(item, ctx);
 
-  return ctx.issues.sort(
+  return ctx.issues.toSorted(
     (a, b) =>
       compareCodePoints(a.path, b.path) ||
       compareCodePoints(a.code, b.code) ||

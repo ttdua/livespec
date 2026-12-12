@@ -37,7 +37,7 @@ export function describeHolderSourceContract(
       const h = await setup();
       const given = held.filter((holder) => kinds.includes(holder.kind));
       for (const holder of given) await h.hold(project, holder);
-      await h.hold(idOf("project", "other"), { kind: kinds[0]!, id: "c9" });
+      await h.hold(idOf("project", "other"), { kind: kinds[0] ?? "change", id: "c9" });
       expect(await h.source.holders(project)).toEqual(given);
     });
   });

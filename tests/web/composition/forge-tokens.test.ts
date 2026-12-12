@@ -51,7 +51,8 @@ describe("forge tokens", () => {
     for (const c of await connections.list()) expect((await tokens.token(c)).ok).toBe(true);
     const check = app.resolve(ScopeCheckToken);
     for (const c of await connections.list()) expect((await check.check(c)).ok).toBe(true);
-    expect(forge.knownTokens.list()).toEqual(expect.arrayContaining([GH, GITEA]));
+    expect(forge.knownTokens.list()).toContain(GH);
+    expect(forge.knownTokens.list()).toContain(GITEA);
     app.resolve(AccountDirectoryToken);
 
     const raw = new Database(ts.path);

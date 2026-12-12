@@ -76,7 +76,7 @@ describe("InMemoryForge", () => {
     const forge = newForge();
     const created = await forge.createIssue(REPO, { title: "T", body: "B", labels: ["a"] });
     if (!created.ok) throw new Error("create failed");
-    (created.value.labels as string[]).push("tampered");
+    Reflect.apply(Array.prototype.push, created.value.labels, ["tampered"]);
     const read = await forge.getIssue(REPO, created.value.number);
     expect(read.ok && read.value.labels).toEqual(["a"]);
   });

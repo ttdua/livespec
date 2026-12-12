@@ -112,7 +112,8 @@ describe("disposal", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(AggregateError);
-    expect((error as AggregateError).errors).toEqual([boom]);
+    if (!(error instanceof AggregateError)) throw error;
+    expect(error.errors).toEqual([boom]);
     expect(log).toEqual(["a"]);
   });
 

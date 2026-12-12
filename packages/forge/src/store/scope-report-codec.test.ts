@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { decodeReport, encodeReport, type ScopeReport } from "./scope-report.ts";
+import type { ScopeReport } from "../domain/scope-report.ts";
+import { decodeReport, encodeReport } from "./scope-report-codec.ts";
 
 const reports: ScopeReport[] = [
   { status: "ok" },

@@ -10,6 +10,7 @@
   "dependencies": {
     "@livespec/contracts": "workspace:*",
     "@livespec/store": "workspace:*",
-    "kysely": "0.29.9"
+    "kysely": "0.29.9",
+    "valibot": "1.6.0"
   }
 }

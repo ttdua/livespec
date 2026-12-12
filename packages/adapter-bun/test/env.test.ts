@@ -1,18 +1,24 @@
 import { afterEach, expect, mock, test } from 'bun:test';
+import * as v from 'valibot';
 
-interface Env {
-	number_env: (name: string, fallback: number, limits?: { min?: number }) => number;
-}
+const envModule = v.object({
+	number_env: v.pipe(
+		v.function(),
+		v.args(v.tuple([v.string(), v.number(), v.object({ min: v.optional(v.number()) })])),
+		v.returns(v.number())
+	)
+});
+type Env = v.InferOutput<typeof envModule>;
 
 const saved = { ...process.env };
 
 afterEach(() => {
-	for (const name of Object.keys(process.env)) delete process.env[name];
+	for (const name of Object.keys(process.env)) Reflect.deleteProperty(process.env, name);
 	Object.assign(process.env, saved);
 });
 
 async function loadEnv(): Promise<Env> {
-	mock.module('#@sveltejs/adapter-bun', () => ({
+	await mock.module('#@sveltejs/adapter-bun', () => ({
 		env_prefix: 'LIVESPEC_',
 		origin: undefined,
 		server: {},
@@ -26,7 +32,7 @@ async function loadEnv(): Promise<Env> {
 	}));
 	// a variable specifier keeps tsc from resolving the untyped vendored module
 	const specifier = '../src/env.js';
-	return (await import(specifier)) as Env;
+	return v.parse(envModule, await import(specifier));
 }
 
 test('unknown prefixed variables do not abort', async () => {

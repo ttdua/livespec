@@ -69,9 +69,9 @@ function mapOutcome(status: ExitStatus, stopper: Stopper | null): Outcome {
 class Supervision {
   #stopper: Stopper | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #abandon: () => void = () => {};
+  readonly #abandoned = Promise.withResolvers<void>();
   /** Resolves when waiting for the output pipes should stop. */
-  readonly abandoned = new Promise<void>((resolve) => (this.#abandon = resolve));
+  readonly abandoned = this.#abandoned.promise;
 
   constructor(
     private readonly child: Child,
@@ -89,14 +89,14 @@ class Supervision {
     signalGroup(this.child.pid, "SIGTERM");
     this.#timer = setTimeout(() => {
       signalGroup(this.child.pid, "SIGKILL");
-      this.#timer = setTimeout(this.#abandon, this.graceMs);
+      this.#timer = setTimeout(this.#abandoned.resolve, this.graceMs);
     }, this.graceMs);
   }
 
   /** The leader is gone; a descendant holding the pipe gets a short grace to finish writing. */
   leaderExited(): void {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(this.#abandon, this.graceMs);
+    this.#timer = setTimeout(this.#abandoned.resolve, this.graceMs);
   }
 
   dispose(): void {
@@ -130,7 +130,7 @@ export class BunVerify implements VerifyPort {
   async #precheck(
     req: VerifyRequest,
   ): Promise<{ kind: "failed"; reason: EarlyFailure } | { kind: "ready"; child: Child }> {
-    if (req.signal?.aborted) return { kind: "failed", reason: "cancelled" };
+    if (req.signal?.aborted === true) return { kind: "failed", reason: "cancelled" };
     if (!(await isDirectory(req.cwd))) return { kind: "failed", reason: "no-directory" };
     try {
       return { kind: "ready", child: spawnShell(req.command, req.cwd) };
@@ -145,7 +145,7 @@ export class BunVerify implements VerifyPort {
     const timer = setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
     const onAbort = () => supervision.stop("cancelled");
     req.signal?.addEventListener("abort", onAbort, { once: true });
-    if (req.signal?.aborted) onAbort();
+    if (req.signal?.aborted === true) onAbort();
     void child.exited.then(() => supervision.leaderExited());
     try {
       await Promise.race([Promise.all([pump.run(), child.exited]), supervision.abandoned]);

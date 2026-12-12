@@ -49,7 +49,8 @@ function startRefusal(change: Change, input: StartInput, f: Facts): Decision | u
 export function decideStart(change: Change, input: StartInput, f: Facts): Decision {
   const refused = startRefusal(change, input, f);
   if (refused) return refused;
-  const first = input.flow.phases[0]!;
+  const [first] = input.flow.phases;
+  if (first === undefined) return refuse("pack-not-installed", "the pinned flow has no phase");
   const state: StartedState = {
     stage: "started",
     pin: input.pin,

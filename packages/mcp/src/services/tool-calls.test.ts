@@ -7,7 +7,13 @@ import { defineTool, type AnyTool } from "../domain/tool.ts";
 import { RecordingAuditLog } from "../testing/recording-audit-log.ts";
 import { recordingLogger, recordingTracer } from "../testing/recording.ts";
 import { createToolRegistry } from "./registry.ts";
+import type { ToolCallResult } from "./execute.ts";
 import { createToolCalls } from "./tool-calls.ts";
+
+function messageOf(r: ToolCallResult): string {
+  if (!("message" in r)) throw new Error(`outcome ${r.outcome} has no message`);
+  return r.message;
+}
 
 const binding = (role: SessionBinding["role"] = "main"): SessionBinding => ({
   sessionId: idOf("session", "s1"),
@@ -111,9 +117,7 @@ describe("createToolCalls", () => {
       outcome: "unavailable",
       message: "tool submit_finding is not available in this session",
     });
-    expect((a as { message: string }).message.replace("submit_finding", "x")).toBe(
-      (b as { message: string }).message.replace("nope", "x"),
-    );
+    expect(messageOf(a).replace("submit_finding", "x")).toBe(messageOf(b).replace("nope", "x"));
   });
 
   test("missing arguments are an empty object", async () => {
@@ -233,8 +237,8 @@ describe("createToolCalls", () => {
     expect(r.outcome).toBe("unavailable");
     expect(audit.records[0]?.tool).toHaveLength(100);
     expect(String(tracer.spans[0]?.attributes["mcp.tool"])).toHaveLength(100);
-    expect((r as { message: string }).message).toContain("x".repeat(100));
-    expect((r as { message: string }).message).not.toContain("x".repeat(101));
+    expect(messageOf(r)).toContain("x".repeat(100));
+    expect(messageOf(r)).not.toContain("x".repeat(101));
   });
 
   test("deeply nested arguments do not throw", async () => {

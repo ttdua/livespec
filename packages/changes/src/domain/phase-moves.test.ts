@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { isRecord } from "@livespec/contracts";
 import type { ExitIssue } from "./change.ts";
 import { exitIssues, type ExitFacts } from "./exit-issues.ts";
 import { decideMerge, decideNextPhase, type MoveDecision } from "./phase-moves.ts";
@@ -31,8 +32,17 @@ function refused(
   if (!r.ok || r.value.kind !== "refused") throw new Error("expected a refusal");
   return r.value;
 }
-const issuesOf = (m: Extract<MoveDecision, { kind: "refused" }>) =>
-  (m.error.details as { issues: readonly ExitIssue[] }).issues;
+const issuesOf = (m: Extract<MoveDecision, { kind: "refused" }>): readonly ExitIssue[] => {
+  const issues = m.error.details?.issues;
+  if (!Array.isArray(issues)) throw new Error("expected issues to be a list");
+  return issues.filter(
+    (i: unknown): i is ExitIssue =>
+      isRecord(i) &&
+      typeof i.source === "string" &&
+      typeof i.code === "string" &&
+      typeof i.message === "string",
+  );
+};
 const code = (r: ReturnType<typeof decideNextPhase>) => (r.ok ? "ok" : r.error.code);
 
 describe("decideNextPhase", () => {

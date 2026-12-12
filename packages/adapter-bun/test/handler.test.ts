@@ -1,17 +1,22 @@
 import { afterEach, expect, mock, test } from 'bun:test';
+import * as v from 'valibot';
 
-type Handler = (request: Request, server: unknown) => Promise<Response>;
-
-interface HandlerModule {
-	handler: Handler;
-	set_origin: (value: string) => void;
-}
+const handlerModule = v.object({
+	handler: v.pipe(
+		v.function(),
+		v.args(v.tuple([v.instance(Request), v.unknown()])),
+		v.returnsAsync(v.instance(Response))
+	),
+	set_origin: v.pipe(v.function(), v.args(v.tuple([v.string()])), v.returns(v.void()))
+});
+type HandlerModule = v.InferOutput<typeof handlerModule>;
+type Handler = HandlerModule['handler'];
 
 const saved = { ...process.env };
 let case_id = 0;
 
 afterEach(() => {
-	for (const name of Object.keys(process.env)) delete process.env[name];
+	for (const name of Object.keys(process.env)) Reflect.deleteProperty(process.env, name);
 	Object.assign(process.env, saved);
 });
 
@@ -22,7 +27,7 @@ afterEach(() => {
 async function load(
 	options: { origin?: string; env?: Record<string, string> } = {}
 ): Promise<HandlerModule> {
-	mock.module('#@sveltejs/adapter-bun', () => ({
+	await mock.module('#@sveltejs/adapter-bun', () => ({
 		env_prefix: 'LIVESPEC_',
 		origin: options.origin,
 		server: {
@@ -42,7 +47,7 @@ async function load(
 	}
 	// a variable specifier keeps tsc from resolving the untyped vendored module
 	const specifier = `../src/handler.js?case=${case_id++}`;
-	return (await import(specifier)) as HandlerModule;
+	return v.parse(handlerModule, await import(specifier));
 }
 
 const server = {

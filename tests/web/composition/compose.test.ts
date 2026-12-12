@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
-import { idOf } from "@livespec/contracts";
+import { idOf, isRecord } from "@livespec/contracts";
 import { noopTracer } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
+import { fakeSentryBunModule } from "@livespec/telemetry/testing";
+import { defined } from "../support/helpers.ts";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import {
   createKnownTokens,
@@ -92,9 +94,15 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+type CompiledQuery = Parameters<Store["executeQuery"]>[0];
+
 // Runs raw SQL through the store without importing kysely: its compiled-query shape is stable.
-const rawQuery = (sql: string) =>
-  ({ sql, parameters: [], query: { kind: "RawNode" }, queryId: { queryId: "raw" } }) as never;
+const rawQuery = (sql: string): CompiledQuery => ({
+  sql,
+  parameters: [],
+  query: { kind: "RawNode", sqlFragments: [sql], parameters: [] },
+  queryId: { queryId: "raw" },
+});
 const exists = (p: string) =>
   stat(p).then(
     () => true,
@@ -193,10 +201,8 @@ describe("composeApp", () => {
     app.resolve(AttentionSourceToken);
     const migrations = await app
       .resolve(StoreToken)
-      .selectFrom("kysely_migration" as never)
-      .select("name" as never)
-      .execute();
-    const applied = migrations.map((m) => (m as { name: string }).name);
+      .executeQuery(rawQuery("select name from kysely_migration"));
+    const applied = migrations.rows.map((row: unknown) => (isRecord(row) ? row.name : undefined));
     expect(applied).toContain("202612080100_docs_create_tables");
     expect(applied).toContain("202612090000_references_create_tables");
     expect(applied).toContain("202612110000_mcp_create_tables");
@@ -476,7 +482,7 @@ describe("composeApp", () => {
     app = await compose(config({ forge: { teaConfigPaths: [tea] } }));
     const keys: string[] = [];
     app.resolve(EventBusToken).subscribe("forge.connection-changed", (e) => {
-      keys.push((e.payload as { connectionKey: string }).connectionKey);
+      keys.push(e.payload.connectionKey);
     });
     const connected = await app.resolve(ForgeConnectionsToken).connect("gitea:git.example:work");
     if (!connected.ok) throw new Error("connect failed");
@@ -638,8 +644,8 @@ describe("composeApp", () => {
       connection: "conn-1",
       orchestratorModel: { agentId: "pi", modelId: "m-1" },
     });
-    const projectId = added.ok ? added.value.id : undefined;
-    expect(projectId).toBeDefined();
+    if (!added.ok) throw new Error("project not added");
+    const projectId = added.value.id;
     const library = app.resolve(McpLibraryToken);
     expect(
       (
@@ -650,9 +656,9 @@ describe("composeApp", () => {
         })
       ).ok,
     ).toBe(true);
-    expect((await library.optIn(projectId as never, "docs")).ok).toBe(true);
+    expect((await library.optIn(projectId, "docs")).ok).toBe(true);
     const planned = await library.planSession({
-      projectId: projectId as never,
+      projectId: projectId,
       agentId: idOf("agent", "pi"),
       role: "main",
       baseTools: [],
@@ -692,7 +698,10 @@ describe("composeApp", () => {
         unit_id: null,
         session_id: null,
         target_kind: "change",
-        target: "{}",
+        target: JSON.stringify({
+          kind: "change",
+          ref: { root: "/p", owner: "acme", repo: "app", change: "change-1" },
+        }),
         base_sha: null,
         command: "bun test",
         timeout_ms: 1000,
@@ -763,26 +772,23 @@ describe("composeApp", () => {
   });
 });
 
-/** A stand-in for `@sentry/bun` recording init and close; spans just run their callback. */
+/** A complete fake `@sentry/bun` that counts load, init and close. */
 function fakeSentry(onClose: () => Promise<void> | void = () => {}) {
   const calls = { load: 0, init: 0, close: 0 };
-  const mod = {
-    init: () => void calls.init++,
-    startSpan: (_o: unknown, fn: (s: unknown) => unknown) =>
-      fn({ setAttribute() {}, setStatus() {} }),
-    captureException: () => "id",
-    continueTrace: (_o: unknown, fn: () => unknown) => fn(),
-    getTraceData: () => ({}),
-    logger: { debug() {}, info() {}, warn() {}, error() {} },
+  const sentry = fakeSentryBunModule({
+    init: () => {
+      calls.init++;
+      return undefined;
+    },
     close: async () => {
       calls.close++;
       await onClose();
       return true;
     },
-  } as unknown as SentryBunModule;
+  });
   const loadSentry = async () => {
     calls.load++;
-    return mod;
+    return sentry;
   };
   return { calls, loadSentry };
 }
@@ -818,7 +824,7 @@ describe("composeApp telemetry gate", () => {
     let storeOpenAtClose: boolean | undefined;
     let store: Store | undefined;
     const { calls, loadSentry } = fakeSentry(async () => {
-      storeOpenAtClose = await (store as Store)
+      storeOpenAtClose = await defined(store, "store")
         .selectFrom("store_effects")
         .selectAll()
         .execute()
@@ -836,7 +842,7 @@ describe("composeApp telemetry gate", () => {
     expect(calls.close).toBe(1);
     expect(storeOpenAtClose).toBe(true);
     await expect(
-      (store as Store).selectFrom("store_effects").selectAll().execute(),
+      defined(store, "store").selectFrom("store_effects").selectAll().execute(),
     ).rejects.toThrow();
   });
 

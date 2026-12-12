@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { makeWritable } from "./fs-util.ts";
+import { errnoCode, makeWritable } from "./fs-util.ts";
 import type { SnapshotFile } from "../domain/values.ts";
 import type { Materialiser } from "../ports.ts";
 
@@ -48,7 +48,7 @@ export function createMaterialiser(root: string): Materialiser {
           await rename(temp, join(versions, contentHash));
           renamed = true;
         } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code;
+          const code = errnoCode(error);
           if (code !== "EEXIST" && code !== "ENOTEMPTY") throw error;
           // Another ensure won the race; its folder is the one to use.
           await lockTree(join(versions, contentHash));

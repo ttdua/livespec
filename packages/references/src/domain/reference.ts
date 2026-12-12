@@ -34,16 +34,17 @@ function invalid(text: string): Result<never, DomainError<"invalid-reference">> 
 export function parseReference(text: string): Result<Reference, DomainError<"invalid-reference">> {
   const m = PARSE.exec(text);
   if (m === null) return invalid(text);
-  const kind = REFERENCE_KINDS.find((k) => k === m[1]);
-  if (kind === undefined) return invalid(text);
+  const [, kindText, idText, versionText] = m;
+  const kind = REFERENCE_KINDS.find((k) => k === kindText);
+  if (kind === undefined || idText === undefined) return invalid(text);
   let id: string;
   try {
-    id = decodeURIComponent(m[2] as string);
+    id = decodeURIComponent(idText);
   } catch {
     return invalid(text);
   }
   if (!parseId("change", id).ok) return invalid(text);
-  const version = Number(m[3]);
+  const version = Number(versionText);
   if (!Number.isSafeInteger(version)) return invalid(text);
   return ok({ kind, id, version });
 }

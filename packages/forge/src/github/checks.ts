@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   ok,
   type Async,
@@ -7,8 +8,14 @@ import {
 } from "@livespec/contracts";
 import type { GithubHttp } from "./http.ts";
 import { summarise } from "../rest/summary.ts";
-import { toCheckRuns, type GhCheckRun, type GhPull, type GhStatus } from "./mapping.ts";
+import { GhCheckRunSchema, GhPullSchema, GhStatusSchema, toCheckRuns } from "./mapping.ts";
 import { repoPath } from "./paths.ts";
+
+/** The `check-runs` list endpoint answers its items under `check_runs`. */
+const CheckRunsPageSchema = v.pipe(
+  v.object({ check_runs: v.array(GhCheckRunSchema) }),
+  v.transform((page) => page.check_runs),
+);
 
 /** Check runs and commit statuses of the head commit of a pull request. */
 export async function getChecks(
@@ -16,24 +23,21 @@ export async function getChecks(
   repo: RepoRef,
   n: number,
 ): Async<CheckSummary, ForgeErrorCode> {
-  const pull = await http.request<GhPull>({
-    op: "getChecks",
-    method: "GET",
-    path: `${repoPath(repo)}/pulls/${n}`,
-  });
+  const pull = await http.request(
+    { op: "getChecks", method: "GET", path: `${repoPath(repo)}/pulls/${n}` },
+    GhPullSchema,
+  );
   if (!pull.ok) return pull;
   const commit = `${repoPath(repo)}/commits/${encodeURIComponent(pull.value.body.head.sha)}`;
-  const runs = await http.all<GhCheckRun>(
+  const runs = await http.all(
     { op: "getChecks", method: "GET", path: `${commit}/check-runs` },
-    { atCap: "fail", items: (b) => (b as { check_runs: readonly GhCheckRun[] }).check_runs },
+    { atCap: "fail", schema: CheckRunsPageSchema },
   );
   if (!runs.ok) return runs;
-  const statuses = await http.request<{ readonly statuses: readonly GhStatus[] }>({
-    op: "getChecks",
-    method: "GET",
-    path: `${commit}/status`,
-    query: { per_page: "100" },
-  });
+  const statuses = await http.request(
+    { op: "getChecks", method: "GET", path: `${commit}/status`, query: { per_page: "100" } },
+    v.object({ statuses: v.array(GhStatusSchema) }),
+  );
   return statuses.ok
     ? ok(summarise(toCheckRuns(runs.value, statuses.value.body.statuses)))
     : statuses;

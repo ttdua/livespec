@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { P, change, content, forEachRepository } from "./harness.ts";
+import { P, change, content, forEachRepository, must } from "./harness.ts";
 
 const A = change("a");
 const B = change("b");
@@ -9,20 +9,20 @@ forEachRepository((setup) => {
     await using h = await setup();
     h.setMode("detect");
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     for (const c of [A, B]) {
       await h.write({
         projectId: P,
         changeId: c,
         op: "change",
-        itemId: req!,
-        content: content.requirement(cap!, "Per-IP cap", `The API SHALL cap for ${c}.`),
+        itemId: must(req),
+        content: content.requirement(must(cap), "Per-IP cap", `The API SHALL cap for ${c}.`),
       });
     }
     await h.apply(A);
 
     expect(await h.docs.conflicts(P, B)).toEqual([
-      { itemId: req!, kind: "requirement", baseVersion: 1, currentVersion: 2 },
+      { itemId: must(req), kind: "requirement", baseVersion: 1, currentVersion: 2 },
     ]);
   });
 
@@ -34,7 +34,7 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: B,
       op: "change",
-      itemId: term!,
+      itemId: must(term),
       content: content.term("Unit", "x"),
     });
     await h.write({
@@ -55,14 +55,14 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: B,
       op: "change",
-      itemId: term!,
+      itemId: must(term),
       content: content.term("Unit", "x"),
     });
-    await h.write({ projectId: P, changeId: A, op: "remove", itemId: term! });
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: must(term) });
     await h.apply(A);
 
     expect(await h.docs.conflicts(P, B)).toEqual([
-      { itemId: term!, kind: "glossary-term", baseVersion: 1, currentVersion: 2 },
+      { itemId: must(term), kind: "glossary-term", baseVersion: 1, currentVersion: 2 },
     ]);
   });
 
@@ -74,17 +74,17 @@ forEachRepository((setup) => {
       projectId: P,
       changeId: B,
       op: "change",
-      itemId: term!,
+      itemId: must(term),
       content: content.term("Unit", "x"),
     });
-    await h.write({ projectId: P, changeId: A, op: "remove", itemId: term! });
+    await h.write({ projectId: P, changeId: A, op: "remove", itemId: must(term) });
     await h.apply(A);
 
     expect(await h.docs.preview(P, B)).toEqual([]);
     expect(await h.docs.validate(P, B)).toBeDefined();
     expect(await h.docs.render(P, B)).toBeDefined();
     expect(await h.docs.conflicts(P, B)).toEqual([
-      { itemId: term!, kind: "glossary-term", baseVersion: 1, currentVersion: 2 },
+      { itemId: must(term), kind: "glossary-term", baseVersion: 1, currentVersion: 2 },
     ]);
   });
 
@@ -92,14 +92,14 @@ forEachRepository((setup) => {
     await using h = await setup();
     h.setMode("detect");
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(cap!) }]);
+    const [req] = await h.seed([{ kind: "requirement", content: content.requirement(must(cap)) }]);
     for (const c of [A, B]) {
       const r = await h.docs.writeDelta({
         projectId: P,
         changeId: c,
         op: "change",
-        itemId: req!,
-        content: content.requirement(cap!),
+        itemId: must(req),
+        content: content.requirement(must(cap)),
       });
       expect(r.ok).toBe(true);
     }
@@ -128,13 +128,13 @@ forEachRepository((setup) => {
     await using h = await setup();
     h.setMode("detect");
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);
-    await h.write({ projectId: P, changeId: B, op: "remove", itemId: cap! });
+    await h.write({ projectId: P, changeId: B, op: "remove", itemId: must(cap) });
     const burst = await h.write({
       projectId: P,
       changeId: A,
       op: "add",
       kind: "requirement",
-      content: content.requirement(cap!, "Burst"),
+      content: content.requirement(must(cap), "Burst"),
     });
     await h.apply(A);
 

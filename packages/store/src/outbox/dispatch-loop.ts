@@ -66,7 +66,7 @@ export class DispatchLoop {
   }
 
   #run(trigger: RunTrigger): Promise<void> {
-    if (this.#inFlight) {
+    if (this.#inFlight !== undefined) {
       this.#rerun = true;
       return this.#inFlight;
     }
@@ -86,7 +86,7 @@ export class DispatchLoop {
         this.#options.onError(error);
       }
       await this.#scheduleNext();
-      again = this.#rerun && this.#started;
+      again = this.#rerunRequested() && this.#isStarted();
       // Cleared in the same synchronous step as the final rerun check: no wake can slip in between.
       if (!again) this.#inFlight = undefined;
     }
@@ -102,12 +102,22 @@ export class DispatchLoop {
       this.#options.onError(error);
       return;
     }
-    if (dueAt === undefined || !this.#started) return;
+    if (dueAt === undefined || !this.#isStarted()) return;
     const delayMs = Math.max(0, dueAt - this.#options.clock.now().getTime());
     this.#cancelTimer = this.#options.scheduler.schedule(() => {
       this.#cancelTimer = undefined;
       if (this.#started) void this.#run("timer");
     }, delayMs);
+  }
+
+  // Read through methods: TypeScript keeps the narrowing from earlier assignments/checks across
+  // `await`, although `start`/`stop`/`wake` can change these fields while a run is suspended.
+  #isStarted(): boolean {
+    return this.#started;
+  }
+
+  #rerunRequested(): boolean {
+    return this.#rerun;
   }
 
   #clearTimer(): void {

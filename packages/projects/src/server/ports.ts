@@ -1,4 +1,5 @@
 import type { DomainError, Result } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ProjectsTables } from "../store/schema.ts";
 import type {
@@ -44,7 +45,7 @@ export interface AppSettingsRepository {
   history(): Promise<readonly HistoryEntry<AppSettings>[]>;
 }
 
-export type RepositoryFactory = (db: Kysely<ProjectsTables>) => {
+export type RepositoryFactory = (db: Kysely<OutboxTables & ProjectsTables>) => {
   projects: ProjectRepository;
   appSettings: AppSettingsRepository;
 };

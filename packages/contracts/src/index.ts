@@ -1,4 +1,5 @@
 export * from "./kernel/errors.ts";
+export * from "./kernel/guards.ts";
 export * from "./kernel/ids.ts";
 export * from "./kernel/records.ts";
 export * from "./kernel/result.ts";

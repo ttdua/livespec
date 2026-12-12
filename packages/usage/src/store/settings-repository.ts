@@ -1,10 +1,10 @@
 import type { Kysely } from "kysely";
 import { DEFAULT_USAGE_SETTINGS, type UsageSettings, type Versioned } from "../domain/settings.ts";
-import type { UsageTables } from "./schema.ts";
+import type { UsageDb } from "./schema.ts";
 
 /** Stores the single usage settings row with optimistic versioning. */
 export class SettingsRepository {
-  constructor(private readonly db: Kysely<UsageTables>) {}
+  constructor(private readonly db: Kysely<UsageDb>) {}
 
   async get(at: Date): Promise<Versioned<UsageSettings>> {
     await this.db

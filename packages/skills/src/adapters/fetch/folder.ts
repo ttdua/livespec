@@ -1,6 +1,7 @@
 import { lstat, readFile, readdir, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
+import { errnoCode } from "../fs-util.ts";
 import type { SourceFetcher } from "../../ports.ts";
 import {
   MAX_SOURCE_BYTES,
@@ -20,7 +21,7 @@ export async function readFolderFiles(
   try {
     rootStat = await stat(root);
   } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
+    const code = errnoCode(e);
     return code === "ENOENT" || code === "ENOTDIR"
       ? err(domainError("not-found", `folder not found: ${root}`))
       : unreadable(root);

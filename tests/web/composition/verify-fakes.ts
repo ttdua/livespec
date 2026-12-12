@@ -5,5 +5,5 @@ import { RecordingDependencyLinker } from "@livespec/repo-git/testing";
 export const verifyFakes = () => ({
   verify: new ScriptedVerify(),
   linker: new RecordingDependencyLinker(),
-  knownSecrets: () => [] as readonly string[],
+  knownSecrets: (): readonly string[] => [],
 });

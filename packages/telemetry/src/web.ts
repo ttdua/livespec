@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { renderPageHead } from "./page-head.ts";
 import type { SentryApi } from "./sentry-api.ts";
 import type { TelemetrySettings } from "./settings.ts";
@@ -44,9 +45,11 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
   return {
     enabled: true,
     traceRequest(req, routeId, fn, status) {
+      const sentryTrace = req.headers.get("sentry-trace");
+      const baggage = req.headers.get("baggage");
       const headers = {
-        sentryTrace: req.headers.get("sentry-trace") ?? undefined,
-        baggage: req.headers.get("baggage") ?? undefined,
+        ...(sentryTrace === null ? {} : { sentryTrace }),
+        ...(baggage === null ? {} : { baggage }),
       };
       const target = routeId ?? new URL(req.url).pathname;
       return api.continueTrace(headers, () =>
@@ -111,7 +114,7 @@ export function createWebTelemetry(api: SentryApi, settings: TelemetrySettings):
           } catch (error) {
             // An abort of the request is a client cancel surfacing as a source error, not a failure.
             if (cancelled) return;
-            const aborted = (error as { name?: string } | null)?.name === "AbortError";
+            const aborted = isRecord(error) && error.name === "AbortError";
             finish(aborted || isCancel(error) ? undefined : { error });
             controller.error(error);
           }

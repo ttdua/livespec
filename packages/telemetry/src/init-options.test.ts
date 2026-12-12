@@ -35,16 +35,31 @@ describe.each([
     expect(build(base, scrubber).traceLifecycle).toBe("static");
   });
 
+  test("an error event without a type key is kept, not dropped", () => {
+    const o = build(base, scrubber);
+    // Real SDK events carry no `type` key at all (runtime shape of ErrorEvent).
+    const event = { message: "boom", type: undefined };
+    Reflect.deleteProperty(event, "type");
+    expect(o.beforeSend(event)).toEqual({ message: "boom", type: undefined });
+  });
+
   test("hooks scrub", () => {
     const o = build(base, scrubber);
-    const input = { extra: { prompt: "p" } };
-    const out = { extra: { prompt: "[Filtered]" } };
-    expect(o.beforeSend(input)).toEqual(out);
-    expect(o.beforeSendTransaction(input)).toEqual(out);
-    expect(o.beforeBreadcrumb(input)).toEqual(out);
-    expect(o.beforeSendLog({ body: "m", attributes: { prompt: "p" } })).toEqual({
-      body: "m",
-      attributes: { prompt: "[Filtered]" },
+    const extra = { prompt: "p" };
+    const filtered = { prompt: "[Filtered]" };
+    expect(o.beforeSend({ type: undefined, extra })).toEqual({ type: undefined, extra: filtered });
+    expect(o.beforeSendTransaction({ type: "transaction", extra })).toEqual({
+      type: "transaction",
+      extra: filtered,
+    });
+    expect(o.beforeBreadcrumb({ message: "m", data: extra })).toEqual({
+      message: "m",
+      data: filtered,
+    });
+    expect(o.beforeSendLog({ level: "info", message: "m", attributes: extra })).toEqual({
+      level: "info",
+      message: "m",
+      attributes: filtered,
     });
   });
 });

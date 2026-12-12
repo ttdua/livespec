@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import {
   domainError,
   err,
@@ -13,12 +14,10 @@ import {
 } from "@livespec/contracts";
 import type { GiteaHttp } from "./http.ts";
 import { readComments } from "./issues.ts";
-import { toPullRequest, type GtPull } from "./mapping.ts";
+import { GtPullSchema, toPullRequest } from "./mapping.ts";
 import { repoPath } from "./paths.ts";
 
 type F<T> = Async<T, ForgeErrorCode>;
-
-type GtPullWithMerge = GtPull & { readonly merge_commit_sha?: string | null };
 
 export const pullPath = (repo: RepoRef, n: number): string => `${repoPath(repo)}/pulls/${n}`;
 
@@ -28,12 +27,15 @@ export async function createPullRequest(
   repo: RepoRef,
   pr: NewPullRequest,
 ): F<PullRequest> {
-  const answer = await http.request<GtPull>({
-    op: "createPullRequest",
-    method: "POST",
-    path: `${repoPath(repo)}/pulls`,
-    body: { head: pr.head, base: pr.base, title: pr.title, body: withMarker(marker, pr.body) },
-  });
+  const answer = await http.request(
+    {
+      op: "createPullRequest",
+      method: "POST",
+      path: `${repoPath(repo)}/pulls`,
+      body: { head: pr.head, base: pr.base, title: pr.title, body: withMarker(marker, pr.body) },
+    },
+    GtPullSchema,
+  );
   return answer.ok ? ok(toPullRequest(answer.value.body, [])) : answer;
 }
 
@@ -47,40 +49,35 @@ export async function updatePullRequest(
   const body: Record<string, string> = {};
   if (patch.title !== undefined) body["title"] = patch.title;
   if (patch.body !== undefined) body["body"] = withMarker(marker, patch.body);
-  const answer = await http.request<GtPull>({
-    op: "updatePullRequest",
-    method: "PATCH",
-    path: pullPath(repo, n),
-    body,
-  });
+  const answer = await http.request(
+    { op: "updatePullRequest", method: "PATCH", path: pullPath(repo, n), body },
+    GtPullSchema,
+  );
   if (!answer.ok) return answer;
   const comments = await readComments(http, "updatePullRequest", repo, n);
   return comments.ok ? ok(toPullRequest(answer.value.body, comments.value)) : comments;
 }
 
 export async function getPullRequest(http: GiteaHttp, repo: RepoRef, n: number): F<PullRequest> {
-  const answer = await http.request<GtPull>({
-    op: "getPullRequest",
-    method: "GET",
-    path: pullPath(repo, n),
-  });
+  const answer = await http.request(
+    { op: "getPullRequest", method: "GET", path: pullPath(repo, n) },
+    GtPullSchema,
+  );
   if (!answer.ok) return answer;
   const comments = await readComments(http, "getPullRequest", repo, n);
   return comments.ok ? ok(toPullRequest(answer.value.body, comments.value)) : comments;
 }
 
 export async function closePullRequest(http: GiteaHttp, repo: RepoRef, n: number): F<void> {
-  const answer = await http.request<unknown>({
-    op: "closePullRequest",
-    method: "PATCH",
-    path: pullPath(repo, n),
-    body: { state: "closed" },
-  });
+  const answer = await http.request(
+    { op: "closePullRequest", method: "PATCH", path: pullPath(repo, n), body: { state: "closed" } },
+    v.unknown(),
+  );
   return answer.ok ? ok(undefined) : answer;
 }
 
 const readPull = (http: GiteaHttp, repo: RepoRef, n: number) =>
-  http.request<GtPullWithMerge>({ op: "squashMerge", method: "GET", path: pullPath(repo, n) });
+  http.request({ op: "squashMerge", method: "GET", path: pullPath(repo, n) }, GtPullSchema);
 
 export async function squashMerge(
   http: GiteaHttp,
@@ -96,17 +93,20 @@ export async function squashMerge(
       domainError("conflict", "Gitea squashMerge: pull request is not open at the expected head"),
     );
   }
-  const merged = await http.request<unknown>({
-    op: "squashMerge",
-    method: "POST",
-    path: `${pullPath(repo, n)}/merge`,
-    body: {
-      do: "squash",
-      head_commit_id: opts.expectedHeadSha,
-      merge_title_field: opts.title,
-      merge_message_field: opts.message,
+  const merged = await http.request(
+    {
+      op: "squashMerge",
+      method: "POST",
+      path: `${pullPath(repo, n)}/merge`,
+      body: {
+        do: "squash",
+        head_commit_id: opts.expectedHeadSha,
+        merge_title_field: opts.title,
+        merge_message_field: opts.message,
+      },
     },
-  });
+    v.unknown(),
+  );
   if (!merged.ok) return merged;
   const after = await readPull(http, repo, n);
   if (!after.ok) return after;

@@ -50,7 +50,7 @@ describe("gitLinkExcludes", () => {
 
   test("a git error maps to failed", async () => {
     const failing = { addExcludes: async () => err(domainError("not-found", "gone")) };
-    const r = await gitLinkExcludes(failing as never).add(wt, ["/x"]);
+    const r = await gitLinkExcludes(failing).add(wt, ["/x"]);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("failed");
   });

@@ -8,7 +8,7 @@ import {
 } from "../domain/values.ts";
 import type { PoolsRepository } from "../server/ports.ts";
 
-type Setup = () => Promise<{ repo: PoolsRepository; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ repo: PoolsRepository; dispose: () => Promise<void> }>;
 
 export const CLAUDE = idOf("agent", "claude-code");
 export const CODEX = idOf("agent", "codex");
@@ -52,7 +52,9 @@ export function poolsRepositoryContract(setup: Setup): void {
     beforeEach(async () => {
       ({ repo, dispose } = await setup());
     });
-    afterEach(() => dispose());
+    afterEach(async () => {
+      await dispose();
+    });
 
     test("orchestrator models insert, list and remove", async () => {
       const model = orchestratorOf("anthropic/claude-opus-5");

@@ -6,7 +6,7 @@ import {
 } from "../../../apps/web/src/lib/features/dialogs/kinds.ts";
 
 // The panel component is irrelevant to the registry; a stub avoids loading Svelte.
-const fixture = { kind: "fixture", groups: [], Main: (() => {}) as never } satisfies DialogKind;
+const fixture = { kind: "fixture", groups: [], Main: () => ({}) } satisfies DialogKind;
 
 describe("dialog kinds", () => {
   test("a registered kind is found", () => {

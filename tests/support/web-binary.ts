@@ -40,7 +40,7 @@ export function builtServerDir(): Promise<string> {
 export function freePort(): number {
   const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
   const { port } = probe;
-  probe.stop(true);
+  void probe.stop(true);
   if (port === undefined) throw new Error("no free port");
   return port;
 }

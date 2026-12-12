@@ -199,22 +199,25 @@ test("surfaces an effect without a handler", async () => {
 });
 
 test("records a thrown non-Error value as a failure message", async () => {
-  handlers.notify = async () => {
-    throw "nope";
-  };
+  handlers.notify = () => rejectWith("nope");
   const first = await commit(notify("k1"));
   await runner.runDue();
   expect((await row(first)).last_error).toBe("nope");
 
-  handlers.other = async () => {
-    throw undefined;
-  };
+  handlers.other = () => rejectWith(undefined);
   const second = await commit(notify("k2", "other"));
   await runner.runDue();
   const message = (await row(second)).last_error;
   expect(typeof message).toBe("string");
   expect(message).not.toBe("");
 });
+
+// Handlers may reject with any value; `throw` of a non-Error is forbidden by lint, a rejection is not.
+function rejectWith(reason: unknown): Promise<never> {
+  const { promise, reject } = Promise.withResolvers<never>();
+  reject(reason);
+  return promise;
+}
 
 async function makeFailed(): Promise<number> {
   handlers.notify = async () => {

@@ -1,10 +1,13 @@
 import { domainError, err, ok } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { AppSettingsRepository } from "../server/ports.ts";
 import { appHistoryToRow, parseAppSettings, rowToAppHistory } from "./rows.ts";
 import type { ProjectsTables } from "./schema.ts";
 
-export function sqliteAppSettingsRepository(db: Kysely<ProjectsTables>): AppSettingsRepository {
+export function sqliteAppSettingsRepository(
+  db: Kysely<OutboxTables & ProjectsTables>,
+): AppSettingsRepository {
   return {
     async get() {
       const row = await db
@@ -23,7 +26,7 @@ export function sqliteAppSettingsRepository(db: Kysely<ProjectsTables>): AppSett
         .values({ id: 1, version: value.version, settings: JSON.stringify(value.value) })
         .onConflict((oc) => oc.doNothing())
         .executeTakeFirst();
-      if (!inserted.numInsertedOrUpdatedRows) return false; // undefined or 0n
+      if ((inserted.numInsertedOrUpdatedRows ?? 0n) === 0n) return false;
       await db.insertInto("app_settings_versions").values(appHistoryToRow(history)).execute();
       return true;
     },

@@ -7,14 +7,15 @@ import {
   type DomainError,
   type ForgeErrorCode,
   type Logger,
-  type Result,
 } from "@livespec/contracts";
+import * as v from "valibot";
 import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { TokenSource } from "../services/token-source.ts";
 import { rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./failures.ts";
-import { messageOf, parseJson } from "./json.ts";
+import { parseJson } from "../parse-json.ts";
+import { messageOf } from "./json.ts";
 
 export type Failure = DomainError<ForgeErrorCode>;
 export type Raw = { readonly status: number; readonly headers: Headers; readonly text: string };
@@ -32,15 +33,26 @@ export type RestRequest = {
   readonly op: string;
   readonly method: string;
   readonly path: string;
-  readonly expect?: readonly number[];
 };
 
-export type RestAnswer<T> = {
-  readonly status: number;
-  readonly headers: Headers;
-  /** `undefined` for an empty body. */
-  readonly body: T;
+/** Statuses a caller treats as an answer instead of a failure, with the schema of their body. */
+export type Expected<E> = {
+  readonly statuses: readonly number[];
+  readonly schema: v.GenericSchema<unknown, E>;
 };
+
+/**
+ * A 2xx answer carries the body validated by the caller's schema; an `expected` status carries the
+ * body validated by the expected schema. Without `expected`, `E` is `never` and `body` is `T`.
+ */
+export type RestAnswer<T, E = never> =
+  | { readonly kind: "ok"; readonly status: number; readonly headers: Headers; readonly body: T }
+  | {
+      readonly kind: "expected";
+      readonly status: number;
+      readonly headers: Headers;
+      readonly body: E;
+    };
 
 const isSuccess = (status: number): boolean => status >= 200 && status < 300;
 
@@ -74,14 +86,14 @@ export type ExchangeDeps<R extends RestRequest> = {
 };
 
 export type Exchange<R extends RestRequest> = {
-  fail(code: ForgeErrorCode, message: string): Awaited<Async<never, ForgeErrorCode>>;
-  exchange(r: R, url: string): Async<Raw, ForgeErrorCode>;
-  answer<T>(r: R, url: string): Async<RestAnswer<T>, ForgeErrorCode>;
-  itemsOf<T>(
+  readonly fail: (code: ForgeErrorCode, message: string) => Awaited<Async<never, ForgeErrorCode>>;
+  /** A body that does not satisfy its schema is `unavailable`. */
+  readonly answer: <T, E = never>(
     r: R,
-    body: unknown,
-    pick: ((body: unknown) => readonly T[]) | undefined,
-  ): Result<readonly T[], Failure>;
+    url: string,
+    schema: v.GenericSchema<unknown, T>,
+    expected?: Expected<E>,
+  ) => Async<RestAnswer<T, E>, ForgeErrorCode>;
 };
 
 /** Log fields of one attempt: never headers, token, query or body. */
@@ -100,7 +112,11 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
     err(domainError(code, redactTokens(message, deps.knownTokens.list())));
 
   /** Sends until the retry policy is done. At most three sends. */
-  async function exchange(r: R, url: string): Async<Raw, ForgeErrorCode> {
+  async function exchange(
+    r: R,
+    url: string,
+    expect: readonly number[],
+  ): Async<Raw, ForgeErrorCode> {
     const first = await deps.tokens.token(deps.connection);
     if (!first.ok) return err(first.error);
     let token = first.value;
@@ -113,7 +129,7 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
       }
       const raw = sent.raw;
       logger.debug(logName, { ...logFields(r, attempt), status: raw.status });
-      const verdict = decide(raw, r.expect ?? [], state, deps.clock.now());
+      const verdict = decide(raw, expect, state, deps.clock.now());
       if (verdict.kind === "done") return ok(raw);
       if (verdict.kind === "fail") {
         const hint = verdict.hint === undefined ? "" : ` (${verdict.hint})`;
@@ -134,28 +150,30 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
     }
   }
 
-  async function answer<T>(r: R, url: string): Async<RestAnswer<T>, ForgeErrorCode> {
-    const raw = await exchange(r, url);
-    if (!raw.ok) return raw;
-    const parsed = parseJson(raw.value.text);
-    if (!parsed.ok)
-      return fail("unavailable", `${label} ${r.op} answered ${raw.value.status} without JSON`);
-    return ok({ status: raw.value.status, headers: raw.value.headers, body: parsed.value as T });
-  }
-
-  function itemsOf<T>(
+  async function answer<T, E = never>(
     r: R,
-    body: unknown,
-    pick: ((body: unknown) => readonly T[]) | undefined,
-  ): Result<readonly T[], Failure> {
-    try {
-      const items: unknown = pick === undefined ? body : pick(body);
-      if (Array.isArray(items)) return ok(items as readonly T[]);
-    } catch {
-      // falls through to the failure below
+    url: string,
+    schema: v.GenericSchema<unknown, T>,
+    expected?: Expected<E>,
+  ): Async<RestAnswer<T, E>, ForgeErrorCode> {
+    const raw = await exchange(r, url, expected?.statuses ?? []);
+    if (!raw.ok) return raw;
+    const { status, headers } = raw.value;
+    const json = parseJson(raw.value.text);
+    if (!json.ok) return fail("unavailable", `${label} ${r.op} answered ${status} without JSON`);
+    const unexpectedShape = () =>
+      fail("unavailable", `${label} ${r.op} answered ${status} with an unexpected body shape`);
+    if (expected !== undefined && expected.statuses.includes(status)) {
+      const body = v.safeParse(expected.schema, json.value);
+      return body.success
+        ? ok({ kind: "expected", status, headers, body: body.output })
+        : unexpectedShape();
     }
-    return err(domainError("unavailable", `${label} ${r.op} answered an unexpected list shape`));
+    const body = v.safeParse(schema, json.value);
+    return body.success
+      ? ok({ kind: "ok", status, headers, body: body.output })
+      : unexpectedShape();
   }
 
-  return { fail, exchange, answer, itemsOf };
+  return { fail, answer };
 }

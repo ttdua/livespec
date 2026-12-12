@@ -2,12 +2,12 @@ export type GithubScope = "repo" | "read:org" | "workflow";
 export type GiteaScope = "write:repository" | "write:issue" | "read:user" | "read:organization";
 
 export const REQUIRED_GITHUB_SCOPES: readonly GithubScope[] = ["repo", "read:org"];
-export const GITEA_SCOPES: readonly GiteaScope[] = [
+export const GITEA_SCOPES = [
   "write:repository",
   "write:issue",
   "read:user",
   "read:organization",
-];
+] as const satisfies readonly GiteaScope[];
 
 /** Splits an `X-OAuth-Scopes` value on `,`, trims and drops empties. */
 export function parseScopeHeader(value: string): string[] {

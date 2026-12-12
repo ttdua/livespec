@@ -54,7 +54,7 @@ describe("InMemoryGit", () => {
     await git.clone(URL, "/w/c", AUTH);
     const listed = await git.listWorktrees("/w/c");
     if (!listed.ok) throw new Error("list failed");
-    (listed.value as unknown[]).length = 0;
+    Reflect.apply(Array.prototype.splice, listed.value, [0]);
     const again = await git.listWorktrees("/w/c");
     expect(again.ok && again.value.length).toBe(1);
   });

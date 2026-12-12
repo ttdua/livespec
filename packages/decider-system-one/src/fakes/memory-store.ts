@@ -20,7 +20,7 @@ export function memoryDeciderStore(): DeciderStore {
 
   return {
     async listEntries() {
-      return copy([...entries.values()].sort((a, b) => a.position - b.position));
+      return copy([...entries.values()].toSorted((a, b) => a.position - b.position));
     },
     async insertEntry(e) {
       if (entries.has(e.id)) {
@@ -77,8 +77,8 @@ export function memoryDeciderStore(): DeciderStore {
     },
     async listDecisions(changeId: ChangeId) {
       const rows = decisions.filter((d) => d.changeId === changeId);
-      // Array.prototype.sort is stable, so ties keep insertion order.
-      return copy(rows.sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()));
+      // Array.prototype.toSorted is stable, so ties keep insertion order.
+      return copy(rows.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()));
     },
   };
 }

@@ -1,4 +1,5 @@
 import { domainError, err, ok, type ProjectId } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ProjectRepository } from "../server/ports.ts";
 import { projectHistoryToRow, projectToRow, rowToProject, rowToProjectHistory } from "./rows.ts";
@@ -8,11 +9,13 @@ const UNIQUE_REPO_COLUMNS = ["projects.host", "projects.owner", "projects.name"]
 
 function isRepoUniqueViolation(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
-  if ((error as { code?: unknown }).code !== "SQLITE_CONSTRAINT_UNIQUE") return false;
+  if (!("code" in error) || error.code !== "SQLITE_CONSTRAINT_UNIQUE") return false;
   return UNIQUE_REPO_COLUMNS.every((column) => error.message.includes(column));
 }
 
-export function sqliteProjectRepository(db: Kysely<ProjectsTables>): ProjectRepository {
+export function sqliteProjectRepository(
+  db: Kysely<OutboxTables & ProjectsTables>,
+): ProjectRepository {
   return {
     async findById(id) {
       const row = await db
@@ -84,7 +87,7 @@ export function sqliteProjectRepository(db: Kysely<ProjectsTables>): ProjectRepo
   };
 }
 
-async function idTaken(db: Kysely<ProjectsTables>, id: string): Promise<boolean> {
+async function idTaken(db: Kysely<OutboxTables & ProjectsTables>, id: string): Promise<boolean> {
   const row = await db.selectFrom("projects").select("id").where("id", "=", id).executeTakeFirst();
   return row !== undefined;
 }

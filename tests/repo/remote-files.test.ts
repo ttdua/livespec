@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { ROOT, stripComments, type PackageJson } from "./helpers";
+import { ROOT, packageJson, readJsonFile, stripComments } from "./helpers";
 
 export type Violation = { file: string; rule: "location" | "export" | "import"; message: string };
 
@@ -23,7 +23,7 @@ async function loadAliases(root: string): Promise<Aliases> {
     aliases.set(key, [...(aliases.get(key) ?? []), resolve(root, "apps/web", target)]);
   const pkgPath = join(root, "apps/web/package.json");
   if (existsSync(pkgPath)) {
-    const pkg = (await Bun.file(pkgPath).json()) as PackageJson;
+    const pkg = await readJsonFile(pkgPath, packageJson);
     for (const [key, target] of Object.entries(pkg.imports ?? {})) add(key, target);
   }
   add("$lib", "./src/lib/index.ts");
@@ -32,7 +32,7 @@ async function loadAliases(root: string): Promise<Aliases> {
   if (existsSync(vitePath)) {
     const text = await Bun.file(vitePath).text();
     for (const m of text.matchAll(/"(#dev-[\w-]+)":\s*fileURLToPath\(new URL\("([^"]+)"/g)) {
-      add(m[1]!, m[2]!);
+      if (m[1] !== undefined && m[2] !== undefined) add(m[1], m[2]);
     }
   }
   return aliases;
@@ -56,13 +56,13 @@ function resolveImport(spec: string, from: string, aliases: Aliases): string[] {
     const hit = EXTENSIONS.map((ext) => base + ext).find(
       (path) => /\.(ts|js|svelte)$/.test(path) && existsSync(path),
     );
-    return hit ? [hit] : [];
+    return hit === undefined ? [] : [hit];
   });
 }
 
 function staticSpecifiers(text: string): string[] {
   const code = stripComments(text);
-  return STATIC_IMPORT.flatMap((re) => [...code.matchAll(re)].map((m) => m[1]!));
+  return STATIC_IMPORT.flatMap((re) => [...code.matchAll(re)].flatMap((m) => m[1] ?? []));
 }
 
 async function reachableFiles(root: string, aliases: Aliases): Promise<Set<string>> {
@@ -76,7 +76,7 @@ async function reachableFiles(root: string, aliases: Aliases): Promise<Set<strin
     .filter((p) => existsSync(p));
   const seen = new Set(roots);
   const queue = [...roots];
-  for (let file = queue.pop(); file; file = queue.pop()) {
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     const text = await Bun.file(file).text();
     for (const spec of staticSpecifiers(text)) {
       for (const target of resolveImport(spec, file, aliases)) {
@@ -105,7 +105,7 @@ function exportViolations(rel: string, text: string): Violation[] {
 
 export async function checkRemoteFiles(root: string): Promise<Violation[]> {
   const aliases = await loadAliases(root);
-  const files = [...new Bun.Glob(`${SRC}/**/*.remote.ts`).scanSync({ cwd: root })].sort();
+  const files = [...new Bun.Glob(`${SRC}/**/*.remote.ts`).scanSync({ cwd: root })].toSorted();
   const reachable = await reachableFiles(root, aliases);
   const violations: Violation[] = [];
   for (const rel of files) {
@@ -138,8 +138,8 @@ test("conforming remote files pass", async () => {
 test("remote file in the wrong folder fails with the location rule", async () => {
   const vs = await checkRemoteFiles(fixture("wrong-folder"));
   expect(summary(vs)).toEqual(["location:lib/server/stray.remote.ts"]);
-  expect(vs[0]!.message).toContain("stray.remote.ts");
-  expect(vs[0]!.message).toContain("location rule");
+  expect(vs[0]?.message).toContain("stray.remote.ts");
+  expect(vs[0]?.message).toContain("location rule");
 });
 
 test("remote file with non-remote exports fails with the export rule", async () => {
@@ -156,7 +156,7 @@ test("remote file with non-remote exports fails with the export rule", async () 
 test("unimported remote file fails with the import rule", async () => {
   const vs = await checkRemoteFiles(fixture("unimported"));
   expect(summary(vs)).toEqual(["import:routes/lonely.remote.ts"]);
-  expect(vs[0]!.message).toContain("lonely.remote.ts");
+  expect(vs[0]?.message).toContain("lonely.remote.ts");
 });
 
 test("a dynamic import does not count", async () => {

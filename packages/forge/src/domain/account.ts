@@ -1,4 +1,5 @@
-export type ForgeKind = "github" | "gitea";
+export const FORGE_KINDS = ["github", "gitea"] as const;
+export type ForgeKind = (typeof FORGE_KINDS)[number];
 
 /** Opaque key: `github:<host>:<user>` or `gitea:<host>:<login>`. */
 export type AccountRef = string;

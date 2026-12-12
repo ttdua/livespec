@@ -12,7 +12,7 @@ const PRIMARY_KEY_CODES = ["SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UN
 /** True when the error is a primary-key or unique violation, the duplicate-row case. */
 function isDuplicateKey(error: unknown): boolean {
   return (
-    error instanceof Error && PRIMARY_KEY_CODES.includes((error as { code?: string }).code ?? "")
+    error instanceof Error && "code" in error && PRIMARY_KEY_CODES.includes(String(error.code))
   );
 }
 

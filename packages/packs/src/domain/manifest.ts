@@ -1,9 +1,4 @@
-import {
-  domainError,
-  type DomainError,
-  type PhaseKind,
-  type SessionRole,
-} from "@livespec/contracts";
+import { type DomainError, type PhaseKind, type SessionRole } from "@livespec/contracts";
 import type { CheckName } from "./catalog.ts";
 
 export const GATES = ["human", "self", "escalating"] as const;
@@ -50,9 +45,7 @@ export type InvalidManifest = DomainError<"invalid-manifest"> & {
 
 export function invalidManifest(issues: readonly ManifestIssue[]): InvalidManifest {
   const summary = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
-  return domainError("invalid-manifest", `invalid manifest: ${summary}`, {
-    issues,
-  }) as InvalidManifest;
+  return { code: "invalid-manifest", message: `invalid manifest: ${summary}`, details: { issues } };
 }
 
 export type SkillReference = Readonly<{ path: string; name: string }>;
@@ -63,15 +56,15 @@ export function skillReferences(manifest: PackManifest): readonly SkillReference
   manifest.phases.forEach((phase, p) => {
     for (const [role, set] of Object.entries(phase.skills)) {
       for (const list of ["required", "optional"] as const) {
-        set[list].forEach((name, i) =>
-          refs.push({ path: `phases.${p}.skills.${role}.${list}.${i}`, name }),
-        );
+        set[list].forEach((name, i) => {
+          refs.push({ path: `phases.${p}.skills.${role}.${list}.${i}`, name });
+        });
       }
     }
     phase.subagents.forEach((sub, s) =>
-      (sub.skills ?? []).forEach((name, i) =>
-        refs.push({ path: `phases.${p}.subagents.${s}.skills.${i}`, name }),
-      ),
+      (sub.skills ?? []).forEach((name, i) => {
+        refs.push({ path: `phases.${p}.subagents.${s}.skills.${i}`, name });
+      }),
     );
   });
   return refs;

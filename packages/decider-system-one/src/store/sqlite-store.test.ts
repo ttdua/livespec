@@ -12,6 +12,7 @@ import {
 import { decidersMigrations } from "./migrations.ts";
 import { sqliteDeciderStore } from "./sqlite-store.ts";
 import type { DecidersTables } from "./schema.ts";
+import { defined } from "../testing/defined.ts";
 
 type Db = OutboxTables & DecidersTables;
 
@@ -66,6 +67,33 @@ describe("sqlite decider store specifics", () => {
     await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/decision bad/);
   });
 
+  test("a decision with an unknown stored kind makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-kind"));
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ kind: "bogus" })
+      .where("id", "=", "odd-kind")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-kind/);
+  });
+
+  test("a stored effort with an unknown level makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-level"));
+    const effort = JSON.stringify({
+      params: { mode: "standard", lowMax: 1, mediumMax: 2, highMax: 3, lowerMargin: 0.1 },
+      level: "ultra",
+      noop: false,
+    });
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ effort })
+      .where("id", "=", "odd-level")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-level/);
+  });
+
   test("an unknown stored strategy makes getStrategy throw", async () => {
     await store.db.insertInto("decider_settings").values({ key: "strategy", value: "x" }).execute();
     await expect(sqliteDeciderStore(store.db).getStrategy()).rejects.toThrow(/strategy/);
@@ -73,10 +101,10 @@ describe("sqlite decider store specifics", () => {
 
   test("seed writes the seed rows and keeps an edited row", async () => {
     const sqlite = sqliteDeciderStore(store.db);
-    await sqlite.saveParameters({ ...EFFORT_SEED[0]!, lowMax: 0.5 });
+    await sqlite.saveParameters({ ...defined(EFFORT_SEED[0]), lowMax: 0.5 });
     await sqlite.seed();
-    expect((await sqlite.getParameters(EFFORT_SEED[0]!.mode))?.lowMax).toBe(0.5);
-    expect(await sqlite.getParameters("premium")).toEqual(EFFORT_SEED[2]!);
+    expect((await sqlite.getParameters(defined(EFFORT_SEED[0]).mode))?.lowMax).toBe(0.5);
+    expect(await sqlite.getParameters("premium")).toEqual(defined(EFFORT_SEED[2]));
   });
 
   test("the key value is never stored: entry rows hold only the variable name", async () => {

@@ -28,7 +28,7 @@ export function resolveSkillSet(q: {
   const settings = new Map(q.settings.map((s) => [s.name, s]));
   const packNames = new Set(q.pack.map((p) => p.name));
   const eligible = [...q.shared]
-    .sort(byName)
+    .toSorted(byName)
     .filter((c) => allowed(settings.get(c.name), q.role, q.phaseKind));
   return {
     skills: [...q.pack, ...eligible.filter((c) => !packNames.has(c.name))],

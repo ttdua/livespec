@@ -8,6 +8,7 @@ import {
   create,
   moveTo,
   must,
+  rowOf,
   setupChanges,
   started,
   type Harness,
@@ -18,8 +19,7 @@ const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
   (current = await setupChanges(options));
 afterEach(() => current?.dispose());
 
-const statusOf = async (h: Harness, id: ChangeId) =>
-  (await h.service.listChanges(P1)).find((r) => r.id === id)!.status;
+const statusOf = async (h: Harness, id: ChangeId) => (await rowOf(h, id)).status;
 
 const signal = (code: StatusReason["code"], detail: string = code): StatusReason => ({
   code,

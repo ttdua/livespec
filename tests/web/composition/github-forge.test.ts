@@ -7,6 +7,7 @@ import {
   noopTracer,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
+import { isRecord } from "@livespec/contracts";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { createTestStore } from "@livespec/store/testing";
@@ -15,6 +16,7 @@ import {
   GithubForgeFactoryToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { defined, stubFetch } from "../support/helpers.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
@@ -67,8 +69,8 @@ describe("GitHub forge factory wiring", () => {
 
   test("createIssue goes through global fetch with the marker and bearer token", async () => {
     const { app, bob } = await setup();
-    spy = spyOn(globalThis, "fetch").mockImplementation(
-      (async () =>
+    const stub = stubFetch(
+      () =>
         new Response(
           JSON.stringify({
             number: 1,
@@ -79,8 +81,9 @@ describe("GitHub forge factory wiring", () => {
             html_url: "u",
           }),
           { status: 201, headers: { "content-type": "application/json" } },
-        )) as unknown as typeof fetch,
+        ),
     );
+    spy = spyOn(globalThis, "fetch").mockImplementation(stub.fetch);
     const forge = app.resolve(GithubForgeFactoryToken).forConnection(bob);
     if (!forge.ok) throw new Error("expected a forge");
     const r = await forge.value.createIssue(
@@ -88,10 +91,11 @@ describe("GitHub forge factory wiring", () => {
       { title: "T", body: "B" },
     );
     expect(r.ok).toBe(true);
-    const [input, init] = spy.mock.calls[0] as [unknown, RequestInit | undefined];
-    const req = input instanceof Request ? input : new Request(input as string, init);
+    const req = defined(stub.requests[0], "recorded request");
     expect(req.headers.get("authorization")).toBe("Bearer ghp_test");
-    const body = JSON.parse(await req.text()).body as string;
+    const sent: unknown = JSON.parse(await req.text());
+    const body = isRecord(sent) ? sent.body : undefined;
+    if (typeof body !== "string") throw new Error("expected a string body");
     expect(body.startsWith("🤖 Written by the livespec agent on behalf of @bob.")).toBe(true);
   });
 });

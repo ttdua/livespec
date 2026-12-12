@@ -1,4 +1,4 @@
-import { domainError, err, ok, type Async } from "@livespec/contracts";
+import { domainError, err, isRecord, ok, type Async } from "@livespec/contracts";
 import { GITEA_SCOPES, type GiteaScope } from "../domain/scopes.ts";
 import type { ForgeErrorCode, GiteaProbe } from "../ports.ts";
 import { statusError } from "./http.ts";
@@ -81,8 +81,12 @@ function hostLabel(baseUrl: string): string {
 
 async function isScopeMessage(res: Response): Promise<boolean> {
   try {
-    const body = (await res.json()) as { message?: unknown };
-    return typeof body.message === "string" && body.message.startsWith(MISSING_SCOPE_PREFIX);
+    const body: unknown = await res.json();
+    return (
+      isRecord(body) &&
+      typeof body["message"] === "string" &&
+      body["message"].startsWith(MISSING_SCOPE_PREFIX)
+    );
   } catch {
     return false;
   }

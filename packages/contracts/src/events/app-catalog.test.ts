@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "../kernel/ids.ts";
+import { isOneOf } from "../kernel/values.ts";
 import { EVENT_TYPES } from "./catalog.ts";
 import type { DomainEvent, EventOf } from "./catalog.ts";
 import { APP_EVENT_TYPES } from "./app-catalog.ts";
@@ -27,18 +28,16 @@ function assertNever(x: never): never {
   throw new Error(`unhandled ${String(x)}`);
 }
 
-// Handles "app.settings-changed"; the error below proves exhaustiveness is checked.
+// `switch-exhaustiveness-check` fails the lint gate when a type is added to the catalog and not handled here.
 function describeAppType(e: AppEvent): string {
   switch (e.type) {
     case "app.settings-changed":
-      return e.type;
     case "pools.changed":
-      return e.type;
+    case "forge.connection-changed":
     case "usage.settings-changed":
       return e.type;
     default:
-      // @ts-expect-error "forge.connection-changed" is not handled
-      return assertNever(e.type);
+      return assertNever(e);
   }
 }
 
@@ -51,16 +50,14 @@ describe("app event catalog", () => {
       "usage.settings-changed",
     ]);
     expect(new Set(APP_EVENT_TYPES).size).toBe(4);
-    expect(APP_EVENT_TYPES.filter((t) => (EVENT_TYPES as readonly string[]).includes(t))).toEqual(
-      [],
-    );
+    expect(APP_EVENT_TYPES.filter((t) => isOneOf(EVENT_TYPES, t))).toEqual([]);
   });
 
   test("app events carry no project", () => {
     const asApp: AppEvent = buildApp("app.settings-changed");
     expect("projectId" in asApp).toBe(false);
     // @ts-expect-error app events have no project
-    void asApp.projectId;
+    expect(asApp.projectId).toBeUndefined();
   });
 
   test("project and app events are not interchangeable", () => {

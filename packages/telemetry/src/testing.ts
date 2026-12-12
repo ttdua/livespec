@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import * as SentryBun from "@sentry/bun";
+import type { SentryBunModule } from "./daemon.ts";
 import type { ManualSpan, SentryApi, TraceData } from "./sentry-api.ts";
 
 export type RecordedSpan = {
@@ -52,12 +54,12 @@ export function createRecordingSentry(): RecordingSentry {
     events,
     logs,
     startSpan(options, fn) {
-      const span = open(options, als.getStore());
-      const finish = () => handles.get(span.spanId)?.end();
+      const { span, handle } = open(options, als.getStore());
+      const finish = () => handle.end();
       const ctx = { traceId: span.traceId, spanId: span.spanId };
       let result: ReturnType<typeof fn>;
       try {
-        result = als.run(ctx, () => fn(handles.get(span.spanId) as ManualSpan));
+        result = als.run(ctx, () => fn(handle));
       } catch (error) {
         finish();
         throw error;
@@ -68,14 +70,16 @@ export function createRecordingSentry(): RecordingSentry {
     },
     startSpanManual(options, parent) {
       const parentCtx = parent === undefined ? als.getStore() : contexts.get(parent);
-      const span = open(options, parentCtx);
-      return handles.get(span.spanId) as ManualSpan;
+      return open(options, parentCtx).handle;
     },
     getActiveSpan() {
       const spanId = als.getStore()?.spanId;
       return spanId === undefined ? undefined : handles.get(spanId);
     },
-    withActiveSpan: (span, fn) => als.run(contexts.get(span) as Context, fn),
+    withActiveSpan: (span, fn) => {
+      const ctx = contexts.get(span);
+      return ctx === undefined ? fn() : als.run(ctx, fn);
+    },
     captureException(error) {
       const ctx = als.getStore();
       events.push({ error, traceId: ctx?.traceId, spanId: ctx?.spanId });
@@ -83,7 +87,7 @@ export function createRecordingSentry(): RecordingSentry {
     continueTrace(headers, fn) {
       const match = SENTRY_TRACE.exec(headers.sentryTrace ?? "");
       const ctx: Context = match
-        ? { traceId: match[1] as string, spanId: match[2] as string }
+        ? { traceId: match[1] ?? "", spanId: match[2] }
         : { traceId: newTraceId(), spanId: undefined };
       return als.run(ctx, fn);
     },
@@ -108,7 +112,7 @@ export function createRecordingSentry(): RecordingSentry {
   function open(
     options: Parameters<SentryApi["startSpan"]>[0],
     parent: Context | undefined,
-  ): RecordedSpan {
+  ): { span: RecordedSpan; handle: ManualSpan } {
     const traceId = parent?.traceId ?? newTraceId();
     const spanId = hex(++spanCount, 16);
     const span: RecordedSpan = {
@@ -135,11 +139,80 @@ export function createRecordingSentry(): RecordingSentry {
     };
     handles.set(spanId, handle);
     contexts.set(handle, { traceId, spanId });
-    return span;
+    return { span, handle };
   }
 
   function record(level: string, message: string, attributes?: Record<string, unknown>): void {
     logs.push({ level, message, attributes, traceId: als.getStore()?.traceId });
   }
   return api;
+}
+
+/** A `Span` that records nothing; every member of the SDK interface is implemented. */
+class NoopSdkSpan implements SentryBun.Span {
+  spanContext() {
+    return { traceId: hex(0, 32), spanId: hex(0, 16), traceFlags: 0 };
+  }
+  end(): void {}
+  setAttribute(): this {
+    return this;
+  }
+  setAttributes(): this {
+    return this;
+  }
+  setStatus(): this {
+    return this;
+  }
+  updateName(): this {
+    return this;
+  }
+  isRecording(): boolean {
+    return false;
+  }
+  addEvent(): this {
+    return this;
+  }
+  addLink(): this {
+    return this;
+  }
+  addLinks(): this {
+    return this;
+  }
+  recordException(): void {}
+}
+
+const fakeFmt = (strings: TemplateStringsArray, ...values: unknown[]): string =>
+  strings.reduce(
+    (text, part, i) => `${text}${part}${i < values.length ? String(values[i]) : ""}`,
+    "",
+  );
+
+/**
+ * A complete `@sentry/bun` module fake for the members `SentryBunModule` names: every member
+ * works and does nothing observable; pass `overrides` to observe or change a member.
+ */
+export function fakeSentryBunModule(overrides: Partial<SentryBunModule> = {}): SentryBunModule {
+  const noop = (): void => {};
+  const span = new NoopSdkSpan();
+  const base: SentryBunModule = {
+    init: () => undefined,
+    startSpan: (_options, callback) => callback(span),
+    startSpanManual: (_options, callback) => callback(span, noop),
+    getActiveSpan: () => undefined,
+    withActiveSpan: (_span, callback) => callback(new SentryBun.Scope()),
+    captureException: () => "event-id",
+    continueTrace: (_options, callback) => callback(),
+    getTraceData: () => ({}),
+    logger: {
+      trace: noop,
+      debug: noop,
+      info: noop,
+      warn: noop,
+      error: noop,
+      fatal: noop,
+      fmt: fakeFmt,
+    },
+    close: async () => true,
+  };
+  return { ...base, ...overrides };
 }

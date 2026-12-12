@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf, type ProjectId } from "@livespec/contracts";
+import { idOf } from "@livespec/contracts";
 import type { RepositoryFactory } from "../server/ports.ts";
 import type {
   AppSettings,
@@ -10,7 +10,7 @@ import type {
 } from "../domain/values.ts";
 
 type Repos = ReturnType<RepositoryFactory>;
-type Setup = () => Promise<{ repos: Repos; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ repos: Repos; dispose: () => Promise<void> }>;
 
 export const SETTINGS: ProjectSettings = {
   connection: "main",
@@ -59,7 +59,9 @@ export function describeRepositoryContract(label: string, setup: Setup): void {
     beforeEach(async () => {
       ({ repos, dispose } = await setup());
     });
-    afterEach(() => dispose());
+    afterEach(async () => {
+      await dispose();
+    });
 
     test("insert then findById returns an equal project", async () => {
       const project = projectOf("p1", "api", 1000);
@@ -138,16 +140,16 @@ export function describeRepositoryContract(label: string, setup: Setup): void {
       const early = projectOf("z", "early", 1000);
       await repos.projects.insert(late, historyOf(1, SETTINGS));
       await repos.projects.insert(early, historyOf(1, SETTINGS));
-      expect((await repos.projects.list()).map((p) => p.id)).toEqual([
-        early.id,
-        late.id,
-      ] as ProjectId[]);
+      expect((await repos.projects.list()).map((p) => p.id)).toEqual([early.id, late.id]);
     });
 
     test("list breaks creation-time ties by id", async () => {
       await repos.projects.insert(projectOf("b", "two", 1000), historyOf(1, SETTINGS));
       await repos.projects.insert(projectOf("a", "one", 1000), historyOf(1, SETTINGS));
-      expect((await repos.projects.list()).map((p) => p.id)).toEqual(["a", "b"] as ProjectId[]);
+      expect((await repos.projects.list()).map((p) => p.id)).toEqual([
+        idOf("project", "a"),
+        idOf("project", "b"),
+      ]);
     });
 
     test("app insertInitial succeeds once and keeps the first value", async () => {

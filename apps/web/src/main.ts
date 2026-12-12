@@ -3,6 +3,7 @@ import { loadAppConfig, readProcessInput } from "@livespec/config";
 import { composeApp } from "#lib/server/composition/compose.ts";
 import { spawnDetached } from "#lib/server/daemon/browser.ts";
 import { runDaemon } from "#lib/server/daemon/daemon.ts";
+import { processOutput } from "#lib/server/daemon/output.ts";
 import { isAlive, probe } from "#lib/server/daemon/process.ts";
 import { serveOptions } from "#lib/server/daemon/serve-options.ts";
 
@@ -20,9 +21,11 @@ const start: Entry = ({ handler, setOrigin }) => {
     isAlive,
     probe,
     exit: (code) => process.exit(code),
-    out: console.log,
-    err: console.error,
-    onSignal: (signal, cb) => process.on(signal, cb),
+    out: processOutput.out,
+    err: processOutput.err,
+    onSignal: (signal, cb) => {
+      process.on(signal, cb);
+    },
   });
 };
 

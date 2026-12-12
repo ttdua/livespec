@@ -13,16 +13,17 @@ test("the deciders migration creates the four tables and two indexes", async () 
     const rows = await sql<{ name: string }>`
       select name from sqlite_master where type in ('table', 'index')
     `.execute(store.db);
-    expect(rows.rows.map((r) => r.name)).toEqual(
-      expect.arrayContaining([
-        "decider_entries",
-        "decider_settings",
-        "decider_effort_params",
-        "decider_decisions",
-        "decider_decisions_milestone",
-        "decider_decisions_change",
-      ]),
-    );
+    const names = rows.rows.map((r) => r.name);
+    for (const expected of [
+      "decider_entries",
+      "decider_settings",
+      "decider_effort_params",
+      "decider_decisions",
+      "decider_decisions_milestone",
+      "decider_decisions_change",
+    ]) {
+      expect(names).toContain(expected);
+    }
   } finally {
     await store.dispose();
   }

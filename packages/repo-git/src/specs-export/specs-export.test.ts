@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type {
-  ChangeId,
-  EventId,
-  EventOf,
-  GitAuth,
-  ProjectId,
-  Result,
-  WorkingFile,
+import {
+  idOf,
+  type EventOf,
+  type GitAuth,
+  type Result,
+  type WorkingFile,
 } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -25,8 +23,8 @@ const REF: ChangeRef = { root: "/p", owner: "acme", repo: "app", change: "add-lo
 const WT = "/p/acme/app/.worktrees/add-login";
 const NOW = new Date("2026-12-08T00:00:00Z");
 const TARGET: SpecsExportTarget = {
-  projectId: "project-1" as ProjectId,
-  changeId: "change-1" as ChangeId,
+  projectId: idOf("project", "project-1"),
+  changeId: idOf("change", "change-1"),
   repo: REF,
 };
 
@@ -36,6 +34,12 @@ type FakeSource = {
   onRender?: () => void;
   render(): Promise<readonly WorkingFile[]>;
 };
+
+/** Narrows the commit sha of an export that is known to have committed. */
+function committed(sha: string | null): string {
+  if (sha === null) throw new Error("expected an export commit");
+  return sha;
+}
 
 function must<T, E extends { code: string; message: string }>(r: Result<T, E>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.error.code}: ${r.error.message}`);
@@ -138,7 +142,7 @@ describe("SpecsExport export", () => {
     source.files = [file("specs/a.md")];
     const sha = must(await svc.export(TARGET));
     expect(sha).toBe(await head());
-    const info = must(await git.readCommit(WT, sha!));
+    const info = must(await git.readCommit(WT, committed(sha)));
     expect(info.message).toBe("docs(specs): export add-login");
     expect(info.parents).toEqual([before]);
   });
@@ -180,7 +184,7 @@ describe("SpecsExport export", () => {
     const first = must(await svc.export(TARGET));
     expect(first).not.toBeNull();
     expect(must(await svc.export(TARGET))).toBeNull();
-    expect(await head()).toBe(first as string);
+    expect(await head()).toBe(committed(first));
     expect(bus.published).toHaveLength(1);
   });
 
@@ -198,11 +202,11 @@ describe("SpecsExport event", () => {
     source.files = [file("specs/a.md")];
     const sha = must(await svc.export(TARGET));
     const expected: EventOf<"specs.exported"> = {
-      id: "event-1" as EventId,
+      id: idOf("event", "event-1"),
       type: "specs.exported",
       occurredAt: NOW,
       projectId: TARGET.projectId,
-      payload: { changeId: TARGET.changeId, sha: sha as string },
+      payload: { changeId: TARGET.changeId, sha: committed(sha) },
     };
     expect(bus.published).toEqual([expected]);
   });
@@ -235,7 +239,7 @@ describe("SpecsExport exportAndPush", () => {
     source.files = [file("specs/a.md")];
     const r = must(await svc.exportAndPush(TARGET, { auth: AUTH }));
     expect(r.exported).not.toBeNull();
-    expect(await remoteBranch(git)).toBe(r.exported as string);
+    expect(await remoteBranch(git)).toBe(committed(r.exported));
   });
 
   test("failed export pushes nothing", async () => {

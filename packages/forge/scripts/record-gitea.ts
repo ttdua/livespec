@@ -2,6 +2,7 @@
 // Usage: bun packages/forge/scripts/record-gitea.ts   (needs Docker; writes only to the container)
 import { randomBytes } from "node:crypto";
 import { rename, rm } from "node:fs/promises";
+import * as v from "valibot";
 
 const IMAGE = "gitea/gitea:1.27.3";
 const USER = "livespec";
@@ -11,6 +12,19 @@ const FIXTURE = new URL("../test/fixtures/gitea/contract.json", import.meta.url)
 const TMP = `${FIXTURE}.tmp`;
 const TEST_FILE = new URL("../src/gitea/contract.test.ts", import.meta.url).pathname;
 const ROOT = new URL("../../..", import.meta.url).pathname;
+
+const CassetteSchema = v.object({
+  exchanges: v.array(
+    v.object({
+      request: v.object({
+        method: v.string(),
+        path: v.string(),
+        body: v.optional(v.record(v.string(), v.unknown())),
+      }),
+    }),
+  ),
+});
+const CommitsSchema = v.array(v.object({ commit: v.object({ message: v.string() }) }));
 
 type Run = { readonly code: number; readonly out: string };
 
@@ -53,9 +67,7 @@ async function api(baseUrl: string, token: string, path: string, init?: RequestI
 
 /** Squash commit on main must carry the recorded merge title. */
 async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean> {
-  const cassette = (await Bun.file(TMP).json()) as {
-    exchanges: { request: { method: string; path: string; body?: Record<string, unknown> } }[];
-  };
+  const cassette = v.parse(CassetteSchema, await Bun.file(TMP).json());
   const merge = cassette.exchanges.find(
     (e) => e.request.method === "POST" && /\/pulls\/\d+\/merge$/.test(e.request.path),
   );
@@ -69,7 +81,7 @@ async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean>
     `merge-title check: request carries merge_title_field=${JSON.stringify(title)}, merge_message_field ${typeof message === "string" ? "present" : "MISSING"}`,
   );
   const res = await api(baseUrl, token, `/repos/${USER}/${REPO}/commits?sha=main&limit=50`);
-  const commits = (await res.json()) as { commit: { message: string } }[];
+  const commits = v.parse(CommitsSchema, await res.json());
   const found = commits.some((c) => c.commit.message.split("\n")[0] === title);
   console.log(
     `merge-title check: squash commit on main with title ${JSON.stringify(title)}: ${found ? "FOUND" : "NOT FOUND"}`,

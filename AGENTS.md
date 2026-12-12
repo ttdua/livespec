@@ -25,7 +25,8 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - `tests/journeys`: user journeys (`*.journey.ts`, e2e Army); `e2e/`: e2e Army support files
 - `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
 - `tests/e2e`: Playwright technical checks, not journeys
-- `scripts/design`: design helper scripts; not type-checked
+- `scripts/design`: design helper scripts, type-checked by their own tsconfig
+- `scripts/lint`: oxlint JS plugin with `bun:test` rules oxlint lacks
 
 ## Adding a package
 
@@ -43,6 +44,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
+- Lint is strict for production code and relaxed for test code (the `testFiles` globs in `.oxlintrc.json`). In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `bun run lint` also fails on stale entries.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
 

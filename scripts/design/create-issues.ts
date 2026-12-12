@@ -1,19 +1,24 @@
 // Creates module parent issues, change sub-issues, sub-issue links and blocked-by
 // dependencies on a GitHub repo. Idempotent: issues are matched by title.
 // Usage: bun create-issues.ts <owner/repo> <breakdown.json> <state.json>
-import { $ } from "bun";
+import { $, file } from "bun";
+import process from "node:process";
+import * as v from "valibot";
+import { readJson, rowsSchema, stateSchema } from "./schemas.ts";
 
-type Row = [module: string, id: string, scope: string, deps: string[]];
 const [repo, breakdownPath, statePath] = process.argv.slice(2);
-if (!repo || !breakdownPath || !statePath)
+if (repo === undefined || breakdownPath === undefined || statePath === undefined)
   throw new Error("usage: <owner/repo> <breakdown.json> <state.json>");
 
-const rows: Row[] = await Bun.file(breakdownPath).json();
+const rows = await readJson(breakdownPath, rowsSchema);
 const depsOf = new Map(rows.map((r) => [r[1], r[3]]));
 const wave = new Map<string, number>();
 const waveOf = (id: string): number => {
-  if (!wave.has(id)) wave.set(id, Math.max(-1, ...depsOf.get(id)!.map(waveOf)) + 1);
-  return wave.get(id)!;
+  const known = wave.get(id);
+  if (known !== undefined) return known;
+  const value = Math.max(-1, ...(depsOf.get(id) ?? []).map(waveOf)) + 1;
+  wave.set(id, value);
+  return value;
 };
 rows.forEach((r) => waveOf(r[1]));
 
@@ -38,14 +43,9 @@ const MODULE_TEXT: Record<string, string> = {
     "Follow-up changes that bring merged or in-progress work in line with the remote functions rules (`30-platform.md` §1b): batch reads, live events, field issues, safe settings reads, live stream transport and tracing. Each issue names the change it revisits and the gaps on `main`.",
 };
 
-const state: {
-  labels: string[];
-  issues: Record<string, number>;
-  subIssues: string[];
-  blocks: string[];
-} = (await Bun.file(statePath).exists())
-  ? await Bun.file(statePath).json()
-  : { labels: [], issues: {}, subIssues: [], blocks: [] };
+const state = (await file(statePath).exists())
+  ? await readJson(statePath, stateSchema)
+  : v.parse(stateSchema, { issues: {} });
 const save = () => Bun.write(statePath, JSON.stringify(state, null, 2));
 
 async function ensureLabel(name: string, color: string) {
@@ -55,8 +55,11 @@ async function ensureLabel(name: string, color: string) {
   await save();
 }
 
-const existing: { number: number; title: string }[] = JSON.parse(
-  await $`gh issue list --repo ${repo} --state all --limit 500 --json number,title`.text(),
+const existing = v.parse(
+  v.array(v.object({ number: v.number(), title: v.string() })),
+  JSON.parse(
+    await $`gh issue list --repo ${repo} --state all --limit 500 --json number,title`.text(),
+  ),
 );
 async function ensureIssue(
   key: string,
@@ -64,18 +67,28 @@ async function ensureIssue(
   body: string,
   labels: string[],
 ): Promise<number> {
-  if (state.issues[key]) return state.issues[key];
+  const known = state.issues[key];
+  if (known !== undefined) return known;
+  let number: number;
   const found = existing.find((i) => i.title === title);
   if (found) {
-    state.issues[key] = found.number;
+    number = found.number;
   } else {
     const url = (
       await $`gh issue create --repo ${repo} --title ${title} --body ${body} --label ${labels.join(",")}`.text()
     ).trim();
-    state.issues[key] = Number(url.split("/").pop());
+    number = Number(url.split("/").pop());
   }
+  state.issues[key] = number;
   await save();
-  return state.issues[key];
+  return number;
+}
+
+/** The issue number recorded for `key`; every key is created before it is read. */
+function issueNumber(key: string): number {
+  const number = state.issues[key];
+  if (number === undefined) throw new Error(`no issue recorded for ${key}`);
+  return number;
 }
 const issueId = async (n: number) =>
   Number((await $`gh api repos/${repo}/issues/${n} --jq .id`.text()).trim());
@@ -91,7 +104,7 @@ for (const w of new Set(wave.values())) await ensureLabel(`wave:${w}`, "FBCA04")
 for (const m of modules) {
   const children = rows
     .filter((r) => r[0] === m)
-    .map((r) => `- \`${r[1]}\` (wave ${wave.get(r[1])})`)
+    .map((r) => `- \`${r[1]}\` (wave ${waveOf(r[1])})`)
     .join("\n");
   const body = `${MODULE_TEXT[m] ?? ""}\n\nChanges (sub-issues):\n${children}\n\nDesign: ${DESIGN}`;
   await ensureIssue(`module:${m}`, `Module: ${m}`, body, ["livespec:module", `module:${m}`]);
@@ -99,10 +112,10 @@ for (const m of modules) {
 
 // Change issues
 for (const [m, id, scope, deps] of rows) {
-  const depText = deps.length ? deps.map((d) => `- \`${d}\``).join("\n") : "- none";
+  const depText = deps.length > 0 ? deps.map((d) => `- \`${d}\``).join("\n") : "- none";
   const body = [
     `**OpenSpec change:** \`${id}\` (create with \`/opsx-new ${id}\`)`,
-    `**Module:** \`${m}\` · **Wave:** ${wave.get(id)}`,
+    `**Module:** \`${m}\` · **Wave:** ${waveOf(id)}`,
     "",
     "## Scope",
     scope,
@@ -117,10 +130,10 @@ for (const [m, id, scope, deps] of rows) {
     `- Change breakdown: ${DESIGN}/03-change-breakdown.md`,
     `- Details: ${DESIGN}/10-user-and-web-ui.md, ${DESIGN}/20-agents.md, ${DESIGN}/30-platform.md`,
   ].join("\n");
-  await ensureIssue(`change:${id}`, `${id}: ${scope.split(/[,:;(]/)[0].trim()}`, body, [
+  await ensureIssue(`change:${id}`, `${id}: ${(scope.split(/[,:;(]/)[0] ?? scope).trim()}`, body, [
     "livespec:change",
     `module:${m}`,
-    `wave:${wave.get(id)}`,
+    `wave:${waveOf(id)}`,
   ]);
 }
 
@@ -128,14 +141,14 @@ for (const [m, id, scope, deps] of rows) {
 for (const [m, id] of rows) {
   const key = `${m}>${id}`;
   if (state.subIssues.includes(key)) continue;
-  const parent = state.issues[`module:${m}`];
-  const childId = await issueId(state.issues[`change:${id}`]);
+  const parent = issueNumber(`module:${m}`);
+  const childId = await issueId(issueNumber(`change:${id}`));
   const res =
     await $`gh api --method POST repos/${repo}/issues/${parent}/sub_issues -F sub_issue_id=${childId}`
       .nothrow()
       .quiet();
   if (res.exitCode !== 0 && !res.stderr.toString().includes("already"))
-    throw new Error(`sub-issue ${key}: ${res.stderr}`);
+    throw new Error(`sub-issue ${key}: ${res.stderr.toString()}`);
   state.subIssues.push(key);
   await save();
 }
@@ -145,14 +158,14 @@ for (const [, id, , deps] of rows) {
   for (const d of deps) {
     const key = `${id}<${d}`;
     if (state.blocks.includes(key)) continue;
-    const blocked = state.issues[`change:${id}`];
-    const blockerId = await issueId(state.issues[`change:${d}`]);
+    const blocked = issueNumber(`change:${id}`);
+    const blockerId = await issueId(issueNumber(`change:${d}`));
     const res =
       await $`gh api --method POST repos/${repo}/issues/${blocked}/dependencies/blocked_by -F issue_id=${blockerId}`
         .nothrow()
         .quiet();
     if (res.exitCode !== 0 && !res.stderr.toString().includes("already"))
-      throw new Error(`blocked-by ${key}: ${res.stderr}`);
+      throw new Error(`blocked-by ${key}: ${res.stderr.toString()}`);
     state.blocks.push(key);
     await save();
   }

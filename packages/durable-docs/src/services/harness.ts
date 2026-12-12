@@ -52,6 +52,12 @@ export type Harness = {
   seed(items: readonly SeedItem[], p?: ProjectId): Promise<DocId[]>;
 } & AsyncDisposable;
 
+/** A value that must exist (a destructured seed id, a lookup); throws otherwise. */
+export function must<T>(value: T | undefined | null): T {
+  if (value === undefined || value === null) throw new Error("expected a value, got none");
+  return value;
+}
+
 /** Value of a successful result; throws on a refusal. */
 export const unwrap = <T>(r: { ok: true; value: T } | { ok: false; error: unknown }): T => {
   if (!r.ok) throw new Error(`unexpected refusal: ${JSON.stringify(r.error)}`);
@@ -78,7 +84,7 @@ async function sqlite(): Promise<Backend> {
         begin select raise(abort, 'injected'); end
       `.execute(store.db);
     },
-    [Symbol.asyncDispose]: store.dispose,
+    [Symbol.asyncDispose]: () => store.dispose(),
   };
 }
 
@@ -117,8 +123,8 @@ async function build(backend: Backend): Promise<Harness> {
     logs: records,
     events,
     bus,
-    setMode: concurrency.set,
-    failVersionInsertFor: backend.failVersionInsertFor,
+    setMode: (mode) => concurrency.set(mode),
+    failVersionInsertFor: (itemId) => backend.failVersionInsertFor(itemId),
     write,
     apply: async (c, p = P) => {
       unwrap(await docs.applyOnMerge(p, c));

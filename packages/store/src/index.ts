@@ -33,3 +33,4 @@ export {
   type EffectDispatcherOptions,
 } from "./outbox/effect-dispatcher";
 export { type EffectHandler, type EffectToRun, type FailedEffect } from "./outbox/effect-runner";
+export { parseStoredJson, storedId } from "./stored";

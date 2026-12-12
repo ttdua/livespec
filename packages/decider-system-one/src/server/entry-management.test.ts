@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { isRecord } from "@livespec/contracts";
 import { buildKit } from "../testing/service-kit.ts";
 
 const draft = {
@@ -9,8 +10,10 @@ const draft = {
   timeoutMs: 1500,
 };
 
-const issueFields = (r: { ok: boolean; error?: unknown }) =>
-  ((r.error as { issues?: { field: string }[] }).issues ?? []).map((i) => i.field);
+const issueFields = (r: { ok: boolean; error?: unknown }) => {
+  const issues = isRecord(r.error) ? r.error["issues"] : undefined;
+  return Array.isArray(issues) ? issues.map((i) => (isRecord(i) ? i["field"] : undefined)) : [];
+};
 
 describe("entry management", () => {
   test("a valid entry is added at the next position, enabled", async () => {

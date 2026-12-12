@@ -76,5 +76,5 @@ export function aggregate(
     add(total, record, cost);
   }
   const rows: UsageRow[] = [...groups].map(([key, acc]) => ({ key, ...finish(acc) }));
-  return { rows: rows.sort(byKey), total: finish(total) };
+  return { rows: rows.toSorted(byKey), total: finish(total) };
 }

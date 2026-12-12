@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  type AgentId,
+  idOf,
   type Async,
   type DeciderErrorCode,
   type SessionDecisionRequest,
@@ -10,7 +10,7 @@ import type { DeciderEntry } from "../domain/entry.ts";
 import { startOrder } from "../domain/start-order.ts";
 import { walk } from "./walk.ts";
 
-const OFFERED = { agentId: "agent-a" as AgentId, modelId: "model-offered" };
+const OFFERED = { agentId: idOf("agent", "agent-a"), modelId: "model-offered" };
 
 function entry(id: string, position: number, enabled = true): DeciderEntry {
   return {
@@ -47,9 +47,11 @@ function harness(deciders: Record<string, ScriptedDecider>) {
   const asked: string[] = [];
   const ask = (e: DeciderEntry): Async<string, DeciderErrorCode> => {
     asked.push(e.id);
-    return deciders[e.id]!.decideSession(request).then((r) =>
-      r.ok ? { ok: true, value: r.value.reason } : r,
-    );
+    const decider = deciders[e.id];
+    if (decider === undefined) throw new Error(`no decider arranged for ${e.id}`);
+    return decider
+      .decideSession(request)
+      .then((r) => (r.ok ? { ok: true, value: r.value.reason } : r));
   };
   return { ask, asked };
 }
@@ -97,7 +99,7 @@ test("every entry failing returns no value and failed in order", async () => {
     ask,
   );
 
-  expect(result).toEqual({ entry: undefined, value: undefined, failed: ["A", "B"] });
+  expect(result).toEqual({ failed: ["A", "B"] });
 });
 
 test("a disabled entry is never asked", async () => {
@@ -120,7 +122,7 @@ test("an empty order asks nobody and returns no value", async () => {
   const { ask, asked } = harness({});
   const result = await walk([], ask);
   expect(asked).toEqual([]);
-  expect(result).toEqual({ entry: undefined, value: undefined, failed: [] });
+  expect(result).toEqual({ failed: [] });
 });
 
 test("stops at the first ok and never asks the later entries", async () => {

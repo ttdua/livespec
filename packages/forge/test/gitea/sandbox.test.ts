@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { describe, expect, test } from "bun:test";
 import { err, ok } from "@livespec/contracts";
 import type { GiteaHttp, GiteaRequest } from "../../src/gitea/http.ts";
@@ -32,15 +33,27 @@ describe("giteaFixtureMode", () => {
   });
 });
 
+/** `request` is the only call the sandbox makes; `all` is never reached. */
+const stubHttp = (record: (r: GiteaRequest) => void): GiteaHttp => ({
+  request: async (r, schema) => {
+    record(r);
+    const body = v.parse(schema, {});
+    return ok({ kind: "ok", status: 201, headers: new Headers(), body });
+  },
+  all: async () => err({ code: "unavailable", message: "unused" }),
+});
+
+const failingHttp: GiteaHttp = {
+  request: async () => err({ code: "unavailable", message: "down" }),
+  all: async () => err({ code: "unavailable", message: "unused" }),
+};
+
 describe("createGiteaSandbox", () => {
   const make = (calls: GiteaRequest[]) =>
     createGiteaSandbox({
-      http: {
-        request: async (r: GiteaRequest) => {
-          calls.push(r);
-          return ok({ status: 201, headers: new Headers(), body: {} });
-        },
-      } as unknown as GiteaHttp,
+      http: stubHttp((r) => {
+        calls.push(r);
+      }),
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
       runId: "r1",
@@ -66,9 +79,7 @@ describe("createGiteaSandbox", () => {
 
   test("a failed request throws", async () => {
     const sb = createGiteaSandbox({
-      http: {
-        request: async () => err({ code: "unavailable", message: "down" }),
-      } as unknown as GiteaHttp,
+      http: failingHttp,
       repo: { owner: "livespec", name: "sandbox" },
       baseBranch: "main",
       runId: "r1",

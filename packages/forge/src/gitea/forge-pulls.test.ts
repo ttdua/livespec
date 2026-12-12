@@ -1,8 +1,9 @@
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { withMarker } from "@livespec/contracts";
 import { MARKER, pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
-const json = (body: string | undefined) => JSON.parse(body ?? "null");
+const json = (body: string | undefined): unknown => JSON.parse(body ?? "null");
 const pull = (extra: object = {}) => ({
   number: 9,
   title: "T",
@@ -27,8 +28,8 @@ describe("Gitea pull requests", () => {
       base: "main",
     });
     expect(r.ok).toBe(true);
-    expect(urlOf(t.requests[0]!.url).pathname).toBe("/api/v1/repos/acme/app/pulls");
-    expect(json(t.requests[0]!.body)).toEqual({
+    expect(urlOf(nth(t.requests, 0).url).pathname).toBe("/api/v1/repos/acme/app/pulls");
+    expect(json(nth(t.requests, 0).body)).toEqual({
       head: "feat",
       base: "main",
       title: "T",
@@ -51,13 +52,13 @@ describe("Gitea pull requests", () => {
     ]);
     const r = await t.forge.updatePullRequest(REPO, 9, { title: "T" });
     expect(r.ok && r.value.comments).toEqual([]);
-    expect(json(t.requests[0]!.body)).toEqual({ title: "T" });
+    expect(json(nth(t.requests, 0).body)).toEqual({ title: "T" });
     const b = setup([
       { status: 200, body: pull() },
       { status: 200, body: [] },
     ]);
     await b.forge.updatePullRequest(REPO, 9, { body: "Q" });
-    expect(json(b.requests[0]!.body)).toEqual({ body: withMarker(MARKER, "Q") });
+    expect(json(nth(b.requests, 0).body)).toEqual({ body: withMarker(MARKER, "Q") });
   });
 
   test("getPullRequest reads merged and closePullRequest patches", async () => {
@@ -69,9 +70,9 @@ describe("Gitea pull requests", () => {
     expect(r.ok && r.value.state).toBe("merged");
     const c = setup([{ status: 201, body: pull() }]);
     expect((await c.forge.closePullRequest(REPO, 9)).ok).toBe(true);
-    expect(c.requests[0]!.method).toBe("PATCH");
-    expect(urlOf(c.requests[0]!.url).pathname).toBe("/api/v1/repos/acme/app/pulls/9");
-    expect(json(c.requests[0]!.body)).toEqual({ state: "closed" });
+    expect(nth(c.requests, 0).method).toBe("PATCH");
+    expect(urlOf(nth(c.requests, 0).url).pathname).toBe("/api/v1/repos/acme/app/pulls/9");
+    expect(json(nth(c.requests, 0).body)).toEqual({ state: "closed" });
   });
 
   test("getChecks summarises statuses", async () => {
@@ -81,7 +82,7 @@ describe("Gitea pull requests", () => {
     ]);
     const r = await none.forge.getChecks(REPO, 9);
     expect(r.ok && r.value.state).toBe("none");
-    const u = urlOf(none.requests[1]!.url);
+    const u = urlOf(nth(none.requests, 1).url);
     expect(u.pathname).toBe("/api/v1/repos/acme/app/commits/abc/status");
     expect(Object.fromEntries(u.searchParams)).toEqual({ limit: "50", page: "1" });
 
@@ -136,9 +137,9 @@ describe("Gitea squashMerge", () => {
     ]);
     const r = await t.forge.squashMerge(REPO, 9, opts);
     expect(r).toEqual({ ok: true, value: { sha: "def" } });
-    expect(t.requests[1]!.method).toBe("POST");
-    expect(urlOf(t.requests[1]!.url).pathname).toBe("/api/v1/repos/acme/app/pulls/9/merge");
-    expect(json(t.requests[1]!.body)).toEqual({
+    expect(nth(t.requests, 1).method).toBe("POST");
+    expect(urlOf(nth(t.requests, 1).url).pathname).toBe("/api/v1/repos/acme/app/pulls/9/merge");
+    expect(json(nth(t.requests, 1).body)).toEqual({
       do: "squash",
       head_commit_id: "abc",
       merge_title_field: "T",

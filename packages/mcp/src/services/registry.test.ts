@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
 import * as v from "valibot";
-import { defineTool, type AnyTool, type ToolArgs } from "../domain/tool.ts";
+import { defineTool, type AnyTool } from "../domain/tool.ts";
 import { createToolRegistry, ToolRegistrationError } from "./registry.ts";
 
 const make = (over: Partial<AnyTool> & { name: string }): AnyTool =>
@@ -57,7 +57,8 @@ describe("createToolRegistry", () => {
       throw new Error("expected failure");
     } catch (e) {
       expect(e).toBeInstanceOf(ToolRegistrationError);
-      expect((e as ToolRegistrationError).tool).toBe("report_progress");
+      if (!(e instanceof ToolRegistrationError)) throw e;
+      expect(e.tool).toBe("report_progress");
     }
     expect(r.get("report_progress")?.description).toBe("first");
   });
@@ -66,8 +67,10 @@ describe("createToolRegistry", () => {
     const cases: [AnyTool, string | undefined][] = [
       [make({ name: "Report-Progress" }), undefined],
       [make({ name: "x", roles: [] }), undefined],
-      [make({ name: "y", roles: ["admin" as never] }), undefined],
-      [make({ name: "z", args: v.string() as unknown as ToolArgs }), undefined],
+      // @ts-expect-error deliberately not a session role
+      [make({ name: "y", roles: ["admin"] }), undefined],
+      // @ts-expect-error deliberately not an object schema
+      [make({ name: "z", args: v.string() }), undefined],
       [
         make({ name: "a", args: v.strictObject({ answer: v.string() }) }),
         "decision parameter answer",
@@ -80,7 +83,7 @@ describe("createToolRegistry", () => {
     for (const [tool, reason] of cases) {
       const e = refusal(tool);
       expect(e.tool).toBe(tool.name);
-      if (reason) expect(e.reason).toBe(reason);
+      if (reason !== undefined) expect(e.reason).toBe(reason);
     }
   });
 

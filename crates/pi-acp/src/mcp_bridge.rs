@@ -212,7 +212,8 @@ mod tests {
 
     #[test]
     fn bridge_removes_secrets_from_env_before_registering() {
-        let src = EXTENSION_SOURCE;
+        // Only the entry function's body: the API interface above it also names `registerMcpServer`.
+        let src = &EXTENSION_SOURCE[EXTENSION_SOURCE.find("export default function").unwrap()..];
         let del = src.find("delete process.env.PI_ACP_MCP_SERVERS").unwrap();
         assert!(del < src.find("registerMcpServer").unwrap());
         assert!(src.find("process.env.PI_ACP_MCP_SERVERS ??").unwrap() < del);
@@ -297,6 +298,6 @@ mod tests {
         let reg_at = body.find("registerMcpServer").unwrap();
         let catch_at = body.find("catch").unwrap();
         assert!(try_at < reg_at && reg_at < catch_at);
-        assert!(body.contains("console.error"));
+        assert!(body[catch_at..].contains("report("));
     }
 }

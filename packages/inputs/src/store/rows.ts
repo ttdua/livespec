@@ -1,12 +1,7 @@
 import type { Selectable } from "kysely";
-import {
-  isOneOf,
-  type ChangeId,
-  type DeliverResult,
-  type InputId,
-  type ProjectId,
-  type SessionId,
-} from "@livespec/contracts";
+import * as v from "valibot";
+import { isOneOf, type DeliverResult } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import {
   INPUT_CLASSES,
   INPUT_STATES,
@@ -28,14 +23,14 @@ export function rowToInput(row: Selectable<InputsTable>): Input {
     throw new Error(`corrupt input ${row.id}: unknown state ${row.state}`);
   }
   return {
-    id: row.id as InputId,
-    projectId: row.project_id as ProjectId,
-    sessionId: row.session_id as SessionId,
+    id: storedId("input", `input ${row.id}`, row.id),
+    projectId: storedId("project", `input ${row.id}`, row.project_id),
+    sessionId: storedId("session", `input ${row.id}`, row.session_id),
     class: row.class,
     text: row.text,
     idempotencyKey: row.idempotency_key,
     state: row.state,
-    position: Number(row.position),
+    position: row.position,
     enqueuedAt: new Date(row.enqueued_at),
   };
 }
@@ -44,7 +39,11 @@ export function rowToTransition(row: InputTransitionsTable): InputTransition {
   if (!isOneOf(TRANSITION_KINDS, row.kind)) {
     throw new Error(`corrupt input ${row.input_id}: unknown transition kind ${row.kind}`);
   }
-  const base = { kind: row.kind, sessionId: row.session_id as SessionId, at: new Date(row.at) };
+  const base = {
+    kind: row.kind,
+    sessionId: storedId("session", `input ${row.input_id}`, row.session_id),
+    at: new Date(row.at),
+  };
   if (row.delivery === null) return base;
   if (!isOneOf(DELIVER_RESULTS, row.delivery)) {
     throw new Error(`corrupt input ${row.input_id}: unknown delivery ${row.delivery}`);
@@ -64,20 +63,17 @@ export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
   }
   return {
     decision: row.decision,
-    ...(row.change_id === null ? {} : { changeId: row.change_id as ChangeId }),
-    ...(row.input_id === null ? {} : { inputId: row.input_id as InputId }),
+    ...(row.change_id === null
+      ? {}
+      : { changeId: storedId("change", `routing ${owner}`, row.change_id) }),
+    ...(row.input_id === null
+      ? {}
+      : { inputId: storedId("input", `routing ${owner}`, row.input_id) }),
   };
 }
 
+const evidenceJson = v.array(v.string());
+
 export function parseEvidence(owner: string, text: string): readonly string[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    raw = undefined;
-  }
-  if (!Array.isArray(raw) || !raw.every((x) => typeof x === "string")) {
-    throw new Error(`corrupt routing ${owner}: evidence is not a string list`);
-  }
-  return raw;
+  return parseStoredJson(evidenceJson, text, `routing ${owner}: evidence`);
 }

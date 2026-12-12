@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { capability, decision, deltaOp, requirement, term } from "./builders.ts";
+import { capability, decision, deltaOp, requirement, term } from "../testing/builders.ts";
 import { lockHolder, locksFor } from "./locks.ts";
 import type { SpecLock } from "./records.ts";
 
@@ -32,7 +32,7 @@ const want = (l: SpecLock) => {
 
 describe("locksFor", () => {
   test("requirement add/change uses content capabilityId", () => {
-    const content = requirement({ id: id("r2"), capabilityId: capId }).content as never;
+    const content = requirement({ id: id("r2"), capabilityId: capId }).content;
     for (const op of ["add", "change"] as const) {
       expect(
         locksFor(deltaOp({ itemId: id("r2"), kind: "requirement", op, content }), living),
@@ -47,7 +47,7 @@ describe("locksFor", () => {
   });
 
   test("capability add and purpose-only change are item locks", () => {
-    const add = capability({ id: id("new"), name: "x" }).content as never;
+    const add = capability({ id: id("new"), name: "x" }).content;
     expect(
       locksFor(deltaOp({ itemId: id("new"), kind: "capability", op: "add", content: add }), living),
     ).toEqual([want(item(id("new"), id("new")))]);
@@ -79,16 +79,16 @@ describe("locksFor", () => {
   });
 
   test("term and decision lock their item", () => {
-    for (const [kind, doc] of [
-      ["glossary-term", term({ id: id("t") })],
-      ["decision", decision({ id: id("d") })],
-    ] as const) {
-      expect(
-        locksFor(
-          deltaOp({ itemId: doc.id, kind, op: "add", content: doc.content as never }),
-          living,
-        ),
-      ).toEqual([{ projectId: project, key: doc.id, scope: "item", capabilityId: null }]);
+    const t = term({ id: id("t") });
+    const d = decision({ id: id("d") });
+    const ops = [
+      deltaOp({ itemId: t.id, kind: t.kind, op: "add", content: t.content }),
+      deltaOp({ itemId: d.id, kind: d.kind, op: "add", content: d.content }),
+    ];
+    for (const o of ops) {
+      expect(locksFor(o, living)).toEqual([
+        { projectId: project, key: o.itemId, scope: "item", capabilityId: null },
+      ]);
     }
   });
 });

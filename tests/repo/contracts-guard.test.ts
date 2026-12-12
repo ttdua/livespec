@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, readJson, stripComments, type PackageJson } from "./helpers.ts";
+import { ROOT, readJson, stripComments, packageJson } from "./helpers.ts";
 
 const SRC = "packages/contracts/src/";
 
@@ -63,7 +63,7 @@ async function loadSources(): Promise<SourceFile[]> {
 
 describe("contracts guard", () => {
   test("declares no dependencies", async () => {
-    const pkg = await readJson<PackageJson>("packages/contracts/package.json");
+    const pkg = await readJson("packages/contracts/package.json", packageJson);
     expect(Object.keys(pkg.dependencies ?? {})).toEqual([]);
   });
 
@@ -126,7 +126,8 @@ function reachable(files: SourceFile[], entry: string): SourceFile[] {
   const seen = new Set<string>();
   const queue = [`${SRC}${entry}`];
   while (queue.length > 0) {
-    const path = queue.pop() as string;
+    const path = queue.pop();
+    if (path === undefined) break;
     if (seen.has(path)) continue;
     seen.add(path);
     const text = byPath.get(path)?.text;

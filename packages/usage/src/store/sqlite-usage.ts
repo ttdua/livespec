@@ -9,7 +9,7 @@ import {
 } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import { recordToRow, rowToRecord } from "./rows.ts";
-import type { UsageTables } from "./schema.ts";
+import type { UsageDb } from "./schema.ts";
 
 function requireCount(name: string, value: number): void {
   if (!Number.isInteger(value) || value < 0) {
@@ -32,7 +32,7 @@ function sameRecord(a: UsageRecord, b: UsageRecord): boolean {
 
 /** `UsagePort` over the `usage_records` table; works on a handle or a transaction. */
 export class SqliteUsage implements UsagePort {
-  constructor(private readonly db: Kysely<UsageTables>) {}
+  constructor(private readonly db: Kysely<UsageDb>) {}
 
   async record(r: UsageRecord): Async<void, "conflict"> {
     validate(r);

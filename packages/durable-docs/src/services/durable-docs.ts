@@ -16,14 +16,7 @@ import {
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { applyDelta } from "../domain/apply-delta.ts";
 import { findConflicts } from "../domain/conflicts.ts";
-import type {
-  Conflict,
-  DeltaOp,
-  DocItem,
-  DocKind,
-  ItemVersion,
-  SpecLock,
-} from "../domain/records.ts";
+import type { Conflict, DeltaOp, DocItem, ItemVersion, SpecLock } from "../domain/records.ts";
 import { render, type RenderedFile } from "../domain/render.ts";
 import { validate, type ValidationIssue } from "../domain/validate.ts";
 import type { DocsRepository, DocsTx, SpecConcurrencySource } from "../ports.ts";
@@ -36,7 +29,7 @@ export type { ApplyResult } from "./apply.ts";
 export type { OpenDelta } from "./open-deltas.ts";
 
 export type DeltaWrite = { projectId: ProjectId; changeId: ChangeId } & (
-  | { op: "add"; kind: DocKind; content: unknown }
+  | { op: "add"; kind: string; content: unknown }
   | { op: "change"; itemId: DocId; content: unknown }
   | { op: "remove"; itemId: DocId }
 );

@@ -23,5 +23,5 @@ export function mergeTrees(base: Tree, ours: Tree, theirs: Tree): MergeTreesResu
     }
     if (value !== undefined) merged.set(path, value);
   }
-  return conflicts.length > 0 ? { conflicts: conflicts.sort() } : { tree: merged };
+  return conflicts.length > 0 ? { conflicts: conflicts.toSorted() } : { tree: merged };
 }

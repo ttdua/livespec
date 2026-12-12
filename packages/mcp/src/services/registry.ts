@@ -1,4 +1,4 @@
-import { SESSION_ROLES, type SessionRole } from "@livespec/contracts";
+import { isOneOf, SESSION_ROLES, type SessionRole } from "@livespec/contracts";
 import { toJsonSchema } from "@valibot/to-json-schema";
 import { forbiddenParameter, type JsonSchema } from "../domain/parameter-rules.ts";
 import type { AnyTool } from "../domain/tool.ts";
@@ -14,7 +14,12 @@ export class ToolRegistrationError extends Error {
   }
 }
 
-export type ListedTool = Readonly<{ name: string; description: string; inputSchema: JsonSchema }>;
+export type ObjectJsonSchema = JsonSchema & { readonly type: "object" };
+export type ListedTool = Readonly<{
+  name: string;
+  description: string;
+  inputSchema: ObjectJsonSchema;
+}>;
 
 export type ToolRegistry = {
   register(tool: AnyTool): void;
@@ -28,23 +33,23 @@ function refuse(tool: string, reason: string): never {
   throw new ToolRegistrationError(tool, reason);
 }
 
-function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): JsonSchema {
+function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): ObjectJsonSchema {
   const { name } = tool;
-  if (typeof name !== "string" || !NAME.test(name)) refuse(String(name), "invalid name");
+  if (!NAME.test(name)) refuse(name, "invalid name");
   if (existing.has(name)) refuse(name, "already registered");
   if (tool.roles.length === 0) refuse(name, "no roles");
   for (const role of tool.roles) {
-    if (!(SESSION_ROLES as readonly string[]).includes(role)) refuse(name, `unknown role ${role}`);
+    if (!isOneOf(SESSION_ROLES, role)) refuse(name, `unknown role ${String(role)}`);
   }
   const { $schema: _omit, ...inputSchema } = toJsonSchema(tool.args, { errorMode: "ignore" });
   if (inputSchema["type"] !== "object") refuse(name, "args must be an object schema");
   const bad = forbiddenParameter(inputSchema);
   if (bad) refuse(name, `${bad.rule} parameter ${bad.key}`);
-  return inputSchema;
+  return { ...inputSchema, type: "object" };
 }
 
 export function createToolRegistry(): ToolRegistry {
-  const tools = new Map<string, { tool: AnyTool; inputSchema: JsonSchema }>();
+  const tools = new Map<string, { tool: AnyTool; inputSchema: ObjectJsonSchema }>();
   return {
     register(tool) {
       const inputSchema = validate(tool, tools);
@@ -58,7 +63,7 @@ export function createToolRegistry(): ToolRegistry {
           description: tool.description,
           inputSchema,
         }))
-        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
     get: (name) => tools.get(name)?.tool,
   };

@@ -65,6 +65,7 @@ export function deriveStatus(change: Change, ctx: StatusContext): DerivedStatus 
   const reasons = [...changeReasons(change, ctx), ...ctx.signals].toSorted(
     (a, b) => rank(a) - rank(b),
   );
-  if (reasons.length === 0) return { status: "running", reasons: [{ code: "in-progress" }] };
-  return { status: STATUS_OF[reasons[0]!.code], reasons };
+  const [top] = reasons;
+  if (top === undefined) return { status: "running", reasons: [{ code: "in-progress" }] };
+  return { status: STATUS_OF[top.code], reasons };
 }

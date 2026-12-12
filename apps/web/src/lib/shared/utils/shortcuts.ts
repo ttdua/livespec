@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 export type KeyboardEventLike = Pick<
   KeyboardEvent,
   "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "target"
@@ -56,10 +57,11 @@ const NON_TEXT_INPUT_TYPES = new Set([
 
 export function isTextTarget(t: EventTarget | null): boolean {
   if (t === null) return false;
-  const el = t as { tagName?: string; type?: string; isContentEditable?: boolean };
-  if (el.isContentEditable === true) return true;
-  if (el.tagName === "TEXTAREA") return true;
-  return el.tagName === "INPUT" && !NON_TEXT_INPUT_TYPES.has((el.type ?? "text").toLowerCase());
+  if (!isRecord(t)) return false;
+  if (t.isContentEditable === true) return true;
+  if (t.tagName === "TEXTAREA") return true;
+  const type = typeof t.type === "string" ? t.type : "text";
+  return t.tagName === "INPUT" && !NON_TEXT_INPUT_TYPES.has(type.toLowerCase());
 }
 
 interface Binding {

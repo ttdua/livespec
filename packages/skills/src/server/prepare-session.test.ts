@@ -4,7 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { makeWritable } from "../adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
-import { file, skillMd } from "../testing/files.ts";
+import { file, must, skillMd } from "../testing/files.ts";
 import {
   agentId,
   buildLibrary,
@@ -31,7 +31,7 @@ class RecordingSessions {
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const c of cleanups.splice(0).reverse()) await c();
+  for (const c of cleanups.splice(0).toReversed()) await c();
 });
 
 async function setup(
@@ -213,15 +213,15 @@ describe("prepareSession", () => {
     const { library, path } = await setup({ "a/SKILL.md": skillMd("a") });
     const first = await library.prepareSession(request({ sessionId: sessionId("s1") }));
     if (!first.ok) throw new Error("prepare failed");
-    const before = await readFile(join(first.value.skillPaths[0]!, "SKILL.md"), "utf8");
+    const before = await readFile(join(must(first.value.skillPaths[0]), "SKILL.md"), "utf8");
     await writeFolder(path, { "a/SKILL.md": skillMd("a", "Version two") });
     const [source] = await library.listSources();
-    await library.updateSource(source!.id);
+    await library.updateSource(must(source).id);
     const again = await library.prepareSession(request({ sessionId: sessionId("s1") }));
     const s2 = await library.prepareSession(request({ sessionId: sessionId("s2") }));
     expect(again.ok && again.value.skillPaths).toEqual(first.value.skillPaths);
     expect(again.ok && again.value.record.items[0]?.version).toBe(1);
-    expect(await readFile(join(first.value.skillPaths[0]!, "SKILL.md"), "utf8")).toBe(before);
+    expect(await readFile(join(must(first.value.skillPaths[0]), "SKILL.md"), "utf8")).toBe(before);
     expect(s2.ok && s2.value.record.items[0]?.version).toBe(2);
   });
 
@@ -246,7 +246,7 @@ describe("prepareSession", () => {
     const { library } = await setup({ "a/SKILL.md": skillMd("a") });
     const first = await library.prepareSession(request());
     if (!first.ok) throw new Error("prepare failed");
-    const folder = first.value.skillPaths[0]!;
+    const folder = must(first.value.skillPaths[0]);
     await makeWritable(join(folder, ".."));
     await rm(join(folder, ".."), { recursive: true });
     const again = await library.prepareSession(request());
@@ -287,7 +287,7 @@ describe("prepareSession", () => {
     const { library, path } = await setup({ "a/SKILL.md": skillMd("a") }, { pack });
     await writeFolder(path, { "a/SKILL.md": skillMd("a", "two") });
     const [source] = await library.listSources();
-    await library.updateSource(source!.id);
+    await library.updateSource(must(source).id);
     const r = await library.prepareSession(request({ pack: PACK }));
     if (!r.ok) throw new Error("prepare failed");
     const stored = await library.deliveryFor(sessionId("s1"));

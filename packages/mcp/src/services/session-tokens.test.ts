@@ -69,8 +69,8 @@ describe("createSessionTokens", () => {
     const tokens = createSessionTokens();
     const caller = { ...binding(), subject: { ...binding().subject } };
     const token = issue(tokens, caller);
-    (caller as { taskId: string }).taskId = "changed";
-    (caller.subject as { id: string }).id = "other";
+    Object.assign(caller, { taskId: "changed" });
+    Object.assign(caller.subject, { id: "other" });
     expect(tokens.resolve(token)).toEqual(binding());
   });
 });

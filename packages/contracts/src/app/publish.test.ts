@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { BusEvent } from "../events/app-catalog.ts";
+import { idOf } from "../kernel/ids.ts";
+import type { AppEvent } from "../events/app-catalog.ts";
 import type { DomainEvent } from "../events/catalog.ts";
 import { InMemoryEventBus } from "../events/fake.ts";
 import type { EventBus } from "../events/port.ts";
@@ -12,7 +13,7 @@ type RecordedLog = { level: string; msg: string; fields?: LogFields };
 function recordingLogger(): Logger & { logs: RecordedLog[] } {
   const logs: RecordedLog[] = [];
   const record = (level: string) => (msg: string, fields?: LogFields) => {
-    logs.push({ level, msg, fields });
+    logs.push({ level, msg, ...(fields !== undefined ? { fields } : {}) });
   };
   return {
     logs,
@@ -24,16 +25,22 @@ function recordingLogger(): Logger & { logs: RecordedLog[] } {
   };
 }
 
-const event = { id: "e1", type: "project.added" } as unknown as DomainEvent;
+const event: DomainEvent = {
+  id: idOf("event", "e1"),
+  type: "project.added",
+  occurredAt: new Date("2026-01-01T00:00:00Z"),
+  projectId: idOf("project", "p1"),
+  payload: { repo: { host: "h", owner: "o", name: "n" } },
+};
 
 describe("publishAfterCommit", () => {
   test("a rejecting bus is logged as one warning and never thrown", async () => {
     const logger = recordingLogger();
     const failure = new Error("bus down");
-    const bus = {
+    const bus: EventBus = {
       publish: () => Promise.reject(failure),
       subscribe: () => () => {},
-    } as unknown as EventBus;
+    };
     await publishAfterCommit(bus, [event], logger);
     const warns = logger.logs.filter((l) => l.level === "warn");
     expect(warns).toHaveLength(1);
@@ -73,12 +80,12 @@ describe("publishAfterCommit", () => {
     bus.subscribe("pools.changed", (e) => {
       seen.push(e.id);
     });
-    const app = {
-      id: "a1",
+    const app: AppEvent = {
+      id: idOf("event", "a1"),
       type: "pools.changed",
       occurredAt: new Date(),
       payload: { scope: "worker" },
-    } as unknown as BusEvent;
+    };
     await publishAfterCommit(bus, [app], logger);
     expect(seen).toEqual(["a1"]);
     expect(logger.logs.filter((l) => l.level === "warn")).toEqual([]);
@@ -87,13 +94,13 @@ describe("publishAfterCommit", () => {
   test("no events publish nothing", async () => {
     const logger = recordingLogger();
     let calls = 0;
-    const bus = {
+    const bus: EventBus = {
       publish: () => {
         calls += 1;
         return Promise.resolve({ delivered: 0, failures: [] });
       },
       subscribe: () => () => {},
-    } as unknown as EventBus;
+    };
     await publishAfterCommit(bus, [], logger);
     expect(calls).toBe(0);
     expect(logger.logs).toEqual([]);

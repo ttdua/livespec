@@ -11,14 +11,16 @@ export const BUNDLED_FILES_MODULE = new URL("../src/bundled/bundled-files.ts", i
 async function listFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const nested = await Promise.all(
-    entries.map((e) => (e.isDirectory() ? listFiles(join(dir, e.name)) : [join(dir, e.name)])),
+    entries.map(async (e) =>
+      e.isDirectory() ? listFiles(join(dir, e.name)) : [join(dir, e.name)],
+    ),
   );
   return nested.flat();
 }
 
 /** The source of `bundled-files.ts`, formatted the way `oxfmt` leaves it. */
 export async function renderBundledFiles(): Promise<string> {
-  const paths = (await listFiles(PACK_DIR)).map((p) => relative(PACK_DIR, p)).sort();
+  const paths = (await listFiles(PACK_DIR)).map((p) => relative(PACK_DIR, p)).toSorted();
   const entries: string[] = [];
   for (const path of paths) {
     const data = Buffer.from(await readFile(join(PACK_DIR, path))).toString("base64");

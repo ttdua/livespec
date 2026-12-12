@@ -2,6 +2,7 @@ import {
   domainError,
   err,
   isOneOf,
+  isRecord,
   ok,
   SESSION_ROLES,
   type DomainError,
@@ -12,11 +13,18 @@ import type { Denial } from "./values.ts";
 
 const invalid = (message: string) => err(domainError("invalid-setting", message));
 
+const describeRole = (role: unknown): string => {
+  if (typeof role === "string") return role;
+  // JSON.stringify is typed as string but returns undefined for undefined/functions/symbols.
+  const json: unknown = JSON.stringify(role);
+  return typeof json === "string" ? json : typeof role;
+};
+
 export function validateDenial(d: unknown): Result<Denial, DomainError<"invalid-setting">> {
-  if (typeof d !== "object" || d === null) return invalid("denial must be an object");
-  const { role, kind, name } = d as Record<string, unknown>;
+  if (!isRecord(d)) return invalid("denial must be an object");
+  const { role, kind, name } = d;
   if (role !== null && !isOneOf(SESSION_ROLES, role))
-    return invalid(`unknown role: ${String(role)}`);
+    return invalid(`unknown role: ${describeRole(role)}`);
   if (kind !== "server" && kind !== "tool") return invalid("kind must be server or tool");
   if (typeof name !== "string" || name === "") return invalid("name must not be empty");
   if (!isValidToolName(name)) {

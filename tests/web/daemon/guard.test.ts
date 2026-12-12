@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { stubServer } from "../support/helpers.ts";
 import { guard, HEALTH_PATH, MCP_PATH } from "../../../apps/web/src/lib/server/daemon/guard";
 
 function setup() {
@@ -16,8 +17,8 @@ function setup() {
         method,
         headers: { host: "127.0.0.1:4317", ...headers },
       }),
-      undefined as never,
-    ) as Promise<Response> | Response;
+      stubServer(),
+    );
   return { send, calls: () => calls };
 }
 
@@ -133,13 +134,14 @@ describe("guard", () => {
       "%s is refused with a foreign Origin, Host or null Origin",
       async (_l, path, method, extra) => {
         const { send, calls } = setup();
-        for (const headers of <Record<string, string>[]>[
+        const refused: Record<string, string>[] = [
           { origin: "https://evil.example" },
           { origin: "http://127.0.0.1:9999" },
           { host: "evil.example:4317" },
           { host: "evil.example" },
           { origin: "null" },
-        ]) {
+        ];
+        for (const headers of refused) {
           const r = await send(path, { ...extra, ...headers }, method);
           expect(r.status, JSON.stringify(headers)).toBe(403);
           expect(r.headers.get("set-cookie")).toBeNull();

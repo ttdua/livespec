@@ -108,7 +108,9 @@ async function openAndDeliver(
     if (!stored.ok) return stored;
     current = stored.value;
   }
-  return deliverContext(deps, current, mainSessionOf(current)!);
+  const session = mainSessionOf(current);
+  if (session === undefined) return unavailable();
+  return deliverContext(deps, current, session);
 }
 
 export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) {

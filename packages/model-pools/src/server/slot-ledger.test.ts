@@ -11,9 +11,14 @@ function setup(init?: {
   total?: number;
   shaping?: number;
 }) {
-  const cfg = {
-    agents: { pi: 10, "claude-code": 10, ...init?.agents } as Record<string, number>,
-    models: { ...init?.models } as Record<string, number>,
+  const cfg: {
+    agents: Record<string, number>;
+    models: Record<string, number>;
+    total: number;
+    shaping: number;
+  } = {
+    agents: { pi: 10, "claude-code": 10, ...init?.agents },
+    models: { ...init?.models },
     total: init?.total ?? 10,
     shaping: init?.shaping ?? 10,
   };

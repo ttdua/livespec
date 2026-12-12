@@ -1,188 +1,102 @@
-import {
-  isOneOf,
-  MODEL_TIERS,
-  parseId,
-  type AgentId,
-  type ModelRef,
-  type Scored,
-} from "@livespec/contracts";
-import {
-  isNonNegativeNumber,
-  isObject,
-  isPositiveInteger,
-  isScore,
-  isStringArray,
-  nonEmpty,
-  omitUndefined,
-  type Obj,
-} from "../domain/fields.ts";
-import { IssueCollector, type PoolIssue } from "../domain/issues.ts";
+import * as v from "valibot";
+import { MODEL_TIERS } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
+import { nonEmpty } from "../domain/fields.ts";
 import {
   CHECK_FAILURE_CODES,
   SCORE_SOURCES,
   SCORED,
   SKILL_DELIVERIES,
   TRAIT_SOURCES,
-  type CheckResult,
-  type ModelCost,
-  type ScoreSource,
-  type TraitSource,
   type WorkerAgent,
   type WorkerModel,
 } from "../domain/values.ts";
 import type { AgentModelsTable, AgentsTable } from "./schema.ts";
 
-const COST_KEYS = ["input", "output", "cacheRead", "cacheWrite"] as const;
-const SCORE_SOURCE_TEXT = `one of ${SCORE_SOURCES.join(", ")}`;
-const TRAIT_SOURCE_TEXT = `one of ${TRAIT_SOURCES.join(", ")}`;
-const TIER_TEXT = `one of ${MODEL_TIERS.join(", ")}`;
+const instant = v.pipe(
+  v.string(),
+  v.transform((text) => new Date(text)),
+  v.check((date) => !Number.isNaN(date.getTime()), "must be an ISO date"),
+);
 
-const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
-const isTier = (v: unknown): v is (typeof MODEL_TIERS)[number] => isOneOf(MODEL_TIERS, v);
-const isScoreSource = (v: unknown): v is ScoreSource => isOneOf(SCORE_SOURCES, v);
-const isTraitSource = (v: unknown): v is TraitSource => isOneOf(TRAIT_SOURCES, v);
+const checkResult = v.variant("ok", [
+  v.object({ ok: v.literal(true), at: instant }),
+  v.object({
+    ok: v.literal(false),
+    at: instant,
+    code: v.picklist(CHECK_FAILURE_CODES),
+    message: v.string(),
+  }),
+]);
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
+const positiveInteger = v.pipe(v.number(), v.integer(), v.minValue(1));
+const nonNegative = v.pipe(v.number(), v.finite(), v.minValue(0));
+const score = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(1));
 
-function corrupt(owner: string, issues: readonly PoolIssue[]): Error {
-  const detail = issues.map((i) => `${i.path}: ${i.message}`).join("; ");
+const agentRow = v.object({
+  command: v.pipe(
+    v.string(),
+    v.check((text) => nonEmpty(text), "must be a non-empty string"),
+  ),
+  skill_delivery: v.picklist(SKILL_DELIVERIES),
+  session_limit: positiveInteger,
+  enabled: v.pipe(
+    v.picklist([0, 1]),
+    v.transform((flag) => flag === 1),
+  ),
+});
+
+const argsJson = v.array(v.string());
+
+const modelData = v.object({
+  enabled: v.boolean(),
+  available: v.boolean(),
+  thinkingLevels: v.array(v.string()),
+  cost: v.object({
+    input: v.exactOptional(nonNegative),
+    output: v.exactOptional(nonNegative),
+    cacheRead: v.exactOptional(nonNegative),
+    cacheWrite: v.exactOptional(nonNegative),
+  }),
+  tier: v.exactOptional(v.picklist(MODEL_TIERS)),
+  tierSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
+  scores: v.exactOptional(v.record(v.picklist(SCORED), score)),
+  scoresSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
+  breaksCache: v.exactOptional(v.boolean()),
+  breaksCacheSource: v.exactOptional(v.picklist(TRAIT_SOURCES)),
+  sessionLimit: v.exactOptional(positiveInteger),
+});
+
+function corrupt(owner: string, issues: readonly v.BaseIssue<unknown>[]): Error {
+  const detail = issues.map((i) => `${v.getDotPath(i) ?? "data"}: ${i.message}`).join("; ");
   return new Error(`corrupt ${owner}: ${detail}`);
-}
-
-/** Reads an optional field: absent gives `undefined`, a wrong value is reported. */
-function optional<T>(
-  c: IssueCollector,
-  raw: Obj,
-  key: string,
-  check: (v: unknown) => v is T,
-  expected: string,
-): T | undefined {
-  const v = raw[key];
-  if (v === undefined) return undefined;
-  if (check(v)) return v;
-  c.at(key, `must be ${expected}`);
-  return undefined;
-}
-
-function parseCheck(c: IssueCollector, raw: unknown): CheckResult | undefined {
-  if (!isObject(raw)) {
-    c.at("lastCheck", "must be an object");
-    return undefined;
-  }
-  const at = typeof raw.at === "string" ? new Date(raw.at) : undefined;
-  if (at === undefined || Number.isNaN(at.getTime())) c.at("lastCheck.at", "must be an ISO date");
-  if (raw.ok === true) return at === undefined ? undefined : { ok: true, at };
-  if (raw.ok !== false) {
-    c.at("lastCheck.ok", "must be a boolean");
-    return undefined;
-  }
-  const code = isOneOf(CHECK_FAILURE_CODES, raw.code) ? raw.code : undefined;
-  if (code === undefined) c.at("lastCheck.code", "is not a known failure code");
-  if (typeof raw.message !== "string") c.at("lastCheck.message", "must be a string");
-  if (at === undefined || code === undefined || typeof raw.message !== "string") return undefined;
-  return { ok: false, at, code, message: raw.message };
 }
 
 /** Parses a stored agent row; throws `corrupt agent <id>: …` on any defect. */
 export function parseStoredAgent(row: AgentsTable): WorkerAgent {
-  const c = new IssueCollector();
-  const id = parseId("agent", row.id);
-  if (!id.ok) c.at("id", "must be a valid agent id");
-  if (!nonEmpty(row.command)) c.at("command", "must be a non-empty string");
-  const args = parseJson(row.args);
-  if (!isStringArray(args)) c.at("args", "must be an array of strings");
-  if (!isOneOf(SKILL_DELIVERIES, row.skill_delivery)) {
-    c.at("skillDelivery", `must be one of ${SKILL_DELIVERIES.join(", ")}`);
-  }
-  if (!isPositiveInteger(row.session_limit)) {
-    c.at("sessionLimit", "must be an integer of at least 1");
-  }
-  if (row.enabled !== 0 && row.enabled !== 1) c.at("enabled", "must be 0 or 1");
-  const lastCheck = row.last_check === null ? undefined : parseCheck(c, parseJson(row.last_check));
-  if (c.issues.length > 0 || !id.ok) throw corrupt(`agent ${row.id}`, c.issues);
-  return omitUndefined({
-    id: id.value,
-    command: row.command,
-    args: args as readonly string[],
-    skillDelivery: row.skill_delivery as WorkerAgent["skillDelivery"],
-    sessionLimit: row.session_limit,
-    enabled: row.enabled === 1,
-    lastCheck,
-  });
-}
-
-function parseCost(c: IssueCollector, raw: unknown): ModelCost {
-  const cost: Partial<Record<(typeof COST_KEYS)[number], number>> = {};
-  if (!isObject(raw)) {
-    c.at("cost", "must be an object");
-    return cost;
-  }
-  for (const key of COST_KEYS) {
-    const v = raw[key];
-    if (v === undefined) continue;
-    if (isNonNegativeNumber(v)) cost[key] = v;
-    else c.at(`cost.${key}`, "must be a non-negative number");
-  }
-  return cost;
-}
-
-function parseScores(c: IssueCollector, raw: unknown): Partial<Record<Scored, number>> | undefined {
-  if (!isObject(raw)) {
-    c.at("scores", "must be an object");
-    return undefined;
-  }
-  const scores: Partial<Record<Scored, number>> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!isOneOf(SCORED, key)) c.at(`scores.${key}`, "is not a capability tag or operating trait");
-    else if (!isScore(value)) c.at(`scores.${key}`, "must be a number from 0 to 1");
-    else scores[key] = value;
-  }
-  return scores;
+  const owner = `agent ${row.id}`;
+  const parsed = v.safeParse(agentRow, row);
+  if (!parsed.success) throw corrupt(owner, parsed.issues);
+  const { skill_delivery: skillDelivery, session_limit: limit } = parsed.output;
+  const lastCheck =
+    row.last_check === null
+      ? null
+      : parseStoredJson(checkResult, row.last_check, `${owner}: last_check`);
+  return {
+    id: storedId("agent", owner, row.id),
+    command: parsed.output.command,
+    args: parseStoredJson(argsJson, row.args, `${owner}: args`),
+    skillDelivery,
+    sessionLimit: limit,
+    enabled: parsed.output.enabled,
+    ...(lastCheck === null ? {} : { lastCheck }),
+  };
 }
 
 /** Parses a stored model row; throws `corrupt model <agent>/<model>: …` on any defect. */
 export function parseStoredModel(row: AgentModelsTable): WorkerModel {
-  const ref: ModelRef = { agentId: row.agent_id as AgentId, modelId: row.model_id };
   const owner = `model ${row.agent_id}/${row.model_id}`;
-  const raw = parseJson(row.data);
-  if (!isObject(raw)) throw corrupt(owner, [{ path: "data", message: "must be an object" }]);
-  const c = new IssueCollector();
-  if (!isBoolean(raw.enabled)) c.at("enabled", "must be a boolean");
-  if (!isBoolean(raw.available)) c.at("available", "must be a boolean");
-  if (!isStringArray(raw.thinkingLevels)) c.at("thinkingLevels", "must be an array of strings");
-  const cost = parseCost(c, raw.cost);
-  const tier = optional(c, raw, "tier", isTier, TIER_TEXT);
-  const tierSource = optional(c, raw, "tierSource", isScoreSource, SCORE_SOURCE_TEXT);
-  const scores = raw.scores === undefined ? undefined : parseScores(c, raw.scores);
-  const scoresSource = optional(c, raw, "scoresSource", isScoreSource, SCORE_SOURCE_TEXT);
-  const breaksCache = optional(c, raw, "breaksCache", isBoolean, "a boolean");
-  const breaksCacheSource = optional(c, raw, "breaksCacheSource", isTraitSource, TRAIT_SOURCE_TEXT);
-  const sessionLimit = optional(
-    c,
-    raw,
-    "sessionLimit",
-    isPositiveInteger,
-    "an integer of at least 1",
-  );
-  if (c.issues.length > 0) throw corrupt(owner, c.issues);
-  return omitUndefined({
-    ref,
-    enabled: raw.enabled as boolean,
-    available: raw.available as boolean,
-    thinkingLevels: raw.thinkingLevels as string[],
-    cost,
-    tier,
-    tierSource,
-    scores,
-    scoresSource,
-    breaksCache,
-    breaksCacheSource,
-    sessionLimit,
-  });
+  const agentId = storedId("agent", owner, row.agent_id);
+  const data = parseStoredJson(modelData, row.data, owner);
+  return { ref: { agentId, modelId: row.model_id }, ...data };
 }

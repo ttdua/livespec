@@ -13,6 +13,7 @@
     "@livespec/contracts": "workspace:*",
     "@livespec/logging": "workspace:*",
     "@sentry/bun": "11.23.0",
-    "@sentry/sveltekit": "11.23.0"
+    "@sentry/sveltekit": "11.23.0",
+    "valibot": "1.6.0"
   }
 }

@@ -181,7 +181,7 @@ describe("planSession", () => {
     await b.library.deny(p1, { role: null, kind: "tool", name: "web_search" });
     const p = await plan(b, { baseTools: ["read", "web_search"] });
     expect(p.tools).toEqual(["read"]);
-    expect([...p.excludeTools].sort()).toEqual(["mcp__github__*", "web_search"]);
+    expect(p.excludeTools.toSorted()).toEqual(["mcp__github__*", "web_search"]);
   });
 
   test("Flag is not a denial", async () => {

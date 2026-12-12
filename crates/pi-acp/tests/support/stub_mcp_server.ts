@@ -2,6 +2,7 @@
 // Every `tools/call` appends one line to the file named by $STUB_LOG.
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import * as v from "valibot";
 
 const log = process.env.STUB_LOG;
 
@@ -9,10 +10,24 @@ function send(message: unknown): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
-function handle(msg: { id?: number | string; method?: string; params?: any }): void {
+const request = v.object({
+  id: v.optional(v.union([v.number(), v.string()])),
+  method: v.optional(v.string()),
+  params: v.optional(
+    v.looseObject({
+      protocolVersion: v.optional(v.string()),
+      arguments: v.optional(v.looseObject({ text: v.optional(v.string()) })),
+    }),
+  ),
+});
+
+function handle(msg: v.InferOutput<typeof request>): void {
   const { id, method, params } = msg;
   if (id === undefined) return; // notification (notifications/initialized)
   switch (method) {
+    case undefined:
+      send({ jsonrpc: "2.0", id, error: { code: -32600, message: "missing method" } });
+      break;
     case "initialize":
       send({
         jsonrpc: "2.0",
@@ -44,7 +59,8 @@ function handle(msg: { id?: number | string; method?: string; params?: any }): v
       });
       break;
     case "tools/call":
-      if (log) appendFileSync(log, `tools/call ${JSON.stringify(params)}\n`);
+      if (log !== undefined && log !== "")
+        appendFileSync(log, `tools/call ${JSON.stringify(params)}\n`);
       send({
         jsonrpc: "2.0",
         id,
@@ -57,9 +73,9 @@ function handle(msg: { id?: number | string; method?: string; params?: any }): v
 }
 
 createInterface({ input: process.stdin }).on("line", (line) => {
-  if (!line.trim()) return;
+  if (line.trim() === "") return;
   try {
-    handle(JSON.parse(line));
+    handle(v.parse(request, JSON.parse(line)));
   } catch {
     // ignore malformed input
   }

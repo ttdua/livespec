@@ -48,7 +48,7 @@ export function piPriceCatalog(): PriceCatalog {
       const all = registry.bare.get(modelId);
       const first = all?.[0];
       if (first === undefined) return undefined;
-      return all?.every((r) => sameRates(r, first)) ? first : undefined;
+      return all?.every((r) => sameRates(r, first)) === true ? first : undefined;
     },
   };
 }

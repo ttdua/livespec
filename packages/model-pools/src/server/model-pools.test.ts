@@ -23,9 +23,10 @@ import {
   ScriptedAgentProbe,
   StaticModelRegistry,
 } from "../fakes/index.ts";
+import { uniformScores } from "../fakes/scores.ts";
 import { agentOf, modelOf } from "../testing/repository-contract.ts";
 import { createModelPools, type ModelPools } from "./model-pools.ts";
-import { SCORED, type ProbeReport, type WorkerModel } from "../index.ts";
+import { type ProbeReport, type WorkerModel } from "../index.ts";
 
 type Recorded = { name: string; attributes: Record<string, string | number | boolean> };
 
@@ -62,7 +63,7 @@ const ref = (modelId: string): ModelRef => ({ agentId: PI, modelId });
 const report = (...ids: string[]): ProbeReport => ({
   models: ids.map((id) => ({ id, thinkingLevels: ["low", "high"] })),
 });
-const SCORES = Object.fromEntries(SCORED.map((k) => [k, 5])) as ModelScoring["scores"];
+const SCORES = uniformScores(5);
 
 type Ctx = {
   pools: ModelPools;
@@ -353,7 +354,7 @@ describe("candidates", () => {
     frontierAllowed: false,
   };
   const ids = async (query = q) =>
-    (await c.pools.candidates(query)).map((x) => x.model.modelId).sort();
+    (await c.pools.candidates(query)).map((x) => x.model.modelId).toSorted();
 
   test("Ineligible models are left out", async () => {
     await agentChecked("m/ok", "m/off", "m/untiered", "m/gone", "m/frontier");

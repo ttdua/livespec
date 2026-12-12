@@ -1,4 +1,4 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { domainError, err, isRecord, ok, type DomainError, type Result } from "@livespec/contracts";
 import { placeholders } from "./placeholders.ts";
 import {
   MAX_NAME_LENGTH,
@@ -18,9 +18,6 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::
 
 const invalid = (field: string, message: string) =>
   err(domainError("invalid-server", message, { field }));
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const isStringList = (v: unknown): v is readonly string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -79,8 +76,8 @@ function checkHeader(name: string, value: unknown, declared: ReadonlySet<string>
   const field = `headers.${name}`;
   if (typeof value !== "string") return invalid(field, "header value must be a string");
   if (/[\r\n]/.test(value)) return invalid(field, "header value must not hold CR or LF");
-  for (const name of placeholders(value)) {
-    if (!declared.has(name)) return invalid(field, `undeclared variable: ${name}`);
+  for (const variable of placeholders(value)) {
+    if (!declared.has(variable)) return invalid(field, `undeclared variable: ${variable}`);
   }
   return ok(value);
 }

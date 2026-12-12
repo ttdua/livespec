@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  compareCodePoints,
   domainError,
   err,
   idOf,
+  isRecord,
   type BusEvent,
   type VerifyOutcome,
   type VerifyPort,
@@ -49,8 +51,13 @@ const timeout = (): VerifyOutcome => ({
   durationMs: 1,
   outputTail: "",
 });
-const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
-const payload = (e: BusEvent) => e.payload as Record<string, unknown>;
+const code = (r: { ok: boolean; error?: { code: string } }) =>
+  r.ok ? "ok" : (r.error?.code ?? "none");
+const payload = (e: BusEvent | undefined): Record<string, unknown> => {
+  if (e === undefined || !isRecord(e.payload))
+    throw new Error("expected an event with an object payload");
+  return e.payload;
+};
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 async function runToEnd(h: Harness, over: Parameters<typeof request>[0] = {}): Promise<VerifyRun> {
@@ -174,7 +181,7 @@ describe("start, validate, busy, list", () => {
     let gated!: GatedVerify;
     const h = await make({ port: (s) => (gated = new GatedVerify(s)) });
     const results = await Promise.all([h.runner.start(request()), h.runner.start(request())]);
-    expect(results.map(code).sort()).toEqual(["busy", "ok"]);
+    expect(results.map(code).toSorted(compareCodePoints)).toEqual(["busy", "ok"]);
     expect(await h.runner.list({ changeId: idOf("change", "c1") })).toHaveLength(1);
     const survivor = results.find((r) => r.ok);
     gated.release();
@@ -233,7 +240,7 @@ describe("run, finish, events, wait, cancel", () => {
     expect(h.types()[0]).toBe("verify.started");
     expect(h.types().at(-1)).toBe("verify.finished");
     const last = h.bus.published.at(-1);
-    expect(payload(last as BusEvent)).toMatchObject({
+    expect(payload(last)).toMatchObject({
       runId: run.id,
       changeId: run.changeId,
       outcome: "green",
@@ -250,7 +257,7 @@ describe("run, finish, events, wait, cancel", () => {
     const outputs = h.bus.published.filter((e) => e.type === "verify.output");
     expect(outputs.length).toBeGreaterThanOrEqual(1);
     expect(outputs.length).toBeLessThanOrEqual(2);
-    expect(payload(outputs.at(-1) as BusEvent).tail).toBe("abc");
+    expect(payload(outputs.at(-1)).tail).toBe("abc");
     for (const e of h.bus.published) expect(payload(e).runId).toBe(run.id);
   });
 
@@ -262,7 +269,7 @@ describe("run, finish, events, wait, cancel", () => {
     const finished = types.indexOf("verify.finished");
     expect(types.slice(finished + 1)).toEqual([]);
     const outputs = h.bus.published.filter((e) => e.type === "verify.output");
-    expect(payload(outputs.at(-1) as BusEvent).tail).toBe("onetwo");
+    expect(payload(outputs.at(-1)).tail).toBe("onetwo");
     h.fireTimers();
     await tick();
     expect(h.types()).toEqual(types);
@@ -399,7 +406,7 @@ describe("base, memo, cleanup", () => {
       h.runner.start(request({ target: target.base() })),
       h.runner.start(request({ target: target.base() })),
     ]);
-    expect(results.map(code).sort()).toEqual(["busy", "ok"]);
+    expect(results.map(code).toSorted(compareCodePoints)).toEqual(["busy", "ok"]);
     expect(await h.runner.list({ changeId: idOf("change", "c1") })).toHaveLength(1);
     gated.release();
     await tick();
@@ -772,12 +779,29 @@ describe("shutdown", () => {
   });
 
   test("A rejected run still releases its in-flight slot", async () => {
-    const h = await make({ port: () => abortAware });
+    // Inside the traced run the secrets lookup fails, so the run itself rejects.
+    let tracing = false;
+    const h = await make({
+      port: () => abortAware,
+      knownSecrets: () => {
+        if (tracing) throw new Error("secrets unavailable");
+        return [];
+      },
+    });
     const real = h.deps.tracer.span.bind(h.deps.tracer);
-    h.deps.tracer.span = ((name: string, fn: never, attrs: never) =>
-      name === "verify.run"
-        ? Promise.reject(new Error("tracer down"))
-        : real(name, fn, attrs)) as typeof h.deps.tracer.span;
+    h.deps.tracer.span = (name, fn, attrs) =>
+      real(
+        name,
+        (span) => {
+          tracing = name === "verify.run";
+          try {
+            return fn(span);
+          } finally {
+            tracing = false;
+          }
+        },
+        attrs,
+      );
     const first = must(await h.runner.start(request()));
     await tick();
     expect(h.logger.entries.some((e) => e.level === "error")).toBe(true);

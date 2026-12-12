@@ -51,7 +51,7 @@ describe("first attempt green rate and rounds", () => {
       { modelId: "m/M1", tier: "deep", firstAttemptGreenRate: 0, roundsPerUnit: 1 },
     ];
     const sort = (x: readonly { tier: string | null }[]) =>
-      [...x].sort((p, q) => String(p.tier).localeCompare(String(q.tier)));
+      [...x].toSorted((p, q) => String(p.tier).localeCompare(String(q.tier)));
     expect(sort(run([a, b], attempts.slice(0, 2)).byBuilder)).toEqual(expected);
     expect(sort(run([b, a], attempts.slice(0, 2)).byBuilder)).toEqual(expected);
   });

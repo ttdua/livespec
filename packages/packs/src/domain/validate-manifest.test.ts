@@ -81,9 +81,9 @@ describe("validateManifest", () => {
   test("unknown check is refused", () => {
     const input = manifest({ phases: [phase({ checks: ["lint-clean"] })] });
     const r = validateManifest(input);
-    expect(!r.ok && r.error.details.issues).toEqual([
-      { path: "phases.0.checks.0", message: expect.stringContaining("lint-clean") },
-    ]);
+    const issues = !r.ok ? r.error.details.issues : [];
+    expect(issues.map((i) => i.path)).toEqual(["phases.0.checks.0"]);
+    expect(issues[0]?.message).toContain("lint-clean");
   });
 
   test("check in a disallowed phase kind is refused", () => {
@@ -109,7 +109,7 @@ describe("validateManifest", () => {
             }),
           ],
         }),
-      ).sort(),
+      ).toSorted(),
     ).toEqual(
       [
         "phases.0.fragments.k",
@@ -119,7 +119,7 @@ describe("validateManifest", () => {
         "phases.0.subagents.0.extra",
         "phases.0.subagents.0.mode",
         "phases.0.subagents.0.role",
-      ].sort(),
+      ].toSorted(),
     );
   });
 });

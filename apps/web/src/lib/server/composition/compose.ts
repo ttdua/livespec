@@ -44,6 +44,7 @@ import {
   type SentryBunModule,
 } from "@livespec/telemetry";
 import { ensureDataDir } from "../daemon/data-dir.ts";
+import { processOutput } from "../daemon/output.ts";
 import {
   AppSettingsToken,
   DeciderStoreToken,
@@ -65,7 +66,12 @@ const APP_GIT_IDENTITY = {
 
 /** Secrets redacted from verify output: every known forge token plus the telemetry DSN. */
 export function knownSecretsOf(knownTokens: KnownTokens, config: AppConfig): readonly string[] {
-  return [...knownTokens.list(), ...(config.telemetry.dsn ? [config.telemetry.dsn] : [])];
+  return [
+    ...knownTokens.list(),
+    ...(config.telemetry.dsn === undefined || config.telemetry.dsn === ""
+      ? []
+      : [config.telemetry.dsn]),
+  ];
 }
 
 /**
@@ -89,14 +95,17 @@ export async function composeApp(
     ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
   },
 ): Promise<Scope> {
-  const err = deps.err ?? console.error;
+  const err = deps.err ?? processOutput.err;
   const settings = telemetrySettings(config);
   let telemetry: DaemonTelemetry | undefined;
   let store: Store | undefined;
   try {
     if (settings !== undefined) {
       try {
-        telemetry = await startDaemonTelemetry(settings, { load: deps.loadSentry });
+        telemetry = await startDaemonTelemetry(
+          settings,
+          deps.loadSentry === undefined ? {} : { load: deps.loadSentry },
+        );
       } catch (error) {
         err(
           `livespec: telemetry disabled: ${error instanceof Error ? error.message : String(error)}`,
@@ -162,10 +171,12 @@ export async function composeApp(
       },
       env: deps.env,
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
-      telemetry,
-      holderSources: deps.holderSources,
-      dialogItemSources: deps.ui?.dialogItemSources,
-      attention: deps.ui?.attention,
+      ...(telemetry === undefined ? {} : { telemetry }),
+      ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
+      ...(deps.ui?.dialogItemSources === undefined
+        ? {}
+        : { dialogItemSources: deps.ui.dialogItemSources }),
+      ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;

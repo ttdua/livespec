@@ -46,18 +46,12 @@ export type ChangesServiceDeps = {
 
 export type ChangeUnit = UnitOfWork<OutboxTables & ChangesTables, DomainEvent>;
 
-/**
- * Kysely cannot relate `Kysely<OutboxTables & ChangesTables>` (or its transaction) to
- * `Kysely<ChangesTables>`; the former only adds tables, so the narrowing is safe.
- */
-const narrow = (db: unknown) => db as Kysely<ChangesTables>;
-
 /** Repository on the outer store; never call it inside a unit (single connection). */
-export const readRepo = (deps: ChangesServiceDeps): ChangeRepository => deps.repos(narrow(deps.db));
+export const readRepo = (deps: ChangesServiceDeps): ChangeRepository => deps.repos(deps.db);
 
 /** Repository bound to the unit's transaction. */
 export const unitRepo = (deps: ChangesServiceDeps, uow: ChangeUnit): ChangeRepository =>
-  deps.repos(narrow(uow.trx));
+  deps.repos(uow.trx);
 
 export const factsOf = (deps: ChangesServiceDeps, actor: Actor): Facts => ({
   now: deps.clock.now(),

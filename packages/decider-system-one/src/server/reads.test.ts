@@ -4,17 +4,19 @@ import { idOf } from "@livespec/contracts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import { decisionOf } from "../testing/store-contract.ts";
 import type { DeciderStore } from "./ports.ts";
+import { defined } from "../testing/defined.ts";
 
 function counting(): { store: DeciderStore; reads: () => number } {
   const inner = memoryDeciderStore();
   let n = 0;
   const store = new Proxy(inner, {
     get(target, prop, receiver) {
-      const v = Reflect.get(target, prop, receiver);
-      if (typeof v !== "function") return v;
+      const member: unknown = Reflect.get(target, prop, receiver);
+      if (typeof member !== "function") return member;
       return (...args: unknown[]) => {
         if (String(prop).startsWith("list") || String(prop).startsWith("get")) n++;
-        return v.apply(target, args);
+        const result: unknown = Reflect.apply(member, target, args);
+        return result;
       };
     },
   });
@@ -29,8 +31,8 @@ describe("reads", () => {
     const listing = await k.list.listDeciders();
     expect(listing.entries.map((e) => e.id)).toEqual(["C", "A", "B"]);
     expect(listing.strategy).toBe("round-robin");
-    expect(Object.keys(listing.entries[0]!).sort()).toEqual(
-      ["enabled", "id", "keyEnv", "model", "position", "timeoutMs", "url"].sort(),
+    expect(Object.keys(defined(listing.entries[0])).toSorted()).toEqual(
+      ["enabled", "id", "keyEnv", "model", "position", "timeoutMs", "url"].toSorted(),
     );
   });
 
@@ -64,6 +66,6 @@ describe("reads", () => {
       await k.list.listDeciders();
       counts.push(c.reads() - before);
     }
-    expect(counts[0]).toBe(counts[1]!);
+    expect(counts[0]).toBe(defined(counts[1]));
   });
 });

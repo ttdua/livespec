@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { redactTokens } from "../../src/domain/redact.ts";
 import type { FetchFn } from "../../src/rest/fetch.ts";
 
@@ -11,13 +12,24 @@ const KEPT_HEADERS = [
 ] as const;
 const REDACTED_EMAIL = "redacted@example.invalid";
 
-export type CassetteMeta = {
-  readonly repo: string;
-  readonly host: string;
-  readonly user: string;
-  readonly runId: string;
-  readonly baseBranch: string;
-};
+export const CassetteMetaSchema = v.object({
+  repo: v.string(),
+  host: v.string(),
+  user: v.string(),
+  runId: v.string(),
+  baseBranch: v.string(),
+});
+export type CassetteMeta = v.InferOutput<typeof CassetteMetaSchema>;
+
+export const ExchangeSchema = v.object({
+  request: v.object({ method: v.string(), path: v.string(), body: v.optional(v.unknown()) }),
+  response: v.object({
+    status: v.number(),
+    headers: v.record(v.string(), v.string()),
+    body: v.optional(v.unknown()),
+  }),
+});
+export type Exchange = v.InferOutput<typeof ExchangeSchema>;
 
 export type Cassette<M extends CassetteMeta = CassetteMeta> = {
   readonly version: 1;
@@ -25,22 +37,13 @@ export type Cassette<M extends CassetteMeta = CassetteMeta> = {
   readonly exchanges: readonly Exchange[];
 };
 
-export type Exchange = {
-  readonly request: { readonly method: string; readonly path: string; readonly body?: unknown };
-  readonly response: {
-    readonly status: number;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body?: unknown;
-  };
-};
-
 function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
       Object.entries(value)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, v]) => [k, sortKeys(v)]),
+        .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, item]) => [k, sortKeys(item)]),
     );
   }
   return value;
@@ -117,7 +120,10 @@ export function scrubEmails(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(scrubEmails);
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, k === "email" ? REDACTED_EMAIL : scrubEmails(v)]),
+      Object.entries(value).map(([k, item]) => [
+        k,
+        k === "email" ? REDACTED_EMAIL : scrubEmails(item),
+      ]),
     );
   }
   return value;
@@ -172,16 +178,31 @@ export function recordingFetch<M extends CassetteMeta>(
   return {
     fetch,
     cassette: () => {
-      const cleaned: Cassette<M> = { version: 1, meta, exchanges: exchanges.map(hygiene) };
-      return JSON.parse(redactTokens(JSON.stringify(cleaned), tokens())) as Cassette<M>;
+      const metaJson = JSON.stringify(meta);
+      if (redactTokens(metaJson, tokens()) !== metaJson) {
+        throw new Error("cassette meta contains a token");
+      }
+      const exchangesJson = JSON.stringify(exchanges.map(hygiene));
+      const redacted = v.parse(
+        v.array(ExchangeSchema),
+        JSON.parse(redactTokens(exchangesJson, tokens())),
+      );
+      return { version: 1, meta, exchanges: redacted };
     },
   };
 }
 
+/** Reads a cassette; a file that does not match the schemas fails naming the path. */
 export async function loadCassette<M extends CassetteMeta = CassetteMeta>(
   path: string,
+  meta: v.GenericSchema<unknown, M>,
 ): Promise<Cassette<M>> {
-  return (await Bun.file(path).json()) as Cassette<M>;
+  const parsed = v.safeParse(
+    v.object({ version: v.literal(1), meta, exchanges: v.array(ExchangeSchema) }),
+    await Bun.file(path).json(),
+  );
+  if (!parsed.success) throw new Error(`corrupt cassette ${path}: ${v.summarize(parsed.issues)}`);
+  return parsed.output;
 }
 
 export async function saveCassette(path: string, c: Cassette<CassetteMeta>): Promise<void> {

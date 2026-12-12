@@ -1,12 +1,7 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
-import type {
-  DecisionContent,
-  DeltaOp,
-  DocItem,
-  RequirementContent,
-  StoredContent,
-  WriteContent,
-} from "../domain/records.ts";
+import { capabilityIdOf, decisionNumberOf, positionOf, withoutContent } from "../domain/content.ts";
+import { assertNever } from "../domain/exhaustive.ts";
+import type { DeltaOp, NoContent, StoredTagged } from "../domain/records.ts";
 import type { CheckedWrite, WriteContext } from "./checks.ts";
 
 /** Effect of one write on the change's delta. */
@@ -19,31 +14,36 @@ function nextSeq(ops: readonly DeltaOp[]): number {
 }
 
 function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
-  const positions = [
-    ...ctx.living.map((i) => i.content),
-    ...ctx.ops.filter((o) => o.op !== "remove").map((o) => o.content),
-  ]
-    .filter((c) => (c as RequirementContent | null)?.capabilityId === capabilityId)
-    .map((c) => (c as RequirementContent).position);
+  const positions = [...ctx.living, ...ctx.ops]
+    .filter((c) => capabilityIdOf(c) === capabilityId)
+    .map((c) => positionOf(c) ?? 0);
   return Math.max(0, ...positions) + 1;
 }
 
 /** Position and number come from what the item already is; a new requirement goes last. */
-function storedContent(w: CheckedWrite, ctx: WriteContext): StoredContent<DeltaOp["kind"]> {
-  const content = w.content as WriteContent<DeltaOp["kind"]>;
-  const before: DocItem["content"] | undefined =
-    (w.own?.content as DocItem["content"] | null) ?? w.living?.content;
-  if (w.kind === "requirement") {
-    const c = content as WriteContent<"requirement">;
-    const position =
-      (before as RequirementContent | undefined)?.position ?? nextPosition(c.capabilityId, ctx);
-    return { ...c, position };
+function storedContent(w: CheckedWrite, ctx: WriteContext): StoredTagged | NoContent {
+  const before = w.own ?? w.living;
+  switch (w.kind) {
+    case "requirement": {
+      if (w.content === null) return withoutContent(w.kind);
+      const position = positionOf(before) ?? nextPosition(w.content.capabilityId, ctx);
+      return { kind: w.kind, content: { ...w.content, position } };
+    }
+    case "decision": {
+      if (w.content === null) return withoutContent(w.kind);
+      const number = decisionNumberOf(before);
+      return { kind: w.kind, content: number === undefined ? w.content : { ...w.content, number } };
+    }
+    case "capability":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    case "product":
+    case "constraints":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    case "glossary-term":
+      return w.content === null ? withoutContent(w.kind) : { kind: w.kind, content: w.content };
+    default:
+      return assertNever(w);
   }
-  if (w.kind === "decision") {
-    const number = (before as Partial<DecisionContent> | undefined)?.number;
-    return number === undefined ? content : { ...content, number };
-  }
-  return content as StoredContent<DeltaOp["kind"]>;
 }
 
 function opKind(w: CheckedWrite): DeltaOp["op"] {
@@ -57,10 +57,9 @@ export function mergeOp(w: CheckedWrite, t: Target, ctx: WriteContext): Merged {
   return {
     put: {
       ...t,
-      kind: w.kind,
+      ...storedContent(w, ctx),
       op,
       baseVersion: op === "add" ? null : (w.own?.baseVersion ?? w.living?.version ?? null),
-      content: w.op === "remove" ? null : storedContent(w, ctx),
       requirementBases: null,
       seq: ctx.ops.find((o) => o.itemId === t.itemId)?.seq ?? nextSeq(ctx.ops),
     },

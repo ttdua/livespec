@@ -41,8 +41,9 @@ function costPerRound(
     records,
     (r) => `${r.unitId}\u0000${roundOf(r, unitAttempts.get(r.unitId) ?? [])}`,
   );
-  return [...rows.values()].map((rs) => {
-    const first = rs[0] as UnitRecord;
+  return [...rows.values()].flatMap((rs) => {
+    const [first] = rs;
+    if (first === undefined) return [];
     return {
       unitId: first.unitId,
       round: roundOf(first, unitAttempts.get(first.unitId) ?? []),
@@ -58,7 +59,7 @@ function builderOf(
 ): Builder {
   const first = records
     .filter((r) => isBuilder(r) && roundOf(r, unitAttempts) === round)
-    .sort(byInstantThenId)[0];
+    .toSorted(byInstantThenId)[0];
   return first === undefined ? null : { modelId: first.modelId, tier: first.tier ?? null };
 }
 
@@ -67,7 +68,7 @@ type RoundStats = { green?: boolean; maxRound: number; builder: Builder };
 function rates(stats: readonly RoundStats[]) {
   const firsts = stats.filter((s) => s.green !== undefined);
   const out: { firstAttemptGreenRate?: number; roundsPerUnit?: number } = {};
-  const greenRate = mean(firsts.map((s) => (s.green ? 1 : 0)));
+  const greenRate = mean(firsts.map((s) => (s.green === true ? 1 : 0)));
   const rounds = mean(stats.map((s) => s.maxRound));
   if (greenRate !== undefined) out.firstAttemptGreenRate = greenRate;
   if (rounds !== undefined) out.roundsPerUnit = rounds;

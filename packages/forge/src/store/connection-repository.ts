@@ -1,13 +1,21 @@
 import type { Kysely, Selectable } from "kysely";
-import type { Connection } from "../domain/account.ts";
-import { decodeReport, encodeReport, type ListedConnection } from "../domain/scope-report.ts";
+import { isOneOf } from "@livespec/contracts";
+import { FORGE_KINDS, type Connection, type ForgeKind } from "../domain/account.ts";
+import type { ListedConnection } from "../domain/scope-report.ts";
+import { decodeReport, encodeReport } from "./scope-report-codec.ts";
 import type { ConnectionRepository } from "../ports.ts";
 import type { ForgeConnectionsTable, ForgeTables } from "./schema.ts";
+
+function forgeOf(row: Selectable<ForgeConnectionsTable>): ForgeKind {
+  if (!isOneOf(FORGE_KINDS, row.forge))
+    throw new Error(`corrupt forge_connections ${row.ref}: unknown forge ${row.forge}`);
+  return row.forge;
+}
 
 function toConnection(row: Selectable<ForgeConnectionsTable>): Connection {
   return {
     ref: row.ref,
-    forge: row.forge,
+    forge: forgeOf(row),
     host: row.host,
     user: row.user,
     ...(row.tea_login === null ? {} : { teaLogin: row.tea_login }),
@@ -23,11 +31,7 @@ function toListed(row: Selectable<ForgeConnectionsTable>): ListedConnection {
   return { ...toConnection(row), scope: { report, checkedAt: new Date(row.scope_checked_at) } };
 }
 
-export function createConnectionRepository<DB extends ForgeTables>(
-  db: Kysely<DB>,
-): ConnectionRepository {
-  // DB extends ForgeTables, but Kysely cannot resolve generic table lookups; narrow once here.
-  const forge = db as unknown as Kysely<ForgeTables>;
+export function createConnectionRepository(forge: Kysely<ForgeTables>): ConnectionRepository {
   return {
     async add(c) {
       const result = await forge

@@ -6,24 +6,25 @@ import {
   PHASE_KINDS,
   SESSION_ROLES,
   type DomainError,
-  type PhaseKind,
   type Result,
-  type SessionRole,
 } from "@livespec/contracts";
 import type { ProjectSkillSetting, SettingInput } from "./values.ts";
 
 const invalid = (message: string) => err(domainError("invalid-setting", message));
 
-function limit<T extends string>(
+function limit<const T extends readonly string[]>(
   label: string,
+  allowed: T,
   values: readonly string[] | null | undefined,
-  guard: (v: unknown) => v is T,
-): Result<readonly T[] | null, DomainError<"invalid-setting">> {
+): Result<readonly T[number][] | null, DomainError<"invalid-setting">> {
   if (values === null || values === undefined) return ok(null);
   if (values.length === 0) return invalid(`${label} limit must not be empty`);
-  const bad = values.find((v) => !guard(v));
-  if (bad !== undefined) return invalid(`unknown ${label}: ${bad}`);
-  return ok(values as readonly T[]);
+  const known: T[number][] = [];
+  for (const v of values) {
+    if (!isOneOf(allowed, v)) return invalid(`unknown ${label}: ${v}`);
+    known.push(v);
+  }
+  return ok(known);
 }
 
 export function validateSetting(
@@ -32,13 +33,9 @@ export function validateSetting(
   known: ReadonlySet<string>,
 ): Result<ProjectSkillSetting | "default", DomainError<"invalid-setting">> {
   if (!known.has(name)) return invalid(`unknown skill: ${name}`);
-  const roles = limit<SessionRole>("role", input.roles, (v): v is SessionRole =>
-    isOneOf(SESSION_ROLES, v),
-  );
+  const roles = limit("role", SESSION_ROLES, input.roles);
   if (!roles.ok) return roles;
-  const phaseKinds = limit<PhaseKind>("phase kind", input.phaseKinds, (v): v is PhaseKind =>
-    isOneOf(PHASE_KINDS, v),
-  );
+  const phaseKinds = limit("phase kind", PHASE_KINDS, input.phaseKinds);
   if (!phaseKinds.ok) return phaseKinds;
   if (input.enabled && roles.value === null && phaseKinds.value === null) return ok("default");
   return ok({ name, enabled: input.enabled, roles: roles.value, phaseKinds: phaseKinds.value });

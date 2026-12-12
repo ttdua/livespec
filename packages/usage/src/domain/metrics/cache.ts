@@ -23,7 +23,7 @@ function lossesAfterEffortChange(records: readonly UsageRecord[]): Map<string, n
     (r) => r.sessionId,
   );
   for (const steps of sessions.values()) {
-    const ordered = [...steps].sort(byInstantThenId);
+    const ordered = [...steps].toSorted(byInstantThenId);
     for (const [i, step] of ordered.entries()) {
       const prev = ordered[i - 1];
       if (

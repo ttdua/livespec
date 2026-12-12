@@ -1,1 +1,155 @@
-{ "ignorePatterns": ["tests/repo/fixtures/remote-files/**"] }
+{
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise"],
+  "jsPlugins": ["./scripts/lint/livespec-plugin.ts"],
+  "categories": {
+    "correctness": "error"
+  },
+  "settings": {
+    "livespec": {
+      "exceptions": "lint/exceptions.json",
+      "testFiles": [
+        "**/*.test.ts",
+        "**/testing/**",
+        "**/testing.ts",
+        "**/test/**",
+        "**/fakes/**",
+        "**/test-support/**",
+        "**/test-support.ts",
+        "**/testkit.ts",
+        "**/*-test-kit.ts",
+        "**/harness.ts",
+        "tests/**",
+        "e2e/**",
+        "e2e.config.ts",
+        "playwright.config.ts",
+        "**/scripts/**",
+        "scripts/**",
+        "crates/*/tests/**"
+      ]
+    }
+  },
+  "ignorePatterns": ["tests/repo/fixtures/remote-files/**", "tests/repo/fixtures/lint/**"],
+  "rules": {
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-unary-minus": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "eslint/preserve-caught-error": "error",
+    "typescript/await-thenable": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/return-await": ["error", "in-try-catch"],
+    "promise/no-multiple-resolved": "error",
+    "promise/always-return": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/consistent-return": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-misused-spread": "error",
+    "typescript/unbound-method": "error",
+    "typescript/require-array-sort-compare": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-array-delete": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-duplicate-type-constituents": "error",
+    "typescript/no-meaningless-void-operator": "error",
+    "unicorn/no-array-sort": "error",
+    "unicorn/no-array-reverse": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-shadow": "error",
+    "eslint/no-sequences": "error",
+    "eslint/no-loop-func": "error",
+    "eslint/no-unmodified-loop-condition": "error",
+    "eslint/no-new": "error",
+    "livespec/await-async-expect": "error",
+    "livespec/approved-exceptions": "error",
+    "eslint/no-console": "error",
+    "eslint/no-promise-executor-return": "error",
+    "typescript/strict-void-return": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/no-empty": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 10
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/testing/**",
+        "**/testing.ts",
+        "**/test/**",
+        "**/fakes/**",
+        "**/test-support/**",
+        "**/test-support.ts",
+        "**/testkit.ts",
+        "**/*-test-kit.ts",
+        "**/harness.ts",
+        "tests/**",
+        "e2e/**",
+        "e2e.config.ts",
+        "playwright.config.ts",
+        "**/scripts/**",
+        "scripts/**",
+        "crates/*/tests/**"
+      ],
+      "rules": {
+        "typescript/await-thenable": "off",
+        "livespec/approved-exceptions": "off",
+        "eslint/no-console": "off",
+        "eslint/no-promise-executor-return": "off",
+        "typescript/strict-void-return": "off",
+        "typescript/no-unnecessary-boolean-literal-compare": "off",
+        "typescript/consistent-type-assertions": [
+          "error",
+          {
+            "assertionStyle": "as",
+            "objectLiteralTypeAssertions": "allow-as-parameter"
+          }
+        ],
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/unbound-method": "off",
+        "typescript/no-unnecessary-type-conversion": "off"
+      }
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf, type ChangeId, type SessionId } from "@livespec/contracts";
+import { idOf, type SessionId } from "@livespec/contracts";
 import type { DeciderEntry } from "../domain/entry.ts";
 import { EFFORT_SEED, type EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { DeciderStore } from "../server/ports.ts";
+import { defined } from "./defined.ts";
 
-type Setup = () => Promise<{ store: DeciderStore; dispose(): Promise<void> }>;
+type Setup = () => Promise<{ store: DeciderStore; dispose: () => Promise<void> }>;
 
 export const CHANGE_A = idOf("change", "change-a");
 export const CHANGE_B = idOf("change", "change-b");
@@ -47,7 +48,7 @@ export function decisionOf(
 }
 
 const params = (mode: EffortParameters["mode"], over: Partial<EffortParameters> = {}) => ({
-  ...EFFORT_SEED.find((p) => p.mode === mode)!,
+  ...defined(EFFORT_SEED.find((p) => p.mode === mode)),
   ...over,
 });
 
@@ -111,8 +112,8 @@ export function deciderStoreContract(setup: Setup): void {
 
       test("reads are copies", async () => {
         await store.insertEntry(entryOf("a", 0));
-        const listed = (await store.listEntries()) as DeciderEntry[];
-        (listed[0] as { model: string }).model = "mutated";
+        const listed = await store.listEntries();
+        Object.assign(defined(listed[0]), { model: "mutated" });
         expect((await store.listEntries())[0]?.model).toBe("model-a");
       });
     });
@@ -273,7 +274,7 @@ export function deciderStoreContract(setup: Setup): void {
         const ids = (await store.listDecisions(CHANGE_A)).map((r) => r.id);
         expect(ids).toEqual(["early", "tie-b", "tie-a", "late"]);
         expect((await store.listDecisions(CHANGE_B)).map((r) => r.id)).toEqual(["other"]);
-        expect(await store.listDecisions("change-none" as ChangeId)).toEqual([]);
+        expect(await store.listDecisions(idOf("change", "change-none"))).toEqual([]);
       });
     });
   });

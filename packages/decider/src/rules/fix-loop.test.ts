@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { ModelRef, ModelTier } from "@livespec/contracts";
+import { idOf, type ModelRef, type ModelTier } from "@livespec/contracts";
 import type { RuleCandidate } from "./candidate.ts";
-import { fixLoopStep, roundFourOffer } from "./fix-loop.ts";
+import { fixLoopStep, roundFourOffer, type FixLoopStep } from "./fix-loop.ts";
 
-const model = (name: string): ModelRef => ({ agentId: "test", modelId: name }) as ModelRef;
+const model = (name: string): ModelRef => ({ agentId: idOf("agent", "test"), modelId: name });
 
 const candidate = (name: string, tier: ModelTier): RuleCandidate => ({
   model: model(name),
@@ -12,14 +12,14 @@ const candidate = (name: string, tier: ModelTier): RuleCandidate => ({
 });
 
 describe("fixLoopStep", () => {
-  test.each([
+  test.each<[number, FixLoopStep]>([
     [1, { kind: "resume-implementer" }],
     [3, { kind: "resume-implementer" }],
     [4, { kind: "fresh-implementer" }],
     [5, { kind: "resume-round-four", effort: "max" }],
     [6, { kind: "stuck" }],
   ])("steps by round %p", (round, step) => {
-    expect(fixLoopStep(round)).toEqual(step as ReturnType<typeof fixLoopStep>);
+    expect(fixLoopStep(round)).toEqual(step);
   });
 
   test("invalid round throws RangeError", () => {

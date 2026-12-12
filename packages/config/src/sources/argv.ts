@@ -27,14 +27,16 @@ export function readArgv(argv: readonly string[]): Result<ArgvSettings, ConfigIs
   }
 
   const settings: ArgvSettings = {};
-  if (values["no-open"]) settings.open = false;
+  if (values["no-open"] === true) settings.open = false;
   if (values.port !== undefined) {
     const field = PORT_FIELD;
     const parsed = field.fromString(values.port);
     if (!parsed.ok) {
       return err([{ source: "--port", path: fieldPath(field), message: parsed.error }]);
     }
-    settings.port = parsed.value as number;
+    if (typeof parsed.value !== "number")
+      throw new Error("config field server.port is not numeric");
+    settings.port = parsed.value;
   }
   return ok(settings);
 }

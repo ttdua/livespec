@@ -1,13 +1,6 @@
-import {
-  CAPABILITY_TAGS,
-  OPERATING_TRAITS,
-  type ModelScoring,
-  type Scored,
-} from "@livespec/contracts";
+import { type ModelScoring } from "@livespec/contracts";
 import type { SeededTrait } from "./cache-trait.ts";
 import type { WorkerModel } from "./values.ts";
-
-const SCORED: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
 
 /** Applies a decider scoring; fields the user set (`source: user`) are kept. */
 export function applyScoring(m: WorkerModel, s: ModelScoring): WorkerModel {
@@ -16,11 +9,7 @@ export function applyScoring(m: WorkerModel, s: ModelScoring): WorkerModel {
     next = { ...next, tier: s.tier, tierSource: "decider" };
   }
   if (m.scoresSource !== "user") {
-    const scores = Object.fromEntries(SCORED.map((k) => [k, s.scores[k]])) as Record<
-      Scored,
-      number
-    >;
-    next = { ...next, scores, scoresSource: "decider" };
+    next = { ...next, scores: { ...s.scores }, scoresSource: "decider" };
   }
   if (s.effortChangeBreaksCache !== undefined && m.breaksCacheSource !== "user") {
     next = {

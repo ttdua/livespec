@@ -31,7 +31,7 @@ describe("replayFetch", () => {
         ex("GET", "/a?x=1", undefined, { n: 2 }),
       ]),
     );
-    const get = async () => (await f(url("/a?x=1"), auth)).json();
+    const get = async (): Promise<unknown> => (await f(url("/a?x=1"), auth)).json();
     expect(await get()).toEqual({ n: 1 });
     expect(await get()).toEqual({ n: 2 });
     await expect(get()).rejects.toThrow("GET /a?x=1");
@@ -87,7 +87,7 @@ describe("recordingFetch", () => {
     await rec.fetch(url("/a"), auth);
     const c = rec.cassette();
     const e = c.exchanges[0];
-    expect(Object.keys(e?.response.headers ?? {}).sort()).toEqual([
+    expect(Object.keys(e?.response.headers ?? {}).toSorted()).toEqual([
       "content-type",
       "link",
       "x-total-count",

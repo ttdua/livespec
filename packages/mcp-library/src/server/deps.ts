@@ -23,17 +23,14 @@ export type McpLibraryDeps = {
 
 type Db = OutboxTables & McpLibraryTables;
 
-/**
- * Repository bound to the unit's transaction. Kysely cannot relate
- * `Transaction<Db>` to `Kysely<McpLibraryTables>`; the former only adds tables.
- */
+/** Repository bound to the unit's transaction. */
 function reposFor(uow: UnitOfWork<Db, never>): McpLibraryRepository {
-  return mcpLibraryRepository(uow.trx as unknown as Kysely<McpLibraryTables>);
+  return mcpLibraryRepository(uow.trx);
 }
 
 /** Repository for reads outside a unit. Never call it while a unit is open: the store has one connection. */
 export function readRepos(db: McpLibraryDeps["db"]): McpLibraryRepository {
-  return mcpLibraryRepository(db as unknown as Kysely<McpLibraryTables>);
+  return mcpLibraryRepository(db);
 }
 
 /** One write unit over the library repository. */

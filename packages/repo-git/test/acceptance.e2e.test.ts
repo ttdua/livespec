@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { ChangeId, ProjectId, Result, WorkingFile } from "@livespec/contracts";
+import { idOf, type Result, type WorkingFile } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   ManualClock,
@@ -194,7 +194,9 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     );
     for (const r of results) must(r);
     const listed = must(await git.listWorktrees(clone));
-    expect(listed.filter((w) => w.branch?.startsWith("livespec/add-login--"))).toHaveLength(3);
+    expect(
+      listed.filter((w) => w.branch?.startsWith("livespec/add-login--") === true),
+    ).toHaveLength(3);
   }, 30_000);
 
   test("main clone stays clean with open worktrees", async () => {
@@ -302,8 +304,8 @@ describe("SpecsExport with real git", () => {
   });
 
   const target = () => ({
-    projectId: "project-1" as ProjectId,
-    changeId: "change-1" as ChangeId,
+    projectId: idOf("project", "project-1"),
+    changeId: idOf("change", "change-1"),
     repo: changeRef,
   });
   const branch = `livespec/${CHANGE}`;

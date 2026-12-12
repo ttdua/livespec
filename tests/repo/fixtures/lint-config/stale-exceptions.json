@@ -1,0 +1,16 @@
+[
+  {
+    "file": "tests/repo/fixtures/lint/production/unapproved.ts",
+    "rules": ["no-control-regex"],
+    "code": "export const B = /[\\u0001]/;",
+    "reason": "fixture: an approved exception",
+    "approvedBy": "fixture"
+  },
+  {
+    "file": "tests/repo/fixtures/lint/production/unapproved.ts",
+    "rules": ["no-console"],
+    "code": "gone();",
+    "reason": "stale",
+    "approvedBy": "x"
+  }
+]

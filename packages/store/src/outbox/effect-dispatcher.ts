@@ -48,8 +48,8 @@ export function createEffectDispatcher(options: EffectDispatcherOptions): Effect
     ...(options.tracer === undefined ? {} : { tracer: options.tracer }),
   });
   const loop = new DispatchLoop({
-    recover: runner.recover,
-    runDue: runner.runDue,
+    recover: () => runner.recover(),
+    runDue: () => runner.runDue(),
     nextDueAt: () => earliestPendingDueAt(db),
     clock,
     scheduler: options.scheduler ?? defaultScheduler,

@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
 import { defineConfig } from "@playwright/test";
 
 // Playwright re-evaluates this file per worker; the env var keeps a single data dir.
@@ -8,7 +9,7 @@ process.env.LIVESPEC_E2E_DATA ??= mkdtempSync(join(tmpdir(), "livespec-e2e-"));
 
 // One browser for both runners: the Chrome headless shell also used by `e2e.config.ts`.
 const executablePath = process.env.CHROME_HEADLESS_SHELL_PATH?.trim();
-if (!executablePath) {
+if (executablePath === undefined || executablePath === "") {
   throw new Error(
     "CHROME_HEADLESS_SHELL_PATH is not set; point it at the chrome-headless-shell binary (Chrome for Testing)",
   );

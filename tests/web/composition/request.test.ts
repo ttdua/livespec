@@ -8,7 +8,9 @@ import {
   type RequestEventLike,
   type ResolveOptions,
 } from "../../../apps/web/src/lib/server/composition/request.ts";
-import type { Logger } from "@livespec/contracts";
+import { isRecord, type Logger } from "@livespec/contracts";
+import { noopLogger } from "@livespec/contracts/fakes";
+import { defined, requestScope } from "../support/helpers.ts";
 import {
   LoggerToken,
   WebTelemetryToken,
@@ -95,9 +97,9 @@ describe("createHandle", () => {
     const event = newEvent();
     const got = await handle({
       event,
-      resolve: (e) => (e.locals.scope as Scope).resolve(SvcToken),
+      resolve: (e) => new Response(String(requestScope(e).resolve(SvcToken).id)),
     });
-    expect(got.id).toBe(1);
+    expect(await got.text()).toBe("1");
   });
 
   test("request scope disposed after the response", async () => {
@@ -107,11 +109,11 @@ describe("createHandle", () => {
     await handle({
       event,
       resolve: (e) => {
-        svc = (e.locals.scope as Scope).resolve(SvcToken);
-        return "ok";
+        svc = requestScope(e).resolve(SvcToken);
+        return new Response("ok");
       },
     });
-    expect(disposed).toEqual([svc as Svc]);
+    expect(disposed).toEqual([defined(svc)]);
   });
 
   test("disposes the scope when resolve throws", async () => {
@@ -120,7 +122,7 @@ describe("createHandle", () => {
     const promise = handle({
       event: newEvent(),
       resolve: (e) => {
-        (e.locals.scope as Scope).resolve(SvcToken);
+        requestScope(e).resolve(SvcToken);
         throw boom;
       },
     });
@@ -143,7 +145,7 @@ describe("createHandle", () => {
     const promise = createHandle(() => app)({
       event: newEvent(),
       resolve: (e) => {
-        (e.locals.scope as Scope).resolve(SvcToken);
+        requestScope(e).resolve(SvcToken);
         throw boom;
       },
     });
@@ -163,17 +165,18 @@ describe("createHandle", () => {
       .build();
     const promise = createHandle(() => app)({
       event: newEvent(),
-      resolve: (e) => (e.locals.scope as Scope).resolve(SvcToken),
+      resolve: (e) => new Response(String(requestScope(e).resolve(SvcToken).id)),
     });
     await expect(promise).rejects.toBeInstanceOf(AggregateError);
   });
 
   test("scopes are not shared between requests", async () => {
     const { handle } = setup();
-    const resolveSvc = (e: RequestEventLike) => (e.locals.scope as Scope).resolve(SvcToken);
+    const resolveSvc = (e: RequestEventLike) =>
+      new Response(String(requestScope(e).resolve(SvcToken).id));
     const a = await handle({ event: newEvent(), resolve: resolveSvc });
     const b = await handle({ event: newEvent(), resolve: resolveSvc });
-    expect(a).not.toBe(b);
+    expect(await a.text()).not.toBe(await b.text());
   });
 });
 
@@ -239,12 +242,12 @@ describe("createHandle remote calls", () => {
     expect(call?.endedAt).toBeDefined();
     expect(request?.endedAt).toBeDefined();
     expect(stream?.endedAt).toBeUndefined();
-    const reader = response.body!.getReader();
+    const reader = defined(response.body).getReader();
     controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
     expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: 1\n\n");
     controller.close();
     expect((await reader.read()).done).toBe(true);
-    expect(stream?.endedAt).toBeGreaterThan(request?.endedAt as number);
+    expect(stream?.endedAt).toBeGreaterThan(defined(request?.endedAt));
   });
 
   test("a failing call records the status reportServerError left, not the 200 kit answers", async () => {
@@ -314,15 +317,19 @@ describe("reportServerError", () => {
       ...noopWebTelemetry,
       captureError: (error, status) => void captured.push({ error, status }),
     };
-    const logger = {
-      error: (msg: string, fields: unknown) => void logged.push({ msg, fields }),
-      debug: (msg: string, fields: unknown) => void debugged.push({ msg, fields }),
+    const logger: Logger = {
+      ...noopLogger,
+      error: (msg, fields) => void logged.push({ msg, fields }),
+      debug: (msg, fields) => void debugged.push({ msg, fields }),
     };
     const app = createRegistry()
       .bind(WebTelemetryToken, value(web))
-      .bind(LoggerToken, value(logger as unknown as Logger))
+      .bind(LoggerToken, value(logger))
       .build();
-    const event = (scope?: Scope) => ({ locals: { scope }, route: { id: "/x" } });
+    const event = (scope?: Scope) => ({
+      locals: scope === undefined ? {} : { scope },
+      route: { id: "/x" },
+    });
     return { app, captured, logged, debugged, event };
   }
 
@@ -404,7 +411,8 @@ describe("reportServerError", () => {
     const { app, debugged, event } = reporter();
     const issues = Array.from({ length: 30 }, () => ({ path: [{ nokey: 1 }, "x".repeat(100)] }));
     reportServerError({ ...rejected, issues, event: event(app.createScope("request")) });
-    const logged = (debugged[0]?.fields as { issues: string[] } | undefined)?.issues ?? [];
+    const fields = debugged[0]?.fields;
+    const logged = isRecord(fields) && Array.isArray(fields.issues) ? fields.issues : [];
     expect(logged).toHaveLength(20);
     expect(logged[0]).toBe("x".repeat(64));
     expect(JSON.stringify(debugged)).not.toContain("[object Object]");
@@ -421,11 +429,12 @@ describe("reportServerError", () => {
       .bind(WebTelemetryToken, value(noopWebTelemetry))
       .bind(
         LoggerToken,
-        value({
+        value<Logger>({
+          ...noopLogger,
           debug: () => {
             throw new Error("log down");
           },
-        } as unknown as Logger),
+        }),
       )
       .build();
     expect(() =>

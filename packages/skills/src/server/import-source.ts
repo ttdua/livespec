@@ -61,5 +61,5 @@ async function run(deps: SkillLibraryDeps, spec: SourceSpec): Async<Imported, Im
     }
     return { id, spec, revision, fetchedAt: at } satisfies SourceRecord;
   });
-  return ok({ source, skills: skills.map((s) => s.name).sort() });
+  return ok({ source, skills: skills.map((s) => s.name).toSorted() });
 }

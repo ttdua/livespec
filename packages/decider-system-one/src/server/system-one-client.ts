@@ -1,6 +1,7 @@
 import {
   domainError,
   err,
+  isRecord,
   ok,
   type Async,
   type DeciderErrorCode,
@@ -85,10 +86,7 @@ function parseAnswers(text: string): Result<unknown, Fail> {
   } catch {
     return fail("invalid-answer", "System One response is not JSON");
   }
-  const answers =
-    typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)["answers"]
-      : undefined;
+  const answers = isRecord(parsed) ? parsed["answers"] : undefined;
   if (typeof answers !== "object" || answers === null) {
     return fail("invalid-answer", "System One response has no answers");
   }

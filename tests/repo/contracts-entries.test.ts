@@ -20,7 +20,7 @@ describe("contracts entries", () => {
 test("app helpers stay off the root entry", () => {
   expect("traced" in root).toBe(false);
   expect("publishAfterCommit" in root).toBe(false);
-  expect(Object.keys(app).sort()).toEqual(["publishAfterCommit", "traced"]);
+  expect(Object.keys(app).toSorted()).toEqual(["publishAfterCommit", "traced"]);
 });
 
 describeClockContract("entries", () => ({ clock: systemClock }));

@@ -4,7 +4,7 @@ import { sql, type Selectable } from "kysely";
 import type { Routing, RoutingRecord } from "../domain/values.ts";
 import { currentRouting } from "../domain/routing.ts";
 import { columnsToRouting, parseEvidence, routingToColumns } from "./rows.ts";
-import type { InputsTables } from "./schema.ts";
+import type { InputsDb, InputsTables } from "./schema.ts";
 
 export interface RoutingRepository {
   /** `false` when the key already exists. */
@@ -45,7 +45,7 @@ function toRecord(
   };
 }
 
-export function sqliteRoutingRepository(db: Kysely<InputsTables>): RoutingRepository {
+export function sqliteRoutingRepository(db: Kysely<InputsDb>): RoutingRepository {
   return {
     async insert(r) {
       const inserted = await db

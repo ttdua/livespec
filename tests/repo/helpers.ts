@@ -1,22 +1,43 @@
 import { Glob } from "bun";
 import { resolve } from "node:path";
+import * as v from "valibot";
 
 export const ROOT: string = resolve(import.meta.dir, "../..");
 
-export type PackageJson = {
-  name?: string;
-  workspaces?: string[];
-  packageManager?: string;
-  engines?: Record<string, string>;
-  scripts?: Record<string, string>;
-  imports?: Record<string, string>;
-  license?: string;
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-};
+const stringRecord = v.record(v.string(), v.string());
 
-export async function readJson<T>(relPath: string): Promise<T> {
-  return Bun.file(resolve(ROOT, relPath)).json() as Promise<T>;
+export const packageJson = v.object({
+  name: v.optional(v.string()),
+  workspaces: v.optional(v.array(v.string())),
+  packageManager: v.optional(v.string()),
+  engines: v.optional(stringRecord),
+  scripts: v.optional(stringRecord),
+  imports: v.optional(stringRecord),
+  license: v.optional(v.string()),
+  dependencies: v.optional(stringRecord),
+  devDependencies: v.optional(stringRecord),
+});
+export type PackageJson = v.InferOutput<typeof packageJson>;
+
+/** Reads a JSON file, failing with its path when the content does not match `schema`. */
+export async function readJsonFile<const S extends v.GenericSchema>(
+  file: string,
+  schema: S,
+): Promise<v.InferOutput<S>> {
+  const raw: unknown = await Bun.file(file).json();
+  const result = v.safeParse(schema, raw);
+  if (!result.success) {
+    throw new Error(`${file}: ${v.summarize(result.issues)}`);
+  }
+  return result.output;
+}
+
+/** `readJsonFile` for a path relative to the repository root. */
+export function readJson<const S extends v.GenericSchema>(
+  relPath: string,
+  schema: S,
+): Promise<v.InferOutput<S>> {
+  return readJsonFile(resolve(ROOT, relPath), schema);
 }
 
 export async function workspaceManifests(): Promise<{ path: string; json: PackageJson }[]> {
@@ -27,7 +48,7 @@ export async function workspaceManifests(): Promise<{ path: string; json: Packag
     }
   }
   return Promise.all(
-    paths.map(async (path) => ({ path, json: await readJson<PackageJson>(path) })),
+    paths.map(async (path) => ({ path, json: await readJson(path, packageJson) })),
   );
 }
 

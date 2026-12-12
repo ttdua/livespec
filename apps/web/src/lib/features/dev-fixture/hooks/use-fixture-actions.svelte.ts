@@ -9,7 +9,11 @@ class FixtureActionsState implements FixtureActions {
 
   constructor(scope: () => string) {
     const shortcuts = getShortcuts();
-    $effect(() => shortcuts.bind(scope(), "r", () => this.pressed++));
+    $effect(() =>
+      shortcuts.bind(scope(), "r", () => {
+        this.pressed++;
+      }),
+    );
   }
 }
 

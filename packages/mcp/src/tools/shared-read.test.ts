@@ -3,6 +3,7 @@ import {
   SESSION_ROLES,
   domainError,
   idOf,
+  isRecord,
   type ProjectId,
   type RepoRef,
   type SessionRole,
@@ -33,6 +34,8 @@ import { RecordingAuditLog } from "../testing/recording-audit-log.ts";
 import { recordingLogger, recordingTracer } from "../testing/recording.ts";
 import { InMemoryStatusReader } from "../testing/status-reader.ts";
 import { createSharedReadTools } from "./shared-read.ts";
+
+const idField = (x: unknown): string => (isRecord(x) && typeof x.id === "string" ? x.id : "");
 
 const P1 = idOf("project", "p1");
 const P2 = idOf("project", "p2");
@@ -78,12 +81,15 @@ async function setup() {
     p2: [indexed("c9", "Cache secret"), indexed("c8", "Only elsewhere")],
   };
   attachProjectors(ts.db, [
-    createReferencesProjector([
-      fakeItemSource("t", {
-        "change.created": (e) =>
-          (itemsByProject[e.projectId as string] ?? []).map((item) => ({ op: "upsert", item })),
-      }),
-    ]),
+    createReferencesProjector(
+      [
+        fakeItemSource("t", {
+          "change.created": (e) =>
+            (itemsByProject[e.projectId] ?? []).map((item) => ({ op: "upsert", item })),
+        }),
+      ],
+      (index) => index,
+    ),
   ]);
   for (const p of [P1, P2]) {
     await transact(ts.db, clock, async (uow) => {
@@ -174,8 +180,7 @@ describe("shared read tools", () => {
       outcome: "ok",
       data: { status: "changed", referencedVersion: 2, item: { version: 3 } },
     });
-    const data = (r as { data: { item: { updatedAt: unknown } } }).data;
-    expect(data.item.updatedAt).toBe(new Date(0).toISOString());
+    expect(r).toMatchObject({ data: { item: { updatedAt: new Date(0).toISOString() } } });
   });
 
   test("Malformed reference", async () => {
@@ -200,8 +205,8 @@ describe("shared read tools", () => {
     const s = await setup();
     const r = await s.calls.call(bind(), "search_project", { query: "cache" });
     expect(r.outcome).toBe("ok");
-    const ids = (r as { data: { id: string }[] }).data.map((x) => x.id).toSorted();
-    expect(ids).toEqual(["c1", "c2"]);
+    const ids = r.outcome === "ok" && Array.isArray(r.data) ? r.data.map((x) => idField(x)) : [];
+    expect(ids.toSorted((a, b) => a.localeCompare(b))).toEqual(["c1", "c2"]);
   });
 
   test("Out-of-range search arguments", async () => {
@@ -218,11 +223,10 @@ describe("shared read tools", () => {
   test("Read an issue from the project's forge", async () => {
     const s = await setup();
     const r = await s.calls.call(bind(), "read_forge", { item: "issue", number: s.issueNo });
-    expect(r).toMatchObject({
-      outcome: "ok",
-      data: { title: "Bug", comments: [{ body: expect.stringContaining("first comment") }] },
-    });
-    expect(JSON.stringify((r as { data: unknown }).data)).toContain("details");
+    expect(r).toMatchObject({ outcome: "ok", data: { title: "Bug" } });
+    const serialised = JSON.stringify(r.outcome === "ok" ? r.data : undefined);
+    expect(serialised).toContain("first comment");
+    expect(serialised).toContain("details");
   });
 
   test("Read checks of a pull request", async () => {

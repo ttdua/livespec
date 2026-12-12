@@ -1,11 +1,16 @@
-import { isOneOf, SESSION_ROLES, type SessionRole } from "@livespec/contracts";
+import { SESSION_ROLES } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
+import * as v from "valibot";
 import type { Denial } from "../domain/values.ts";
+import { parseStored } from "./json.ts";
 import type { McpLibraryTables } from "./schema.ts";
 
 const ALL_ROLES = "*";
+const roleSchema = v.nullable(v.picklist(SESSION_ROLES));
+const kindSchema = v.picklist(["server", "tool"]);
 
-export function denialsRepository(db: Kysely<McpLibraryTables>) {
+export function denialsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {
     /** Idempotent: an existing identical denial is kept. */
     async addDenial(projectId: string, d: Denial): Promise<void> {
@@ -37,14 +42,9 @@ export function denialsRepository(db: Kysely<McpLibraryTables>) {
         .execute();
       return rows.map((r) => {
         const owner = `runtime_tool_denials ${r.project_id}/${r.name}`;
-        if (r.role !== ALL_ROLES && !isOneOf(SESSION_ROLES, r.role)) {
-          throw new Error(`corrupt ${owner} role: ${r.role}`);
-        }
-        if (r.kind !== "server" && r.kind !== "tool") {
-          throw new Error(`corrupt ${owner} kind: ${r.kind}`);
-        }
-        const role: SessionRole | null = r.role === ALL_ROLES ? null : (r.role as SessionRole);
-        return { role, kind: r.kind, name: r.name };
+        const role = parseStored(roleSchema, r.role === ALL_ROLES ? null : r.role, `${owner} role`);
+        const kind = parseStored(kindSchema, r.kind, `${owner} kind`);
+        return { role, kind, name: r.name };
       });
     },
   };

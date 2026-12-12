@@ -1,3 +1,4 @@
+import { isNotFound } from "./not-found.ts";
 import { dirname } from "node:path";
 import { chmod, open, readFile, rename, rm } from "node:fs/promises";
 import type { ConfigFileValues, ConfigPatch } from "./app-config.ts";
@@ -24,7 +25,7 @@ export const nodeAtomicFs: AtomicFs = {
     try {
       return await readFile(path, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      if (isNotFound(error)) return undefined;
       throw error;
     }
   },

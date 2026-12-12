@@ -4,7 +4,6 @@ import {
   type Async,
   type ChangeId,
   type ProjectId,
-  type UnitId,
   type UsageRecord,
 } from "@livespec/contracts";
 import { aggregate, type UsageAggregate, type UsageGrouping } from "../domain/aggregate.ts";
@@ -84,7 +83,7 @@ export function createUsageReports(deps: UsageDeps): UsageReports {
     const records = await usage.list(window);
     const windowFacts = await facts.list(window);
     const unitIds = [
-      ...new Set(records.flatMap((r) => (r.unitId === undefined ? [] : [r.unitId as UnitId]))),
+      ...new Set(records.flatMap((r) => (r.unitId === undefined ? [] : [r.unitId]))),
     ];
     const mergedIds = new Set(
       windowFacts.changes.filter((c) => c.kind === "merged").map((c) => c.changeId),

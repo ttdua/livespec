@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { ModelRef, ModelTier, TagNeed } from "@livespec/contracts";
+import { idOf, type ModelRef, type ModelTier, type TagNeed } from "@livespec/contracts";
 import type { RuleCandidate } from "./candidate.ts";
 import { chooseModel, chooseRoundFour } from "./choose-model.ts";
 
 const needs: TagNeed[] = [{ tag: "backend", weight: "core" }];
-const ref = (id: string): ModelRef => ({ agentId: "test", modelId: id }) as ModelRef;
+const ref = (id: string): ModelRef => ({ agentId: idOf("agent", "test"), modelId: id });
 const cand = (id: string, tier: ModelTier, backend: number, cost?: number): RuleCandidate => ({
   model: ref(id),
   tier,

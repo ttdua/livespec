@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type InputId } from "@livespec/contracts";
+import { idOf } from "@livespec/contracts";
 import { setupInputs } from "../testing.ts";
 import { sqliteInputsRepositories } from "../store/index.ts";
 
@@ -134,7 +134,7 @@ describe("acknowledge", () => {
 
   test("Unknown input cannot be acknowledged", async () => {
     const s = await setup();
-    const r = await s.queue.acknowledge(idOf("input", "nope") as InputId);
+    const r = await s.queue.acknowledge(idOf("input", "nope"));
     expect(r.ok === false && r.error.code).toBe("input-not-found");
   });
 });

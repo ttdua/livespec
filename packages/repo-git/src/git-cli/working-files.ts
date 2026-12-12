@@ -1,17 +1,18 @@
 import { lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoints } from "@livespec/contracts";
+import { errnoCode } from "./fs-errors.ts";
 
 /** NUL-separated `ls-files -z` output → unique paths sorted by code point. */
 export function parseLsFiles(out: string): string[] {
-  return [...new Set(out.split("\0").filter((p) => p !== ""))].sort(compareCodePoints);
+  return [...new Set(out.split("\0").filter((p) => p !== ""))].toSorted(compareCodePoints);
 }
 
 async function lstatOrNull(path: string) {
   try {
     return await lstat(path);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
+    const code = errnoCode(error);
     if (code === "ENOENT" || code === "ENOTDIR") return null;
     throw error;
   }

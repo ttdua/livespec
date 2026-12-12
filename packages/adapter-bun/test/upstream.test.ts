@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import * as v from 'valibot';
 import { UNCHANGED_SHA256 } from './upstream-data.ts';
 
 const root = new URL('..', import.meta.url);
@@ -20,7 +21,15 @@ test('unchanged upstream files match 1.0.3', async () => {
 });
 
 test('manifest is the livespec fork', async () => {
-	const manifest = await Bun.file(new URL('package.json', root)).json();
+	const manifest = v.parse(
+		v.object({
+			name: v.string(),
+			license: v.string(),
+			dependencies: v.record(v.string(), v.string()),
+			peerDependencies: v.record(v.string(), v.string())
+		}),
+		await Bun.file(new URL('package.json', root)).json()
+	);
 	expect(manifest.name).toBe('@livespec/adapter-bun');
 	expect(manifest.license).toBe('SEE LICENSE IN LICENSE.md');
 	expect(manifest.dependencies).toEqual({

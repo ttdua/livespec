@@ -1,3 +1,4 @@
+import type { OutboxTables } from "@livespec/store";
 /** Row of `change`. Times are epoch milliseconds; `context` and `state` are JSON text. */
 export interface ChangeTable {
   id: string;
@@ -35,6 +36,9 @@ export interface ChangeBoardTable {
   project_id: string;
   version: number;
 }
+
+/** Handle the repository runs on: a plain connection or a unit's transaction. */
+export type ChangesDb = OutboxTables & ChangesTables;
 
 export interface ChangesTables {
   change: ChangeTable;

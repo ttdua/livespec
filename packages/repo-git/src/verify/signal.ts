@@ -21,7 +21,9 @@ export function signalText(run: VerifyRun): string {
   const detail =
     run.outcome === "cannot-run" ? (run.reason ?? "unknown") : `exit ${run.exitCode ?? "none"}`;
   const head = `Verify ${run.id} ${run.outcome ?? "unknown"} (${
-    run.outcome === "red" && run.signal ? `${detail}, signal ${run.signal}` : detail
+    run.outcome === "red" && typeof run.signal === "string" && run.signal !== ""
+      ? `${detail}, signal ${run.signal}`
+      : detail
   }) in ${run.durationMs ?? 0} ms`;
   return `${head}\n\`\`\`\n${run.outputTail}\n\`\`\``;
 }

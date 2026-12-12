@@ -54,5 +54,7 @@ export function groupKey(
       return record.changeId ?? null;
     case "phase":
       return record.phaseKind ?? null;
+    default:
+      throw new Error(`unknown grouping ${String(groupBy satisfies never)}`);
   }
 }

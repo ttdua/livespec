@@ -1,5 +1,6 @@
 import {
   idOf,
+  isRecord,
   type DomainEvent,
   type LogFields,
   type Logger,
@@ -113,7 +114,7 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
   type Db = OutboxTables & UsageTables;
   const store: TestStore<Db> = await createTestStore<Db>({ modules: [usageMigrations] });
   const { db } = store;
-  attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector<Db>()]);
+  attachProjectors<Db, DomainEvent>(db, [createUsageFactsProjector()]);
   const clock = new ManualClock(opts.start ?? new Date("2026-12-08T00:00:00Z"));
   const bus = new InMemoryEventBus();
   const ids = new SequentialIdGenerator();
@@ -156,3 +157,11 @@ export async function setupUsage(opts: { catalog?: PriceCatalog; start?: Date } 
 }
 
 export type UsageTestbed = Awaited<ReturnType<typeof setupUsage>>;
+
+/** Paths of the `issues` in a refusal's `details`; empty when the details carry none. */
+export function issuePaths(details: unknown): string[] {
+  if (!isRecord(details) || !Array.isArray(details.issues)) return [];
+  return details.issues.flatMap((i: unknown) =>
+    isRecord(i) && typeof i.path === "string" ? [i.path] : [],
+  );
+}

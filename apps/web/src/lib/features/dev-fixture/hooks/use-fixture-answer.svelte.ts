@@ -1,7 +1,19 @@
+import * as v from "valibot";
 import { useDialogDraft } from "#lib/features/dialogs/index.ts";
 
-export type FixtureOption = "A" | "B";
-export type FixtureDraft = { option: FixtureOption | null; notes: string };
+export const FIXTURE_OPTIONS = ["A", "B"] as const;
+export const fixtureOptionSchema = v.picklist(FIXTURE_OPTIONS);
+
+/** The `body` of a fixture item; the dialog stack hands it over untyped. */
+export const fixtureBodySchema = v.object({ paragraphs: v.number() });
+
+const fixtureDraftSchema = v.object({
+  option: v.nullable(fixtureOptionSchema),
+  notes: v.string(),
+});
+
+export type FixtureDraft = v.InferOutput<typeof fixtureDraftSchema>;
+export type FixtureOption = v.InferOutput<typeof fixtureOptionSchema>;
 
 export interface FixtureAnswer {
   readonly option: FixtureOption | null;
@@ -18,7 +30,7 @@ class FixtureAnswerState implements FixtureAnswer {
   readonly #draft;
 
   constructor(key: () => string) {
-    this.#draft = useDialogDraft<FixtureDraft>(key);
+    this.#draft = useDialogDraft(key, fixtureDraftSchema);
   }
 
   get option(): FixtureOption | null {

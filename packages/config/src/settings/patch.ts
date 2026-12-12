@@ -1,13 +1,9 @@
-import { err, ok, type Result } from "@livespec/contracts";
-import type { ConfigPatch, Scalar } from "../app-config.ts";
+import { err, isOneOf, ok, type Result } from "@livespec/contracts";
+import { isScalar, type ConfigPatch, type Scalar } from "../app-config.ts";
 import { FIELDS, SETTING_FIELDS, fieldPath, type Field, type SettingField } from "../fields.ts";
-import type { SettingsIssue, SettingsPatch, SettingsView } from "./types.ts";
+import type { SettingsIssue, SettingsView } from "./types.ts";
 
-const isScalar = (value: unknown): value is Scalar =>
-  typeof value === "string" || typeof value === "number" || typeof value === "boolean";
-
-const isSettingField = (key: string): key is SettingField =>
-  (SETTING_FIELDS as readonly string[]).includes(key);
+const isSettingField = (key: string): key is SettingField => isOneOf(SETTING_FIELDS, key);
 
 function fieldNamed(name: SettingField): Field {
   const field = FIELDS.find((f) => f.name === name);
@@ -35,9 +31,9 @@ export function entryToPatch(
   return ok({ field, value });
 }
 
-/** Maps a settings patch to a `config.toml` patch; collects every refused entry. */
+/** Maps an untrusted settings patch (a `SettingsPatch` or a request body) to a `config.toml` patch; collects every refused entry. */
 export function toConfigPatch(
-  patch: SettingsPatch,
+  patch: Readonly<Record<string, unknown>>,
   view: SettingsView,
 ): Result<ConfigPatch, SettingsIssue[]> {
   const issues: SettingsIssue[] = [];

@@ -21,7 +21,7 @@ export class WorkingTree {
     const paths = new Set([...headTree.keys(), ...this.files.keys()]);
     return [...paths]
       .filter((p) => headTree.get(p) !== this.files.get(p) && !isExcluded(p, excludes))
-      .sort();
+      .toSorted();
   }
 
   reset(tree: Tree): void {

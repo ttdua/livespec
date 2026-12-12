@@ -24,7 +24,32 @@ describe("Kysely ConnectionRepository", () => {
     const store = await createTestStore<ForgeTables & OutboxTables>({
       modules: [forgeMigrations],
     });
-    return { repo: createConnectionRepository(store.db), [Symbol.asyncDispose]: store.dispose };
+    return {
+      repo: createConnectionRepository(store.db),
+      [Symbol.asyncDispose]: () => store.dispose(),
+    };
+  });
+
+  test("a stored connection with an unknown forge is refused, naming the connection", async () => {
+    const store = await createTestStore<ForgeTables & OutboxTables>({
+      modules: [forgeMigrations],
+    });
+    try {
+      await sql`pragma ignore_check_constraints = on`.execute(store.db);
+      await sql`
+        insert into forge_connections (ref, forge, host, user, created_at)
+        values ('bogus:h:u', 'bogus', 'h', 'u', 0)
+      `.execute(store.db);
+      const repo = createConnectionRepository(store.db);
+      await expect(repo.list()).rejects.toThrow(
+        "corrupt forge_connections bogus:h:u: unknown forge bogus",
+      );
+      await expect(repo.get("bogus:h:u")).rejects.toThrow(
+        "corrupt forge_connections bogus:h:u: unknown forge bogus",
+      );
+    } finally {
+      await store.dispose();
+    }
   });
 });
 
@@ -89,7 +114,7 @@ describe("forge migration", () => {
     const { rows } = await sql<{ name: string }>`pragma table_info(forge_connections)`.execute(
       store.db,
     );
-    expect(rows.map((r) => r.name).sort()).toEqual(
+    expect(rows.map((r) => r.name).toSorted()).toEqual(
       [
         "base_url",
         "created_at",
@@ -100,7 +125,7 @@ describe("forge migration", () => {
         "scope_report",
         "tea_login",
         "user",
-      ].sort(),
+      ].toSorted(),
     );
   });
 });

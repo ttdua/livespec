@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AgentSessionPort, SessionId } from "@livespec/contracts";
+import { idOf, type AgentSessionPort, type SessionId } from "@livespec/contracts";
 import { sqliteInputsRepositories, type InputsRepositories } from "../store/index.ts";
 import {
   failingPort,
@@ -123,11 +123,14 @@ describe("deliver", () => {
     const calls: string[] = [];
     const spy: AgentSessionPort = {
       ...gate.port,
-      state: (id) => (calls.push("state"), gate.port.state(id)),
-      deliver: (id, input) => (
-        calls.push(`deliver ${input.inputId}`),
-        gate.port.deliver(id, input)
-      ),
+      state: (id) => {
+        calls.push("state");
+        return gate.port.state(id);
+      },
+      deliver: (id, input) => {
+        calls.push(`deliver ${input.inputId}`);
+        return gate.port.deliver(id, input);
+      },
     };
     const delivery = createInputDelivery({ ...t.deps, port: spy });
     const first = delivery.deliver(s, { wake: true });
@@ -217,7 +220,7 @@ describe("deliver", () => {
 
   test("unknown session returns not-found and keeps Inputs queued", async () => {
     const t = await setup();
-    const s = "s-9" as SessionId;
+    const s = idOf("session", "s-9");
     const id = await enqueue(t, s, "answer");
     const r = await t.delivery.deliver(s, { wake: true });
     expect(r.ok === false && r.error.code).toBe("not-found");

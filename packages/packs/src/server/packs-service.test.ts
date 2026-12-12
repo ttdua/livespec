@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, ok } from "@livespec/contracts";
+import { idOf, isRecord, ok } from "@livespec/contracts";
 import { file, skillMd } from "@livespec/skills/testing";
 import type { SourceSpec } from "@livespec/skills";
 import { bundledAgentSkills } from "../bundled/agent-skills.ts";
@@ -71,7 +71,7 @@ describe("install", () => {
     const v1 = await t.repo.versions("p");
     const r = await t.service.install(src(["a", "b"], ["a", "b"]));
     expect(r.ok && [r.value.created, r.value.version.number]).toEqual([true, 2]);
-    expect((await t.repo.versions("p"))[0]).toEqual(v1[0]!);
+    expect((await t.repo.versions("p"))[0]).toEqual(v1[0]);
   });
 
   test("reverting to older content creates the next version", async () => {
@@ -151,9 +151,7 @@ describe("update", () => {
     t.fetcher.set(gitSpec, ok(snapshot(["b"], ["b"], "r2")));
     const r = await t.service.update("p");
     expect(!r.ok && r.error.code).toBe("breaking-update");
-    expect(!r.ok && (r.error as { details?: { missing?: string[] } }).details?.missing).toEqual([
-      "a",
-    ]);
+    expect(!r.ok && r.error.details?.missing).toEqual(["a"]);
     expect(await t.repo.versions("p")).toHaveLength(1);
   });
 
@@ -162,9 +160,7 @@ describe("update", () => {
     t.fetcher.set(gitSpec, ok(snapshot(["a"], ["b"], "r2")));
     const r = await t.service.update("p");
     expect(!r.ok && r.error.code).toBe("breaking-update");
-    expect(!r.ok && (r.error as { details?: { missing?: string[] } }).details?.missing).toEqual([
-      "a",
-    ]);
+    expect(!r.ok && r.error.details?.missing).toEqual(["a"]);
     expect(await t.repo.versions("p")).toHaveLength(1);
   });
 
@@ -250,9 +246,9 @@ describe("list", () => {
     await t.service.install(src(["a"], ["a", "b"]));
     const list = await t.service.list(project);
     expect(list.packs).toHaveLength(1);
-    expect(list.packs[0]!.currentVersionId).toBe("p@2");
-    expect(list.packs[0]!.versions.map((v) => v.number)).toEqual([1, 2]);
-    expect(list.packs[0]!.versions[0]!.phases).toEqual([
+    expect(list.packs[0]?.currentVersionId).toBe("p@2");
+    expect(list.packs[0]?.versions.map((v) => v.number)).toEqual([1, 2]);
+    expect(list.packs[0]?.versions[0]?.phases).toEqual([
       { id: "build", kind: "build", gate: "self" },
     ]);
     expect(list.holders).toEqual([{ kind: "change", id: "c1", title: "T" }]);
@@ -292,9 +288,9 @@ describe("update rename", () => {
     );
     const r = await t.service.update("p");
     expect(!r.ok && r.error.code).toBe("invalid-manifest");
-    const issues = !r.ok
-      ? (r.error.details as { issues: { path: string; message: string }[] }).issues
-      : [];
+    const details = !r.ok ? r.error.details : undefined;
+    const issues: readonly { path?: unknown; message?: unknown }[] =
+      isRecord(details) && Array.isArray(details.issues) ? details.issues : [];
     expect(issues[0]?.path).toBe("name");
     expect(issues[0]?.message).toContain("renamed");
     expect(issues[0]?.message).toContain('"p"');
@@ -304,10 +300,11 @@ describe("update rename", () => {
 });
 
 describe("failure logging", () => {
-  const secretSpec = {
+  const secretSpec: SourceSpec = {
     kind: "git",
     url: "https://user:s3cr3t-token@example.test/p.git",
-  } as SourceSpec;
+    ref: "main",
+  };
 
   test("install failure is logged without the source", async () => {
     const t = setupPacks();

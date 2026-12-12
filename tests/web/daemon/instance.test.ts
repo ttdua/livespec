@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { parseRecord } from "../support/helpers.ts";
 import { mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const file = () => join(dir, "instance.json");
-const read = async () => JSON.parse(await readFile(file(), "utf8"));
+const read = async () => parseRecord(await readFile(file(), "utf8"));
 const base = (over: Partial<Parameters<typeof acquireInstance>[0]> = {}) => ({
   dir,
   pid: 1,

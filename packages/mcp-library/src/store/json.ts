@@ -1,17 +1,14 @@
-/** Parses stored JSON; a corrupt value throws an Error naming the table and key. */
-export function parseJson<T>(text: string, owner: string, guard: (v: unknown) => v is T): T {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error(`corrupt ${owner}: invalid JSON`);
-  }
-  if (!guard(value)) throw new Error(`corrupt ${owner}: unexpected shape`);
-  return value;
+import * as v from "valibot";
+
+/** Validates an already-decoded column value; a defect throws an Error naming the table and key. */
+export function parseStored<S extends v.GenericSchema>(
+  schema: S,
+  value: unknown,
+  owner: string,
+): v.InferOutput<S> {
+  const result = v.safeParse(schema, value);
+  if (result.success) return result.output;
+  throw new Error(`corrupt ${owner}: ${result.issues[0].message}`);
 }
 
-export const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-export const isStrings = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((x) => typeof x === "string");
+export const stringList = v.array(v.string());

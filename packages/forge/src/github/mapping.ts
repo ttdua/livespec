@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type {
   CheckRun,
   ForgeComment,
@@ -7,48 +8,59 @@ import type {
   PullRequest,
 } from "@livespec/contracts";
 
-export type GhRepo = {
-  readonly owner: { readonly login: string };
-  readonly name: string;
-  readonly default_branch: string;
-  readonly private: boolean;
-};
-export type GhComment = {
-  readonly id: number;
-  readonly user: { readonly login: string } | null;
-  readonly body: string | null;
-  readonly created_at: string;
-};
-export type GhIssue = {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string | null;
-  readonly state: string;
-  readonly labels: readonly (string | { readonly name: string })[];
-  readonly html_url: string;
-  readonly pull_request?: unknown;
-};
-export type GhPull = {
-  readonly number: number;
-  readonly title: string;
-  readonly body: string | null;
-  readonly state: string;
-  readonly merged_at: string | null;
-  readonly head: { readonly ref: string; readonly sha: string };
-  readonly base: { readonly ref: string };
-  readonly html_url: string;
-};
-export type GhCheckRun = {
-  readonly name: string;
-  readonly status: string;
-  readonly conclusion: string | null;
-  readonly html_url: string | null;
-};
-export type GhStatus = {
-  readonly context: string;
-  readonly state: string;
-  readonly target_url: string | null;
-};
+export const GhRepoSchema = v.object({
+  owner: v.object({ login: v.string() }),
+  name: v.string(),
+  default_branch: v.string(),
+  private: v.boolean(),
+});
+export type GhRepo = v.InferOutput<typeof GhRepoSchema>;
+
+export const GhCommentSchema = v.object({
+  id: v.number(),
+  user: v.nullable(v.object({ login: v.string() })),
+  body: v.nullable(v.string()),
+  created_at: v.string(),
+});
+export type GhComment = v.InferOutput<typeof GhCommentSchema>;
+
+export const GhIssueSchema = v.object({
+  number: v.number(),
+  title: v.string(),
+  body: v.nullable(v.string()),
+  state: v.string(),
+  labels: v.array(v.union([v.string(), v.object({ name: v.string() })])),
+  html_url: v.string(),
+  pull_request: v.optional(v.unknown()),
+});
+export type GhIssue = v.InferOutput<typeof GhIssueSchema>;
+
+export const GhPullSchema = v.object({
+  number: v.number(),
+  title: v.string(),
+  body: v.nullable(v.string()),
+  state: v.string(),
+  merged_at: v.nullable(v.string()),
+  head: v.object({ ref: v.string(), sha: v.string() }),
+  base: v.object({ ref: v.string() }),
+  html_url: v.string(),
+});
+export type GhPull = v.InferOutput<typeof GhPullSchema>;
+
+export const GhCheckRunSchema = v.object({
+  name: v.string(),
+  status: v.string(),
+  conclusion: v.nullable(v.string()),
+  html_url: v.nullable(v.string()),
+});
+export type GhCheckRun = v.InferOutput<typeof GhCheckRunSchema>;
+
+export const GhStatusSchema = v.object({
+  context: v.string(),
+  state: v.string(),
+  target_url: v.nullable(v.string()),
+});
+export type GhStatus = v.InferOutput<typeof GhStatusSchema>;
 
 export function toRepository(host: string, json: GhRepo): ForgeRepository {
   return {
@@ -86,7 +98,12 @@ export function isPullRequestItem(json: { readonly pull_request?: unknown }): bo
 }
 
 export function toPullRequest(json: GhPull, comments: readonly GhComment[]): PullRequest {
-  const state = json.merged_at ? "merged" : json.state === "open" ? "open" : "closed";
+  const state =
+    json.merged_at !== null && json.merged_at !== ""
+      ? "merged"
+      : json.state === "open"
+        ? "open"
+        : "closed";
   return {
     number: json.number,
     title: json.title,
@@ -103,7 +120,7 @@ export function toPullRequest(json: GhPull, comments: readonly GhComment[]): Pul
 const PASSING = new Set(["success", "neutral", "skipped"]);
 
 function withUrl(run: CheckRun, url: string | null): CheckRun {
-  return url ? { ...run, url } : run;
+  return url !== null && url !== "" ? { ...run, url } : run;
 }
 
 export function toCheckRuns(

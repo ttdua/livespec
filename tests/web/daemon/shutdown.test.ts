@@ -5,7 +5,7 @@ import {
   type ShutdownDeps,
 } from "../../../apps/web/src/lib/server/daemon/shutdown";
 
-const events = process as NodeJS.EventEmitter;
+const events: NodeJS.EventEmitter = process;
 
 function setup(overrides: Partial<ShutdownDeps> = {}) {
   const log: string[] = [];
@@ -241,7 +241,7 @@ describe("shutdown registry", () => {
       server: {
         stop: (force) => {
           stopCalls.push(force);
-          if (force) return Promise.resolve();
+          if (force === true) return Promise.resolve();
           return new Promise<void>(() => {});
         },
       },

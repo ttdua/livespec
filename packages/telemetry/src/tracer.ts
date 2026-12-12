@@ -4,7 +4,7 @@ import type { SentryApi } from "./sentry-api.ts";
 const ERROR = 2 as const;
 
 const isPromiseLike = (v: unknown): v is PromiseLike<unknown> =>
-  typeof v === "object" && v !== null && typeof (v as { then?: unknown }).then === "function";
+  typeof v === "object" && v !== null && "then" in v && typeof v.then === "function";
 
 /** `Tracer` over the Sentry SDK subset; spans end through the SDK's own settle handling. */
 export function createSentryTracer(api: SentryApi): Tracer {

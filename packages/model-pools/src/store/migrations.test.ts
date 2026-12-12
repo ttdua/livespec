@@ -12,9 +12,9 @@ test("the pools migration creates the three pools tables", async () => {
       select name from sqlite_master where type = 'table'
     `.execute(store.db);
     const names = rows.rows.map((r) => r.name);
-    expect(names).toEqual(
-      expect.arrayContaining(["pool_orchestrator_models", "pool_agents", "pool_models"]),
-    );
+    for (const table of ["pool_orchestrator_models", "pool_agents", "pool_models"]) {
+      expect(names).toContain(table);
+    }
   } finally {
     await store.dispose();
   }

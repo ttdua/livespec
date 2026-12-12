@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { idOf } from "@livespec/contracts";
-import { skillMd } from "../testing/files.ts";
+import { must, skillMd } from "../testing/files.ts";
 import { buildLibrary, tempFolder, writeFolder, type BuiltLibrary } from "./test-support.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -39,7 +39,7 @@ describe("updateSource", () => {
     });
     const a = await versionsOf(b, "a");
     expect(a.map((v) => v.version)).toEqual([1, 2]);
-    expect(a[0]!.contentHash).not.toBe(a[1]!.contentHash);
+    expect(must(a[0]).contentHash).not.toBe(must(a[1]).contentHash);
     expect((await versionsOf(b, "b")).map((v) => v.version)).toEqual([1]);
   });
 

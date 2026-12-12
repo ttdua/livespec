@@ -73,7 +73,7 @@ describe("model pools end to end", () => {
     const checked = await pools.checkAgent(PI);
     expect(checked.ok && checked.value.ok).toBe(true);
     const models = await pools.listModels(PI);
-    expect(models.map((m) => m.ref.modelId).sort()).toEqual([OPUS.modelId, SONNET.modelId]);
+    expect(models.map((m) => m.ref.modelId).toSorted()).toEqual([OPUS.modelId, SONNET.modelId]);
     expect(models.find((m) => m.ref.modelId === OPUS.modelId)?.breaksCache).toBe(false);
     expect(models.find((m) => m.ref.modelId === SONNET.modelId)?.breaksCache).toBe(true);
 

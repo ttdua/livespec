@@ -1,42 +1,90 @@
+import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
 import type { PackSkill } from "@livespec/skills";
-import type { PackRecord, PackSourceSpec, PackVersion } from "../domain/pack.ts";
-import type { PackManifest } from "../domain/manifest.ts";
+import { parseStoredJson } from "@livespec/store";
+import * as v from "valibot";
+import { isCheckName, type CheckName } from "../domain/catalog.ts";
+import { GATES, SUBAGENT_MODES } from "../domain/manifest.ts";
+import type { PackRecord, PackVersion } from "../domain/pack.ts";
 import type { WorkflowPackTable, WorkflowPackVersionTable } from "./schema.ts";
 
-type StoredSkill = {
-  name: string;
-  description: string;
-  files: { path: string; base64: string }[];
-};
+const storedSkillsSchema = v.array(
+  v.object({
+    name: v.string(),
+    description: v.string(),
+    files: v.array(v.object({ path: v.string(), base64: v.string() })),
+  }),
+);
+
+const sourceSpecSchema = v.variant("kind", [
+  v.object({ kind: v.literal("git"), url: v.string(), ref: v.string() }),
+  v.object({ kind: v.literal("folder"), path: v.string() }),
+  v.object({ kind: v.literal("bundled") }),
+]);
+
+const counts = v.record(v.string(), v.number());
+const phaseSkillsSchema = v.object({
+  required: v.array(v.string()),
+  optional: v.array(v.string()),
+});
+const subagentSchema = v.object({
+  role: v.picklist(SESSION_ROLES),
+  mode: v.picklist(SUBAGENT_MODES),
+  when: v.exactOptional(v.array(v.string())),
+  skills: v.exactOptional(v.array(v.string())),
+  advisory: v.exactOptional(v.boolean()),
+});
+const phaseSchema = v.object({
+  id: v.string(),
+  kind: v.picklist(PHASE_KINDS),
+  gate: v.picklist(GATES),
+  checks: v.array(v.custom<CheckName>(isCheckName, "unknown check")),
+  skills: v.record(v.picklist(SESSION_ROLES), phaseSkillsSchema),
+  subagents: v.array(subagentSchema),
+  fragments: v.record(v.string(), v.string()),
+});
+const manifestSchema = v.object({
+  name: v.string(),
+  phases: v.array(phaseSchema),
+  loops: counts,
+  limits: counts,
+});
 
 export function packToRow(pack: PackRecord): WorkflowPackTable {
   return { id: pack.id, source: JSON.stringify(pack.source), name: pack.name };
 }
 
 export function rowToPack(row: WorkflowPackTable): PackRecord {
-  return { id: row.id, name: row.name, source: JSON.parse(row.source) as PackSourceSpec };
+  return {
+    id: row.id,
+    name: row.name,
+    source: parseStoredJson(sourceSpecSchema, row.source, `workflow_pack ${row.id} source`),
+  };
 }
 
-export function versionToRow(v: PackVersion): WorkflowPackVersionTable {
-  const skills: StoredSkill[] = v.skills.map((s) => ({
+export function versionToRow(version: PackVersion): WorkflowPackVersionTable {
+  const skills: v.InferOutput<typeof storedSkillsSchema> = version.skills.map((s) => ({
     name: s.name,
     description: s.description,
     files: s.files.map((f) => ({ path: f.path, base64: Buffer.from(f.bytes).toString("base64") })),
   }));
   return {
-    id: v.id,
-    pack_id: v.packId,
-    number: v.number,
-    source_revision: v.sourceRevision,
-    content_hash: v.contentHash,
-    manifest: JSON.stringify(v.manifest),
+    id: version.id,
+    pack_id: version.packId,
+    number: version.number,
+    source_revision: version.sourceRevision,
+    content_hash: version.contentHash,
+    manifest: JSON.stringify(version.manifest),
     skills: JSON.stringify(skills),
-    installed_at: v.installedAt.getTime(),
+    installed_at: version.installedAt.getTime(),
   };
 }
 
 export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
-  const skills: PackSkill[] = (JSON.parse(row.skills) as StoredSkill[]).map((s) => ({
+  const skills: PackSkill[] = parseStoredJson(
+    storedSkillsSchema,
+    row.skills,
+    `workflow_pack_version ${row.id} skills`,
+  ).map((s) => ({
     name: s.name,
     description: s.description,
     files: s.files.map((f) => ({
@@ -50,7 +98,11 @@ export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
     number: row.number,
     sourceRevision: row.source_revision,
     contentHash: row.content_hash,
-    manifest: JSON.parse(row.manifest) as PackManifest,
+    manifest: parseStoredJson(
+      manifestSchema,
+      row.manifest,
+      `workflow_pack_version ${row.id} manifest`,
+    ),
     skills,
     installedAt: new Date(row.installed_at),
   };

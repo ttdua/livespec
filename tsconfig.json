@@ -9,12 +9,18 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true
   },
   "include": [
     "packages/*/src",
     "packages/*/test",
     "packages/*/scripts",
+    "scripts/*.ts",
+    "scripts/lint",
     "tests",
     "e2e.config.ts",
     "e2e"

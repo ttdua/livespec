@@ -26,6 +26,8 @@ function appPaths(patch: unknown): string[] {
   return r.error.details.issues.map((i) => i.path);
 }
 
+const parseJson = (text: string): unknown => JSON.parse(text);
+
 describe("validateProjectSettingsPatch", () => {
   test("valid patch is returned", () => {
     const r = validateProjectSettingsPatch({ mode: "premium", frontier: true });
@@ -46,8 +48,8 @@ describe("validateProjectSettingsPatch", () => {
     expect(projectPaths("x")).toEqual(["settings"]);
   });
   test("prototype keys are unknown settings, not crashes", () => {
-    expect(projectPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
-    expect(projectPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+    expect(projectPaths(parseJson('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(projectPaths(parseJson('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
   });
   test("unknown nested model key", () => {
     const orchestratorModel = { agentId: "a", modelId: "m", extra: 1 };
@@ -55,9 +57,8 @@ describe("validateProjectSettingsPatch", () => {
   });
   test("output is built from validated fields", () => {
     const r = validateProjectSettingsPatch({ orchestratorModel: { agentId: "a", modelId: "m" } });
-    expect(r.ok && (r.value as object)).toEqual({
-      orchestratorModel: { agentId: "a", modelId: "m" },
-    });
+    if (!r.ok) throw new Error("expected success");
+    expect<unknown>(r.value).toEqual({ orchestratorModel: { agentId: "a", modelId: "m" } });
   });
   test("both model fields required", () => {
     expect(projectPaths({ orchestratorModel: { modelId: "m" } })).toEqual([
@@ -86,9 +87,9 @@ describe("validateAppSettingsPatch", () => {
     expect(appPaths({ limits: { totalSessions: 1 } })).toEqual(["settings.limits.shapingSessions"]);
   });
   test("prototype keys and unknown limits keys", () => {
-    expect(appPaths(JSON.parse('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
-    expect(appPaths(JSON.parse('{"constructor":1}'))).toEqual(["settings.constructor"]);
-    expect(appPaths({ limits: JSON.parse('{"__proto__":1}') })).toEqual([
+    expect(appPaths(parseJson('{"__proto__":1}'))).toEqual(["settings.__proto__"]);
+    expect(appPaths(parseJson('{"constructor":1}'))).toEqual(["settings.constructor"]);
+    expect(appPaths({ limits: parseJson('{"__proto__":1}') })).toEqual([
       "settings.limits.__proto__",
     ]);
     expect(appPaths({ limits: { extra: 1 } })).toEqual(["settings.limits.extra"]);
@@ -116,7 +117,8 @@ describe("validateProjectSettings", () => {
   };
   test("complete value is returned", () => {
     const r = validateProjectSettings(full);
-    expect(r.ok && (r.value as unknown)).toEqual(full);
+    if (!r.ok) throw new Error("expected success");
+    expect<unknown>(r.value).toEqual(full);
   });
   test("missing key is required", () => {
     const { workflowPack: _omit, ...partial } = full;

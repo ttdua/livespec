@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { EffortDecisionRequest, Logger, SessionId } from "@livespec/contracts";
+import { idOf, type EffortDecisionRequest, type Logger } from "@livespec/contracts";
 import type { DeciderEntry } from "../domain/entry.ts";
 import { createSystemOneDecider, type SystemOneTransport } from "./system-one-client.ts";
+import { object, parse, string } from "valibot";
+import { defined } from "../testing/defined.ts";
 
 const KEY = "k1-secret";
 const BODY_MARK = "body-secret-marker";
@@ -18,7 +20,7 @@ const entry = (timeoutMs = 1000): DeciderEntry => ({
 
 const req: EffortDecisionRequest = {
   requestId: "r",
-  sessionId: "s" as SessionId,
+  sessionId: idOf("session", "s"),
   currentEffort: "low",
   offeredEfforts: ["low", "high"],
   context: "",
@@ -40,7 +42,7 @@ type Call = { url: string; init: RequestInit };
 function setup(
   respond: () => Promise<Response> | Response,
   timeoutMs = 1000,
-  keyBox: { value?: string } = { value: KEY },
+  keyBox: { value?: string | undefined } = { value: KEY },
 ) {
   const calls: Call[] = [];
   const logs: unknown[][] = [];
@@ -75,11 +77,12 @@ describe("System One client", () => {
     const r = await decider.decideEffort(req);
     expect(r.ok && r.value.effort).toBe("high");
     expect(calls).toHaveLength(1);
-    const init = calls[0]!.init;
+    const init = defined(calls[0]).init;
     expect(init.method).toBe("POST");
     expect(init.redirect).toBe("manual");
-    expect((init.headers as Record<string, string>)["authorization"]).toBe(`Bearer ${KEY}`);
-    expect(JSON.parse(init.body as string).model).toBe("typesafe-model");
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${KEY}`);
+    const body = parse(object({ model: string() }), JSON.parse(parse(string(), init.body)));
+    expect(body.model).toBe("typesafe-model");
   });
 
   test.each([[undefined], [""], [" k"], ["k\n"]])(

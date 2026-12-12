@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { effortScore } from "./effort-score.ts";
+import { effortScore, isRanked } from "./effort-score.ts";
 
 const ALL = ["low", "medium", "high", "xhigh"] as const;
 
@@ -28,6 +28,8 @@ test("max is ignored", () => {
 });
 
 test("prototype keys are not levels", () => {
-  const offered = ["high", "toString", "constructor"] as never;
-  expect(effortScore({ high: 0.5, toString: 0.5, constructor: 0.5 } as never, offered)).toBe(2);
+  expect(isRanked("toString")).toBe(false);
+  expect(isRanked("constructor")).toBe(false);
+  expect(isRanked("high")).toBe(true);
+  expect(isRanked("max")).toBe(false);
 });

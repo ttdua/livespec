@@ -3,7 +3,7 @@ import type * as SentryBun from "@sentry/bun";
 import { daemonInitOptions } from "./init-options.ts";
 import { createPropagator, type TracePropagator } from "./propagator.ts";
 import { scrub, scrubLog } from "./scrub.ts";
-import type { SentryApi } from "./sentry-api.ts";
+import type { ManualSpan, SentryApi } from "./sentry-api.ts";
 import type { TelemetrySettings } from "./settings.ts";
 import { createSentryTracer } from "./tracer.ts";
 import { createWebTelemetry, type WebTelemetry } from "./web.ts";
@@ -37,16 +37,28 @@ const BUN_SERVER_INTEGRATION = "BunServer";
 
 /** Adapts the real SDK module to the narrow `SentryApi`. */
 export function sentryApiFrom(sentry: SentryBunModule): SentryApi {
+  // The narrow `ManualSpan` handed out to callers maps back to the SDK span it came from.
+  const sdkSpans = new WeakMap<ManualSpan, SentryBun.Span>();
+  const track = (span: SentryBun.Span): SentryBun.Span => {
+    sdkSpans.set(span, span);
+    return span;
+  };
+  const sdkSpan = (span: ManualSpan): SentryBun.Span | undefined => sdkSpans.get(span);
   return {
     startSpan: (options, fn) => sentry.startSpan(options, fn),
     // The callback form is the only one that takes a parent; the span is returned and ended by the caller.
-    startSpanManual: (options, parent) =>
-      sentry.startSpanManual(
-        parent === undefined ? options : { ...options, parentSpan: parent as SentryBun.Span },
-        (span) => span,
-      ),
-    getActiveSpan: () => sentry.getActiveSpan(),
-    withActiveSpan: (span, fn) => sentry.withActiveSpan(span as SentryBun.Span, fn),
+    startSpanManual: (options, parent) => {
+      const parentSpan = parent === undefined ? undefined : sdkSpan(parent);
+      return sentry.startSpanManual(
+        parentSpan === undefined ? options : { ...options, parentSpan },
+        track,
+      );
+    },
+    getActiveSpan: () => {
+      const active = sentry.getActiveSpan();
+      return active === undefined ? undefined : track(active);
+    },
+    withActiveSpan: (span, fn) => sentry.withActiveSpan(sdkSpan(span) ?? null, fn),
     captureException: (error) => void sentry.captureException(error),
     continueTrace: (headers, fn) =>
       sentry.continueTrace({ sentryTrace: headers.sentryTrace, baggage: headers.baggage }, fn),

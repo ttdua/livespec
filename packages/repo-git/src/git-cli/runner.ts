@@ -73,7 +73,7 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
   }
   const proc = Bun.spawn(["git", ...args], {
-    cwd: opts.cwd,
+    ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
     env: childEnv(opts.env),
     stdin: "ignore",
     stdout: "pipe",
@@ -82,11 +82,10 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     detached: true,
   });
   opts.onSpawn?.();
-  let timedOut = false;
-  let aborted = false;
+  // Mutated from timer and abort callbacks; a plain `let` would be narrowed to `false` after the awaits.
+  const state = { timedOut: false, aborted: false };
   let killTimer: ReturnType<typeof setTimeout> | undefined;
-  let abandon: () => void = () => {};
-  const abandoned = new Promise<void>((resolve) => (abandon = resolve));
+  const { promise: abandoned, resolve: abandon } = Promise.withResolvers<void>();
   // SIGTERM, then SIGKILL after the grace period, then stop waiting for pipes.
   const stop = () => {
     if (killTimer !== undefined) return;
@@ -98,12 +97,12 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     }, KILL_GRACE_MS);
   };
   const timer = setTimeout(() => {
-    timedOut = true;
+    state.timedOut = true;
     stop();
   }, opts.timeoutMs);
   const onAbort = () => {
-    if (timedOut) return; // the timeout already owns the kill
-    aborted = true;
+    if (state.timedOut) return; // the timeout already owns the kill
+    state.aborted = true;
     stop();
   };
   opts.signal?.addEventListener("abort", onAbort, { once: true });
@@ -114,9 +113,14 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
       proc.exited,
     ]);
     const outcome = await Promise.race([finished, abandoned.then(() => null)]);
-    if (outcome === null) return { code: null, stdout: "", stderr: "", timedOut, aborted };
+    if (outcome === null) return { code: null, stdout: "", stderr: "", ...state };
     const [stdout, stderr, code] = outcome;
-    return { code: timedOut || aborted ? null : code, stdout, stderr, timedOut, aborted };
+    return {
+      code: state.timedOut || state.aborted ? null : code,
+      stdout,
+      stderr,
+      ...state,
+    };
   } finally {
     clearTimeout(timer);
     clearTimeout(killTimer);

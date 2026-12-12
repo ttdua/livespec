@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { randomBytes } from "node:crypto";
 import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { Stats } from "node:fs";
@@ -32,14 +33,13 @@ type Verdict =
   | { kind: "running"; port: number }
   | { kind: "gone" };
 
-const isCode = (error: unknown, code: string): boolean =>
-  typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
+const isCode = (error: unknown, code: string): boolean => isRecord(error) && error.code === code;
 
 const parseRecord = (raw: string): InstanceRecord | null => {
   try {
     const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return null;
-    const { pid, port } = value as Record<string, unknown>;
+    if (!isRecord(value)) return null;
+    const { pid, port } = value;
     if (typeof pid !== "number") return null;
     if (port !== null && typeof port !== "number") return null;
     return { pid, port };
@@ -141,7 +141,7 @@ const takeOver = async (
       current = await readFile(file, "utf8");
     } catch (error) {
       if (!isCode(error, "ENOENT")) throw error;
-      return createExclusive(file, content);
+      return await createExclusive(file, content);
     }
     if (current !== staleRaw) return false;
     await rm(file, { force: true });
@@ -171,7 +171,7 @@ const makeLock = (file: string, pid: number): InstanceResult => ({
 
 export const acquireInstance = async (deps: InstanceDeps): Promise<InstanceResult> => {
   const budget = deps.waitMs ?? DEFAULT_WAIT_MS;
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const sleep = deps.sleep ?? ((ms: number) => Bun.sleep(ms));
   const file = join(deps.dir, "instance.json");
   const fresh = JSON.stringify({ pid: deps.pid, port: null });
   const now = deps.now ?? Date.now;

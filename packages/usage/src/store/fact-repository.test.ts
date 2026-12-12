@@ -1,7 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type EventType } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type EventOf,
+  type EventPayloads,
+  type EventType,
+} from "@livespec/contracts";
 import { attachProjectors, transact, type OutboxTables, type UnitOfWork } from "@livespec/store";
-import type { Kysely } from "kysely";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import { createFactRepository } from "./fact-repository.ts";
 import { createUsageFactsProjector } from "./facts-projector.ts";
@@ -16,7 +21,7 @@ afterAll(() => Promise.all(stores.map((s) => s.dispose())));
 async function setup() {
   const store = await createTestStore<DB>({ modules: [usageMigrations] });
   stores.push(store);
-  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector<DB>()]);
+  attachProjectors<DB, DomainEvent>(store.db, [createUsageFactsProjector()]);
   return store.db;
 }
 
@@ -27,14 +32,14 @@ const pA = idOf("project", "pa");
 const pB = idOf("project", "pb");
 const u1 = idOf("unit", "u1");
 
-function ev(type: EventType, id: string, project: typeof pA, payload: object, at: Date) {
-  return {
-    id: idOf("event", id),
-    type,
-    occurredAt: at,
-    projectId: project,
-    payload,
-  } as unknown as DomainEvent;
+function ev<T extends EventType>(
+  type: T,
+  id: string,
+  project: typeof pA,
+  payload: EventPayloads[T],
+  at: Date,
+): EventOf<T> {
+  return { id: idOf("event", id), type, occurredAt: at, projectId: project, payload };
 }
 
 async function seed(db: Awaited<ReturnType<typeof setup>>) {
@@ -142,7 +147,7 @@ test("attemptsOfUnits ignores the window", async () => {
   const db = await setup();
   await seed(db);
   const a = await createFactRepository(db).attemptsOfUnits([u1]);
-  expect(a.map((x) => String(x.eventId)).sort()).toEqual(["a0", "a1"]);
+  expect(a.map((x) => String(x.eventId)).toSorted()).toEqual(["a0", "a1"]);
   expect(await createFactRepository(db).attemptsOfUnits([])).toEqual([]);
 });
 
@@ -150,7 +155,7 @@ test("mergedChangeIds", async () => {
   const db = await setup();
   await seed(db);
   const repo = createFactRepository(db);
-  expect([...(await repo.mergedChangeIds({ ...W, projectId: pA }))].sort()).toEqual([c1, c2]);
+  expect([...(await repo.mergedChangeIds({ ...W, projectId: pA }))].toSorted()).toEqual([c1, c2]);
   expect(await repo.mergedChangeIds({ ...W, projectId: pA, changeId: c2 })).toEqual([c2]);
 });
 
@@ -158,7 +163,7 @@ test("works on a transaction handle", async () => {
   const db = await setup();
   await seed(db);
   const out = await db.transaction().execute(async (trx) => {
-    const repo = createFactRepository(trx as unknown as Kysely<UsageTables>);
+    const repo = createFactRepository(trx);
     return {
       changes: (await repo.list({ ...W })).changes.length,
       attempts: (await repo.attemptsOfUnits([u1])).length,
@@ -187,7 +192,25 @@ test("a corrupt failed_entries row names its table and id", async () => {
     })
     .execute();
   await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
-    "corrupt usage_decisions bad: unknown failed_entries",
+    "corrupt usage_decisions bad failed_entries",
+  );
+});
+
+test("a corrupt change-event kind names its table and id", async () => {
+  const db = await setup();
+  await db
+    .insertInto("usage_change_events")
+    .values({
+      event_id: "bad-kind",
+      project_id: "pa",
+      change_id: "c1",
+      kind: "exploded",
+      phase_kind: null,
+      at: day(5).getTime(),
+    })
+    .execute();
+  await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
+    "corrupt usage_change_events bad-kind: unknown kind exploded",
   );
 });
 

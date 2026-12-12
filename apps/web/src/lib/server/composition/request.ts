@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { remoteSpanName, type WebTelemetry } from "@livespec/telemetry";
 import { parseRemoteCall } from "./remote-call.ts";
@@ -17,18 +18,16 @@ export interface ResolveOptions {
 
 const TELEMETRY_PLACEHOLDER = "%livespec.telemetry%";
 
-/** Status of a kit `Response`; anything else (test doubles) counts as 200. */
-const statusOf = (result: unknown): number => (result instanceof Response ? result.status : 200);
+const statusOf = (result: Response): number => result.status;
 
 /**
  * Kit answers a failing remote call with a 200 JSON body, so the response status says nothing;
  * `reportServerError` leaves the real status on the locals.
  */
-const callStatus = (event: RequestEventLike, result: unknown): number =>
+const callStatus = (event: RequestEventLike, result: Response): number =>
   event.locals.remoteFailure?.status ?? statusOf(result);
 
-const isEventStream = (result: unknown): result is Response & { body: ReadableStream } =>
-  result instanceof Response &&
+const isEventStream = (result: Response): result is Response & { body: ReadableStream } =>
   result.body !== null &&
   (result.headers.get("content-type") ?? "").startsWith("text/event-stream");
 
@@ -36,12 +35,12 @@ const isEventStream = (result: unknown): result is Response & { body: ReadableSt
  * Runs `resolve` as a named remote call when the request is one, and wraps an event-stream body in
  * a stream span. Without telemetry the response is returned untouched.
  */
-async function traceRemote<E extends RequestEventLike, R>(
+async function traceRemote(
   web: WebTelemetry,
-  event: E,
+  event: RequestEventLike,
   remoteFiles: Readonly<Record<string, string>>,
-  resolve: () => R | Promise<R>,
-): Promise<R> {
+  resolve: () => Response | Promise<Response>,
+): Promise<Response> {
   const call = parseRemoteCall(new URL(event.request.url).pathname, remoteFiles);
   const resolved = await web.nameRemoteCall(
     call,
@@ -55,7 +54,7 @@ async function traceRemote<E extends RequestEventLike, R>(
     resolved.body,
     () => event.request.signal.aborted,
   );
-  return new Response(body, resolved) as R;
+  return new Response(body, resolved);
 }
 
 /**
@@ -67,14 +66,14 @@ export function createHandle(
   getApp: () => Scope | Promise<Scope>,
   remoteFiles: Readonly<Record<string, string>> = {},
 ) {
-  return async <E extends RequestEventLike, R>(input: {
+  return async <E extends RequestEventLike>(input: {
     event: E;
-    resolve: (event: E, opts?: ResolveOptions) => R | Promise<R>;
-  }): Promise<R> => {
+    resolve: (event: E, opts?: ResolveOptions) => Response | Promise<Response>;
+  }): Promise<Response> => {
     const scope = (await getApp()).createScope("request");
     const { event } = input;
     event.locals.scope = scope;
-    let result: R;
+    let result: Response;
     try {
       const web = scope.resolve(WebTelemetryToken);
       result = await web.traceRequest(
@@ -105,9 +104,11 @@ export interface ServerErrorLike {
   kind: "app" | "framework" | "unknown" | "validation";
   error: unknown;
   /** Validation failures only: the schema issues (their messages and values are never read). */
-  issues?: readonly { path?: readonly unknown[]; message?: string }[];
+  issues?:
+    | readonly { path?: readonly unknown[] | undefined; message?: string | undefined }[]
+    | undefined;
   /** Validation failures only: the remote function, as kit reports it. */
-  remote?: { name?: string; file?: string };
+  remote?: { name?: string | undefined; file?: string | undefined } | undefined;
   event: {
     locals: { scope?: Scope; remoteFailure?: { status: number } };
     route: { id: string | null };
@@ -125,7 +126,7 @@ const MAX_PATH_LENGTH = 64;
 function fieldPath(path: readonly unknown[] | undefined): string {
   const parts: string[] = [];
   for (const item of path ?? []) {
-    const key = typeof item === "object" && item !== null ? (item as { key?: unknown }).key : item;
+    const key = isRecord(item) ? item.key : item;
     if (typeof key === "string" || typeof key === "number") parts.push(String(key));
   }
   return parts.join(".").slice(0, MAX_PATH_LENGTH);
@@ -135,7 +136,7 @@ function fieldPath(path: readonly unknown[] | undefined): string {
 function failureStatus(caught: ServerErrorLike): number | undefined {
   if (caught.kind === "validation") return 400;
   if (caught.kind === "unknown") return 500;
-  const status = (caught.error as { status?: unknown } | null)?.status;
+  const status = isRecord(caught.error) ? caught.error.status : undefined;
   return typeof status === "number" ? status : undefined;
 }
 
@@ -167,14 +168,15 @@ export function reportServerError(caught: ServerErrorLike): void {
   try {
     const scope = caught.event.locals.scope;
     if (scope === undefined) return; // before the handle created the request scope
+    const errorStatus = isRecord(caught.error) ? caught.error.status : undefined;
     const status =
-      caught.kind === "unknown" ? undefined : (caught.error as { status?: number }).status;
+      caught.kind === "unknown" || typeof errorStatus !== "number" ? undefined : errorStatus;
     if (status !== undefined && status < 500) return;
     scope.resolve(WebTelemetryToken).captureError(caught.error, status);
     const message =
       caught.error instanceof Error
         ? caught.error.message
-        : String((caught.error as { message?: unknown } | null)?.message ?? caught.error);
+        : String((isRecord(caught.error) ? caught.error.message : undefined) ?? caught.error);
     scope
       .resolve(LoggerToken)
       .error("unexpected server error", { status, route: caught.event.route.id, message });

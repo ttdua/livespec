@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { setupUsage } from "../testing.ts";
+import { issuePaths, setupUsage } from "../testing.ts";
 
 const beds: Awaited<ReturnType<typeof setupUsage>>[] = [];
 afterAll(() => Promise.all(beds.map((b) => b.dispose())));
@@ -51,6 +51,5 @@ test("a retention change is announced; same value or refusal publishes nothing",
 test("refused retention names its field", async () => {
   const { settings } = await bed();
   const r = await settings.update(1, { retentionDays: 0 });
-  const issues = !r.ok ? (r.error.details as { issues: { path: string }[] }).issues : [];
-  expect(issues.map((i) => i.path)).toEqual(["retentionDays"]);
+  expect(!r.ok ? issuePaths(r.error.details) : []).toEqual(["retentionDays"]);
 });

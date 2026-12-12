@@ -23,6 +23,7 @@ import {
   type SessionDecisionRequest,
 } from "@livespec/contracts";
 import { decodeDeciderContext } from "./context.ts";
+import { recordOrNull } from "./record-or-null.ts";
 
 export type WireKind = "session" | "effort" | "build-mode" | "scoring";
 
@@ -163,12 +164,6 @@ function scoringWire(r: ModelScoringRequest): WireRequest {
   };
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
 const inUnit = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
@@ -179,7 +174,7 @@ function readProbabilities(
   options: readonly string[],
   key: string,
 ): Result<Record<string, number>, Invalid> {
-  const p = asRecord(value);
+  const p = recordOrNull(value);
   if (p === null) return invalid(`${key} probabilities must be an object`);
   const keys = Object.keys(p);
   if (keys.length !== options.length || !options.every((o) => keys.includes(o))) {
@@ -199,7 +194,7 @@ function readChoice(
   key: string,
   options: readonly string[],
 ): Result<ChoiceAnswer, Invalid> {
-  const a = asRecord(answers[key]);
+  const a = recordOrNull(answers[key]);
   if (a === null || a["type"] !== "choice") return invalid(`${key} is not a choice`);
   const picked = a["choice"];
   if (typeof picked !== "string" || !options.includes(picked)) {
@@ -212,7 +207,7 @@ function readChoice(
 }
 
 function readNoul(answers: Answers, key: string): Result<number, Invalid> {
-  const a = asRecord(answers[key]);
+  const a = recordOrNull(answers[key]);
   if (a === null || a["type"] !== "noul") return invalid(`${key} is not a noul`);
   const v = a["noul"];
   if (!inUnit(v)) return invalid(`${key} noul must be in [0,1]`);
@@ -225,7 +220,8 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   if (!model.ok) return model;
   const effort = readChoice(answers, "effort", r.offeredEfforts);
   if (!effort.ok) return effort;
-  const candidate = r.candidates[ids.indexOf(model.value.choice)]!;
+  const candidate = r.candidates[ids.indexOf(model.value.choice)];
+  if (candidate === undefined) return invalid("model choice was not offered");
   return validateSessionDecision(r, {
     model: candidate.model,
     effort: effort.value.choice,
@@ -283,7 +279,7 @@ export function toQuestions<K extends WireKind>(
   kind: K,
   request: Kinds[K]["request"],
 ): WireRequest {
-  return (TO[kind] as (r: Kinds[K]["request"]) => WireRequest)(request);
+  return TO[kind](request);
 }
 
 export function fromAnswers<K extends WireKind>(
@@ -291,9 +287,9 @@ export function fromAnswers<K extends WireKind>(
   request: Kinds[K]["request"],
   answers: unknown,
 ): Result<Kinds[K]["decision"], Invalid> {
-  const record = asRecord(answers);
+  const record = recordOrNull(answers);
   if (record === null) return invalid("answers must be an object");
-  return (
-    FROM[kind] as (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid>
-  )(request, record);
+  const from: (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid> =
+    FROM[kind];
+  return from(request, record);
 }

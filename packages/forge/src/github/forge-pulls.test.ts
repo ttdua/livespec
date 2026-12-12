@@ -1,3 +1,4 @@
+import { nth } from "../../test/support/lookup.ts";
 import { describe, expect, test } from "bun:test";
 import { MARKER, next, pages, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
@@ -18,7 +19,7 @@ const comment = (id: number) => ({
   body: "c",
   created_at: "2026-10-21T07:00:00Z",
 });
-const json = (r: { body: string | undefined }) => JSON.parse(r.body ?? "null");
+const json = (r: { body: string | undefined }): unknown => JSON.parse(r.body ?? "null");
 const OK = { status: 200, body: [] };
 
 describe("pull requests", () => {
@@ -31,8 +32,8 @@ describe("pull requests", () => {
       base: "main",
     });
     expect(r.ok && r.value).toMatchObject({ number: 9, comments: [], head: "feat", state: "open" });
-    expect(urlOf(t.requests[0]!.url).pathname).toBe("/repos/acme/app/pulls");
-    expect(json(t.requests[0]!)).toEqual({
+    expect(urlOf(nth(t.requests, 0).url).pathname).toBe("/repos/acme/app/pulls");
+    expect(json(nth(t.requests, 0))).toEqual({
       title: "T",
       body: `${MARKER}\n\nP`,
       head: "feat",
@@ -76,10 +77,10 @@ describe("pull requests", () => {
     ]);
     const r = await t.forge.updatePullRequest(REPO, 9, { title: "N" });
     expect(r.ok && r.value.comments).toHaveLength(1);
-    expect(t.requests[0]!.method).toBe("PATCH");
-    expect(json(t.requests[0]!)).toEqual({ title: "N" });
+    expect(nth(t.requests, 0).method).toBe("PATCH");
+    expect(json(nth(t.requests, 0))).toEqual({ title: "N" });
     await t.forge.updatePullRequest(REPO, 9, { body: "Q" });
-    expect(json(t.requests[2]!)).toEqual({ body: `${MARKER}\n\nQ` });
+    expect(json(nth(t.requests, 2))).toEqual({ body: `${MARKER}\n\nQ` });
   });
 
   test("getPullRequest reads the pull and its comments; merged_at means merged", async () => {
@@ -89,7 +90,7 @@ describe("pull requests", () => {
     ]);
     const r = await t.forge.getPullRequest(REPO, 9);
     expect(r.ok && r.value.state).toBe("merged");
-    expect(urlOf(t.requests[1]!.url).pathname).toBe("/repos/acme/app/issues/9/comments");
+    expect(urlOf(nth(t.requests, 1).url).pathname).toBe("/repos/acme/app/issues/9/comments");
   });
 
   test("getPullRequest with eleven comment pages is unavailable", async () => {
@@ -101,8 +102,8 @@ describe("pull requests", () => {
   test("closePullRequest patches state closed", async () => {
     const t = setup([{ status: 200, body: pull() }]);
     expect((await t.forge.closePullRequest(REPO, 9)).ok).toBe(true);
-    expect(urlOf(t.requests[0]!.url).pathname).toBe("/repos/acme/app/pulls/9");
-    expect(json(t.requests[0]!)).toEqual({ state: "closed" });
+    expect(urlOf(nth(t.requests, 0).url).pathname).toBe("/repos/acme/app/pulls/9");
+    expect(json(nth(t.requests, 0))).toEqual({ state: "closed" });
   });
 });
 
@@ -129,10 +130,10 @@ describe("checks and merge", () => {
     const r = await t.forge.getChecks(REPO, 9);
     expect(r.ok && r.value.state).toBe("failure");
     expect(r.ok && r.value.checks.map((c) => c.name)).toEqual(["ci", "s"]);
-    expect(t.requests[1]!.url).toBe(
+    expect(nth(t.requests, 1).url).toBe(
       "https://api.github.com/repos/acme/app/commits/abc/check-runs?per_page=100",
     );
-    expect(t.requests[2]!.url).toBe(
+    expect(nth(t.requests, 2).url).toBe(
       "https://api.github.com/repos/acme/app/commits/abc/status?per_page=100",
     );
   });
@@ -178,10 +179,10 @@ describe("checks and merge", () => {
       message: "M",
     });
     expect(r).toEqual({ ok: true, value: { sha: "def" } });
-    expect(t.requests[0]!.method).toBe("GET");
-    expect(t.requests[1]!.method).toBe("PUT");
-    expect(urlOf(t.requests[1]!.url).pathname).toBe("/repos/acme/app/pulls/9/merge");
-    expect(json(t.requests[1]!)).toEqual({
+    expect(nth(t.requests, 0).method).toBe("GET");
+    expect(nth(t.requests, 1).method).toBe("PUT");
+    expect(urlOf(nth(t.requests, 1).url).pathname).toBe("/repos/acme/app/pulls/9/merge");
+    expect(json(nth(t.requests, 1))).toEqual({
       merge_method: "squash",
       sha: "abc",
       commit_title: "T",
