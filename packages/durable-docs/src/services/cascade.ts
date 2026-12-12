@@ -24,8 +24,8 @@ export function livingRequirementsOf(
 
 /** Capability of a requirement op; a remove has no content, so it comes from the living item. */
 function opCapability(op: DeltaOp, living: WriteContext["living"]): DocId | undefined {
-  if (op.op !== "remove") return capabilityIdOf(op.content);
-  return capabilityIdOf(living.find((i) => i.id === op.itemId)?.content);
+  if (op.op !== "remove") return capabilityIdOf(op);
+  return capabilityIdOf(living.find((i) => i.id === op.itemId));
 }
 
 function ownRequirementOps(capabilityId: DocId, ctx: WriteContext): readonly DocId[] {

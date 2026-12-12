@@ -3,10 +3,10 @@ import {
   MODEL_TIERS,
   PHASE_KINDS,
   SESSION_ROLES,
-  idOf,
   isOneOf,
   type UsageRecord,
 } from "@livespec/contracts";
+import { storedId } from "@livespec/store";
 import type { Insertable } from "kysely";
 import type { UsageRecordRow, UsageRecordsTable } from "./schema.ts";
 
@@ -41,6 +41,7 @@ export function recordToRow(r: UsageRecord): Insertable<UsageRecordsTable> {
 }
 
 export function rowToRecord(row: UsageRecordRow): UsageRecord {
+  const owner = `usage record ${row.id}`;
   if (!isOneOf(ROLES, row.role)) throw corrupt(row.id, "role", row.role);
   if (row.phase_kind !== null && !isOneOf(PHASE_KINDS, row.phase_kind)) {
     throw corrupt(row.id, "phase", row.phase_kind);
@@ -52,16 +53,16 @@ export function rowToRecord(row: UsageRecordRow): UsageRecord {
     throw corrupt(row.id, "effort", row.effort);
   }
   return {
-    id: idOf("usage-record", row.id),
+    id: storedId("usage-record", owner, row.id),
     at: new Date(row.at),
-    projectId: idOf("project", row.project_id),
-    ...(row.shaping_id === null ? {} : { shapingId: idOf("shaping", row.shaping_id) }),
-    ...(row.change_id === null ? {} : { changeId: idOf("change", row.change_id) }),
-    ...(row.unit_id === null ? {} : { unitId: idOf("unit", row.unit_id) }),
-    ...(row.session_id === null ? {} : { sessionId: idOf("session", row.session_id) }),
+    projectId: storedId("project", owner, row.project_id),
+    ...(row.shaping_id === null ? {} : { shapingId: storedId("shaping", owner, row.shaping_id) }),
+    ...(row.change_id === null ? {} : { changeId: storedId("change", owner, row.change_id) }),
+    ...(row.unit_id === null ? {} : { unitId: storedId("unit", owner, row.unit_id) }),
+    ...(row.session_id === null ? {} : { sessionId: storedId("session", owner, row.session_id) }),
     role: row.role,
     ...(row.phase_kind === null ? {} : { phaseKind: row.phase_kind }),
-    ...(row.agent_id === null ? {} : { agentId: idOf("agent", row.agent_id) }),
+    ...(row.agent_id === null ? {} : { agentId: storedId("agent", owner, row.agent_id) }),
     modelId: row.model_id,
     ...(row.tier === null ? {} : { tier: row.tier }),
     ...(row.effort === null ? {} : { effort: row.effort }),

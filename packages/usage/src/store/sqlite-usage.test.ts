@@ -71,3 +71,14 @@ test("a corrupt usage record row throws naming its id", async () => {
     .execute();
   await expect(new SqliteUsage(db).list({})).rejects.toThrow("corrupt usage record bad-rec");
 });
+
+test("a usage record row with an invalid id names the record", async () => {
+  const { db } = await fresh();
+  await db
+    .insertInto("usage_records")
+    .values({ ...recordToRow(usageRecord()), id: "bad-rec", project_id: "bad id" })
+    .execute();
+  await expect(new SqliteUsage(db).list({})).rejects.toThrow(
+    "corrupt usage record bad-rec: invalid project id",
+  );
+});

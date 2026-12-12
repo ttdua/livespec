@@ -1,4 +1,5 @@
-import { idOf, isOneOf, PHASE_KINDS, PRIORITIES } from "@livespec/contracts";
+import { isOneOf, PHASE_KINDS, PRIORITIES } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import {
   ACTORS,
   STEP_KINDS,
@@ -12,25 +13,6 @@ import type { ChangeStepTable, ChangeTable } from "./schema.ts";
 
 function corrupt(id: string, what: string): never {
   throw new Error(`corrupt ${what} for change ${id}`);
-}
-
-function parseJson(id: string, what: string, text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return corrupt(id, what);
-  }
-}
-
-/** Validates stored JSON; a mismatch is corruption of `what`, named by change id. */
-function parseStored<const S extends v.GenericSchema>(
-  schema: S,
-  id: string,
-  what: string,
-  text: string,
-): v.InferOutput<S> {
-  const result = v.safeParse(schema, parseJson(id, what, text));
-  return result.success ? result.output : corrupt(id, what);
 }
 
 const Int = v.pipe(v.number(), v.integer());
@@ -86,7 +68,7 @@ export function stateToJson(state: ChangeState): string {
 }
 
 export function parseState(id: string, text: string): ChangeState {
-  const o = parseStored(StateSchema, id, "state", text);
+  const o = parseStoredJson(StateSchema, text, `change ${id} state`);
   if (o.stage === "not-started") return { stage: "not-started" };
   if (o.stage === "started") {
     return {
@@ -94,7 +76,9 @@ export function parseState(id: string, text: string): ChangeState {
       pin: o.pin,
       phase: o.phase,
       paused: o.paused,
-      ...(o.mainSession === undefined ? {} : { mainSession: idOf("session", o.mainSession) }),
+      ...(o.mainSession === undefined
+        ? {}
+        : { mainSession: storedId("session", `change ${id}`, o.mainSession) }),
       sessionGeneration: o.sessionGeneration,
       startedAt: new Date(o.startedAt),
       changeIterations: o.changeIterations,
@@ -113,7 +97,7 @@ export function parseState(id: string, text: string): ChangeState {
 }
 
 function parseContext(id: string, text: string): ContextPackage {
-  return parseStored(ContextSchema, id, "context", text);
+  return parseStoredJson(ContextSchema, text, `change ${id} context`);
 }
 
 export function changeToRow(change: Change, key: string | undefined): ChangeTable {
@@ -133,16 +117,19 @@ export function changeToRow(change: Change, key: string | undefined): ChangeTabl
 }
 
 export function rowToChange(row: ChangeTable, dependsOn: readonly string[]): Change {
+  const owner = `change ${row.id}`;
   if (!isOneOf(PRIORITIES, row.priority)) return corrupt(row.id, "priority");
   return {
-    id: idOf("change", row.id),
-    projectId: idOf("project", row.project_id),
+    id: storedId("change", owner, row.id),
+    projectId: storedId("project", owner, row.project_id),
     name: row.name,
     createdAt: new Date(row.created_at),
     priority: row.priority,
-    dependsOn: dependsOn.map((d) => idOf("change", d)),
-    ...(row.follow_up_of === null ? {} : { followUpOf: idOf("change", row.follow_up_of) }),
-    ...(row.shaping_id === null ? {} : { shapingId: idOf("shaping", row.shaping_id) }),
+    dependsOn: dependsOn.map((d) => storedId("change", owner, d)),
+    ...(row.follow_up_of === null
+      ? {}
+      : { followUpOf: storedId("change", owner, row.follow_up_of) }),
+    ...(row.shaping_id === null ? {} : { shapingId: storedId("shaping", owner, row.shaping_id) }),
     context: parseContext(row.id, row.context),
     state: parseState(row.id, row.state),
     version: row.version,
@@ -172,7 +159,7 @@ export function rowToStep(row: ChangeStepTable): TimelineStep {
     return corrupt(row.change_id, `${owner} phase kind`);
   }
   return {
-    changeId: idOf("change", row.change_id),
+    changeId: storedId("change", owner, row.change_id),
     seq: row.seq,
     kind: row.kind,
     at: new Date(row.at),

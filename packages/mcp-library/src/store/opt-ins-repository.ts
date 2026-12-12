@@ -1,9 +1,8 @@
 import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
-import type { OutboxTables } from "@livespec/store";
+import { parseStoredJson, type OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import * as v from "valibot";
 import type { Limits } from "../domain/values.ts";
-import { parseJson } from "./json.ts";
 import type { McpLibraryTables } from "./schema.ts";
 
 export type StoredOptIn = Limits & { serverName: string };
@@ -18,7 +17,7 @@ const decode = <S extends v.GenericSchema>(
   schema: S,
   text: string | null,
   owner: string,
-): v.InferOutput<S> | null => (text === null ? null : parseJson(schema, text, owner));
+): v.InferOutput<S> | null => (text === null ? null : parseStoredJson(schema, text, owner));
 
 export function optInsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
   return {

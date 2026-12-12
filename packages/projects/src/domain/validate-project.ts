@@ -1,11 +1,11 @@
-import { err, ok, type Result } from "@livespec/contracts";
-import { checkModel, isObject, isSegment, nonEmpty, checkEnum, type Obj } from "./fields.ts";
+import { err, isRecord, ok, type Result } from "@livespec/contracts";
+import { checkModel, isSegment, nonEmpty, checkEnum, type Obj } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import { FORGE_KINDS, type NewProjectInput } from "./values.ts";
 
 function checkRepo(c: IssueCollector, raw: unknown): NewProjectInput["repo"] | undefined {
-  const repo: Obj = isObject(raw) ? raw : {};
-  if (!isObject(raw)) c.at("repo", "must be an object");
+  const repo: Obj = isRecord(raw) ? raw : {};
+  if (!isRecord(raw)) c.at("repo", "must be an object");
   const { forge, host, owner, name } = repo;
   const forgeOk = checkEnum(c, "repo.forge", FORGE_KINDS, forge);
   if (!nonEmpty(host)) c.at("repo.host", "must be a non-empty string");
@@ -18,7 +18,7 @@ function checkRepo(c: IssueCollector, raw: unknown): NewProjectInput["repo"] | u
 
 export function validateNewProject(input: unknown): Result<NewProjectInput, InvalidSettings> {
   const c = new IssueCollector();
-  const raw: Obj = isObject(input) ? input : {};
+  const raw: Obj = isRecord(input) ? input : {};
   const repo = checkRepo(c, raw.repo);
   const { integrationBranch, connection } = raw;
   if (!nonEmpty(integrationBranch)) c.at("integrationBranch", "must be a non-empty string");

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { sql } from "kysely";
 import { idOf } from "@livespec/contracts";
 import {
   SETTINGS,
@@ -55,6 +56,15 @@ describe("sqlite specifics", () => {
     await store.db.updateTable("projects").set({ forge: "svn" }).where("id", "=", "p1").execute();
     await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(
       /corrupt forge for project p1/,
+    );
+  });
+
+  test("a stored project id that is invalid makes the read throw naming the project", async () => {
+    const repos = await seed();
+    await sql`pragma foreign_keys = off`.execute(store.db);
+    await store.db.updateTable("projects").set({ id: "bad id" }).execute();
+    await expect(repos.projects.list()).rejects.toThrow(
+      "corrupt project bad id: invalid project id",
     );
   });
 

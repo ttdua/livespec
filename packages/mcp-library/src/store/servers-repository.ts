@@ -1,9 +1,9 @@
-import type { OutboxTables } from "@livespec/store";
+import { parseStoredJson, type OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import * as v from "valibot";
 import { CHECK_OUTCOMES } from "../domain/check-outcomes.ts";
 import type { ServerCheck, ServerDefinition } from "../domain/values.ts";
-import { parseJson, parseStored, stringList } from "./json.ts";
+import { parseStored, stringList } from "./json.ts";
 import type { McpLibraryTables, McpServersTable } from "./schema.ts";
 
 export type StoredServer = ServerDefinition & { check: ServerCheck | null };
@@ -32,16 +32,16 @@ function toCheck(r: McpServersTable): ServerCheck | null {
   return {
     outcome,
     message,
-    missing: parseJson(stringList, missing, `${owner} check_missing`),
-    tools: parseJson(toolsSchema, tools, `${owner} check_tools`),
+    missing: parseStoredJson(stringList, missing, `${owner} check_missing`),
+    tools: parseStoredJson(toolsSchema, tools, `${owner} check_tools`),
     checkedAt,
   };
 }
 
 const toServer = (r: McpServersTable): StoredServer => ({
   name: r.name,
-  transport: parseJson(transportSchema, r.transport, `mcp_servers ${r.name} transport`),
-  variables: parseJson(stringList, r.variables, `mcp_servers ${r.name} variables`),
+  transport: parseStoredJson(transportSchema, r.transport, `mcp_servers ${r.name} transport`),
+  variables: parseStoredJson(stringList, r.variables, `mcp_servers ${r.name} variables`),
   check: toCheck(r),
 });
 

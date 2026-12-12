@@ -1,10 +1,7 @@
-import { isOneOf, parseId, type ModelRef } from "@livespec/contracts";
+import { isOneOf, isRecord, parseId, type ModelRef } from "@livespec/contracts";
 import type { IssueCollector } from "./issues.ts";
 
 export type Obj = Readonly<Record<string, unknown>>;
-
-export const isObject = (v: unknown): v is Obj =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const CONTROL = /\p{Cc}/u;
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
@@ -20,7 +17,7 @@ export const isAbsolutePath = (v: unknown): v is string =>
   typeof v === "string" && v.startsWith("/") && !CONTROL.test(v);
 
 export function checkModel(c: IssueCollector, path: string, value: unknown): ModelRef | undefined {
-  if (!isObject(value)) {
+  if (!isRecord(value)) {
     c.at(path, "must be an object");
     return undefined;
   }

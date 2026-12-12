@@ -1,6 +1,7 @@
 import type { Selectable } from "kysely";
 import * as v from "valibot";
-import { isOneOf, parseId, type DeliverResult, type IdKind, type Id } from "@livespec/contracts";
+import { isOneOf, type DeliverResult } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import {
   INPUT_CLASSES,
   INPUT_STATES,
@@ -13,13 +14,6 @@ import type { InputTransitionsTable, InputsTable, RoutingRecordsTable } from "./
 
 const TRANSITION_KINDS = [...INPUT_STATES, "transferred"] as const;
 const DELIVER_RESULTS = ["started", "steered"] as const satisfies readonly DeliverResult[];
-
-/** Reads a stored id; an invalid one means the row is corrupt. */
-export function storedId<K extends IdKind>(kind: K, owner: string, raw: string): Id<K> {
-  const parsed = parseId(kind, raw);
-  if (!parsed.ok) throw new Error(`corrupt ${owner}: invalid ${kind} id`);
-  return parsed.value;
-}
 
 export function rowToInput(row: Selectable<InputsTable>): Input {
   if (!isOneOf(INPUT_CLASSES, row.class)) {
@@ -78,10 +72,8 @@ export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
   };
 }
 
-const evidenceJson = v.pipe(v.string(), v.parseJson(), v.array(v.string()));
+const evidenceJson = v.array(v.string());
 
 export function parseEvidence(owner: string, text: string): readonly string[] {
-  const parsed = v.safeParse(evidenceJson, text);
-  if (!parsed.success) throw new Error(`corrupt routing ${owner}: evidence is not a string list`);
-  return parsed.output;
+  return parseStoredJson(evidenceJson, text, `routing ${owner}: evidence`);
 }

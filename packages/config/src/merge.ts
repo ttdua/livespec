@@ -6,6 +6,7 @@ import type {
   Scalar,
   Section,
 } from "./app-config.ts";
+import { isScalar } from "./app-config.ts";
 import { FIELDS, type Field } from "./fields.ts";
 
 /** Where a setting's effective value comes from. */
@@ -29,9 +30,6 @@ export function fileToSettings(values: ConfigFileValues): PartialSettings {
   }
   return settings;
 }
-
-const isScalar = (value: unknown): value is Scalar =>
-  typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 
 const LAYER_ORDER = ["argv", "env", "file"] as const;
 

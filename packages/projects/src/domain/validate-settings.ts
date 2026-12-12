@@ -1,5 +1,5 @@
-import { PROJECT_MODES, err, ok, type ModelRef, type Result } from "@livespec/contracts";
-import { checkEnum, checkModel, isAbsolutePath, isObject, nonEmpty } from "./fields.ts";
+import { PROJECT_MODES, err, isRecord, ok, type ModelRef, type Result } from "@livespec/contracts";
+import { checkEnum, checkModel, isAbsolutePath, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import {
   DEPENDENCY_BLOCKS,
@@ -71,7 +71,6 @@ const LIMIT_CHECKS: ReadonlyMap<string, Apply<LimitsDraft>> = new Map([
 ]);
 
 const notObject = () => err(invalidSettings([{ path: "settings", message: "must be an object" }]));
-const incomplete = () => err(invalidSettings([{ path: "settings", message: "incomplete" }]));
 
 /** Checks every own key of `raw` against `checks`; returns the validated entries. */
 function checkEntries<D>(
@@ -92,7 +91,7 @@ function checkEntries<D>(
 export function validateProjectSettingsPatch(
   patch: unknown,
 ): Result<ProjectSettingsPatch, InvalidSettings> {
-  if (!isObject(patch)) return notObject();
+  if (!isRecord(patch)) return notObject();
   const c = new IssueCollector();
   return c.finish(checkEntries(c, "settings", patch, PROJECT_CHECKS, {}));
 }
@@ -116,7 +115,7 @@ function checkLimits(
   raw: unknown,
   current: AppSettings,
 ): NonNullable<AppSettingsPatch["limits"]> | undefined {
-  if (!isObject(raw)) {
+  if (!isRecord(raw)) {
     c.at("settings.limits", "must be an object");
     return undefined;
   }
@@ -136,7 +135,7 @@ export function validateAppSettingsPatch(
   patch: unknown,
   current: AppSettings,
 ): Result<AppSettingsPatch, InvalidSettings> {
-  if (!isObject(patch)) return notObject();
+  if (!isRecord(patch)) return notObject();
   const c = new IssueCollector();
   const out: AppSettingsPatch = {};
   for (const [key, value] of Object.entries(patch)) {
@@ -159,14 +158,15 @@ function requireKeys(c: IssueCollector, prefix: string, raw: object, keys: Itera
 
 /** Validates a complete stored value: the patch checks plus every key present. */
 export function validateProjectSettings(value: unknown): Result<ProjectSettings, InvalidSettings> {
-  if (!isObject(value)) return notObject();
+  if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   const checked = checkEntries<ProjectDraft>(c, "settings", value, PROJECT_CHECKS, {});
   requireKeys(c, "settings", value, PROJECT_CHECKS.keys());
-  if (c.issues.length > 0) return err(invalidSettings(c.issues));
   const { connection, orchestratorModel, mode, frontier, planGate } = checked;
   const { dependencyBlock, specConcurrency, workflowPack } = checked;
+  // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
   if (
+    c.issues.length > 0 ||
     connection === undefined ||
     orchestratorModel === undefined ||
     mode === undefined ||
@@ -176,7 +176,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
     specConcurrency === undefined ||
     workflowPack === undefined
   ) {
-    return incomplete();
+    return err(invalidSettings(c.issues));
   }
   return ok({
     connection,
@@ -191,7 +191,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
 }
 
 export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
-  if (!isObject(value)) return notObject();
+  if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   for (const key of Object.keys(value)) {
     if (key !== "projectsRoot" && key !== "limits") c.at(`settings.${key}`, "unknown setting");
@@ -203,16 +203,21 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
   const rawLimits = value["limits"];
   const limits: LimitsDraft = {};
   if (!Object.hasOwn(value, "limits")) c.at("settings.limits", "required");
-  else if (!isObject(rawLimits)) c.at("settings.limits", "must be an object");
+  else if (!isRecord(rawLimits)) c.at("settings.limits", "must be an object");
   else {
     checkEntries(c, "settings.limits", rawLimits, LIMIT_CHECKS, limits);
     requireKeys(c, "settings.limits", rawLimits, LIMIT_CHECKS.keys());
     checkShapingWithinTotal(c, limits.shapingSessions, limits.totalSessions);
   }
-  if (c.issues.length > 0) return err(invalidSettings(c.issues));
   const { totalSessions, shapingSessions } = limits;
-  if (root === undefined || totalSessions === undefined || shapingSessions === undefined) {
-    return incomplete();
+  // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
+  if (
+    c.issues.length > 0 ||
+    root === undefined ||
+    totalSessions === undefined ||
+    shapingSessions === undefined
+  ) {
+    return err(invalidSettings(c.issues));
   }
   return ok({ projectsRoot: root, limits: { totalSessions, shapingSessions } });
 }

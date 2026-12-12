@@ -85,7 +85,7 @@ async function setup() {
       [
         fakeItemSource("t", {
           "change.created": (e) =>
-            (itemsByProject[e.projectId as string] ?? []).map((item) => ({ op: "upsert", item })),
+            (itemsByProject[e.projectId] ?? []).map((item) => ({ op: "upsert", item })),
         }),
       ],
       (index) => index,

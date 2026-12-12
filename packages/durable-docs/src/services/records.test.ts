@@ -48,10 +48,7 @@ forEachRepository((setup) => {
     const living = await h.docs.living(P);
     expect(living.map((i) => i.id)).toEqual([must(cap)]);
     const history = unwrap(await h.docs.history(P, must(cap)));
-    expect(history.map((v) => capabilityNameOf(v.content))).toEqual([
-      "rate-limit",
-      "request-limits",
-    ]);
+    expect(history.map((v) => capabilityNameOf(v))).toEqual(["rate-limit", "request-limits"]);
   });
 
   test("History keeps old versions", async () => {

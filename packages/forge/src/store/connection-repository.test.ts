@@ -29,6 +29,28 @@ describe("Kysely ConnectionRepository", () => {
       [Symbol.asyncDispose]: () => store.dispose(),
     };
   });
+
+  test("a stored connection with an unknown forge is refused, naming the connection", async () => {
+    const store = await createTestStore<ForgeTables & OutboxTables>({
+      modules: [forgeMigrations],
+    });
+    try {
+      await sql`pragma ignore_check_constraints = on`.execute(store.db);
+      await sql`
+        insert into forge_connections (ref, forge, host, user, created_at)
+        values ('bogus:h:u', 'bogus', 'h', 'u', 0)
+      `.execute(store.db);
+      const repo = createConnectionRepository(store.db);
+      await expect(repo.list()).rejects.toThrow(
+        "corrupt forge_connections bogus:h:u: unknown forge bogus",
+      );
+      await expect(repo.get("bogus:h:u")).rejects.toThrow(
+        "corrupt forge_connections bogus:h:u: unknown forge bogus",
+      );
+    } finally {
+      await store.dispose();
+    }
+  });
 });
 
 // Every other module migration at the time of writing; the scope-report migration must run

@@ -1,7 +1,6 @@
 import type { Kysely, Selectable } from "kysely";
 import * as v from "valibot";
 import {
-  idOf,
   isOneOf,
   PHASE_KINDS,
   SESSION_ROLES,
@@ -9,6 +8,7 @@ import {
   type SessionId,
 } from "@livespec/contracts";
 import { SKILL_DELIVERIES } from "@livespec/model-pools";
+import { parseStoredJson, storedId } from "@livespec/store";
 import type {
   DeliveryItem,
   DeliveryRecord,
@@ -24,24 +24,13 @@ import type { SkillsDb, SkillsTables } from "./schema.ts";
 
 export type SkillsRepository = ReturnType<typeof skillsRepository>;
 
-/** Parses stored JSON; throws a defect naming the owner when it is not valid. */
-function parseJson(text: string, owner: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`corrupt ${owner}: invalid JSON`);
-  }
-}
-
 const SourceSpecSchema = v.variant("kind", [
   v.object({ kind: v.literal("git"), url: v.string(), ref: v.string() }),
   v.object({ kind: v.literal("folder"), path: v.string() }),
 ]);
 
 function parseSpec(text: string, owner: string): SourceSpec {
-  const result = v.safeParse(SourceSpecSchema, parseJson(text, owner));
-  if (!result.success) throw new Error(`corrupt ${owner}: not a source spec`);
-  return result.output;
+  return parseStoredJson(SourceSpecSchema, text, owner);
 }
 
 function parseStrings<const V extends readonly string[]>(
@@ -50,11 +39,7 @@ function parseStrings<const V extends readonly string[]>(
   owner: string,
 ): readonly V[number][] | null {
   if (text === null) return null;
-  const parsed: unknown = parseJson(text, owner);
-  if (!Array.isArray(parsed)) throw new Error(`corrupt ${owner}: not an array of strings`);
-  const result = v.safeParse(v.array(v.picklist(values)), parsed);
-  if (!result.success) throw new Error(`corrupt ${owner}: unknown value in ${text}`);
-  return result.output;
+  return parseStoredJson(v.array(v.picklist(values)), text, owner);
 }
 
 /** Reads one enum column; a stored value outside `values` is corruption, named by `owner`. */
@@ -332,8 +317,8 @@ export function skillsRepository(db: Kysely<SkillsDb>) {
       const owner = `delivery ${sessionId}`;
       return {
         sessionId,
-        projectId: idOf("project", head.project_id),
-        agentId: idOf("agent", head.agent_id),
+        projectId: storedId("project", owner, head.project_id),
+        agentId: storedId("agent", owner, head.agent_id),
         role: stored(SESSION_ROLES, head.role, "role", owner),
         phaseKind:
           head.phase_kind === null ? null : stored(PHASE_KINDS, head.phase_kind, "phase", owner),

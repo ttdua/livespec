@@ -1,4 +1,5 @@
-import { EFFORTS, parseId, PROJECT_MODES } from "@livespec/contracts";
+import { EFFORTS, PROJECT_MODES } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
@@ -44,18 +45,8 @@ const effortJson = v.object({
   score: v.exactOptional(finite),
 });
 
-const decisionRow = v.object({
-  kind: v.picklist(KINDS, `must be one of ${KINDS.join(", ")}`),
-  failed_entries: v.array(v.string(), "must be an array of strings"),
-});
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
+const kindSchema = v.picklist(KINDS, `must be one of ${KINDS.join(", ")}`);
+const failedEntriesJson = v.array(v.string(), "must be an array of strings");
 
 function corrupt(owner: string, problems: readonly string[]): Error {
   return new Error(`corrupt ${owner}: ${problems.join("; ")}`);
@@ -99,46 +90,35 @@ export function parseStoredParameters(row: EffortParamsTable): EffortParameters 
   };
 }
 
-/** Parses a stored decision row; throws `corrupt decision <id>: …` on any defect. */
+/** Parses a stored decision row; throws `corrupt decision <id>: …` on the first defect. */
 export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
-  const problems: string[] = [];
+  const owner = `decision ${row.id}`;
   const occurredAt = new Date(row.occurred_at);
-  if (Number.isNaN(occurredAt.getTime())) problems.push("occurredAt: must be an ISO date");
-  const projectId = parseId("project", row.project_id);
-  if (!projectId.ok) problems.push("projectId: invalid");
-  const changeId = row.change_id === null ? undefined : parseId("change", row.change_id);
-  if (changeId?.ok === false) problems.push("changeId: invalid");
-  const sessionId = row.session_id === null ? undefined : parseId("session", row.session_id);
-  if (sessionId?.ok === false) problems.push("sessionId: invalid");
-
-  const shape = v.safeParse(decisionRow, {
-    kind: row.kind,
-    failed_entries: parseJson(row.failed_entries),
-  });
-  if (!shape.success) problems.push(...describeIssues(shape.issues, ""));
-
-  const answer = row.answer === null ? undefined : parseJson(row.answer);
-  if (row.answer !== null && answer === undefined) problems.push("answer: must be JSON");
-
-  const effort = row.effort === null ? undefined : v.safeParse(effortJson, parseJson(row.effort));
-  if (effort?.success === false) problems.push(...describeIssues(effort.issues, "effort."));
-
-  if (problems.length > 0 || !projectId.ok || !shape.success) {
-    throw corrupt(`decision ${row.id}`, problems);
-  }
+  if (Number.isNaN(occurredAt.getTime())) throw corrupt(owner, ["occurredAt: must be an ISO date"]);
+  const kind = v.safeParse(kindSchema, row.kind);
+  if (!kind.success) throw corrupt(owner, describeIssues(kind.issues, "kind: "));
+  const effort =
+    row.effort === null ? undefined : parseStoredJson(effortJson, row.effort, `${owner}: effort`);
   return {
     id: row.id,
-    projectId: projectId.value,
-    ...(changeId?.ok === true ? { changeId: changeId.value } : {}),
-    ...(sessionId?.ok === true ? { sessionId: sessionId.value } : {}),
+    projectId: storedId("project", owner, row.project_id),
+    ...(row.change_id === null ? {} : { changeId: storedId("change", owner, row.change_id) }),
+    ...(row.session_id === null ? {} : { sessionId: storedId("session", owner, row.session_id) }),
     ...(row.milestone_id === null ? {} : { milestoneId: row.milestone_id }),
-    kind: shape.output.kind,
+    kind: kind.output,
     requestId: row.request_id,
     occurredAt,
     entry: row.entry,
-    failedEntries: shape.output.failed_entries,
-    answer,
+    failedEntries: parseStoredJson(
+      failedEntriesJson,
+      row.failed_entries,
+      `${owner}: failedEntries`,
+    ),
+    answer:
+      row.answer === null
+        ? undefined
+        : parseStoredJson(v.unknown(), row.answer, `${owner}: answer`),
     reason: row.reason,
-    ...(effort?.success === true ? { effort: effort.output } : {}),
+    ...(effort === undefined ? {} : { effort }),
   };
 }

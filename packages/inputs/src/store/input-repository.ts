@@ -8,7 +8,8 @@ import type {
   InputTransition,
   TransitionKind,
 } from "../domain/values.ts";
-import { rowToInput, rowToTransition, storedId } from "./rows.ts";
+import { storedId } from "@livespec/store";
+import { rowToInput, rowToTransition } from "./rows.ts";
 import type { InputsDb } from "./schema.ts";
 
 export type NewInputRecord = Omit<Input, "position" | "state">;

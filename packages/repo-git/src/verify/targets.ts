@@ -3,6 +3,7 @@ import {
   err,
   idOf,
   ok,
+  parseId,
   type DomainError,
   type Result,
   type UnitId,
@@ -44,9 +45,18 @@ function unitOf(target: VerifyTarget): UnitId | undefined {
     : undefined;
 }
 
+/** A request as it arrives at the boundary: ids are plain strings until validated. */
+export type RawVerifyRequest = Omit<VerifyRunRequest, "projectId" | "changeId"> & {
+  readonly projectId: string;
+  readonly changeId: string;
+};
+
 export function validateRequest(
-  raw: VerifyRunRequest,
+  raw: RawVerifyRequest,
 ): Result<ValidRequest, DomainError<"invalid-request">> {
+  const projectId = parseId("project", raw.projectId);
+  const changeId = parseId("change", raw.changeId);
+  if (!projectId.ok || !changeId.ok) return invalid("project and change id required");
   if (raw.command.trim() === "") return invalid("command is empty");
   if (!Number.isInteger(raw.timeoutMs) || raw.timeoutMs < 1 || raw.timeoutMs > MAX_TIMEOUT_MS) {
     return invalid("timeout must be an integer from 1 to 86400000 ms");
@@ -54,5 +64,11 @@ export function validateRequest(
   const problem = checkTarget(raw.target);
   if (problem !== undefined) return invalid(problem);
   const unitId = unitOf(raw.target);
-  return ok(unitId === undefined ? raw : { ...raw, unitId });
+  const valid: ValidRequest = {
+    ...raw,
+    projectId: projectId.value,
+    changeId: changeId.value,
+    ...(unitId === undefined ? {} : { unitId }),
+  };
+  return ok(valid);
 }

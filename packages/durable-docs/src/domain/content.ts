@@ -1,46 +1,40 @@
 import type { DocId } from "@livespec/contracts";
 import type {
-  ContentOf,
   DocItem,
   DocKind,
   ItemVersion,
   NoContent,
-  StoredContent,
-  WriteContent,
+  StoredTagged,
+  VersionContent,
+  WrittenContent,
 } from "./records.ts";
 
-/** Any shape a document's content takes: living, stored on an op, or written by a caller. */
-type AnyContent = ContentOf<DocKind> | StoredContent<DocKind> | WriteContent<DocKind>;
+/** Any item, version or op of a kind, in any content shape; `kind` discriminates `content`. */
+type Tagged = VersionContent | StoredTagged | WrittenContent | NoContent;
 
-/** Capability a requirement belongs to; `undefined` for any other content. */
-export function capabilityIdOf(content: AnyContent | null | undefined): DocId | undefined {
-  return content !== null && content !== undefined && "capabilityId" in content
-    ? content.capabilityId
+type Maybe = Tagged | null | undefined;
+
+/** Capability a requirement belongs to; `undefined` for any other kind or no content. */
+export function capabilityIdOf(of: Maybe): DocId | undefined {
+  return of?.kind === "requirement" && of.content !== null ? of.content.capabilityId : undefined;
+}
+
+/** Position of a stored requirement; `undefined` for any other kind, no content or a written one. */
+export function positionOf(of: Maybe): number | undefined {
+  return of?.kind === "requirement" && of.content !== null && "position" in of.content
+    ? of.content.position
     : undefined;
 }
 
-/** Position of a stored requirement; `undefined` for any other content. */
-export function positionOf(content: AnyContent | null | undefined): number | undefined {
-  return content !== null && content !== undefined && "position" in content
-    ? content.position
-    : undefined;
+/** Name of a capability; `undefined` for any other kind or no content. */
+export function capabilityNameOf(of: Maybe): string | undefined {
+  return of?.kind === "capability" && of.content !== null ? of.content.name : undefined;
 }
 
-/** Name of a capability; `undefined` for any other content. */
-export function capabilityNameOf(content: AnyContent | null | undefined): string | undefined {
-  return content !== null && content !== undefined && "purpose" in content
-    ? content.name
-    : undefined;
-}
-
-/** Number of a decision; `undefined` for any other content or a decision not yet numbered. */
-export function decisionNumberOf(content: AnyContent | null | undefined): number | undefined {
-  return content !== null &&
-    content !== undefined &&
-    "status" in content &&
-    "number" in content &&
-    typeof content.number === "number"
-    ? content.number
+/** Number of a decision; `undefined` for any other kind, no content or a decision not yet numbered. */
+export function decisionNumberOf(of: Maybe): number | undefined {
+  return of?.kind === "decision" && of.content !== null && "number" in of.content
+    ? of.content.number
     : undefined;
 }
 

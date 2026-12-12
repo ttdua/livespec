@@ -62,9 +62,6 @@ export const GhStatusSchema = v.object({
 });
 export type GhStatus = v.InferOutput<typeof GhStatusSchema>;
 
-/** A list endpoint answer: the page body is the item array. */
-export const listOf = <T>(item: v.GenericSchema<unknown, T>) => v.array(item);
-
 export function toRepository(host: string, json: GhRepo): ForgeRepository {
   return {
     repo: { host, owner: json.owner.login, name: json.name },

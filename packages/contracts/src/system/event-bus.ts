@@ -11,7 +11,7 @@ export class SystemEventBus implements EventBus {
   subscribe<T extends AppEventType>(type: T, h: EventHandler<AppEventOf<T>>): () => void;
   subscribe(type: "*", h: EventHandler<DomainEvent>): () => void;
   subscribe(type: EventType | AppEventType | "*", h: EventHandler<never>): () => void {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TS #30581: a correlated type-to-handler union cannot be expressed. Without the cast: with `h: EventHandler<never>` tsc reports TS2345 (EventHandler<never> is not assignable to EventHandler<BusEvent>); widening `h` to EventHandler<BusEvent> reports TS2394 (overload signature is not compatible with its implementation)
+    // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- TS #30581: a correlated type-to-handler union cannot be expressed. Without the cast: with `h: EventHandler<never>` tsc reports TS2345 (EventHandler<never> is not assignable to EventHandler<BusEvent>); widening `h` to EventHandler<BusEvent> reports TS2394 (overload signature is not compatible with its implementation)
     return this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);
   }
 

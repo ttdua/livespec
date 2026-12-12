@@ -26,7 +26,7 @@ export interface DocsDeltaOpsTable {
   item_id: string;
   project_id: string;
   kind: DocKind;
-  op: "add" | "change" | "remove";
+  op: string;
   base_version: number | null;
   content: string | null;
   requirement_bases: string | null;
@@ -36,7 +36,7 @@ export interface DocsDeltaOpsTable {
 export interface DocsLocksTable {
   project_id: string;
   lock_key: string;
-  scope: "item" | "capability";
+  scope: string;
   capability_id: string | null;
   change_id: string;
 }

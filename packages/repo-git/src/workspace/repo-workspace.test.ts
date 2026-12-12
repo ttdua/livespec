@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, type CloneOptions, type GitAuth, type Result } from "@livespec/contracts";
+import { idOf, isRecord, type CloneOptions, type GitAuth, type Result } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -623,8 +623,8 @@ describe("commitDirectory", () => {
 describe("RepoWorkspace clone events", () => {
   const EVENTS = { projectId: idOf("project", "project-1"), host: "github.com" };
   const types = (bus: InMemoryEventBus) => bus.published.map((e) => e.type);
-  const payloads = (bus: InMemoryEventBus) =>
-    bus.published.map((e) => e.payload as Record<string, unknown>);
+  const payloads = (bus: InMemoryEventBus): Readonly<Record<string, unknown>>[] =>
+    bus.published.map((e) => (isRecord(e.payload) ? e.payload : {}));
 
   type EventDep = "bus" | "clock" | "ids";
 

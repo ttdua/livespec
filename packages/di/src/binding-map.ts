@@ -27,7 +27,7 @@ export class BindingMap {
     const binding = this.#entries.get(token);
     // `set` is the only writer and ties the stored binding's `T` to the token's `T`. TypeScript
     // has no map type whose value type depends on each key's phantom type parameter.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- heterogeneous map keyed by phantom-typed tokens
+    // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- heterogeneous map keyed by phantom-typed tokens
     return binding as Binding<T> | undefined;
   }
 

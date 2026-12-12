@@ -1,4 +1,4 @@
-import { idOf, type ChangeId, type DomainEvent, type EventId } from "@livespec/contracts";
+import { idOf, type ChangeId, type DomainEvent } from "@livespec/contracts";
 import type { Change, ChangeState, Flow, PackPin } from "./change.ts";
 import type { Facts } from "./decision.ts";
 
@@ -22,7 +22,7 @@ export const NOW = new Date(Date.UTC(2026, 11, 20, 10));
 
 export function facts(actor: Facts["actor"] = "user"): Facts {
   let n = 0;
-  return { now: NOW, actor, eventId: () => idOf("event", `e-${++n}`) as EventId };
+  return { now: NOW, actor, eventId: () => idOf("event", `e-${++n}`) };
 }
 
 export const types = (events: readonly DomainEvent[]): string[] => events.map((e) => e.type);

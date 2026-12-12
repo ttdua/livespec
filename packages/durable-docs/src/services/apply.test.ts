@@ -82,7 +82,7 @@ forEachRepository((setup) => {
     await h.apply(A);
 
     const living = await h.docs.living(P);
-    const number = (id: string) => decisionNumberOf(living.find((i) => i.id === id)?.content);
+    const number = (id: string) => decisionNumberOf(living.find((i) => i.id === id));
     expect([number(b), number(c)]).toEqual([2, 3]);
   });
 
@@ -321,7 +321,7 @@ forEachRepository((setup) => {
     await h.write({ ...base, op: "change", itemId: x, content: content.decision("X2") });
 
     const number = (items: readonly DocItem[], id: string) =>
-      decisionNumberOf(items.find((i) => i.id === id)?.content);
+      decisionNumberOf(items.find((i) => i.id === id));
     const preview = await h.docs.preview(P, A);
     expect([number(preview, x), number(preview, y)]).toEqual([2, 3]);
 

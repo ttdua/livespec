@@ -8,8 +8,7 @@
     "typescript/consistent-type-assertions": [
       "error",
       {
-        "assertionStyle": "as",
-        "objectLiteralTypeAssertions": "never"
+        "assertionStyle": "never"
       }
     ],
     "typescript/no-non-null-assertion": "error",

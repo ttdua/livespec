@@ -4,7 +4,7 @@ import type { GhAccount } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { ForgeErrorCode, GhCli } from "../ports.ts";
-import { parseJson } from "../rest/json.ts";
+import { parseJson } from "../parse-json.ts";
 
 export type GhCliOptions = {
   readonly command?: string;

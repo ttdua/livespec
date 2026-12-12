@@ -14,6 +14,8 @@ test("index exports exactly the runtime names of @livespec/store", async () => {
       "enqueueEffect",
       "migrateToLatest",
       "openStore",
+      "parseStoredJson",
+      "storedId",
       "storeMigrations",
       "transact",
       "validateMigrationNames",

@@ -5,6 +5,7 @@ import { createTestStore } from "@livespec/store/testing";
 import { sql, type Kysely } from "kysely";
 import type { IndexedItem } from "../server/item-source.ts";
 import { removeItem, upsertItem } from "./item-index.ts";
+import { titlesOf } from "./search-queries.ts";
 import { referencesMigrations } from "./migrations.ts";
 import type { ReferencesTables } from "./schema.ts";
 
@@ -77,4 +78,16 @@ test("open is stored as 1/0 and updated_at as epoch ms", async () => {
   const rows = await db.selectFrom("reference_items").selectAll().orderBy("item_id").execute();
   expect(rows.map((r) => r.open)).toEqual([1, 0]);
   expect(rows[0]?.updated_at).toBe(1_700_000_000_000);
+});
+
+test("a stored item with an unknown kind is refused, naming the project and item", async () => {
+  const db = await setup();
+  await sql`pragma ignore_check_constraints = on`.execute(db);
+  await sql`
+    insert into reference_items (project_id, kind, item_id, version, title, path, text, state, open, updated_at)
+    values ('p1', 'bogus', 'x1', 1, 't', 'p', 'b', 'open', 1, 0)
+  `.execute(db);
+  await expect(titlesOf(db, p1)).rejects.toThrow(
+    "corrupt reference_items row for project p1 item x1: unknown kind bogus",
+  );
 });

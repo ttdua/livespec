@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import type { ScopeReport } from "../domain/scope-report.ts";
 import { GITEA_SCOPES } from "../domain/scopes.ts";
-import { parseJson } from "../rest/json.ts";
+import { parseJson } from "../parse-json.ts";
 
 /** Stored form of a scope report (`forge_connections.scope_report`). */
 export function encodeReport(report: ScopeReport): string {

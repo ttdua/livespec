@@ -70,13 +70,15 @@ export function createEffectRunner(options: EffectRunnerOptions): EffectRunner {
     if (handler === undefined) {
       throw new Error(`No effect handler registered for kind "${effect.kind}"`);
     }
-    const run = (): Promise<void> =>
-      handler({
+    const run = (): Promise<void> => {
+      const payload: unknown = JSON.parse(effect.payload);
+      return handler({
         id: effect.id,
         kind: effect.kind,
         idempotencyKey: effect.idempotencyKey,
-        payload: JSON.parse(effect.payload) as unknown,
+        payload,
       });
+    };
     if (tracer === undefined) {
       await run();
       return;

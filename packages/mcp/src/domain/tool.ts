@@ -1,8 +1,9 @@
 import type { DomainError, Result, SessionRole } from "@livespec/contracts";
 import type * as v from "valibot";
 
-type Message<Issue extends v.BaseIssue<unknown>> = v.ErrorMessage<Issue> | undefined;
 import type { SessionBinding } from "./binding.ts";
+
+type Message<Issue extends v.BaseIssue<unknown>> = v.ErrorMessage<Issue> | undefined;
 
 export type ToolArgs =
   | v.ObjectSchema<v.ObjectEntries, Message<v.ObjectIssue>>

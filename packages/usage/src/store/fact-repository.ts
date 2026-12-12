@@ -1,5 +1,4 @@
 import {
-  idOf,
   isOneOf,
   PHASE_KINDS,
   REQUEST_KINDS,
@@ -7,6 +6,7 @@ import {
   type ProjectId,
   type UnitId,
 } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import type { Kysely, Selectable } from "kysely";
 import * as v from "valibot";
 import {
@@ -68,70 +68,77 @@ function checked<T extends string>(
 
 const StringArray = v.array(v.string());
 
-function stringArray(table: string, id: string, what: string, json: string): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    throw corrupt(table, id, what, json);
-  }
-  const result = v.safeParse(StringArray, parsed);
-  if (!result.success) throw corrupt(table, id, what, json);
-  return result.output;
+function toChange(r: Selectable<UsageChangeEventsTable>): ChangeFact {
+  const owner = `usage_change_events ${r.event_id}`;
+  return {
+    eventId: storedId("event", owner, r.event_id),
+    projectId: storedId("project", owner, r.project_id),
+    changeId: storedId("change", owner, r.change_id),
+    kind: checked(CHANGE_FACT_KINDS, "usage_change_events", r.event_id, "kind", r.kind),
+    ...(r.phase_kind === null
+      ? {}
+      : {
+          phaseKind: checked(PHASE_KINDS, "usage_change_events", r.event_id, "phase", r.phase_kind),
+        }),
+    at: new Date(r.at),
+  };
 }
 
-const toChange = (r: Selectable<UsageChangeEventsTable>): ChangeFact => ({
-  eventId: idOf("event", r.event_id),
-  projectId: idOf("project", r.project_id),
-  changeId: idOf("change", r.change_id),
-  kind: checked(CHANGE_FACT_KINDS, "usage_change_events", r.event_id, "kind", r.kind),
-  ...(r.phase_kind === null
-    ? {}
-    : {
-        phaseKind: checked(PHASE_KINDS, "usage_change_events", r.event_id, "phase", r.phase_kind),
-      }),
-  at: new Date(r.at),
-});
+function toRequest(r: Selectable<UsageRequestsTable>): RequestFact {
+  const owner = `usage_requests ${r.request_id}`;
+  return {
+    requestId: storedId("request", owner, r.request_id),
+    projectId: storedId("project", owner, r.project_id),
+    ...(r.change_id === null ? {} : { changeId: storedId("change", owner, r.change_id) }),
+    kind: checked(REQUEST_KINDS, "usage_requests", r.request_id, "kind", r.kind),
+    openedAt: new Date(r.opened_at),
+    ...(r.answered_at === null ? {} : { answeredAt: new Date(r.answered_at) }),
+  };
+}
 
-const toRequest = (r: Selectable<UsageRequestsTable>): RequestFact => ({
-  requestId: idOf("request", r.request_id),
-  projectId: idOf("project", r.project_id),
-  ...(r.change_id === null ? {} : { changeId: idOf("change", r.change_id) }),
-  kind: checked(REQUEST_KINDS, "usage_requests", r.request_id, "kind", r.kind),
-  openedAt: new Date(r.opened_at),
-  ...(r.answered_at === null ? {} : { answeredAt: new Date(r.answered_at) }),
-});
+function toReview(r: Selectable<UsageReviewsTable>): ReviewFact {
+  const owner = `usage_reviews ${r.event_id}`;
+  return {
+    eventId: storedId("event", owner, r.event_id),
+    projectId: storedId("project", owner, r.project_id),
+    changeId: storedId("change", owner, r.change_id),
+    ...(r.unit_id === null ? {} : { unitId: storedId("unit", owner, r.unit_id) }),
+    phaseKind: checked(PHASE_KINDS, "usage_reviews", r.event_id, "phase", r.phase_kind),
+    ...(r.persona === null ? {} : { persona: r.persona }),
+    round: r.round,
+    findings: r.findings,
+    at: new Date(r.at),
+  };
+}
 
-const toReview = (r: Selectable<UsageReviewsTable>): ReviewFact => ({
-  eventId: idOf("event", r.event_id),
-  projectId: idOf("project", r.project_id),
-  changeId: idOf("change", r.change_id),
-  ...(r.unit_id === null ? {} : { unitId: idOf("unit", r.unit_id) }),
-  phaseKind: checked(PHASE_KINDS, "usage_reviews", r.event_id, "phase", r.phase_kind),
-  ...(r.persona === null ? {} : { persona: r.persona }),
-  round: r.round,
-  findings: r.findings,
-  at: new Date(r.at),
-});
+function toAttempt(r: Selectable<UsageUnitAttemptsTable>): AttemptFact {
+  const owner = `usage_unit_attempts ${r.event_id}`;
+  return {
+    eventId: storedId("event", owner, r.event_id),
+    projectId: storedId("project", owner, r.project_id),
+    changeId: storedId("change", owner, r.change_id),
+    unitId: storedId("unit", owner, r.unit_id),
+    round: r.round,
+    outcome: checked(OUTCOMES, "usage_unit_attempts", r.event_id, "outcome", r.outcome),
+    at: new Date(r.at),
+  };
+}
 
-const toAttempt = (r: Selectable<UsageUnitAttemptsTable>): AttemptFact => ({
-  eventId: idOf("event", r.event_id),
-  projectId: idOf("project", r.project_id),
-  changeId: idOf("change", r.change_id),
-  unitId: idOf("unit", r.unit_id),
-  round: r.round,
-  outcome: checked(OUTCOMES, "usage_unit_attempts", r.event_id, "outcome", r.outcome),
-  at: new Date(r.at),
-});
-
-const toDecision = (r: Selectable<UsageDecisionsTable>): DecisionFact => ({
-  eventId: idOf("event", r.event_id),
-  projectId: idOf("project", r.project_id),
-  decision: checked(DECISIONS, "usage_decisions", r.event_id, "decision", r.decision),
-  entry: r.entry,
-  failedEntries: stringArray("usage_decisions", r.event_id, "failed_entries", r.failed_entries),
-  at: new Date(r.at),
-});
+function toDecision(r: Selectable<UsageDecisionsTable>): DecisionFact {
+  const owner = `usage_decisions ${r.event_id}`;
+  return {
+    eventId: storedId("event", owner, r.event_id),
+    projectId: storedId("project", owner, r.project_id),
+    decision: checked(DECISIONS, "usage_decisions", r.event_id, "decision", r.decision),
+    entry: r.entry,
+    failedEntries: parseStoredJson(
+      StringArray,
+      r.failed_entries,
+      `usage_decisions ${r.event_id} failed_entries`,
+    ),
+    at: new Date(r.at),
+  };
+}
 
 /** Narrow query shape shared by the tables scoped by project and change. */
 type Scoped<Q> = {
@@ -247,7 +254,11 @@ export function createFactRepository(db: Kysely<UsageDb>): FactRepository {
 
     async mergedChangeIds(q) {
       const rows = await changeQuery(q).where("kind", "=", "merged").execute();
-      return [...new Set(rows.map((r) => idOf("change", r.change_id)))];
+      return [
+        ...new Set(
+          rows.map((r) => storedId("change", `usage_change_events ${r.event_id}`, r.change_id)),
+        ),
+      ];
     },
 
     async deleteBefore(cutoff) {

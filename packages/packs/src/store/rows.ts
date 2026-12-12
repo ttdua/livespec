@@ -1,5 +1,6 @@
 import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
 import type { PackSkill } from "@livespec/skills";
+import { parseStoredJson } from "@livespec/store";
 import * as v from "valibot";
 import { isCheckName, type CheckName } from "../domain/catalog.ts";
 import { GATES, SUBAGENT_MODES } from "../domain/manifest.ts";
@@ -48,23 +49,6 @@ const manifestSchema = v.object({
   limits: counts,
 });
 
-/** Parses a stored JSON column; throws `corrupt <owner>` when it is not JSON or fails `schema`. */
-function parseColumn<S extends v.GenericSchema>(
-  schema: S,
-  text: string,
-  owner: string,
-): v.InferOutput<S> {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error(`corrupt ${owner}: invalid JSON`);
-  }
-  const result = v.safeParse(schema, value);
-  if (!result.success) throw new Error(`corrupt ${owner}: ${result.issues[0].message}`);
-  return result.output;
-}
-
 export function packToRow(pack: PackRecord): WorkflowPackTable {
   return { id: pack.id, source: JSON.stringify(pack.source), name: pack.name };
 }
@@ -73,7 +57,7 @@ export function rowToPack(row: WorkflowPackTable): PackRecord {
   return {
     id: row.id,
     name: row.name,
-    source: parseColumn(sourceSpecSchema, row.source, `workflow_pack ${row.id} source`),
+    source: parseStoredJson(sourceSpecSchema, row.source, `workflow_pack ${row.id} source`),
   };
 }
 
@@ -96,7 +80,7 @@ export function versionToRow(version: PackVersion): WorkflowPackVersionTable {
 }
 
 export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
-  const skills: PackSkill[] = parseColumn(
+  const skills: PackSkill[] = parseStoredJson(
     storedSkillsSchema,
     row.skills,
     `workflow_pack_version ${row.id} skills`,
@@ -114,7 +98,11 @@ export function rowToVersion(row: WorkflowPackVersionTable): PackVersion {
     number: row.number,
     sourceRevision: row.source_revision,
     contentHash: row.content_hash,
-    manifest: parseColumn(manifestSchema, row.manifest, `workflow_pack_version ${row.id} manifest`),
+    manifest: parseStoredJson(
+      manifestSchema,
+      row.manifest,
+      `workflow_pack_version ${row.id} manifest`,
+    ),
     skills,
     installedAt: new Date(row.installed_at),
   };

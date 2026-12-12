@@ -14,10 +14,7 @@ function nextSeq(ops: readonly DeltaOp[]): number {
 }
 
 function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
-  const positions = [
-    ...ctx.living.map((i) => i.content),
-    ...ctx.ops.filter((o) => o.op !== "remove").map((o) => o.content),
-  ]
+  const positions = [...ctx.living, ...ctx.ops]
     .filter((c) => capabilityIdOf(c) === capabilityId)
     .map((c) => positionOf(c) ?? 0);
   return Math.max(0, ...positions) + 1;
@@ -25,7 +22,7 @@ function nextPosition(capabilityId: DocId, ctx: WriteContext): number {
 
 /** Position and number come from what the item already is; a new requirement goes last. */
 function storedContent(w: CheckedWrite, ctx: WriteContext): StoredTagged | NoContent {
-  const before = w.own?.content ?? w.living?.content;
+  const before = w.own ?? w.living;
   switch (w.kind) {
     case "requirement": {
       if (w.content === null) return withoutContent(w.kind);

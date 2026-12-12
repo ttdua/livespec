@@ -8,5 +8,6 @@ export interface Token<T> {
 }
 
 export function token<T>(name: string): Token<T> {
-  return Object.freeze({ name }) as Token<T>;
+  const t: Token<T> = Object.freeze({ name });
+  return t;
 }

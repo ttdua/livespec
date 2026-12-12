@@ -57,7 +57,7 @@ export async function transact<DB extends OutboxTables, E, T>(
           // `transact` is generic over DB, and Kysely's Transaction<DB> is built on conditional types,
           // so TypeScript cannot relate the unresolved `DB extends OutboxTables` to OutboxTables
           // (tsc: "Type 'Transaction<DB>' is not assignable to type 'Transaction<OutboxTables>'").
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- unresolved generic DB vs OutboxTables in Kysely's conditional types
+          // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- unresolved generic DB vs OutboxTables in Kysely's conditional types
           trx as unknown as Transaction<OutboxTables>,
           clock,
           effect,

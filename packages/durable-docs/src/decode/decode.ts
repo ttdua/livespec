@@ -142,41 +142,38 @@ const versionDecoders: Decoders<VersionContent> = {
   decision: tagged("decision", versionDecision),
 };
 
-const unknownKind = (kind: unknown) =>
-  err(domainError("invalid-op", `unknown kind ${String(kind)}`));
+const unknownKind = (kind: string) => err(domainError("invalid-op", `unknown kind ${kind}`));
 
-/** Decodes caller-supplied content (no `position`, no `number`). */
+/** Decodes caller-supplied content (no `position`, no `number`) of a typed kind. */
 export function decodeWrite<K extends DocKind>(
   kind: K,
   raw: unknown,
 ): Result<WriteContent<K>, Fail> {
-  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
   return run(writeSchemas[kind], raw);
 }
 
-/** Decodes content stored on an op. */
+/** Decodes content stored on an op of a typed kind. */
 export function decodeStored<K extends DocKind>(
   kind: K,
   raw: unknown,
 ): Result<StoredContent<K>, Fail> {
-  if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
   return run(storedSchemas[kind], raw);
 }
 
-/** Like `decodeWrite` for a kind known only at runtime: the result pairs `kind` with its content. */
-export function decodeWritten(kind: DocKind, raw: unknown): Result<WrittenContent, Fail> {
+/** Like `decodeWrite` for an untrusted kind: the result pairs `kind` with its content. */
+export function decodeWritten(kind: string, raw: unknown): Result<WrittenContent, Fail> {
   if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
   return writeDecoders[kind](raw);
 }
 
-/** Like `decodeStored` for a kind known only at runtime. */
-export function decodeStoredTagged(kind: DocKind, raw: unknown): Result<StoredTagged, Fail> {
+/** Like `decodeStored` for an untrusted kind. */
+export function decodeStoredTagged(kind: string, raw: unknown): Result<StoredTagged, Fail> {
   if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
   return storedDecoders[kind](raw);
 }
 
 /** Decodes a stored version's content, paired with its kind. */
-export function decodeVersion(kind: DocKind, raw: unknown): Result<VersionContent, Fail> {
+export function decodeVersion(kind: string, raw: unknown): Result<VersionContent, Fail> {
   if (!isOneOf(DOC_KINDS, kind)) return unknownKind(kind);
   return versionDecoders[kind](raw);
 }

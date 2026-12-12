@@ -1,4 +1,4 @@
-import { SESSION_ROLES, type SessionRole } from "@livespec/contracts";
+import { isOneOf, SESSION_ROLES, type SessionRole } from "@livespec/contracts";
 import { toJsonSchema } from "@valibot/to-json-schema";
 import { forbiddenParameter, type JsonSchema } from "../domain/parameter-rules.ts";
 import type { AnyTool } from "../domain/tool.ts";
@@ -39,7 +39,7 @@ function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): Object
   if (existing.has(name)) refuse(name, "already registered");
   if (tool.roles.length === 0) refuse(name, "no roles");
   for (const role of tool.roles) {
-    if (!(SESSION_ROLES as readonly string[]).includes(role)) refuse(name, `unknown role ${role}`);
+    if (!isOneOf(SESSION_ROLES, role)) refuse(name, `unknown role ${String(role)}`);
   }
   const { $schema: _omit, ...inputSchema } = toJsonSchema(tool.args, { errorMode: "ignore" });
   if (inputSchema["type"] !== "object") refuse(name, "args must be an object schema");

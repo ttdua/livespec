@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import type { ModelCost, ModelRegistry, RegistryEntry } from "../domain/values.ts";
 
@@ -16,8 +17,10 @@ function buildEntries(): Map<string, RegistryEntry> {
   const entries = new Map<string, RegistryEntry>();
   for (const provider of getBuiltinProviders()) {
     for (const model of getBuiltinModels(provider)) {
-      const compat = model.compat as { supportsMidConvoEffort?: boolean } | undefined;
-      const supportsMidConvoEffort = compat?.supportsMidConvoEffort;
+      const flag: unknown = isRecord(model.compat)
+        ? model.compat["supportsMidConvoEffort"]
+        : undefined;
+      const supportsMidConvoEffort = typeof flag === "boolean" ? flag : undefined;
       entries.set(`${model.provider}/${model.id}`, {
         provider: model.provider,
         id: model.id,

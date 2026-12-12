@@ -11,6 +11,12 @@ export const DOC_KINDS = [
 
 export type DocKind = (typeof DOC_KINDS)[number];
 
+export const DELTA_OPS = ["add", "change", "remove"] as const;
+export type DeltaOpName = (typeof DELTA_OPS)[number];
+
+export const LOCK_SCOPES = ["item", "capability"] as const;
+export type LockScope = (typeof LOCK_SCOPES)[number];
+
 export type DocsErrorCode =
   | "invalid-op"
   | "spec-locked"
@@ -107,7 +113,7 @@ export type OpByKind = {
     readonly projectId: ProjectId;
     readonly itemId: DocId;
     readonly kind: K;
-    readonly op: "add" | "change" | "remove";
+    readonly op: DeltaOpName;
     readonly baseVersion: number | null;
     readonly content: StoredContent<K> | null;
     readonly requirementBases: readonly RequirementBase[] | null;
@@ -121,7 +127,7 @@ export type SpecLock = {
   readonly projectId: ProjectId;
   /** Item id, or "product" / "constraints". */
   readonly key: string;
-  readonly scope: "item" | "capability";
+  readonly scope: LockScope;
   readonly capabilityId: DocId | null;
   readonly changeId: ChangeId;
 };

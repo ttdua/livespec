@@ -158,6 +158,29 @@ describe("skills repository", () => {
     );
   });
 
+  test("a corrupt stored agent id throws naming the delivery", async () => {
+    const sessionId = idOf("session", "session_bad");
+    await repo.insertDelivery({
+      sessionId,
+      projectId: idOf("project", "project_1"),
+      agentId: idOf("agent", "agent_1"),
+      role: "implementer",
+      phaseKind: null,
+      packVersionId: null,
+      method: "project-dir",
+      worktreeDir: "/wt",
+      createdAt: AT,
+      items: [],
+      warnings: [],
+    });
+    await sql`update skill_deliveries set agent_id = 'bad id' where session_id = ${sessionId}`.execute(
+      store.db,
+    );
+    await expect(repo.findDelivery(sessionId)).rejects.toThrow(
+      "corrupt delivery session_bad: invalid agent id",
+    );
+  });
+
   test("a corrupt setting role throws naming the setting", async () => {
     const p = idOf("project", "project_1");
     await repo.putSetting(p, {
@@ -181,6 +204,6 @@ describe("skills repository", () => {
     await sql`update skill_sources set spec = '{"kind":"git","url":1}' where id = ${id}`.execute(
       store.db,
     );
-    await expect(repo.findSource(id)).rejects.toThrow(`corrupt source ${id}: not a source spec`);
+    await expect(repo.findSource(id)).rejects.toThrow(`corrupt source ${id}: url:`);
   });
 });

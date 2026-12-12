@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import { MODEL_TIERS, parseId, type AgentId } from "@livespec/contracts";
+import { MODEL_TIERS } from "@livespec/contracts";
+import { parseStoredJson, storedId } from "@livespec/store";
 import { nonEmpty } from "../domain/fields.ts";
 import {
   CHECK_FAILURE_CODES,
@@ -11,16 +12,6 @@ import {
   type WorkerModel,
 } from "../domain/values.ts";
 import type { AgentModelsTable, AgentsTable } from "./schema.ts";
-
-const agentId = v.pipe(
-  v.string(),
-  v.rawTransform(({ dataset, addIssue, NEVER }): AgentId => {
-    const parsed = parseId("agent", dataset.value);
-    if (parsed.ok) return parsed.value;
-    addIssue({ message: "must be a valid agent id" });
-    return NEVER;
-  }),
-);
 
 const instant = v.pipe(
   v.string(),
@@ -43,43 +34,38 @@ const nonNegative = v.pipe(v.number(), v.finite(), v.minValue(0));
 const score = v.pipe(v.number(), v.finite(), v.minValue(0), v.maxValue(1));
 
 const agentRow = v.object({
-  id: agentId,
   command: v.pipe(
     v.string(),
     v.check((text) => nonEmpty(text), "must be a non-empty string"),
   ),
-  args: v.pipe(v.string(), v.parseJson(), v.array(v.string())),
   skill_delivery: v.picklist(SKILL_DELIVERIES),
   session_limit: positiveInteger,
   enabled: v.pipe(
     v.picklist([0, 1]),
     v.transform((flag) => flag === 1),
   ),
-  last_check: v.nullable(v.pipe(v.string(), v.parseJson(), checkResult)),
 });
 
-const modelData = v.pipe(
-  v.string(),
-  v.parseJson(),
-  v.object({
-    enabled: v.boolean(),
-    available: v.boolean(),
-    thinkingLevels: v.array(v.string()),
-    cost: v.object({
-      input: v.exactOptional(nonNegative),
-      output: v.exactOptional(nonNegative),
-      cacheRead: v.exactOptional(nonNegative),
-      cacheWrite: v.exactOptional(nonNegative),
-    }),
-    tier: v.exactOptional(v.picklist(MODEL_TIERS)),
-    tierSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
-    scores: v.exactOptional(v.record(v.picklist(SCORED), score)),
-    scoresSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
-    breaksCache: v.exactOptional(v.boolean()),
-    breaksCacheSource: v.exactOptional(v.picklist(TRAIT_SOURCES)),
-    sessionLimit: v.exactOptional(positiveInteger),
+const argsJson = v.array(v.string());
+
+const modelData = v.object({
+  enabled: v.boolean(),
+  available: v.boolean(),
+  thinkingLevels: v.array(v.string()),
+  cost: v.object({
+    input: v.exactOptional(nonNegative),
+    output: v.exactOptional(nonNegative),
+    cacheRead: v.exactOptional(nonNegative),
+    cacheWrite: v.exactOptional(nonNegative),
   }),
-);
+  tier: v.exactOptional(v.picklist(MODEL_TIERS)),
+  tierSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
+  scores: v.exactOptional(v.record(v.picklist(SCORED), score)),
+  scoresSource: v.exactOptional(v.picklist(SCORE_SOURCES)),
+  breaksCache: v.exactOptional(v.boolean()),
+  breaksCacheSource: v.exactOptional(v.picklist(TRAIT_SOURCES)),
+  sessionLimit: v.exactOptional(positiveInteger),
+});
 
 function corrupt(owner: string, issues: readonly v.BaseIssue<unknown>[]): Error {
   const detail = issues.map((i) => `${v.getDotPath(i) ?? "data"}: ${i.message}`).join("; ");
@@ -88,17 +74,18 @@ function corrupt(owner: string, issues: readonly v.BaseIssue<unknown>[]): Error 
 
 /** Parses a stored agent row; throws `corrupt agent <id>: …` on any defect. */
 export function parseStoredAgent(row: AgentsTable): WorkerAgent {
+  const owner = `agent ${row.id}`;
   const parsed = v.safeParse(agentRow, row);
-  if (!parsed.success) throw corrupt(`agent ${row.id}`, parsed.issues);
-  const {
-    last_check: lastCheck,
-    skill_delivery: skillDelivery,
-    session_limit: limit,
-  } = parsed.output;
+  if (!parsed.success) throw corrupt(owner, parsed.issues);
+  const { skill_delivery: skillDelivery, session_limit: limit } = parsed.output;
+  const lastCheck =
+    row.last_check === null
+      ? null
+      : parseStoredJson(checkResult, row.last_check, `${owner}: last_check`);
   return {
-    id: parsed.output.id,
+    id: storedId("agent", owner, row.id),
     command: parsed.output.command,
-    args: parsed.output.args,
+    args: parseStoredJson(argsJson, row.args, `${owner}: args`),
     skillDelivery,
     sessionLimit: limit,
     enabled: parsed.output.enabled,
@@ -109,9 +96,7 @@ export function parseStoredAgent(row: AgentsTable): WorkerAgent {
 /** Parses a stored model row; throws `corrupt model <agent>/<model>: …` on any defect. */
 export function parseStoredModel(row: AgentModelsTable): WorkerModel {
   const owner = `model ${row.agent_id}/${row.model_id}`;
-  const id = v.safeParse(agentId, row.agent_id);
-  if (!id.success) throw corrupt(owner, id.issues);
-  const data = v.safeParse(modelData, row.data);
-  if (!data.success) throw corrupt(owner, data.issues);
-  return { ref: { agentId: id.output, modelId: row.model_id }, ...data.output };
+  const agentId = storedId("agent", owner, row.agent_id);
+  const data = parseStoredJson(modelData, row.data, owner);
+  return { ref: { agentId, modelId: row.model_id }, ...data };
 }

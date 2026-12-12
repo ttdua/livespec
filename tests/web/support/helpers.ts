@@ -129,7 +129,9 @@ export async function jsonRecord(response: Response): Promise<Readonly<Record<st
 
 /** A finite number stored under `key` (a timestamp, say); fails the test otherwise. */
 export function numberAt(source: unknown, key: string): number {
-  const value = isRecord(source) ? Number(source[key]) : Number.NaN;
-  if (!Number.isFinite(value)) throw new Error(`expected a numeric ${key}`);
+  const value = isRecord(source) ? source[key] : undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`expected a numeric ${key}`);
+  }
   return value;
 }

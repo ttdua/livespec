@@ -1,11 +1,10 @@
 import { sql } from "kysely";
 import type { ModuleMigrations } from "@livespec/store";
-import type { ForgeKind } from "../domain/account.ts";
 
 /** Row of `forge_connections`. Holds no token by design. */
 export interface ForgeConnectionsTable {
   ref: string;
-  forge: ForgeKind;
+  forge: string;
   host: string;
   user: string;
   tea_login: string | null;

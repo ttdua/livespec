@@ -15,6 +15,14 @@ const req = (over: Partial<VerifyRunRequest> = {}): VerifyRunRequest => ({
 const baseReq = (base: string) => req({ target: { kind: "base", ref: REF, base } });
 const code = (r: ReturnType<typeof validateRequest>) => (r.ok ? "ok" : r.error.code);
 
+test("empty ids are refused", () => {
+  for (const over of [{ projectId: "" }, { changeId: "" }]) {
+    const result = validateRequest({ ...req(), ...over });
+    expect(code(result)).toBe("invalid-request");
+    expect(!result.ok && result.error.message).toBe("project and change id required");
+  }
+});
+
 test("empty or whitespace command is refused", () => {
   expect(code(validateRequest(req({ command: "" })))).toBe("invalid-request");
   expect(code(validateRequest(req({ command: "  \n" })))).toBe("invalid-request");

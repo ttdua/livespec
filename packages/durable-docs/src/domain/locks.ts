@@ -13,8 +13,7 @@ function livingItem(living: readonly DocItem[], id: DocId): DocItem | undefined 
 function requirementLock(op: DeltaOp, living: readonly DocItem[]): WantedLock {
   const existing = livingItem(living, op.itemId);
   const capabilityId =
-    capabilityIdOf(op.content) ??
-    (existing?.kind === "requirement" ? existing.content.capabilityId : null);
+    capabilityIdOf(op) ?? (existing?.kind === "requirement" ? existing.content.capabilityId : null);
   return { projectId: op.projectId, key: op.itemId, scope: "item", capabilityId };
 }
 
@@ -22,7 +21,7 @@ function capabilityScope(op: DeltaOp, living: readonly DocItem[]): "item" | "cap
   if (op.op === "remove") return "capability";
   if (op.op === "add") return "item";
   const existing = livingItem(living, op.itemId);
-  const name = capabilityNameOf(op.content);
+  const name = capabilityNameOf(op);
   return existing?.kind === "capability" && name !== undefined && name !== existing.content.name
     ? "capability"
     : "item";

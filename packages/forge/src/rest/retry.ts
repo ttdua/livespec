@@ -14,7 +14,8 @@ import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { TokenSource } from "../services/token-source.ts";
 import { rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./failures.ts";
-import { messageOf, parseJson } from "./json.ts";
+import { parseJson } from "../parse-json.ts";
+import { messageOf } from "./json.ts";
 
 export type Failure = DomainError<ForgeErrorCode>;
 export type Raw = { readonly status: number; readonly headers: Headers; readonly text: string };

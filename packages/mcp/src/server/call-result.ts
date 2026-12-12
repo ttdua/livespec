@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { ToolCallResult } from "../services/execute.ts";
 
 export type McpCallResult = {
@@ -9,9 +10,6 @@ export type McpCallResult = {
 const text = (value: string): { type: "text"; text: string }[] => [{ type: "text", text: value }];
 
 const failure = (value: string): McpCallResult => ({ content: text(value), isError: true });
-
-const isRecord = (data: unknown): data is Record<string, unknown> =>
-  typeof data === "object" && data !== null && !Array.isArray(data);
 
 // lib.d.ts types JSON.stringify as string, but it returns undefined for undefined/functions.
 const jsonText = (data: unknown): string => {

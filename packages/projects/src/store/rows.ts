@@ -1,4 +1,4 @@
-import { idOf } from "@livespec/contracts";
+import { storedId } from "@livespec/store";
 import * as v from "valibot";
 import { validateAppSettings, validateProjectSettings } from "../domain/validate-settings.ts";
 import {
@@ -73,7 +73,7 @@ export function rowToProject(row: ProjectsTable): Project {
   }
   const forge = parsedForge.output;
   return {
-    id: idOf("project", row.id),
+    id: storedId("project", `project ${row.id}`, row.id),
     repo: { forge, host: row.host, owner: row.owner, name: row.name },
     integrationBranch: row.integration_branch,
     clonePath: row.clone_path,

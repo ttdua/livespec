@@ -4,10 +4,14 @@ import type { Clock, OutboxTables } from "@livespec/store";
 import { transact } from "@livespec/store";
 import { toDocItem, withoutContent } from "../domain/content.ts";
 import {
+  DELTA_OPS,
   DOC_KINDS,
+  LOCK_SCOPES,
   type DeltaOp,
+  type DeltaOpName,
   type DocKind,
   type ItemVersion,
+  type LockScope,
   type SpecLock,
 } from "../domain/records.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
@@ -24,6 +28,18 @@ function kindOf(table: string, itemId: string, kind: string): DocKind {
   if (!isOneOf(DOC_KINDS, kind))
     throw new Error(`corrupt ${table} row for item ${itemId}: unknown kind ${kind}`);
   return kind;
+}
+
+function opOf(itemId: string, op: string): DeltaOpName {
+  if (!isOneOf(DELTA_OPS, op))
+    throw new Error(`corrupt docs_delta_ops row for item ${itemId}: unknown op ${op}`);
+  return op;
+}
+
+function scopeOf(lockKey: string, scope: string): LockScope {
+  if (!isOneOf(LOCK_SCOPES, scope))
+    throw new Error(`corrupt docs_locks row for lock ${lockKey}: unknown scope ${scope}`);
+  return scope;
 }
 
 const toVersion = (r: VersionRow): ItemVersion => {
@@ -47,7 +63,7 @@ const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => {
     ...(r.content === null
       ? withoutContent(kind)
       : decodeContent("docs_delta_ops", r.item_id, kind, r.content)),
-    op: r.op,
+    op: opOf(r.item_id, r.op),
     baseVersion: r.base_version,
     requirementBases:
       r.requirement_bases === null
@@ -60,7 +76,7 @@ const toOp = (r: Selectable<DocsDeltaOpsTable>): DeltaOp => {
 const toLock = (r: Selectable<DocsLocksTable>): SpecLock => ({
   projectId: idOf("project", r.project_id),
   key: r.lock_key,
-  scope: r.scope,
+  scope: scopeOf(r.lock_key, r.scope),
   capabilityId: r.capability_id === null ? null : idOf("doc", r.capability_id),
   changeId: idOf("change", r.change_id),
 });

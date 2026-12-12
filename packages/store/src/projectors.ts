@@ -25,6 +25,6 @@ export function projectorsOf<DB, E>(db: Kysely<DB>): readonly Projector<DB, E>[]
   const list = attached.get(db) ?? [];
   // `attachProjectors` is the only writer and infers DB from the same handle. TypeScript has no
   // map type whose value type depends on each key's type parameter.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- heterogeneous WeakMap keyed by db handle
+  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- heterogeneous WeakMap keyed by db handle
   return [...list] as readonly Projector<DB, E>[];
 }

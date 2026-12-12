@@ -31,8 +31,8 @@ describe("InMemoryUsage", () => {
     await usage.record(record());
     const [first] = await usage.list({});
     if (first === undefined) throw new Error("expected one record");
-    (first.tokens as { input: number }).input = 999;
-    (first as { modelId: string }).modelId = "changed";
+    Object.assign(first.tokens, { input: 999 });
+    Object.assign(first, { modelId: "changed" });
     const [again] = await usage.list({});
     expect(again?.tokens.input).toBe(10);
     expect(again?.modelId).toBe("model-x");
@@ -42,7 +42,7 @@ describe("InMemoryUsage", () => {
     const usage = new InMemoryUsage();
     const input = record();
     await usage.record(input);
-    (input.tokens as { input: number }).input = 999;
+    Object.assign(input.tokens, { input: 999 });
     const [stored] = await usage.list({});
     expect(stored?.tokens.input).toBe(10);
   });

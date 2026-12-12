@@ -80,4 +80,38 @@ describe("Kysely DocsRepository", () => {
       await store.dispose();
     }
   });
+
+  test("a stored op with an unknown op is refused, naming the item", async () => {
+    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    try {
+      await sql`pragma ignore_check_constraints = on`.execute(store.db);
+      await sql`
+        insert into docs_delta_ops (change_id, item_id, project_id, kind, op, seq)
+        values ('c1', 'd1', 'p1', 'product', 'bogus', 1)
+      `.execute(store.db);
+      const repo = createDocsRepository(store.db, { now: () => new Date(0) });
+      await expect(repo.transaction((tx) => tx.openOps(idOf("project", "p1")))).rejects.toThrow(
+        "corrupt docs_delta_ops row for item d1: unknown op bogus",
+      );
+    } finally {
+      await store.dispose();
+    }
+  });
+
+  test("a stored lock with an unknown scope is refused, naming the lock", async () => {
+    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    try {
+      await sql`pragma ignore_check_constraints = on`.execute(store.db);
+      await sql`
+        insert into docs_locks (project_id, lock_key, scope, change_id)
+        values ('p1', 'k1', 'bogus', 'c1')
+      `.execute(store.db);
+      const repo = createDocsRepository(store.db, { now: () => new Date(0) });
+      await expect(repo.transaction((tx) => tx.locks(idOf("project", "p1")))).rejects.toThrow(
+        "corrupt docs_locks row for lock k1: unknown scope bogus",
+      );
+    } finally {
+      await store.dispose();
+    }
+  });
 });

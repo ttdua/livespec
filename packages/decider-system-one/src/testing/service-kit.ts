@@ -66,6 +66,8 @@ export const buildModeRequest: BuildModeRequest = {
 
 export const scoringRequest: ModelScoringRequest = { requestId: "req-s", model: ref("m1") };
 
+const SUPPORTED_EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
+
 export function context(over: Partial<DecisionContext> = {}): DecisionContext {
   return {
     projectId: PROJECT,
@@ -73,7 +75,7 @@ export function context(over: Partial<DecisionContext> = {}): DecisionContext {
     sessionId: SESSION,
     mode: "standard",
     riskSignals: ["touches-auth"],
-    supportedEfforts: ["low", "medium", "high", "xhigh", "max"] as Effort[],
+    supportedEfforts: SUPPORTED_EFFORTS,
     sessionKind: "main",
     breaksCache: false,
     milestone: { kind: "phase", id: "m-1" },

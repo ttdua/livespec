@@ -1,8 +1,8 @@
-import type { OutboxTables } from "@livespec/store";
+import { parseStoredJson, type OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import * as v from "valibot";
 import type { RuntimeReport } from "../domain/values.ts";
-import { parseJson, stringList } from "./json.ts";
+import { stringList } from "./json.ts";
 import type { McpLibraryTables } from "./schema.ts";
 
 export type StoredReport = { reportedAt: string; report: RuntimeReport };
@@ -36,8 +36,8 @@ export function reportsRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
       return {
         reportedAt: r.reported_at,
         report: {
-          servers: parseJson(serversSchema, r.servers, `${owner} servers`),
-          tools: parseJson(stringList, r.tools, `${owner} tools`),
+          servers: parseStoredJson(serversSchema, r.servers, `${owner} servers`),
+          tools: parseStoredJson(stringList, r.tools, `${owner} tools`),
         },
       };
     },

@@ -57,9 +57,8 @@ describe("validateProjectSettingsPatch", () => {
   });
   test("output is built from validated fields", () => {
     const r = validateProjectSettingsPatch({ orchestratorModel: { agentId: "a", modelId: "m" } });
-    expect(r.ok && (r.value as object)).toEqual({
-      orchestratorModel: { agentId: "a", modelId: "m" },
-    });
+    if (!r.ok) throw new Error("expected success");
+    expect<unknown>(r.value).toEqual({ orchestratorModel: { agentId: "a", modelId: "m" } });
   });
   test("both model fields required", () => {
     expect(projectPaths({ orchestratorModel: { modelId: "m" } })).toEqual([
@@ -118,7 +117,8 @@ describe("validateProjectSettings", () => {
   };
   test("complete value is returned", () => {
     const r = validateProjectSettings(full);
-    expect(r.ok && (r.value as unknown)).toEqual(full);
+    if (!r.ok) throw new Error("expected success");
+    expect<unknown>(r.value).toEqual(full);
   });
   test("missing key is required", () => {
     const { workflowPack: _omit, ...partial } = full;

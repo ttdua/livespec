@@ -35,9 +35,13 @@ describe("fixes", () => {
   test("new-token scopes are a copy", () => {
     const fix = giteaFix(work);
     if (fix.kind !== "new-token") throw new Error("fixture");
-    expect(fix.scopes).toEqual(GITEA_SCOPES);
-    expect(fix.scopes).not.toBe(GITEA_SCOPES);
-    expect(giteaFix(work)).not.toBe(fix);
+    const before = [...GITEA_SCOPES];
+    expect(fix.scopes).toEqual(before);
+    // `scopes` is typed readonly, so mutate through Reflect to prove the copy at runtime.
+    Reflect.set(fix.scopes, 0, "mutated");
+    expect([...GITEA_SCOPES]).toEqual(before);
+    const again = giteaFix(work);
+    expect(again.kind === "new-token" && again.scopes).toEqual(before);
   });
   test("new-token instructions keep a path prefix", () => {
     const p = giteaAccount({ name: "w", url: "https://h/gitea", user: "d", token: "" });

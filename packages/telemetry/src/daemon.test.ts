@@ -14,7 +14,7 @@ const settings: TelemetrySettings = {
 
 /** A complete fake SDK module that records `init` options and `close` timeouts. */
 function stubModule(flush: boolean) {
-  const calls = { init: [] as unknown[], close: [] as number[] };
+  const calls: { init: unknown[]; close: number[] } = { init: [], close: [] };
   const behaviour = {
     close: (timeoutMs?: number): Promise<boolean> => {
       calls.close.push(timeoutMs ?? -1);

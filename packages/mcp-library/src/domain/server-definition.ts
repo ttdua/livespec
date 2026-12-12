@@ -1,4 +1,4 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
+import { domainError, err, isRecord, ok, type DomainError, type Result } from "@livespec/contracts";
 import { placeholders } from "./placeholders.ts";
 import {
   MAX_NAME_LENGTH,
@@ -18,9 +18,6 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::
 
 const invalid = (field: string, message: string) =>
   err(domainError("invalid-server", message, { field }));
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const isStringList = (v: unknown): v is readonly string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");

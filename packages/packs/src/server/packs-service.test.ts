@@ -151,9 +151,7 @@ describe("update", () => {
     t.fetcher.set(gitSpec, ok(snapshot(["b"], ["b"], "r2")));
     const r = await t.service.update("p");
     expect(!r.ok && r.error.code).toBe("breaking-update");
-    expect(!r.ok && (r.error as { details?: { missing?: string[] } }).details?.missing).toEqual([
-      "a",
-    ]);
+    expect(!r.ok && r.error.details?.missing).toEqual(["a"]);
     expect(await t.repo.versions("p")).toHaveLength(1);
   });
 
@@ -162,9 +160,7 @@ describe("update", () => {
     t.fetcher.set(gitSpec, ok(snapshot(["a"], ["b"], "r2")));
     const r = await t.service.update("p");
     expect(!r.ok && r.error.code).toBe("breaking-update");
-    expect(!r.ok && (r.error as { details?: { missing?: string[] } }).details?.missing).toEqual([
-      "a",
-    ]);
+    expect(!r.ok && r.error.details?.missing).toEqual(["a"]);
     expect(await t.repo.versions("p")).toHaveLength(1);
   });
 

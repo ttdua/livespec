@@ -1,16 +1,7 @@
 import { isRecord } from "@livespec/contracts";
+import { parseJson } from "../parse-json.ts";
 
-export function parseJson(
-  text: string,
-): { readonly ok: true; readonly value: unknown } | { ok: false } {
-  if (text === "") return { ok: true, value: undefined };
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch {
-    return { ok: false };
-  }
-}
-
+/** The `message` field of a REST error body. */
 export function messageOf(text: string): string {
   const parsed = parseJson(text);
   if (parsed.ok && isRecord(parsed.value)) {

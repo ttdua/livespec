@@ -27,11 +27,13 @@ import {
   withoutMainSession,
 } from "./testkit.ts";
 
+const noneMerged: readonly ReturnType<typeof cid>[] = [];
+
 const startInput = {
   pin: PIN,
   flow: FLOW,
   dependencyBlock: "build" as const,
-  unmerged: [] as ReturnType<typeof cid>[],
+  unmerged: noneMerged,
 };
 
 function value(d: Decision) {

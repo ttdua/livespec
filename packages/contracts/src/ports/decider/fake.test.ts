@@ -58,7 +58,7 @@ describe("ScriptedDecider", () => {
     const req = { ...effortReq, offeredEfforts: [...effortReq.offeredEfforts] };
     decider.answerNext("effort", { effort: "high", reason: "x" });
     await decider.decideEffort(req);
-    (req.offeredEfforts as string[]).push("max");
+    req.offeredEfforts.push("max");
     expect(decider.requests).toEqual([effortReq]);
   });
 

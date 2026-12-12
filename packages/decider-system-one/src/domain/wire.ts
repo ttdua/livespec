@@ -1,6 +1,5 @@
 import {
   BUILD_MODES,
-  isRecord,
   CAPABILITY_TAGS,
   MODEL_TIERS,
   OPERATING_TRAITS,
@@ -24,6 +23,7 @@ import {
   type SessionDecisionRequest,
 } from "@livespec/contracts";
 import { decodeDeciderContext } from "./context.ts";
+import { recordOrNull } from "./record-or-null.ts";
 
 export type WireKind = "session" | "effort" | "build-mode" | "scoring";
 
@@ -164,8 +164,6 @@ function scoringWire(r: ModelScoringRequest): WireRequest {
   };
 }
 
-const recordOrNull = (v: unknown) => (isRecord(v) ? v : null);
-
 const inUnit = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
@@ -291,7 +289,7 @@ export function fromAnswers<K extends WireKind>(
 ): Result<Kinds[K]["decision"], Invalid> {
   const record = recordOrNull(answers);
   if (record === null) return invalid("answers must be an object");
-  return (
-    FROM[kind] as (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid>
-  )(request, record);
+  const from: (r: Kinds[K]["request"], a: Answers) => Result<Kinds[K]["decision"], Invalid> =
+    FROM[kind];
+  return from(request, record);
 }

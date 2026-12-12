@@ -1,5 +1,5 @@
 import { patch } from "@decimalturn/toml-patch";
-import { err, isRecord, ok, type Result } from "@livespec/contracts";
+import { err, isOneOf, isRecord, ok, type Result } from "@livespec/contracts";
 import { SECTIONS, type ConfigFileValues, type Scalar } from "./app-config.ts";
 import type { ConfigIssue } from "./errors.ts";
 import { FIELDS } from "./fields.ts";
@@ -19,7 +19,7 @@ export function readConfigText(text: string): Result<ConfigFileValues, ConfigIss
 function unknownKeyIssues(patchValues: PatchInput): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   for (const [section, table] of Object.entries(patchValues)) {
-    if (!(SECTIONS as readonly string[]).includes(section)) {
+    if (!isOneOf(SECTIONS, section)) {
       issues.push({ source: SOURCE, path: section, message: "is not a known setting" });
       continue;
     }

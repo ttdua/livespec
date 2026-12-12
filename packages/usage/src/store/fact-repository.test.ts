@@ -192,7 +192,7 @@ test("a corrupt failed_entries row names its table and id", async () => {
     })
     .execute();
   await expect(createFactRepository(db).list({ ...W })).rejects.toThrow(
-    "corrupt usage_decisions bad: unknown failed_entries",
+    "corrupt usage_decisions bad failed_entries",
   );
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "../kernel/ids.ts";
+import { isOneOf } from "../kernel/values.ts";
 import { EVENT_TYPES } from "./catalog.ts";
 import type { DomainEvent, EventOf } from "./catalog.ts";
 import { APP_EVENT_TYPES } from "./app-catalog.ts";
@@ -49,9 +50,7 @@ describe("app event catalog", () => {
       "usage.settings-changed",
     ]);
     expect(new Set(APP_EVENT_TYPES).size).toBe(4);
-    expect(APP_EVENT_TYPES.filter((t) => (EVENT_TYPES as readonly string[]).includes(t))).toEqual(
-      [],
-    );
+    expect(APP_EVENT_TYPES.filter((t) => isOneOf(EVENT_TYPES, t))).toEqual([]);
   });
 
   test("app events carry no project", () => {

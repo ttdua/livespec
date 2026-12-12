@@ -80,4 +80,17 @@ describe("sqlite specifics", () => {
       await store.dispose();
     }
   });
+  test("a corrupt stored project id makes the read throw naming the change", async () => {
+    const store = await createTestStore<Db>({ modules: [changesMigrations] });
+    try {
+      const repo = sqliteChangeRepositories(store.db);
+      await repo.insert(changeOf("a", "alpha"));
+      await store.db.updateTable("change").set({ project_id: "bad id" }).execute();
+      await expect(repo.get(idOf("change", "a"))).rejects.toThrow(
+        "corrupt change a: invalid project id",
+      );
+    } finally {
+      await store.dispose();
+    }
+  });
 });
