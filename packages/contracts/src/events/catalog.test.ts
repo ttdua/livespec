@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "../kernel/ids.ts";
+import type { Priority } from "../kernel/values.ts";
 import { EVENT_TYPES } from "./catalog.ts";
 import type { DomainEvent, EventOf, EventPayloads, EventType } from "./catalog.ts";
 
@@ -19,6 +20,17 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "change.phase-entered": { changeId, phaseId: "p1", phaseKind: "build" },
   "change.abandoned": { changeId },
   "change.merged": { changeId, sha: "abc" },
+  "change.priority-changed": { changeId, priority: "high" as Priority },
+  "change.dependencies-changed": { changeId, dependsOn: [changeId] },
+  "change.phase-returned": {
+    changeId,
+    phaseId: "p1",
+    phaseKind: "build",
+    iteration: 2,
+    reason: "rework",
+  },
+  "change.session-replaced": { changeId, sessionId: idOf("session", "session-2") },
+  "change.step-recorded": { changeId, step: "dependency-wait" },
   "request.opened": { requestId: idOf("request", "request-1"), kind: "question" },
   "request.answered": { requestId: idOf("request", "request-1"), optionId: "o1" },
   "verify.started": { runId: idOf("verify-run", "run-1"), changeId },
@@ -121,7 +133,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 32 types in catalog order without duplicates", () => {
+  test("lists the 37 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -134,6 +146,11 @@ describe("event catalog", () => {
       "change.phase-entered",
       "change.abandoned",
       "change.merged",
+      "change.priority-changed",
+      "change.dependencies-changed",
+      "change.phase-returned",
+      "change.session-replaced",
+      "change.step-recorded",
       "request.opened",
       "request.answered",
       "verify.started",
@@ -156,7 +173,51 @@ describe("event catalog", () => {
       "project.clone-progress",
       "project.clone-finished",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(32);
+    expect(new Set(EVENT_TYPES).size).toBe(37);
+  });
+
+  test("Change lifecycle events", () => {
+    const envelope = {
+      id: idOf("event", "event-change"),
+      occurredAt: new Date("2026-01-01T00:00:00Z"),
+      projectId: idOf("project", "project-1"),
+    };
+    const priority: DomainEvent = {
+      ...envelope,
+      type: "change.priority-changed",
+      payload: { changeId, priority: "high" },
+    };
+    const deps: DomainEvent = {
+      ...envelope,
+      type: "change.dependencies-changed",
+      payload: { changeId, dependsOn: [changeId] },
+    };
+    const returned: DomainEvent = {
+      ...envelope,
+      type: "change.phase-returned",
+      payload: { changeId, phaseId: "p1", phaseKind: "build", iteration: 2, reason: "rework" },
+    };
+    const replaced: DomainEvent = {
+      ...envelope,
+      type: "change.session-replaced",
+      payload: { changeId, sessionId: idOf("session", "session-2") },
+    };
+    const step: DomainEvent = {
+      ...envelope,
+      type: "change.step-recorded",
+      payload: { changeId, step: "stuck-raised" },
+    };
+    if (priority.type !== "change.priority-changed") throw new Error("expected priority");
+    expect(priority.payload.priority).toBe("high");
+    if (deps.type !== "change.dependencies-changed") throw new Error("expected deps");
+    expect(deps.payload.dependsOn).toEqual([changeId]);
+    if (returned.type !== "change.phase-returned") throw new Error("expected returned");
+    expect(returned.payload.iteration).toBe(2);
+    if (replaced.type !== "change.session-replaced") throw new Error("expected replaced");
+    expect(replaced.payload.sessionId).toBe(idOf("session", "session-2"));
+    if (step.type !== "change.step-recorded") throw new Error("expected step");
+    expect(step.payload.step).toBe("stuck-raised");
+    expect(EVENT_TYPES).toContain("change.step-recorded");
   });
 
   test("Input and routing events", () => {

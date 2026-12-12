@@ -12,7 +12,7 @@ import type {
 } from "../kernel/ids.ts";
 import type { ModelRef, RepoRef } from "../kernel/records.ts";
 import type { CloneProgress } from "../ports/git/port.ts";
-import type { Effort, PhaseKind, RequestKind, SessionRole } from "../kernel/values.ts";
+import type { Effort, PhaseKind, Priority, RequestKind, SessionRole } from "../kernel/values.ts";
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
@@ -40,6 +40,23 @@ export type EventPayloads = {
   };
   "change.abandoned": ChangeSubject;
   "change.merged": { readonly changeId: ChangeId; readonly sha: string };
+  "change.priority-changed": { readonly changeId: ChangeId; readonly priority: Priority };
+  "change.dependencies-changed": {
+    readonly changeId: ChangeId;
+    readonly dependsOn: readonly ChangeId[];
+  };
+  "change.phase-returned": {
+    readonly changeId: ChangeId;
+    readonly phaseId: string;
+    readonly phaseKind: PhaseKind;
+    readonly iteration: number;
+    readonly reason: string;
+  };
+  "change.session-replaced": { readonly changeId: ChangeId; readonly sessionId: SessionId };
+  "change.step-recorded": {
+    readonly changeId: ChangeId;
+    readonly step: "context-amended" | "session-opened" | "dependency-wait" | "stuck-raised";
+  };
   "request.opened": {
     readonly requestId: RequestId;
     readonly kind: RequestKind;
@@ -148,6 +165,11 @@ const EVENT_TYPE_KEYS = {
   "change.phase-entered": true,
   "change.abandoned": true,
   "change.merged": true,
+  "change.priority-changed": true,
+  "change.dependencies-changed": true,
+  "change.phase-returned": true,
+  "change.session-replaced": true,
+  "change.step-recorded": true,
   "request.opened": true,
   "request.answered": true,
   "verify.started": true,
