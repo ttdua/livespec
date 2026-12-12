@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `packages/prompts` from `packages/sample` as `@livespec/prompts` with dependencies `@livespec/contracts`, `@livespec/packs`, `@livespec/skills` (workspace) and run `bun install`
-- [ ] 1.2 Add `PROMPT_SET_VERSION` and the version marker helpers
-- [ ] 1.3 Add the `invalid-prompt-request` error builder collecting dotted-path issues, the shared input checks (leading `/`, `owner/repo`, single line) and the `LABELS` constant
-- [ ] 1.4 Add data block rendering with label validation and closing-tag escaping in any case and spacing (Untrusted data blocks)
+- [x] 1.1 Create `packages/prompts` from `packages/sample` as `@livespec/prompts` with dependencies `@livespec/contracts`, `@livespec/packs`, `@livespec/skills` (workspace) and run `bun install`
+- [x] 1.2 Add `PROMPT_SET_VERSION` and the version marker helpers
+- [x] 1.3 Add the `invalid-prompt-request` error builder collecting dotted-path issues, the shared input checks (leading `/`, `owner/repo`, single line) and the `LABELS` constant
+- [x] 1.4 Add data block rendering with label validation and closing-tag escaping in any case and spacing (Untrusted data blocks)
 
 ## 2. Core livespec skills
 
