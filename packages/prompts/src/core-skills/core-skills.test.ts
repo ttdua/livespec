@@ -36,7 +36,29 @@ describe("core skills", () => {
   });
 
   test("descriptions end with the role trigger", () => {
-    for (const skill of CORE_SKILLS) expect(skill.description).toContain("Read before your first");
+    for (const skill of CORE_SKILLS) {
+      expect(skill.description).toMatch(/ Read before your first action as the [a-z ]+\.$/);
+    }
+  });
+
+  test("working skill covers the turn loop and requests", () => {
+    const text = textOf("livespec-working");
+    for (const word of [
+      "## Turn loop",
+      "acknowledge_message",
+      "end the turn",
+      "as an Input",
+      "## Requests",
+      "request_gate",
+      "ask_question",
+      "report_stuck",
+      "request_unit_amendment",
+      "request_dependency",
+      "raised by the orchestrator",
+      "Never stop working on what does not depend on the answer",
+    ]) {
+      expect(text).toContain(word);
+    }
   });
 
   test("no skill names a workflow pack", () => {
