@@ -722,7 +722,7 @@ The Change aggregate: lifecycle, status, priority, dependencies and the scope ru
 
 ### In scope (approved)
 
-- Kinds: normal, `spec-init`, fix without spec change.
+- No change kinds: the flow follows the pinned pack and recorded facts; `nextPhase` validates and moves one phase, `returnToPhase` returns to any earlier phase.
 - Names unique in the project forever (closed and abandoned included), kebab-case, ≤ 41 characters; the application assigns `-2`, `-3` suffixes.
 - Not started → Start (pins the pack version resolved by `workflow-packs` in `change.workflow_pack_version_id`) → phases of the pack; Pause, Resume, Interrupt, Abandon; new main session with handoff.
 - Pack holder source for started, not closed changes (blocks a project pack switch).
@@ -865,6 +865,7 @@ The Request aggregate behind every review dialog.
 - Briefing claims linked to evidence (unsupported claims flagged).
 - Answers only from the user; the recommended option is never preselected; staleness by content version; draft answers kept; a discussion thread that never answers.
 - Request changes becomes an Input to the asking session; answers emit events that move the workflow.
+- A Define gate or Plan gate request is refused while a finding of that phase's spec review or plan review is open, when the pack ran such a review (a phase without a review is not blocked); the gate shows every finding with its disposition, so the user never approves work with open findings (added from the `change-lifecycle` #21 brainstorm; dispositions owned by `review-findings` #25).
 - List reads for the UI (`30-platform.md` §1b): `listWaiting(projectId)` and `listByItem(ref)` in one call each; a request with its evidence and briefing in one read.
 
 ### Acceptance criteria
@@ -872,6 +873,7 @@ The Request aggregate behind every review dialog.
 - A request without evidence is refused.
 - An answer against a stale version is refused.
 - No code path lets an agent answer a request.
+- A Define or Plan gate request with an open review finding of its phase is refused.
 
 ### Open questions for the brainstorm
 
@@ -927,6 +929,7 @@ Units, the plan lock and red/green evidence.
 - Plan lock with digests; amendments; `verify-red-on-base` check.
 - Start and finish receipts (red then green) at commits; refuse a dirty worktree; `Livespec-Unit` trailer check.
 - Unit derived status; fix-loop budget of 5 rounds per unit; unit merge trigger.
+- A unit becomes `done` only when its latest review round is clean and every finding of its review rounds is closed (dispositions owned by `review-findings` #25); fixing a finding is a fix-loop round under the unit's build mode, and its `fixed` disposition cites the fix commit with a green receipt (added from the `change-lifecycle` #21 brainstorm).
 - Every finish receipt emits `unit.attempt-finished` (`changeId`, `unitId`, `round`, `outcome` `green` or `red`; round 1 is the first attempt), filled by the application (catalog event added by `usage-metrics` #45).
 - List reads for the UI (`30-platform.md` §1b): `listUnits(changeId)` returns every unit with status, receipts and coverage in one call, for the Plan gate and timelines.
 
@@ -935,6 +938,7 @@ Units, the plan lock and red/green evidence.
 - A green-on-base unit fails the plan check.
 - Finishing with uncommitted changes is refused.
 - A unit is done only with a green receipt at a commit on the branch.
+- A unit with an open finding of any severity is not done.
 
 ### Open questions for the brainstorm
 
@@ -996,12 +1000,21 @@ Review rounds, findings, verification and routing.
 - `complete_review` closes a round with no verdict; the application derives `review-clean` from the findings, verdicts and rebuttals, and emits `review.finished` (ids from the dispatch, `unitId` only for unit-scoped reviews, findings recorded in the round).
 - Routing: in a unit's files → unit reopened; needs a decision → question; out of scope → follow-up; lowered standards → critical.
 - Rebuttals; the `review-clean` check; review-round cap 3.
+- Which reviews run (spec, plan, unit, whole-change) is the pinned workflow pack's choice; the core adds none (a strict pack such as superpowers reviews every step, a looser one does not; the bundled agent-skills pack reviews before ship because its flow has a `review` phase). Wherever a review round ran, in any phase, it follows the same rules below; a phase where no review ran has no findings and does not block. An *advisory* reviewer only means its verdict does not block; its findings must still be closed (added from the `change-lifecycle` #21 brainstorm).
+- Provide a `PhaseExitCheck` adapter for `change-lifecycle`'s `nextPhase` that reports every open finding of the review rounds that ran in the current phase.
+- No orphan findings: every finding of every severity, blocking or not, must be closed with exactly one disposition: `fixed` (evidence: the commit, or the revised spec delta or plan, that fixes it; for code, a green `Verify` after that commit), `rejected` (a reason, plus the verification result when the agent chose to verify it; verifying is the agent's call), `moved-to-change` (an open change of the project that will handle it; the finding appears in that change's context), `new-change` (a new change, not started, with the finding in its context package and `dependsOn` the current change, or `followUpOf` when it is closed) or `needs-shaping` (a Shaping opened with the finding as a source). Routing proposes a disposition; it does not close the finding.
+- Closing a finding does not mean the main agent fixes code itself: a `fixed` disposition comes from the normal fix work (the unit's build mode and fix loop); the main agent records the disposition.
+- A re-review (round N+1) of the same subject can open only when every finding of round N is closed; a round with no findings is clean.
+- `review-clean` and the open-findings read used by `change-lifecycle`'s `nextPhase` count open findings of every severity, per phase.
 - List reads for the UI (`30-platform.md` §1b): `listFindings(changeId)` returns rounds and findings with verdicts and rebuttals in one call, for the Ship gate.
 
 ### Acceptance criteria
 
 - Routing matches the rules for each finding kind.
 - `review-clean` fails after any new commit until a new round.
+- A non-blocking (minor or nit) finding without a disposition keeps `review-clean` failing and blocks the next round.
+- `rejected` without a reason, `moved-to-change` to a closed or unknown change, and `fixed` without evidence are refused.
+- Spec-review and plan-review findings, when the pack runs those reviews, follow the same closing rules as unit and whole-change review findings; a phase without a review is not blocked by the findings check.
 
 ### Open questions for the brainstorm
 
@@ -2415,6 +2428,7 @@ The change kind for work that changes no durable doc.
 
 ### In scope (approved)
 
+- Builds on a change created by `change-lifecycle` with a base name and a context package; there is no change kind.
 - Tools refuse any durable-doc delta for this kind; no size limit.
 - Flow: implement → `Verify` and review pass → PR → CI → merge.
 - Converts into a normal change when a spec change turns out to be needed.
@@ -2472,6 +2486,7 @@ Initialise or regenerate the durable docs from the codebase as a change.
 
 ### In scope (approved)
 
+- Builds on a change created by `change-lifecycle` with a base name and a context package; there is no change kind.
 - Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).
 - Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project ("Init specs" opens it).
 - Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.

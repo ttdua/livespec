@@ -114,6 +114,14 @@ attaching it to one needs evidence and the user's approval.
 | **review** | independent subagents always: whole-change reviewer, personas by tags, verifier per finding | findings routed: unit → reopened; needs decision → question; out of scope → follow-up; lowered standards → critical | latest round at `HEAD`, nothing blocking |
 | **ship** | main agent | durable docs table | **Ship gate** → PR → CI → Merge |
 
+**Moving between phases.** `nextPhase` validates the current phase's exit
+conditions and moves exactly one phase forward in the pinned pack (no jump).
+`returnToPhase` returns to any earlier phase with a reason. Which reviews run is
+the pack's choice. Wherever a review ran, every finding is closed (fixed,
+rejected with reason, moved to a change, new change, or needs shaping) before a
+re-review and before leaving the phase; an advisory reviewer's findings must
+still be closed.
+
 **Who builds each unit** (`inline` = the main agent, `subagent` = an
 implementer subagent), decided per unit when the plan is written:
 
