@@ -48,9 +48,9 @@ Blocked by: 1, 3, 4
 
 Blocked by: 1, 5
 
-- [ ] 6.1 Add the `changes` migrations in `compose.ts`, `ChangesToken` in `tokens.ts`, and bind the changes service in `wire.ts` with adapters over packs, projects, durable docs and the Input queue, plus injectable defaults for the other ports
-- [ ] 6.2 Put the change holder source first in the holder sources given to the pack guard and the packs service
-- [ ] 6.3 Add composition tests: container resolves the changes service with the `changes` migrations applied, started change holds the pack, data directory from before the `changes` migrations
+- [x] 6.1 Add the `changes` migrations in `compose.ts`, `ChangesToken` in `tokens.ts`, and bind the changes service in `wire.ts` with adapters over packs, projects, durable docs and the Input queue, plus injectable defaults for the other ports
+- [x] 6.2 Put the change holder source first in the holder sources given to the pack guard and the packs service
+- [x] 6.3 Add composition tests: container resolves the changes service with the `changes` migrations applied, started change holds the pack, data directory from before the `changes` migrations
 
 ## 7. Design docs for other changes
 
