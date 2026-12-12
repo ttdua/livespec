@@ -41,6 +41,7 @@ export type ChangeState =
       startedAt: Date;
       changeIterations: number;
       leftPlan: boolean;
+      phaseIterations: Readonly<Record<string, number>>;
     }>
   | Readonly<{
       stage: "closed";

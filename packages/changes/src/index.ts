@@ -3,3 +3,10 @@ export { validateNewChange, type NewChange, type InvalidChange } from "./domain/
 export { allocateName } from "./domain/names.ts";
 export { findCycle } from "./domain/dependencies.ts";
 export { slotOrder } from "./domain/slot-order.ts";
+export type { Decision, Facts, NewStep, Outcome } from "./domain/decision.ts";
+export * from "./domain/lifecycle.ts";
+export { exitIssues, type ExitFacts } from "./domain/exit-issues.ts";
+export { decideNextPhase, decideMerge, type MoveDecision } from "./domain/phase-moves.ts";
+export { decideReturn, type ReturnDecision, type ReturnInput } from "./domain/return.ts";
+export { deriveStatus, type StatusContext } from "./domain/status.ts";
+export { decideScope, scopeState } from "./domain/scope.ts";

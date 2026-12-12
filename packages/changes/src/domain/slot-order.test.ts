@@ -21,6 +21,7 @@ const started = (id: string, priority: Priority, hour: number, paused = false): 
     startedAt: new Date(Date.UTC(2026, 0, 1, hour)),
     changeIterations: 3,
     leftPlan: false,
+    phaseIterations: {},
   },
 });
 
