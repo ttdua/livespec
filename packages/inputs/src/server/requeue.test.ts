@@ -31,6 +31,16 @@ describe("requeue", () => {
     expect(await stateOf(t, b)).toBe("read");
     expect(await stateOf(t, c)).toBe("queued");
     expect(await kindsOf(t, a)).toEqual(["queued", "delivered", "requeued"]);
+
+    // The agent restarted: a fresh fake over the same store, idle session.
+    const fresh = await setupInputs({ db: t.deps.db });
+    try {
+      expect(await fresh.openSession("s-1")).toBe(s);
+      must(await fresh.delivery.deliver(s, { wake: true }));
+      expect(received(fresh, s)).toEqual([a, c]);
+    } finally {
+      await fresh.dispose();
+    }
   });
 
   test("Nothing to requeue", async () => {

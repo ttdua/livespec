@@ -65,15 +65,14 @@ describe("Delivery stops at a held Input", () => {
 
   test("Unknown held Input is ignored", async () => {
     const t = await setup();
-    const s = await t.openSession("s-1");
-    t.delivery.watch(s);
-    const read = await enqueue(t, s, "signal");
-    must(await t.delivery.deliver(s, { wake: true })); // read at turn start
-    await t.delivery.settled(s);
-    expect(await stateOf(t, read)).toBe("read");
+    const s = await t.openSession("s-1", "running");
+    const settled = await enqueue(t, s, "instruction");
+    must(await t.delivery.deliver(s, { wake: true }));
+    must(await t.queue.acknowledge(settled)); // no longer queued; the session keeps running
+    expect(await stateOf(t, settled)).toBe("acknowledged");
     const signal = await enqueue(t, s, "signal");
-    must(await t.delivery.deliver(s, { wake: true, holdAt: read }));
-    expect(received(t, s)).toEqual([read, signal]);
+    must(await t.delivery.deliver(s, { wake: true, holdAt: settled }));
+    expect(received(t, s)).toEqual([settled, signal]);
     expect(await stateOf(t, signal)).toBe("delivered");
   });
 });
