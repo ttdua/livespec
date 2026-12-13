@@ -89,10 +89,11 @@ export async function appendContext(
   note: string,
   actor: Actor,
 ): Promise<ChangeResult<Change>> {
+  const known = await readRepo(deps).get(id);
+  if (known !== undefined) span.setAttribute("project.id", known.projectId);
   const { value, events } = await transact(deps.db, deps.clock, (unit: ChangeUnit) =>
     appendContextInUnit(deps, unit, id, note, actor),
   );
-  if (value.ok) span.setAttribute("project.id", value.value.projectId);
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }

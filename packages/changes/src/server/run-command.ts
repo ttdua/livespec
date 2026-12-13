@@ -5,6 +5,7 @@ import {
   type ChangeId,
   type DomainError,
   type DomainEvent,
+  type ProjectId,
   type Result,
   type Span,
 } from "@livespec/contracts";
@@ -59,13 +60,13 @@ export function fromDecision(decision: Decision): Effect<Change> {
 
 const bumped = new WeakMap<ChangeUnit, Set<string>>();
 
-/** True the first time a project is seen in a unit: the board rises once per unit and project. */
-function firstBumpInUnit(uow: ChangeUnit, projectId: string): boolean {
+/** Bumps the board once per unit and project; the project is marked only after the bump. */
+async function bumpBoardOnce(repo: ChangeRepository, uow: ChangeUnit, projectId: ProjectId) {
   const seen = bumped.get(uow) ?? new Set<string>();
   bumped.set(uow, seen);
-  if (seen.has(projectId)) return false;
+  if (seen.has(projectId)) return;
+  await repo.bumpBoard(projectId);
   seen.add(projectId);
-  return true;
 }
 
 /** Appends `steps` after the change's last row, bumps the board and records `events`. */
@@ -78,7 +79,7 @@ export async function recordSteps(
   if (effect.steps.length > 0) {
     const last = (await repo.timeline(change.id)).at(-1)?.seq ?? 0;
     await repo.appendSteps(effect.steps.map((step, i) => ({ ...step, seq: last + 1 + i })));
-    if (firstBumpInUnit(uow, change.projectId)) await repo.bumpBoard(change.projectId);
+    await bumpBoardOnce(repo, uow, change.projectId);
   }
   for (const event of effect.events) uow.recordEvent(event);
 }

@@ -1,15 +1,37 @@
 import { idOf, ok } from "@livespec/contracts";
-import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+} from "@livespec/contracts/fakes";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact, type ModuleMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { afterEach, describe, expect, test } from "bun:test";
-import type { ChangesTables } from "../store/index.ts";
-import { changesMigrations } from "../store/index.ts";
+import { changesMigrations, sqliteChangeRepositories, type ChangesTables } from "../store/index.ts";
 import type { ChangeUnit } from "./deps.ts";
 import { appendContextInUnit, createInUnit, stagesInUnit } from "./in-unit.ts";
-import { P1, P2, codeOf, must, setupChanges, type Harness } from "./test-support.ts";
+import {
+  FakeGateStatus,
+  FakeInputSink,
+  FakeMainSessions,
+  FakePackFlows,
+  FakeProjectRules,
+  FakeSpecDeltas,
+  FakeStuckRequests,
+} from "../fakes/ports.ts";
+import type { ChangesServiceDeps } from "./deps.ts";
+import {
+  P1,
+  P2,
+  codeOf,
+  must,
+  recordingTracer,
+  setupChanges,
+  type Harness,
+} from "./test-support.ts";
 
 const callerMigrations: ModuleMigrations = {
   module: "callertest",
@@ -25,26 +47,37 @@ const callerMigrations: ModuleMigrations = {
 type CallerDb = OutboxTables & ChangesTables & { caller_t: { id: string } };
 
 let harness: Harness | undefined;
+const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await harness?.dispose();
   harness = undefined;
+  await Promise.all(disposers.splice(0).map((dispose) => dispose()));
 });
 
-/** The changes harness over a store that also has the caller's table. */
+/** A store with the changes and caller tables, and deps over fakes. */
 async function setup() {
-  const base = await setupChanges();
-  await base.dispose();
   const store = await createTestStore<CallerDb>({ modules: [changesMigrations, callerMigrations] });
+  disposers.push(() => store.dispose());
   const bus = new InMemoryEventBus();
-  const deps = {
-    ...base.deps,
+  const deps: ChangesServiceDeps = {
     db: store.db,
-    bus,
+    repos: sqliteChangeRepositories,
+    flows: new FakePackFlows(),
+    projects: new FakeProjectRules(),
+    deltas: new FakeSpecDeltas(),
+    gates: new FakeGateStatus(),
+    exitChecks: [],
+    signals: [],
+    sessions: new FakeMainSessions(),
+    inputs: new FakeInputSink(),
+    stuck: new FakeStuckRequests(),
     clock: new ManualClock(new Date("2026-12-20T10:00:00Z")),
     ids: new SequentialIdGenerator(),
+    bus,
+    logger: noopLogger,
+    tracer: recordingTracer(),
   };
   const run = <T>(work: (unit: ChangeUnit) => Promise<T>) => transact(store.db, deps.clock, work);
-  harness = { ...base, dispose: () => store.dispose() };
   return { deps, store, bus, run };
 }
 
@@ -66,7 +99,7 @@ describe("in-unit change writes", () => {
       throw new Error("boom");
     });
     await expect(failing).rejects.toThrow("boom");
-    const repo = (await import("../store/index.ts")).sqliteChangeRepositories(store.db);
+    const repo = sqliteChangeRepositories(store.db);
     expect(await repo.byProject(P1)).toEqual([]);
     expect(await repo.board(P1)).toBe(0);
     expect(bus.published).toEqual([]);
@@ -81,7 +114,7 @@ describe("in-unit change writes", () => {
     await publishAfterCommit(bus, events, deps.logger);
     expect(change.state.stage).toBe("not-started");
     expect(bus.published.map((e) => e.type)).toEqual(["change.created"]);
-    const repo = (await import("../store/index.ts")).sqliteChangeRepositories(store.db);
+    const repo = sqliteChangeRepositories(store.db);
     expect((await repo.timeline(change.id)).map((s) => s.kind)).toEqual(["created"]);
   });
 
@@ -91,7 +124,7 @@ describe("in-unit change writes", () => {
     expect(codeOf(value)).toBe("invalid-change");
     if (value.ok) throw new Error("expected refusal");
     expect(JSON.stringify(value.error.details)).toContain("name");
-    const repo = (await import("../store/index.ts")).sqliteChangeRepositories(store.db);
+    const repo = sqliteChangeRepositories(store.db);
     expect(await repo.byProject(P1)).toEqual([]);
     expect(await repo.board(P1)).toBe(0);
   });
@@ -122,7 +155,7 @@ describe("in-unit change writes", () => {
 
   test("several writes in one unit bump the board once", async () => {
     const { deps, store, run } = await setup();
-    const repo = (await import("../store/index.ts")).sqliteChangeRepositories(store.db);
+    const repo = sqliteChangeRepositories(store.db);
     const third = must((await run((u) => createInUnit(deps, u, named("third"), "user"))).value);
     const before = await repo.board(P1);
     await run(async (unit) => {

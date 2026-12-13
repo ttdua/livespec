@@ -508,6 +508,18 @@ describe("failures and tracing", () => {
     });
   });
 
+  test("a refused append is traced with project.id", async () => {
+    const h = await setup();
+    const change = await started(h, "ctx-span");
+    expect(codeOf(await h.service.appendContext(change.id, "late", "user"))).toBe("change-started");
+    const span = h.tracer.spans.findLast((s) => s.name === "changes.appendContext");
+    expect(span?.attributes).toMatchObject({
+      "change.id": change.id,
+      "project.id": P1,
+      "error.code": "change-started",
+    });
+  });
+
   test("a read runs in its own span", async () => {
     const h = await setup();
     await h.service.listChanges(P1);
