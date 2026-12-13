@@ -10,6 +10,7 @@ describe("session state machine", () => {
   });
   test("a failed launch fails the session", () => {
     expect(transition("starting", "launch-failed")).toBe("failed");
+    expect(transition("pending", "launch-failed")).toBe("failed");
   });
   test("an agent exit fails live sessions", () => {
     for (const s of ["starting", "idle", "running"] as const) {

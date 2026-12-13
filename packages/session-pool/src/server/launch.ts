@@ -15,6 +15,9 @@ import { watchSession } from "./watch.ts";
 
 type Outcome = ServeOutcome | { readonly failed: string };
 
+/** What a launch has done so far that a failure must undo. */
+type Progress = { agentCreated: boolean };
+
 async function created(core: PoolCore, rec: SessionRecord): Promise<void> {
   const { deps } = core;
   const current = await deps.repo.find(rec.id);
@@ -43,6 +46,7 @@ async function startAgent(
   starting: SessionRecord,
   decided: Decided,
   origin: string,
+  progress: Progress,
 ): Promise<Outcome> {
   const { deps } = core;
   const agent = (await deps.pools.listAgents()).find((a) => a.id === decided.model.agentId);
@@ -55,6 +59,7 @@ async function startAgent(
   );
   if (!assembled.ok) return { failed: assembled.error.code };
   const handle = await deps.port.create(assembled.value.request);
+  if (handle.ok) progress.agentCreated = true;
   if (core.flags.disposed) return "served";
   if (!handle.ok) return { failed: "unavailable" };
   const now = await deps.repo.find(starting.id);
@@ -80,7 +85,12 @@ async function startAgent(
   return "served";
 }
 
-async function launchSession(core: PoolCore, rec: SessionRecord, origin: string): Promise<Outcome> {
+async function launchSession(
+  core: PoolCore,
+  rec: SessionRecord,
+  origin: string,
+  progress: Progress,
+): Promise<Outcome> {
   const { deps } = core;
   const decided = await decisionFor(core, rec);
   if (decided === undefined) return "waiting";
@@ -98,7 +108,7 @@ async function launchSession(core: PoolCore, rec: SessionRecord, origin: string)
       deps.pools.slots.release(rec.id);
       return "dropped";
     }
-    return await startAgent(core, starting, decided, origin);
+    return await startAgent(core, starting, decided, origin, progress);
   } catch (error) {
     deps.logger.warn("session launch threw", { sessionId: rec.id, error: errorName(error) });
     return { failed: "unavailable" };
@@ -107,11 +117,31 @@ async function launchSession(core: PoolCore, rec: SessionRecord, origin: string)
 
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : "unknown");
 
-/** Ends a launch that failed after the slot was held: slot, token and state are released. */
-async function failLaunch(core: PoolCore, rec: SessionRecord, code: string): Promise<void> {
-  core.deps.logger.warn("session launch failed", { sessionId: rec.id, code });
-  const current = (await core.deps.repo.find(rec.id)) ?? rec;
-  await endSession(core, current, { event: "launch-failed", reason: "failed" });
+/**
+ * Ends a launch that failed after the slot was held: the agent session is closed when it was
+ * created, then slot, token and state are released. When even that cannot be stored the session
+ * stays `starting`; the next start's recovery fails and reopens it, so only a code is logged here.
+ */
+async function failLaunch(
+  core: PoolCore,
+  rec: SessionRecord,
+  code: string,
+  progress: Progress,
+): Promise<void> {
+  const { deps } = core;
+  deps.logger.warn("session launch failed", { sessionId: rec.id, code });
+  try {
+    if (progress.agentCreated) await deps.port.close(rec.id);
+    const current = (await deps.repo.find(rec.id)) ?? rec;
+    await endSession(core, current, { event: "launch-failed", reason: "failed" });
+  } catch (error) {
+    deps.pools.slots.release(rec.id);
+    deps.tokens.revoke(rec.id);
+    deps.logger.warn("session launch failure not stored", {
+      sessionId: rec.id,
+      error: errorName(error),
+    });
+  }
 }
 
 /** Serves one waiting launch under the session's chain; waits while there is no origin, model or slot. */
@@ -130,9 +160,10 @@ export function serveLaunch(core: PoolCore, s: SessionId): Promise<ServeOutcome>
       async (): Promise<
         { ok: true; value: ServeOutcome } | { ok: false; error: DomainError<string> }
       > => {
-        const outcome = await launchSession(core, rec, origin);
+        const progress: Progress = { agentCreated: false };
+        const outcome = await launchSession(core, rec, origin, progress);
         if (typeof outcome === "string") return ok(outcome);
-        await failLaunch(core, rec, outcome.failed);
+        await failLaunch(core, rec, outcome.failed, progress);
         return err(domainError(outcome.failed, "the agent session could not be created"));
       },
     );

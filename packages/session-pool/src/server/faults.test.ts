@@ -57,6 +57,45 @@ describe("throwing launch", () => {
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 
+  test("A throwing state write before starting fails the pending session", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    throwOnce(bed.repo, "setState");
+    const first = await openOk(bed, scoutRequest({ taskId: "a" }));
+    const second = await openOk(bed, scoutRequest({ taskId: "b" }));
+    await until(async () => (await stateOf(bed, first)) === "failed");
+    await until(async () => (await stateOf(bed, second)) === "idle");
+    expect(failedEnds()).toHaveLength(1);
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+  });
+
+  test("A throw after create closes the agent session", async () => {
+    bed = await createBed();
+    throwOnce(bed.repo, "setLaunch");
+    const id = await openOk(bed, scoutRequest());
+    await until(async () => (await stateOf(bed, id)) === "failed");
+    const state = await bed.port.state(id);
+    expect(state.ok && state.value).toBe("closed");
+  });
+
+  test("A failure that cannot be stored leaves the session starting and serves the others", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    throwOnce(bed.port, "create");
+    const original = bed.repo.setState.bind(bed.repo);
+    let stuck: string | undefined;
+    bed.repo.setState = async (id, state, patch) => {
+      if (state === "failed" && stuck === undefined) {
+        stuck = id;
+        throw new Error("store down");
+      }
+      return original(id, state, patch);
+    };
+    const first = await openOk(bed, scoutRequest({ taskId: "a" }));
+    const second = await openOk(bed, scoutRequest({ taskId: "b" }));
+    await until(async () => (await stateOf(bed, second)) === "idle");
+    expect(await stateOf(bed, first)).toBe("starting");
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+  });
+
   test("A launch that waits for a slot asks the decider once", async () => {
     bed = await createBed({ totalSessions: 1 });
     const blocker = await openIdle(bed, scoutRequest({ taskId: "a" }));
@@ -69,10 +108,11 @@ describe("throwing launch", () => {
       await Bun.sleep(5);
     }
     expect(await stateOf(bed, waiting)).toBe("pending");
-    expect(bed.decider.requests.length - before).toBeLessThanOrEqual(1);
+    // No candidate fits while the only slot is taken, so nothing is asked while waiting.
+    expect(bed.decider.requests.length - before).toBe(0);
     bed.port.finishTurn(blocker);
     await until(async () => (await stateOf(bed, waiting)) === "idle");
-    expect(bed.decider.requests.length - before).toBeLessThanOrEqual(1);
+    expect(bed.decider.requests.length - before).toBe(1);
   });
 
   test("A cached decision keeps the model chosen while waiting", async () => {

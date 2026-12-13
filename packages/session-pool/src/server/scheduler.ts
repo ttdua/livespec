@@ -78,11 +78,11 @@ export function createScheduler(
 
   return {
     requestWake(s, warmUntil) {
-      if (waiting.has(`wake:${s}`)) return;
+      const known = waiting.get(`wake:${s}`);
       waiting.set(`wake:${s}`, {
         kind: "wake",
         sessionId: s,
-        requestedAt: clock.now(),
+        requestedAt: known?.requestedAt ?? clock.now(),
         ...(warmUntil === null ? {} : { warmUntil }),
       });
     },
