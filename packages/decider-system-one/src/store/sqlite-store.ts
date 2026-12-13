@@ -1,10 +1,16 @@
 import { domainError, err, isRecord, ok } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
 import { EFFORT_SEED, validateParameters } from "../domain/effort-params.ts";
+import { TIER_SEED, validateTierParameters } from "../domain/tier-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
 import type { DeciderStore } from "../server/ports.ts";
-import { decisionToRow, entryToRow, parametersToRow } from "./rows.ts";
-import { parseStoredDecision, parseStoredEntry, parseStoredParameters } from "./parse-stored.ts";
+import { decisionToRow, entryToRow, parametersToRow, tierParametersToRow } from "./rows.ts";
+import {
+  parseStoredDecision,
+  parseStoredEntry,
+  parseStoredParameters,
+  parseStoredTierParameters,
+} from "./parse-stored.ts";
 import type { DecidersTables } from "./schema.ts";
 
 const DUPLICATE_CODES = ["SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"];
@@ -112,10 +118,36 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
       return ok(undefined);
     },
 
+    async getTierParameters(mode) {
+      const row = await db
+        .selectFrom("decider_tier_params")
+        .selectAll()
+        .where("mode", "=", mode)
+        .executeTakeFirst();
+      return row === undefined ? undefined : parseStoredTierParameters(row);
+    },
+
+    async saveTierParameters(p) {
+      const valid = validateTierParameters(p);
+      if (!valid.ok) return valid;
+      const { mode, ...fields } = tierParametersToRow(p);
+      await db
+        .insertInto("decider_tier_params")
+        .values({ mode, ...fields })
+        .onConflict((oc) => oc.column("mode").doUpdateSet(fields))
+        .execute();
+      return ok(undefined);
+    },
+
     async seed() {
       await db
         .insertInto("decider_effort_params")
         .values(EFFORT_SEED.map(parametersToRow))
+        .onConflict((oc) => oc.column("mode").doNothing())
+        .execute();
+      await db
+        .insertInto("decider_tier_params")
+        .values(TIER_SEED.map(tierParametersToRow))
         .onConflict((oc) => oc.column("mode").doNothing())
         .execute();
     },

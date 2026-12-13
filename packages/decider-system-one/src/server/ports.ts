@@ -2,6 +2,7 @@ import type { DomainError, ProjectMode, Result, ChangeId, SessionId } from "@liv
 import type { DeciderEntry, DeciderStrategy } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import type { TierParameters } from "../domain/tier-params.ts";
 
 /** Persistence of the decider list, effort parameters and recorded decisions. Never holds a key value. */
 export interface DeciderStore {
@@ -19,7 +20,10 @@ export interface DeciderStore {
   getParameters(mode: ProjectMode): Promise<EffortParameters | undefined>;
   /** Stores validated parameters; on `invalid-parameters` the stored values stay unchanged. */
   saveParameters(p: EffortParameters): Promise<Result<void, DomainError<"invalid-parameters">>>;
-  /** Writes `EFFORT_SEED` rows that are missing; never overwrites a stored row. */
+  getTierParameters(mode: ProjectMode): Promise<TierParameters | undefined>;
+  /** Stores validated tier cut points; on `invalid-parameters` the stored values stay unchanged. */
+  saveTierParameters(p: TierParameters): Promise<Result<void, DomainError<"invalid-parameters">>>;
+  /** Writes the missing `EFFORT_SEED` and `TIER_SEED` rows; never overwrites a stored row. */
   seed(): Promise<void>;
   /** Unique on `(sessionId, milestoneId)` when `milestoneId` is set. */
   insertDecision(r: DecisionRecord): Promise<Result<void, DomainError<"decision-exists">>>;
