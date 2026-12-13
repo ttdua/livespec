@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add optional `excludeTools` and `preamble` to `CreateSessionRequest` and the `permission` member to `SessionUpdate` in `packages/contracts/src/ports/agent-session/port.ts`; `ScriptedAgentSession` (`fake.ts`) records them, reports the preamble with the first received Input only, and can emit a permission update (scenarios "Excluded tools and preamble are recorded", "Permission update")
-- [ ] 1.2 Extend `describeAgentSessionContract` (`packages/contracts/src/testing/agent-session.ts`) with the preamble scenario, so every adapter runs it
-- [ ] 1.3 Add `session.activity {sessionId, version}` to `packages/contracts/src/events/catalog.ts` (project event), widen `input.state-changed.state` with `requeued`, update `catalog.test.ts` (38 types, sample scenario)
+- [x] 1.1 Add optional `excludeTools` and `preamble` to `CreateSessionRequest` and the `permission` member to `SessionUpdate` in `packages/contracts/src/ports/agent-session/port.ts`; `ScriptedAgentSession` (`fake.ts`) records them, reports the preamble with the first received Input only, and can emit a permission update (scenarios "Excluded tools and preamble are recorded", "Permission update")
+- [x] 1.2 Extend `describeAgentSessionContract` (`packages/contracts/src/testing/agent-session.ts`) with the preamble scenario, so every adapter runs it
+- [x] 1.3 Add `session.activity {sessionId, version}` to `packages/contracts/src/events/catalog.ts` (project event), widen `input.state-changed.state` with `requeued`, update `catalog.test.ts` (38 types, sample scenario)
 
 ## 2. Inputs: hold and requeue
 
