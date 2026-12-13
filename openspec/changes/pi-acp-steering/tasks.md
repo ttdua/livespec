@@ -76,6 +76,6 @@ Blocked by: none
 
 Blocked by: 4
 
-- [ ] 6.1 Make pi-acp's RPC timeout overridable for tests only, following the `PI_ACP_TEST_PANIC_ON_PROMPT` precedent: `PI_ACP_TEST_RPC_TIMEOUT_MS` (read once; absent or invalid keeps 10 s); document it next to the other test variables in `crates/pi-acp/README.md` › Testing
-- [ ] 6.2 Black-box test `steer_timeout_is_a_runtime_failure`: a fixture whose `steer` is never answered, the adapter spawned with a short timeout; the steer answers `-32005`, the running turn still ends with one prompt response
-- [ ] 6.3 Extend `tests/real_pi.rs` (still `#[ignore]` + `PI_ACP_REAL_PI=1`) with `steer_reaches_a_running_real_pi_turn`: start a turn that runs a slow tool, steer it, assert `injected` and that the final answer reflects the steer; run it once against the local pi and record the result in apply.md
+- [x] 6.1 Make pi-acp's RPC timeout overridable for tests only, following the `PI_ACP_TEST_PANIC_ON_PROMPT` precedent: `PI_ACP_TEST_RPC_TIMEOUT_MS` (read once; absent or invalid keeps 10 s); document it next to the other test variables in `crates/pi-acp/README.md` › Testing
+- [x] 6.2 Black-box test `steer_timeout_is_a_runtime_failure`: a fixture whose `steer` is never answered, the adapter spawned with a short timeout; the steer answers `-32005`, the running turn still ends with one prompt response
+- [x] 6.3 Extend `tests/real_pi.rs` (still `#[ignore]` + `PI_ACP_REAL_PI=1`) with `steer_reaches_a_running_real_pi_turn`: start a turn that runs a slow tool, steer it, assert `injected` and that the final answer reflects the steer; run it once against the local pi and record the result in apply.md
