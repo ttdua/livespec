@@ -1,3 +1,7 @@
+## Purpose
+
+Defines `@livespec/prompts`, the instruction texts of every livespec agent session, laid out for the prompt cache: a role prompt per session role (role section, reviewer personas, one shared protocol, the commit rule, the rule that livespec owns the real work over workflow pack methods, and a pointer to the role's core skill) that stays byte-identical for the same role; phase entry messages sent on every phase entry with the phase facts, what the phase kind asks, outputs in livespec, the pack's notes and the phase's pack skills named `owner/repo:skill`; task packets for subagents; untrusted data blocks; seven core `livespec-*` skills; pure renderers that return validation issues instead of throwing; one prompt set version guarded by a fingerprint; and the pack notes of the bundled `addyosmani/agent-skills` pack.
+
 ## ADDED Requirements
 
 ### Requirement: Prompts package
