@@ -202,7 +202,7 @@
 - Opt-in during a turn → `steering::steer_opt_in_or_null_meta_during_turn_is_injected`
 - Several text blocks → `steering::steer_joins_text_blocks`
 - Steer after the turn's end began → `steering::steer_after_turn_end_began`
-- pi gone during a turn → unit test `steering::tests::closed_runtime_maps_to_not_running` (the open-gate case), plus `steering::steer_after_pi_exit_requires_prompt` (black-box, after the crashed turn answered)
+- pi gone during a turn → unit test `steering::tests::steer_to_a_gone_pi_in_an_open_gate_is_not_running` (renamed during apply) (the open-gate case), plus `steering::steer_after_pi_exit_requires_prompt` (black-box, after the crashed turn answered)
 - Prompt during a turn is still refused → `steering::prompt_during_turn_still_refused` (and the existing `turn_streaming::prompt_during_turn_is_rejected`)
 - Unsupported idle behaviour → `steering::steer_unsupported_idle_behavior`
 - Empty prompt → `steering::steer_empty_prompt`
