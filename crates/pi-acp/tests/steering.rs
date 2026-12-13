@@ -1,0 +1,284 @@
+//! Black-box tests: `_session/steering` against a running turn, idle
+//! sessions, invalid params and closed sessions.
+
+mod common;
+
+use common::{
+    AdapterProcess, call, frames_until_response, notify, open_session, prompt_params, request,
+    spawn_initialized, stdin_lines, stdin_types, temp_dir,
+};
+use serde_json::{Value, json};
+
+fn start(tag: &str, fixture: &str) -> (AdapterProcess, std::path::PathBuf, String) {
+    let dir = temp_dir(tag);
+    let mut p = spawn_initialized(&dir, fixture, &[]);
+    let session = open_session(&mut p, 2, &dir);
+    (p, dir, session)
+}
+
+fn text_blocks(texts: &[&str]) -> Value {
+    Value::Array(
+        texts
+            .iter()
+            .map(|t| json!({"type": "text", "text": t}))
+            .collect(),
+    )
+}
+
+/// Send `_session/steering` and return the response frame with `id`.
+fn steer(p: &mut AdapterProcess, id: u64, session: &str, prompt: Value, meta: Value) -> Value {
+    let mut params = json!({"sessionId": session, "prompt": prompt});
+    if !meta.is_null() {
+        params["_meta"] = meta;
+    }
+    p.send_json(&request(id, "_session/steering", params));
+    frames_until_response(p, id).1
+}
+
+/// Start a prompt and wait for its first update (the turn is running).
+fn start_turn(p: &mut AdapterProcess, id: u64, session: &str) {
+    p.send_json(&request(id, "session/prompt", prompt_params(session, "go")));
+    let first = p.next_frame();
+    assert_eq!(first["method"], json!("session/update"), "{first}");
+}
+
+fn end_turn(p: &mut AdapterProcess, id: u64) -> Value {
+    frames_until_response(p, id).1
+}
+
+fn code(frame: &Value) -> i64 {
+    frame["error"]["code"]
+        .as_i64()
+        .unwrap_or_else(|| panic!("no error: {frame}"))
+}
+
+const PROMPT_REQUIRED: fn() -> Value =
+    || json!({"outcome": "promptRequired", "reason": "noRunningTurn"});
+
+fn steer_messages(dir: &std::path::Path) -> Vec<String> {
+    stdin_lines(dir)
+        .iter()
+        .filter(|l| l["type"] == json!("steer"))
+        .map(|l| l["message"].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+fn cancel(p: &mut AdapterProcess, session: &str) {
+    notify(p, "session/cancel", json!({"sessionId": session}));
+}
+
+#[test]
+fn steer_running_turn_is_injected() {
+    let (mut p, dir, session) = start("steer-run", "steer-turn.jsonl");
+    start_turn(&mut p, 3, &session);
+    p.send_json(&request(
+        4,
+        "_session/steering",
+        json!({"sessionId": session, "prompt": text_blocks(&["use the staging database"])}),
+    ));
+    let mut frames = Vec::new();
+    let mut answered = Vec::new();
+    while answered.len() < 2 {
+        let frame = p.next_frame();
+        if frame.get("method").is_none() {
+            answered.push(frame["id"].clone());
+        }
+        frames.push(frame);
+    }
+    assert_eq!(answered, [json!(4), json!(3)], "steer answered first");
+    let responses: Vec<&Value> = frames
+        .iter()
+        .filter(|f| f.get("id") == Some(&json!(3)))
+        .collect();
+    assert_eq!(responses.len(), 1);
+    assert_eq!(responses[0]["result"]["stopReason"], json!("end_turn"));
+    let steered = frames.iter().find(|f| f["id"] == json!(4)).unwrap();
+    assert_eq!(steered["result"], json!({"outcome": "injected"}));
+    assert_eq!(steer_messages(&dir), ["use the staging database"]);
+    let types = stdin_types(&dir);
+    let steer_at = types.iter().position(|t| t == "steer").expect("steer sent");
+    let stats_at = types.iter().position(|t| t == "get_session_stats").unwrap();
+    assert!(steer_at < stats_at);
+}
+
+#[test]
+fn steer_idle_requires_prompt() {
+    let (mut p, dir, session) = start("steer-idle", "steer-turn.jsonl");
+    let frame = steer(&mut p, 3, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(frame["result"], PROMPT_REQUIRED());
+    assert!(!stdin_types(&dir).contains(&"steer".to_string()));
+    p.assert_no_frame_soon();
+}
+
+#[test]
+fn steer_idle_with_opt_in() {
+    let (mut p, _dir, session) = start("steer-idle-opt", "steer-turn.jsonl");
+    let meta = json!({"steering": {"idleBehavior": "promptRequired"}});
+    let frame = steer(&mut p, 3, &session, text_blocks(&["x"]), meta);
+    assert_eq!(frame["result"], PROMPT_REQUIRED());
+}
+
+#[test]
+fn steer_opt_in_or_null_meta_during_turn_is_injected() {
+    let (mut p, _dir, session) = start("steer-optin", "steer-two.jsonl");
+    start_turn(&mut p, 3, &session);
+    let meta = json!({"steering": {"idleBehavior": "promptRequired"}});
+    let a = steer(&mut p, 4, &session, text_blocks(&["a"]), meta);
+    assert_eq!(a["result"], json!({"outcome": "injected"}), "{a}");
+    p.send_json(&request(
+        5,
+        "_session/steering",
+        json!({"sessionId": session, "prompt": text_blocks(&["b"]), "_meta": null}),
+    ));
+    let b = frames_until_response(&p, 5).1;
+    assert_eq!(b["result"], json!({"outcome": "injected"}), "{b}");
+    assert_eq!(
+        end_turn(&mut p, 3)["result"]["stopReason"],
+        json!("end_turn")
+    );
+}
+
+#[test]
+fn steer_joins_text_blocks() {
+    let (mut p, dir, session) = start("steer-join", "steer-turn.jsonl");
+    start_turn(&mut p, 3, &session);
+    let prompt = json!([
+        {"type": "text", "text": "a"},
+        {"type": "resource_link", "uri": "file:///x", "name": "x"},
+        {"type": "text", "text": "b"}
+    ]);
+    let frame = steer(&mut p, 4, &session, prompt, Value::Null);
+    assert_eq!(frame["result"], json!({"outcome": "injected"}));
+    end_turn(&mut p, 3);
+    assert_eq!(steer_messages(&dir), ["a\nb"]);
+}
+
+#[test]
+fn prompt_during_turn_still_refused() {
+    let (mut p, _dir, session) = start("steer-prompt", "steer-turn.jsonl");
+    start_turn(&mut p, 3, &session);
+    p.send_json(&request(
+        4,
+        "session/prompt",
+        prompt_params(&session, "again"),
+    ));
+    let refused = frames_until_response(&p, 4).1;
+    assert_eq!(code(&refused), -32003);
+    let frame = steer(&mut p, 5, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(frame["result"], json!({"outcome": "injected"}));
+    end_turn(&mut p, 3);
+}
+
+#[test]
+fn steer_unsupported_idle_behavior() {
+    let (mut p, dir, session) = start("steer-bad-idle", "steer-turn.jsonl");
+    let meta = json!({"steering": {"idleBehavior": "startNewTurn"}});
+    let frame = steer(&mut p, 3, &session, text_blocks(&["x"]), meta);
+    assert_eq!(code(&frame), -32602);
+    assert!(!stdin_types(&dir).contains(&"steer".to_string()));
+}
+
+#[test]
+fn steer_empty_prompt() {
+    let (mut p, dir, session) = start("steer-empty", "steer-guarded.jsonl");
+    start_turn(&mut p, 3, &session);
+    let frame = steer(&mut p, 4, &session, json!([]), Value::Null);
+    assert_eq!(code(&frame), -32602);
+    cancel(&mut p, &session);
+    assert_eq!(
+        end_turn(&mut p, 3)["result"]["stopReason"],
+        json!("cancelled")
+    );
+    assert!(!stdin_types(&dir).contains(&"steer".to_string()));
+}
+
+#[test]
+fn steer_unknown_session() {
+    let (mut p, _dir, _session) = start("steer-unknown", "steer-turn.jsonl");
+    let frame = steer(&mut p, 3, "nope", text_blocks(&["x"]), Value::Null);
+    assert_eq!(code(&frame), -32602);
+}
+
+#[test]
+fn steer_closed_session() {
+    let (mut p, _dir, session) = start("steer-closed", "steer-turn.jsonl");
+    call(&mut p, 3, "session/close", json!({"sessionId": session}));
+    let frame = steer(&mut p, 4, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(code(&frame), -32002);
+    assert_eq!(frame["error"]["data"], json!({"sessionId": session}));
+}
+
+#[test]
+fn steer_closed_id_after_restart() {
+    let (mut p, dir, session) = start("steer-restart", "steer-turn.jsonl");
+    call(&mut p, 3, "session/close", json!({"sessionId": session}));
+    drop(p);
+    let mut fresh = spawn_initialized(&dir, "steer-turn.jsonl", &[]);
+    let frame = steer(&mut fresh, 2, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(code(&frame), -32602);
+}
+
+#[test]
+fn steer_after_resume_is_injected() {
+    let (mut p, dir, session) = start("steer-resume", "steer-resumable.jsonl");
+    call(&mut p, 3, "session/close", json!({"sessionId": session}));
+    let resumed = call(
+        &mut p,
+        4,
+        "session/resume",
+        json!({"sessionId": session, "cwd": dir, "mcpServers": []}),
+    );
+    assert!(resumed.get("result").is_some(), "{resumed}");
+    start_turn(&mut p, 5, &session);
+    let frame = steer(&mut p, 6, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(frame["result"], json!({"outcome": "injected"}));
+    end_turn(&mut p, 5);
+}
+
+#[test]
+fn steer_refused_by_pi() {
+    let (mut p, _dir, session) = start("steer-refused", "steer-refused.jsonl");
+    start_turn(&mut p, 3, &session);
+    let frame = steer(&mut p, 4, &session, text_blocks(&["/ext"]), Value::Null);
+    assert_eq!(code(&frame), -32005);
+    let message = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("extension commands are not allowed"),
+        "{message}"
+    );
+    let done = end_turn(&mut p, 3);
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
+}
+
+#[test]
+fn steer_after_pi_exit_requires_prompt() {
+    let dir = temp_dir("steer-exit");
+    let gate = dir.join("crash.gate");
+    std::fs::write(&gate, b"crash\n").unwrap();
+    let gate_str = gate.display().to_string();
+    let mut p = spawn_initialized(
+        &dir,
+        "steer-crash.jsonl",
+        &[
+            ("FAKE_PI_EXIT_GATE", gate_str.as_str()),
+            ("FAKE_PI_EXIT_CODE", "1"),
+        ],
+    );
+    let session = open_session(&mut p, 2, &dir);
+    p.send_json(&request(3, "session/prompt", prompt_params(&session, "hi")));
+    let done = frames_until_response(&p, 3).1;
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
+    let frame = steer(&mut p, 4, &session, text_blocks(&["x"]), Value::Null);
+    assert_eq!(frame["result"], PROMPT_REQUIRED());
+    let again = frames_until_response_after_prompt(&mut p, &session);
+    assert_eq!(again["result"]["stopReason"], json!("end_turn"), "{again}");
+}
+
+fn frames_until_response_after_prompt(p: &mut AdapterProcess, session: &str) -> Value {
+    p.send_json(&request(
+        5,
+        "session/prompt",
+        prompt_params(session, "again"),
+    ));
+    frames_until_response(p, 5).1
+}

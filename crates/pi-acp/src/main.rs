@@ -15,6 +15,7 @@ mod session;
 mod session_meta;
 mod sessions;
 mod sink;
+mod steering;
 mod telemetry;
 mod translator;
 mod transport;

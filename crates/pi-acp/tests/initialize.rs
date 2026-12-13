@@ -25,6 +25,7 @@ fn initialize_advertises_capabilities_with_supported_pi() {
             },
             "agentInfo": {"name": "pi-acp", "version": env!("CARGO_PKG_VERSION")},
             "authMethods": [],
+            "_meta": {"steering": {"supported": true}},
         })
     );
 }
@@ -65,4 +66,13 @@ fn initialize_fails_when_version_unparseable() {
     assert_eq!(frame["error"]["code"], json!(-32004));
     let msg = frame["error"]["message"].as_str().unwrap_or_default();
     assert!(msg.contains("banana"), "{msg}");
+}
+
+#[test]
+fn initialize_advertises_steering() {
+    let frame = init(&[("PI_ACP_PI_BIN", FAKE_PI_BIN), ("FAKE_PI_VERSION", "1.8.0")]);
+    assert_eq!(
+        frame["result"]["_meta"]["steering"]["supported"],
+        json!(true)
+    );
 }

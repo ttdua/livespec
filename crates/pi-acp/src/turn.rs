@@ -16,6 +16,7 @@ use crate::extension_ui::{self, UiKind};
 use crate::rpc;
 use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
+use crate::steering::SteeringGate;
 use crate::translator::Translator;
 use crate::turn_trace::TurnTrace;
 use crate::usage::{self, TurnUsage};
@@ -38,6 +39,8 @@ pub struct TurnState {
     pub cancel_requested: AtomicBool,
     /// pi reported, or a turn produced, at least one assistant message.
     pub had_messages: AtomicBool,
+    /// Serializes `_session/steering` against the end of a turn.
+    pub steering: SteeringGate,
 }
 
 pub struct Turn {
@@ -49,6 +52,8 @@ pub struct Turn {
     pub cwd: PathBuf,
     pub sink: SessionSink,
     pub trace: TurnTrace,
+    /// Token from [`SteeringGate::open`] for this turn.
+    pub steer_token: u64,
 }
 
 /// How the event stream of a turn ended.
@@ -65,6 +70,12 @@ struct Outcome {
 impl Turn {
     pub async fn run(mut self) {
         let result = self.drive().await;
+        let pi_exited = matches!(&result, Ok(ended) if ended.pi_exited);
+        // Close the steering gate on every path, before the answer.
+        self.state
+            .steering
+            .finish(self.steer_token, &self.runtime, &self.sink, pi_exited)
+            .await;
         let Turn {
             request_id,
             lease,
@@ -118,6 +129,7 @@ impl Turn {
             (false, false) => (StopReason::EndTurn, SpanStatus::Ok),
         };
         Ok(Ended {
+            pi_exited: outcome.pi_exited,
             response: json!({
                 "stopReason": stop_reason,
                 "_meta": {"piAcp": {"usage": outcome.usage.to_meta()}},
@@ -186,6 +198,7 @@ impl Turn {
 
 /// A settled turn: the `session/prompt` result and the trace status.
 struct Ended {
+    pi_exited: bool,
     response: Value,
     status: SpanStatus,
 }

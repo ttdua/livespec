@@ -1,7 +1,7 @@
 //! The session table and the per-session requests: open, resume,
 //! close, config changes, prompts and cancellation.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::config_options;
 use crate::rpc::{self, codes, parse_params};
 use crate::session::{Session, session_not_found};
+use crate::steering::{SteerOutcome, parse_steer_request};
 use crate::turn::{Turn, prompt_text};
 use crate::turn_trace::TurnTrace;
 
@@ -24,11 +25,15 @@ pub struct Sessions {
     /// Sessions announced by the response being sent; their idle drains
     /// start once that response is queued.
     announced: Vec<String>,
+    /// Ids closed by `session/close` (or a failed resume), so a steer
+    /// can tell them from ids never opened.
+    closed: HashSet<String>,
 }
 
 impl Sessions {
     /// Add an opened session; its idle drain starts after the response.
     pub fn insert(&mut self, session_id: String, session: Session) {
+        self.closed.remove(&session_id);
         self.announced.push(session_id.clone());
         self.open.insert(session_id, session);
     }
@@ -75,6 +80,7 @@ impl Sessions {
         let request: CloseSessionRequest = parse_params("session/close", params)?;
         let session_id = request.session_id.to_string();
         if self.close_if_open(&session_id).await {
+            self.closed.insert(session_id);
             Ok(())
         } else {
             Err(session_not_found(&session_id))
@@ -131,6 +137,7 @@ impl Sessions {
             session.respawn().await?;
         }
         session.turn.cancel_requested.store(false, Ordering::SeqCst);
+        let steer_token = session.turn.steering.open().await;
         let trace = TurnTrace::continue_from(request.meta.as_ref());
         let hub = trace.hub();
         let sink = session.sink.clone();
@@ -143,7 +150,9 @@ impl Sessions {
             cwd: session.spec.cwd.clone(),
             sink: session.sink.clone(),
             trace,
+            steer_token,
         };
+        let watch = (Arc::clone(&session.turn), session.runtime.clone());
         // Polled on the turn's hub, so a panic is reported under the
         // turn's trace. A panicked turn has released its lease while
         // unwinding; the request is still answered.
@@ -153,10 +162,49 @@ impl Sessions {
                 && e.is_panic()
             {
                 eprintln!("pi-acp: turn panicked; answering with an internal error");
+                let (state, runtime) = watch;
+                state
+                    .steering
+                    .finish(steer_token, &runtime, &sink, false)
+                    .await;
                 sink.respond(rpc::error_response(id, AcpError::internal_error()));
             }
         });
         Ok(())
+    }
+
+    /// Remember `session_id` as closed (a resume closed it, then failed).
+    pub fn mark_closed(&mut self, session_id: &str) {
+        self.closed.insert(session_id.to_owned());
+    }
+
+    /// `_session/steering`: steer the running turn, or tell the client to
+    /// send a prompt when there is none.
+    pub async fn steer(&mut self, params: Value) -> Result<Value, AcpError> {
+        let request = parse_steer_request(params)?;
+        let Some(session) = self.open.get(&request.session_id) else {
+            return Err(if self.closed.contains(&request.session_id) {
+                session_not_found(&request.session_id)
+            } else {
+                AcpError::new(
+                    codes::INVALID_PARAMS,
+                    format!("unknown session: {}", request.session_id),
+                )
+            });
+        };
+        let outcome = session
+            .turn
+            .steering
+            .steer(&session.runtime, &session.sink, &request.message)
+            .await;
+        match outcome {
+            SteerOutcome::NotRunning => Ok(json!({
+                "outcome": "promptRequired",
+                "reason": "noRunningTurn",
+            })),
+            SteerOutcome::Queued | SteerOutcome::Handled => Ok(json!({"outcome": "injected"})),
+            SteerOutcome::Refused(e) => Err(AcpError::from(e)),
+        }
     }
 
     /// `session/cancel`: flag the running turn (if any) and send pi
