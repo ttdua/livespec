@@ -33,12 +33,12 @@ Blocked by: 1
 
 Blocked by: 1, 4
 
-- [ ] 5.1 Fake ACP agent process in `packages/session-pool/src/testing/` exported through `fakeAcpAgentCommand` (scenario file: capabilities, steering flag, config options, scripted turns and updates, permission requests, load replay, exit), modelled on `packages/model-pools/test/fixtures/fake-acp-agent.ts`
-- [ ] 5.2 Protocol seam `acp/protocol.ts` and the v1 implementation over `@agentclientprotocol/sdk@2.13.0`; agent process spawn with the filtered environment plus `piAcpEnv`; `initialize` without client capabilities; profile selection (`pi`, `default`)
-- [ ] 5.3 Create and resume: MCP transport filter with warnings, profile `_meta` (pi: `excludeTools`, `skills`, never `tools`), model and `thought_level` selection by category, reattach by `resume` or `load` with replay suppressed
-- [ ] 5.4 Turns: one prompt in flight, steering by `_session/steering` when advertised, hold-and-continue otherwise, one `turn-started`/`turn-ended` per turn with summed usage, preamble on the first prompt, trace `_meta` from the propagator, interrupt keeps held Inputs, close, process exit
-- [ ] 5.5 Permission requests answered by the domain policy and emitted as `permission` updates; update mapping (message, tool-call, warning)
-- [ ] 5.6 Run `describeAgentSessionContract` against the adapter and the fake agent, plus the adapter scenarios of the `session-pool` spec
+- [x] 5.1 Fake ACP agent process in `packages/session-pool/src/testing/` exported through `fakeAcpAgentCommand` (scenario file: capabilities, steering flag, config options, scripted turns and updates, permission requests, load replay, exit), modelled on `packages/model-pools/test/fixtures/fake-acp-agent.ts`
+- [x] 5.2 Protocol seam `acp/protocol.ts` and the v1 implementation over `@agentclientprotocol/sdk@2.13.0`; agent process spawn with the filtered environment plus `piAcpEnv`; `initialize` without client capabilities; profile selection (`pi`, `default`)
+- [x] 5.3 Create and resume: MCP transport filter with warnings, profile `_meta` (pi: `excludeTools`, `skills`, never `tools`), model and `thought_level` selection by category, reattach by `resume` or `load` with replay suppressed
+- [x] 5.4 Turns: one prompt in flight, steering by `_session/steering` when advertised, hold-and-continue otherwise, one `turn-started`/`turn-ended` per turn with summed usage, preamble on the first prompt, trace `_meta` from the propagator, interrupt keeps held Inputs, close, process exit
+- [x] 5.5 Permission requests answered by the domain policy and emitted as `permission` updates; update mapping (message, tool-call, warning)
+- [x] 5.6 Run `describeAgentSessionContract` against the adapter and the fake agent, plus the adapter scenarios of the `session-pool` spec
 
 ## 6. Pool service
 
