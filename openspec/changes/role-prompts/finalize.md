@@ -16,7 +16,7 @@
 - **Branch**: `change/role-prompts`
 - **Base branch**: `main`
 - **Final state**: `pr-updated` (fast-forwarded to `role-prompts` at `2a27e27`; pushed to `origin`, which creates the remote branch on the first push)
-- **PR URL**: `N/A` (no PR existed at finalize; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/156` (opened at finalize: `feat(prompts): add versioned role prompts with stable cache prefixes`)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated after the PR prompt if a PR is opened)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/156#issuecomment-7664415571)
 
 ---
 
@@ -49,6 +49,6 @@
 
 ## Next step
 
-Wait for PR code review once a PR is open; the logic pre-review happened at the plan gate. After approval, run `/opsx-archive` on `change/role-prompts`, so its commits land on this branch. Push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in `main`.
+Wait for PR code review on #156; the logic pre-review happened at the plan gate. After approval, run `/opsx-archive` on `change/role-prompts`, so its commits land on this branch. Push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive in `main`.
 
 Before archive, resolve verify warning W2: add the `goal`/`doneWhen` refusals to the spec. Fix W1 as well: design D1 and the Contracts row say `@livespec/packs` is a dependency, but the code has it as a devDependency.
