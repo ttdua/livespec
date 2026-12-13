@@ -38,9 +38,9 @@ Blocked by: 1, 2
 
 Blocked by: 4
 
-- [ ] 5.1 Add migration `deciders_tier_params`: table `decider_tier_params` and nullable `tier` and `answered_by` columns on `decider_decisions` (`store/migrations.ts`, `schema.ts`), with the migration test
-- [ ] 5.2 Add `getTierParameters` / `saveTierParameters` to `DeciderStore` and seed the tier rows in `seed()`, in the SQLite store and the in-memory fake
-- [ ] 5.3 Store and parse the session tier block and `answeredBy` (`rows.ts`, `parse-stored.ts`) and extend `testing/store-contract.ts` for both stores
+- [x] 5.1 Add migration `deciders_tier_params`: table `decider_tier_params` and nullable `tier` and `answered_by` columns on `decider_decisions` (`store/migrations.ts`, `schema.ts`), with the migration test
+- [x] 5.2 Add `getTierParameters` / `saveTierParameters` to `DeciderStore` and seed the tier rows in `seed()`, in the SQLite store and the in-memory fake
+- [x] 5.3 Store and parse the session tier block and `answeredBy` (`rows.ts`, `parse-stored.ts`) and extend `testing/store-contract.ts` for both stores
 
 ## 6. Decider service: session decision with tier scoring
 
