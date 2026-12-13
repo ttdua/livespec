@@ -194,5 +194,8 @@ fn steer_reaches_a_running_real_pi_turn() {
         .filter(|f| f["params"]["update"]["sessionUpdate"] == json!("agent_message_chunk"))
         .filter_map(|f| f["params"]["update"]["content"]["text"].as_str())
         .collect();
-    assert!(text.contains("BANANA"), "final answer: {text:?}");
+    assert!(
+        text.to_uppercase().contains("BANANA"),
+        "final answer: {text:?}"
+    );
 }

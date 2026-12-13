@@ -214,4 +214,4 @@ bash turn, sends `_session/steering` about 2 s after the first tool call and
 checks the answer is `injected`, the turn ends with `end_turn` and the final
 answer contains the steered word.
 
-Without `PI_ACP_REAL_PI=1` the tests skip. It runs in a temp directory.
+Without `PI_ACP_REAL_PI=1` the tests skip. Both tests run in a temp directory.

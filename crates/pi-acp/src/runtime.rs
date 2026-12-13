@@ -185,7 +185,7 @@ impl PiRuntime {
     /// Returns the response's `data` (`Null` when absent).
     ///
     /// # Errors
-    /// `Closed` when pi went away, `Timeout` after [`RPC_TIMEOUT`],
+    /// `Closed` when pi went away, `Timeout` after the RPC timeout ([`RPC_TIMEOUT`] unless a test overrides it),
     /// `CommandFailed` when pi answered `success: false`.
     pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
         self.call_within(rpc_timeout(), command, fields).await
@@ -229,7 +229,7 @@ impl PiRuntime {
     /// Send `command` without awaiting a response.
     ///
     /// # Errors
-    /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
+    /// `Closed` when the write fails, `Timeout` after the RPC timeout ([`RPC_TIMEOUT`] unless a test overrides it).
     pub async fn notify(&self, command: &str, fields: Value) -> Result<(), RuntimeError> {
         self.send(&command_frame(&self.next_id(), command, fields))
             .await
@@ -239,7 +239,7 @@ impl PiRuntime {
     /// which carries pi's own id).
     ///
     /// # Errors
-    /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
+    /// `Closed` when the write fails, `Timeout` after the RPC timeout ([`RPC_TIMEOUT`] unless a test overrides it).
     pub async fn send(&self, frame: &Value) -> Result<(), RuntimeError> {
         let command = frame.get("type").and_then(Value::as_str).unwrap_or("frame");
         timeout(rpc_timeout(), self.write(frame, command))
