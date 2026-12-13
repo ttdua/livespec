@@ -17,17 +17,17 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 3.1 `SessionTokens.clear()` in `packages/mcp/src/services/session-tokens.ts` with test "Clear invalidates every token"
+- [x] 3.1 `SessionTokens.clear()` in `packages/mcp/src/services/session-tokens.ts` with test "Clear invalidates every token"
 
 ## 4. Session pool package scaffold, domain and store
 
 Blocked by: 1
 
-- [ ] 4.1 Create `packages/session-pool` (`@livespec/session-pool`, entries `.`, `./server`, `./acp`, `./fakes`, `./testing`; deps pinned exactly), add it to `apps/web` dependencies, add `tests/repo/session-pool-entries.test.ts` and `tests/repo/session-pool-guard.test.ts` (domain imports neither Kysely nor the ACP SDK)
-- [ ] 4.2 Domain: session record and state machine (`pending`, `starting`, `idle`, `running`, `closed`, `failed`; live states), subject, generation
-- [ ] 4.3 Domain: permission policy (ordered reasons, deepest existing parent resolution behind a `PathResolver` port, role kinds) with every "Permission policy" scenario
-- [ ] 4.4 Domain: scheduler ordering (wakes before launches, warm first with the 30-minute horizon, change slot order then Shaping), milestone eligibility, usage mapping (`usage` / `_meta.piAcp.usage`), stop-reason mapping, activity coalescing (consecutive messages of a turn)
-- [ ] 4.5 `sessions` migration set (`sessions`, `session_milestones`, `session_activity`) and the session repository (SQLite and in-memory) with a shared repository contract suite in `./testing`
+- [x] 4.1 Create `packages/session-pool` (`@livespec/session-pool`, entries `.`, `./server`, `./acp`, `./fakes`, `./testing`; deps pinned exactly), add it to `apps/web` dependencies, add `tests/repo/session-pool-entries.test.ts` and `tests/repo/session-pool-guard.test.ts` (domain imports neither Kysely nor the ACP SDK)
+- [x] 4.2 Domain: session record and state machine (`pending`, `starting`, `idle`, `running`, `closed`, `failed`; live states), subject, generation
+- [x] 4.3 Domain: permission policy (ordered reasons, deepest existing parent resolution behind a `PathResolver` port, role kinds) with every "Permission policy" scenario
+- [x] 4.4 Domain: scheduler ordering (wakes before launches, warm first with the 30-minute horizon, change slot order then Shaping), milestone eligibility, usage mapping (`usage` / `_meta.piAcp.usage`), stop-reason mapping, activity coalescing (consecutive messages of a turn)
+- [x] 4.5 `sessions` migration set (`sessions`, `session_milestones`, `session_activity`) and the session repository (SQLite and in-memory) with a shared repository contract suite in `./testing`
 
 ## 5. ACP adapter with the pi profile
 
