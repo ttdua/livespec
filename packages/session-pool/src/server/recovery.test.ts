@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { domainError, err, type SessionId } from "@livespec/contracts";
+import { ScriptedAgentSession } from "@livespec/contracts/fakes";
+import { createBed, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
+import {
+  CHANGE,
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  openOk,
+  scoutRequest,
+  stateOf,
+  tokenOf,
+  until,
+} from "./support.ts";
+
+const beds: Bed[] = [];
+afterEach(async () => {
+  for (const b of beds.splice(0).toReversed()) {
+    await b.pool.dispose();
+    await b.dispose();
+  }
+});
+
+/** A restart: a second pool over the same store; `fresh` swaps in a new agent port. */
+async function restart(first: Bed, fresh: boolean): Promise<Bed> {
+  await first.pool.dispose();
+  // A killed agent process: the scripted session ends, nobody listens any more.
+  for (const s of await first.repo.listLive()) await first.port.close(s.id);
+  const port = fresh ? new ScriptedAgentSession() : first.port;
+  const next = await createBed({ continueFrom: { ...first.shared, port }, originSet: false });
+  beds.push(next);
+  return next;
+}
+
+async function started(): Promise<{ bed: Bed; id: SessionId }> {
+  const bed = await createBed();
+  beds.push(bed);
+  const id = await openIdle(bed, mainRequest());
+  return { bed, id };
+}
+
+describe("recovery", () => {
+  test("Restart delivers unread Inputs once", async () => {
+    const { bed, id } = await started();
+    const oldToken = tokenOf(bed, id);
+    await enqueueOk(bed, id, "instruction", "first, read");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    // Steered into the running turn: delivered, not read yet.
+    await enqueueOk(bed, id, "instruction", "delivered unread");
+    await until(() => bed.port.delivered(id).length === 2);
+    // Queued behind the running turn without going through the pool: stays queued.
+    await bed.queue.enqueue({
+      projectId: PROJECT,
+      sessionId: id,
+      class: "instruction",
+      text: "queued",
+      idempotencyKey: "queued-1",
+    });
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(() => next.port.delivered(id).length === 2);
+    expect(next.port.delivered(id).map((d) => d.text)).toEqual(["delivered unread", "queued"]);
+    expect(await next.queue.list({ sessionId: id }, { states: ["read"] })).toHaveLength(2);
+    expect(next.port.requestOf(id)?.preamble).toBeUndefined();
+    expect(next.tokens.resolve(oldToken)).toBeUndefined();
+    expect(next.tokens.resolve(tokenOf(next, id))?.sessionId).toBe(id);
+    await Bun.sleep(30);
+    expect(next.port.delivered(id)).toHaveLength(2);
+  });
+
+  test("Failed resume keeps Inputs", async () => {
+    const { bed, id } = await started();
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    await enqueueOk(bed, id, "instruction", "unread");
+    await until(() => bed.port.delivered(id).length === 2);
+    const next = await restart(bed, true);
+    next.port.resume = async () => err(domainError("unavailable", "agent says no"));
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "failed");
+    expect(
+      next.bus.published.some((e) => e.type === "session.ended" && e.payload.reason === "failed"),
+    ).toBe(true);
+    const unread = await next.queue.list({ sessionId: id }, { states: ["queued", "delivered"] });
+    expect(unread).toHaveLength(1);
+  });
+
+  test("Pending sessions wait for slots again", async () => {
+    const bed = await createBed({ originSet: false });
+    beds.push(bed);
+    const id = await openOk(bed, scoutRequest());
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "idle");
+  });
+
+  test("Starting sessions are failed and opened again", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, mainRequest());
+    await bed.repo.setState(id, "starting");
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "failed");
+    const views = await next.pool.listSessions({ changeId: CHANGE });
+    await until(async () => {
+      const all = await next.pool.listSessions({
+        changeId: CHANGE,
+      });
+      return all.length === 2 && all.some((v) => v.id !== id && v.state === "idle");
+    });
+    expect(views.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("dispose during start", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const create = bed.port.create.bind(bed.port);
+    bed.port.create = async (req) => {
+      await gate;
+      return create(req);
+    };
+    const id = await openOk(bed, mainRequest());
+    await until(async () => (await stateOf(bed, id)) === "starting");
+    const disposing = bed.pool.dispose();
+    release();
+    await disposing;
+    expect(["starting", "failed", "pending"]).toContain((await stateOf(bed, id)) ?? "");
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(async () => {
+      const all = await next.pool.listSessions({
+        changeId: CHANGE,
+      });
+      return all.some((v) => v.state === "idle");
+    });
+    expect(await stateOf(next, id)).toBe("failed");
+  });
+
+  test("Updates after dispose do not fail the session", async () => {
+    const { bed, id } = await started();
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    await bed.pool.dispose();
+    bed.port.emit(id, {
+      kind: "turn-ended",
+      reason: "failed",
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    });
+    bed.port.emit(id, { kind: "exited", code: 137 });
+    await Bun.sleep(30);
+    expect(await stateOf(bed, id)).toBe("running");
+    expect(bed.bus.published.some((e) => e.type === "session.ended")).toBe(false);
+    const next = await restart(bed, false);
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) !== "running");
+    expect(await stateOf(next, id)).toBe("idle");
+  });
+});

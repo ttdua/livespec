@@ -13,9 +13,7 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
   const { deps } = core;
   const failed = async (code: string) => {
     deps.logger.warn("session resume failed", { sessionId: rec.id, code });
-    await endSession(core, rec, { event: "launch-failed", reason: "failed" }).catch(
-      () => undefined,
-    );
+    await endSession(core, rec, { event: "agent-exited", reason: "failed" });
   };
   const agentId = rec.agentId;
   const model = rec.model;
