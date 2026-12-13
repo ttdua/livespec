@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
+  CHANGE,
   enqueueOk,
   mainRequest,
   openIdle,
@@ -44,6 +45,29 @@ describe("milestones", () => {
     await until(() => bed.port.delivered(id).length === 2);
     expect((await bed.repo.find(id))?.effort).toBe("high");
     expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["work", "phase two"]);
+  });
+
+  test("The effort decision is linked to the milestone", async () => {
+    const id = await mainOn({});
+    answer("high");
+    const input = await enqueueOk(bed, id, "instruction", "linked", { kind: "phase", id: "m-5" });
+    await until(() => bed.port.delivered(id).length === 1);
+    const stored = await bed.repo.milestoneOf(input.id);
+    const decision = (await bed.deciderStore.listDecisions(CHANGE)).find(
+      (d) => d.kind === "effort",
+    );
+    expect(stored?.outcome).toBe("changed");
+    expect(decision).toBeDefined();
+    expect(stored?.decisionId).toBe(decision?.id ?? "missing");
+  });
+
+  test("A milestone kept without a decision has no decision id", async () => {
+    const id = await mainOn({ models: [{ id: "model-a", breaksCache: true }] });
+    const input = await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-2" });
+    await until(() => bed.port.delivered(id).length === 1);
+    const stored = await bed.repo.milestoneOf(input.id);
+    expect(stored?.outcome).toBe("kept");
+    expect(stored?.decisionId).toBeNull();
   });
 
   test("Flagged model is never changed", async () => {

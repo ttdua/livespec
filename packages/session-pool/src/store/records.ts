@@ -11,6 +11,8 @@ import type {
 import type { Work } from "@livespec/decider";
 import type { ActivityRow, Milestone, PoolSessionState, SessionSubject } from "../domain/values.ts";
 
+export type SessionPack = { readonly versionId: string; readonly phaseId: string };
+
 export type SessionRecord = {
   readonly id: SessionId;
   readonly projectId: ProjectId;
@@ -22,6 +24,10 @@ export type SessionRecord = {
   readonly cwd: string;
   readonly work: Work;
   readonly phaseKind: PhaseKind | null;
+  /** The skill pack version and phase the session was opened with. */
+  readonly pack: SessionPack | null;
+  /** Record id of the decision that chose model and effort. */
+  readonly decisionId: string | null;
   readonly agentId: AgentId | null;
   readonly model: ModelRef | null;
   readonly effort: Effort | null;
@@ -46,6 +52,7 @@ export type NewSession = Pick<
   | "cwd"
   | "work"
   | "phaseKind"
+  | "pack"
   | "createdAt"
 >;
 
@@ -54,6 +61,7 @@ export type LaunchFacts = {
   readonly modelId: string;
   readonly effort: Effort;
   readonly agentSessionId: string;
+  readonly decisionId: string | null;
 };
 
 export type StatePatch = {
@@ -69,6 +77,8 @@ export type StoredMilestone = {
   readonly sessionId: SessionId;
   readonly milestone: Milestone;
   readonly outcome: MilestoneOutcome | null;
+  /** Record id of the effort decision, null when the policy kept without one. */
+  readonly decisionId: string | null;
   readonly decidedAt: Date | null;
 };
 
@@ -96,7 +106,12 @@ export type SessionRepository = {
   /** Rows with `seq` greater than `after`, ascending, at most `limit`. */
   activity(id: SessionId, after: number, limit: number): Promise<readonly ActivityRow[]>;
   saveMilestone(m: { inputId: InputId; sessionId: SessionId; milestone: Milestone }): Promise<void>;
-  decideMilestone(inputId: InputId, outcome: MilestoneOutcome, at: Date): Promise<void>;
+  decideMilestone(
+    inputId: InputId,
+    outcome: MilestoneOutcome,
+    at: Date,
+    decisionId: string | null,
+  ): Promise<void>;
   milestoneOf(inputId: InputId): Promise<StoredMilestone | undefined>;
   /** The oldest milestone of the session that has no outcome yet. */
   pendingMilestone(sessionId: SessionId): Promise<StoredMilestone | undefined>;

@@ -1,29 +1,27 @@
 import type { Effort, ModelRef, SessionId } from "@livespec/contracts";
 
-/** The model and effort chosen for a launch. */
-export type Decided = { readonly model: ModelRef; readonly effort: Effort };
-
-/** What the opener asked for that the stored session row does not keep. */
-export type LaunchIntent = {
-  readonly pack?: { readonly versionId: string; readonly phaseId: string };
-  /** Kept until the launch succeeds, so a launch waiting for a slot decides once. */
-  readonly decided?: Decided;
+/** The model and effort chosen for a launch, with the record of the decision. */
+export type Decided = {
+  readonly model: ModelRef;
+  readonly effort: Effort;
+  readonly decisionId: string | null;
 };
 
-/** In-memory by design: a pending session reopened after a restart launches without them. */
+/**
+ * In-memory by design: the decision of a launch that waits for a slot, so the decider list is
+ * asked once. Everything else a launch needs is in the stored row.
+ */
 export type LaunchIntents = {
-  set(s: SessionId, i: LaunchIntent): void;
-  get(s: SessionId): LaunchIntent;
+  decision(s: SessionId): Decided | undefined;
   keepDecision(s: SessionId, decided: Decided): void;
   forget(s: SessionId): void;
 };
 
 export function createLaunchIntents(): LaunchIntents {
-  const intents = new Map<SessionId, LaunchIntent>();
+  const decisions = new Map<SessionId, Decided>();
   return {
-    set: (s, i) => void intents.set(s, i),
-    get: (s) => intents.get(s) ?? {},
-    keepDecision: (s, decided) => void intents.set(s, { ...intents.get(s), decided }),
-    forget: (s) => void intents.delete(s),
+    decision: (s) => decisions.get(s),
+    keepDecision: (s, decided) => void decisions.set(s, decided),
+    forget: (s) => void decisions.delete(s),
   };
 }

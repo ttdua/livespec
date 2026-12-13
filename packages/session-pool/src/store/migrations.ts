@@ -18,6 +18,8 @@ export const sessionsMigrations: ModuleMigrations = {
             cwd text not null,
             work text not null,
             phase_kind text,
+            pack text,
+            decision_id text,
             agent_id text,
             model_id text,
             effort text,
@@ -42,6 +44,7 @@ export const sessionsMigrations: ModuleMigrations = {
             kind text not null,
             milestone_id text not null,
             outcome text,
+            decision_id text,
             decided_at text
           )
         `.execute(trx);

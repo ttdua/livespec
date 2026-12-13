@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err } from "@livespec/contracts";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
-import { mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
+import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -24,6 +24,21 @@ describe("launch", () => {
     expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
     expect(bed.port.requestOf(id)?.effort).toBe("medium");
     expect(bed.decider.requests).toHaveLength(1);
+  });
+
+  test("Decision is linked to the session", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b" }] });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-b"),
+      effort: "medium",
+      reason: "fits",
+    });
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    const recorded = await bed.deciderStore.listDecisions(CHANGE);
+    const decision = recorded.find((d) => d.kind === "session");
+    expect(decision).toBeDefined();
+    expect((await bed.repo.find(id))?.decisionId).toBe(decision?.id ?? "missing");
   });
 
   test("Every decider fails", async () => {

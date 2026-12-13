@@ -27,6 +27,7 @@ export function inMemorySessionRepository(): SessionRepository {
 
   const fresh = (s: NewSession): SessionRecord => ({
     ...s,
+    decisionId: null,
     agentId: null,
     model: null,
     effort: null,
@@ -74,6 +75,7 @@ export function inMemorySessionRepository(): SessionRepository {
         model: { agentId: f.agentId, modelId: f.modelId },
         effort: f.effort,
         agentSessionId: f.agentSessionId,
+        decisionId: f.decisionId,
       });
     },
     async setEffort(id, effort) {
@@ -107,11 +109,11 @@ export function inMemorySessionRepository(): SessionRepository {
     },
     async saveMilestone(m) {
       if (milestones.has(m.inputId)) return;
-      milestones.set(m.inputId, { ...m, outcome: null, decidedAt: null });
+      milestones.set(m.inputId, { ...m, outcome: null, decidedAt: null, decisionId: null });
     },
-    async decideMilestone(inputId, outcome, at) {
+    async decideMilestone(inputId, outcome, at, decisionId) {
       const m = milestones.get(inputId);
-      if (m !== undefined) milestones.set(inputId, { ...m, outcome, decidedAt: at });
+      if (m !== undefined) milestones.set(inputId, { ...m, outcome, decidedAt: at, decisionId });
     },
     milestoneOf: async (inputId) => milestones.get(inputId),
     async pendingMilestone(sessionId) {

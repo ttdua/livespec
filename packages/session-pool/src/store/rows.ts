@@ -20,6 +20,8 @@ const workSchema = v.custom<Work>(
   "invalid work",
 );
 
+const packSchema = v.object({ versionId: v.string(), phaseId: v.string() });
+
 const iso = (d: Date): string => d.toISOString();
 const date = (owner: string, text: string): Date => {
   const d = new Date(text);
@@ -60,6 +62,8 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     cwd: r.cwd,
     work: parseStoredJson(workSchema, r.work, `${owner} work`),
     phaseKind: r.phase_kind === null ? null : pick(PHASE_KINDS, owner, "phase kind", r.phase_kind),
+    pack: r.pack === null ? null : parseStoredJson(packSchema, r.pack, `${owner} pack`),
+    decisionId: r.decision_id,
     agentId,
     model: agentId === null || r.model_id === null ? null : { agentId, modelId: r.model_id },
     effort: r.effort === null ? null : pick(EFFORTS, owner, "effort", r.effort),
@@ -93,6 +97,7 @@ export function rowToMilestone(r: SessionMilestonesTable): StoredMilestone {
     sessionId: storedId("session", owner, r.session_id),
     milestone: { kind: pick(MILESTONE_KINDS, owner, "kind", r.kind), id: r.milestone_id },
     outcome: r.outcome === null ? null : pick(OUTCOMES, owner, "outcome", r.outcome),
+    decisionId: r.decision_id,
     decidedAt: r.decided_at === null ? null : date(owner, r.decided_at),
   };
 }

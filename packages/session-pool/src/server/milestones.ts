@@ -26,8 +26,9 @@ async function decideOnce(
   core: PoolCore,
   m: StoredMilestone,
   outcome: MilestoneOutcome,
+  decisionId: string | null = null,
 ): Promise<void> {
-  await core.deps.repo.decideMilestone(m.inputId, outcome, core.deps.clock.now());
+  await core.deps.repo.decideMilestone(m.inputId, outcome, core.deps.clock.now(), decisionId);
 }
 
 /**
@@ -54,13 +55,16 @@ export async function firstOpenMilestone(
   return undefined;
 }
 
+/** The new level when the decision changes it, and the record of the decision when one was made. */
+type Asked = { readonly level?: Effort; readonly decisionId: string | null };
+
 async function askEffort(
   core: PoolCore,
   rec: SessionRecord,
   m: StoredMilestone,
   current: Effort,
   model: ModelRef,
-): Promise<Effort | undefined> {
+): Promise<Asked> {
   const { deps } = core;
   const offered = await deps.pools.offeredEfforts(model);
   const ctx: DecisionContext = {
@@ -86,9 +90,12 @@ async function askEffort(
     },
     ctx,
   );
-  if (!decided.ok) return undefined;
+  if (!decided.ok) return { decisionId: null };
   const choice = decided.value.value;
-  return choice.noop || choice.level === current ? undefined : choice.level;
+  const decisionId = decided.value.recordId === "" ? null : decided.value.recordId;
+  return choice.noop || choice.level === current
+    ? { decisionId }
+    : { level: choice.level, decisionId };
 }
 
 /** Decides the milestone once: asks for an effort, sends it when it differs, stores it. */
@@ -110,23 +117,23 @@ export async function applyMilestone(
         await decideOnce(core, m, "kept");
         return ok(undefined);
       }
-      const level = await askEffort(core, rec, m, current, rec.model);
+      const { level, decisionId } = await askEffort(core, rec, m, current, rec.model);
       if (level === undefined) {
-        await decideOnce(core, m, "kept");
+        await decideOnce(core, m, "kept", decisionId);
         return ok(undefined);
       }
       const sent = await deps.port.setEffort(rec.id, level);
       if (!sent.ok) {
         deps.logger.warn("effort change failed", { sessionId: rec.id, code: sent.error.code });
         span.setAttribute("error.code", sent.error.code);
-        await decideOnce(core, m, "failed");
+        await decideOnce(core, m, "failed", decisionId);
         return ok(undefined);
       }
       await deps.repo.setEffort(rec.id, level);
       const live = core.live.get(rec.id);
       if (live !== undefined) live.effortChanged = true;
       await appendEffort(core, rec, { from: current, to: level });
-      await decideOnce(core, m, "changed");
+      await decideOnce(core, m, "changed", decisionId);
       return ok(undefined);
     },
   );

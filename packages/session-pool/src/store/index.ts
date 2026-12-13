@@ -4,6 +4,7 @@ export type {
   LaunchFacts,
   MilestoneOutcome,
   NewSession,
+  SessionPack,
   SessionRecord,
   SessionRepository,
   StatePatch,

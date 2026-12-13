@@ -75,10 +75,6 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
     recentScores: [],
   });
   if (!rules.ok) return undefined;
-  let chosen: Pick<Decided, "model" | "effort"> = {
-    model: rules.value.model,
-    effort: rules.value.effort,
-  };
   const req = request(r, settings, candidates);
   const ctx: DecisionContext = {
     projectId: r.projectId,
@@ -93,7 +89,11 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
     highest: "max",
   };
   const decided = await deps.deciders.decideSession(req, ctx, () => rules.value);
-  if (decided.ok) chosen = { model: decided.value.value.model, effort: decided.value.value.effort };
+  const chosen = decided.ok ? decided.value.value : rules.value;
   const offered = await deps.pools.offeredEfforts(chosen.model);
-  return { model: chosen.model, effort: clampEffort(chosen.effort, offered) };
+  return {
+    model: chosen.model,
+    effort: clampEffort(chosen.effort, offered),
+    decisionId: decided.ok ? decided.value.recordId : null,
+  };
 }

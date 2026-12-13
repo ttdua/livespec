@@ -24,7 +24,7 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
     await failResume(core, rec, "agent-missing");
     return;
   }
-  const assembled = await assemble(core, { rec, agent, model, effort, intent: {} }, origin);
+  const assembled = await assemble(core, { rec, agent, model, effort }, origin);
   if (!assembled.ok) {
     await failResume(core, rec, assembled.error.code);
     return;

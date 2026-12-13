@@ -33,7 +33,7 @@ async function created(core: PoolCore, rec: SessionRecord): Promise<void> {
 
 /** The decision of this launch: kept from an earlier wait, or asked once and kept. */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
-  const kept = core.intents.get(rec.id).decided;
+  const kept = core.intents.decision(rec.id);
   if (kept !== undefined) return kept;
   const decided = await decideLaunch(core, rec);
   if (decided !== undefined) core.intents.keepDecision(rec.id, decided);
@@ -51,10 +51,9 @@ async function startAgent(
   const { deps } = core;
   const agent = (await deps.pools.listAgents()).find((a) => a.id === decided.model.agentId);
   if (agent === undefined) return { failed: "unavailable" };
-  const intent = core.intents.get(starting.id);
   const assembled = await assemble(
     core,
-    { rec: starting, agent, model: decided.model, effort: decided.effort, intent },
+    { rec: starting, agent, model: decided.model, effort: decided.effort },
     origin,
   );
   if (!assembled.ok) return { failed: assembled.error.code };
@@ -78,6 +77,7 @@ async function startAgent(
     modelId: decided.model.modelId,
     effort: decided.effort,
     agentSessionId: handle.value.agentSessionId,
+    decisionId: decided.decisionId,
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
   watchSession(core, starting.id);

@@ -41,6 +41,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           cwd: s.cwd,
           work: JSON.stringify(s.work),
           phase_kind: s.phaseKind,
+          pack: s.pack === null ? null : JSON.stringify(s.pack),
           state: "pending",
           created_at: toIso(s.createdAt),
         })
@@ -101,6 +102,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           model_id: f.modelId,
           effort: f.effort,
           agent_session_id: f.agentSessionId,
+          decision_id: f.decisionId,
         })
         .where("id", "=", id)
         .execute();
@@ -184,10 +186,10 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .execute();
     },
 
-    async decideMilestone(inputId, outcome, at) {
+    async decideMilestone(inputId, outcome, at, decisionId) {
       await db
         .updateTable("session_milestones")
-        .set({ outcome, decided_at: toIso(at) })
+        .set({ outcome, decided_at: toIso(at), decision_id: decisionId })
         .where("input_id", "=", inputId)
         .execute();
     },

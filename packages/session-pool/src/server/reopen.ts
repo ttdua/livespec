@@ -21,6 +21,7 @@ export async function reopen(
       cwd: rec.cwd,
       work: rec.work,
       phaseKind: rec.phaseKind,
+      pack: rec.pack,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {

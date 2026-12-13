@@ -69,6 +69,29 @@ describe("recovery", () => {
     expect(next.port.delivered(id)).toHaveLength(2);
   });
 
+  test("A restart resumes on the stored decision without asking the decider", async () => {
+    const { bed, id } = await started();
+    const stored = await bed.repo.find(id);
+    const asked = bed.decider.requests.length;
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "idle");
+    expect(next.decider.requests).toHaveLength(asked);
+    expect((await next.repo.find(id))?.decisionId).toBe(stored?.decisionId ?? "missing");
+    expect(stored?.decisionId).not.toBeNull();
+  });
+
+  test("Pending session keeps its pack after a restart", async () => {
+    const bed = await createBed({ originSet: false });
+    beds.push(bed);
+    const pack = { versionId: "v1", phaseId: "build" };
+    const id = await openOk(bed, mainRequest({ pack }));
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "idle");
+    expect(next.skills.requests).toEqual([expect.objectContaining({ sessionId: id, pack })]);
+  });
+
   test("Failed resume keeps Inputs", async () => {
     const { bed, id } = await started();
     await enqueueOk(bed, id, "instruction", "go");

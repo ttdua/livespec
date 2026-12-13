@@ -41,10 +41,10 @@ export async function openSession(
       cwd: r.cwd,
       work: r.work,
       phaseKind: r.phaseKind ?? null,
+      pack: r.pack ?? null,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
-      core.intents.set(stored.session.id, r.pack === undefined ? {} : { pack: r.pack });
       core.scheduler.requestLaunch(stored.session.id, launchOrderOf(stored.session));
       core.kick();
     }

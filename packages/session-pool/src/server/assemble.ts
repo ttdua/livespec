@@ -14,7 +14,6 @@ import { renderRolePrompt } from "@livespec/prompts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import type { LaunchIntent } from "./intents.ts";
 
 const READ_ONLY_ROLES: readonly SessionRole[] = ["shaping", "scout", "reviewer", "verifier"];
 const WRITE_TOOLS = ["edit", "write"];
@@ -30,7 +29,6 @@ type Target = {
   readonly agent: WorkerAgent;
   readonly model: ModelRef;
   readonly effort: Effort;
-  readonly intent: LaunchIntent;
 };
 
 const unavailable = (message: string): DomainError<"unavailable"> =>
@@ -67,7 +65,7 @@ export async function assemble(
     agentId: agent.id,
     role: rec.role,
     ...(rec.phaseKind === null ? {} : { phaseKind: rec.phaseKind }),
-    ...(t.intent.pack === undefined ? {} : { pack: t.intent.pack }),
+    ...(rec.pack === null ? {} : { pack: rec.pack }),
     delivery: agent.skillDelivery,
     worktreeDir: rec.cwd,
   });

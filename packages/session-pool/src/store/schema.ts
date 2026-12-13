@@ -12,6 +12,9 @@ export interface SessionsTable {
   cwd: string;
   work: string;
   phase_kind: string | null;
+  /** JSON `{versionId, phaseId}`. */
+  pack: string | null;
+  decision_id: string | null;
   agent_id: string | null;
   model_id: string | null;
   effort: string | null;
@@ -30,6 +33,7 @@ export interface SessionMilestonesTable {
   kind: string;
   milestone_id: string;
   outcome: string | null;
+  decision_id: string | null;
   decided_at: string | null;
 }
 

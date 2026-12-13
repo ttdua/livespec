@@ -21,6 +21,7 @@ function newSession(over: Partial<NewSession> = {}): NewSession {
     cwd: "/w",
     work: { kind: "main", phase: "build", areas: [], ui: false },
     phaseKind: "build",
+    pack: null,
     createdAt: at(counter),
     ...over,
   };
@@ -55,6 +56,7 @@ export function describeSessionRepositoryContract(
         expect(added).toBe(true);
         expect(session).toEqual({
           ...s,
+          decisionId: null,
           agentId: null,
           model: null,
           effort: null,
@@ -66,6 +68,14 @@ export function describeSessionRepositoryContract(
           endReason: null,
         });
         expect(await repo.find(s.id)).toEqual(session);
+      }));
+
+    test("a pack is stored with the session", () =>
+      withRepo(async (repo) => {
+        const pack = { versionId: "v1", phaseId: "build" };
+        const { session } = await repo.insert(newSession({ pack }));
+        expect(session.pack).toEqual(pack);
+        expect((await repo.find(session.id))?.pack).toEqual(pack);
       }));
 
     test("find of an unknown id is undefined", () =>
@@ -110,6 +120,7 @@ export function describeSessionRepositoryContract(
           modelId: "m/x",
           effort: "medium",
           agentSessionId: "as-1",
+          decisionId: "d-1",
         });
         await repo.setEffort(session.id, "high");
         await repo.setState(session.id, "idle", { warmUntil: at(100) });
@@ -117,6 +128,7 @@ export function describeSessionRepositoryContract(
         expect(found?.model).toEqual({ agentId, modelId: "m/x" });
         expect(found?.effort).toBe("high");
         expect(found?.agentSessionId).toBe("as-1");
+        expect(found?.decisionId).toBe("d-1");
         expect(found?.state).toBe("idle");
         expect(found?.warmUntil).toEqual(at(100));
         await repo.setState(session.id, "closed", { endedAt: at(200), endReason: "closed" });
@@ -200,9 +212,11 @@ export function describeSessionRepositoryContract(
         });
         expect((await repo.milestoneOf(inputId))?.milestone).toEqual(milestone);
         expect((await repo.pendingMilestone(session.id))?.inputId).toBe(inputId);
-        await repo.decideMilestone(inputId, "changed", at(9));
+        expect((await repo.milestoneOf(inputId))?.decisionId).toBeNull();
+        await repo.decideMilestone(inputId, "changed", at(9), "d-7");
         const decided = await repo.milestoneOf(inputId);
         expect(decided?.outcome).toBe("changed");
+        expect(decided?.decisionId).toBe("d-7");
         expect(decided?.decidedAt).toEqual(at(9));
         expect(await repo.pendingMilestone(session.id)).toBeUndefined();
       }));
@@ -220,7 +234,7 @@ export function describeSessionRepositoryContract(
           });
         }
         if (i1 === undefined) throw new Error("unreachable");
-        await repo.decideMilestone(i1, "kept", at(1));
+        await repo.decideMilestone(i1, "kept", at(1), null);
         expect((await repo.pendingMilestone(session.id))?.inputId).toBe(i2);
         expect(await repo.milestoneOf(idOf("input", "none"))).toBeUndefined();
       }));
