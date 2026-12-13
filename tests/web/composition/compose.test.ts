@@ -635,6 +635,23 @@ describe("composeApp", () => {
     expect(rows).toEqual([]);
   });
 
+  test("Data directory from before the mcp migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeBeforeScopeReport,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
   test("Pack switch guard is wired", async () => {
     const holders = new InMemoryHolderSource();
     app = await compose(config(), { holderSources: [holders] });
