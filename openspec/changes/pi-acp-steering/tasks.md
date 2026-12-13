@@ -22,23 +22,23 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add fixtures for:
+- [x] 2.1 Add fixtures for:
   - a steer taken mid-turn (user `message_start` / `message_end` after `__wait_for__: "steer"`);
   - a steer never taken;
   - `clear_queue` returning a follow-up;
   - a cancelled turn with a pending steer;
   - a turn whose `get_session_stats` goes unanswered, so the end-of-turn window stays open for 2 s;
   - a crash with a pending steer, then a second turn
-- [ ] 2.2 Write failing tests in `tests/steering.rs`:
+- [x] 2.2 Write failing tests in `tests/steering.rs`:
   - "Steered message is reported when taken", "Steer consumed by an input handler", "Handled and queued steers in one turn";
   - "Steer not taken before the turn settles", "Follow-ups survive the cleanup", "Cancelled turn with a pending steer", "Turn without steers", "Steer after the turn's end began"
-- [ ] 2.3 In `Turn::stream` (`src/turn.rs`):
+- [x] 2.3 In `Turn::stream` (`src/turn.rs`):
   - skip the turn's first user `message_end`;
   - for each later one, while `outstanding > 0`, send a `user_message_chunk` with its text and decrement under the gate lock (design D2). Keep `src/translator.rs` agent-only, or add a small helper there for the chunk
-- [ ] 2.4 Implement `SteeringGate::finish` and call it right after the stream ends, before the usage update and the prompt response. It closes the gate; when `outstanding > 0`, pi did not exit and the session is not closed, it:
+- [x] 2.4 Implement `SteeringGate::finish` and call it right after the stream ends, before the usage update and the prompt response. It closes the gate; when `outstanding > 0`, pi did not exit and the session is not closed, it:
   - calls `clear_queue` and sends any returned follow-ups back with `follow_up`;
   - logs failures without failing the turn (design D4)
-- [ ] 2.5 Make the group 2 tests pass; check that the existing `tests/turn_streaming.rs`, `tests/crash_resume.rs` and `tests/session_lifecycle.rs` stay green
+- [x] 2.5 Make the group 2 tests pass; check that the existing `tests/turn_streaming.rs`, `tests/crash_resume.rs` and `tests/session_lifecycle.rs` stay green
 
 ## 3. Docs and gate
 
