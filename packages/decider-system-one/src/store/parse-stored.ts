@@ -59,20 +59,17 @@ const tierParamsRow = v.object({
   frontier_min: v.nullable(finite),
 });
 
-const TIER_RULES = [
-  "cut",
-  "answered-tier",
-  "answered-model",
-  "tier-down",
-  "frontier",
-  "below-threshold",
-  "fix-round-four",
-] as const satisfies readonly (SessionTierRule | ModelRule)[];
-
-/** Fails typecheck when a rule is added to `SessionTierRule` or `ModelRule` but not to `TIER_RULES`. */
-type MissingTierRule = Exclude<SessionTierRule | ModelRule, (typeof TIER_RULES)[number]>;
-const everyRuleListed: [MissingTierRule] extends [never] ? true : never = true;
-void everyRuleListed;
+/** `satisfies Record` fails typecheck when a rule is added or removed in `SessionTierRule` or `ModelRule`. */
+const TIER_RULE_SET = {
+  cut: true,
+  "answered-tier": true,
+  "answered-model": true,
+  "tier-down": true,
+  frontier: true,
+  "below-threshold": true,
+  "fix-round-four": true,
+} as const satisfies Record<SessionTierRule | ModelRule, true>;
+const TIER_RULES = Object.keys(TIER_RULE_SET) as (keyof typeof TIER_RULE_SET)[];
 
 const tierSchema = v.picklist(MODEL_TIERS);
 const tierProbabilities = v.record(tierSchema, finite);
