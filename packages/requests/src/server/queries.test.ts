@@ -63,10 +63,11 @@ describe("gateRequested", () => {
 });
 
 describe("raiseIterationStuck", () => {
-  const raise = (iterations = 4, changeId = C1) =>
+  const raise = (iterations = 4, changeId = C1, changeVersion = 1) =>
     h.service.raiseIterationStuck({
       projectId: P1,
       changeId,
+      changeVersion,
       origin: { phaseId: "build", phaseKind: "build", iteration: 4 },
       iterations,
       reason: "Tests keep failing",
@@ -104,6 +105,14 @@ describe("raiseIterationStuck", () => {
       allowOwnAnswer: false,
     });
     expect(await raise(5)).not.toBe(first);
+  });
+
+  test("cites the current change version as evidence", async () => {
+    const id = await raise(4, C1, 5);
+    const r = present(await h.repo().get(id), "stuck request");
+    expect(r.content.evidence).toEqual([{ kind: "change", id: C1, version: 5 }]);
+    const view = must(await h.service.get(id));
+    expect(view.evidence.map((e) => e.status)).toEqual(["current"]);
   });
 
   test("its answer reads allowing, not-allowing or pending", async () => {

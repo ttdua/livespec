@@ -22,6 +22,8 @@ export type StuckAnswer = "allowing" | "not-allowing" | "pending";
 export type IterationStuck = Readonly<{
   projectId: ProjectId;
   changeId: ChangeId;
+  /** The change's current version, cited as evidence. */
+  changeVersion: number;
   origin: RequestOrigin;
   iterations: number;
   reason: string;

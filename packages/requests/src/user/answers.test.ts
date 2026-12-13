@@ -113,6 +113,16 @@ describe("answer", () => {
     expect(await h.service.gateApproved(C1, "define", 1)).toBe(true);
   });
 
+  test("approving a Define gate whose review did not run succeeds", async () => {
+    h.findings.set({ changeId: C1, phaseId: "define", iteration: 1, review: "spec" }, [], false);
+    const g = must(await h.service.open(gate("define-gate")));
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(res.ok).toBe(true);
+  });
+
   test("a refused answer keeps the draft", async () => {
     const r = must(await h.service.open(question()));
     expect(codeOf(await user.answer(r.id, { optionId: "zzz", contentVersion: "x" }))).toBe(
@@ -126,6 +136,7 @@ describe("answer", () => {
     const id = await h.service.raiseIterationStuck({
       projectId: P1,
       changeId: C1,
+      changeVersion: 1,
       origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
       iterations: 3,
       reason: "cap",
@@ -138,6 +149,7 @@ describe("answer", () => {
     const id = await h.service.raiseIterationStuck({
       projectId: P1,
       changeId: C1,
+      changeVersion: 1,
       origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
       iterations: 3,
       reason: "cap",
@@ -199,6 +211,16 @@ describe("requestChanges", () => {
     expect(codeOf(again)).toBe("awaiting-revision");
   });
 
+  test("a stale content version is stale and keeps the draft", async () => {
+    const r = must(await h.service.open(question()));
+    const version = await versionOf(r.id);
+    must(await h.service.revise(r.id, { ...r.content, ask: "Which port?" }, { sessionId: S1 }));
+    const res = await user.requestChanges(r.id, { notes: "rework", contentVersion: version });
+    expect(codeOf(res)).toBe("stale");
+    expect(h.drafts.cleared).toEqual([]);
+    expect(h.inputs.inputs).toEqual([]);
+  });
+
   test("empty notes is invalid-answer and keeps the draft", async () => {
     const r = must(await h.service.open(question()));
     const res = await user.requestChanges(r.id, { notes: " ", contentVersion: "x" });
@@ -208,6 +230,12 @@ describe("requestChanges", () => {
 });
 
 describe("discuss", () => {
+  test("an answered request is request-closed", async () => {
+    const r = must(await h.service.open(question()));
+    must(await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) }));
+    expect(codeOf(await user.discuss(r.id, "too late"))).toBe("request-closed");
+  });
+
   test("stores the message and queues one instruction; the state is unchanged", async () => {
     const r = must(await h.service.open(question()));
     const m = must(await user.discuss(r.id, "why?"));

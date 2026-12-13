@@ -1,5 +1,5 @@
 import { sqliteChangeRepositories, type StatusSignalSource } from "@livespec/changes";
-import { singleton, type Registry, type Resolver } from "@livespec/di";
+import { singleton, token, type Registry, type Resolver } from "@livespec/di";
 import {
   attachRequestLifecycle,
   createRequestsService,
@@ -34,6 +34,9 @@ import {
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
 
+/** The requests deps, built once and shared by the service and the user answers. */
+const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
+
 /**
  * Deps of the requests service. Change facts come from the changes repository on the store, never
  * from the changes service: only the changes service depends on requests, so there is no cycle.
@@ -61,12 +64,16 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
 export function bindRequests(registry: Registry, a: Pick<AppAdapters, "reviewFindings">): Registry {
   return registry
     .bind(
+      RequestsDepsToken,
+      singleton((r) => requestsDeps(r, a)),
+    )
+    .bind(
       RequestsToken,
-      singleton((r) => createRequestsService(requestsDeps(r, a))),
+      singleton((r) => createRequestsService(r.resolve(RequestsDepsToken))),
     )
     .bind(
       UserAnswersToken,
-      singleton((r) => createUserAnswers(requestsDeps(r, a))),
+      singleton((r) => createUserAnswers(r.resolve(RequestsDepsToken))),
     )
     .bind(
       RequestLifecycleToken,

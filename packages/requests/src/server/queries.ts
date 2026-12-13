@@ -39,7 +39,7 @@ function stuckRequest(q: IterationStuck) {
     content: {
       ask: `Change iterations cap reached (${q.iterations})`,
       whyNow: q.reason,
-      evidence: [{ kind: "change", id: q.changeId, version: 1 }],
+      evidence: [{ kind: "change", id: q.changeId, version: q.changeVersion }],
       options: [
         {
           id: "continue",

@@ -144,6 +144,7 @@ export function stuckRequestsOf(
       return queries.raiseIterationStuck({
         projectId: change.projectId,
         changeId,
+        changeVersion: change.version,
         origin: originOf(change),
         iterations,
         reason,
