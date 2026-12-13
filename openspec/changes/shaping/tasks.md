@@ -34,12 +34,12 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Ports (`PackPins`, `ShapingLimit`, `ShapingSignals`, `ShapingForge`, and the in-unit `ShapingReviews`, `ChangeCreator`) and their fakes; the in-unit fakes write through the unit to tables of a `shapingfakes` migration set so they roll back with it
-- [ ] 5.2 One-unit command runner and the commands open, addSources, recordRelatedIssues, recordFindings, submitBrief (review request in the unit), requestChanges, decline (activation in the unit), activateQueued, with steps, version bump, events after commit and `shapings.<command>` spans
-- [ ] 5.3 Atomic approval: pre-checks, ordered creation, amendments, outcome, forge effects and activation in one unit; any refusal rolls everything back
-- [ ] 5.4 Forge effect handlers (`shaping.issue-label`, `shaping.issue-comment` with marker, `shaping.change-issue`) over `ShapingForge`, tested through a real effect dispatcher on a test store with the forge fake
-- [ ] 5.5 Reads: `get`, `listShapings` (fixed queries, one call to signals), `timeline`, `shapingsVersion`
-- [ ] 5.6 Shaping holder source and its run of the `HolderSource` contract suite (the suite's held shaping gains a title)
+- [x] 5.1 Ports (`PackPins`, `ShapingLimit`, `ShapingSignals`, `ShapingForge`, and the in-unit `ShapingReviews`, `ChangeCreator`) and their fakes; the in-unit fakes write through the unit to tables of a `shapingfakes` migration set so they roll back with it
+- [x] 5.2 One-unit command runner and the commands open, addSources, recordRelatedIssues, recordFindings, submitBrief (review request in the unit), requestChanges, decline (activation in the unit), activateQueued, with steps, version bump, events after commit and `shapings.<command>` spans
+- [x] 5.3 Atomic approval: pre-checks, ordered creation, amendments, outcome, forge effects and activation in one unit; any refusal rolls everything back
+- [x] 5.4 Forge effect handlers (`shaping.issue-label`, `shaping.issue-comment` with marker, `shaping.change-issue`) over `ShapingForge`, tested through a real effect dispatcher on a test store with the forge fake
+- [x] 5.5 Reads: `get`, `listShapings` (fixed queries, one call to signals), `timeline`, `shapingsVersion`
+- [x] 5.6 Shaping holder source and its run of the `HolderSource` contract suite (the suite's held shaping gains a title)
 
 ## 6. Composition root wiring
 
