@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import {
   idOf,
+  type ModelRef,
   type ModelCandidate,
   type ModelTier,
   type SessionDecision,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
-import { EFFORT_SEED } from "./effort-params.ts";
+import { EFFORT_SEED, type EffortParameters } from "./effort-params.ts";
 import { chooseSession, type SessionChoice } from "./session-choice.ts";
 import { TIER_SEED, type TierParameters } from "./tier-params.ts";
 import { defined } from "../testing/defined.ts";
@@ -28,6 +29,8 @@ function run(
     frontier?: boolean;
     down?: boolean;
     params?: TierParameters;
+    effortParams?: EffortParameters;
+    implementerModel?: ModelRef;
   } = {},
 ): SessionChoice {
   const frontier = over.frontier ?? false;
@@ -39,6 +42,7 @@ function run(
     frontierAllowed: frontier,
     attempt: 1,
     triedModels: [],
+    ...(over.implementerModel === undefined ? {} : { implementerModel: over.implementerModel }),
     candidates: over.candidates ?? ALL,
     offeredEfforts: ["low", "medium", "high", "xhigh"],
     offeredTiers: frontier ? ["basic", "broad", "deep", "frontier"] : ["basic", "broad", "deep"],
@@ -47,7 +51,7 @@ function run(
     answer: { model: ref("b1"), effort: "high", reason: "x", ...answer },
     request,
     tierParams: over.params ?? standard,
-    effortParams: defined(EFFORT_SEED[1]),
+    effortParams: over.effortParams ?? defined(EFFORT_SEED[1]),
     allowTierDown: over.down ?? false,
   });
 }
@@ -58,41 +62,73 @@ const chosen = (c: SessionChoice) => {
 };
 
 // Tier from stored cut points
-test("score at the basic cut gives basic", () => {
-  const c = chosen(
-    run({ tierProbabilities: { basic: 0.2, broad: 0.8 }, modelProbabilities: [1, 0, 0, 0] }),
-  );
-  expect(c.tier).toMatchObject({ requested: "basic", used: "basic", rule: "cut", tierScore: 0.8 });
-});
-test("score above the broad cut gives deep", () => {
-  const c = chosen(
-    run({ tierProbabilities: { broad: 0.3, deep: 0.7 }, modelProbabilities: [0, 0, 0, 1] }),
-  );
-  expect(c.tier).toMatchObject({ requested: "deep", rule: "cut", tierScore: 1.7 });
-});
-test("score between the cuts gives broad", () => {
-  const c = chosen(
-    run({
-      tierProbabilities: { broad: 0.6, deep: 0.4 },
-      modelProbabilities: [0, 1, 0, 0],
-    }),
-  );
-  expect(c.tier.requested).toBe("broad");
-});
-test("frontier cut only applies when frontier is allowed", () => {
-  const p = { basic: 0, broad: 0, deep: 0, frontier: 1 };
-  const frontierCands = [...ALL, cand("f1", "frontier")];
-  const on = chosen(
+const FRONT = [...ALL, cand("f1", "frontier")];
+const tierAt = (
+  tierProbabilities: NonNullable<SessionDecision["tierProbabilities"]>,
+  over: Parameters<typeof run>[1] = {},
+) =>
+  chosen(
     run(
-      { tierProbabilities: p, modelProbabilities: [0, 0, 0, 0, 1] },
-      { frontier: true, candidates: frontierCands },
+      { tierProbabilities, modelProbabilities: FRONT.map(() => 1) },
+      { frontier: true, candidates: FRONT, ...over },
     ),
   );
-  expect(on.tier).toMatchObject({ requested: "frontier", used: "frontier" });
+
+test("seed standard maps scores to tiers", () => {
+  expect(tierAt({ basic: 0.2, broad: 0.8 }).tier).toMatchObject({
+    requested: "basic",
+    tierScore: 0.8,
+  });
+  expect(tierAt({ broad: 0.7, deep: 0.3 }).tier).toMatchObject({
+    requested: "broad",
+    tierScore: 1.3,
+  });
+  expect(tierAt({ broad: 0.2, deep: 0.8 }).tier).toMatchObject({
+    requested: "deep",
+    tierScore: 1.8,
+  });
+  expect(tierAt({ deep: 0.8, frontier: 0.2 }).tier).toMatchObject({
+    requested: "frontier",
+    tierScore: 2.2,
+    rule: "cut",
+  });
+});
+test("a score exactly on a cut belongs to the lower tier, frontierMin to frontier", () => {
+  expect(tierAt({ broad: 0.955, deep: 0.045 }).tier).toMatchObject({
+    requested: "basic",
+    tierScore: 1.045,
+  });
+  expect(tierAt({ deep: 0.945, frontier: 0.055 }).tier).toMatchObject({
+    requested: "frontier",
+    tierScore: 2.055,
+  });
+});
+test("a score of 2.5 is frontier with frontier on", () => {
+  expect(tierAt({ deep: 0.5, frontier: 0.5 }).tier).toMatchObject({
+    requested: "frontier",
+    tierScore: 2.5,
+  });
+});
+test("frontier off ignores the frontier cut", () => {
+  // A score above 2 cannot come from the three offered tiers, so a low stored frontierMin is used.
+  const low: TierParameters = { ...standard, frontierMin: 1.5 };
+  const probabilities = { broad: 0.2, deep: 0.8 };
   const off = chosen(
-    run({ tierProbabilities: { basic: 0, broad: 0, deep: 1 }, modelProbabilities: [0, 0, 0, 1] }),
+    run({ tierProbabilities: probabilities, modelProbabilities: [1, 1, 1, 1] }, { params: low }),
   );
-  expect(off.tier.requested).toBe("deep");
+  expect(off.tier).toMatchObject({ requested: "deep", tierScore: 1.8 });
+  const on = tierAt(probabilities, { params: low });
+  expect(on.tier).toMatchObject({ requested: "frontier" });
+});
+test("an edited broadMax changes the tier", () => {
+  const edited: TierParameters = { ...standard, broadMax: 1.9 };
+  const c = chosen(
+    run(
+      { tierProbabilities: { broad: 0.2, deep: 0.8 }, modelProbabilities: [1, 1, 1, 1] },
+      { params: edited },
+    ),
+  );
+  expect(c.tier).toMatchObject({ requested: "broad", tierScore: 1.8, cutPoints: edited });
 });
 test("premium has no basic cut", () => {
   const c = chosen(
@@ -149,15 +185,16 @@ test("answered model not in the used tier after a move is invalid", () => {
 // Empty tier on the decider path
 test("empty tier without tier-down is empty-tier", () => {
   const c = run({ tier: "deep" }, { candidates: [cand("b1", "basic")] });
-  expect(c.kind).toBe("empty-tier");
-  if (c.kind === "empty-tier")
-    expect(c.tier).toMatchObject({ requested: "deep", rule: "answered-tier" });
-  if (c.kind === "empty-tier") expect(c.tier.used).toBeUndefined();
+  expect(c).toMatchObject({
+    kind: "empty-tier",
+    tier: { requested: "deep", rule: "answered-tier" },
+  });
+  expect(c.kind === "empty-tier" && "used" in c.tier).toBe(false);
 });
 test("empty tier with tier-down moves to the nearest lower tier", () => {
   const c = chosen(
     run(
-      { tier: "deep", modelProbabilities: [1, 0, 0] },
+      { tier: "deep", modelProbabilities: [1, 0] },
       { candidates: [cand("b1", "basic"), cand("b2", "broad")], down: true },
     ),
   );
@@ -168,7 +205,7 @@ test("never upward", () => {
     { tier: "basic" },
     { candidates: [cand("b2", "broad"), cand("d1", "deep")], down: true },
   );
-  expect(c.kind).toBe("empty-tier");
+  expect(c).toMatchObject({ kind: "empty-tier", tier: { requested: "basic" } });
 });
 test("never to frontier", () => {
   const c = chosen(
@@ -185,6 +222,17 @@ test("never to frontier", () => {
 test("model only: requested and used are the model's tier", () => {
   const c = chosen(run({ model: ref("b3") }));
   expect(c.tier).toMatchObject({ requested: "broad", used: "broad", rule: "answered-model" });
+  expect(c.model).toEqual(ref("b3"));
+});
+test("model only ignores model probabilities", () => {
+  const c = chosen(run({ model: ref("b2"), modelProbabilities: [0, 0, 1, 0] }));
+  expect(c.model).toEqual(ref("b2"));
+  expect(c.tier.rule).toBe("answered-model");
+});
+test("reviewer has no restriction by default", () => {
+  const c = chosen(
+    run({ tier: "broad", modelProbabilities: [0, 0.2, 0.7, 0] }, { implementerModel: ref("b3") }),
+  );
   expect(c.model).toEqual(ref("b3"));
 });
 test("model only keeps the stored cut points for the record", () => {
@@ -212,4 +260,20 @@ test("a session effort has no lowering margin", () => {
     run({ tier: "basic", effortProbabilities: { medium: 0.95, low: 0.05 }, effort: "high" }),
   );
   expect(c.effort.level).toBe("medium");
+});
+test("same mapping as a re-decision", () => {
+  const c = chosen(
+    run({ tier: "basic", effortProbabilities: { low: 0.1, medium: 0.2, high: 0.5, xhigh: 0.2 } }),
+  );
+  expect(c.effort).toMatchObject({ level: "high", score: 1.8 });
+});
+test("an edited effort cut point is used at creation", () => {
+  const params: EffortParameters = { ...defined(EFFORT_SEED[1]), highMax: 2.2 };
+  const c = chosen(
+    run({ tier: "basic", effortProbabilities: { high: 1 } }, { effortParams: params }),
+  );
+  expect(c.effort).toMatchObject({ level: "high", score: 2 });
+});
+test("effort medium without probabilities stays medium", () => {
+  expect(chosen(run({ tier: "basic", effort: "medium" })).effort).toEqual({ level: "medium" });
 });

@@ -28,3 +28,7 @@ test("a cut of 3.5 or a non-finite cut is invalid", () => {
   expect(code({ mode: "standard", broadMax: Number.NaN })).toBe("invalid-parameters");
   expect(code({ mode: "standard", broadMax: 1, frontierMin: Infinity })).toBe("invalid-parameters");
 });
+
+test("a missing broadMax is invalid at runtime", () => {
+  expect(code({ mode: "standard" } as unknown as TierParameters)).toBe("invalid-parameters");
+});
