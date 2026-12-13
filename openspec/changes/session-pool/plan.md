@@ -239,94 +239,148 @@
 ## Scenario → test
 
 **session-pool**
-- Adapter passes the port contract → `packages/session-pool/src/acp/adapter.test.ts` (`describeAgentSessionContract`)
-- Repositories agree → `packages/session-pool/src/store/session-repository.test.ts` + `src/fakes/session-repository.test.ts`
-- Client advertises nothing interactive → `acp/adapter.test.ts`
-- Daemon variables do not reach the agent → `acp/adapter.test.ts`
-- pi session metadata → `acp/adapter.test.ts`
-- Model and effort are selected by category → `acp/adapter.test.ts`
-- Unknown model fails creation → `acp/adapter.test.ts`
-- Agent without HTTP support → `acp/adapter.test.ts`
-- Steering agent takes the Input at its next step → `acp/turns.test.ts`
-- Agent without steering gets the Input at the turn boundary → `acp/turns.test.ts`
-- Prompt continues the daemon trace → `acp/turns.test.ts`
-- Telemetry off sends no trace keys → `acp/turns.test.ts`
-- Write inside the worktree → `domain/permission.test.ts`, `acp/permissions.test.ts`
-- Write outside the worktree → `acp/permissions.test.ts`
-- Read-only role cannot edit → `domain/permission.test.ts`
-- New file inside the worktree → `acp/permissions.test.ts`
-- First failing reason wins → `domain/permission.test.ts`
-- Request without a location → `domain/permission.test.ts`
-- pi usage is read from its metadata → `domain/usage-map.test.ts`, `acp/turns.test.ts`
-- Agent process dies → `acp/turns.test.ts`
-- Load replay is not reported → `acp/adapter.test.ts`
-- Open is idempotent per generation → `server/open.test.ts`
-- Orchestrator is refused → `server/open.test.ts`
-- Decider picks the model → `server/launch.test.ts`
-- User model skips the decider → `server/launch.test.ts`
-- Every decider fails → `server/launch.test.ts`
-- No candidate keeps the session pending → `server/launch.test.ts`
-- Effort is clamped and the user's effort wins → `server/launch.test.ts`
-- Livespec server is added with a token → `server/assemble.test.ts`
-- Launch waits for the origin → `server/assemble.test.ts`
-- Skipped server is a warning → `server/assemble.test.ts`
-- Runtime tools are reported before planning → `server/assemble.test.ts`
-- Flag and inline skills → `server/assemble.test.ts`
-- Reviewer cannot write → `server/assemble.test.ts`
-- Secret variable is not logged → `server/assemble.test.ts`
-- Wake goes before a launch → `domain/schedule.test.ts`, `server/scheduler.test.ts`
-- User Input uses the reserved slot → `server/scheduler.test.ts`
-- Warm cache goes first → `domain/schedule.test.ts`, `server/scheduler.test.ts`
-- Input reaches a running session at its next step → `server/inputs.test.ts`, `tests/web/session-pool-acceptance.test.ts`
-- Milestone waits for the turn boundary → `server/milestones.test.ts`
-- Flagged model is never changed → `server/milestones.test.ts`, `tests/web/session-pool-acceptance.test.ts`
-- Chat message never asks → `server/milestones.test.ts`
-- Same effort sends nothing → `server/milestones.test.ts`
-- Cache loss is measured → `server/milestones.test.ts`
-- Turn records usage → `server/updates.test.ts`
-- Created and failed sessions publish events → `server/launch.test.ts`
-- Agent exits → `server/updates.test.ts`
-- Interrupt stops subagents → `server/lifecycle.test.ts`
-- Token is refused after close → `tests/web/mcp-route.test.ts`
-- Held Input survives an interrupt → `acp/turns.test.ts`
-- Stopping a pending session → `server/lifecycle.test.ts`
-- Stopped session refuses Inputs → `server/lifecycle.test.ts`
-- Replace moves unread Inputs → `server/main-sessions.test.ts`
-- Restart delivers unread Inputs once → `server/recovery.test.ts`, `tests/web/session-pool-acceptance.test.ts`
-- Failed resume keeps Inputs → `server/recovery.test.ts`
-- List does not touch the agent → `server/reads.test.ts`
-- Activity pages by sequence → `server/reads.test.ts`, repository contract suite
-- Activity events are coalesced → `server/updates.test.ts`
-- Failed launch is traced → `server/traced.test.ts`
+- Adapter passes the port contract → `packages/session-pool/src/acp/contract.test.ts`
+- Repositories agree → `packages/session-pool/src/store/session-repository.test.ts`, `packages/session-pool/src/fakes/session-repository.test.ts`
+- Client advertises nothing interactive → `packages/session-pool/src/acp/adapter.test.ts`
+- Daemon variables do not reach the agent → `packages/session-pool/src/acp/adapter.test.ts`
+- pi session metadata → `packages/session-pool/src/domain/profiles.test.ts`, `packages/session-pool/src/acp/adapter.test.ts`
+- Model and effort are selected by category → `packages/session-pool/src/acp/adapter.test.ts`
+- Unknown model fails creation → `packages/session-pool/src/acp/adapter.test.ts`
+- Agent without HTTP support → `packages/session-pool/src/acp/adapter.test.ts`
+- Steering agent takes the Input at its next step → `packages/session-pool/src/acp/turns.test.ts`
+- Agent without steering gets the Input at the turn boundary → `packages/session-pool/src/acp/turns.test.ts`
+- Prompt continues the daemon trace → `packages/session-pool/src/acp/turns.test.ts`
+- Telemetry off sends no trace keys → `packages/session-pool/src/acp/turns.test.ts`
+- Write inside the worktree → `packages/session-pool/src/acp/permissions.test.ts`
+- Write outside the worktree → `packages/session-pool/src/acp/permissions.test.ts`
+- Read-only role cannot edit → `packages/session-pool/src/acp/permissions.test.ts`
+- New file inside the worktree → `packages/session-pool/src/acp/permissions.test.ts`
+- First failing reason wins → `packages/session-pool/src/acp/permissions.test.ts`
+- Request without a location → `packages/session-pool/src/acp/permissions.test.ts`
+- pi usage is read from its metadata → `packages/session-pool/src/domain/usage-map.test.ts`, `packages/session-pool/src/acp/turns.test.ts`
+- Agent process dies → `packages/session-pool/src/acp/turns.test.ts`
+- Load replay is not reported → `packages/session-pool/src/acp/resume.test.ts`
+- Open is idempotent per generation → `packages/session-pool/src/server/open.test.ts`
+- Orchestrator is refused → `packages/session-pool/src/server/open.test.ts`
+- Decider picks the model → `packages/session-pool/src/server/launch.test.ts`
+- Decision is linked to the session → `packages/session-pool/src/server/launch.test.ts`
+- Every decider fails → `packages/session-pool/src/server/launch.test.ts`
+- No candidate keeps the session pending → `packages/session-pool/src/server/launch.test.ts`
+- Effort is clamped → `packages/session-pool/src/server/launch.test.ts`
+- Livespec server is added with a token → `packages/session-pool/src/server/assemble.test.ts`
+- Launch waits for the origin → `packages/session-pool/src/server/launch.test.ts`
+- Skipped server is a warning → `packages/session-pool/src/server/assemble.test.ts`
+- Runtime tools are reported before planning → `packages/session-pool/src/server/assemble.test.ts`
+- Flag and inline skills → `packages/session-pool/src/server/assemble.test.ts`
+- Reviewer cannot write → `packages/session-pool/src/server/assemble.test.ts`
+- Secret variable is not logged → `packages/session-pool/src/server/assemble.test.ts`
+- Wake goes before a launch → `packages/session-pool/src/server/scheduler.test.ts`, `packages/session-pool/src/domain/schedule.test.ts`
+- User Input uses the reserved slot → `packages/session-pool/src/server/scheduler.test.ts`
+- Warm cache goes first → `packages/session-pool/src/server/scheduler.test.ts`, `packages/session-pool/src/domain/schedule.test.ts`
+- Running change goes before a new change → `packages/session-pool/src/server/slot-order.test.ts`, `packages/session-pool/src/domain/schedule.test.ts`
+- Priority orders a tier → `packages/session-pool/src/server/slot-order.test.ts`, `packages/session-pool/src/domain/schedule.test.ts`
+- Paused change waits → `packages/session-pool/src/server/slot-order.test.ts`, `packages/session-pool/src/domain/schedule.test.ts`
+- Priority change reaches waiting sessions → `packages/session-pool/src/server/slot-order.test.ts`
+- Input reaches a running session at its next step → `packages/session-pool/src/server/inputs.test.ts`, `tests/web/session-pool-acceptance.test.ts`
+- Milestone waits for the turn boundary → `packages/session-pool/src/server/milestones.test.ts`
+- Flagged model is never changed → `packages/session-pool/src/server/milestones.test.ts`, `tests/web/session-pool-acceptance.test.ts`
+- Chat message never asks → `packages/session-pool/src/server/milestones.test.ts`
+- Same effort sends nothing → `packages/session-pool/src/server/milestones.test.ts`
+- Cache loss is measured → `packages/session-pool/src/server/milestones.test.ts`
+- Turn records usage → `packages/session-pool/src/server/updates.test.ts`
+- Created and failed sessions publish events → `packages/session-pool/src/server/launch.test.ts`
+- Agent exits → `packages/session-pool/src/server/updates.test.ts`
+- Interrupt stops subagents → `packages/session-pool/src/server/lifecycle.test.ts`
+- Token is refused after close → `packages/session-pool/src/server/lifecycle.test.ts`, `tests/web/mcp-route.test.ts`
+- Held Input survives an interrupt → `packages/session-pool/src/acp/turns.test.ts`
+- Stopping a pending session → `packages/session-pool/src/server/lifecycle.test.ts`
+- Stopped session refuses Inputs → `packages/session-pool/src/server/lifecycle.test.ts`
+- Replace moves unread Inputs → `packages/session-pool/src/server/lifecycle.test.ts`
+- Pending session keeps its pack after a restart → `packages/session-pool/src/server/recovery.test.ts`
+- Restart delivers unread Inputs once → `packages/session-pool/src/server/recovery.test.ts`, `tests/web/session-pool-acceptance.test.ts`
+- Failed resume keeps Inputs → `packages/session-pool/src/server/recovery.test.ts`
+- List does not touch the agent → `packages/session-pool/src/server/reads.test.ts`
+- Activity pages by sequence → `packages/session-pool/src/server/reads.test.ts`
+- Activity events are coalesced → `packages/session-pool/src/server/updates.test.ts`
+- Failed launch is traced → `packages/session-pool/src/server/traced.test.ts`
 
 **domain-contracts**
-- Session with stdio and HTTP MCP servers, Interrupt ends the turn, Resume keeps the agent session, Unknown session is not found, Close ends the session, Effort can be set on an open session, Turn end carries usage → existing tests in `packages/contracts/src/ports/agent-session/fake.test.ts` and the contract suite (unchanged)
+- Session with stdio and HTTP MCP servers → `packages/contracts/src/ports/agent-session/fake.test.ts`
 - Excluded tools and preamble are recorded → `packages/contracts/src/ports/agent-session/fake.test.ts`
+- Interrupt ends the turn → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
+- Resume keeps the agent session → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
+- Unknown session is not found → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
+- Close ends the session → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
+- Effort can be set on an open session → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
+- Turn end carries usage → `packages/contracts/src/testing/agent-session.ts` (via `packages/contracts/src/ports/agent-session/fake.test.ts` and `packages/session-pool/src/acp/contract.test.ts`)
 - Permission update → `packages/contracts/src/ports/agent-session/fake.test.ts`
-- Catalog is closed and complete → `packages/contracts/src/events/catalog.test.ts`
-- Payloads carry their subjects → `packages/contracts/src/events/catalog.test.ts`
+- Catalog is closed and complete → `packages/contracts/src/events/catalog.test.ts` (lists the 38 types)
+- Payloads carry their subjects → `packages/contracts/src/events/catalog.test.ts` (session activity and requeued input payloads carry their fields)
 - Session activity event → `packages/contracts/src/events/catalog.test.ts`
-- Handlers switch exhaustively, Workflow outcome events, Input and routing events, Change lifecycle events, Docs live signals → existing `catalog.test.ts` cases (unchanged; `Input and routing events` sample widened)
+- Handlers switch exhaustively → `packages/contracts/src/events/catalog.test.ts` (switch handles listed types)
+- Workflow outcome events → `packages/contracts/src/events/catalog.test.ts` (workflow outcome events)
+- Input and routing events → `packages/contracts/src/events/catalog.test.ts`
+- Change lifecycle events → `packages/contracts/src/events/catalog.test.ts`
+- Docs live signals → `packages/contracts/src/events/catalog.test.ts`
 
 **inputs**
-- Running session stops before the held Input, Held Input first hands nothing, Unknown held Input is ignored → `packages/inputs/src/server/input-delivery.test.ts`
-- Unread Inputs return to the queue, Nothing to requeue, Requeue is part of the history, Requeued Input is handed once more → `packages/inputs/src/server/requeue.test.ts`
-- Transitions form the history, Repeated delivery hands nothing new, Concurrent deliveries do not duplicate, Crash between send and record, Port failure stops the batch → existing `input-delivery.test.ts` / `input-queue.test.ts` (unchanged)
+- Running session stops before the held Input → `packages/inputs/src/server/input-delivery.test.ts`
+- Held Input first hands nothing → `packages/inputs/src/server/input-delivery.test.ts`
+- Unknown held Input is ignored → `packages/inputs/src/server/input-delivery.test.ts`
+- Unread Inputs return to the queue → `packages/inputs/src/server/requeue.test.ts`
+- Nothing to requeue → `packages/inputs/src/server/requeue.test.ts`
+- Transitions form the history → `packages/inputs/src/server/input-delivery.test.ts`
+- Requeue is part of the history → `packages/inputs/src/server/requeue.test.ts`
+- Repeated delivery hands nothing new → `packages/inputs/src/server/input-delivery.test.ts`
+- Concurrent deliveries do not duplicate → `packages/inputs/src/server/input-delivery.test.ts`
+- Crash between send and record → `packages/inputs/src/server/input-delivery.test.ts`
+- Port failure stops the batch → `packages/inputs/src/server/input-delivery.test.ts`
+- Requeued Input is handed once more → `packages/inputs/src/server/requeue.test.ts`
+- Lifecycle publishes one event per transition → `packages/inputs/src/server/input-events.test.ts`
+- Transfer publishes per moved Input → `packages/inputs/src/server/input-events.test.ts`
 - Requeue publishes per requeued Input → `packages/inputs/src/server/input-events.test.ts`
-- Lifecycle publishes one event per transition, Transfer publishes per moved Input, Refused or repeated changes publish nothing, Events follow commit → existing `input-events.test.ts` (unchanged)
+- Refused or repeated changes publish nothing → `packages/inputs/src/server/input-events.test.ts`
+- Events follow commit → `packages/inputs/src/server/input-events.test.ts`
 
 **mcp-server**
-- Token resolves to its binding, Revoked and replaced tokens stop working, Token of a previous run → existing `packages/mcp/src/services/session-tokens.test.ts`
+- Token resolves to its binding → `packages/mcp/src/services/session-tokens.test.ts`
+- Revoked and replaced tokens stop working → `packages/mcp/src/services/session-tokens.test.ts`
+- Token of a previous run → `packages/mcp/src/services/session-tokens.test.ts` (token of a previous run resolves to nothing)
 - Clear invalidates every token → `packages/mcp/src/services/session-tokens.test.ts`
 
 **composition-root**
-- Container from AppConfig → `tests/web/composition/compose.test.ts` (extended)
+- Container from AppConfig → `tests/web/composition/compose.test.ts`
+- Default attention source reports nothing → `tests/web/composition/compose.test.ts`
+- App settings default from the home directory → `tests/web/composition/compose.test.ts`
+- Settings reach the adapters → `tests/web/composition/compose.test.ts`
+- Store is closed last → `tests/web/composition/wire.test.ts`
+- Container from fakes → `tests/web/composition/wire.test.ts`
+- Wired item sources feed the index → `tests/web/composition/wire.test.ts`
+- Input queue from fakes → `tests/web/composition/wire.test.ts`
+- Tea config path reaches the forge services → `tests/web/composition/compose.test.ts`
+- No DSN binds the no-op tracer → `tests/web/composition/compose.test.ts`
+- DSN binds the Sentry adapters → `tests/web/composition/compose.test.ts`
+- Durable docs service uses the app store → `tests/web/composition/compose.test.ts`
+- Model pools service uses the app store and limits → `tests/web/composition/compose.test.ts`
+- Data directory from before the mcp migrations → `tests/web/composition/compose.test.ts`
+- Data directory from before the dialogs migrations → `tests/web/composition/compose.test.ts`
+- Data directory from before the mcplibrary migrations → `tests/web/composition/compose.test.ts`
+- Shared read tools are registered → `tests/web/composition/wire.test.ts`
+- Unwired status reader answers unavailable → `tests/web/composition/wire.test.ts`
+- Unwired project forge answers unavailable → `tests/web/composition/wire.test.ts`
+- Usage from fakes → `tests/web/composition/wire.test.ts`
+- Retention sweep stops on dispose → `tests/web/composition/wire.test.ts`
+- Skill library service uses the app store and data dir → `tests/web/composition/compose.test.ts`
+- MCP library service reads variables from the process environment → `tests/web/composition/compose.test.ts`
+- Bundled pack is installed and resolvable → `tests/web/composition/wire.test.ts` (workflow packs: bundled pack, guard and pack skills)
+- Pack switch guard is wired → `tests/web/composition/compose.test.ts`
+- Data directory from before the packs migrations → `tests/web/composition/compose.test.ts`
+- Started change holds the project's pack → `tests/web/composition/wire.test.ts`
+- Data directory from before the changes migrations → `tests/web/composition/compose.test.ts`
 - Data directory from before the sessions migrations → `tests/web/composition/compose.test.ts`
 - Started change gets a main session → `tests/web/composition/sessions.test.ts`
 - Recovery waits for the origin → `tests/web/composition/sessions.test.ts`
 - Disposal keeps sessions resumable → `tests/web/composition/sessions.test.ts`
-- Every other composition-root scenario → existing tests in `tests/web/composition/compose.test.ts` and `wire.test.ts` (unchanged)
-
 
 ## Revision 2026-12-13 (owner decisions during apply)
 
