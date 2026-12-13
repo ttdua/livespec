@@ -55,19 +55,19 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Remove the `user_message_chunk` for steered messages from `src/turn.rs` (`report_user_message`, `user_message_text`, `prompt_seen`) and from `SteeringGate::steer` (the `handled` chunk); a `handled` disposition still answers `injected`
-- [ ] 4.2 Remove the cleanup from `SteeringGate::finish` (`clear_queue`, `follow_up`, `outstanding`, `uncertain`, `take_one`); `finish` only closes the gate (token-checked); keep `finish` before the usage update and in the panic watcher
-- [ ] 4.3 Replace the obsolete tests and fixtures in `tests/steering.rs` (read signal, handled chunk, untaken cleared, follow-ups, cancelled cleanup, outstanding reset, timeout `uncertain` unit test) by:
+- [x] 4.1 Remove the `user_message_chunk` for steered messages from `src/turn.rs` (`report_user_message`, `user_message_text`, `prompt_seen`) and from `SteeringGate::steer` (the `handled` chunk); a `handled` disposition still answers `injected`
+- [x] 4.2 Remove the cleanup from `SteeringGate::finish` (`clear_queue`, `follow_up`, `outstanding`, `uncertain`, `take_one`); `finish` only closes the gate (token-checked); keep `finish` before the usage update and in the panic watcher
+- [x] 4.3 Replace the obsolete tests and fixtures in `tests/steering.rs` (read signal, handled chunk, untaken cleared, follow-ups, cancelled cleanup, outstanding reset, timeout `uncertain` unit test) by:
   - "Late steer is kept for the next run" (no `clear_queue` on stdin, no `user_message_chunk` update, the next prompt runs on the same pid);
   - a check that no turn ever sends `clear_queue` or `follow_up`;
   - a `handled` steer answered `injected` with no update.
   Keep every scenario of the delta spec mapped to a test
-- [ ] 4.4 Update `crates/pi-acp/README.md` › Steering: drop the read signal and the cleanup; state that an `injected` steer is never dropped (next step, or the next run's start); keep the known limits that still hold (`one-at-a-time`, timeout may duplicate); drop the ones that no longer apply
-- [ ] 4.5 `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; the steering suite 10 times in a row
+- [x] 4.4 Update `crates/pi-acp/README.md` › Steering: drop the read signal and the cleanup; state that an `injected` steer is never dropped (next step, or the next run's start); keep the known limits that still hold (`one-at-a-time`, timeout may duplicate); drop the ones that no longer apply
+- [x] 4.5 `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; the steering suite 10 times in a row
 
 ## 5. Agent runtime contract
 
 Blocked by: none
 
-- [ ] 5.1 Add the section "Agent runtime contract (decided)" to `docs/design/workbench/20-agents.md` as design D7 describes: principles P1–P6, the contract table (shared meaning and fallback per capability), the agent matrix with the codex-acp v1 deviation, and the roadmap (#162, then #158, #159; follow ACP PR #1261)
-- [ ] 5.2 `bun run format:check` and `bun run lint` pass for the doc
+- [x] 5.1 Add the section "Agent runtime contract (decided)" to `docs/design/workbench/20-agents.md` as design D7 describes: principles P1–P6, the contract table (shared meaning and fallback per capability), the agent matrix with the codex-acp v1 deviation, and the roadmap (#162, then #158, #159; follow ACP PR #1261)
+- [x] 5.2 `bun run format:check` and `bun run lint` pass for the doc
