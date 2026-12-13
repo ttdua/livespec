@@ -6,6 +6,7 @@ import {
   type DomainError,
   type Result,
   type SessionDecision,
+  type Logger,
   type SessionDecisionRequest,
   type Tracer,
 } from "@livespec/contracts";
@@ -35,16 +36,32 @@ import type {
 } from "./types.ts";
 import type { WalkResult } from "./walk.ts";
 
-type Deps = { store: DeciderStore; ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
+type Deps = {
+  store: DeciderStore;
+  ask: AskEntries;
+  recorder: DecisionRecorder;
+  tracer: Tracer;
+  logger: Logger;
+};
 type Rules = () => Result<RulesSessionDecision, DomainError<"no-candidate">>;
 type Params = { tier: TierParameters; effort: EffortParameters };
 /** What the walk keeps for the winning entry: the answer and its tier choice. */
 type Walked = { answer: SessionDecision; choice: Exclude<Chosen, { kind: "invalid" }> };
 
 export function createSessionDecision(deps: Deps) {
-  const { store, ask, recorder, tracer } = deps;
+  const { store, ask, recorder, tracer, logger } = deps;
 
+  /** `undefined` when the parameters are missing or cannot be read; the cause is logged. */
   async function paramsOf(ctx: DecisionContext): Promise<Params | undefined> {
+    try {
+      return await readParams(ctx);
+    } catch (error) {
+      logger.warn("decider parameters unreadable", { mode: ctx.mode, err: error });
+      return undefined;
+    }
+  }
+
+  async function readParams(ctx: DecisionContext): Promise<Params | undefined> {
     const read = async () => ({
       tier: await store.getTierParameters(ctx.mode),
       effort: await store.getParameters(ctx.mode),

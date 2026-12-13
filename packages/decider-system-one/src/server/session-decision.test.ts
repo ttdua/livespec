@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, err, type ModelCandidate } from "@livespec/contracts";
+import { memoryDeciderStore } from "../fakes/memory-store.ts";
+import type { DeciderStore } from "./ports.ts";
 import {
   buildKit,
   candidates,
@@ -242,5 +244,23 @@ describe("no candidate", () => {
     expect(recs[0]?.entry).toBe("rules");
     expect(recs[0]?.failedEntries).toEqual(["A", "B"]);
     expect(recs[0]?.answeredBy).toBeUndefined();
+  });
+});
+
+describe("session decision with unreadable parameters", () => {
+  test("a store that throws on the tier parameters returns store-failed and logs", async () => {
+    const base = memoryDeciderStore();
+    const store: DeciderStore = {
+      ...base,
+      getTierParameters: async () => {
+        throw new Error("corrupt tier parameters standard: secret-row");
+      },
+    };
+    const k = await buildKit({ store, entryIds: ["A"] });
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    expect(!r.ok && r.error.code).toBe("store-failed");
+    const line = k.logger.lines.find((l) => l.level === "warn");
+    expect(line?.msg).toBe("decider parameters unreadable");
+    expect(JSON.stringify(line)).not.toContain("secret-row");
   });
 });

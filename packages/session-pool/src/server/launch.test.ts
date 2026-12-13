@@ -138,6 +138,18 @@ describe("launch", () => {
     expect(seen.map((i) => i.allowTierDown)).toEqual([true]);
   });
 
+  test("Unreadable decider parameters fall back to the rules without a decision", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }] });
+    bed.deciderStore.getTierParameters = async () => {
+      throw new Error("corrupt tier parameters standard");
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a"));
+    expect((await bed.repo.find(id))?.decisionId).toBeNull();
+    expect(bed.decider.requests).toHaveLength(0);
+  });
+
   test("Rules are not computed when the answer decides", async () => {
     let calls = 0;
     bed = await createBed({
