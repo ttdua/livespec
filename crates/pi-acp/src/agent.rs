@@ -79,6 +79,7 @@ impl Adapter {
                 self.sessions.close(params).await?;
                 encode(&CloseSessionResponse::new())
             }
+            "_session/steering" => self.sessions.steer(params).await,
             "session/set_config_option" => {
                 let session = self.sessions.set_config_option(params).await?;
                 encode(&SetSessionConfigOptionResponse::new(
@@ -105,6 +106,7 @@ impl Adapter {
             },
             "agentInfo": {"name": "pi-acp", "version": env!("CARGO_PKG_VERSION")},
             "authMethods": [],
+            "_meta": {"steering": {"supported": true}},
         }))
     }
 
@@ -155,7 +157,15 @@ impl Adapter {
         // share one session file. Such a session is known to exist, so
         // an empty conversation is not "not found".
         let live = self.sessions.close_if_open(&session_id).await;
-        let session = self.spawn_session(&session_id, spec).await?;
+        let session = match self.spawn_session(&session_id, spec).await {
+            Ok(session) => session,
+            Err(e) => {
+                if live {
+                    self.sessions.mark_closed(&session_id);
+                }
+                return Err(e);
+            }
+        };
         if !live && !session.had_messages() {
             session.close().await;
             return Err(session_not_found(&session_id));
