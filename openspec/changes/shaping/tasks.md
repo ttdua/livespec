@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `shaping.activated`, `shaping.declined` and `shaping.step-recorded` with their payloads to `packages/contracts/src/events/catalog.ts` and update `catalog.test.ts` (41 types, samples, exhaustive switch, lifecycle sample scenario)
-- [ ] 1.2 Handle the three types in `packages/usage/src/store/facts-projector.ts` (ignored, like the other Shaping events) so the exhaustive switch type-checks
+- [x] 1.1 Add `shaping.activated`, `shaping.declined` and `shaping.step-recorded` with their payloads to `packages/contracts/src/events/catalog.ts` and update `catalog.test.ts` (41 types, samples, exhaustive switch, lifecycle sample scenario)
+- [x] 1.2 Handle the three types in `packages/usage/src/store/facts-projector.ts` (ignored, like the other Shaping events) so the exhaustive switch type-checks
 
 ## 2. Change writes inside a caller's transaction
 
