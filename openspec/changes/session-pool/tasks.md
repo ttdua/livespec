@@ -10,8 +10,8 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `InputDelivery.deliver(s, {wake, holdAt?})` stops before the held Input (`packages/inputs/src/server/deliver.ts`, `input-delivery.ts`), with tests for the three "Delivery stops at a held Input" scenarios
-- [ ] 2.2 `InputDelivery.requeue(s)`: repository `requeue(session, at)` returning moved refs (`packages/inputs/src/store/input-repository.ts`), transition kind `requeued` (`domain/values.ts`, `store/rows.ts`), serialised in `session-chain.ts`, `input.state-changed` per Input after commit; tests for "Requeue after an agent restart", "Requeue is part of the history", "Requeued Input is handed once more", "Requeue publishes per requeued Input"
+- [x] 2.1 `InputDelivery.deliver(s, {wake, holdAt?})` stops before the held Input (`packages/inputs/src/server/deliver.ts`, `input-delivery.ts`), with tests for the three "Delivery stops at a held Input" scenarios
+- [x] 2.2 `InputDelivery.requeue(s)`: repository `requeue(session, at)` returning moved refs (`packages/inputs/src/store/input-repository.ts`), transition kind `requeued` (`domain/values.ts`, `store/rows.ts`), serialised in `session-chain.ts`, `input.state-changed` per Input after commit; tests for "Requeue after an agent restart", "Requeue is part of the history", "Requeued Input is handed once more", "Requeue publishes per requeued Input"
 
 ## 3. MCP session tokens clear
 
