@@ -56,6 +56,6 @@ Blocked by: 5
 
 Blocked by: 3, 6
 
-- [ ] 7.1 Return `allowTierDown` from the `projects.settings` port (`session-pool/src/server/deps.ts`) and its adapter in `apps/web/src/lib/server/composition/wire-sessions.ts`
-- [ ] 7.2 In `launch-decision.ts`, pass `allowTierDown` in the context, make the rules thunk lazy through an optional `sessionRules` seam, stay pending on `no-candidate`; update `testing/testbed.ts`
-- [ ] 7.3 Session-pool tests for "Empty tier keeps the session pending" and "Tier down setting reaches the decision"; run `bun run check`
+- [x] 7.1 Return `allowTierDown` from the `projects.settings` port (`session-pool/src/server/deps.ts`) and its adapter in `apps/web/src/lib/server/composition/wire-sessions.ts`
+- [x] 7.2 In `launch-decision.ts`, pass `allowTierDown` in the context, make the rules thunk lazy through an optional `sessionRules` seam, stay pending on `no-candidate`; update `testing/testbed.ts`
+- [x] 7.3 Session-pool tests for "Empty tier keeps the session pending" and "Tier down setting reaches the decision"; run `bun run check`
