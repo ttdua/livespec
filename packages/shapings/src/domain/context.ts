@@ -11,7 +11,7 @@ const identity = (s: ShapingSource): string =>
   s.kind === "issue" ? `i${s.number}` : s.kind === "message" ? `m${s.messageId}` : `r${s.ref}`;
 
 /** One source per identity: the last one given (sources are in storage order). */
-const latest = (sources: readonly ShapingSource[]): readonly ShapingSource[] => [
+export const latestSources = (sources: readonly ShapingSource[]): readonly ShapingSource[] => [
   ...new Map(sources.map((s) => [identity(s), s])).values(),
 ];
 
@@ -40,7 +40,7 @@ export function contextOf(
       findings.map((f) => `${f.claim} (${f.status})`),
     ),
   ].join("\n");
-  const current = latest(sources);
+  const current = latestSources(sources);
   const known = new Set(current.flatMap((s) => (s.kind === "issue" ? [s.number] : [])));
   const references = [
     ...current.map(sourceRef),

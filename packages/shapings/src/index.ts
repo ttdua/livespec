@@ -17,5 +17,19 @@ export { decideDecline, decideRequestChanges, decideSubmitBrief } from "./domain
 export { checkRecording, checkReviewDecision, type ReviewOp } from "./domain/review-guard.ts";
 export { approvalOrder, decideApproved } from "./domain/approval.ts";
 export * from "./domain/effects.ts";
-export { contextOf, sourceRef } from "./domain/context.ts";
+export { contextOf, latestSources, sourceRef } from "./domain/context.ts";
+export type {
+  FindingCounts,
+  FindingRow,
+  ShapingRepository,
+  ShapingRepositoryFactory,
+  SourceRow,
+  StoredSource,
+} from "./server/ports.ts";
+export {
+  shapingsMigrations,
+  sqliteShapingRepositories,
+  type ShapingsDb,
+  type ShapingsTables,
+} from "./store/index.ts";
 export { deriveShapingStatus, type StatusFacts } from "./domain/status.ts";
