@@ -1,1 +1,15 @@
-export {};
+export { createSessionPool } from "./pool.ts";
+export { createMcpOrigin } from "./origin.ts";
+export { systemTimers } from "./timers.ts";
+export { poolMainSessions, type MainSessionsPort } from "./main-sessions.ts";
+export type {
+  CoreSkillPaths,
+  McpOrigin,
+  OpenSessionRequest,
+  PoolTimers,
+  SessionPool,
+  SessionPoolDeps,
+  SessionPoolErrorCode,
+  SessionView,
+} from "./deps.ts";
+export type { ActivityRow, Milestone } from "../domain/values.ts";

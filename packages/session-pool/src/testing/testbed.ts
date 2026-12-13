@@ -1,0 +1,364 @@
+import {
+  idOf,
+  type AgentId,
+  type Effort,
+  type LogFields,
+  type Logger,
+  type ModelRef,
+  type ProjectId,
+  type SessionRole,
+  type Span,
+  type SpanAttributes,
+  type Tracer,
+} from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  InMemoryUsage,
+  ManualClock,
+  ScriptedAgentSession,
+  ScriptedDecider,
+  SequentialIdGenerator,
+  noopLogger,
+} from "@livespec/contracts/fakes";
+import { createDeciderList } from "@livespec/decider-system-one/server";
+import { memoryDeciderStore } from "@livespec/decider-system-one/fakes";
+import {
+  createInputDelivery,
+  createInputQueue,
+  inputsMigrations,
+  sqliteInputsRepositories,
+  type InputsDb,
+} from "@livespec/inputs";
+import { createSessionTokens } from "@livespec/mcp";
+import type { RuntimeReport, SessionPlan } from "@livespec/mcp-library";
+import {
+  InMemoryPoolsRepository,
+  ScriptedAgentProbe,
+  StaticModelRegistry,
+} from "@livespec/model-pools/fakes";
+import { createModelPools } from "@livespec/model-pools/server";
+import type { WorkerAgent, WorkerModel } from "@livespec/model-pools";
+import type { PreparedSession } from "@livespec/skills";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
+import type { DeciderStore } from "@livespec/decider-system-one/server";
+import type { SessionTokens } from "@livespec/mcp";
+import { ok } from "@livespec/contracts";
+import { profileFor } from "../domain/profiles.ts";
+import { inMemorySessionRepository } from "../fakes/index.ts";
+import type { PoolTimers, SessionPoolDeps } from "../server/deps.ts";
+import { createMcpOrigin } from "../server/origin.ts";
+import { createSessionPool } from "../server/pool.ts";
+import { sessionsMigrations, type SessionRepository, type SessionsTables } from "../store/index.ts";
+import { sqliteSessionRepository } from "../store/index.ts";
+import type { OutboxTables } from "@livespec/store";
+
+export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
+export type RecordedLog = { level: string; msg: string; fields?: LogFields };
+
+export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
+  const spans: RecordedSpan[] = [];
+  return {
+    spans,
+    span<T>(name: string, fn: (span: Span) => T, attributes?: SpanAttributes): T {
+      const rec: RecordedSpan = { name, attributes: { ...attributes } };
+      spans.push(rec);
+      return fn({
+        setAttribute: (k, v) => {
+          rec.attributes[k] = v;
+        },
+        recordError: () => {},
+      });
+    },
+  };
+}
+
+export function recordingLogger(): Logger & { logs: RecordedLog[] } {
+  const logs: RecordedLog[] = [];
+  const at =
+    (level: string) =>
+    (msg: string, fields?: LogFields): void => {
+      logs.push({ level, msg, ...(fields === undefined ? {} : { fields }) });
+    };
+  const logger: Logger & { logs: RecordedLog[] } = {
+    ...noopLogger,
+    logs,
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    child: () => logger,
+  };
+  return logger;
+}
+
+/** Timers that fire only through `tick`. */
+export type ManualTimers = PoolTimers & { tick(ms: number): void; pending(): number };
+
+export function manualTimers(): ManualTimers {
+  let now = 0;
+  const waiting = new Set<{ at: number; f: () => void }>();
+  return {
+    after(ms, f) {
+      const entry = { at: now + ms, f };
+      waiting.add(entry);
+      return { cancel: () => void waiting.delete(entry) };
+    },
+    tick(ms) {
+      now += ms;
+      for (const t of [...waiting].toSorted((a, b) => a.at - b.at)) {
+        if (t.at <= now && waiting.delete(t)) t.f();
+      }
+    },
+    pending: () => waiting.size,
+  };
+}
+
+export const PROJECT: ProjectId = idOf("project", "project-1");
+export const AGENT: AgentId = idOf("agent", "agent-a");
+export const ORIGIN = "http://127.0.0.1:4321";
+
+export const modelRef = (modelId: string, agentId: AgentId = AGENT): ModelRef => ({
+  agentId,
+  modelId,
+});
+
+const POOL_SCORES = {
+  investigation: 0.8,
+  specification: 0.8,
+  planning: 0.8,
+  writing: 0.8,
+  verification: 0.8,
+  backend: 0.8,
+  frontend: 0.8,
+};
+
+export type Shared = {
+  readonly store: TestStore<OutboxTables & SessionsTables & InputsDb>;
+  readonly clock: ManualClock;
+  readonly ids: SequentialIdGenerator;
+  readonly bus: InMemoryEventBus;
+  readonly port: ScriptedAgentSession;
+  readonly repo: SessionRepository;
+  readonly usage: InMemoryUsage;
+  readonly poolsRepo: InMemoryPoolsRepository;
+  readonly deciderStore: DeciderStore;
+  readonly decider: ScriptedDecider;
+  readonly tokens: SessionTokens;
+};
+
+export type BedOptions = {
+  readonly totalSessions?: number;
+  readonly agent?: Partial<WorkerAgent>;
+  readonly models?: readonly { id: string; levels?: readonly string[]; breaksCache?: boolean }[];
+  readonly originSet?: boolean;
+  readonly sqlite?: boolean;
+  /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
+  readonly continueFrom?: Shared;
+};
+
+const emptyPlan: SessionPlan = { mcpServers: [], tools: [], excludeTools: [], skipped: [] };
+const emptyPrepared = (sessionId: string): PreparedSession => ({
+  record: {
+    sessionId: idOf("session", sessionId),
+    projectId: PROJECT,
+    agentId: AGENT,
+    role: "implementer",
+    phaseKind: null,
+    packVersionId: null,
+    method: "flag",
+    worktreeDir: null,
+    createdAt: new Date(0),
+    items: [],
+    warnings: [],
+  },
+  skillPaths: [],
+  links: [],
+  inlineText: "",
+});
+
+/** The pool over scripted collaborators; every fake it uses is reachable from the bed. */
+export async function createBed(options: BedOptions = {}) {
+  const prior = options.continueFrom;
+  const store =
+    prior?.store ??
+    (await createTestStore<OutboxTables & SessionsTables & InputsDb>({
+      modules: [inputsMigrations, sessionsMigrations],
+    }));
+  const clock = prior?.clock ?? new ManualClock(new Date("2026-12-15T10:00:00Z"));
+  const ids = prior?.ids ?? new SequentialIdGenerator();
+  const bus = prior?.bus ?? new InMemoryEventBus();
+  const logger = recordingLogger();
+  const tracer = recordingTracer();
+  const port = prior?.port ?? new ScriptedAgentSession();
+  const repo =
+    prior?.repo ??
+    (options.sqlite === true ? sqliteSessionRepository(store.db) : inMemorySessionRepository());
+  const timers = manualTimers();
+  const usage = prior?.usage ?? new InMemoryUsage();
+
+  const poolsRepo = prior?.poolsRepo ?? new InMemoryPoolsRepository();
+  const limits = { totalSessions: options.totalSessions ?? 4, shapingSessions: 2 };
+  const pools = createModelPools({
+    repo: poolsRepo,
+    probe: new ScriptedAgentProbe({}),
+    registry: new StaticModelRegistry([]),
+    limits: async () => limits,
+    clock,
+    logger,
+    tracer,
+    bus,
+    ids,
+  });
+  if (prior === undefined) {
+    await poolsRepo.insertAgent({
+      id: AGENT,
+      command: "agent-a",
+      args: [],
+      skillDelivery: "flag",
+      sessionLimit: 8,
+      enabled: true,
+      lastCheck: { ok: true, at: clock.now() },
+      ...options.agent,
+    });
+    const models = options.models ?? [{ id: "model-a" }];
+    await poolsRepo.saveModels(
+      models.map((m): WorkerModel => ({
+        ref: modelRef(m.id),
+        enabled: true,
+        available: true,
+        thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
+        tier: "deep",
+        scores: POOL_SCORES,
+        cost: { input: 1, output: 4 },
+        ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
+      })),
+    );
+  }
+
+  const deciderStore = prior?.deciderStore ?? memoryDeciderStore();
+  const decider = prior?.decider ?? new ScriptedDecider();
+  if (prior === undefined) {
+    await deciderStore.seed();
+    await deciderStore.insertEntry({
+      id: "entry-1",
+      url: "https://decider.example.com/v1",
+      model: "decider-model",
+      keyEnv: "KEY",
+      timeoutMs: 1000,
+      enabled: true,
+      position: 0,
+    });
+  }
+  const deciders = createDeciderList({
+    store: deciderStore,
+    ports: () => decider,
+    random: () => 0,
+    clock,
+    ids,
+    bus,
+    logger,
+    tracer,
+  });
+
+  const inputsDeps = {
+    db: store.db,
+    repos: sqliteInputsRepositories,
+    clock,
+    ids,
+    bus,
+    logger,
+    tracer,
+  };
+  const queue = createInputQueue(inputsDeps);
+  const delivery = createInputDelivery({ ...inputsDeps, port });
+  const tokens = prior?.tokens ?? createSessionTokens();
+  const origin = createMcpOrigin();
+  if (options.originSet !== false) origin.set(ORIGIN);
+
+  const mcp = {
+    plan: emptyPlan,
+    reports: [] as { agentId: AgentId; report: RuntimeReport }[],
+    plans: [] as unknown[],
+    async reportRuntimeTools(agentId: AgentId, report: RuntimeReport) {
+      mcp.reports.push({ agentId, report });
+    },
+    async planSession(request: unknown) {
+      mcp.plans.push(request);
+      return ok(mcp.plan);
+    },
+  };
+  const skills = {
+    prepared: undefined as Partial<PreparedSession> | undefined,
+    requests: [] as unknown[],
+    async prepareSession(req: { sessionId: string }) {
+      skills.requests.push(req);
+      return ok({ ...emptyPrepared(req.sessionId), ...skills.prepared });
+    },
+  };
+  const settings = { mode: "standard" as const, frontier: false };
+  const coreSkillRoles: SessionRole[] = [];
+
+  const deps: SessionPoolDeps = {
+    db: store.db,
+    repo,
+    port,
+    pools,
+    deciders,
+    projects: { settings: async () => settings },
+    queue,
+    delivery,
+    mcp,
+    skills,
+    coreSkills: {
+      pathFor: async (role) => {
+        coreSkillRoles.push(role);
+        return `/skills/core/${role}`;
+      },
+    },
+    tokens,
+    usage,
+    origin,
+    profiles: { forAgent: (a) => profileFor(a.command) },
+    clock,
+    ids,
+    bus,
+    logger,
+    tracer,
+    timers,
+  };
+  const pool = createSessionPool(deps);
+  const shared: Shared = {
+    store,
+    clock,
+    ids,
+    bus,
+    port,
+    repo,
+    usage,
+    poolsRepo,
+    deciderStore,
+    decider,
+    tokens,
+  };
+  return {
+    ...shared,
+    shared,
+    logger,
+    tracer,
+    timers,
+    pools,
+    deciders,
+    queue,
+    delivery,
+    origin,
+    mcp,
+    skills,
+    coreSkillRoles,
+    deps,
+    pool,
+    effortOf: (r: ModelRef): Promise<readonly Effort[]> => pools.offeredEfforts(r),
+    dispose: () => (prior === undefined ? store.dispose() : Promise.resolve()),
+  };
+}
+
+export type Bed = Awaited<ReturnType<typeof createBed>>;

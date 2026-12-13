@@ -1,1 +1,17 @@
 export { describeSessionRepositoryContract } from "./repository-contract.ts";
+export {
+  AGENT,
+  ORIGIN,
+  PROJECT,
+  createBed,
+  manualTimers,
+  modelRef,
+  recordingLogger,
+  recordingTracer,
+  type Bed,
+  type BedOptions,
+  type Shared,
+  type ManualTimers,
+  type RecordedLog,
+  type RecordedSpan,
+} from "./testbed.ts";

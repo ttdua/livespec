@@ -1,0 +1,134 @@
+import type {
+  AgentSessionPort,
+  Async,
+  ChangeId,
+  Clock,
+  Effort,
+  EventBus,
+  IdGenerator,
+  Logger,
+  ModelRef,
+  PhaseKind,
+  ProjectId,
+  ProjectMode,
+  SessionId,
+  SessionRole,
+  ShapingId,
+  Tracer,
+  UsagePort,
+} from "@livespec/contracts";
+import type { DeciderList } from "@livespec/decider-system-one/server";
+import type { Work } from "@livespec/decider";
+import type {
+  Input,
+  InputDelivery as InputDeliveryService,
+  InputQueue,
+  NewInput,
+} from "@livespec/inputs";
+import type { SessionTokens } from "@livespec/mcp";
+import type { McpLibrary } from "@livespec/mcp-library";
+import type { ModelPools } from "@livespec/model-pools/server";
+import type { WorkerAgent } from "@livespec/model-pools";
+import type { SkillLibrary } from "@livespec/skills/server";
+import type { OutboxTables } from "@livespec/store";
+import type { Kysely } from "kysely";
+import type { AgentProfile } from "../domain/profiles.ts";
+import type { ActivityRow, Milestone, PoolSessionState, SessionSubject } from "../domain/values.ts";
+import type { SessionRepository, SessionsTables } from "../store/index.ts";
+
+export type SessionPoolErrorCode =
+  | "invalid-role"
+  | "session-not-found"
+  | "unavailable"
+  | "store-failed";
+
+/** Holder of the daemon's MCP origin; `set` takes effect once, later calls are ignored. */
+export type McpOrigin = {
+  get(): string | undefined;
+  set(origin: string): void;
+  /** Runs `f` when the origin is set, or at once when it already is. `f` must not throw. */
+  onSet(f: (origin: string) => void): void;
+};
+
+/** Materialises the core skill of a role and returns its directory. */
+export type CoreSkillPaths = { pathFor(role: SessionRole): Promise<string> };
+
+export type PoolTimers = { after(ms: number, f: () => void): { cancel(): void } };
+
+export type OpenSessionRequest = {
+  readonly projectId: ProjectId;
+  readonly subject: SessionSubject;
+  readonly role: Exclude<SessionRole, "orchestrator">;
+  readonly cwd: string;
+  readonly work: Work;
+  readonly phaseKind?: PhaseKind;
+  /** Main and Shaping sessions: makes `open` idempotent per generation. */
+  readonly generation?: number;
+  readonly taskId: string;
+  readonly userModel?: ModelRef;
+  readonly userEffort?: Effort;
+  readonly pack?: { readonly versionId: string; readonly phaseId: string };
+};
+
+export type SessionView = {
+  readonly id: SessionId;
+  readonly role: SessionRole;
+  readonly state: PoolSessionState;
+  readonly model: ModelRef | null;
+  readonly effort: Effort | null;
+  readonly createdAt: Date;
+  readonly endedAt: Date | null;
+  readonly activityVersion: number;
+};
+
+export type { ActivityRow, Milestone };
+
+export type SessionPool = {
+  open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
+  enqueue(
+    s: SessionId,
+    input: Omit<NewInput, "sessionId">,
+    milestone?: Milestone,
+  ): Async<Input, "invalid-input" | "session-not-found">;
+  interrupt(s: SessionId): Async<void, "session-not-found" | "unavailable">;
+  close(s: SessionId): Async<void, "session-not-found">;
+  replace(s: SessionId, generation: number): Async<SessionId, "session-not-found" | "unavailable">;
+  listSessions(
+    q: { changeId: ChangeId } | { shapingId: ShapingId },
+  ): Promise<readonly SessionView[]>;
+  activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
+  /** Resumes the stored sessions after a restart; `origin` is the daemon's MCP origin. */
+  recover(origin: string): Promise<void>;
+  /** Stops agent processes and timers; stored sessions keep their state for the next start. */
+  dispose(): Promise<void>;
+};
+
+/** The service fields are narrowed to the methods the pool uses. */
+export type SessionPoolDeps = {
+  readonly db: Kysely<OutboxTables & SessionsTables>;
+  readonly repo: SessionRepository;
+  readonly port: AgentSessionPort;
+  readonly pools: Pick<
+    ModelPools,
+    "candidates" | "offeredEfforts" | "listModels" | "listAgents" | "reportCacheLoss" | "slots"
+  >;
+  readonly deciders: Pick<DeciderList, "decideSession" | "decideEffort">;
+  readonly projects: {
+    settings(p: ProjectId): Promise<{ mode: ProjectMode; frontier: boolean }>;
+  };
+  readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;
+  readonly delivery: Pick<InputDeliveryService, "deliver" | "requeue" | "watch" | "transfer">;
+  readonly mcp: Pick<McpLibrary, "reportRuntimeTools" | "planSession">;
+  readonly skills: Pick<SkillLibrary, "prepareSession">;
+  readonly coreSkills: CoreSkillPaths;
+  readonly tokens: Pick<SessionTokens, "issue" | "revoke">;
+  readonly usage: UsagePort;
+  readonly origin: McpOrigin;
+  readonly profiles: { forAgent(a: WorkerAgent): AgentProfile };
+  readonly clock: Clock;
+  readonly ids: IdGenerator;
+  readonly bus: EventBus;
+  readonly logger: Logger;
+  readonly tracer: Tracer;
+  readonly timers: PoolTimers;
+};
