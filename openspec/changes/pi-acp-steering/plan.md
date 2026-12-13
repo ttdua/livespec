@@ -257,6 +257,39 @@
 
 ---
 
+## Task 6: Verify warnings — implements 6
+
+**Covers:** 6.1, 6.2, 6.3
+**Difficulty:** Normal
+**Blocked by:** Task 4
+
+**Files:**
+- Modify: `crates/pi-acp/src/runtime.rs` (timeout source), `crates/pi-acp/tests/steering.rs`, `crates/pi-acp/tests/real_pi.rs`, `crates/pi-acp/README.md`
+- Create: fixture `crates/pi-acp/tests/fixtures/steer-silent.jsonl` (`steer` not scripted, so the fake pi never answers it; the turn waits for `abort`)
+
+**Interfaces:**
+- Produces: `fn rpc_timeout() -> Duration` in `runtime.rs`, replacing direct uses of `RPC_TIMEOUT` in `call`, `send` and `reap`.
+  - It reads `PI_ACP_TEST_RPC_TIMEOUT_MS` once (`OnceLock`).
+  - An absent, empty, zero or non-numeric value gives `RPC_TIMEOUT` (10 s).
+
+- [ ] **Step 1: Unit tests for `rpc_timeout_from(value: Option<&str>) -> Duration`.** This is a pure helper behind `rpc_timeout`:
+  - `None`, `""`, `"0"` and `"abc"` give 10 s;
+  - `"200"` gives 200 ms.
+- [ ] **Step 2: Black-box test `steer_timeout_is_a_runtime_failure`.**
+  - Spawn with `PI_ACP_TEST_RPC_TIMEOUT_MS=300` and `steer-silent.jsonl`.
+  - Prompt id 3, then steer id 4. The answer is an error with code `-32005` whose message names `steer`.
+  - Then `session/cancel` ends turn 3 with `stopReason: cancelled`, and exactly one response has id 3.
+- [ ] **Step 3: Run** the new tests and see them fail.
+- [ ] **Step 4: Implement** the helper and the replacements, then run them and see them pass.
+- [ ] **Step 5: Add `steer_reaches_a_running_real_pi_turn` to `real_pi.rs`.** Same opt-in guards; tool allowlist `["bash"]`.
+  - Prompt: "Run the shell command `sleep 8 && echo first`, then tell me what it printed."
+  - About 2 s after the first `tool_call` update, steer: "Also say the word BANANA in your final answer."
+  - Assert the steer answer is `injected` and the prompt ends with `end_turn`.
+  - Assert the concatenated `agent_message_chunk` text contains `BANANA`.
+- [ ] **Step 6: README › Testing.** Document `PI_ACP_TEST_RPC_TIMEOUT_MS` as test-only, and the new real-pi test.
+- [ ] **Step 7: Gates.** fmt, clippy `-D warnings`, `cargo test --workspace`, and the steering suite 10 times in a row.
+- [ ] **Step 8: Commit** `test(pi-acp): cover the steer timeout and a real-pi steered turn`.
+
 ## Scenario → test (iteration 2)
 
 - Steer a running turn → `steering::steer_running_turn_is_injected`
@@ -277,6 +310,7 @@
 - pi refuses the steer → `steering::steer_refused_by_pi`
 - Supported pi, pi missing, pi too old, pi version unreadable → existing `initialize::*` tests
 - Steering advertised → `initialize::initialize_advertises_steering`
+- pi refuses the steer (timeout path of D6) → `steering::steer_timeout_is_a_runtime_failure` (iteration 3)
 
 ## Scenario → test (iteration 1, superseded)
 
