@@ -36,6 +36,17 @@ describe("createSessionTokens", () => {
     expect(tokens.resolve(second)).toBeUndefined();
   });
 
+  test("Clear invalidates every token", () => {
+    const tokens = createSessionTokens();
+    const first = issue(tokens, binding({ sessionId: idOf("session", "s1") }));
+    const second = issue(tokens, binding({ sessionId: idOf("session", "s2") }));
+    expect(tokens.resolve(first)).toBeDefined();
+    expect(tokens.resolve(second)).toBeDefined();
+    tokens.clear();
+    expect(tokens.resolve(first)).toBeUndefined();
+    expect(tokens.resolve(second)).toBeUndefined();
+  });
+
   test("token of a previous run resolves to nothing", () => {
     const token = issue(createSessionTokens());
     expect(createSessionTokens().resolve(token)).toBeUndefined();
