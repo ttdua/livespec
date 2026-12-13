@@ -1,0 +1,100 @@
+import { sqliteChangeRepositories, type StatusSignalSource } from "@livespec/changes";
+import { singleton, type Registry, type Resolver } from "@livespec/di";
+import {
+  attachRequestLifecycle,
+  createRequestsService,
+  sqliteRequestRepositories,
+  type RequestQueries,
+  type RequestsServiceDeps,
+} from "@livespec/requests";
+import { createUserAnswers } from "@livespec/requests/user";
+import {
+  answerDraftsOf,
+  evidenceResolverOf,
+  gateStatusOf,
+  mainSessionOf,
+  noReviewFindings,
+  openRequestSignalsOf,
+  requestInputsOf,
+  stuckRequestsOf,
+} from "./requests-adapters.ts";
+import {
+  ClockToken,
+  DialogDraftsToken,
+  EventBusToken,
+  IdGeneratorToken,
+  InputQueueToken,
+  LoggerToken,
+  ReferenceSearchToken,
+  RequestLifecycleToken,
+  RequestsToken,
+  StoreToken,
+  TracerToken,
+  UserAnswersToken,
+} from "./tokens.ts";
+import type { AppAdapters } from "./wire.ts";
+
+/**
+ * Deps of the requests service. Change facts come from the changes repository on the store, never
+ * from the changes service: only the changes service depends on requests, so there is no cycle.
+ */
+function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): RequestsServiceDeps {
+  const store = r.resolve(StoreToken);
+  const changes = sqliteChangeRepositories(store);
+  return {
+    db: store,
+    repos: sqliteRequestRepositories,
+    evidence: evidenceResolverOf(changes, r.resolve(ReferenceSearchToken)),
+    findings: a.reviewFindings ?? noReviewFindings,
+    inputs: requestInputsOf(r.resolve(InputQueueToken)),
+    mainSessions: mainSessionOf(changes),
+    drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  };
+}
+
+/** Binds the requests service, the user answers and the change-event lifecycle. */
+export function bindRequests(registry: Registry, a: Pick<AppAdapters, "reviewFindings">): Registry {
+  return registry
+    .bind(
+      RequestsToken,
+      singleton((r) => createRequestsService(requestsDeps(r, a))),
+    )
+    .bind(
+      UserAnswersToken,
+      singleton((r) => createUserAnswers(requestsDeps(r, a))),
+    )
+    .bind(
+      RequestLifecycleToken,
+      singleton(
+        (r) => ({
+          stop: attachRequestLifecycle(r.resolve(EventBusToken), r.resolve(RequestsToken)),
+        }),
+        { dispose: (lifecycle) => lifecycle.stop() },
+      ),
+    );
+}
+
+/** Subscribes the requests service to change events; an app-start step. */
+export function startRequests(r: Resolver): void {
+  r.resolve(RequestLifecycleToken);
+}
+
+/** The changes service's adapters over the requests queries. */
+export function requestAdaptersOf(
+  r: Resolver,
+  a: Pick<AppAdapters, "gateStatus" | "stuckRequests" | "statusSignals">,
+) {
+  const queries: RequestQueries = r.resolve(RequestsToken);
+  const signals: StatusSignalSource[] = [openRequestSignalsOf(queries), ...(a.statusSignals ?? [])];
+  return {
+    gates: a.gateStatus ?? gateStatusOf(queries),
+    stuck:
+      a.stuckRequests ?? stuckRequestsOf(queries, sqliteChangeRepositories(r.resolve(StoreToken))),
+    signals,
+  };
+}

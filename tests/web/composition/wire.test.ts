@@ -23,6 +23,7 @@ import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
+import { requestsMigrations } from "@livespec/requests";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
@@ -99,6 +100,7 @@ const MODULES = [
   mcpLibraryMigrations,
   dialogsMigrations,
   changesMigrations,
+  requestsMigrations,
 ];
 
 describe("wireApp", () => {
