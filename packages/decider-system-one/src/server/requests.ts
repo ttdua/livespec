@@ -1,5 +1,9 @@
 import { MODE_TARGETS } from "@livespec/decider";
-import type { EffortDecisionRequest, SessionDecisionRequest } from "@livespec/contracts";
+import {
+  offeredTiersFor,
+  type EffortDecisionRequest,
+  type SessionDecisionRequest,
+} from "@livespec/contracts";
 import { encodeDeciderContext } from "../domain/context.ts";
 import { offerableEfforts } from "../domain/offered.ts";
 import type { DecisionContext } from "./types.ts";
@@ -17,6 +21,7 @@ export function sessionRequestFor(
   return {
     ...req,
     offeredEfforts: offerableEfforts(ctx.supportedEfforts),
+    offeredTiers: offeredTiersFor(req.frontierAllowed),
     context: contextString(ctx),
   };
 }

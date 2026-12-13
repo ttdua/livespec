@@ -1,16 +1,20 @@
 import {
   idOf,
+  ok,
   type BuildModeRequest,
   type Effort,
+  type DomainError,
   type Logger,
   type ModelCandidate,
   type ModelRef,
   type ModelScoringRequest,
+  type Result,
   type Span,
   type SpanAttributes,
   type SessionDecisionRequest,
   type Tracer,
 } from "@livespec/contracts";
+import type { RulesSessionDecision } from "@livespec/decider";
 import {
   InMemoryEventBus,
   ManualClock,
@@ -51,6 +55,26 @@ export function sessionRequest(over: Partial<SessionDecisionRequest> = {}): Sess
     offeredTiers: ["basic", "broad", "deep"],
     ...over,
   };
+}
+
+/** A rules answer for the `decideSession` thunk; `model` defaults to `m2` (basic). */
+export function rulesSession(
+  over: Partial<RulesSessionDecision> = {},
+): Result<RulesSessionDecision, DomainError<"no-candidate">> {
+  return ok({
+    model: ref("m2"),
+    effort: "low",
+    reason: "rules",
+    rule: "cut",
+    requestedTier: "basic",
+    effortRule: "work",
+    tier: "basic",
+    fit: 0.4,
+    knowledgeScore: 0.4,
+    cutPoints: "seed",
+    clamped: false,
+    ...over,
+  });
 }
 
 export const sessionAnswer = { model: ref("m1"), effort: "high", reason: "fits" };

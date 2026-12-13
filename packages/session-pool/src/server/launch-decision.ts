@@ -92,7 +92,7 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
     current: "medium",
     highest: "max",
   };
-  const decided = await deps.deciders.decideSession(req, ctx, () => rules.value);
+  const decided = await deps.deciders.decideSession(req, ctx, () => rules);
   const chosen = decided.ok ? decided.value.value : rules.value;
   const offered = await deps.pools.offeredEfforts(chosen.model);
   return {

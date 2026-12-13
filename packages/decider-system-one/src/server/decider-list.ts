@@ -3,6 +3,7 @@ import { createDecisionRecorder } from "./decision-events.ts";
 import { createDecisions } from "./decisions.ts";
 import { createEffortDecision } from "./effort-decision.ts";
 import { createEntryManagement } from "./entry-management.ts";
+import { createSessionDecision } from "./session-decision.ts";
 import { createReads } from "./reads.ts";
 import { createSerial } from "./serial.ts";
 import { createStartReserver } from "./start.ts";
@@ -16,8 +17,9 @@ export function createDeciderList(deps: DeciderListDeps): DeciderList {
   const recorder = createDecisionRecorder(deps);
   const decisions = createDecisions({ ask, recorder, tracer });
   const decideEffort = createEffortDecision({ store, ask, recorder, tracer });
+  const decideSession = createSessionDecision({ store, ask, recorder, tracer });
   return {
-    decideSession: decisions.session,
+    decideSession,
     decideBuildMode: decisions.buildMode,
     scoreModel: decisions.scoring,
     decideEffort,

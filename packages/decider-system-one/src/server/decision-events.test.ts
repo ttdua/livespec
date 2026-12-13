@@ -3,12 +3,12 @@ import {
   buildKit,
   CHANGE,
   context,
+  rulesSession,
   sessionAnswer,
   sessionRequest,
-  ref,
 } from "../testing/service-kit.ts";
 
-const rules = () => ({ model: ref("m2"), effort: "low" as const, reason: "rules" });
+const rules = () => rulesSession();
 
 describe("decision events", () => {
   test("one decider.decided after the record is stored", async () => {

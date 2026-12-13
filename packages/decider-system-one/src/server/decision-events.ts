@@ -10,8 +10,18 @@ import {
   type Result,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
+import type { ModelTier } from "@livespec/contracts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { DeciderStore } from "./ports.ts";
+
+/** The tier part of the event: only a move, requested differs from used. */
+export function tierMove(
+  record: DecisionRecord,
+): { requested: ModelTier; used: ModelTier } | undefined {
+  const tier = record.tier;
+  if (tier?.used === undefined || tier.used === tier.requested) return undefined;
+  return { requested: tier.requested, used: tier.used };
+}
 
 export type DecisionDraft = Omit<DecisionRecord, "id" | "occurredAt">;
 export type CommitError = DomainError<"store-failed" | "decision-exists">;
@@ -53,6 +63,8 @@ export function createDecisionRecorder(deps: Deps): DecisionRecorder {
       };
       const stored = await insert(record);
       if (!stored.ok) return stored;
+      const moved = tierMove(record);
+      if (moved !== undefined) logger.warn("tier moved down", { ...moved, kind: record.kind });
       await publishAfterCommit(
         bus,
         [
@@ -65,6 +77,7 @@ export function createDecisionRecorder(deps: Deps): DecisionRecorder {
               decision: record.kind,
               entry: record.entry,
               failedEntries: record.failedEntries,
+              ...(moved === undefined ? {} : { tier: moved }),
             },
           },
         ],
