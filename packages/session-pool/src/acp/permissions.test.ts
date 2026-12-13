@@ -186,3 +186,25 @@ describe("permission requests over the fake agent", () => {
     ]);
   });
 });
+
+describe("unresolvable paths are denied", () => {
+  test("a dangling symlink to a path outside the worktree is outside", async () => {
+    await symlink(join(root, "outside-new"), join(cwd, "dangle"));
+    const { update } = await decide(ask({ locations: [join(cwd, "dangle", "x")] }));
+    expect(update).toMatchObject({ decision: "denied", reason: "outside-worktree" });
+  });
+
+  test("a symlink loop inside the worktree is denied", async () => {
+    await symlink(join(cwd, "loop-b"), join(cwd, "loop-a"));
+    await symlink(join(cwd, "loop-a"), join(cwd, "loop-b"));
+    const { answer, update } = await decide(ask({ locations: [join(cwd, "loop-a", "f")] }));
+    expect(answer).toEqual({ outcome: "selected", optionId: "no" });
+    expect(update).toMatchObject({ decision: "denied", reason: "outside-worktree" });
+  });
+
+  test("a dangling symlink to a path inside the worktree is inside", async () => {
+    await symlink(join(cwd, "later"), join(cwd, "dangle-in"));
+    const { update } = await decide(ask({ locations: [join(cwd, "dangle-in", "x")] }));
+    expect(update).toMatchObject({ decision: "allowed", reason: "inside-worktree" });
+  });
+});

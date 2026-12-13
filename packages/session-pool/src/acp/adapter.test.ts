@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
+import { bunSpawner } from "./process.ts";
+import type { AgentProcess, AgentSpawner } from "./protocol.ts";
 import { rig, until, type Rig } from "./test-support.ts";
 
 const rigs: Rig[] = [];
@@ -243,5 +245,77 @@ describe("ACP adapter: creation", () => {
     await r.sessions.close(idOf("session", "s1"));
     expect(r.received("session/close")).toHaveLength(1);
     expect(await until(() => updates.some((u) => u.kind === "exited"))).toBe(true);
+  });
+});
+
+/** A spawner whose process handle is replaced by `wrap`; records the wrapped `exited` promises. */
+function wrappedSpawner(wrap: (p: AgentProcess) => AgentProcess) {
+  const exits: Promise<number | null>[] = [];
+  return {
+    exits,
+    spawner: {
+      spawn: (a: Parameters<AgentSpawner["spawn"]>[0]) => {
+        const proc = wrap(bunSpawner.spawn(a));
+        exits.push(proc.exited);
+        return proc;
+      },
+    },
+  };
+}
+
+describe("ACP adapter: lifecycle hardening", () => {
+  test("a concurrent second create of one session fails while the first is opening", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const results = await Promise.all([
+      r.sessions.create(r.request("s1")),
+      r.sessions.create(r.request("s1")),
+    ]);
+    expect(results.filter((x) => x.ok)).toHaveLength(1);
+    expect(r.spawned).toHaveLength(1);
+  });
+
+  test("setup that throws after spawn kills the process and returns failed", async () => {
+    const { spawner, exits } = wrappedSpawner((p) => ({
+      ...p,
+      get stdin(): WritableStream<Uint8Array> {
+        throw new Error("no stdin");
+      },
+    }));
+    const r = await open({}, { spawner });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(!created.ok && created.error.code).toBe("failed");
+    expect(await Promise.race([exits[0], Bun.sleep(2000).then(() => "alive")])).not.toBe("alive");
+  });
+
+  test("create returns an error, never throws, when stopping the failed process throws", async () => {
+    const { spawner } = wrappedSpawner((p) => {
+      let kills = 0;
+      return {
+        ...p,
+        get stdin(): WritableStream<Uint8Array> {
+          throw new Error("no stdin");
+        },
+        // Fails once, during the failed setup; the rig's own dispose kills for real.
+        kill: () => (kills++ === 0 ? Promise.reject(new Error("kill failed")) : p.kill()),
+      };
+    });
+    const r = await open({}, { spawner });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(false);
+  });
+
+  test("disposeAll emits no exited or turn-ended to subscribers", async () => {
+    const r = await open({ turns: [{ hold: true }] });
+    const s1 = idOf("session", "s1");
+    await r.sessions.create(r.request("s1"));
+    const updates = r.watch(s1);
+    await r.sessions.deliver(s1, { inputId: idOf("input", "i1"), text: "a" });
+    const before = updates.length;
+    await r.sessions.disposeAll();
+    await Bun.sleep(100);
+    const late = updates
+      .slice(before)
+      .filter((u) => u.kind === "exited" || u.kind === "turn-ended");
+    expect(late).toEqual([]);
   });
 });

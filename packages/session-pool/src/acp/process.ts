@@ -27,7 +27,8 @@ export const bunSpawner: AgentSpawner = {
       exited: proc.exited,
       stderrTail: () => stderr,
       async kill() {
-        killGroup(proc);
+        // Once reaped the pid may be reused: no signal then.
+        if (proc.exitCode === null && proc.signalCode === null) killGroup(proc);
         await proc.exited;
       },
     };

@@ -10,7 +10,7 @@ import {
 } from "@livespec/contracts";
 import { turnReason } from "../domain/stop-reason.ts";
 import { usageOf } from "../domain/usage-map.ts";
-import type { PromptAnswer } from "./protocol.ts";
+import { AcpRequestError, type PromptAnswer } from "./protocol.ts";
 
 /** What the turn machine sends to one agent session; trace metadata is added by the caller. */
 export type TurnIo = {
@@ -28,6 +28,8 @@ export type TurnOptions = {
   readonly preamble: string | undefined;
   readonly emit: (u: SessionUpdate) => void;
   readonly onSteeringLost: (error: unknown) => void;
+  /** A running prompt failed; receives the JSON-RPC error code only, never the message. */
+  readonly onPromptFailed: (code: number | undefined) => void;
 };
 
 type Phase = "idle" | "running" | "closed";
@@ -83,8 +85,14 @@ export class SessionTurns {
   }
 
   async #accept(input: InputDelivery): Promise<DeliverResult> {
-    if (this.#phase === "idle") return this.#start(input);
-    if (this.#steering && (await this.#steer(input))) return "steered";
+    if (this.state() === "closed") throw new Error("session is closed");
+    if (this.state() === "idle") return this.#start(input);
+    if (this.#steering) {
+      const steered = await this.#steer(input);
+      // Closed while the steering request was in flight: the Input is refused, not held.
+      if (this.state() === "closed") throw new Error("session is closed");
+      if (steered) return "steered";
+    }
     // Steering is off, unavailable, or the agent says the turn already ended.
     if (this.state() === "idle") return this.#start(input);
     this.#inbox.push(input);
@@ -121,10 +129,13 @@ export class SessionTurns {
       let answer: PromptAnswer;
       try {
         answer = await this.#o.io.prompt(blocks);
-      } catch {
+      } catch (error) {
         // A held batch the agent refused stays in the inbox for the next turn.
         this.#inbox.unshift(...held);
-        if (this.#phase === "running") this.#end("failed");
+        if (this.#phase === "running") {
+          this.#o.onPromptFailed(error instanceof AcpRequestError ? error.code : undefined);
+          this.#end("failed");
+        }
         return;
       }
       if (this.#phase !== "running") return;

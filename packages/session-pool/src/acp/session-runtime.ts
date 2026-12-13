@@ -140,11 +140,17 @@ export class LiveSession {
     await this.stop();
   }
 
-  /** Stops the process without closing the agent session (dispose, failed setup). */
+  /** Stops the process without closing the agent session (failed setup). */
   async stop(): Promise<void> {
     this.#closed = true;
     this.#acp.dispose();
     await this.#proc.kill();
+  }
+
+  /** Stops the process for good: no update reaches subscribers from here on (daemon dispose). */
+  async dispose(): Promise<void> {
+    this.hub.mute();
+    await this.stop();
   }
 
   #turnsOf(): SessionTurns {
@@ -235,6 +241,8 @@ export class LiveSession {
         steer: (blocks) => this.#acp.steer(sid, blocks, meta()),
         cancel: () => this.#acp.cancel(sid),
       },
+      onPromptFailed: (code) =>
+        this.#warn(code === undefined ? "prompt failed" : `prompt failed with error ${code}`),
       steering: plan.profile.steering === "ext" && info.steering,
       usageSource: plan.profile.usageSource,
       // A reattached session already had its preamble.

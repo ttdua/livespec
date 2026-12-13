@@ -15,7 +15,7 @@ import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
 import { profileFor } from "../domain/profiles.ts";
 import { agentEnv } from "./env.ts";
-import type { AgentSpawner, PathResolver } from "./protocol.ts";
+import type { AgentProcess, AgentSpawner, PathResolver } from "./protocol.ts";
 import { LiveSession, SetupFailure } from "./session-runtime.ts";
 import { connectV1 } from "./v1/connection.ts";
 
@@ -51,11 +51,18 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     if (opening.has(req.sessionId) || (live !== undefined && live.state() !== "closed")) {
       return fail("failed", `Session ${req.sessionId} is already open`);
     }
-    const agent = await deps.agents(req.agentId);
-    if (agent === undefined) return fail("unavailable", `Unknown agent ${req.agentId}`);
+    // Claimed before the first await, so a concurrent create of the same id is refused.
     opening.add(req.sessionId);
     try {
+      const agent = await deps.agents(req.agentId);
+      if (agent === undefined) return fail("unavailable", `Unknown agent ${req.agentId}`);
       return await launch(agent, req, resumeId);
+    } catch (error) {
+      // Class name only: an unexpected error's message may carry request values.
+      logger.error("session start failed unexpectedly", {
+        error: error instanceof Error ? error.name : "unknown",
+      });
+      return fail("failed", error instanceof Error ? error.message : String(error));
     } finally {
       opening.delete(req.sessionId);
     }
@@ -67,23 +74,24 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     resumeId: string | undefined,
   ): Async<SessionHandle, C> {
     const log = logger.child({ sessionId: req.sessionId, agentId: agent.id });
-    let session: LiveSession;
+    let proc: AgentProcess;
     try {
-      const proc = deps.spawner.spawn({
+      proc = deps.spawner.spawn({
         command: agent.command,
         args: agent.args,
         cwd: req.cwd,
         env: agentEnv(deps.env, deps.telemetryEnv),
       });
-      session = new LiveSession(proc, connectV1(proc.stdin, proc.stdout), deps);
     } catch (error) {
       log.warn("agent process did not start", { error });
       return fail("unavailable", `cannot start agent ${agent.id}`);
     }
+    let session: LiveSession | undefined;
     try {
+      session = new LiveSession(proc, connectV1(proc.stdin, proc.stdout), deps);
       await session.open({ profile: profileFor(agent.command), req, resumeId });
     } catch (error) {
-      await session.stop();
+      await discard(session, proc, log);
       const code = error instanceof SetupFailure ? error.code : "failed";
       const message = error instanceof Error ? error.message : String(error);
       // Server names only: the request's env and header values never reach a log.
@@ -93,6 +101,19 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     }
     sessions.set(req.sessionId, session);
     return ok({ sessionId: req.sessionId, agentSessionId: session.agentSessionId });
+  }
+
+  /** Kills a process whose session never opened; a failing kill is logged, not thrown. */
+  async function discard(
+    session: LiveSession | undefined,
+    proc: AgentProcess,
+    log: Logger,
+  ): Promise<void> {
+    try {
+      await (session === undefined ? proc.kill() : session.stop());
+    } catch (error) {
+      log.warn("killing the failed agent process failed", { error });
+    }
   }
 
   /** The open session, or the port error for an unknown or closed one. */
@@ -136,7 +157,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     async disposeAll() {
       const all = [...sessions.values()];
       sessions.clear();
-      await Promise.all(all.map((s) => s.stop()));
+      await Promise.all(all.map((s) => s.dispose()));
     },
   };
 }

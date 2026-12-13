@@ -277,6 +277,7 @@ function turnsWith(s: ReturnType<typeof scripted>, steering: boolean) {
     preamble: undefined,
     emit: (u) => updates.push(u),
     onSteeringLost: (e) => lost.push(e),
+    onPromptFailed: () => {},
   });
   return { turns, updates, lost };
 }
@@ -339,5 +340,34 @@ describe("SessionTurns", () => {
     s.answer("refusal");
     expect(await until(() => updates.some((u) => u.kind === "turn-ended"))).toBe(true);
     expect(v.is(v.object({ reason: v.literal("failed") }), updates.at(-1))).toBe(true);
+  });
+});
+
+describe("failed prompts", () => {
+  test("a prompt error yields one warning naming its code, then turn-ended failed", async () => {
+    const r = await open({ turns: [{ error: { code: -32603, message: "secret body" } }] });
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    expect(updates.slice(-2)).toEqual([
+      { kind: "warning", message: "prompt failed with error -32603" },
+      { kind: "turn-ended", reason: "failed", usage: ZERO_USAGE },
+    ]);
+    expect(JSON.stringify(updates)).not.toContain("secret body");
+  });
+});
+
+describe("delivery racing a close", () => {
+  test("an Input whose steering answer arrives after close is refused, not held", async () => {
+    const s = scripted();
+    const { turns } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    let answerSteer: (a: "steered") => void = () => {};
+    s.steer = () => new Promise((resolve) => (answerSteer = resolve));
+    const pending = turns.deliver({ inputId: i2, text: "b" });
+    turns.close();
+    answerSteer("steered");
+    await expect(pending).rejects.toThrow("session is closed");
+    expect(s.prompts).toEqual([["a"]]);
   });
 });
