@@ -1,0 +1,85 @@
+import type {
+  InitializeResponse,
+  McpServer,
+  SessionConfigOption,
+  SessionUpdate,
+  ToolCallUpdate,
+} from "@agentclientprotocol/sdk";
+import type { McpServerSpec } from "@livespec/contracts";
+import * as v from "valibot";
+import type { AgentInfo, AgentUpdate, ConfigOption, PermissionAsk } from "../protocol.ts";
+
+const steeringMeta = v.object({ steering: v.object({ supported: v.literal(true) }) });
+const steeringAnswer = v.object({ outcome: v.picklist(["steered", "prompt-required"]) });
+
+export function agentInfoOf(init: InitializeResponse): AgentInfo {
+  const caps = init.agentCapabilities;
+  return {
+    name: init.agentInfo?.name,
+    steering: v.is(steeringMeta, init._meta),
+    loadSession: caps?.loadSession === true,
+    resume: (caps?.sessionCapabilities?.resume ?? undefined) !== undefined,
+    close: (caps?.sessionCapabilities?.close ?? undefined) !== undefined,
+    mcpHttp: caps?.mcpCapabilities?.http === true,
+  };
+}
+
+/** Decodes the untyped `_session/steering` answer; anything else is a protocol error. */
+export function steeringOutcome(answer: unknown): "steered" | "prompt-required" | undefined {
+  const parsed = v.safeParse(steeringAnswer, answer);
+  return parsed.success ? parsed.output.outcome : undefined;
+}
+
+export function configOptionsOf(
+  options: readonly SessionConfigOption[] | null | undefined,
+): ConfigOption[] {
+  const out: ConfigOption[] = [];
+  for (const o of options ?? []) {
+    const category = o.category ?? undefined;
+    if (o.type !== "select" || category === undefined) continue;
+    const values = o.options.flatMap((entry) =>
+      "value" in entry ? [entry.value] : entry.options.map((x) => x.value),
+    );
+    out.push({ id: o.id, category, current: o.currentValue, values });
+  }
+  return out;
+}
+
+/** Maps a `session/update`; updates the adapter does not report are `undefined`. */
+export function agentUpdateOf(u: SessionUpdate): AgentUpdate | undefined {
+  if (u.sessionUpdate === "agent_message_chunk") {
+    return u.content.type === "text" ? { kind: "message", text: u.content.text } : undefined;
+  }
+  if (u.sessionUpdate === "tool_call") {
+    return { kind: "tool-call", id: u.toolCallId, title: u.title, status: u.status };
+  }
+  if (u.sessionUpdate === "tool_call_update") {
+    const title = u.title ?? undefined;
+    const status = u.status ?? undefined;
+    return { kind: "tool-call", id: u.toolCallId, title, status };
+  }
+  return undefined;
+}
+
+/** Only the title, kind and locations: arguments never leave this module. */
+export function permissionAskOf(
+  toolCall: ToolCallUpdate,
+  options: readonly { optionId: string; kind: string }[],
+): PermissionAsk {
+  return {
+    title: toolCall.title ?? undefined,
+    toolKind: toolCall.kind ?? undefined,
+    locations: (toolCall.locations ?? []).map((l) => l.path),
+    options: options.map((o) => ({ id: o.optionId, kind: o.kind })),
+  };
+}
+
+const pairs = (r: Readonly<Record<string, string>> | undefined) =>
+  Object.entries(r ?? {}).map(([name, value]) => ({ name, value }));
+
+export function mcpServerOf(s: McpServerSpec): McpServer {
+  if (s.transport === "http") {
+    return { type: "http", name: s.name, url: s.url, headers: pairs(s.headers) };
+  }
+  return { name: s.name, command: s.command, args: [...s.args], env: pairs(s.env) };
+}
