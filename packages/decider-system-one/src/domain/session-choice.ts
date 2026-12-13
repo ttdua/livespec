@@ -79,18 +79,28 @@ function usedTier(
   return below.find((t) => candidateTiers.has(t));
 }
 
-/** Highest probability inside the tier, the earliest on a tie; else the answered model if it is in the tier. */
+type ModelPick =
+  | { readonly found: true; readonly model: ModelRef }
+  | { readonly found: false; readonly reason: string };
+
+/**
+ * Highest probability inside the tier, the earliest on a tie; the answered model as is when
+ * there is no tier question or no probabilities, if it is in the used tier.
+ */
 function modelInTier(
   answer: SessionDecision,
   request: SessionDecisionRequest,
   used: ModelTier,
-): ModelRef | string {
-  const probabilities = answer.modelProbabilities;
+  rule: SessionTierRule,
+): ModelPick {
+  const probabilities = rule === "answered-model" ? undefined : answer.modelProbabilities;
   if (probabilities === undefined) {
-    const found = request.candidates.find(
+    const answered = request.candidates.find(
       (c) => sameModel(c.model, answer.model) && c.tier === used,
     );
-    return found?.model ?? "the answered model is not in the used tier";
+    if (answered === undefined)
+      return { found: false, reason: "the answered model is not in the used tier" };
+    return { found: true, model: answered.model };
   }
   const best = request.candidates.reduce<{ model: ModelRef; p: number } | undefined>(
     (acc, c, index) => {
@@ -100,7 +110,8 @@ function modelInTier(
     },
     undefined,
   );
-  return best?.model ?? "no candidate in the used tier";
+  if (best === undefined) return { found: false, reason: "no candidate in the used tier" };
+  return { found: true, model: best.model };
 }
 
 /** Effort at creation: score from the probabilities, no lowering margin. */
@@ -146,8 +157,8 @@ export function chooseSession(i: SessionChoiceInput): SessionChoice {
   const effort = effortAtCreation(i);
   if (used === undefined) return { kind: "empty-tier", effort, tier: block };
 
-  const model = modelInTier(answer, request, used);
-  if (typeof model === "string") return { kind: "invalid", reason: model };
+  const pick = modelInTier(answer, request, used, requested.rule);
+  if (!pick.found) return { kind: "invalid", reason: pick.reason };
   const rule = used === requested.tier ? requested.rule : "tier-down";
-  return { kind: "chosen", model, effort, tier: { ...block, used, rule } };
+  return { kind: "chosen", model: pick.model, effort, tier: { ...block, used, rule } };
 }

@@ -36,6 +36,8 @@ export const TIER_SEED: readonly TierParameters[] = (
 export function validateTierParameters(
   p: TierParameters,
 ): Result<TierParameters, DomainError<"invalid-parameters">> {
+  if (typeof p.broadMax !== "number")
+    return err(domainError("invalid-parameters", "broadMax is required"));
   const present = [p.basicMax, p.broadMax, p.frontierMin].filter(
     (c): c is number => c !== undefined,
   );
