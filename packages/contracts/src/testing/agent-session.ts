@@ -12,6 +12,8 @@ export type AgentSessionSubject = {
   request(id: string): CreateSessionRequest;
   finishTurn(id: SessionId, usage?: TokenUsage): Promise<void>;
   receivedInputs(id: SessionId): readonly InputId[];
+  /** One entry per received Input: the preamble it came with, `undefined` for none. */
+  receivedPreambles(id: SessionId): readonly (string | undefined)[];
 };
 
 const i1 = idOf("input", "input-1");
@@ -172,6 +174,22 @@ export function describeAgentSessionContract(
       expect(resumed.ok && resumed.value.agentSessionId).toBe(handle.agentSessionId);
       const state = await sessions.state(id);
       expect(state.ok && state.value).toBe("idle");
+    });
+
+    test("preamble is received with the first Input only", async () => {
+      const subject = await setup();
+      const req = { ...subject.request("session-1"), preamble: "P" };
+      const created = await subject.sessions.create(req);
+      if (!created.ok) throw new Error("create failed");
+      const { sessions } = subject;
+      const id = req.sessionId;
+      const updates: SessionUpdate[] = [];
+      sessions.subscribe(id, (u) => updates.push(u));
+      await sessions.deliver(id, { inputId: i1, text: "a" });
+      await subject.finishTurn(id);
+      await until(() => updates.some((u) => u.kind === "turn-ended"));
+      await sessions.deliver(id, { inputId: i2, text: "b" });
+      expect(subject.receivedPreambles(id)).toEqual(["P", undefined]);
     });
 
     test("an unknown session is not found", async () => {

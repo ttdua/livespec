@@ -21,6 +21,8 @@ type Entry = {
   request: CreateSessionRequest;
   readonly results: Map<InputId, DeliverResult>;
   readonly delivered: InputDelivery[];
+  readonly preambles: (string | undefined)[];
+  preambleSent: boolean;
   readonly listeners: Set<(u: SessionUpdate) => void>;
 };
 
@@ -45,9 +47,13 @@ export class ScriptedAgentSession implements AgentSessionPort {
       existing.state = "idle";
       existing.effort = req.effort;
       existing.request = req;
+      existing.preambleSent = true; // a resumed session never receives the preamble again
       return ok({ sessionId: req.sessionId, agentSessionId: existing.agentSessionId });
     }
-    return this.#open(req, req.agentSessionId);
+    const opened = await this.#open(req, req.agentSessionId);
+    const entry = this.#sessions.get(req.sessionId);
+    if (opened.ok && entry) entry.preambleSent = true;
+    return opened;
   }
 
   async deliver(id: SessionId, input: InputDelivery): Async<DeliverResult, AgentSessionErrorCode> {
@@ -59,6 +65,8 @@ export class ScriptedAgentSession implements AgentSessionPort {
     const result: DeliverResult = entry.state === "idle" ? "started" : "steered";
     entry.results.set(input.inputId, result); // stored before any update is emitted
     entry.delivered.push({ ...input });
+    entry.preambles.push(entry.preambleSent ? undefined : entry.request.preamble);
+    entry.preambleSent = true;
     if (result === "started") {
       entry.state = "running";
       this.#emit(entry, { kind: "turn-started", inputIds: [input.inputId] });
@@ -125,6 +133,11 @@ export class ScriptedAgentSession implements AgentSessionPort {
     return (this.#sessions.get(id)?.delivered ?? []).map((d) => ({ ...d }));
   }
 
+  /** One entry per received Input: the preamble it came with, `undefined` for none. */
+  receivedPreambles(id: SessionId): readonly (string | undefined)[] {
+    return [...(this.#sessions.get(id)?.preambles ?? [])];
+  }
+
   #open(
     req: CreateSessionRequest,
     agentSessionId: string,
@@ -143,6 +156,8 @@ export class ScriptedAgentSession implements AgentSessionPort {
       request: req,
       results: new Map(),
       delivered: [],
+      preambles: [],
+      preambleSent: false,
       listeners: new Set(),
     });
     return Promise.resolve(ok({ sessionId: req.sessionId, agentSessionId }));

@@ -29,6 +29,7 @@ function subject(): AgentSessionSubject {
     request,
     finishTurn: async (id, usage) => sessions.finishTurn(id, usage),
     receivedInputs: (id) => sessions.delivered(id).map((d) => d.inputId),
+    receivedPreambles: (id) => sessions.receivedPreambles(id),
   };
 }
 
@@ -87,6 +88,34 @@ describe("ScriptedAgentSession", () => {
       { inputId: i1, text: "a" },
       { inputId: i2, text: "b" },
     ]);
+  });
+
+  test("Excluded tools and preamble are recorded", async () => {
+    const fake = new ScriptedAgentSession();
+    const req = { ...request("s"), excludeTools: ["write"], preamble: "P" };
+    await fake.create(req);
+    await fake.deliver(req.sessionId, { inputId: i1, text: "a" });
+    fake.finishTurn(req.sessionId);
+    await fake.deliver(req.sessionId, { inputId: i2, text: "b" });
+    expect(fake.requestOf(req.sessionId)?.excludeTools).toEqual(["write"]);
+    expect(fake.receivedPreambles(req.sessionId)).toEqual(["P", undefined]);
+  });
+
+  test("Permission update", async () => {
+    const fake = new ScriptedAgentSession();
+    const req = request("s");
+    await fake.create(req);
+    const updates: SessionUpdate[] = [];
+    fake.subscribe(req.sessionId, (u) => updates.push(u));
+    const update: SessionUpdate = {
+      kind: "permission",
+      tool: "Edit file",
+      toolKind: "edit",
+      decision: "denied",
+      reason: "outside-worktree",
+    };
+    fake.emit(req.sessionId, update);
+    expect(updates).toEqual([update]);
   });
 
   test("finishTurn without usage reports zero usage", async () => {
