@@ -69,6 +69,11 @@ describe("validateNewRequest", () => {
     expect(code(raw)).toBe("incomplete-request");
   });
 
+  test("the option id own is reserved", () => {
+    const m = missing(withContent({ options: [option("a"), option("own")] }));
+    expect(m).toContain("options.1.id");
+  });
+
   test("question without options is refused", () => {
     expect(missing(withContent({ options: [] }))).toContain("options");
   });

@@ -73,6 +73,9 @@ function subjectProblem(
   return undefined;
 }
 
+/** Reserved for an own answer; no real option may use it. */
+const OWN_OPTION_ID = "own";
+
 function contentMissing(kind: RequestKind, c: RequestContent, supplied: number): string[] {
   const missing: string[] = [];
   const gate = isGateKind(kind);
@@ -82,7 +85,7 @@ function contentMissing(kind: RequestKind, c: RequestContent, supplied: number):
   if (c.allowOwnAnswer && kind !== "question") missing.push("allowOwnAnswer");
   const seen = new Set<string>();
   c.options.forEach((o, i) => {
-    if (seen.has(o.id)) missing.push(`options.${i}.id`);
+    if (seen.has(o.id) || o.id === OWN_OPTION_ID) missing.push(`options.${i}.id`);
     seen.add(o.id);
   });
   if (c.options.filter((o) => o.recommended).length > 1) missing.push("options.recommended");

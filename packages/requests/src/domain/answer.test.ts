@@ -46,7 +46,7 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       openRequest(),
       { optionId: "b", notes: "go", contentVersion: CV },
-      { contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
       facts(),
     );
     if (!d.ok) throw new Error("expected ok");
@@ -66,7 +66,12 @@ describe("decideAnswer", () => {
   });
 
   test("the recommended option is not applied without optionId", () => {
-    const d = decideAnswer(openRequest(), { contentVersion: CV }, { contentVersion: CV }, facts());
+    const d = decideAnswer(
+      openRequest(),
+      { contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
+      facts(),
+    );
     expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
   });
 
@@ -75,7 +80,7 @@ describe("decideAnswer", () => {
     const ok = decideAnswer(
       r,
       { optionId: "own", ownAnswer: "Use the socket address", contentVersion: CV },
-      { contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
       facts(),
     );
     expect(ok.ok && ok.value.request.state).toMatchObject({
@@ -84,7 +89,7 @@ describe("decideAnswer", () => {
     const empty = decideAnswer(
       r,
       { optionId: "own", ownAnswer: " ", contentVersion: CV },
-      { contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
       facts(),
     );
     expect(empty.ok ? "ok" : empty.error.code).toBe("invalid-answer");
@@ -94,10 +99,54 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       openRequest({ kind: "stuck" }),
       { optionId: "own", ownAnswer: "x", contentVersion: CV },
-      { contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
       facts(),
     );
     expect(d.ok ? "ok" : d.error.code).toBe("unknown-option");
+  });
+
+  test("a gate approval without a findings report is a caller bug", () => {
+    const gate = openRequest({ kind: "define-gate" });
+    const input = { optionId: "a", contentVersion: CV };
+    expect(() =>
+      decideAnswer(gate, input, { contentVersion: CV, findings: undefined }, facts()),
+    ).toThrow();
+    expect(() =>
+      decideAnswer(
+        { ...gate, kind: "plan-gate" },
+        input,
+        { contentVersion: CV, findings: undefined },
+        facts(),
+      ),
+    ).toThrow();
+  });
+
+  test("a review that did not run approves; other kinds accept undefined", () => {
+    const input = { optionId: "a", contentVersion: CV };
+    const ran = { ran: false, findings: [] };
+    const gate = openRequest({ kind: "define-gate" });
+    expect(decideAnswer(gate, input, { contentVersion: CV, findings: ran }, facts()).ok).toBe(true);
+    const ship = openRequest({ kind: "ship-gate" });
+    expect(decideAnswer(ship, input, { contentVersion: CV, findings: undefined }, facts()).ok).toBe(
+      true,
+    );
+  });
+
+  test("an option literally named own is answered as that option", () => {
+    const r = openRequest({
+      content: {
+        ...content,
+        allowOwnAnswer: true,
+        options: [{ id: "own", label: "Mine", consequence: "c", recommended: false }],
+      },
+    });
+    const d = decideAnswer(
+      r,
+      { optionId: "own", ownAnswer: "text", contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
+      facts(),
+    );
+    expect(d.ok).toBe(true);
   });
 
   test("open findings refuse a gate approval, a closed report does not", () => {

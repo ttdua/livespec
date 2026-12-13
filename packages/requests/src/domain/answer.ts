@@ -1,6 +1,6 @@
-import { ok } from "@livespec/contracts";
+import { err, ok } from "@livespec/contracts";
 import { advance, makeEvent, refuse, requireOpen, type Decision, type Facts } from "./decision.ts";
-import { gateFindingsRefusal } from "./findings.ts";
+import { gateFindingsRefusal, gateReview } from "./findings.ts";
 import type { AnswerRecord, FindingsReport, InlineComment, Request } from "./request.ts";
 
 export type AnswerInput = Readonly<{
@@ -11,8 +11,14 @@ export type AnswerInput = Readonly<{
   contentVersion: string;
 }>;
 
-/** `contentVersion` is recomputed at submit; `findings` is present only for Define and Plan gates. */
-export type AnswerContext = Readonly<{ contentVersion: string; findings?: FindingsReport }>;
+/**
+ * `contentVersion` is recomputed at submit. `findings` must be read for Define
+ * and Plan gates; other kinds pass `undefined`.
+ */
+export type AnswerContext = Readonly<{
+  contentVersion: string;
+  findings: FindingsReport | undefined;
+}>;
 
 const OWN = "own";
 
@@ -25,14 +31,15 @@ function shapeProblem(input: AnswerInput): string | undefined {
 }
 
 const knownOption = (r: Request, optionId: string): boolean =>
-  optionId === OWN
-    ? r.kind === "question" && r.content.allowOwnAnswer
-    : r.content.options.some((o) => o.id === optionId);
+  r.content.options.some((o) => o.id === optionId) ||
+  (optionId === OWN && r.kind === "question" && r.content.allowOwnAnswer);
+
+const isOwn = (r: Request, optionId: string): boolean =>
+  optionId === OWN && !r.content.options.some((o) => o.id === optionId);
 
 function choiceText(r: Request, optionId: string, own: string | undefined): string {
-  if (optionId === OWN) return `Own answer: ${own ?? ""}`;
-  const label = r.content.options.find((o) => o.id === optionId)?.label ?? optionId;
-  return `Chose: ${label}`;
+  const label = r.content.options.find((o) => o.id === optionId)?.label;
+  return label === undefined ? `Own answer: ${own ?? ""}` : `Chose: ${label}`;
 }
 
 /** Refusal order: invalid-answer, request-closed, awaiting-revision, unknown-option, stale, open-findings. */
@@ -54,13 +61,16 @@ export function decideAnswer(
   if (input.contentVersion !== ctx.contentVersion) {
     return refuse("stale", "the request changed since it was read");
   }
-  if (ctx.findings !== undefined) {
+  if (gateReview(r.kind) !== undefined) {
+    if (ctx.findings === undefined) {
+      throw new Error(`answer of ${r.kind} ${r.id} needs the review findings`);
+    }
     const refusal = gateFindingsRefusal(r.kind, ctx.findings);
-    if (refusal !== undefined) return { ok: false, error: refusal };
+    if (refusal !== undefined) return err(refusal);
   }
   const answer: AnswerRecord = {
     optionId,
-    ...(optionId === OWN ? { ownAnswer: input.ownAnswer ?? "" } : {}),
+    ...(isOwn(r, optionId) ? { ownAnswer: input.ownAnswer ?? "" } : {}),
     notes: input.notes ?? "",
     comments: input.comments ?? [],
     at: f.now,
