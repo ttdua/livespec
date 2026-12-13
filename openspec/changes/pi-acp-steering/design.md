@@ -92,7 +92,7 @@ Invalid params are answered with `-32602`, and pi receives nothing:
   - meaning checks against at least two reference adapters;
 - the contract table, giving the shared meaning and the fallback for each of: steer while running, steer while idle, read, effort mid-turn, resume, tool limits and usage;
 - the agent matrix, including the codex-acp v1 deviation and its `hold` handling;
-- the roadmap pointer: a new session-pool change (decode `injected` / `promptRequired`, send the `idleBehavior` opt-in, the `pi` profile on `ext`), then #158 and #159.
+- the roadmap pointer: #162 `session-pool-steering-wire` (decode `injected` / `promptRequired`, send the `idleBehavior` opt-in, the `pi` profile on `ext`, codex v1 on `hold`), then #158 and #159.
 
 ## Risks / Trade-offs
 

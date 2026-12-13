@@ -69,5 +69,5 @@ Blocked by: 3
 
 Blocked by: none
 
-- [ ] 5.1 Add the section "Agent runtime contract (decided)" to `docs/design/workbench/20-agents.md` as design D7 describes: principles P1–P6, the contract table (shared meaning and fallback per capability), the agent matrix with the codex-acp v1 deviation, and the roadmap (new session-pool change, then #158, #159; follow ACP PR #1261)
+- [ ] 5.1 Add the section "Agent runtime contract (decided)" to `docs/design/workbench/20-agents.md` as design D7 describes: principles P1–P6, the contract table (shared meaning and fallback per capability), the agent matrix with the codex-acp v1 deviation, and the roadmap (#162, then #158, #159; follow ACP PR #1261)
 - [ ] 5.2 `bun run format:check` and `bun run lint` pass for the doc

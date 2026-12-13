@@ -79,4 +79,4 @@ C1, C2, C3 and C5 above. pi-acp serves exactly the shared contract, both its wir
 
 ## Open Questions
 
-- Outside this change: the merged `session-pool` (#161) decodes steering answers as `steered` / `prompt-required` and sends no `idleBehavior` opt-in, while every real adapter, pi-acp included, answers `injected` / `promptRequired`. Its `pi` profile still says `steering: "hold"`. A new change must fix it; #42 is closed and is not reopened.
+- Outside this change: the merged `session-pool` (#161) decodes steering answers as `steered` / `prompt-required` and sends no `idleBehavior` opt-in, while every real adapter, pi-acp included, answers `injected` / `promptRequired`. Its `pi` profile still says `steering: "hold"`. Tracked as #162 `session-pool-steering-wire`; #42 stays closed.

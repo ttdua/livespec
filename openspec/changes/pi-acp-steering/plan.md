@@ -251,7 +251,7 @@
 
 - [ ] **Step 1: Write the section** "Agent runtime contract (decided)" after "Input while an agent is running".
   - Contents as design D7 lists.
-  - The `session-pool` facts come from the merged code (`packages/session-pool/src/acp/v1/decode.ts`, `src/domain/profiles.ts`). It decodes steering answers as `steered` / `prompt-required`, which no real adapter sends, and it sends no `idleBehavior`. Record this as the first roadmap item, a new session-pool change; #42 is closed and stays closed.
+  - The `session-pool` facts come from the merged code (`packages/session-pool/src/acp/v1/decode.ts`, `src/domain/profiles.ts`). It decodes steering answers as `steered` / `prompt-required`, which no real adapter sends, and it sends no `idleBehavior`. Record this as the first roadmap item: #162 `session-pool-steering-wire`; #42 stays closed.
 - [ ] **Step 2: Run** `bun run format:check && bun run lint`. Expected: pass.
 - [ ] **Step 3: Commit** `docs(design): add the agent runtime contract`.
 
