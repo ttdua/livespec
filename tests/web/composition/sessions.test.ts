@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { SessionId } from "@livespec/contracts";
+import type { Scope } from "@livespec/di";
+import {
+  McpOriginToken,
+  SessionPoolToken,
+  SessionTokensToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import {
+  bearerOf,
+  changeWorktreeOf,
+  createWorld,
+  mainSessionOf,
+  ScriptedAcpSessions,
+  seedProject,
+  startChange,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "../support/sessions.ts";
+
+const ORIGIN = "http://127.0.0.1:4321";
+
+let world: SessionWorld | undefined;
+const apps: Scope[] = [];
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
+  await world?.dispose();
+  world = undefined;
+});
+
+async function open(w: SessionWorld, port: ScriptedAcpSessions) {
+  const app = wireSessions(w, { agentSessions: port });
+  apps.push(app);
+  return app;
+}
+
+const stateOf = async (app: Scope, changeId: Parameters<typeof mainSessionOf>[1], id: SessionId) =>
+  (await app.resolve(SessionPoolToken).listSessions({ changeId })).find((s) => s.id === id)?.state;
+
+/** Starts a change whose main session reaches `idle` on the scripted adapter. */
+async function liveMainSession(w: SessionWorld, port: ScriptedAcpSessions) {
+  const app = await open(w, port);
+  const { projectId } = await seedProject(w, app);
+  app.resolve(McpOriginToken).set(ORIGIN);
+  const changeId = await startChange(app, projectId);
+  const session = await mainSessionOf(app, changeId);
+  if (session === undefined) throw new Error("no main session stored");
+  // The change's context Input wakes the session; finish its turn so it is idle again.
+  await until(async () => port.delivered(session).length > 0, "context delivered");
+  port.finishTurn(session);
+  await until(async () => (await stateOf(app, changeId, session)) === "idle", "idle session");
+  return { app, changeId, session };
+}
+
+describe("session pool composition", () => {
+  test("Started change gets a main session", async () => {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const w = world;
+    const { app, changeId, session } = await liveMainSession(w, port);
+    const listed = await app.resolve(SessionPoolToken).listSessions({ changeId });
+    expect(listed.map((s) => [s.id, s.role])).toEqual([[session, "main"]]);
+    const request = port.requestOf(session);
+    expect(request?.cwd).toBe(changeWorktreeOf(w));
+    expect(request?.mcpServers.some((s) => s.name === "livespec")).toBe(true);
+  });
+
+  test("Recovery waits for the origin", async () => {
+    world = await createWorld();
+    const first = new ScriptedAcpSessions();
+    const { app, session } = await liveMainSession(world, first);
+    apps.splice(apps.indexOf(app), 1);
+    await app.dispose();
+
+    const port = new ScriptedAcpSessions();
+    const resumes: SessionId[] = [];
+    const resume = port.resume.bind(port);
+    port.resume = async (req) => {
+      resumes.push(req.sessionId);
+      return resume(req);
+    };
+    const restarted = await open(world, port);
+    await Bun.sleep(30);
+    expect(resumes).toEqual([]);
+    restarted.resolve(McpOriginToken).set(ORIGIN);
+    await until(() => resumes.length > 0, "resume");
+    await Bun.sleep(20);
+    expect(resumes).toEqual([session]);
+  });
+
+  test("Disposal keeps sessions resumable", async () => {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const { app, changeId, session } = await liveMainSession(world, port);
+    const tokens = app.resolve(SessionTokensToken);
+    const bearer = bearerOf(port.requestOf(session));
+    expect(tokens.resolve(bearer)?.sessionId).toBe(session);
+    apps.splice(apps.indexOf(app), 1);
+    await app.dispose();
+    expect(port.disposed).toBe(1);
+    const reopened = await open(world, new ScriptedAcpSessions());
+    expect(await stateOf(reopened, changeId, session)).toBe("idle");
+    expect(tokens.resolve(bearer)).toBeUndefined();
+  });
+});

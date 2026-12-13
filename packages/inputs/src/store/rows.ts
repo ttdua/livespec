@@ -12,7 +12,7 @@ import {
 } from "../domain/values.ts";
 import type { InputTransitionsTable, InputsTable, RoutingRecordsTable } from "./schema.ts";
 
-const TRANSITION_KINDS = [...INPUT_STATES, "transferred"] as const;
+const TRANSITION_KINDS = [...INPUT_STATES, "transferred", "requeued"] as const;
 const DELIVER_RESULTS = ["started", "steered"] as const satisfies readonly DeliverResult[];
 
 export function rowToInput(row: Selectable<InputsTable>): Input {

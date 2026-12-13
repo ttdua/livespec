@@ -1,0 +1,78 @@
+import { idOf, type SessionId } from "@livespec/contracts";
+import type { Milestone, OpenSessionRequest } from "../server/deps.ts";
+import { PROJECT, type Bed } from "./index.ts";
+
+export const CHANGE = idOf("change", "change-1");
+
+export function scoutRequest(over: Partial<OpenSessionRequest> = {}): OpenSessionRequest {
+  return {
+    projectId: PROJECT,
+    subject: { kind: "change", id: CHANGE },
+    role: "scout",
+    cwd: "/work",
+    work: { kind: "scout" },
+    taskId: "task-1",
+    ...over,
+  };
+}
+
+export function mainRequest(over: Partial<OpenSessionRequest> = {}): OpenSessionRequest {
+  return scoutRequest({
+    role: "main",
+    work: { kind: "main", phase: "build", areas: [], ui: false },
+    generation: 1,
+    taskId: "change:change-1",
+    ...over,
+  });
+}
+
+/** Polls until `predicate` holds, a bounded number of event-loop turns. */
+export async function until(predicate: () => boolean | Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    if (await predicate()) return;
+    await Bun.sleep(5);
+  }
+  throw new Error("condition not reached");
+}
+
+export async function stateOf(bed: Bed, id: SessionId): Promise<string | undefined> {
+  return (await bed.repo.find(id))?.state;
+}
+
+export async function openOk(bed: Bed, r: OpenSessionRequest): Promise<SessionId> {
+  const opened = await bed.pool.open(r);
+  if (!opened.ok) throw new Error(`open failed: ${opened.error.code}`);
+  return opened.value;
+}
+
+/** Opens a session and waits until it is idle on the scripted agent. */
+export async function openIdle(bed: Bed, r: OpenSessionRequest): Promise<SessionId> {
+  const id = await openOk(bed, r);
+  await until(async () => (await stateOf(bed, id)) === "idle");
+  return id;
+}
+
+export const USAGE = { input: 100, output: 10, cacheRead: 80, cacheWrite: 0 };
+
+export async function enqueueOk(
+  bed: Bed,
+  s: SessionId,
+  cls: "answer" | "instruction" | "signal" | "notice",
+  text: string,
+  milestone?: Milestone,
+) {
+  const queued = await bed.pool.enqueue(
+    s,
+    { projectId: PROJECT, class: cls, text, idempotencyKey: `${text}-${Math.random()}` },
+    milestone,
+  );
+  if (!queued.ok) throw new Error(`enqueue failed: ${queued.error.code}`);
+  return queued.value;
+}
+
+/** The bearer token the session was launched with. */
+export function tokenOf(bed: Bed, id: SessionId): string {
+  const server = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
+  if (server?.transport !== "http") throw new Error("no livespec server on the session");
+  return server.headers?.["Authorization"]?.replace("Bearer ", "") ?? "";
+}

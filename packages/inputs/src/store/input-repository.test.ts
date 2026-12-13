@@ -193,6 +193,35 @@ describe("transfer", () => {
   });
 });
 
+describe("requeue", () => {
+  test("sets only delivered Inputs of the session back to queued, in position order", async () => {
+    const a = await put();
+    const b = await put();
+    const c = await put();
+    const d = await put({ sessionId: S2 });
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.markDelivered(b.id, S1, "started", at(10));
+    await repo.markRead([b.id], S1, at(11));
+    await repo.markDelivered(d.id, S2, "started", at(10));
+    expect(await repo.requeue(S1, at(20))).toEqual([ref(a)]);
+    expect((await repo.find(a.id))?.state).toBe("queued");
+    expect((await repo.find(b.id))?.state).toBe("read");
+    expect((await repo.find(c.id))?.state).toBe("queued");
+    expect((await repo.find(d.id))?.state).toBe("delivered");
+    expect(await repo.history(a.id)).toEqual([
+      { kind: "queued", sessionId: S1, at: a.enqueuedAt },
+      { kind: "delivered", sessionId: S1, at: at(10), delivery: "started" },
+      { kind: "requeued", sessionId: S1, at: at(20) },
+    ]);
+    expect(await repo.history(d.id)).toHaveLength(2);
+  });
+
+  test("returns an empty list when nothing is delivered", async () => {
+    await put();
+    expect(await repo.requeue(S1, at(1))).toEqual([]);
+  });
+});
+
 describe("history", () => {
   test("is in seq order with delivery only on delivered", async () => {
     const a = await put();

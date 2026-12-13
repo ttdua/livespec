@@ -74,6 +74,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "message.routed": { messageId: "m-1", decision: "attach", changeId },
   "doc.delta-changed": { changeId, itemIds: [idOf("doc", "doc-1")] },
   "doc.locks-changed": { changeId },
+  "session.activity": { sessionId: idOf("session", "session-1"), version: 3 },
   "project.clone-progress": {
     repo: { host: "h", owner: "o", name: "n" },
     phase: "receiving",
@@ -136,6 +137,7 @@ function describeType(e: DomainEvent): string {
     case "doc.locks-changed":
     case "project.clone-progress":
     case "project.clone-finished":
+    case "session.activity":
       return e.type;
     default:
       return assertNever(e);
@@ -143,7 +145,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 37 types in catalog order without duplicates", () => {
+  test("lists the 38 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -182,8 +184,9 @@ describe("event catalog", () => {
       "doc.locks-changed",
       "project.clone-progress",
       "project.clone-finished",
+      "session.activity",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(37);
+    expect(new Set(EVENT_TYPES).size).toBe(38);
   });
 
   test("Change lifecycle events", () => {
@@ -265,6 +268,18 @@ describe("event catalog", () => {
     expect(events.map((e) => e.type)).toEqual(["input.state-changed", "message.routed"]);
   });
 
+  test("Session activity event", () => {
+    const e: DomainEvent = build("session.activity");
+    expect(e.type).toBe("session.activity");
+    expect(e.payload).toEqual({ sessionId: idOf("session", "session-1"), version: 3 });
+    const requeued: EventPayloads["input.state-changed"] = {
+      inputId: idOf("input", "input-1"),
+      sessionId: idOf("session", "session-1"),
+      state: "requeued",
+    };
+    expect(requeued.state).toBe("requeued");
+  });
+
   test("Docs live signals", () => {
     const envelope = {
       id: idOf("event", "event-docs"),
@@ -312,6 +327,23 @@ describe("event catalog", () => {
   test("one payload sample per type builds an event of that type", () => {
     const events = EVENT_TYPES.map((t) => build(t));
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
+  });
+
+  test("session activity and requeued input payloads carry their fields", () => {
+    const activity = build("session.activity");
+    expect(activity.payload.sessionId).toBe(idOf("session", "session-1"));
+    expect(activity.payload.version).toBe(3);
+    const requeued: EventPayloads["input.state-changed"] = {
+      inputId: idOf("input", "input-1"),
+      sessionId: idOf("session", "session-2"),
+      state: "requeued",
+    };
+    const event: DomainEvent = { ...build("input.state-changed"), payload: requeued };
+    expect(event.payload).toEqual({
+      inputId: idOf("input", "input-1"),
+      sessionId: idOf("session", "session-2"),
+      state: "requeued",
+    });
   });
 
   test("switch handles listed types", () => {

@@ -1,0 +1,116 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { createBed, type Bed } from "../testing/index.ts";
+import {
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  openOk,
+  scoutRequest,
+  stateOf,
+  tokenOf,
+  until,
+} from "../testing/support.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.pool.dispose();
+  await bed.dispose();
+});
+
+const running = async (id: Parameters<typeof stateOf>[1]) => {
+  await enqueueOk(bed, id, "instruction", "go");
+  await until(async () => (await stateOf(bed, id)) === "running");
+};
+
+describe("interrupt and stop", () => {
+  test("Interrupt stops subagents", async () => {
+    bed = await createBed();
+    const main = await openIdle(bed, mainRequest());
+    const sub = await openIdle(bed, scoutRequest());
+    await running(main);
+    await running(sub);
+    const done = await bed.pool.interrupt(main);
+    expect(done.ok).toBe(true);
+    await until(async () => (await stateOf(bed, sub)) === "closed");
+    await until(async () => (await stateOf(bed, main)) === "idle");
+  });
+
+  test("Interrupt of an idle session does nothing", async () => {
+    bed = await createBed();
+    const main = await openIdle(bed, mainRequest());
+    expect((await bed.pool.interrupt(main)).ok).toBe(true);
+    expect(await stateOf(bed, main)).toBe("idle");
+  });
+
+  test("Token is refused after close", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    const token = tokenOf(bed, id);
+    expect((await bed.pool.close(id)).ok).toBe(true);
+    expect(bed.tokens.resolve(token)).toBeUndefined();
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+  });
+
+  test("Stopped session refuses Inputs", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    await bed.pool.close(id);
+    const input = await enqueueOk(bed, id, "instruction", "late");
+    await Bun.sleep(30);
+    expect(bed.port.delivered(id)).toHaveLength(0);
+    const got = await bed.queue.get(input.id);
+    expect(got.ok && got.value.state).toBe("queued");
+  });
+
+  test("Stopping a pending session", async () => {
+    bed = await createBed({ originSet: false });
+    const id = await openOk(bed, scoutRequest());
+    expect((await bed.pool.close(id)).ok).toBe(true);
+    bed.origin.set("http://127.0.0.1:1");
+    await Bun.sleep(30);
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(bed.port.requestOf(id)).toBeUndefined();
+  });
+
+  test("stop during a pending wake", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    const blocker = await openIdle(bed, scoutRequest({ taskId: "a" }));
+    const target = await openIdle(bed, scoutRequest({ taskId: "b" }));
+    await running(blocker);
+    await enqueueOk(bed, target, "signal", "wake");
+    await bed.pool.close(target);
+    bed.port.finishTurn(blocker);
+    await Bun.sleep(40);
+    expect(bed.port.delivered(target)).toHaveLength(0);
+    expect(await stateOf(bed, target)).toBe("closed");
+  });
+
+  test("Stopping a closed session does nothing", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    await bed.pool.close(id);
+    expect((await bed.pool.close(id)).ok).toBe(true);
+    const unknown = await bed.pool.close("session-zzz" as never);
+    expect(!unknown.ok && unknown.error.code).toBe("session-not-found");
+  });
+
+  test("Replace moves unread Inputs", async () => {
+    bed = await createBed();
+    const old = await openIdle(bed, mainRequest());
+    await running(old);
+    const token = tokenOf(bed, old);
+    const queued = await enqueueOk(bed, old, "notice", "unread");
+    const next = await bed.pool.replace(old, 2);
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    await until(async () => (await stateOf(bed, old)) === "closed");
+    expect(bed.tokens.resolve(token)).toBeUndefined();
+    const moved = await bed.queue.get(queued.id);
+    expect(moved.ok && moved.value.sessionId).toBe(next.value);
+    const inbox = await bed.queue.list({ sessionId: next.value });
+    expect(inbox.map((i) => i.idempotencyKey)).toContain(`session:${next.value}:handoff`);
+    // The handoff instruction wakes the replacement and reaches its agent.
+    await until(() => bed.port.delivered(next.value).some((d) => d.text.includes(old)));
+  });
+});

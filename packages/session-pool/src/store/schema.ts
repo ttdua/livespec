@@ -1,0 +1,54 @@
+import type { Generated } from "kysely";
+
+/** Row of `sessions`; `work` is JSON, times are ISO-8601 text. */
+export interface SessionsTable {
+  id: string;
+  project_id: string;
+  subject_kind: string;
+  subject_id: string;
+  role: string;
+  generation: number | null;
+  task_id: string;
+  cwd: string;
+  work: string;
+  phase_kind: string | null;
+  /** JSON `{versionId, phaseId}`. */
+  pack: string | null;
+  decision_id: string | null;
+  priority: Generated<string>;
+  paused: Generated<number>;
+  agent_id: string | null;
+  model_id: string | null;
+  effort: string | null;
+  agent_session_id: string | null;
+  state: string;
+  warm_until: string | null;
+  activity_version: Generated<number>;
+  created_at: string;
+  ended_at: string | null;
+  end_reason: string | null;
+}
+
+export interface SessionMilestonesTable {
+  input_id: string;
+  session_id: string;
+  kind: string;
+  milestone_id: string;
+  outcome: string | null;
+  decision_id: string | null;
+  decided_at: string | null;
+}
+
+export interface SessionActivityTable {
+  session_id: string;
+  seq: number;
+  kind: string;
+  text: string;
+  at: string;
+}
+
+export interface SessionsTables {
+  sessions: SessionsTable;
+  session_milestones: SessionMilestonesTable;
+  session_activity: SessionActivityTable;
+}

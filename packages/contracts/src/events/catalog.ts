@@ -16,7 +16,7 @@ import type { Effort, PhaseKind, Priority, RequestKind, SessionRole } from "../k
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
-export type InputStateChange = "delivered" | "read" | "acknowledged" | "transferred";
+export type InputStateChange = "delivered" | "read" | "acknowledged" | "transferred" | "requeued";
 
 export type RoutedDecision = "reply" | "command" | "attach" | "shape";
 
@@ -139,6 +139,7 @@ export type EventPayloads = {
     readonly repo: RepoRef;
     readonly outcome: "succeeded" | "failed" | "cancelled";
   };
+  "session.activity": { readonly sessionId: SessionId; readonly version: number };
 };
 
 export type EventType = keyof EventPayloads;
@@ -191,6 +192,7 @@ const EVENT_TYPE_KEYS = {
   "doc.locks-changed": true,
   "project.clone-progress": true,
   "project.clone-finished": true,
+  "session.activity": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

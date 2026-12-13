@@ -1,0 +1,94 @@
+import { errorName } from "../error-name.ts";
+import type { PoolCore } from "./context.ts";
+import type { SessionPool, SessionPoolDeps } from "./deps.ts";
+import { enqueueInput } from "./enqueue.ts";
+import { subscribeChangeEvents } from "./change-events.ts";
+import { createActivityPublisher, createSessionEvents } from "./events.ts";
+import { createLaunchDecisions } from "./launch-decisions.ts";
+import { serveLaunch } from "./launch.ts";
+import { interruptSession, stopSession } from "./lifecycle.ts";
+import { createLiveSessions } from "./live-sessions.ts";
+import { openSession } from "./open.ts";
+import { listSessions, readActivity } from "./reads.ts";
+import { recoverSessions } from "./recovery.ts";
+import { replaceSession } from "./replace.ts";
+import { createScheduler } from "./scheduler.ts";
+import { createSessionSerial } from "./serial.ts";
+import { tracedCommand } from "./traced.ts";
+import { slotOrderOf } from "./slot-order.ts";
+import { serveWake } from "./wake.ts";
+
+function createCore(deps: SessionPoolDeps): PoolCore {
+  const core: PoolCore = {
+    deps,
+    live: createLiveSessions(),
+    serial: createSessionSerial(),
+    scheduler: createScheduler(
+      deps.clock,
+      deps.logger,
+      () => ({
+        wake: (s) => serveWake(core, s),
+        launch: (s) => serveLaunch(core, s),
+      }),
+      (s, kind) => slotOrderOf(deps.repo, s, kind, deps.clock.now()),
+    ),
+    decisions: createLaunchDecisions(),
+    activity: createActivityPublisher(deps),
+    events: createSessionEvents(deps),
+    flags: { disposed: false },
+    kick() {
+      if (core.flags.disposed) return;
+      core.scheduler.run().catch((error: unknown) => {
+        deps.logger.warn("session scheduling failed", { error: errorName(error) });
+      });
+    },
+  };
+  return core;
+}
+
+/** The facade: composes the units; holds no state of its own. */
+export function createSessionPool(deps: SessionPoolDeps): SessionPool {
+  const core = createCore(deps);
+  deps.origin.onSet(() => core.kick());
+  const unsubscribe = subscribeChangeEvents(core);
+  return {
+    open: (r) =>
+      tracedCommand(
+        deps.tracer,
+        "open",
+        { "session.role": r.role, "project.id": r.projectId },
+        (span) =>
+          openSession(core, r).then((result) => {
+            if (result.ok) span.setAttribute("session.id", result.value);
+            return result;
+          }),
+      ),
+    enqueue: (s, input, milestone) =>
+      tracedCommand(
+        deps.tracer,
+        "enqueue",
+        { "session.id": s, "input.class": input.class, "milestone.set": milestone !== undefined },
+        () => enqueueInput(core, s, input, milestone),
+      ),
+    interrupt: (s) =>
+      tracedCommand(deps.tracer, "interrupt", { "session.id": s }, () => interruptSession(core, s)),
+    close: (s) =>
+      tracedCommand(deps.tracer, "close", { "session.id": s }, () => stopSession(core, s)),
+    replace: (s, generation) =>
+      tracedCommand(deps.tracer, "replace", { "session.id": s, generation }, () =>
+        replaceSession(core, s, generation),
+      ),
+    listSessions: (q) => listSessions(deps.repo, q),
+    activity: (s, q) => readActivity(deps.repo, s, q),
+    recover: (origin) => recoverSessions(core, origin),
+    async dispose() {
+      core.flags.disposed = true;
+      unsubscribe();
+      for (const id of core.live.ids()) core.live.untrack(id);
+      core.activity.dispose();
+      core.scheduler.clear();
+      await core.serial.idle();
+      await core.scheduler.idle();
+    },
+  };
+}

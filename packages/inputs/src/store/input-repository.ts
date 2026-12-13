@@ -31,6 +31,8 @@ export interface InputRepository {
   acknowledge(id: InputId, at: Date): Promise<void>;
   /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns refs in position order. */
   transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputRef[]>;
+  /** Sets every `delivered` Input of `s` back to `queued`; returns refs in position order. */
+  requeue(s: SessionId, at: Date): Promise<readonly InputRef[]>;
   history(id: InputId): Promise<readonly InputTransition[]>;
 }
 
@@ -198,6 +200,26 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
           .where("id", "=", id)
           .execute();
         await appendTransition(db, id, "transferred", to, at);
+      }
+      return rows.map(toRef);
+    },
+
+    async requeue(s, at) {
+      const rows = await db
+        .selectFrom("inputs")
+        .select(["id", "project_id"])
+        .where("session_id", "=", s)
+        .where("state", "=", "delivered")
+        .orderBy("position")
+        .execute();
+      for (const { id } of rows) {
+        await db
+          .updateTable("inputs")
+          .set({ state: "queued" })
+          .where("id", "=", id)
+          .where("state", "=", "delivered")
+          .execute();
+        await appendTransition(db, id, "requeued", s, at);
       }
       return rows.map(toRef);
     },

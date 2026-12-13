@@ -1,0 +1,187 @@
+import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
+import type { SessionRole } from "@livespec/contracts";
+import { singleton, type Registry, type Resolver } from "@livespec/di";
+import { createInputDelivery, type InputsDeps } from "@livespec/inputs";
+import { CORE_SKILLS, coreSkillName } from "@livespec/prompts";
+import { errorName, profileFor } from "@livespec/session-pool";
+import {
+  bunSpawner,
+  createAcpAgentSessions,
+  nodePathResolver,
+  type AcpAgentSessions,
+} from "@livespec/session-pool/acp";
+import {
+  createMcpOrigin,
+  createSessionPool,
+  poolMainSessions,
+  sqliteSessionRepository,
+  systemTimers,
+  type CoreSkillPaths,
+  type SessionPool,
+} from "@livespec/session-pool/server";
+import { contentHash, type Materialiser } from "@livespec/skills";
+import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
+import { mainSessionRequest } from "./main-session-request.ts";
+import {
+  AgentSessionsToken,
+  ClockToken,
+  DeciderListToken,
+  EventBusToken,
+  IdGeneratorToken,
+  InputDeliveryToken,
+  InputQueueToken,
+  LoggerToken,
+  McpLibraryToken,
+  McpOriginToken,
+  ModelPoolsToken,
+  ProjectsToken,
+  RepoWorkspaceToken,
+  SessionPoolToken,
+  SessionTokensToken,
+  SkillLibraryToken,
+  StoreToken,
+  TracePropagatorToken,
+  TracerToken,
+  UsageToken,
+} from "./tokens.ts";
+import type { AppAdapters } from "./wire.ts";
+
+/** Materialises each role's core skill under the skill library root, once per content. */
+export function coreSkillPaths(materialiser: Materialiser): CoreSkillPaths {
+  return {
+    async pathFor(role: SessionRole) {
+      const name = coreSkillName(role);
+      const skill = CORE_SKILLS.find((s) => s.name === name);
+      if (skill === undefined) throw new Error(`no core skill for role ${role}`);
+      return materialiser.ensure({
+        name: skill.name,
+        contentHash: contentHash(skill.files, bunSkillCodec),
+        files: skill.files,
+      });
+    },
+  };
+}
+
+function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
+  const projects = r.resolve(ProjectsToken);
+  const logger = r.resolve(LoggerToken);
+  return createSessionPool({
+    db: r.resolve(StoreToken),
+    repo: sqliteSessionRepository(r.resolve(StoreToken)),
+    port: r.resolve(AgentSessionsToken),
+    pools: r.resolve(ModelPoolsToken),
+    deciders: r.resolve(DeciderListToken),
+    projects: {
+      settings: async (id) => {
+        const found = await projects.get(id);
+        if (!found.ok) {
+          logger.warn("project settings unavailable, using defaults", { code: found.error.code });
+          return { mode: "standard", frontier: false };
+        }
+        const { mode, frontier } = found.value.settings.value;
+        return { mode, frontier };
+      },
+    },
+    queue: r.resolve(InputQueueToken),
+    delivery: r.resolve(InputDeliveryToken),
+    mcp: r.resolve(McpLibraryToken),
+    skills: r.resolve(SkillLibraryToken),
+    coreSkills: coreSkillPaths(createMaterialiser(a.skills.root)),
+    tokens: r.resolve(SessionTokensToken),
+    usage: r.resolve(UsageToken),
+    origin: r.resolve(McpOriginToken),
+    profiles: { forAgent: (agent) => profileFor(agent.command) },
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger,
+    tracer: r.resolve(TracerToken),
+    timers: systemTimers,
+  });
+}
+
+/** Runs the pool's recovery once the origin is set; not awaited, failures are logged. */
+function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
+  const logger = r.resolve(LoggerToken);
+  r.resolve(McpOriginToken).onSet((origin) => {
+    pool.recover(origin).catch((error: unknown) => {
+      logger.error("session recovery failed", {
+        error: errorName(error),
+      });
+    });
+  });
+}
+
+/**
+ * Binds the agent sessions adapter, the Input delivery over it, the MCP origin holder and the
+ * session pool, which recovers the stored sessions once the origin is set. Instances are disposed
+ * in reverse creation order: the pool (created after the adapter it resolves) stops first, then
+ * the adapter closes the agent processes without ending their sessions; the store goes last.
+ */
+export function bindSessions(
+  registry: Registry,
+  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "skills">,
+  inputsDepsOf: (r: Resolver) => InputsDeps,
+): Registry {
+  return registry
+    .bind(
+      AgentSessionsToken,
+      singleton<AcpAgentSessions>(
+        (r) =>
+          a.agentSessions ??
+          createAcpAgentSessions({
+            agents: async (id) =>
+              (await r.resolve(ModelPoolsToken).listAgents()).find((agent) => agent.id === id),
+            spawner: bunSpawner,
+            env: a.env ?? {},
+            telemetryEnv: a.agentTelemetryEnv ?? {},
+            propagator: r.resolve(TracePropagatorToken),
+            paths: nodePathResolver,
+            logger: r.resolve(LoggerToken),
+          }),
+        { dispose: (sessions) => sessions.disposeAll() },
+      ),
+    )
+    .bind(
+      InputDeliveryToken,
+      singleton((r) =>
+        createInputDelivery({ ...inputsDepsOf(r), port: r.resolve(AgentSessionsToken) }),
+      ),
+    )
+    .bind(
+      McpOriginToken,
+      singleton(() => createMcpOrigin()),
+    )
+    .bind(
+      SessionPoolToken,
+      singleton(
+        (r) => {
+          const pool = poolOf(r, a);
+          recoverOnOrigin(pool, r);
+          return pool;
+        },
+        { dispose: (pool) => pool.dispose() },
+      ),
+    );
+}
+
+/**
+ * Builds the session pool, so it follows change events and recovers the stored sessions as soon
+ * as the origin is set; an app-start step.
+ */
+export function startSessions(r: Resolver): void {
+  r.resolve(SessionPoolToken);
+}
+
+/** The changes service's main sessions over the pool. */
+export function poolMainSessionsOf(r: Resolver): MainSessions {
+  return poolMainSessions(
+    r.resolve(SessionPoolToken),
+    mainSessionRequest({
+      changes: sqliteChangeRepositories(r.resolve(StoreToken)),
+      projects: r.resolve(ProjectsToken),
+      workspace: r.resolve(RepoWorkspaceToken),
+      logger: r.resolve(LoggerToken),
+    }),
+  );
+}

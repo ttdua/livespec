@@ -89,6 +89,7 @@ import {
   fsSkillLinks,
   gitLinkExcludes,
 } from "@livespec/skills/server";
+import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -157,10 +158,10 @@ import {
   packFlowsOf,
   projectRulesOf,
   specDeltasOf,
-  unavailableMainSessions,
 } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
+import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 
 export interface AppAdapters {
   store: Store;
@@ -207,8 +208,12 @@ export interface AppAdapters {
   dialogItemSources?: DialogItemSources;
   /** Work that holds a project's pack; absent → none. */
   holderSources?: readonly HolderSource[];
-  /** Opens the main session of a change; absent → `unavailable`. */
+  /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
+  /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
+  agentSessions?: AcpAgentSessions;
+  /** Telemetry variables for the spawned agents (`piAcpEnv`); absent → none. */
+  agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → none approved. */
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
@@ -319,7 +324,7 @@ export function wireApp(a: AppAdapters): Scope {
           gates: a.gateStatus ?? noGateStatus,
           exitChecks: a.phaseExitChecks ?? [],
           signals: a.statusSignals ?? [],
-          sessions: a.mainSessions ?? unavailableMainSessions,
+          sessions: a.mainSessions ?? poolMainSessionsOf(r),
           inputs: inputSinkOf(r.resolve(InputQueueToken)),
           stuck: a.stuckRequests ?? inMemoryStuckRequests(),
           clock: r.resolve(ClockToken),
@@ -428,7 +433,7 @@ export function wireApp(a: AppAdapters): Scope {
         createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
       ),
     );
-  return bindDeciders(bindMcp(base, a), a)
+  const registry = bindDeciders(bindMcp(base, a), a)
     .bind(GitToken, value(a.git))
     .bind(
       RepoWorkspaceToken,
@@ -579,6 +584,6 @@ export function wireApp(a: AppAdapters): Scope {
       singleton((r) => createDialogDrafts(r.resolve(StoreToken), r.resolve(ClockToken))),
     )
     .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
-    .bind(AttentionSourceToken, value(a.attention ?? noAttention))
-    .build();
+    .bind(AttentionSourceToken, value(a.attention ?? noAttention));
+  return bindSessions(registry, a, inputsDeps).build();
 }

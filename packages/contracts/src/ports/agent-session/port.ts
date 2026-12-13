@@ -20,6 +20,13 @@ export type McpServerSpec =
       readonly env: Readonly<Record<string, string>>;
     };
 
+/** Why a permission request was allowed or denied. */
+export type PermissionReason =
+  | "inside-worktree"
+  | "no-location"
+  | "outside-worktree"
+  | "role-read-only";
+
 export type CreateSessionRequest = {
   readonly sessionId: SessionId;
   readonly agentId: AgentId;
@@ -30,6 +37,9 @@ export type CreateSessionRequest = {
   readonly tools: readonly string[];
   readonly skillPaths: readonly string[];
   readonly mcpServers: readonly McpServerSpec[];
+  readonly excludeTools?: readonly string[];
+  /** Text the agent receives once, with the first Input of the session. */
+  readonly preamble?: string;
 };
 
 export type SessionHandle = {
@@ -60,6 +70,13 @@ export type SessionUpdate =
       readonly usage: TokenUsage;
     }
   | { readonly kind: "warning"; readonly message: string }
+  | {
+      readonly kind: "permission";
+      readonly tool: string;
+      readonly toolKind: string;
+      readonly decision: "allowed" | "denied";
+      readonly reason: PermissionReason;
+    }
   | { readonly kind: "exited"; readonly code: number | null };
 
 type C = AgentSessionErrorCode;

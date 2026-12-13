@@ -1,0 +1,271 @@
+import { describe, expect, test } from "bun:test";
+import { idOf, type ProjectId } from "@livespec/contracts";
+import type { ActivityRow, SessionSubject } from "../domain/values.ts";
+import type { NewSession, SessionRepository } from "../store/records.ts";
+
+const project: ProjectId = idOf("project", "p1");
+const change = (n: string): SessionSubject => ({ kind: "change", id: idOf("change", n) });
+const shaping = (n: string): SessionSubject => ({ kind: "shaping", id: idOf("shaping", n) });
+const at = (n: number) => new Date(Date.UTC(2026, 11, 14, 0, 0, n));
+
+let counter = 0;
+function newSession(over: Partial<NewSession> = {}): NewSession {
+  counter += 1;
+  return {
+    id: idOf("session", `s${counter}`),
+    projectId: project,
+    subject: change("c1"),
+    role: "main",
+    generation: 1,
+    taskId: "task-1",
+    cwd: "/w",
+    work: { kind: "main", phase: "build", areas: [], ui: false },
+    phaseKind: "build",
+    pack: null,
+    priority: "normal",
+    paused: false,
+    createdAt: at(counter),
+    ...over,
+  };
+}
+
+const row = (seq: number, text = `row ${seq}`): ActivityRow => ({
+  seq,
+  kind: "message",
+  text,
+  at: at(seq),
+});
+
+/** Behaviour every `SessionRepository` must satisfy; run against SQLite and the in-memory fake. */
+export function describeSessionRepositoryContract(
+  label: string,
+  make: () => Promise<{ repo: SessionRepository; dispose(): Promise<void> }>,
+): void {
+  describe(`Repositories agree: ${label}`, () => {
+    async function withRepo(f: (repo: SessionRepository) => Promise<void>): Promise<void> {
+      const { repo, dispose } = await make();
+      try {
+        await f(repo);
+      } finally {
+        await dispose();
+      }
+    }
+
+    test("an inserted session is pending and round-trips", () =>
+      withRepo(async (repo) => {
+        const s = newSession();
+        const { session, added } = await repo.insert(s);
+        expect(added).toBe(true);
+        expect(session).toEqual({
+          ...s,
+          decisionId: null,
+          agentId: null,
+          model: null,
+          effort: null,
+          agentSessionId: null,
+          state: "pending",
+          warmUntil: null,
+          activityVersion: 0,
+          endedAt: null,
+          endReason: null,
+        });
+        expect(await repo.find(s.id)).toEqual(session);
+      }));
+
+    test("a pack is stored with the session", () =>
+      withRepo(async (repo) => {
+        const pack = { versionId: "v1", phaseId: "build" };
+        const { session } = await repo.insert(newSession({ pack }));
+        expect(session.pack).toEqual(pack);
+        expect((await repo.find(session.id))?.pack).toEqual(pack);
+      }));
+
+    test("priority and paused are stored per subject and set for the whole subject", () =>
+      withRepo(async (repo) => {
+        const a = await repo.insert(newSession({ priority: "high" }));
+        const b = await repo.insert(newSession({ role: "scout", generation: null }));
+        const other = await repo.insert(newSession({ subject: change("c2") }));
+        expect(a.session.priority).toBe("high");
+        await repo.setSubjectPriority(change("c1"), "urgent");
+        await repo.setSubjectPaused(change("c1"), true);
+        for (const id of [a.session.id, b.session.id]) {
+          const found = await repo.find(id);
+          expect(found?.priority).toBe("urgent");
+          expect(found?.paused).toBe(true);
+        }
+        expect((await repo.find(other.session.id))?.priority).toBe("normal");
+        expect((await repo.find(other.session.id))?.paused).toBe(false);
+        await repo.setSubjectPaused(change("c1"), false);
+        expect((await repo.find(a.session.id))?.paused).toBe(false);
+      }));
+
+    test("find of an unknown id is undefined", () =>
+      withRepo(async (repo) => {
+        expect(await repo.find(idOf("session", "nope"))).toBeUndefined();
+      }));
+
+    test("insert is idempotent per subject, role and generation", () =>
+      withRepo(async (repo) => {
+        const first = await repo.insert(newSession());
+        const second = await repo.insert(newSession());
+        expect(second.added).toBe(false);
+        expect(second.session.id).toBe(first.session.id);
+        expect(await repo.listBySubject(change("c1"))).toHaveLength(1);
+        const found = await repo.findByKey(change("c1"), "main", 1);
+        expect(found?.id).toBe(first.session.id);
+        expect(await repo.findByKey(change("c1"), "main", 2)).toBeUndefined();
+      }));
+
+    test("an id collision surfaces as an error instead of a silent no-op", () =>
+      withRepo(async (repo) => {
+        const first = await repo.insert(newSession());
+        const clash = newSession({ id: first.session.id, subject: change("c2") });
+        await expect(repo.insert(clash)).rejects.toThrow();
+        expect(await repo.listBySubject(change("c2"))).toHaveLength(0);
+      }));
+
+    test("sessions without a generation are never merged", () =>
+      withRepo(async (repo) => {
+        const a = await repo.insert(newSession({ role: "scout", generation: null }));
+        const b = await repo.insert(newSession({ role: "scout", generation: null }));
+        expect(a.added && b.added).toBe(true);
+        expect(await repo.listBySubject(change("c1"))).toHaveLength(2);
+      }));
+
+    test("a Shaping subject is stored apart from a change", () =>
+      withRepo(async (repo) => {
+        await repo.insert(newSession({ subject: shaping("sh1"), role: "shaping" }));
+        await repo.insert(newSession());
+        expect(await repo.listBySubject(shaping("sh1"))).toHaveLength(1);
+        expect(await repo.listBySubject(change("c1"))).toHaveLength(1);
+      }));
+
+    test("setLaunch, setEffort and setState update the row", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const agentId = idOf("agent", "a1");
+        await repo.setLaunch(session.id, {
+          agentId,
+          modelId: "m/x",
+          effort: "medium",
+          agentSessionId: "as-1",
+          decisionId: "d-1",
+        });
+        await repo.setEffort(session.id, "high");
+        await repo.setState(session.id, "idle", { warmUntil: at(100) });
+        const found = await repo.find(session.id);
+        expect(found?.model).toEqual({ agentId, modelId: "m/x" });
+        expect(found?.effort).toBe("high");
+        expect(found?.agentSessionId).toBe("as-1");
+        expect(found?.decisionId).toBe("d-1");
+        expect(found?.state).toBe("idle");
+        expect(found?.warmUntil).toEqual(at(100));
+        await repo.setState(session.id, "closed", { endedAt: at(200), endReason: "closed" });
+        const ended = await repo.find(session.id);
+        expect(ended?.endedAt).toEqual(at(200));
+        expect(ended?.endReason).toBe("closed");
+        expect(ended?.warmUntil).toEqual(at(100));
+      }));
+
+    test("setState can clear the warm time", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.setState(session.id, "idle", { warmUntil: at(5) });
+        await repo.setState(session.id, "running", { warmUntil: null });
+        expect((await repo.find(session.id))?.warmUntil).toBeNull();
+      }));
+
+    test("listBySubject is in creation order", () =>
+      withRepo(async (repo) => {
+        const a = await repo.insert(newSession({ role: "scout", generation: null }));
+        const b = await repo.insert(newSession({ role: "implementer", generation: null }));
+        const ids = (await repo.listBySubject(change("c1"))).map((s) => s.id);
+        expect(ids).toEqual([a.session.id, b.session.id]);
+      }));
+
+    test("listLive holds starting, idle and running only", () =>
+      withRepo(async (repo) => {
+        const states = ["pending", "starting", "idle", "running", "closed", "failed"] as const;
+        const ids = [];
+        for (const state of states) {
+          const { session } = await repo.insert(newSession({ generation: null }));
+          await repo.setState(session.id, state);
+          ids.push(session.id);
+        }
+        const live = (await repo.listLive()).map((s) => s.state);
+        expect(live).toEqual(["starting", "idle", "running"]);
+        const pending = await repo.listByStates(["pending", "failed"]);
+        expect(pending.map((s) => s.state)).toEqual(["pending", "failed"]);
+      }));
+
+    test("Activity pages by sequence", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        for (let n = 1; n <= 5; n++) await repo.appendActivity(session.id, row(n));
+        const page = await repo.activity(session.id, 2, 2);
+        expect(page.map((r) => r.seq)).toEqual([3, 4]);
+        expect((await repo.activity(session.id, 0, 10)).map((r) => r.seq)).toEqual([1, 2, 3, 4, 5]);
+        expect(await repo.activity(session.id, 5, 10)).toEqual([]);
+        expect((await repo.lastActivity(session.id))?.seq).toBe(5);
+      }));
+
+    test("activity of another session is not mixed in", () =>
+      withRepo(async (repo) => {
+        const a = await repo.insert(newSession());
+        const b = await repo.insert(newSession({ generation: 2 }));
+        await repo.appendActivity(a.session.id, row(1));
+        expect(await repo.activity(b.session.id, 0, 10)).toEqual([]);
+        expect(await repo.lastActivity(b.session.id)).toBeUndefined();
+      }));
+
+    test("appending raises the activity version, replacing a row too", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        expect(await repo.appendActivity(session.id, row(1, "a"))).toBe(1);
+        expect(await repo.appendActivity(session.id, row(1, "ab"))).toBe(2);
+        expect((await repo.find(session.id))?.activityVersion).toBe(2);
+        const rows = await repo.activity(session.id, 0, 10);
+        expect(rows.map((r) => r.text)).toEqual(["ab"]);
+      }));
+
+    test("a milestone is saved once and decided once", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const inputId = idOf("input", "i1");
+        const milestone = { kind: "phase", id: "build" } as const;
+        await repo.saveMilestone({ inputId, sessionId: session.id, milestone });
+        await repo.saveMilestone({
+          inputId,
+          sessionId: session.id,
+          milestone: { kind: "gate", id: "other" },
+        });
+        expect((await repo.milestoneOf(inputId))?.milestone).toEqual(milestone);
+        expect((await repo.pendingMilestone(session.id))?.inputId).toBe(inputId);
+        expect((await repo.milestoneOf(inputId))?.decisionId).toBeNull();
+        await repo.decideMilestone(inputId, "changed", at(9), "d-7");
+        const decided = await repo.milestoneOf(inputId);
+        expect(decided?.outcome).toBe("changed");
+        expect(decided?.decisionId).toBe("d-7");
+        expect(decided?.decidedAt).toEqual(at(9));
+        expect(await repo.pendingMilestone(session.id)).toBeUndefined();
+      }));
+
+    test("the pending milestone is the oldest undecided one", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const [i1, i2, i3] = ["i1", "i2", "i3"].map((n) => idOf("input", n));
+        for (const [n, inputId] of [i1, i2, i3].entries()) {
+          if (inputId === undefined) continue;
+          await repo.saveMilestone({
+            inputId,
+            sessionId: session.id,
+            milestone: { kind: "answer", id: `m${n}` },
+          });
+        }
+        if (i1 === undefined) throw new Error("unreachable");
+        await repo.decideMilestone(i1, "kept", at(1), null);
+        expect((await repo.pendingMilestone(session.id))?.inputId).toBe(i2);
+        expect(await repo.milestoneOf(idOf("input", "none"))).toBeUndefined();
+      }));
+  });
+}

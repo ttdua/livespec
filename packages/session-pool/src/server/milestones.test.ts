@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { createBed, type Bed } from "../testing/index.ts";
+import {
+  CHANGE,
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  scoutRequest,
+  stateOf,
+  until,
+  USAGE,
+} from "../testing/support.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.pool.dispose();
+  await bed.dispose();
+});
+
+const answer = (effort: string) =>
+  bed.decider.answerNext("effort", { effort, reason: "milestone" });
+
+async function mainOn(models: Parameters<typeof createBed>[0]) {
+  bed = await createBed(models);
+  bed.decider.answerNext("session", {
+    model: { agentId: "agent-a", modelId: "model-a" },
+    effort: "medium",
+    reason: "fits",
+  });
+  return openIdle(bed, mainRequest());
+}
+
+const effortRequests = () => bed.decider.requests.length - 1;
+
+describe("milestones", () => {
+  test("Milestone waits for the turn boundary", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "phase two", { kind: "phase", id: "m-1" });
+    expect(bed.port.requestOf(id)?.effort).toBe("medium");
+    expect(bed.port.delivered(id)).toHaveLength(1);
+    bed.port.finishTurn(id, USAGE);
+    await until(() => bed.port.delivered(id).length === 2);
+    expect((await bed.repo.find(id))?.effort).toBe("high");
+    expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["work", "phase two"]);
+  });
+
+  test("The effort decision is linked to the milestone", async () => {
+    const id = await mainOn({});
+    answer("high");
+    const input = await enqueueOk(bed, id, "instruction", "linked", { kind: "phase", id: "m-5" });
+    await until(() => bed.port.delivered(id).length === 1);
+    const stored = await bed.repo.milestoneOf(input.id);
+    const decision = (await bed.deciderStore.listDecisions(CHANGE)).find(
+      (d) => d.kind === "effort",
+    );
+    expect(stored?.outcome).toBe("changed");
+    expect(decision).toBeDefined();
+    expect(stored?.decisionId).toBe(decision?.id ?? "missing");
+  });
+
+  test("A milestone kept without a decision has no decision id", async () => {
+    const id = await mainOn({ models: [{ id: "model-a", breaksCache: true }] });
+    const input = await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-2" });
+    await until(() => bed.port.delivered(id).length === 1);
+    const stored = await bed.repo.milestoneOf(input.id);
+    expect(stored?.outcome).toBe("kept");
+    expect(stored?.decisionId).toBeNull();
+  });
+
+  test("Flagged model is never changed", async () => {
+    const id = await mainOn({ models: [{ id: "model-a", breaksCache: true }] });
+    await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-1" });
+    await until(() => bed.port.delivered(id).length === 1);
+    expect(effortRequests()).toBe(0);
+    expect((await bed.repo.find(id))?.effort).toBe("medium");
+  });
+
+  test("Chat message never asks", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "hi");
+    await until(() => bed.port.delivered(id).length === 1);
+    expect(effortRequests()).toBe(0);
+  });
+
+  test("A subagent never asks", async () => {
+    bed = await createBed({});
+    const id = await openIdle(bed, scoutRequest());
+    await enqueueOk(bed, id, "instruction", "x", { kind: "phase", id: "m-9" });
+    await until(() => bed.port.delivered(id).length === 1);
+    expect(effortRequests()).toBeLessThanOrEqual(0);
+  });
+
+  test("Same effort sends nothing", async () => {
+    const id = await mainOn({});
+    answer("medium");
+    await enqueueOk(bed, id, "instruction", "same", { kind: "phase", id: "m-2" });
+    await until(() => bed.port.delivered(id).length === 1);
+    expect((await bed.repo.find(id))?.effort).toBe("medium");
+    const rows = await bed.pool.activity(id, { after: 0, limit: 10 });
+    expect(rows.filter((r) => r.kind === "effort")).toHaveLength(0);
+  });
+
+  test("Failed decision keeps the effort and delivers", async () => {
+    const id = await mainOn({});
+    bed.decider.failNext("effort", "unavailable");
+    await enqueueOk(bed, id, "instruction", "x", { kind: "answer", id: "a-1" });
+    await until(() => bed.port.delivered(id).length === 1);
+    expect((await bed.repo.find(id))?.effort).toBe("medium");
+  });
+
+  test("Cache loss is measured", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "one");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.finishTurn(id, { input: 1, output: 1, cacheRead: 500, cacheWrite: 0 });
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "two", { kind: "phase", id: "m-3" });
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.finishTurn(id, { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 });
+    await until(async () => {
+      const models = await bed.pools.listModels();
+      return models.some((m) => m.breaksCache === true);
+    });
+  });
+
+  test("two milestones in a row", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    answer("high");
+    answer("xhigh");
+    await enqueueOk(bed, id, "instruction", "m one", { kind: "phase", id: "m-a" });
+    await enqueueOk(bed, id, "instruction", "m two", { kind: "gate", id: "m-b" });
+    bed.port.finishTurn(id, USAGE);
+    await until(() => bed.port.delivered(id).length === 2);
+    expect((await bed.repo.find(id))?.effort).toBe("high");
+    bed.port.finishTurn(id, USAGE);
+    await until(() => bed.port.delivered(id).length === 3);
+    expect((await bed.repo.find(id))?.effort).toBe("xhigh");
+    expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["work", "m one", "m two"]);
+    const rows = await bed.pool.activity(id, { after: 0, limit: 20 });
+    expect(rows.filter((r) => r.kind === "effort").map((r) => r.text)).toEqual([
+      "effort medium → high",
+      "effort high → xhigh",
+    ]);
+  });
+});

@@ -31,13 +31,16 @@ import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repositor
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import type { InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
+import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
+import type { SessionsTables } from "@livespec/session-pool";
+import type { AcpAgentSessions } from "@livespec/session-pool/acp";
+import type { McpOrigin, SessionPool } from "@livespec/session-pool/server";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
 import type { openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
@@ -65,7 +68,8 @@ export type AppDatabase = OutboxTables &
   McpLibraryTables &
   DialogDraftsTables &
   VerifyTables &
-  ChangesTables;
+  ChangesTables &
+  SessionsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -114,3 +118,7 @@ export const DialogItemSourcesToken = token<DialogItemSources>("DialogItemSource
 export const AttentionSourceToken = token<AttentionSource>("AttentionSource");
 export const VerifyToken = token<VerifyPort>("Verify");
 export const VerifyRunnerToken = token<VerifyRunner>("VerifyRunner");
+export const InputDeliveryToken = token<InputDelivery>("InputDelivery");
+export const AgentSessionsToken = token<AcpAgentSessions>("AgentSessions");
+export const McpOriginToken = token<McpOrigin>("McpOrigin");
+export const SessionPoolToken = token<SessionPool>("SessionPool");

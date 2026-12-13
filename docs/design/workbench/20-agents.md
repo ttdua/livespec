@@ -205,8 +205,13 @@ CI / PR review / Verify result ──► Input ──► Main agent
 - Worker slots have a limit per app; one extra slot is reserved for waking a
   session because of the user (a forwarded message or an answer), so new work
   never delays the user's own changes.
-- Wakes take priority over new launches; among launches, change priority then
-  start time decides.
+- Finish work in progress first (decided 2026-12-13, replaces "wakes before
+  launches, launches by change priority then start time"): first every wake and
+  subagent launch of a change or Shaping whose main session is live, then the
+  re-opened main session of a change that ran before (replacement, resume), then
+  the first main session of a new change or a new Shaping. Within each tier:
+  priority, then the change's start, then a warm cache. A paused change starts
+  no new session until it is resumed.
 - Long commands (Verify, tests) run in the background; their result is an Input.
 
 ## References and search

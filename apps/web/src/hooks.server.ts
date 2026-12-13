@@ -6,6 +6,7 @@ import remoteFiles from "virtual:livespec/remote-files";
 import { devAdapters } from "#dev-adapters";
 import { appScope, setDevComposer } from "#lib/server/composition/app-scope.ts";
 import { createHandle, reportServerError } from "#lib/server/composition/request.ts";
+import { McpOriginToken } from "#lib/server/composition/tokens.ts";
 // Kit 3 emits a remote endpoint only for `.remote` files in the server module graph; no page
 // imports this one (D12: no page control), so it is pulled in here.
 import "./routes/telemetry.remote.ts";
@@ -25,7 +26,16 @@ if (dev) {
   setDevComposer(composeForDev);
 }
 
-export const handle: Handle = createHandle(appScope, remoteFiles);
+const appHandle = createHandle(appScope, remoteFiles);
+
+/**
+ * The dev server has no daemon to hand the MCP origin to the session pool, so the first request's
+ * origin is used (the holder ignores later sets). The built binary sets it in `onListening`.
+ */
+export const handle: Handle = async (input) => {
+  if (dev) (await appScope()).resolve(McpOriginToken).set(new URL(input.event.request.url).origin);
+  return appHandle(input);
+};
 
 /** Reports unexpected errors on the active request span (capture + error log); see `reportServerError`. */
 export const handleError: HandleServerError = (caught) => reportServerError(caught);

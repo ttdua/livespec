@@ -1,0 +1,133 @@
+import type { Clock, Logger, SessionId } from "@livespec/contracts";
+import { nextToServe, type SlotOrder, type Waiting } from "../domain/schedule.ts";
+
+/** `waiting` keeps the request; anything else removes it. */
+export type ServeOutcome = "served" | "waiting" | "dropped";
+
+export type ScheduleServers = {
+  wake(s: SessionId): Promise<ServeOutcome>;
+  launch(s: SessionId): Promise<ServeOutcome>;
+};
+
+export type Scheduler = {
+  requestWake(s: SessionId, warmUntil: Date | null): void;
+  requestLaunch(s: SessionId): void;
+  cancel(s: SessionId): void;
+  /** Serves what can be served, wakes first; calls arriving meanwhile coalesce into one more pass. */
+  run(): Promise<void>;
+  idle(): Promise<void>;
+  clear(): void;
+};
+
+/** A request as kept; its order is read again at every pass, so it follows priority, pause and liveness. */
+type Request = {
+  readonly kind: "wake" | "launch";
+  readonly sessionId: SessionId;
+  readonly requestedAt: Date;
+  readonly warmUntil?: Date;
+};
+
+export type SlotOrderOf = (s: SessionId, kind: Request["kind"]) => Promise<SlotOrder>;
+
+const keyOf = (w: Request): string => `${w.kind}:${w.sessionId}`;
+
+export function createScheduler(
+  clock: Clock,
+  log: Logger,
+  servers: () => ScheduleServers,
+  orderOf: SlotOrderOf,
+): Scheduler {
+  const waiting = new Map<string, Request>();
+  let current: Promise<void> | undefined;
+  const flags = { again: false };
+  const takeAgain = (): boolean => {
+    const was = flags.again;
+    flags.again = false;
+    return was;
+  };
+
+  /** A server that throws drops its request; the code-only warning keeps the pass going. */
+  async function serve(w: Request): Promise<ServeOutcome> {
+    try {
+      return await servers()[w.kind](w.sessionId);
+    } catch {
+      log.warn("scheduled request failed", { sessionId: w.sessionId, kind: w.kind });
+      return "dropped";
+    }
+  }
+
+  /** One pass in service order; a request that has to wait is tried once, the rest go on. */
+  async function pass(): Promise<boolean> {
+    let served = false;
+    const tried = new Set<string>();
+    for (;;) {
+      // Not cached across the loop: serving a request changes the order of the rest (a launched
+      // main session makes its subject live), so every choice reads the rows again.
+      const pending = [...waiting.values()].filter((w) => !tried.has(keyOf(w)));
+      const ordered = await Promise.all(
+        pending.map(async (w): Promise<Waiting> => {
+          const order = await orderOf(w.sessionId, w.kind);
+          return w.kind === "wake"
+            ? { ...w, kind: "wake", order }
+            : { kind: "launch", sessionId: w.sessionId, requestedAt: w.requestedAt, order };
+        }),
+      );
+      const next = nextToServe(ordered, clock.now());
+      if (next === undefined) return served;
+      tried.add(keyOf(next));
+      const outcome = await serve(next);
+      if (outcome !== "waiting") {
+        waiting.delete(keyOf(next));
+        served = true;
+      }
+    }
+  }
+
+  async function loop(): Promise<void> {
+    for (;;) {
+      takeAgain();
+      const served = await pass();
+      if (!served && !takeAgain()) {
+        // Cleared in the same turn as the decision, so a later `run` starts a new loop.
+        current = undefined;
+        return;
+      }
+    }
+  }
+
+  return {
+    requestWake(s, warmUntil) {
+      const known = waiting.get(`wake:${s}`);
+      const knownWarm = known?.kind === "wake" ? known.warmUntil : undefined;
+      const later = [knownWarm, warmUntil ?? undefined]
+        .filter((d) => d !== undefined)
+        .toSorted((a, b) => b.getTime() - a.getTime())[0];
+      waiting.set(`wake:${s}`, {
+        kind: "wake",
+        sessionId: s,
+        requestedAt: known?.requestedAt ?? clock.now(),
+        ...(later === undefined ? {} : { warmUntil: later }),
+      });
+    },
+    requestLaunch(s) {
+      waiting.set(`launch:${s}`, { kind: "launch", sessionId: s, requestedAt: clock.now() });
+    },
+    cancel(s) {
+      waiting.delete(`wake:${s}`);
+      waiting.delete(`launch:${s}`);
+    },
+    run() {
+      if (current !== undefined) {
+        flags.again = true;
+        return current;
+      }
+      const running = loop();
+      current = running;
+      return running;
+    },
+    async idle() {
+      await current;
+    },
+    clear: () => waiting.clear(),
+  };
+}

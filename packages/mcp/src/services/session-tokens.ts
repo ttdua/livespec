@@ -6,6 +6,7 @@ export type SessionTokens = {
   issue(b: SessionBinding): Result<string, DomainError<"invalid-binding">>;
   resolve(token: string): SessionBinding | undefined;
   revoke(sessionId: SessionId): void;
+  clear(): void;
 };
 
 const TOKEN_BYTES = 32;
@@ -41,5 +42,9 @@ export function createSessionTokens(
     },
     resolve: (token) => byDigest.get(digest(token)),
     revoke,
+    clear() {
+      byDigest.clear();
+      bySession.clear();
+    },
   };
 }

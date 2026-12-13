@@ -23,6 +23,7 @@ import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
+import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -42,6 +43,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   AccountDirectoryToken,
+  AgentSessionsToken,
   AppSettingsToken,
   AttentionSourceToken,
   DialogDraftsToken,
@@ -60,6 +62,7 @@ import {
   LoggerToken,
   McpHandlerToken,
   McpLibraryToken,
+  McpOriginToken,
   ModelPoolsToken,
   RetentionSweepToken,
   UsagePricesToken,
@@ -70,6 +73,7 @@ import {
   ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
+  SessionPoolToken,
   SessionTokensToken,
   SkillLibraryToken,
   StoreToken,
@@ -214,6 +218,12 @@ describe("composeApp", () => {
     expect(applied).toContain("202612150000_mcplibrary_create_tables");
     expect(applied).toContain("202612170000_packs_create_tables");
     expect(applied).toContain("202612190000_changes_create_tables");
+    expect(applied).toContain("202612200000_sessions_create_tables");
+    expect(
+      await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
+    ).toEqual([]);
+    app.resolve(McpOriginToken);
+    app.resolve(AgentSessionsToken);
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(LoggerToken).info("hello");
@@ -597,6 +607,49 @@ describe("composeApp", () => {
     const rows = await app.resolve(StoreToken).selectFrom("change").selectAll().execute();
     expect(rows).toEqual([]);
     expect(await app.resolve(ChangesToken).listChanges(idOf("project", "p"))).toEqual([]);
+  });
+
+  test("Data directory from before the sessions migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("sessions").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("Data directory from before the mcp migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeBeforeScopeReport,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute();
+    expect(rows).toEqual([]);
   });
 
   test("Pack switch guard is wired", async () => {
