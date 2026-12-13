@@ -1,0 +1,306 @@
+## ADDED Requirements
+
+### Requirement: Session pool package
+The workspace SHALL provide `@livespec/session-pool` with pure domain modules that import neither Kysely nor `@agentclientprotocol/sdk`, a SQLite store under the module migration set `sessions`, the session pool service, an `AgentSessionPort` adapter over ACP, a `fakes` entry with an in-memory session repository, and a `testing` entry with a scriptable fake ACP agent process (its command and arguments for a scenario file). The in-memory and SQLite repositories MUST pass the same repository contract tests, and the ACP adapter MUST pass the `AgentSessionPort` contract suite against the fake ACP agent.
+
+#### Scenario: Adapter passes the port contract
+- **WHEN** the `AgentSessionPort` contract suite runs against the ACP adapter driving the fake ACP agent
+- **THEN** every contract scenario passes
+
+#### Scenario: Repositories agree
+- **WHEN** the repository contract tests run against the in-memory and the SQLite session repositories
+- **THEN** both pass
+
+### Requirement: ACP client initialization
+The adapter SHALL start one agent process per session from the pool agent's command and arguments, in the session's working directory, with the daemon environment without `LIVESPEC_`-prefixed variables plus the pi-acp telemetry variables, and SHALL speak ACP protocol version 1 over its standard streams. `initialize` MUST advertise no file system, terminal or elicitation capability. The adapter SHALL read the agent's capabilities from the `initialize` answer. The agent profile SHALL be chosen from the pool agent before the process starts, by the file name of its command (`pi-acp` → `pi`, anything else → `default`); when `initialize` reports another agent name, a `warning` update SHALL name both.
+
+#### Scenario: Client advertises nothing interactive
+- **WHEN** a session is created on the fake ACP agent
+- **THEN** the fake receives `initialize` with protocol version 1 and client capabilities without `fs`, `terminal` or `elicitation`
+
+#### Scenario: Daemon variables do not reach the agent
+- **WHEN** the daemon environment holds `LIVESPEC_TELEMETRY_DSN` and `PATH`, telemetry is on, and a session is created
+- **THEN** the agent process environment has `PATH` and `PI_ACP_SENTRY_DSN`, and no `LIVESPEC_TELEMETRY_DSN`
+
+### Requirement: Session creation over ACP
+Creating a session SHALL send `session/new` with the session's working directory, the MCP servers the agent can take, and the profile's metadata; the `pi` profile MUST send `_meta.piAcp` with the excluded tools and the skill paths and MUST NOT send an allowlist. The adapter SHALL then select the session's model and effort through `session/set_config_option` on the options of category `model` and `thought_level`, only when the current value differs, and MUST fail the creation with `failed` when the model is not among the advertised values. An agent without a `thought_level` option SHALL keep its own level. The preamble SHALL be sent ahead of the first Input only.
+
+#### Scenario: pi session metadata
+- **WHEN** a `pi` session is created with excluded tools `["write"]` and skill paths `["/s/a"]`
+- **THEN** the fake receives `session/new` with `_meta.piAcp` `{ excludeTools: ["write"], skills: ["/s/a"] }` and no `tools` key
+
+#### Scenario: Model and effort are selected by category
+- **WHEN** the fake advertises option `model` (category `model`, current `a/x`) and option `thinkingLevel` (category `thought_level`, current `medium`), and a session is created for model `a/y` with effort `high`
+- **THEN** the fake receives `session/set_config_option` for `model` with `a/y` and for `thinkingLevel` with `high`
+
+#### Scenario: Unknown model fails creation
+- **WHEN** a session is created for a model the agent does not advertise
+- **THEN** the creation fails with `failed` and the agent process is stopped
+
+### Requirement: MCP servers by agent capability
+The adapter SHALL pass a stdio MCP server to every agent and an HTTP MCP server only to an agent that advertises `mcpCapabilities.http`, mapping the server's transport to ACP's server type. Each server left out SHALL be reported as a `warning` update naming the server only.
+
+#### Scenario: Agent without HTTP support
+- **WHEN** a session with a stdio server `docs` and an HTTP server `sentry` is created on an agent without HTTP capability
+- **THEN** `session/new` carries only `docs`, and subscribers receive a warning naming `sentry`
+
+### Requirement: Turns and steering
+The adapter SHALL keep at most one prompt in flight per session. An Input delivered to an idle session SHALL start a turn with `session/prompt`. An Input delivered while a turn runs SHALL be `steered`: when the profile allows steering and the agent advertises `_meta.steering.supported`, it SHALL be sent with `_session/steering` and taken at the agent's next step; otherwise it SHALL be held and sent, with every other held Input, as the next `session/prompt` as soon as the running prompt returns, within the same turn. A turn SHALL emit one `turn-started` and one `turn-ended`, whose usage is summed over its prompts. A steering answer that the session is idle SHALL start a turn with the Input instead.
+
+#### Scenario: Steering agent takes the Input at its next step
+- **WHEN** the fake advertises steering, a turn is running, and a second Input is delivered
+- **THEN** the result is `steered`, the fake receives `_session/steering` with the Input's text before the running prompt returns, and one `turn-ended` follows
+
+#### Scenario: Agent without steering gets the Input at the turn boundary
+- **WHEN** the fake does not advertise steering, a turn is running, and two Inputs are delivered
+- **THEN** both results are `steered`, the fake receives one further `session/prompt` with both texts right after the first prompt returns, and subscribers receive one `turn-started` and one `turn-ended` with the usage of both prompts
+
+### Requirement: Trace propagation to the agent
+Every `session/prompt` and `_session/steering` request SHALL carry, at the top level of its `_meta`, the trace values the daemon's trace propagator returns for the active span, and none when it returns nothing.
+
+#### Scenario: Prompt continues the daemon trace
+- **WHEN** a turn is started under a span with a recording propagator that returns `sentry-trace` `T` and `baggage` `B`
+- **THEN** the fake agent receives `session/prompt` with `_meta` holding `sentry-trace` `T` and `baggage` `B`
+
+#### Scenario: Telemetry off sends no trace keys
+- **WHEN** a turn is started with the no-op propagator
+- **THEN** the `session/prompt` `_meta` holds no `sentry-trace` or `baggage`
+
+### Requirement: Permission policy
+The adapter SHALL answer every `session/request_permission` at once, without a person. It SHALL check, in this order, and deny with the first failing reason: the call has at least one location (`no-location`); every location lies inside the session's working directory after resolving symbolic links, a path that does not exist yet being resolved through its deepest existing parent (`outside-worktree`); the role may use the call's kind, the roles `shaping`, `scout`, `reviewer` and `verifier` never using `edit`, `delete` and `move` (`role-read-only`). A call that passes SHALL be allowed with an option of kind `allow_once` and reason `inside-worktree`; a denied call SHALL be rejected with an option of kind `reject_once`, or cancelled when the agent offers none. An option of kind `allow_always` MUST NOT be chosen. Each answer SHALL be emitted as a `permission` update with the tool title, kind, decision and reason, and never the tool's arguments.
+
+#### Scenario: Write inside the worktree
+- **WHEN** an `implementer` session's agent asks permission to edit `<cwd>/src/a.ts`
+- **THEN** the `allow_once` option is chosen and a `permission` update with decision `allowed` is emitted
+
+#### Scenario: Write outside the worktree
+- **WHEN** the agent asks permission to edit `/etc/hosts`, or a path inside the worktree that is a symbolic link to `/etc`
+- **THEN** the `reject_once` option is chosen and a `permission` update with decision `denied` and reason `outside-worktree` is emitted
+
+#### Scenario: Read-only role cannot edit
+- **WHEN** a `reviewer` session's agent asks permission to edit a file inside the worktree
+- **THEN** the request is rejected with reason `role-read-only`
+
+#### Scenario: New file inside the worktree
+- **WHEN** an `implementer` session's agent asks permission to edit `<cwd>/new/dir/b.ts`, which does not exist yet
+- **THEN** the request is allowed with reason `inside-worktree`
+
+#### Scenario: First failing reason wins
+- **WHEN** a `reviewer` session's agent asks permission to edit `/etc/hosts`
+- **THEN** the request is rejected with reason `outside-worktree`
+
+#### Scenario: Request without a location
+- **WHEN** the agent asks permission for an `execute` call with no location
+- **THEN** the request is rejected with reason `no-location`
+
+### Requirement: Agent session updates over ACP
+The adapter SHALL map agent message chunks to `message`, tool calls and their updates to `tool-call` with status `started`, `completed` or `failed`, the prompt's stop reason to `turn-ended` with reason `completed` (`end_turn`; `max_tokens` and `max_turn_requests` also add a `warning` update naming the stop reason), `interrupted` (`cancelled`) or `failed` (`refusal` or an error), and the end of the agent process to `exited`. Usage SHALL be read from the prompt response's `usage` or, for the `pi` profile, from `_meta.piAcp.usage`, and missing fields SHALL count as 0.
+
+#### Scenario: pi usage is read from its metadata
+- **WHEN** a `pi` turn ends with `_meta.piAcp.usage` `{ inputTokens: 150, outputTokens: 30, cachedReadTokens: 120, cachedWriteTokens: 5 }`
+- **THEN** its `turn-ended` usage is input 150, output 30, cache read 120, cache write 5
+
+#### Scenario: Agent process dies
+- **WHEN** the fake agent process exits during a turn
+- **THEN** subscribers receive `turn-ended` with reason `failed`, then `exited`
+
+### Requirement: Session reattach
+Resuming a session SHALL start a new agent process and reattach to the stored agent session id with `session/resume` when the agent advertises it, otherwise with `session/load`, with fresh MCP servers and the profile's metadata, and SHALL then select model and effort as at creation. Updates that `session/load` replays MUST NOT reach subscribers. An agent that supports neither MUST fail the resume with `unavailable`.
+
+#### Scenario: Load replay is not reported
+- **WHEN** the fake supports only `session/load` and replays two messages while loading
+- **THEN** the resume succeeds and subscribers receive no `message` update from the replay
+
+### Requirement: Opening a session
+Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional user choice of model or effort, and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
+
+#### Scenario: Open is idempotent per generation
+- **WHEN** the main session of change `c1` generation 1 is opened twice
+- **THEN** both calls return the same session id and one session is stored
+
+#### Scenario: Orchestrator is refused
+- **WHEN** a session with role `orchestrator` is opened
+- **THEN** the result is an error with code `invalid-role`
+
+### Requirement: Session decision
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, and a rules fallback computed by the `decider-rules` session rules from the same candidates. A user's explicit model or effort SHALL win: with an explicit model the decider is not asked, and an explicit effort replaces the decided one. The chosen effort MUST be clamped to the model's offered efforts. A launch without any eligible candidate SHALL stay `pending`.
+
+#### Scenario: Decider picks the model
+- **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
+- **THEN** the agent session is created on the second model with effort `medium`
+
+#### Scenario: User model skips the decider
+- **WHEN** a main session is opened with the user's model `a/x` and launched
+- **THEN** no decider entry is called and the session is created on `a/x`
+
+#### Scenario: Every decider fails
+- **WHEN** every decider entry times out
+- **THEN** the session is created with the rules decision
+
+#### Scenario: No candidate keeps the session pending
+- **WHEN** a session is launched while no model is eligible for its role, and a model becomes eligible and a slot frees
+- **THEN** the session stays `pending` until then, and is created afterwards
+
+#### Scenario: Effort is clamped and the user's effort wins
+- **WHEN** the decider answers `max` for a model offering `low` to `xhigh`, and in a second launch the user chose effort `low`
+- **THEN** the first session is created with `xhigh` and the second with `low`
+
+### Requirement: Session assembly
+Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the agent's delivery method, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. Until the daemon's origin is known, a launch SHALL wait in `pending`.
+
+#### Scenario: Livespec server is added with a token
+- **WHEN** a main session is launched with origin `http://127.0.0.1:4321`
+- **THEN** the agent session request carries an HTTP server `livespec` at `http://127.0.0.1:4321/mcp` whose bearer token resolves to the session's binding
+
+#### Scenario: Launch waits for the origin
+- **WHEN** a session is opened before the daemon's origin is set, and the origin is then set
+- **THEN** the session stays `pending` until the origin is set and is created afterwards
+
+#### Scenario: Skipped server is a warning
+- **WHEN** the plan skips server `sentry` for `missing-variable`
+- **THEN** the session's activity shows a warning naming `sentry` and `missing-variable`
+
+#### Scenario: Runtime tools are reported before planning
+- **WHEN** a session is launched on an agent whose profile reports runtime tool `web_search`
+- **THEN** the MCP library receives the report before the session is planned; with the `pi` profile no report is sent
+
+#### Scenario: Flag and inline skills
+- **WHEN** a session is launched on an agent with delivery `flag` and another on an agent with delivery `inline`, each with skill `a`
+- **THEN** the first request's skill paths hold `a`'s materialised path and its preamble is the role prompt, and the second request's preamble is the role prompt followed by `a`'s text
+
+#### Scenario: Reviewer cannot write
+- **WHEN** a reviewer session is launched with a plan whose exclude list is `["web_search"]`
+- **THEN** the request's excluded tools are `web_search`, `edit` and `write`
+
+### Requirement: Secrets stay out of logs
+The pool and the adapter MUST NOT write a resolved MCP environment value, header value or session token to any log entry, span attribute or activity row; they SHALL name servers only.
+
+#### Scenario: Secret variable is not logged
+- **WHEN** a session is launched with a stdio server whose variable `TOKEN` resolves to `s3cret` and an HTTP server whose header resolves to `h3ader`, under a recording logger at level `debug` and a recording tracer
+- **THEN** no log entry, span attribute or activity row contains `s3cret`, `h3ader` or the session token
+
+### Requirement: Slot use
+A session SHALL hold a slot of the slot ledger while it is starting or a turn runs, and SHALL release it when the turn ends or the session closes or fails. Waking an idle session SHALL acquire a slot with purpose `user-wake` when the waking Input is an `instruction` or an `answer`, and `work` otherwise; a launch SHALL acquire purpose `work`. A request that finds no free slot SHALL wait. When a slot frees, waiting wakes SHALL be served before launches; among wakes, a session whose cache is warm (its last turn ended less than 30 minutes ago) SHALL go first, then the oldest request; launches SHALL follow the changes' slot order, then Shaping sessions oldest first.
+
+#### Scenario: Wake goes before a launch
+- **WHEN** `totalSessions` is 1, one turn runs, a scout launch waits, and then a `signal` is enqueued for another idle session, and the running turn ends
+- **THEN** the idle session is woken before the scout is launched
+
+#### Scenario: User Input uses the reserved slot
+- **WHEN** `totalSessions` is 1, one turn runs, and the user's `instruction` is enqueued for another idle session
+- **THEN** that session is woken at once
+
+#### Scenario: Warm cache goes first
+- **WHEN** two idle sessions wait for a wake, the first's last turn ended 40 minutes ago and the second's 5 minutes ago, and a slot frees
+- **THEN** the second session is woken first
+
+### Requirement: Input delivery through the pool
+Enqueueing an Input for a pool session SHALL store it through the Input queue and then schedule delivery to that session with waking allowed; the pool SHALL watch every live session so reads are recorded. The pool SHALL accept an optional milestone with an Input, its kind (`phase`, `gate` or `answer`) and milestone id, and record it with the Input; the application code that produces a phase transition, a gate decision or the answer to a stuck report or scope decision passes it.
+
+#### Scenario: Input reaches a running session at its next step
+- **WHEN** a turn of a pool session runs on the fake ACP agent with steering, and a `signal` is enqueued for it
+- **THEN** the fake receives the signal's text through `_session/steering` before the turn ends, and the Input is `delivered`, then `read` when the turn completes
+
+### Requirement: Effort changes at milestones
+For a main or Shaping session whose model is not flagged `effort-change-breaks-cache`, a milestone Input SHALL be held until no turn of the session runs. The pool SHALL then ask the decider list for an effort once per milestone id, send the new effort to the agent session only when it differs from the current one, store it, and only then deliver the milestone Input. Every other Input, every subagent session and every flagged model MUST NOT cause an effort request or change. When the decision fails, the current effort SHALL be kept and the Input delivered. After a sent effort change, a turn whose cache read is 0 following a turn whose cache read was above 0 SHALL be reported to the model pools as a cache loss.
+
+#### Scenario: Milestone waits for the turn boundary
+- **WHEN** a main session's turn runs on an unflagged model with effort `medium`, a phase milestone is enqueued, the decider answers `high`, and the turn ends
+- **THEN** the agent receives the effort `high` after the turn ends and before the milestone's prompt
+
+#### Scenario: Flagged model is never changed
+- **WHEN** a gate milestone is enqueued for a main session whose model is flagged `effort-change-breaks-cache`
+- **THEN** no effort request is made, no effort is sent, and the milestone is delivered at once
+
+#### Scenario: Chat message never asks
+- **WHEN** a user `instruction` without a milestone is enqueued for a main session on an unflagged model
+- **THEN** no effort request is made
+
+#### Scenario: Same effort sends nothing
+- **WHEN** the decider answers the current effort for a milestone
+- **THEN** no effort is sent to the agent session
+
+#### Scenario: Cache loss is measured
+- **WHEN** an effort change is sent and the next turn reports cache read 0 after a turn with cache read 500
+- **THEN** the model pools record a cache loss for the session's model
+
+### Requirement: Usage capture
+Every turn end SHALL record one usage record with the session's project, change or Shaping, session, role, phase kind when known, agent, model, tier, effort, the turn's token usage and its duration.
+
+#### Scenario: Turn records usage
+- **WHEN** a main session's turn ends with input 100 and cache read 80 after 2 seconds
+- **THEN** one usage record with those tokens, duration 2000 ms, role `main` and the session's model is stored
+
+### Requirement: Session lifecycle states and events
+A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `running`, `closed` or `failed`. Creating its agent session SHALL publish `session.created` with the role, model and effort. Closing it SHALL publish `session.ended` with reason `closed`, an agent process that ends while the session is not closing SHALL make it `failed` and publish `session.ended` with reason `exited`, and a failed creation SHALL make it `failed` and publish `session.ended` with reason `failed`. The live states are `starting`, `idle` and `running`; leaving a live state MUST revoke the session token and release any slot.
+
+#### Scenario: Created and failed sessions publish events
+- **WHEN** one session is created and another's launch fails because the agent cannot start
+- **THEN** `session.created` with role, model and effort is published for the first, and `session.ended` with reason `failed` for the second
+
+#### Scenario: Agent exits
+- **WHEN** a running session's agent process exits on its own
+- **THEN** the session is `failed`, `session.ended` with reason `exited` is published, and its token resolves to nothing
+
+### Requirement: Interrupt and stop
+Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered for later turns, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn.
+
+#### Scenario: Interrupt stops subagents
+- **WHEN** a change's main session and an implementer session of the same change are running and the main session is interrupted
+- **THEN** the main turn ends `interrupted`, the implementer session is `closed`, and the main session is `idle`
+
+#### Scenario: Token is refused after close
+- **WHEN** a session is stopped and its former bearer token is sent to `POST /mcp`
+- **THEN** the endpoint answers 401
+
+#### Scenario: Held Input survives an interrupt
+- **WHEN** an Input is held by an agent without steering and the turn is interrupted, and another Input then wakes the session
+- **THEN** the next prompt carries the held Input's text before the new one
+
+#### Scenario: Stopping a pending session
+- **WHEN** a session waiting for a slot is stopped
+- **THEN** it is `closed` and no agent session is created for it
+
+#### Scenario: Stopped session refuses Inputs
+- **WHEN** a session is stopped and an Input is then enqueued for it
+- **THEN** the Input stays `queued` and the agent receives nothing
+
+### Requirement: Main sessions for changes
+The pool SHALL implement the `MainSessions` port: `open` opens the main session of the change for the generation, `replace` opens the next generation, moves the previous session's unread Inputs to it, enqueues a handoff `instruction` with key `session:<new id>:handoff` naming the previous session, and closes the previous session, `interrupt` interrupts, and `close` stops. Failures SHALL answer `unavailable`.
+
+#### Scenario: Replace moves unread Inputs
+- **WHEN** main session `s-1` has a queued Input and is replaced
+- **THEN** the new session holds the Input and a handoff instruction, `s-1` is `closed` even if its turn was running, and `s-1`'s token resolves to nothing
+
+### Requirement: Resume after restart
+When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and `starting` sessions SHALL be failed and opened again. Disposing the pool MUST stop agent processes without closing their sessions.
+
+#### Scenario: Restart delivers unread Inputs once
+- **WHEN** a session has one Input `delivered` but not read and one `queued`, the pool is disposed, and a new pool recovers on the same store with a fresh fake ACP agent
+- **THEN** the fake receives `session/resume` for the stored agent session id, then both Inputs exactly once, in order; the token issued at resume resolves to the session's binding and the token of the previous run resolves to nothing
+
+#### Scenario: Failed resume keeps Inputs
+- **WHEN** the agent answers the resume with an error
+- **THEN** the session is `failed`, `session.ended` with reason `failed` is published, and its unread Inputs are still unread
+
+### Requirement: Session list reads
+The pool SHALL list the sessions of a change or of a Shaping in one call, each with its id, role, state, model, effort, creation and end times and activity version, reading only the store. It SHALL page a session's activity rows (messages, tool calls, warnings, permission answers and effort changes, each with a sequence number, kind, text and time) after a given sequence number up to a limit. Consecutive message updates of one turn SHALL be one row. Each activity change SHALL raise the session's activity version and publish `session.activity` with the version, at most once per 250 ms per session with the latest version last.
+
+#### Scenario: List does not touch the agent
+- **WHEN** the sessions of a change with three sessions are listed
+- **THEN** one call returns the three sessions with their states and the agent session adapter receives no call
+
+#### Scenario: Activity pages by sequence
+- **WHEN** a session has activity rows 1 to 5 and rows after 2 are read with limit 2
+- **THEN** rows 3 and 4 are returned
+
+#### Scenario: Activity events are coalesced
+- **WHEN** ten message updates of one session arrive within 100 ms
+- **THEN** at most two `session.activity` events are published and the last carries the latest version
+
+### Requirement: Traced pool operations
+Each pool command (open, launch, enqueue, interrupt, close, replace, resume) SHALL run in a span named `session_pool.<command>` whose attributes hold only ids, role, agent, model, counts and outcomes; a refused or failed result SHALL set the span attribute `error.code`.
+
+#### Scenario: Failed launch is traced
+- **WHEN** a launch fails because the agent cannot be started, under a recording tracer
+- **THEN** a span `session_pool.launch` ends with `error.code` set to `unavailable`
