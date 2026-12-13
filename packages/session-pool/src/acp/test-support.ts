@@ -80,7 +80,8 @@ export async function rig(scenario: Partial<FakeAcpScenario>, o: RigOptions = {}
   const record = join(dir, "record.jsonl");
   const control = join(dir, "control.jsonl");
   const scenarioPath = join(dir, "scenario.json");
-  await writeFile(scenarioPath, JSON.stringify({ record, control, ...scenario }));
+  const configOptions = [{ id: "model", category: "model", current: "a/x", values: ["a/x"] }];
+  await writeFile(scenarioPath, JSON.stringify({ record, control, configOptions, ...scenario }));
   const fake = fakeAcpAgentCommand(scenarioPath);
   const command = o.command === undefined ? fake.command : await linkBun(dir, o.command);
   const agent: WorkerAgent = {
