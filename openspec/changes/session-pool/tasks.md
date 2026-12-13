@@ -51,6 +51,7 @@ Blocked by: 2, 3, 4
 - [ ] 6.5 Interrupt (with subagents of the change), stop, replace with transfer and handoff, `MainSessions` adapter
 - [ ] 6.6 Recovery: resume idle and running sessions with fresh tokens, requeue and deliver, failed resume, pending and starting sessions; dispose stops processes without closing sessions
 - [ ] 6.7 List reads (`listSessions`, `activity`), traced commands, secret-free logs (scenario "Secret variable is not logged" at `debug`)
+- [ ] 6.8 Owner decisions 2026-12-13: remove user model/effort override; store `decision_id` on sessions and milestones and `pack` on sessions; slot order by tiers (running change, re-opened change, new change) then priority and subject start; paused change holds launches; priority/pause from change events
 
 ## 7. Composition and end-to-end proof
 

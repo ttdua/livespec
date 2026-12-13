@@ -47,7 +47,7 @@
 | `SessionTokens.clear` | new | `clear(): void` | yes |
 | `SessionSubject` (session-pool) | new | `{ kind: "change"; id: ChangeId } \| { kind: "shaping"; id: ShapingId }` (reuse `@livespec/mcp`'s type) | yes |
 | `PoolSessionState` | new | `"pending" \| "starting" \| "idle" \| "running" \| "closed" \| "failed"` | yes |
-| `OpenSessionRequest` | new | `{ projectId: ProjectId; subject: SessionSubject; role: Exclude<SessionRole, "orchestrator">; cwd: string; work: Work /* @livespec/decider */; phaseKind?: PhaseKind; generation?: number /* main, shaping */; taskId: string; userModel?: ModelRef; userEffort?: Effort; pack?: { versionId: string; phaseId: string } }` | yes |
+| `OpenSessionRequest` | new | `{ projectId: ProjectId; subject: SessionSubject; role: Exclude<SessionRole, "orchestrator">; cwd: string; work: Work /* @livespec/decider */; phaseKind?: PhaseKind; generation?: number /* main, shaping */; taskId: string; priority?: Priority /* change subject; default normal */; pack?: { versionId: string; phaseId: string } }` (owner decision 2026-12-13: `userModel`/`userEffort` removed; model and effort come only from the decider list) | yes |
 | `Milestone` | new | `{ kind: "phase" \| "gate" \| "answer"; id: string }` | yes |
 | `SessionView` | new | `{ id: SessionId; role: SessionRole; state: PoolSessionState; model: ModelRef \| null; effort: Effort \| null; createdAt: Date; endedAt: Date \| null; activityVersion: number }` | yes |
 | `ActivityRow` | new | `{ seq: number; kind: "message" \| "tool-call" \| "warning" \| "permission" \| "effort"; text: string; at: Date }` | yes |
@@ -67,9 +67,9 @@
 | `fakeAcpAgentCommand` | new | `(scenarioPath: string) => { command: string; args: string[] }` from `@livespec/session-pool/testing` | yes (testing) |
 | `CreateSessionRequest.tools` usage | — | the pool always passes `[]`; the ACP adapter ignores `tools` (no allowlist is sent, design D9) | — |
 | `PathResolver` | new | `{ realpathOfDeepestExisting(path: string): Promise<string> }` | no |
-| `SessionRepository` | new | `insert`, `findByKey(subject, role, generation)`, `find(id)`, `setState`, `setLaunch(id, {agentId, model, effort, agentSessionId})`, `setEffort`, `listBySubject`, `listLive()`, `appendActivity(id, row)`, `activity(id, after, limit)`, `saveMilestone`, `milestoneOf(inputId)`, `pendingMilestone(sessionId)` | no |
+| `SessionRepository` | new | `setSubjectPriority(subject, priority)`, `setSubjectPaused(subject, paused)`, `insert`, `findByKey(subject, role, generation)`, `find(id)`, `setState`, `setLaunch(id, {agentId, model, effort, agentSessionId})`, `setEffort`, `listBySubject`, `listLive()`, `appendActivity(id, row)`, `activity(id, after, limit)`, `saveMilestone`, `milestoneOf(inputId)`, `pendingMilestone(sessionId)` | no |
 | `sessionsMigrations` | new | `ModuleMigrations` `module: "sessions"`, migration `202612140000_sessions_create_tables` | yes |
-| Tables | new | `sessions(id text pk, project_id text, subject_kind text, subject_id text, role text, generation integer null, task_id text, cwd text, work text json, phase_kind text null, agent_id text null, model_id text null, effort text null, agent_session_id text null, state text, warm_until text null, activity_version integer default 0, created_at text, ended_at text null, end_reason text null, unique(subject_kind, subject_id, role, generation))`; `session_milestones(input_id text pk, session_id text, kind text, milestone_id text, outcome text null, decided_at text null)`; `session_activity(session_id text, seq integer, kind text, text text, at text, pk(session_id, seq))` | no |
+| Tables | new | `sessions(id text pk, project_id text, subject_kind text, subject_id text, role text, generation integer null, task_id text, cwd text, work text json, phase_kind text null, pack text null json, priority text not null default 'normal', paused integer not null default 0, decision_id text null, agent_id text null, model_id text null, effort text null, agent_session_id text null, state text, warm_until text null, activity_version integer default 0, created_at text, ended_at text null, end_reason text null, unique(subject_kind, subject_id, role, generation))`; `session_milestones(input_id text pk, session_id text, kind text, milestone_id text, outcome text null, decision_id text null, decided_at text null)`; `session_activity(session_id text, seq integer, kind text, text text, at text, pk(session_id, seq))` | no |
 | `SessionPoolToken`, `McpOriginToken`, `AgentSessionsToken` | new | DI tokens in `tokens.ts` | no |
 | `AppAdapters.mainSessions` default | modified | absent → `poolMainSessions(pool, mainSessionRequest)`; `unavailableMainSessions` deleted | no |
 | `AppAdapters.agentSessions` | new | optional `AgentSessionPort & { disposeAll(): Promise<void> }`; absent → `createAcpAgentSessions` | no |
@@ -326,3 +326,10 @@
 - Recovery waits for the origin → `tests/web/composition/sessions.test.ts`
 - Disposal keeps sessions resumable → `tests/web/composition/sessions.test.ts`
 - Every other composition-root scenario → existing tests in `tests/web/composition/compose.test.ts` and `wire.test.ts` (unchanged)
+
+
+## Revision 2026-12-13 (owner decisions during apply)
+
+- No user model/effort override: `OpenSessionRequest.userModel`/`userEffort` removed; spec "Session decision" updated.
+- Decision linkage: `sessions.decision_id`, `session_milestones.decision_id`; `sessions.pack` persisted so a pending session keeps its skills across a restart.
+- Slot order: finish work in progress first (tiers 1-3, then priority, subject start, warm, request time, id); paused changes hold their launches; priority and pause kept on the session rows from `change.priority-changed` / `change.paused` / `change.resumed`. `domain/schedule.ts` `Waiting`/`LaunchOrder` reshaped (internal). Task 7 subscribes the pool to those events and passes the change priority on `open`.

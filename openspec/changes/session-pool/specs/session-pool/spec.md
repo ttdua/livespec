@@ -112,7 +112,7 @@ Resuming a session SHALL start a new agent process and reattach to the stored ag
 - **THEN** the resume succeeds and subscribers receive no `message` update from the replay
 
 ### Requirement: Opening a session
-Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional user choice of model or effort, and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
+Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional pack version and phase, the change's priority (for a change subject), and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
 
 #### Scenario: Open is idempotent per generation
 - **WHEN** the main session of change `c1` generation 1 is opened twice
@@ -123,15 +123,15 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **THEN** the result is an error with code `invalid-role`
 
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, and a rules fallback computed by the `decider-rules` session rules from the same candidates. A user's explicit model or effort SHALL win: with an explicit model the decider is not asked, and an explicit effort replaces the decided one. The chosen effort MUST be clamped to the model's offered efforts. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, and a rules fallback computed by the `decider-rules` session rules from the same candidates. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
 - **THEN** the agent session is created on the second model with effort `medium`
 
-#### Scenario: User model skips the decider
-- **WHEN** a main session is opened with the user's model `a/x` and launched
-- **THEN** no decider entry is called and the session is created on `a/x`
+#### Scenario: Decision is linked to the session
+- **WHEN** a session is launched and the decider list records decision `d-1`
+- **THEN** the stored session carries decision id `d-1`, and a restart resumes it on the same model and effort without asking the decider list
 
 #### Scenario: Every decider fails
 - **WHEN** every decider entry times out
@@ -141,9 +141,9 @@ Launching a session SHALL ask the global decider list for model and effort with 
 - **WHEN** a session is launched while no model is eligible for its role, and a model becomes eligible and a slot frees
 - **THEN** the session stays `pending` until then, and is created afterwards
 
-#### Scenario: Effort is clamped and the user's effort wins
-- **WHEN** the decider answers `max` for a model offering `low` to `xhigh`, and in a second launch the user chose effort `low`
-- **THEN** the first session is created with `xhigh` and the second with `low`
+#### Scenario: Effort is clamped
+- **WHEN** the decider answers `max` for a model offering `low` to `xhigh`
+- **THEN** the session is created with `xhigh`
 
 ### Requirement: Session assembly
 Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the agent's delivery method, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. Until the daemon's origin is known, a launch SHALL wait in `pending`.
@@ -180,7 +180,7 @@ The pool and the adapter MUST NOT write a resolved MCP environment value, header
 - **THEN** no log entry, span attribute or activity row contains `s3cret`, `h3ader` or the session token
 
 ### Requirement: Slot use
-A session SHALL hold a slot of the slot ledger while it is starting or a turn runs, and SHALL release it when the turn ends or the session closes or fails. Waking an idle session SHALL acquire a slot with purpose `user-wake` when the waking Input is an `instruction` or an `answer`, and `work` otherwise; a launch SHALL acquire purpose `work`. A request that finds no free slot SHALL wait. When a slot frees, waiting wakes SHALL be served before launches; among wakes, a session whose cache is warm (its last turn ended less than 30 minutes ago) SHALL go first, then the oldest request; launches SHALL follow the changes' slot order, then Shaping sessions oldest first.
+A session SHALL hold a slot of the slot ledger while it is starting or a turn runs, and SHALL release it when the turn ends or the session closes or fails. Waking an idle session SHALL acquire a slot with purpose `user-wake` when the waking Input is an `instruction` or an `answer`, and `work` otherwise; a launch SHALL acquire purpose `work`. A request that finds no free slot SHALL wait. When a slot frees, the pool SHALL finish work in progress before starting new work (owner decision 2026-12-13), serving waiting requests by tier: tier 1, every wake and every launch for a change or Shaping whose main or Shaping session is live; tier 2, the launch of a main session with a generation above 1 (a replacement or re-open); tier 3, the launch of the first main session of a change and of a new Shaping session. Within a tier the order SHALL be the subject's priority (`urgent`, `high`, `normal`, `low`; a Shaping counts as `normal`), then the subject's start (the creation of its first main or Shaping session, earlier first), then, for wakes, a warm cache (last turn ended less than 30 minutes ago) first, then the oldest request, then the session id. A launch for a paused change MUST NOT be served until the change is resumed. The pool SHALL keep each session's priority and paused flag from the `change.priority-changed`, `change.paused` and `change.resumed` events, so the order needs no other lookup and survives a restart.
 
 #### Scenario: Wake goes before a launch
 - **WHEN** `totalSessions` is 1, one turn runs, a scout launch waits, and then a `signal` is enqueued for another idle session, and the running turn ends
@@ -191,8 +191,24 @@ A session SHALL hold a slot of the slot ledger while it is starting or a turn ru
 - **THEN** that session is woken at once
 
 #### Scenario: Warm cache goes first
-- **WHEN** two idle sessions wait for a wake, the first's last turn ended 40 minutes ago and the second's 5 minutes ago, and a slot frees
+- **WHEN** two idle sessions of the same change wait for a wake, the first's last turn ended 40 minutes ago and the second's 5 minutes ago, and a slot frees
 - **THEN** the second session is woken first
+
+#### Scenario: Running change goes before a new change
+- **WHEN** both slots are held, and a reviewer launch of running change X (started 09:00), an implementer launch of running change Z (started 09:30), a replacement main session of change W (generation 2) and the first main session of new change Y wait, and slots free one at a time
+- **THEN** they are served in the order X reviewer, Z implementer, W main, Y main
+
+#### Scenario: Priority orders a tier
+- **WHEN** launches of running changes A (`normal`, started 09:00) and B (`urgent`, started 10:00) wait and a slot frees
+- **THEN** B's launch is served first
+
+#### Scenario: Paused change waits
+- **WHEN** a subagent launch of change X waits, X is paused, a slot frees, and X is later resumed
+- **THEN** the launch is not served while X is paused and is served after `change.resumed`
+
+#### Scenario: Priority change reaches waiting sessions
+- **WHEN** launches of running changes A (`normal`) and B (`normal`, started later) wait, `change.priority-changed` sets B to `high`, and a slot frees
+- **THEN** B's launch is served first
 
 ### Requirement: Input delivery through the pool
 Enqueueing an Input for a pool session SHALL store it through the Input queue and then schedule delivery to that session with waking allowed; the pool SHALL watch every live session so reads are recorded. The pool SHALL accept an optional milestone with an Input, its kind (`phase`, `gate` or `answer`) and milestone id, and record it with the Input; the application code that produces a phase transition, a gate decision or the answer to a stuck report or scope decision passes it.
@@ -202,7 +218,7 @@ Enqueueing an Input for a pool session SHALL store it through the Input queue an
 - **THEN** the fake receives the signal's text through `_session/steering` before the turn ends, and the Input is `delivered`, then `read` when the turn completes
 
 ### Requirement: Effort changes at milestones
-For a main or Shaping session whose model is not flagged `effort-change-breaks-cache`, a milestone Input SHALL be held until no turn of the session runs. The pool SHALL then ask the decider list for an effort once per milestone id, send the new effort to the agent session only when it differs from the current one, store it, and only then deliver the milestone Input. Every other Input, every subagent session and every flagged model MUST NOT cause an effort request or change. When the decision fails, the current effort SHALL be kept and the Input delivered. After a sent effort change, a turn whose cache read is 0 following a turn whose cache read was above 0 SHALL be reported to the model pools as a cache loss.
+For a main or Shaping session whose model is not flagged `effort-change-breaks-cache`, a milestone Input SHALL be held until no turn of the session runs. The pool SHALL then ask the decider list for an effort once per milestone id, send the new effort to the agent session only when it differs from the current one, store it, and only then deliver the milestone Input. Every other Input, every subagent session and every flagged model MUST NOT cause an effort request or change. When the decision fails, the current effort SHALL be kept and the Input delivered. Each effort decision of a milestone SHALL be stored with the milestone, with the id of its decision record when one was made. After a sent effort change, a turn whose cache read is 0 following a turn whose cache read was above 0 SHALL be reported to the model pools as a cache loss.
 
 #### Scenario: Milestone waits for the turn boundary
 - **WHEN** a main session's turn runs on an unflagged model with effort `medium`, a phase milestone is enqueued, the decider answers `high`, and the turn ends
@@ -274,6 +290,10 @@ The pool SHALL implement the `MainSessions` port: `open` opens the main session 
 
 ### Requirement: Resume after restart
 When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and `starting` sessions SHALL be failed and opened again. Disposing the pool MUST stop agent processes without closing their sessions.
+
+#### Scenario: Pending session keeps its pack after a restart
+- **WHEN** a session opened with pack version `v1` phase `build` is still `pending` when the pool is disposed, and a new pool recovers and launches it
+- **THEN** its skills are prepared with pack version `v1` and phase `build`
 
 #### Scenario: Restart delivers unread Inputs once
 - **WHEN** a session has one Input `delivered` but not read and one `queued`, the pool is disposed, and a new pool recovers on the same store with a fresh fake ACP agent
