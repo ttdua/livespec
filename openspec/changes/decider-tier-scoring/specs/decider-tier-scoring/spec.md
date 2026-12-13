@@ -46,8 +46,8 @@ The requested tier of a session decision SHALL be taken from the tier score and 
 - **THEN** the tier is `frontier`
 
 #### Scenario: Frontier off
-- **WHEN** frontier is off and the tier score is 2.5 in mode `standard`
-- **THEN** the tier is `deep`
+- **WHEN** frontier is off, `frontierMin` of `standard` is stored as 1.7 and the tier score is 1.8
+- **THEN** the tier is `deep`, where frontier on would give `frontier`
 
 #### Scenario: Edited cut point changes the tier
 - **WHEN** `broadMax` of `standard` is stored as 1.9 and the tier score is 1.8

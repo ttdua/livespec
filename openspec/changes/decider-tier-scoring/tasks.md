@@ -28,11 +28,11 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 4.1 `domain/tier-score.ts`: tier score over the offered tiers (ranks, renormalisation, no score on empty or zero), with "Tier score" tests
-- [ ] 4.2 `domain/tier-params.ts`: `TierParameters` (per mode, `basicMax`/`frontierMin` optional for none), `TIER_SEED` from `SEED_CUTPOINTS`, `validateTierParameters`, with seed and validation tests
-- [ ] 4.3 Make `current` optional in `effortLevel` (`domain/effort-level.ts`): no lowering check without it, with the "Session decision has no margin" test
-- [ ] 4.4 `domain/session-choice.ts`: requested tier (rule `cut` or `answered-tier`), used tier with `allowTierDown`, model inside the tier, `answered-model` path, `empty-tier` and invalid outcomes, effort at creation; tests for every scenario of "Tier from stored cut points", "Tier without a score", "Model inside the tier", "Empty tier on the decider path" and "Answer without a tier"
-- [ ] 4.5 Extend `DecisionRecord` with the session tier block and `answeredBy` (`domain/records.ts`)
+- [x] 4.1 `domain/tier-score.ts`: tier score over the offered tiers (ranks, renormalisation, no score on empty or zero), with "Tier score" tests
+- [x] 4.2 `domain/tier-params.ts`: `TierParameters` (per mode, `basicMax`/`frontierMin` optional for none), `TIER_SEED` from `SEED_CUTPOINTS`, `validateTierParameters`, with seed and validation tests
+- [x] 4.3 Make `current` optional in `effortLevel` (`domain/effort-level.ts`): no lowering check without it, with the "Session decision has no margin" test
+- [x] 4.4 `domain/session-choice.ts`: requested tier (rule `cut` or `answered-tier`), used tier with `allowTierDown`, model inside the tier, `answered-model` path, `empty-tier` and invalid outcomes, effort at creation; tests for every scenario of "Tier from stored cut points", "Tier without a score", "Model inside the tier", "Empty tier on the decider path" and "Answer without a tier"
+- [x] 4.5 Extend `DecisionRecord` with the session tier block and `answeredBy` (`domain/records.ts`)
 
 ## 5. Decider store: tier parameters and session record
 
