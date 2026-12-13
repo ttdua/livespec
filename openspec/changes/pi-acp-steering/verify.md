@@ -6,13 +6,13 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `pi-acp-steering`
-**Verified at**: `2026-12-13 15:45` (UTC)
-**Iteration**: `2`
+**Verified at**: `2026-12-13 16:05` (UTC)
+**Iteration**: `3`
 **Verifier**:
 - parent session: fresh runs, spot checks and this report;
 - `superspec.verifier` subagent: independent evidence for checks 1 to 6.
 
-All runs used cwd `/Users/naicoi/Projects/oss/livespec.pi-acp-steering`, branch `pi-acp-steering`, HEAD `9e1312b`.
+All runs used cwd `/Users/naicoi/Projects/oss/livespec.pi-acp-steering`, branch `pi-acp-steering`, HEAD `488182a`.
 
 ---
 
@@ -34,7 +34,7 @@ exit=0
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-`tasks.md` has 20 `- [x]` and 0 `- [ ]` (`openspec instructions apply` progress `{"total":20,"complete":20,"remaining":0}`).
+`tasks.md` has 23 `- [x]` and 0 `- [ ]` (`openspec instructions apply` progress `{"total":23,"complete":23,"remaining":0}`).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -68,17 +68,10 @@ exit=0
 
 | Command | Exit | Result |
 |---|---|---|
-| `cargo test --workspace` (parent) | 0 | 221 passed, 0 failed, 1 ignored (`real_pi`, opt-in) |
-| `cargo test -p pi-acp` (verifier) | 0 | 221 passed, 0 failed, 1 ignored. `steering` 19, unit 126, `initialize` 6, `turn_streaming` 11, `session_lifecycle` 7, the rest green |
-| `bun run check`, run 1 (parent) | 1 | 4584 pass, 1 fail: `packages/mcp-library/src/adapters/sdk-probe.test.ts` › "lists tools over streamable HTTP with headers" (`unsupported path requested: "/mcp"`) |
-| `bun test packages/mcp-library/src/adapters/sdk-probe.test.ts` ×5 (parent) | 0 | 10 pass, 0 fail each time |
-| `bun run check`, run 2 (parent) | 0 | typecheck, lint, format, `bun test` (4585 pass, 0 fail), build |
-
-The `bun run check` failure in run 1 is a flaky test outside this change:
-- the change touches no file under `packages/` (`git diff --name-only e96f9e1..HEAD | grep -c ^packages/` prints 0);
-- the test passed 5 times in isolation and in the full run 2.
-
-It is recorded as a WARNING below.
+| `cargo test --workspace` (parent) | 0 | 223 passed, 0 failed, 2 ignored (the opt-in `real_pi` tests) |
+| `cargo test -p pi-acp` (verifier) | 0 | 223 passed, 0 failed, 2 ignored. Per binary: `steering` 20, unit 127, `initialize` 6, `turn_streaming` 11, `session_lifecycle` 7, the rest green |
+| `bun run check` (parent) | 0 | typecheck, lint, format, `bun test` (4585 pass, 0 fail), build |
+| `PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi -- --ignored` (verifier, pi 1.10.0) | 0 | 2 passed (12.7 s): `steer_reaches_a_running_real_pi_turn` and `mcp_server_tool_is_called_by_real_pi` |
 
 All 21 delta scenarios map to same-named tests (verifier grep). The mapping is in `plan.md` › Scenario → test (iteration 2):
 
@@ -99,7 +92,7 @@ All 21 delta scenarios map to same-named tests (verifier grep). The mapping is i
 | Closed session | `steering::steer_closed_session` |
 | Closed id after an adapter restart | `steering::steer_closed_id_after_restart` |
 | Resumed session is steerable again | `steering::steer_after_resume_is_injected` |
-| pi refuses the steer | `steering::steer_refused_by_pi` |
+| pi refuses the steer | `steering::steer_refused_by_pi`; timeout path of D6: `steering::steer_timeout_is_a_runtime_failure` |
 | Supported pi | `initialize::initialize_advertises_capabilities_with_supported_pi` |
 | Steering advertised | `initialize::initialize_advertises_steering` |
 | pi missing | `initialize::initialize_fails_when_pi_missing` |
@@ -148,7 +141,7 @@ All 21 delta scenarios map to same-named tests (verifier grep). The mapping is i
 
 - [x] Working tree is clean (`git status --porcelain` prints 0 lines)
 
-**Commit range**: `e96f9e1..9e1312b` (22 commits: iteration 1 rebased, iteration 2, and the lane merge `a3e12bb`)
+**Commit range**: `e96f9e1..488182a` (29 commits: iteration 1 rebased, iteration 2 with the lane merge `a3e12bb`, and iteration 3)
 
 ---
 
@@ -156,28 +149,22 @@ All 21 delta scenarios map to same-named tests (verifier grep). The mapping is i
 
 **CRITICAL**: none.
 
-**WARNING**
-- The `steer` timeout path (`-32005`, D6) has no automated test, because `RPC_TIMEOUT` is a fixed 10 s (`src/runtime.rs:31`).
-  - Recommendation: make the RPC timeout injectable for tests, for example a field on `PiRuntime` set by the test harness. Then add a black-box test where the fake pi never answers `steer`.
-  - Until then, the behaviour is documented at `README.md:159`.
-- Flaky test outside this change: `packages/mcp-library/src/adapters/sdk-probe.test.ts` › "lists tools over streamable HTTP with headers" failed once in a full `bun run check` (`unsupported path requested: "/mcp"`). It passed 5 times alone and in the re-run.
-  - Recommendation: open an issue for `mcp-library` to make the HTTP probe test's server path deterministic. A likely cause is a port collision between parallel test servers.
+**WARNING**: none.
+- The iteration 2 warnings are resolved in iteration 3:
+  - the timeout path is covered by `steer_timeout_is_a_runtime_failure`. The parent ran a mutation check: the test fails when the timeout override is removed.
+  - the flaky `mcp-library` test is outside this change and is tracked as #163. `bun run check` passed in this run.
+- **Verifier finding rejected after checking.** The verifier warned that the test name for "pi version unreadable" differs from the scenario. The living spec (`openspec/specs/pi-acp/spec.md:39-41`) defines that scenario as a version string that is not `major.minor.patch`. That is exactly what `initialize_fails_when_version_unparseable` tests.
 
 **SUGGESTION**
-- `real_pi` is ignored by default, so no real pi verified steering end to end.
-  - Recommendation: before merging #162, run `PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi`, extended with one steered turn, against pi 1.10.
 - Follow-up #162 (`session-pool-steering-wire`) is required before the session pool steers real adapters, pi-acp included.
+- Re-run the opt-in real-pi tests after pi upgrades (`PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi -- --ignored`).
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting the two warnings:
-  - the untested timeout path;
-  - a flaky `mcp-library` test outside this change.
-
-  All six checks pass, and the fresh tests are green on the re-run.
+- [x] PASS: proceed with `/opsx-continue` to finalize. All six checks pass, the fresh tests are green, and no issues remain.
+- [ ] PASS_WITH_WARNINGS
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
