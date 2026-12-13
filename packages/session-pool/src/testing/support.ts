@@ -10,7 +10,7 @@ export function scoutRequest(over: Partial<OpenSessionRequest> = {}): OpenSessio
     subject: { kind: "change", id: CHANGE },
     role: "scout",
     cwd: "/work",
-    work: { kind: "scout" },
+    work: { kind: "shaping" },
     taskId: "task-1",
     ...over,
   };

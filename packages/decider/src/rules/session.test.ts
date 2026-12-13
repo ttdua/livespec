@@ -34,6 +34,7 @@ const input = (work: Work, over: Partial<SessionRulesInput> = {}): SessionRulesI
   mode: "standard",
   frontierAllowed: false,
   recentScores: [],
+  allowTierDown: false,
   ...over,
 });
 function decide(i: SessionRulesInput) {
@@ -47,6 +48,7 @@ describe("decideSessionByRules", () => {
     const d = decide(input(unit()));
     expect(d.model.modelId).toBe("broad");
     expect(d.tier).toBe("broad");
+    expect(d.requestedTier).toBe("broad");
     expect(d.rule).toBe("cut");
     expect(d.effort).toBe("high");
     expect(d.cutPoints).toBe("seed");
@@ -67,6 +69,7 @@ describe("decideSessionByRules", () => {
         "knowledgeScore",
         "model",
         "reason",
+        "requestedTier",
         "rule",
         "tier",
       ].toSorted(),
@@ -117,6 +120,20 @@ describe("decideSessionByRules", () => {
     const set = [cand("b1", "broad", 0.9), cand("b2", "broad", 0.7)];
     const d = decide(input({ kind: "reviewer", implementerModel: ref("b1") }, { candidates: set }));
     expect(d.model.modelId).toBe("b2");
+  });
+
+  test("tier move is reported", () => {
+    const set = [cand("basic", "basic"), cand("broad", "broad")];
+    const d = decide(input(unit({ difficulty: "high" }), { candidates: set, allowTierDown: true }));
+    expect(d.requestedTier).toBe("deep");
+    expect(d.tier).toBe("broad");
+    expect(d.rule).toBe("tier-down");
+  });
+
+  test("no move with tier down off", () => {
+    const set = [cand("broad", "broad")];
+    const r = decideSessionByRules(input(unit({ difficulty: "high" }), { candidates: set }));
+    expect(r.ok).toBe(false);
   });
 
   test("window cut points", () => {

@@ -26,7 +26,7 @@ const FIXED_EFFORT: Readonly<Record<"scout" | "shaping" | "reviewer" | "verifier
   verifier: "high",
 };
 
-const FALLBACK_RULES: ReadonlySet<ModelRule> = new Set(["fallback", "below-threshold"]);
+const FALLBACK_RULES: ReadonlySet<ModelRule> = new Set(["tier-down", "below-threshold"]);
 
 const rank = (effort: Effort): number => EFFORTS.indexOf(effort);
 

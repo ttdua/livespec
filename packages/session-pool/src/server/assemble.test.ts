@@ -95,7 +95,7 @@ describe("assembly", () => {
   });
 
   test("Reviewer cannot write", async () => {
-    bed = await createBed();
+    bed = await createBed({ models: [{ id: "model-a", tier: "broad" }] });
     bed.mcp.plan = { mcpServers: [], tools: [], excludeTools: ["web_search"], skipped: [] };
     const id = await openOk(
       bed,

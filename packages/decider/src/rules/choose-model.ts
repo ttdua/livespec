@@ -18,6 +18,7 @@ export type ChooseModelInput = {
   readonly candidates: readonly RuleCandidate[];
   readonly needs: readonly TagNeed[];
   readonly tier: ModelTier;
+  readonly allowTierDown: boolean;
   readonly avoid?: ModelRef;
 };
 
@@ -46,17 +47,14 @@ function score(candidates: readonly RuleCandidate[], needs: readonly TagNeed[]):
   return candidates.map((candidate) => ({ candidate, fit: fit(candidate.scores, needs) }));
 }
 
-/** Cut tier, then lower tiers nearest first, then higher nearest first; frontier only as the cut tier. */
-function tierWalk(cut: ModelTier): ModelTier[] {
+/** The cut tier alone; with `allowTierDown`, then lower tiers nearest first. Never frontier below the cut, never upward. */
+function tierWalk(cut: ModelTier, allowTierDown: boolean): ModelTier[] {
+  if (!allowTierDown) return [cut];
   const cutRank = rankOf(cut);
-  const others = MODEL_TIERS.filter((tier) => tier !== cut && tier !== "frontier");
-  const lower = others
-    .filter((tier) => rankOf(tier) < cutRank)
-    .toSorted((a, b) => rankOf(b) - rankOf(a));
-  const higher = others
-    .filter((tier) => rankOf(tier) > cutRank)
-    .toSorted((a, b) => rankOf(a) - rankOf(b));
-  return [cut, ...lower, ...higher];
+  const lower = MODEL_TIERS.filter(
+    (tier) => tier !== "frontier" && rankOf(tier) < cutRank,
+  ).toSorted((a, b) => rankOf(b) - rankOf(a));
+  return [cut, ...lower];
 }
 
 /** Drop `avoid` only when another candidate remains. */
@@ -73,8 +71,9 @@ function walk(
   scored: readonly Scored[],
   tier: ModelTier,
   usableOnly: boolean,
+  allowTierDown: boolean,
 ): { found: Scored; inCut: boolean } | undefined {
-  for (const step of tierWalk(tier)) {
+  for (const step of tierWalk(tier, allowTierDown)) {
     const pool = scored.filter(
       (item) => item.candidate.tier === step && (!usableOnly || item.fit >= FIT_THRESHOLD),
     );
@@ -90,12 +89,12 @@ function choice(found: Scored, rule: ModelRule): Result<ModelChoice, NoCandidate
 
 export function chooseModel(input: ChooseModelInput): Result<ModelChoice, NoCandidate> {
   const scored = score(withoutAvoided(input.candidates, input.avoid), input.needs);
-  const usable = walk(scored, input.tier, true);
+  const usable = walk(scored, input.tier, true, input.allowTierDown);
   if (usable !== undefined) {
     const cutRule: ModelRule = input.tier === "frontier" ? "frontier" : "cut";
-    return choice(usable.found, usable.inCut ? cutRule : "fallback");
+    return choice(usable.found, usable.inCut ? cutRule : "tier-down");
   }
-  const weak = walk(scored, input.tier, false);
+  const weak = walk(scored, input.tier, false, input.allowTierDown);
   if (weak !== undefined) return choice(weak.found, "below-threshold");
   return err(domainError("no-candidate", `no candidate for tier ${input.tier}`));
 }

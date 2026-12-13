@@ -42,7 +42,7 @@ import type { PreparedSession } from "@livespec/skills";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import type { DeciderStore } from "@livespec/decider-system-one/server";
 import type { SessionTokens } from "@livespec/mcp";
-import { ok } from "@livespec/contracts";
+import { ok, type ModelTier } from "@livespec/contracts";
 import { profileFor } from "../domain/profiles.ts";
 import { inMemorySessionRepository } from "../fakes/index.ts";
 import type { PoolTimers, SessionPoolDeps } from "../server/deps.ts";
@@ -149,7 +149,12 @@ export type Shared = {
 export type BedOptions = {
   readonly totalSessions?: number;
   readonly agent?: Partial<WorkerAgent>;
-  readonly models?: readonly { id: string; levels?: readonly string[]; breaksCache?: boolean }[];
+  readonly models?: readonly {
+    id: string;
+    levels?: readonly string[];
+    breaksCache?: boolean;
+    tier?: ModelTier;
+  }[];
   readonly originSet?: boolean;
   readonly sqlite?: boolean;
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
@@ -227,7 +232,7 @@ export async function createBed(options: BedOptions = {}) {
         enabled: true,
         available: true,
         thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
-        tier: "deep",
+        tier: m.tier ?? "deep",
         scores: POOL_SCORES,
         cost: { input: 1, output: 4 },
         ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),

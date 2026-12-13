@@ -24,10 +24,12 @@ export type SessionRulesInput = {
   readonly frontierAllowed: boolean;
   /** Oldest first. */
   readonly recentScores: readonly number[];
+  readonly allowTierDown: boolean;
 };
 
 export type RulesSessionDecision = SessionDecision & {
   readonly rule: ModelRule;
+  readonly requestedTier: ModelTier;
   readonly effortRule: EffortRule;
   readonly tier: ModelTier;
   readonly fit: number;
@@ -59,6 +61,7 @@ function chooseFor(
     candidates: input.candidates,
     needs,
     tier,
+    allowTierDown: input.allowTierDown,
     ...(avoid === undefined ? {} : { avoid }),
   });
   return { choice, offered: choice.ok ? choice.value.candidate.efforts : undefined };
@@ -70,7 +73,8 @@ export function decideSessionByRules(
   const needs = workProfile(input.work);
   const score = knowledgeScore(input.work);
   const { cutPoints, source } = cutPointsFor(input.recentScores, input.mode, input.frontierAllowed);
-  const { choice, offered } = chooseFor(input, needs, tierOf(score, cutPoints));
+  const requestedTier = tierOf(score, cutPoints);
+  const { choice, offered } = chooseFor(input, needs, requestedTier);
   if (!choice.ok) return choice;
 
   const { candidate, fit, rule } = choice.value;
@@ -84,6 +88,7 @@ export function decideSessionByRules(
     effort: effort.effort,
     reason: `rules: ${rule} → ${candidate.tier}, fit ${fit}`,
     rule,
+    requestedTier,
     effortRule: effort.rule,
     tier: candidate.tier,
     fit,

@@ -76,6 +76,7 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
     mode: settings.mode,
     frontierAllowed: settings.frontier,
     recentScores: [],
+    allowTierDown: false,
   });
   if (!rules.ok) return undefined;
   const req = request(r, settings, candidates);
