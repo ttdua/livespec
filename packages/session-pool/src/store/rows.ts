@@ -1,0 +1,100 @@
+import { EFFORTS, PHASE_KINDS, SESSION_ROLES, isOneOf } from "@livespec/contracts";
+import type { Work } from "@livespec/decider";
+import { parseStoredJson, storedId } from "@livespec/store";
+import * as v from "valibot";
+import {
+  ACTIVITY_KINDS,
+  POOL_SESSION_STATES,
+  type ActivityRow,
+  type SessionSubject,
+} from "../domain/values.ts";
+import type { SessionRecord, StoredMilestone } from "./records.ts";
+import type { Selectable } from "kysely";
+import type { SessionActivityTable, SessionMilestonesTable, SessionsTable } from "./schema.ts";
+
+const WORK_KINDS = ["shaping", "main", "scout", "implementer", "reviewer", "verifier"] as const;
+
+/** The stored `work` was written from a typed `Work`; only its discriminant is checked on read. */
+const workSchema = v.custom<Work>(
+  (x) => typeof x === "object" && x !== null && "kind" in x && isOneOf(WORK_KINDS, x.kind),
+  "invalid work",
+);
+
+const iso = (d: Date): string => d.toISOString();
+const date = (owner: string, text: string): Date => {
+  const d = new Date(text);
+  if (Number.isNaN(d.getTime())) throw new Error(`corrupt ${owner}: invalid time`);
+  return d;
+};
+
+function subjectOf(owner: string, r: Selectable<SessionsTable>): SessionSubject {
+  if (r.subject_kind === "change") {
+    return { kind: "change", id: storedId("change", owner, r.subject_id) };
+  }
+  if (r.subject_kind === "shaping") {
+    return { kind: "shaping", id: storedId("shaping", owner, r.subject_id) };
+  }
+  throw new Error(`corrupt ${owner}: invalid subject kind`);
+}
+
+function pick<const T extends readonly string[]>(
+  values: T,
+  owner: string,
+  what: string,
+  raw: string,
+): T[number] {
+  if (!isOneOf(values, raw)) throw new Error(`corrupt ${owner}: invalid ${what}`);
+  return raw;
+}
+
+export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
+  const owner = `session ${r.id}`;
+  const agentId = r.agent_id === null ? null : storedId("agent", owner, r.agent_id);
+  return {
+    id: storedId("session", owner, r.id),
+    projectId: storedId("project", owner, r.project_id),
+    subject: subjectOf(owner, r),
+    role: pick(SESSION_ROLES, owner, "role", r.role),
+    generation: r.generation,
+    taskId: r.task_id,
+    cwd: r.cwd,
+    work: parseStoredJson(workSchema, r.work, `${owner} work`),
+    phaseKind: r.phase_kind === null ? null : pick(PHASE_KINDS, owner, "phase kind", r.phase_kind),
+    agentId,
+    model: agentId === null || r.model_id === null ? null : { agentId, modelId: r.model_id },
+    effort: r.effort === null ? null : pick(EFFORTS, owner, "effort", r.effort),
+    agentSessionId: r.agent_session_id,
+    state: pick(POOL_SESSION_STATES, owner, "state", r.state),
+    warmUntil: r.warm_until === null ? null : date(owner, r.warm_until),
+    activityVersion: r.activity_version,
+    createdAt: date(owner, r.created_at),
+    endedAt: r.ended_at === null ? null : date(owner, r.ended_at),
+    endReason: r.end_reason,
+  };
+}
+
+export function rowToActivity(r: SessionActivityTable): ActivityRow {
+  const owner = `activity ${r.session_id}/${r.seq}`;
+  return {
+    seq: r.seq,
+    kind: pick(ACTIVITY_KINDS, owner, "kind", r.kind),
+    text: r.text,
+    at: date(owner, r.at),
+  };
+}
+
+const MILESTONE_KINDS = ["phase", "gate", "answer"] as const;
+const OUTCOMES = ["changed", "kept", "failed"] as const;
+
+export function rowToMilestone(r: SessionMilestonesTable): StoredMilestone {
+  const owner = `milestone ${r.input_id}`;
+  return {
+    inputId: storedId("input", owner, r.input_id),
+    sessionId: storedId("session", owner, r.session_id),
+    milestone: { kind: pick(MILESTONE_KINDS, owner, "kind", r.kind), id: r.milestone_id },
+    outcome: r.outcome === null ? null : pick(OUTCOMES, owner, "outcome", r.outcome),
+    decidedAt: r.decided_at === null ? null : date(owner, r.decided_at),
+  };
+}
+
+export const toIso = iso;

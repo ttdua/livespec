@@ -1,0 +1,121 @@
+import type { InputId, SessionId } from "@livespec/contracts";
+import { isLive } from "../domain/session.ts";
+import type { ActivityRow } from "../domain/values.ts";
+import type {
+  NewSession,
+  SessionRecord,
+  SessionRepository,
+  StoredMilestone,
+} from "../store/records.ts";
+
+/** In-memory `SessionRepository`; passes the same contract suite as the SQLite one. */
+export function inMemorySessionRepository(): SessionRepository {
+  const sessions = new Map<SessionId, SessionRecord>();
+  const activity = new Map<SessionId, ActivityRow[]>();
+  const milestones = new Map<InputId, StoredMilestone>();
+
+  const update = (id: SessionId, patch: Partial<SessionRecord>): void => {
+    const s = sessions.get(id);
+    if (s !== undefined) sessions.set(id, { ...s, ...patch });
+  };
+  const ordered = (list: readonly SessionRecord[]) =>
+    list.toSorted(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  const all = () => [...sessions.values()];
+
+  const fresh = (s: NewSession): SessionRecord => ({
+    ...s,
+    agentId: null,
+    model: null,
+    effort: null,
+    agentSessionId: null,
+    state: "pending",
+    warmUntil: null,
+    activityVersion: 0,
+    endedAt: null,
+    endReason: null,
+  });
+
+  const findByKey: SessionRepository["findByKey"] = async (subject, role, generation) =>
+    all().find(
+      (s) =>
+        s.subject.kind === subject.kind &&
+        s.subject.id === subject.id &&
+        s.role === role &&
+        s.generation === generation,
+    );
+
+  return {
+    async insert(s) {
+      if (s.generation !== null) {
+        const existing = await findByKey(s.subject, s.role, s.generation);
+        if (existing !== undefined) return { session: existing, added: false };
+      }
+      if (sessions.has(s.id)) throw new Error(`session ${s.id} is already stored`);
+      const session = fresh(s);
+      sessions.set(s.id, session);
+      return { session, added: true };
+    },
+    findByKey,
+    find: async (id) => sessions.get(id),
+    async setState(id, state, patch) {
+      update(id, {
+        state,
+        ...(patch?.warmUntil === undefined ? {} : { warmUntil: patch.warmUntil }),
+        ...(patch?.endedAt === undefined ? {} : { endedAt: patch.endedAt }),
+        ...(patch?.endReason === undefined ? {} : { endReason: patch.endReason }),
+      });
+    },
+    async setLaunch(id, f) {
+      update(id, {
+        agentId: f.agentId,
+        model: { agentId: f.agentId, modelId: f.modelId },
+        effort: f.effort,
+        agentSessionId: f.agentSessionId,
+      });
+    },
+    async setEffort(id, effort) {
+      update(id, { effort });
+    },
+    async listBySubject(subject) {
+      return ordered(
+        all().filter((s) => s.subject.kind === subject.kind && s.subject.id === subject.id),
+      );
+    },
+    listLive: async () => ordered(all().filter((s) => isLive(s.state))),
+    listByStates: async (states) => ordered(all().filter((s) => states.includes(s.state))),
+    async appendActivity(id, row) {
+      const rows = activity.get(id) ?? [];
+      const at = rows.findIndex((r) => r.seq === row.seq);
+      if (at >= 0) rows[at] = { ...row, at: rows[at]?.at ?? row.at };
+      else rows.push(row);
+      activity.set(id, rows);
+      const version = (sessions.get(id)?.activityVersion ?? 0) + 1;
+      update(id, { activityVersion: version });
+      return version;
+    },
+    async lastActivity(id) {
+      return (activity.get(id) ?? []).toSorted((a, b) => b.seq - a.seq)[0];
+    },
+    async activity(id, after, limit) {
+      return (activity.get(id) ?? [])
+        .filter((r) => r.seq > after)
+        .toSorted((a, b) => a.seq - b.seq)
+        .slice(0, limit);
+    },
+    async saveMilestone(m) {
+      if (milestones.has(m.inputId)) return;
+      milestones.set(m.inputId, { ...m, outcome: null, decidedAt: null });
+    },
+    async decideMilestone(inputId, outcome, at) {
+      const m = milestones.get(inputId);
+      if (m !== undefined) milestones.set(inputId, { ...m, outcome, decidedAt: at });
+    },
+    milestoneOf: async (inputId) => milestones.get(inputId),
+    async pendingMilestone(sessionId) {
+      return [...milestones.values()].find((m) => m.sessionId === sessionId && m.outcome === null);
+    },
+  };
+}
