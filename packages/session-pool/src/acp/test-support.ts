@@ -1,0 +1,174 @@
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  idOf,
+  type CreateSessionRequest,
+  type LogFields,
+  type Logger,
+  type SessionUpdate,
+} from "@livespec/contracts";
+import type { WorkerAgent } from "@livespec/model-pools";
+import type { TracePropagator } from "@livespec/telemetry";
+import * as v from "valibot";
+import { fakeAcpAgentCommand, type FakeAcpScenario } from "../testing/fake-agent.ts";
+import { createAcpAgentSessions, type AcpAgentSessions } from "./adapter.ts";
+import { nodePathResolver } from "./permissions.ts";
+import { bunSpawner } from "./process.ts";
+import type { AgentProcess, AgentSpawner } from "./protocol.ts";
+
+export const AGENT_ID = idOf("agent", "fake");
+
+export type LogLine = { level: string; msg: string; fields: LogFields | undefined };
+
+export function recordingLogger(lines: LogLine[]): Logger {
+  const at =
+    (level: string) =>
+    (msg: string, fields?: LogFields): void => {
+      lines.push({ level, msg, fields });
+    };
+  const logger: Logger = {
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    child: () => logger,
+  };
+  return logger;
+}
+
+const recordLine = v.pipe(v.string(), v.parseJson(), v.record(v.string(), v.unknown()));
+
+/** A request the fake agent received, with its raw params. */
+export type Received = { method: string; params: unknown };
+
+export type Rig = {
+  readonly dir: string;
+  readonly sessions: AcpAgentSessions;
+  readonly spawned: { readonly env: Readonly<Record<string, string>>; proc: AgentProcess }[];
+  readonly logs: LogLine[];
+  request(id: string, over?: Partial<CreateSessionRequest>): CreateSessionRequest;
+  received(method?: string): Received[];
+  /** Ends the fake's held prompt, optionally with usage. */
+  finish(usage?: Record<string, number>): void;
+  /** Collects the session's updates. */
+  watch(id: CreateSessionRequest["sessionId"]): SessionUpdate[];
+  dispose(): Promise<void>;
+};
+
+export type RigOptions = {
+  readonly command?: string;
+  readonly env?: Record<string, string | undefined>;
+  readonly telemetryEnv?: Record<string, string>;
+  readonly propagator?: TracePropagator;
+  readonly spawner?: AgentSpawner;
+};
+
+/** Polls until `predicate` holds or about `ms` pass; never reads a clock. */
+export async function until(predicate: () => boolean, ms = 3000): Promise<boolean> {
+  for (let i = 0; i < ms / 10 && !predicate(); i++) await Bun.sleep(10);
+  return predicate();
+}
+
+/**
+ * The ACP adapter over the fake agent run with `scenario`, in a fresh temp dir.
+ * `command` overrides the agent command's name (a symlink to bun) to pick a profile.
+ */
+export async function rig(scenario: Partial<FakeAcpScenario>, o: RigOptions = {}): Promise<Rig> {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "livespec-acp-")));
+  const record = join(dir, "record.jsonl");
+  const control = join(dir, "control.jsonl");
+  const scenarioPath = join(dir, "scenario.json");
+  await writeFile(scenarioPath, JSON.stringify({ record, control, ...scenario }));
+  const fake = fakeAcpAgentCommand(scenarioPath);
+  const command = o.command === undefined ? fake.command : await linkBun(dir, o.command);
+  const agent: WorkerAgent = {
+    id: AGENT_ID,
+    command,
+    args: fake.args,
+    skillDelivery: "flag",
+    sessionLimit: 4,
+    enabled: true,
+  };
+  const spawned: Rig["spawned"] = [];
+  const inner = o.spawner ?? bunSpawner;
+  const logs: LogLine[] = [];
+  const sessions = createAcpAgentSessions({
+    agents: async (id) => (id === AGENT_ID ? agent : undefined),
+    spawner: {
+      spawn(a) {
+        const proc = inner.spawn(a);
+        spawned.push({ env: a.env, proc });
+        return proc;
+      },
+    },
+    env: o.env ?? { PATH: process.env.PATH },
+    telemetryEnv: o.telemetryEnv ?? {},
+    propagator: o.propagator ?? { inject: () => ({}) },
+    paths: nodePathResolver,
+    logger: recordingLogger(logs),
+  });
+  const received = (method?: string): Received[] => {
+    if (!existsSync(record)) return [];
+    const out: Received[] = [];
+    for (const line of readFileSync(record, "utf8").split("\n")) {
+      if (line === "") continue;
+      const entry = v.parse(recordLine, line);
+      const m = entry.method;
+      if (typeof m === "string" && (method === undefined || m === method)) {
+        out.push({ method: m, params: entry.params });
+      }
+    }
+    return out;
+  };
+  return {
+    dir,
+    sessions,
+    spawned,
+    logs,
+    request: (id, over = {}) => ({
+      sessionId: idOf("session", id),
+      agentId: AGENT_ID,
+      model: { agentId: AGENT_ID, modelId: "a/x" },
+      effort: "medium",
+      cwd: dir,
+      role: "implementer",
+      tools: [],
+      skillPaths: [],
+      mcpServers: [],
+      ...over,
+    }),
+    received,
+    finish: (usage) => {
+      appendFileSync(
+        control,
+        `${JSON.stringify({ finish: usage === undefined ? {} : { usage } })}\n`,
+      );
+    },
+    watch(id) {
+      const updates: SessionUpdate[] = [];
+      sessions.subscribe(id, (u) => updates.push(u));
+      return updates;
+    },
+    async dispose() {
+      await sessions.disposeAll();
+      await Promise.all(spawned.map((s) => s.proc.kill()));
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A symlink named `name` to the bun binary, so the agent command's file name picks a profile. */
+async function linkBun(dir: string, name: string): Promise<string> {
+  const path = join(dir, name);
+  await symlink(process.execPath, path);
+  return path;
+}
+
+/** The session/prompt text blocks the fake received, one array per prompt. */
+export function promptTexts(r: Rig, method = "session/prompt"): string[][] {
+  const block = v.object({ type: v.literal("text"), text: v.string() });
+  const params = v.object({ prompt: v.array(block) });
+  return r.received(method).map((x) => v.parse(params, x.params).prompt.map((b) => b.text));
+}
