@@ -1,5 +1,5 @@
 import { idOf, type SessionId } from "@livespec/contracts";
-import type { OpenSessionRequest } from "./deps.ts";
+import type { Milestone, OpenSessionRequest } from "./deps.ts";
 import { PROJECT, type Bed } from "../testing/index.ts";
 
 export const CHANGE = idOf("change", "change-1");
@@ -43,4 +43,29 @@ export async function openOk(bed: Bed, r: OpenSessionRequest): Promise<SessionId
   const opened = await bed.pool.open(r);
   if (!opened.ok) throw new Error(`open failed: ${opened.error.code}`);
   return opened.value;
+}
+
+/** Opens a session and waits until it is idle on the scripted agent. */
+export async function openIdle(bed: Bed, r: OpenSessionRequest): Promise<SessionId> {
+  const id = await openOk(bed, r);
+  await until(async () => (await stateOf(bed, id)) === "idle");
+  return id;
+}
+
+export const USAGE = { input: 100, output: 10, cacheRead: 80, cacheWrite: 0 };
+
+export async function enqueueOk(
+  bed: Bed,
+  s: SessionId,
+  cls: "answer" | "instruction" | "signal" | "notice",
+  text: string,
+  milestone?: Milestone,
+) {
+  const queued = await bed.pool.enqueue(
+    s,
+    { projectId: PROJECT, class: cls, text, idempotencyKey: `${text}-${Math.random()}` },
+    milestone,
+  );
+  if (!queued.ok) throw new Error(`enqueue failed: ${queued.error.code}`);
+  return queued.value;
 }
