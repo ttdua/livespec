@@ -45,8 +45,8 @@ Blocked by: 4
 
 Blocked by: 2, 5
 
-- [ ] 6.1 Migrate `shapings`, add adapters (pack pins over packs, change creator over the changes in-unit functions, limit over app settings, stateless reviews, forge per project over `projectForge`) and bind `ShapingsToken`
-- [ ] 6.2 Add the Shaping holder source to the holder list
-- [ ] 6.3 Bind one effects dispatcher with the Shaping handlers and a logging `onFailed`; at start retry every `failed` effect, then start it after composition, run `activateQueued` at start and on `app.settings-changed`, stop the dispatcher on disposal before the store
-- [ ] 6.4 Add `shapingsMigrations` to the module lists of `tests/web/composition/wire.test.ts` and `tests/web/support/sessions.ts`; composition tests: migrations from an older data directory, Shaping holds the pack, approved Shaping reaches the forge through the outbox, failed forge effects are retried at the next start, a failed approval leaves no change in the real changes service, dispatcher stops on dispose
-- [ ] 6.5 Run `bun run check`
+- [x] 6.1 Migrate `shapings`, add adapters (pack pins over packs, change creator over the changes in-unit functions, limit over app settings, stateless reviews, forge per project over `projectForge`) and bind `ShapingsToken`
+- [x] 6.2 Add the Shaping holder source to the holder list
+- [x] 6.3 Bind one effects dispatcher with the Shaping handlers and a logging `onFailed`; at start retry every `failed` effect, then start it after composition, run `activateQueued` at start and on `app.settings-changed`, stop the dispatcher on disposal before the store
+- [x] 6.4 Add `shapingsMigrations` to the module lists of `tests/web/composition/wire.test.ts` and `tests/web/support/sessions.ts`; composition tests: migrations from an older data directory, Shaping holds the pack, approved Shaping reaches the forge through the outbox, failed forge effects are retried at the next start, a failed approval leaves no change in the real changes service, dispatcher stops on dispose
+- [x] 6.5 Run `bun run check`
