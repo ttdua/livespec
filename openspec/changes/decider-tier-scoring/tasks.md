@@ -11,10 +11,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Rename `ModelRule` `fallback` to `tier-down` (`candidate.ts`, `effort.ts` `FALLBACK_RULES`) and update the effort tests
-- [ ] 2.2 Add `allowTierDown` to `ChooseModelInput`; tier walk is the cut tier, then lower tiers nearest first only when it is on; never upward, never frontier (`choose-model.ts`), with tests for every "Model choice by rules" scenario
-- [ ] 2.3 Add `allowTierDown` to `SessionRulesInput` and `requestedTier` to `RulesSessionDecision` (`session.ts`), with the repeatable-decision and tier-move tests
-- [ ] 2.4 Add the `empty-tier` scenario to `fallback.test.ts` (the helper itself needs no change)
+- [x] 2.1 Rename `ModelRule` `fallback` to `tier-down` (`candidate.ts`, `effort.ts` `FALLBACK_RULES`) and update the effort tests
+- [x] 2.2 Add `allowTierDown` to `ChooseModelInput`; tier walk is the cut tier, then lower tiers nearest first only when it is on; never upward, never frontier (`choose-model.ts`), with tests for every "Model choice by rules" scenario
+- [x] 2.3 Add `allowTierDown` to `SessionRulesInput` and `requestedTier` to `RulesSessionDecision` (`session.ts`), with the repeatable-decision and tier-move tests
+- [x] 2.4 Add the `empty-tier` scenario to `fallback.test.ts` (the helper itself needs no change)
 
 ## 3. Project setting allowTierDown
 
