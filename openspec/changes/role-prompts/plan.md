@@ -7,7 +7,7 @@
 
 **Architecture:** A pure package (no ports, no I/O): texts are TypeScript string constants, renderers validate input and return `Result<string, InvalidPromptRequest>`. The caller materialises core skills through `skill-library`'s `Materialiser` and passes paths in. One `PROMPT_SET_VERSION` covers every text, guarded by a fingerprint test.
 
-**Tech Stack:** TypeScript on Bun, `bun:test`, `@livespec/contracts` (`Result`, `domainError`, `SESSION_ROLES`, `PhaseKind`), `@livespec/packs` (`PackPhase` type), `@livespec/skills` (`SnapshotFile`, `parseSkill`, `bunSkillCodec` in tests).
+**Tech Stack:** TypeScript on Bun, `bun:test`, `@livespec/contracts` (`Result`, `domainError`, `SESSION_ROLES`, `PhaseKind`), `@livespec/packs` (tests only: bundled pack), `@livespec/skills` (`SnapshotFile`, `parseSkill`, `bunSkillCodec` in tests).
 
 ## Global Constraints
 
@@ -31,7 +31,7 @@
 
 | Name | new / modified | Shape | public |
 |---|---|---|---|
-| `@livespec/prompts` package | new | entry `.` → `src/index.ts`; deps `@livespec/contracts`, `@livespec/packs`, `@livespec/skills` (`workspace:*`) | yes |
+| `@livespec/prompts` package | new | entry `.` → `src/index.ts`; deps `@livespec/contracts`, `@livespec/skills`; devDependency `@livespec/packs` (all `workspace:*`) (deviation, apply final fix wave: packs is used only by tests) | yes |
 | `PROMPT_SET_VERSION` | new | `export const PROMPT_SET_VERSION = 1` | yes |
 | `REVIEWER_PERSONAS`, `ReviewerPersona` | new | `["whole-change", "security", "performance", "ui"] as const`; union of it | yes |
 | `PromptIssue` | new | `Readonly<{ path: string; message: string }>` | yes |
@@ -225,5 +225,6 @@ Test files under `packages/prompts/src/`; titles are the actual `test(...)` name
 - Content cannot close its block → `data-block.test.ts` ("escape: a closing data tag in content never closes the block early", "escape keeps the case and spacing of the matched text"), `phase/render-phase-entry.test.ts` and `task/render-task-packet.test.ts` ("a closing tag in the return reason cannot close its block")
 - Invalid label is refused → `data-block.test.ts` ("bad label: checkDataBlock refuses a label with spaces and capitals"), `task/render-task-packet.test.ts` ("bad label, multi-line fact, empty goal")
 - Every problem is reported → `phase/render-phase-entry.test.ts` ("reports every problem")
+- A task packet needs a goal and an end → `task/render-task-packet.test.ts` ("bad label, multi-line fact, empty goal")
 - Bundled define phase carries the main note → `phase/bundled-notes.test.ts` ("define renders a spec-driven-development note for main")
 - Bundled fragment keys → `phase/bundled-notes.test.ts` ("fragment keys per phase")

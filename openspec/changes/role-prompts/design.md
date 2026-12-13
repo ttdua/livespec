@@ -30,8 +30,10 @@ bundled `addyosmani/agent-skills` pack is embedded as base64 files
 function of its input; no clock, ids, I/O or state. Alternative: put it in
 `@livespec/skills` or `@livespec/packs`; rejected, prompts are their own
 concern and both packages carry storage and adapters. It depends on
-`@livespec/contracts` (roles, phase kinds, `Result`, `domainError`) and on
-`@livespec/packs` for the `PackPhase` type only; core skill files use the
+`@livespec/contracts` (roles, phase kinds, `Result`, `domainError`) and
+`@livespec/skills`; `@livespec/packs` is a devDependency used only by tests
+(the bundled pack notes), since `PhaseContext` is a structural type that a
+whole `PackPhase` satisfies (changed during apply); core skill files use the
 `SnapshotFile` shape from `@livespec/skills` so callers can hand them to the
 `Materialiser` as they are.
 
