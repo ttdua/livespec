@@ -1,9 +1,10 @@
+import type { ModelRule } from "@livespec/decider";
 import { EFFORTS, MODEL_TIERS, PROJECT_MODES } from "@livespec/contracts";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
-import type { DecisionKind, DecisionRecord } from "../domain/records.ts";
+import type { DecisionKind, DecisionRecord, SessionTierRule } from "../domain/records.ts";
 import type { TierParameters } from "../domain/tier-params.ts";
 import type {
   DeciderEntriesTable,
@@ -58,6 +59,21 @@ const tierParamsRow = v.object({
   frontier_min: v.nullable(finite),
 });
 
+const TIER_RULES = [
+  "cut",
+  "answered-tier",
+  "answered-model",
+  "tier-down",
+  "frontier",
+  "below-threshold",
+  "fix-round-four",
+] as const satisfies readonly (SessionTierRule | ModelRule)[];
+
+/** Fails typecheck when a rule is added to `SessionTierRule` or `ModelRule` but not to `TIER_RULES`. */
+type MissingTierRule = Exclude<SessionTierRule | ModelRule, (typeof TIER_RULES)[number]>;
+const everyRuleListed: [MissingTierRule] extends [never] ? true : never = true;
+void everyRuleListed;
+
 const tierSchema = v.picklist(MODEL_TIERS);
 const tierProbabilities = v.record(tierSchema, finite);
 
@@ -73,15 +89,7 @@ const tierJson = v.strictObject({
   }),
   requested: tierSchema,
   used: v.exactOptional(tierSchema),
-  rule: v.picklist([
-    "cut",
-    "answered-tier",
-    "answered-model",
-    "tier-down",
-    "frontier",
-    "below-threshold",
-    "fix-round-four",
-  ]),
+  rule: v.picklist(TIER_RULES),
   modelProbabilities: v.exactOptional(v.array(finite)),
 });
 
