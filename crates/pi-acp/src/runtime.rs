@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agent_client_protocol::v1::schema::Error as AcpError;
@@ -29,6 +29,24 @@ use crate::rpc::codes;
 
 /// Upper bound for one pi RPC command (write plus response).
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
+/// Test-only: RPC timeout in milliseconds, read once. Absent, empty, zero
+/// or non-numeric values keep [`RPC_TIMEOUT`].
+pub const TEST_RPC_TIMEOUT_ENV: &str = "PI_ACP_TEST_RPC_TIMEOUT_MS";
+
+/// The RPC timeout in force: [`RPC_TIMEOUT`] unless the test-only
+/// [`TEST_RPC_TIMEOUT_ENV`] overrides it.
+fn rpc_timeout() -> Duration {
+    static TIMEOUT: OnceLock<Duration> = OnceLock::new();
+    *TIMEOUT.get_or_init(|| rpc_timeout_from(std::env::var(TEST_RPC_TIMEOUT_ENV).ok().as_deref()))
+}
+
+fn rpc_timeout_from(value: Option<&str>) -> Duration {
+    value
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|ms| *ms > 0)
+        .map_or(RPC_TIMEOUT, Duration::from_millis)
+}
+
 /// How long `reap` waits for pi to exit after stdin closes.
 const REAP_GRACE: Duration = Duration::from_secs(2);
 
@@ -170,7 +188,7 @@ impl PiRuntime {
     /// `Closed` when pi went away, `Timeout` after [`RPC_TIMEOUT`],
     /// `CommandFailed` when pi answered `success: false`.
     pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
-        self.call_within(RPC_TIMEOUT, command, fields).await
+        self.call_within(rpc_timeout(), command, fields).await
     }
 
     /// [`PiRuntime::call`] with its own time limit.
@@ -224,7 +242,7 @@ impl PiRuntime {
     /// `Closed` when the write fails, `Timeout` after [`RPC_TIMEOUT`].
     pub async fn send(&self, frame: &Value) -> Result<(), RuntimeError> {
         let command = frame.get("type").and_then(Value::as_str).unwrap_or("frame");
-        timeout(RPC_TIMEOUT, self.write(frame, command))
+        timeout(rpc_timeout(), self.write(frame, command))
             .await
             .map_err(|_| RuntimeError::Timeout {
                 command: command.to_owned(),
@@ -236,7 +254,7 @@ impl PiRuntime {
     pub async fn reap(&self) {
         // Closing stdin asks pi to exit. A writer stuck past the RPC
         // timeout cannot block the kill below.
-        if let Ok(mut stdin) = timeout(RPC_TIMEOUT, self.inner.stdin.lock()).await {
+        if let Ok(mut stdin) = timeout(rpc_timeout(), self.inner.stdin.lock()).await {
             stdin.take();
         }
         let Some(mut child) = lock(&self.inner.child).take() else {
@@ -366,6 +384,14 @@ fn response_id_key(id: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rpc_timeout_falls_back_to_the_default() {
+        for value in [None, Some(""), Some("0"), Some("abc")] {
+            assert_eq!(rpc_timeout_from(value), RPC_TIMEOUT, "{value:?}");
+        }
+        assert_eq!(rpc_timeout_from(Some("200")), Duration::from_millis(200));
+    }
 
     #[test]
     fn command_frames_carry_id_type_and_fields() {

@@ -111,3 +111,88 @@ fn mcp_server_tool_is_called_by_real_pi() {
         "no tool_call titled mcp__stub__echo in {frames:#?}"
     );
 }
+
+#[test]
+#[ignore = "calls a real model; run with PI_ACP_REAL_PI=1 and --ignored"]
+fn steer_reaches_a_running_real_pi_turn() {
+    if std::env::var("PI_ACP_REAL_PI").as_deref() != Ok("1") {
+        eprintln!("skipped: set PI_ACP_REAL_PI=1 to run");
+        return;
+    }
+    let pi = which_pi().expect("pi on PATH");
+    let dir = temp_dir("real-pi-steer");
+    let home = std::env::var("HOME").expect("HOME");
+    let path = std::env::var("PATH").expect("PATH");
+    let user = std::env::var("USER").unwrap_or_default();
+
+    let mut p = AdapterProcess::spawn(&[
+        ("PI_ACP_PI_BIN", pi.to_str().expect("utf-8 path")),
+        ("HOME", &home),
+        ("USER", &user),
+        ("PATH", &path),
+    ]);
+    initialize(&mut p);
+
+    let session = call(
+        &mut p,
+        2,
+        "session/new",
+        json!({
+            "cwd": dir,
+            "mcpServers": [],
+            "_meta": {"piAcp": {"tools": ["bash"]}},
+        }),
+    );
+    let session_id = session["result"]["sessionId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("session/new failed: {session}"))
+        .to_string();
+
+    p.send_json(&request(
+        3,
+        "session/prompt",
+        common::prompt_params(
+            &session_id,
+            "Run the shell command `sleep 8 && echo first`, then tell me what it printed.",
+        ),
+    ));
+    let mut frames = Vec::new();
+    loop {
+        let frame = p.next_frame_within(TURN_TIMEOUT);
+        assert!(
+            frame.get("id") != Some(&json!(3)),
+            "turn ended before the tool call: {frame}"
+        );
+        let is_tool_call = frame["params"]["update"]["sessionUpdate"] == json!("tool_call");
+        frames.push(frame);
+        if is_tool_call {
+            break;
+        }
+    }
+    std::thread::sleep(Duration::from_secs(2));
+    p.send_json(&request(
+        4,
+        "_session/steering",
+        json!({
+            "sessionId": session_id,
+            "prompt": [{"type": "text", "text": "Also say the word BANANA in your final answer."}],
+        }),
+    ));
+    let (before_steer, steered) = collect_turn(&p, 4);
+    frames.extend(before_steer);
+    assert_eq!(
+        steered["result"],
+        json!({"outcome": "injected"}),
+        "{steered}"
+    );
+
+    let (rest, done) = collect_turn(&p, 3);
+    frames.extend(rest);
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
+    let text: String = frames
+        .iter()
+        .filter(|f| f["params"]["update"]["sessionUpdate"] == json!("agent_message_chunk"))
+        .filter_map(|f| f["params"]["update"]["content"]["text"].as_str())
+        .collect();
+    assert!(text.contains("BANANA"), "final answer: {text:?}");
+}

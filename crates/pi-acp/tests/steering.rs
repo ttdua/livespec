@@ -412,3 +412,34 @@ fn close_during_steered_turn_sends_no_cleanup() {
     common::wait_pid_gone(pid);
     assert_no_cleanup(&dir);
 }
+
+#[test]
+fn steer_timeout_is_a_runtime_failure() {
+    let dir = temp_dir("steer-timeout");
+    let mut p = spawn_initialized(
+        &dir,
+        "steer-silent.jsonl",
+        &[("PI_ACP_TEST_RPC_TIMEOUT_MS", "300")],
+    );
+    let session = open_session(&mut p, 2, &dir);
+    start_turn(&mut p, 3, &session);
+    let (_, frame) = {
+        p.send_json(&request(
+            4,
+            "_session/steering",
+            json!({"sessionId": session, "prompt": text_blocks(&["x"])}),
+        ));
+        frames_until_response(&p, 4)
+    };
+    assert_eq!(code(&frame), -32005, "{frame}");
+    let message = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("steer"), "{message}");
+    cancel(&mut p, &session);
+    let (frames, done) = frames_until_response(&p, 3);
+    assert_eq!(done["result"]["stopReason"], json!("cancelled"), "{done}");
+    let extra = frames
+        .iter()
+        .filter(|f| f.get("id") == Some(&json!(3)) && f.get("method").is_none())
+        .count();
+    assert_eq!(extra, 0, "a second response with id 3: {frames:#?}");
+}

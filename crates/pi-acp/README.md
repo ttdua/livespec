@@ -194,6 +194,10 @@ scrubbed environment and a scripted `fake-pi` binary (test-only, not shipped).
 `FAKE_PI_EXIT_GATE`, `FAKE_PI_EXIT_CODE` and `FAKE_PI_FAIL_START_GATE`
 (one-shot startup failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
 
+`PI_ACP_TEST_RPC_TIMEOUT_MS` is a test-only knob on `pi-acp` itself: it
+shortens the 10 s pi RPC timeout (read once; absent, empty, zero or
+non-numeric values keep the default). Do not set it in production.
+
 ### Real pi (opt-in)
 
 `tests/real_pi.rs` starts the real `pi` on `PATH` with a stub stdio MCP server
@@ -205,4 +209,9 @@ a real model.
 PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi -- --ignored --nocapture
 ```
 
-Without `PI_ACP_REAL_PI=1` the test skips. It runs in a temp directory.
+`steer_reaches_a_running_real_pi_turn` (same opt-in) starts a `sleep 8`
+bash turn, sends `_session/steering` about 2 s after the first tool call and
+checks the answer is `injected`, the turn ends with `end_turn` and the final
+answer contains the steered word.
+
+Without `PI_ACP_REAL_PI=1` the tests skip. It runs in a temp directory.
