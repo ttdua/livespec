@@ -11,7 +11,8 @@ import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { decideOpen } from "../domain/open.ts";
 import { decideRevise, decideWithdraw, type Reviser } from "../domain/rounds.ts";
-import { isGateKind, type Request, type ThreadMessage } from "../domain/request.ts";
+import { gateOrigin } from "../domain/findings.ts";
+import type { Request, ThreadMessage } from "../domain/request.ts";
 import { decideReply } from "../domain/thread.ts";
 import type { NewRequestValid } from "../domain/validate-request.ts";
 import { validateNewRequest } from "../validate/validate-request.ts";
@@ -25,16 +26,9 @@ function openGateOf(
   repo: RequestRepository,
   valid: NewRequestValid,
 ): Promise<Request | undefined> | undefined {
-  const { phaseId, iteration } = valid.origin;
-  if (
-    !isGateKind(valid.kind) ||
-    valid.subject.kind !== "change" ||
-    phaseId === undefined ||
-    iteration === undefined
-  ) {
-    return undefined;
-  }
-  return repo.openGate(valid.kind, valid.subject.changeId, phaseId, iteration);
+  const origin = gateOrigin(valid);
+  if (origin === undefined) return undefined;
+  return repo.openGate(valid.kind, origin.changeId, origin.phaseId, origin.iteration);
 }
 
 /** Idempotency key first, then one open gate per kind and origin. */
@@ -154,11 +148,18 @@ export async function withdrawOpenOf(
 ): Promise<number> {
   let withdrawn = 0;
   for (const request of await readRepo(deps).openByChange(changeId)) {
-    const ran = await runCommand(deps, span, request.id, {
-      gather: noFacts,
-      decide: (r, _facts, f) => decideWithdraw(r, reason, f),
-    });
-    if (ran.ok && ran.value.outcome.events.length > 0) withdrawn += 1;
+    try {
+      const ran = await runCommand(deps, span, request.id, {
+        gather: noFacts,
+        decide: (r, _facts, f) => decideWithdraw(r, reason, f),
+      });
+      if (ran.ok && ran.value.outcome.events.length > 0) withdrawn += 1;
+    } catch {
+      deps.logger.error("request not withdrawn", {
+        requestId: request.id,
+        code: "withdraw-failed",
+      });
+    }
   }
   return withdrawn;
 }

@@ -32,24 +32,38 @@ async function enqueueInputs(
   message: ThreadMessage | undefined,
 ): Promise<void> {
   if (inputs.length === 0) return;
-  const sessionId = await recipientOf(deps, request);
+  let sessionId: SessionId | undefined;
+  try {
+    sessionId = await recipientOf(deps, request);
+  } catch {
+    deps.logger.warn("request recipient not found", { ...logFields(request), code: "of-failed" });
+    return;
+  }
   if (sessionId === undefined) {
     deps.logger.warn("request input skipped: no session", logFields(request));
     return;
   }
   for (const input of inputs) {
-    const queued = await deps.inputs.enqueue({
-      projectId: request.projectId,
-      sessionId,
-      class: input.class,
-      key: keyOf(input, message),
-      text: input.text,
-    });
-    if (!queued.ok) {
+    try {
+      const queued = await deps.inputs.enqueue({
+        projectId: request.projectId,
+        sessionId,
+        class: input.class,
+        key: keyOf(input, message),
+        text: input.text,
+      });
+      if (!queued.ok) {
+        deps.logger.warn("request input not queued", {
+          ...logFields(request),
+          sessionId,
+          code: queued.error.code,
+        });
+      }
+    } catch {
       deps.logger.warn("request input not queued", {
         ...logFields(request),
         sessionId,
-        code: queued.error.code,
+        code: "enqueue-failed",
       });
     }
   }

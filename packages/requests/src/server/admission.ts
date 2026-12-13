@@ -1,6 +1,6 @@
 import { domainError, err, ok } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
-import { gateFindingsRefusal, gateReview } from "../domain/findings.ts";
+import { gateFindingsRefusal, gateReviewQuery } from "../domain/findings.ts";
 import type { NewRequestValid } from "../domain/validate-request.ts";
 import type { RequestsServiceDeps } from "./deps.ts";
 import type { RequestResult } from "./run-command.ts";
@@ -25,22 +25,9 @@ async function findingsClear(
   deps: RequestsServiceDeps,
   valid: NewRequestValid,
 ): Promise<RequestResult<undefined>> {
-  const review = gateReview(valid.kind);
-  const { phaseId, iteration } = valid.origin;
-  if (
-    review === undefined ||
-    valid.subject.kind !== "change" ||
-    phaseId === undefined ||
-    iteration === undefined
-  ) {
-    return ok(undefined);
-  }
-  const report = await deps.findings.ofPhase({
-    changeId: valid.subject.changeId,
-    phaseId,
-    iteration,
-    review,
-  });
+  const query = gateReviewQuery(valid);
+  if (query === undefined) return ok(undefined);
+  const report = await deps.findings.ofPhase(query);
   const refusal = gateFindingsRefusal(valid.kind, report);
   return refusal === undefined ? ok(undefined) : err(refusal);
 }

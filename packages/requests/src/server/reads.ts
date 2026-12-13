@@ -12,9 +12,10 @@ import {
 import { formatReference, type Reference } from "@livespec/references";
 import { claimSupport, type SupportedClaim } from "../domain/claims.ts";
 import { contentVersion } from "../domain/content-version.ts";
-import { gateReview } from "../domain/findings.ts";
+import { gateReviewQuery } from "../domain/findings.ts";
 import type {
   EvidenceResolution,
+  FindingsReport,
   Request,
   RequestRound,
   RequestState,
@@ -74,28 +75,21 @@ export async function resolveEvidence(
   return { all, evidence };
 }
 
+/** The review report of a Define or Plan gate; `undefined` for other kinds. */
+export async function gateReport(
+  deps: RequestsServiceDeps,
+  request: Request,
+): Promise<FindingsReport | undefined> {
+  const query = gateReviewQuery(request);
+  return query === undefined ? undefined : deps.findings.ofPhase(query);
+}
+
 /** Every finding of a Define or Plan gate's review; `undefined` for other kinds. */
 export async function gateFindings(
   deps: RequestsServiceDeps,
   request: Request,
 ): Promise<readonly ReviewFinding[] | undefined> {
-  const review = gateReview(request.kind);
-  const { phaseId, iteration } = request.origin;
-  if (
-    review === undefined ||
-    request.subject.kind !== "change" ||
-    phaseId === undefined ||
-    iteration === undefined
-  ) {
-    return undefined;
-  }
-  const report = await deps.findings.ofPhase({
-    changeId: request.subject.changeId,
-    phaseId,
-    iteration,
-    review,
-  });
-  return report.findings;
+  return (await gateReport(deps, request))?.findings;
 }
 
 export async function getRequest(

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { idOf, type ChangeId, type DomainEvent } from "@livespec/contracts";
 import { attachRequestLifecycle } from "./lifecycle.ts";
+import { createRequestsService } from "./requests-service.ts";
 import {
   C1,
   C2,
@@ -83,4 +84,32 @@ test("unsubscribed after stop", async () => {
   const q = must(await h.service.open(question()));
   await h.bus.publish([changeEvent("change.abandoned", C1)]);
   expect((await h.repo().get(q.id))?.state.stage).toBe("open");
+});
+
+test("withdrawOpenOf isolates a failing request and logs its id only", async () => {
+  const bad = must(await h.service.open(question()));
+  const good = must(await h.service.open(gate("define-gate")));
+  const flaky = createRequestsService({
+    ...h.deps,
+    repos: (db) => {
+      const repo = h.deps.repos(db);
+      return {
+        ...repo,
+        get: async (id) => {
+          if (id === bad.id) throw new Error("boom secret");
+          return repo.get(id);
+        },
+      };
+    },
+  });
+  expect(await flaky.withdrawOpenOf(C1, "abandoned")).toBe(1);
+  expect((await h.repo().get(good.id))?.state.stage).toBe("withdrawn");
+  expect((await h.repo().get(bad.id))?.state.stage).toBe("open");
+  expect(h.logger.logs).toEqual([
+    {
+      level: "error",
+      msg: "request not withdrawn",
+      fields: { requestId: bad.id, code: "withdraw-failed" },
+    },
+  ]);
 });

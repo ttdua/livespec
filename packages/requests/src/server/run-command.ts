@@ -43,6 +43,9 @@ export async function writeOutcome(
   return message;
 }
 
+/** One read, then one re-decide on the stored request when the first write lost. */
+const ATTEMPTS = 2;
+
 type Attempt =
   | Readonly<{ kind: "stale" }>
   | Readonly<{ kind: "done"; result: RequestResult<Committed> }>;
@@ -65,9 +68,6 @@ async function attemptUnit<F>(
     return { kind: "done", result: ok(committed) };
   });
 }
-
-/** One read, then one re-decide on the stored request when the first write lost. */
-const ATTEMPTS = 2;
 
 /**
  * Runs one command on a stored request: read and gather port facts outside any unit,

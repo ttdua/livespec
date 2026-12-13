@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { gateFindingsRefusal } from "./findings.ts";
+import { idOf } from "@livespec/contracts";
+import { gateFindingsRefusal, gateOrigin, gateReviewQuery } from "./findings.ts";
 import type { ReviewFinding } from "./request.ts";
 
 const open: ReviewFinding = { id: "f1", title: "a", severity: "minor", open: true };
@@ -28,5 +29,32 @@ describe("gateFindingsRefusal", () => {
   test("other kinds are not checked", () => {
     expect(gateFindingsRefusal("question", { ran: true, findings: [open] })).toBeUndefined();
     expect(gateFindingsRefusal("ship-gate", { ran: true, findings: [open] })).toBeUndefined();
+  });
+});
+
+describe("gateReviewQuery", () => {
+  const origin = { phaseId: "define", iteration: 2 };
+  const subject = { kind: "change", changeId: idOf("change", "c1") } as const;
+  test("a Define gate of a change queries the spec review", () => {
+    expect(gateReviewQuery({ kind: "define-gate", subject, origin })).toEqual({
+      changeId: idOf("change", "c1"),
+      phaseId: "define",
+      iteration: 2,
+      review: "spec",
+    });
+  });
+  test("a ship gate has an origin but no review", () => {
+    expect(gateOrigin({ kind: "ship-gate", subject, origin })).toBeDefined();
+    expect(gateReviewQuery({ kind: "ship-gate", subject, origin })).toBeUndefined();
+  });
+  test("a question or a shaping gate has neither", () => {
+    expect(gateOrigin({ kind: "question", subject, origin })).toBeUndefined();
+    const shaping = { kind: "shaping", shapingId: idOf("shaping", "s1") } as const;
+    expect(gateOrigin({ kind: "define-gate", subject: shaping, origin })).toBeUndefined();
+  });
+  test("a gate without iteration has none", () => {
+    expect(
+      gateOrigin({ kind: "define-gate", subject, origin: { phaseId: "define" } }),
+    ).toBeUndefined();
   });
 });

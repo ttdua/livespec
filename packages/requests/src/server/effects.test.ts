@@ -76,3 +76,31 @@ test("a rejected input is logged by code only", async () => {
   ]);
   expect(JSON.stringify(h.logger.logs)).not.toContain("secret");
 });
+
+test("a throwing session lookup is logged by code and never throws", async () => {
+  Object.assign(h.mainSessions, {
+    of: async () => {
+      throw new Error("boom secret");
+    },
+  });
+  await runEffects(h.deps, {
+    outcome: { request: noAsker(asked), inputs: [answerInput], clearDraft: true },
+  });
+  expect(h.drafts.cleared).toEqual([`request:${asked.id}`]);
+  expect(h.logger.logs.map((l) => l.fields?.code)).toEqual(["of-failed"]);
+  expect(JSON.stringify(h.logger.logs)).not.toContain("secret");
+});
+
+test("a throwing enqueue is logged by code and never throws", async () => {
+  Object.assign(h.inputs, {
+    enqueue: async () => {
+      throw new Error("boom secret");
+    },
+  });
+  await runEffects(h.deps, {
+    outcome: { request: asked, inputs: [answerInput], clearDraft: true },
+  });
+  expect(h.drafts.cleared).toEqual([`request:${asked.id}`]);
+  expect(h.logger.logs.map((l) => l.fields?.code)).toEqual(["enqueue-failed"]);
+  expect(JSON.stringify(h.logger.logs)).not.toContain("secret");
+});
