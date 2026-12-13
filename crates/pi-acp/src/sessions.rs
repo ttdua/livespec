@@ -152,7 +152,7 @@ impl Sessions {
             trace,
             steer_token,
         };
-        let (state, runtime) = (Arc::clone(&session.turn), session.runtime.clone());
+        let state = Arc::clone(&session.turn);
         // Polled on the turn's hub, so a panic is reported under the
         // turn's trace. A panicked turn has released its lease while
         // unwinding; the request is still answered.
@@ -162,10 +162,7 @@ impl Sessions {
                 && e.is_panic()
             {
                 eprintln!("pi-acp: turn panicked; answering with an internal error");
-                state
-                    .steering
-                    .finish(steer_token, &runtime, &sink, false)
-                    .await;
+                state.steering.finish(steer_token).await;
                 sink.respond(rpc::error_response(id, AcpError::internal_error()));
             }
         });
@@ -194,14 +191,14 @@ impl Sessions {
         let outcome = session
             .turn
             .steering
-            .steer(&session.runtime, &session.sink, &request.message)
+            .steer(&session.runtime, &request.message)
             .await;
         match outcome {
             SteerOutcome::NotRunning => Ok(json!({
                 "outcome": "promptRequired",
                 "reason": "noRunningTurn",
             })),
-            SteerOutcome::Queued | SteerOutcome::Handled => Ok(json!({"outcome": "injected"})),
+            SteerOutcome::Injected => Ok(json!({"outcome": "injected"})),
             SteerOutcome::Refused(e) => Err(AcpError::from(e)),
         }
     }

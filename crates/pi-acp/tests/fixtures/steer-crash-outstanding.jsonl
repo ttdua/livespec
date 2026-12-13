@@ -1,8 +1,0 @@
-{"on":"get_available_models","data":{"models":[{"id":"claude-x","name":"Claude X","provider":"anthropic","reasoning":true}]}}
-{"on":"get_available_thinking_levels","data":{"levels":["off","low","high"]}}
-{"on":"get_state","data":{"model":{"id":"claude-x","provider":"anthropic"},"thinkingLevel":"low","sessionId":"x","messageCount":0}}
-{"on":"prompt","data":{"disposition":"started"}}
-{"on":"steer","data":{"disposition":"queued"}}
-{"on":"clear_queue","data":{"steering":[],"followUp":[]}}
-{"on":"get_session_stats","data":{}}
-{"__turn__":[{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"go"}]}},{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"working"}},{"__wait_for__":"steer"},{"__exit_gate__":true},{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"use the staging database (expanded)"}]}},{"type":"agent_settled","aborted":false}]}

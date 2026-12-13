@@ -284,101 +284,62 @@ fn frames_until_response_after_prompt(p: &mut AdapterProcess, session: &str) -> 
     frames_until_response(p, 5).1
 }
 
-// --- read signal and end-of-turn cleanup ---------------------------------
-
-/// Send a steer and collect every frame up to and including the response
-/// of both the steer `id` and the turn `turn_id`.
-fn steer_and_finish(
-    p: &mut AdapterProcess,
-    id: u64,
-    session: &str,
-    text: &str,
-    turn_id: u64,
-) -> Vec<Value> {
-    p.send_json(&request(
-        id,
-        "_session/steering",
-        json!({"sessionId": session, "prompt": text_blocks(&[text])}),
-    ));
-    // The steer's response and the turn's response may arrive in either
-    // order; read until both are in, so no frame leaks into the next step.
-    let mut frames = Vec::new();
-    let (mut steered, mut done) = (false, false);
-    while !(steered && done) {
-        let frame = p.next_frame();
-        steered |= is_response(id)(&frame);
-        done |= is_response(turn_id)(&frame);
-        frames.push(frame);
-    }
-    frames
-}
-
-fn chunk_texts(frames: &[Value]) -> Vec<String> {
-    frames
-        .iter()
-        .filter(|f| f["params"]["update"]["sessionUpdate"] == json!("user_message_chunk"))
-        .map(|f| {
-            f["params"]["update"]["content"]["text"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        })
-        .collect()
-}
-
-fn position(frames: &[Value], pred: impl Fn(&Value) -> bool) -> usize {
-    frames
-        .iter()
-        .position(pred)
-        .unwrap_or_else(|| panic!("frame not found in {frames:?}"))
-}
+// --- no read signal, no cleanup ------------------------------------------
 
 fn is_response(id: u64) -> impl Fn(&Value) -> bool {
     move |f| f["id"] == json!(id) && f.get("method").is_none()
 }
 
-fn index_of(types: &[String], wanted: &str) -> usize {
-    types
+fn has_user_chunk(frames: &[Value]) -> bool {
+    frames
         .iter()
-        .position(|t| t == wanted)
-        .unwrap_or_else(|| panic!("{wanted} not sent: {types:?}"))
+        .any(|f| f["params"]["update"]["sessionUpdate"] == json!("user_message_chunk"))
+}
+
+/// pi commands that would revoke or reshape an `injected` steer.
+fn assert_no_cleanup(dir: &std::path::Path) {
+    for (_pid, log) in common::logs_by_pid(dir, "stdin-", ".log") {
+        for withdrawn in ["clear_queue", "follow_up"] {
+            assert!(!log.contains(withdrawn), "{withdrawn} sent: {log}");
+        }
+    }
 }
 
 #[test]
-fn steered_message_is_reported_when_taken() {
-    let (mut p, dir, session) = start("steer-taken", "steer-taken.jsonl");
-    start_turn(&mut p, 3, &session);
-    let frames = steer_and_finish(&mut p, 4, &session, "use the staging database", 3);
-    assert_eq!(
-        chunk_texts(&frames),
-        ["use the staging database (expanded)"]
-    );
-    let chunk_at = position(&frames, |f| {
-        f["params"]["update"]["sessionUpdate"] == json!("user_message_chunk")
-    });
-    assert!(chunk_at < position(&frames, is_response(3)));
-    let types = stdin_types(&dir);
-    assert!(!types.contains(&"clear_queue".to_string()), "{types:?}");
-}
-
-#[test]
-fn steer_right_after_prompt_is_reported_once() {
-    let (mut p, dir, session) = start("steer-early", "steer-taken.jsonl");
+fn late_steer_is_kept_for_the_next_run() {
+    let (mut p, dir, session) = start("steer-kept", "steer-kept.jsonl");
     p.send_json(&request(3, "session/prompt", prompt_params(&session, "go")));
-    // Before any update, but after pi has the prompt: the fake pi would
-    // otherwise see the steer first and wait for it in vain.
-    let log = common::sole_log_path(&dir, "stdin-", ".log");
-    common::wait_for_file_contains(&log, "\"type\":\"prompt\"");
-    let frames = steer_and_finish(&mut p, 4, &session, "early", 3);
-    assert_eq!(
-        chunk_texts(&frames),
-        ["use the staging database (expanded)"]
-    );
+    let first = p.next_frame();
+    assert_eq!(first["method"], json!("session/update"), "{first}");
+    p.send_json(&request(
+        4,
+        "_session/steering",
+        json!({"sessionId": session, "prompt": text_blocks(&["late"])}),
+    ));
+    // The turn settles without pi taking the steer.
+    let mut frames = vec![first];
+    let (mut steered, mut done) = (false, false);
+    while !(steered && done) {
+        let frame = p.next_frame();
+        steered |= is_response(4)(&frame);
+        done |= is_response(3)(&frame);
+        frames.push(frame);
+    }
+    let steer_reply = frames.iter().find(|f| is_response(4)(f)).unwrap();
+    assert_eq!(steer_reply["result"], json!({"outcome": "injected"}));
+    assert!(!has_user_chunk(&frames), "{frames:?}");
+    // The next run goes through the same pi.
+    let (updates, next) = common::run_turn(&mut p, 5, &session, "again");
+    assert_eq!(next["result"]["stopReason"], json!("end_turn"), "{next}");
+    assert!(!common::update_kinds(&updates).contains(&"user_message_chunk".to_string()));
+    assert_eq!(common::logs_by_pid(&dir, "stdin-", ".log").len(), 1);
+    assert_eq!(steer_messages(&dir), ["late"]);
+    assert_no_cleanup(&dir);
 }
 
 #[test]
-fn handled_steer_is_reported_at_once() {
-    let (mut p, _dir, session) = start("steer-handled", "steer-handled-mixed.jsonl");
+fn handled_steer_is_injected_without_update() {
+    let (mut p, dir, session) = start("steer-handled", "steer-handled.jsonl");
     start_turn(&mut p, 3, &session);
     p.send_json(&request(
         4,
@@ -387,90 +348,33 @@ fn handled_steer_is_reported_at_once() {
     ));
     let (before, steered) = frames_until_response(&p, 4);
     assert_eq!(steered["result"], json!({"outcome": "injected"}));
-    assert_eq!(chunk_texts(&before), ["/handled"], "chunk before response");
-    let rest = steer_and_finish(&mut p, 5, &session, "second", 3);
-    assert!(chunk_texts(&rest).is_empty(), "{rest:?}");
-}
-
-#[test]
-fn only_handled_steers_need_no_cleanup() {
-    let (mut p, dir, session) = start("steer-handled-only", "steer-handled.jsonl");
-    start_turn(&mut p, 3, &session);
-    let frame = steer(&mut p, 4, &session, text_blocks(&["/handled"]), Value::Null);
-    assert_eq!(frame["result"], json!({"outcome": "injected"}), "{frame}");
-    let done = end_turn(&mut p, 3);
+    assert!(!has_user_chunk(&before), "{before:?}");
+    let (rest, done) = frames_until_response(&p, 3);
     assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
-    let types = stdin_types(&dir);
-    assert!(!types.contains(&"clear_queue".to_string()), "{types:?}");
+    assert!(!has_user_chunk(&rest), "{rest:?}");
+    assert_no_cleanup(&dir);
 }
 
 #[test]
-fn handled_and_queued_steers() {
-    let (mut p, dir, session) = start("steer-mixed", "steer-handled-mixed.jsonl");
-    start_turn(&mut p, 3, &session);
-    let (mut frames, first) = {
-        p.send_json(&request(
-            4,
-            "_session/steering",
-            json!({"sessionId": session, "prompt": text_blocks(&["/handled"])}),
-        ));
-        frames_until_response(&p, 4)
-    };
-    assert_eq!(first["result"], json!({"outcome": "injected"}));
-    frames.extend(steer_and_finish(&mut p, 5, &session, "queued", 3));
-    assert_eq!(chunk_texts(&frames), ["/handled"]);
-    let cleared = stdin_types(&dir)
-        .iter()
-        .filter(|t| *t == "clear_queue")
-        .count();
-    assert_eq!(cleared, 1);
-}
-
-#[test]
-fn untaken_steer_is_cleared() {
-    let (mut p, dir, session) = start("steer-untaken", "steer-untaken.jsonl");
-    start_turn(&mut p, 3, &session);
-    let frames = steer_and_finish(&mut p, 4, &session, "ignored", 3);
-    assert!(chunk_texts(&frames).is_empty(), "{frames:?}");
-    let done = &frames[position(&frames, is_response(3))];
-    assert_eq!(done["result"]["stopReason"], json!("end_turn"));
-    let types = stdin_types(&dir);
-    assert!(index_of(&types, "clear_queue") < index_of(&types, "get_session_stats"));
-}
-
-#[test]
-fn followups_survive_cleanup() {
-    let (mut p, dir, session) = start("steer-followup", "steer-followup.jsonl");
-    start_turn(&mut p, 3, &session);
-    steer_and_finish(&mut p, 4, &session, "ignored", 3);
-    let lines = stdin_lines(&dir);
-    let types = stdin_types(&dir);
-    let clear = index_of(&types, "clear_queue");
-    let follow = index_of(&types, "follow_up");
-    assert!(clear < follow && follow < index_of(&types, "get_session_stats"));
-    assert_eq!(lines[follow]["message"], json!("summarize at the end"));
-}
-
-#[test]
-fn cancelled_turn_clears_pending_steer() {
-    let (mut p, dir, session) = start("steer-cancel", "steer-cancel.jsonl");
+fn no_turn_sends_cleanup_commands() {
+    // Cancelled turn with a pending steer.
+    let (mut p, dir, session) = start("steer-no-cleanup", "steer-guarded.jsonl");
     start_turn(&mut p, 3, &session);
     let frame = steer(&mut p, 4, &session, text_blocks(&["x"]), Value::Null);
     assert_eq!(frame["result"], json!({"outcome": "injected"}));
     cancel(&mut p, &session);
-    let (frames, done) = frames_until_response(&p, 3);
+    let done = end_turn(&mut p, 3);
     assert_eq!(done["result"]["stopReason"], json!("cancelled"), "{done}");
-    assert!(chunk_texts(&frames).is_empty(), "{frames:?}");
-    assert!(stdin_types(&dir).contains(&"clear_queue".to_string()));
-}
-
-#[test]
-fn turn_without_steers_sends_no_cleanup() {
-    let (mut p, dir, session) = start("steer-none", "turn-text-thinking.jsonl");
-    let (updates, done) = common::run_turn(&mut p, 3, &session, "hi");
+    assert_no_cleanup(&dir);
+    // A turn without steers.
+    let (p2_dir, mut p2, s2) = {
+        let (p, d, s) = start("steer-none", "turn-text-thinking.jsonl");
+        (d, p, s)
+    };
+    let (updates, done) = common::run_turn(&mut p2, 3, &s2, "hi");
     assert_eq!(done["result"]["stopReason"], json!("end_turn"));
     assert!(!common::update_kinds(&updates).contains(&"user_message_chunk".to_string()));
-    assert!(!stdin_types(&dir).contains(&"clear_queue".to_string()));
+    assert_no_cleanup(&p2_dir);
 }
 
 #[test]
@@ -506,34 +410,5 @@ fn close_during_steered_turn_sends_no_cleanup() {
     p.assert_no_frame_soon();
     let pid = common::sole_log_pid(&dir, "args-", ".log");
     common::wait_pid_gone(pid);
-    assert!(!stdin_types(&dir).contains(&"clear_queue".to_string()));
-}
-
-#[test]
-fn outstanding_resets_after_crash() {
-    let dir = temp_dir("steer-reset");
-    let gate = dir.join("crash.gate");
-    std::fs::write(&gate, b"crash\n").unwrap();
-    let gate_str = gate.display().to_string();
-    let mut p = spawn_initialized(
-        &dir,
-        "steer-crash-outstanding.jsonl",
-        &[
-            ("FAKE_PI_EXIT_GATE", gate_str.as_str()),
-            ("FAKE_PI_EXIT_CODE", "1"),
-        ],
-    );
-    let session = open_session(&mut p, 2, &dir);
-    start_turn(&mut p, 3, &session);
-    let first = steer_and_finish(&mut p, 4, &session, "one", 3);
-    assert!(chunk_texts(&first).is_empty(), "{first:?}");
-    start_turn(&mut p, 5, &session);
-    let second = steer_and_finish(&mut p, 6, &session, "two", 5);
-    assert_eq!(
-        chunk_texts(&second),
-        ["use the staging database (expanded)"]
-    );
-    for (_pid, log) in common::logs_by_pid(&dir, "stdin-", ".log") {
-        assert!(!log.contains("clear_queue"), "{log}");
-    }
+    assert_no_cleanup(&dir);
 }

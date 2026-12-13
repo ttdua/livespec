@@ -7,9 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use agent_client_protocol::v1::schema::{
-    ContentBlock, ContentChunk, Error as AcpError, SessionUpdate, StopReason, TextContent,
-};
+use agent_client_protocol::v1::schema::{ContentBlock, Error as AcpError, StopReason};
 use sentry::protocol::SpanStatus;
 use serde_json::{Value, json};
 
@@ -72,12 +70,8 @@ struct Outcome {
 impl Turn {
     pub async fn run(mut self) {
         let result = self.drive().await;
-        let pi_exited = matches!(&result, Ok(ended) if ended.pi_exited);
         // Close the steering gate on every path, before the answer.
-        self.state
-            .steering
-            .finish(self.steer_token, &self.runtime, &self.sink, pi_exited)
-            .await;
+        self.state.steering.finish(self.steer_token).await;
         let Turn {
             request_id,
             lease,
@@ -118,15 +112,7 @@ impl Turn {
         };
         // Close the steering gate now: the usage wait below must not let a
         // steer through. `Turn::run` repeats this as a no-op safety net.
-        self.state
-            .steering
-            .finish(
-                self.steer_token,
-                &self.runtime,
-                &self.sink,
-                outcome.pi_exited,
-            )
-            .await;
+        self.state.steering.finish(self.steer_token).await;
         if outcome.replied {
             self.state.had_messages.store(true, Ordering::SeqCst);
         }
@@ -142,7 +128,6 @@ impl Turn {
             (false, false) => (StopReason::EndTurn, SpanStatus::Ok),
         };
         Ok(Ended {
-            pi_exited: outcome.pi_exited,
             response: json!({
                 "stopReason": stop_reason,
                 "_meta": {"piAcp": {"usage": outcome.usage.to_meta()}},
@@ -155,15 +140,10 @@ impl Turn {
     async fn stream(&mut self) -> Outcome {
         let mut translator = Translator::new(self.cwd.clone());
         let mut outcome = Outcome::default();
-        let mut prompt_seen = false;
         while let Some(event) = self.lease.recv().await {
             if event.get("type").and_then(Value::as_str) == Some("agent_settled") {
                 outcome.aborted = event.get("aborted").and_then(Value::as_bool) == Some(true);
                 return outcome;
-            }
-            if is_user_message_end(&event) {
-                self.report_user_message(&event, &mut prompt_seen).await;
-                continue;
             }
             match extension_ui::classify(&event) {
                 UiKind::Dialog { id, method, title } => {
@@ -186,25 +166,6 @@ impl Turn {
         }
         outcome.pi_exited = true;
         outcome
-    }
-
-    /// A user message ended. The first is the turn's own prompt; each
-    /// later one is a steer pi took, reported while one is outstanding.
-    async fn report_user_message(&self, event: &Value, prompt_seen: &mut bool) {
-        if !std::mem::replace(prompt_seen, true) {
-            return;
-        }
-        if !self.state.steering.take_one().await {
-            return;
-        }
-        let text = event
-            .get("message")
-            .map(user_message_text)
-            .unwrap_or_default();
-        self.sink
-            .send(&SessionUpdate::UserMessageChunk(ContentChunk::new(
-                ContentBlock::Text(TextContent::new(text)),
-            )));
     }
 
     /// pi's stdout closed mid-turn. After `session/close` that is the
@@ -235,7 +196,6 @@ impl Turn {
 
 /// A settled turn: the `session/prompt` result and the trace status.
 struct Ended {
-    pi_exited: bool,
     response: Value,
     status: SpanStatus,
 }
@@ -268,26 +228,6 @@ pub(crate) fn is_handled(accepted: &Value) -> bool {
     accepted.get("disposition").and_then(Value::as_str) == Some("handled")
 }
 
-fn is_user_message_end(event: &Value) -> bool {
-    event.get("type").and_then(Value::as_str) == Some("message_end")
-        && event.pointer("/message/role").and_then(Value::as_str) == Some("user")
-}
-
-/// The text blocks of a pi user `message`, joined by `\n`; a plain
-/// string content is returned as is.
-fn user_message_text(message: &Value) -> String {
-    match message.get("content") {
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Array(blocks)) => blocks
-            .iter()
-            .filter(|b| b.get("type").and_then(Value::as_str) == Some("text"))
-            .filter_map(|b| b.get("text").and_then(Value::as_str))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => String::new(),
-    }
-}
-
 /// The pi `prompt` message: the prompt's text blocks joined by `\n`;
 /// other block kinds are ignored.
 pub fn prompt_text(blocks: &[ContentBlock]) -> String {
@@ -315,18 +255,6 @@ mod tests {
         ];
         assert_eq!(prompt_text(&blocks), "a\nb");
         assert_eq!(prompt_text(&[]), "");
-    }
-
-    #[test]
-    fn user_message_text_joins_text_blocks() {
-        let message = json!({"role": "user", "content": [
-            {"type": "text", "text": "a"},
-            {"type": "image", "data": "x"},
-            {"type": "text", "text": "b"}
-        ]});
-        assert_eq!(user_message_text(&message), "a\nb");
-        assert_eq!(user_message_text(&json!({"content": "plain"})), "plain");
-        assert_eq!(user_message_text(&json!({})), "");
     }
 
     #[test]

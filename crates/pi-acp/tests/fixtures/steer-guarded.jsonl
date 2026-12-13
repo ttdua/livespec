@@ -3,7 +3,6 @@
 {"on":"get_state","data":{"model":{"id":"claude-x","provider":"anthropic"},"thinkingLevel":"low","sessionId":"x","messageCount":0}}
 {"on":"prompt","data":{"disposition":"started"}}
 {"on":"steer","data":{"disposition":"queued"}}
-{"on":"clear_queue","data":{"steering":[],"followUp":[]}}
 {"on":"get_session_stats","data":{}}
 {"on":"abort","data":{}}
 {"__turn__":[{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"working"}},{"__wait_for__":"abort"},{"type":"agent_settled","aborted":true}]}
