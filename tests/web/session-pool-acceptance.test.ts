@@ -1,0 +1,232 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isRecord, type InputId, type SessionId } from "@livespec/contracts";
+import type { Scope } from "@livespec/di";
+import { fakeAcpAgentCommand, type FakeAcpScenario } from "@livespec/session-pool/testing";
+import {
+  InputQueueToken,
+  McpOriginToken,
+  SessionPoolToken,
+  SessionTokensToken,
+  StoreToken,
+} from "../../apps/web/src/lib/server/composition/tokens.ts";
+import {
+  createWorld,
+  mainSessionOf,
+  MODEL_ID,
+  seedProject,
+  startChange,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "./support/sessions.ts";
+
+const ORIGIN = "http://127.0.0.1:4321";
+const CONFIG = [
+  { id: "model", category: "model", current: MODEL_ID, values: [MODEL_ID] },
+  { id: "level", category: "thought_level", current: "medium", values: ["low", "medium", "high"] },
+];
+
+type Received = { method: string; params: unknown };
+
+let world: SessionWorld | undefined;
+const apps: Scope[] = [];
+afterEach(async () => {
+  // Disposal kills the agent processes before the temp dir goes.
+  for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
+  await world?.dispose();
+  world = undefined;
+});
+
+/** Writes the fake agent's scenario; the agent reads it at each process start. */
+async function writeScenario(w: SessionWorld, record: string, s: Partial<FakeAcpScenario>) {
+  const path = join(w.dir, "scenario.json");
+  await writeFile(path, JSON.stringify({ record, configOptions: CONFIG, ...s }));
+  return path;
+}
+
+function received(record: string, method?: string): Received[] {
+  if (!existsSync(record)) return [];
+  const out: Received[] = [];
+  for (const line of readFileSync(record, "utf8").split("\n")) {
+    if (line === "") continue;
+    const entry: unknown = JSON.parse(line);
+    if (!isRecord(entry) || typeof entry.method !== "string") continue;
+    if (method === undefined || entry.method === method) {
+      out.push({ method: entry.method, params: entry.params });
+    }
+  }
+  return out;
+}
+
+/** Text blocks of every `session/prompt` and `_session/steering` request, in order. */
+function sentTexts(record: string): string[] {
+  return received(record)
+    .filter((r) => r.method === "session/prompt" || r.method === "_session/steering")
+    .flatMap((r) => {
+      const prompt = isRecord(r.params) ? r.params.prompt : undefined;
+      if (!Array.isArray(prompt)) return [];
+      return prompt.flatMap((b) => (isRecord(b) && typeof b.text === "string" ? [b.text] : []));
+    });
+}
+
+function bearerIn(params: unknown): string {
+  const servers = isRecord(params) && Array.isArray(params.mcpServers) ? params.mcpServers : [];
+  for (const s of servers) {
+    if (!isRecord(s) || s.name !== "livespec" || !Array.isArray(s.headers)) continue;
+    for (const h of s.headers) {
+      if (isRecord(h) && h.name === "Authorization" && typeof h.value === "string") {
+        return h.value.slice("Bearer ".length);
+      }
+    }
+  }
+  throw new Error("no livespec bearer sent");
+}
+
+async function inputState(app: Scope, id: InputId) {
+  const found = await app.resolve(InputQueueToken).get(id);
+  return found.ok ? found.value.state : undefined;
+}
+
+/** Wires the real ACP adapter, seeds a project whose pool agent is the fake, starts a change. */
+async function startOnFake(
+  w: SessionWorld,
+  scenario: string,
+  o: { breaksCache?: boolean } = {},
+): Promise<{
+  app: Scope;
+  session: SessionId;
+  projectId: Awaited<ReturnType<typeof seedProject>>["projectId"];
+}> {
+  const app = wireSessions(w);
+  apps.push(app);
+  const fake = fakeAcpAgentCommand(scenario);
+  const { projectId } = await seedProject(w, app, {
+    command: fake.command,
+    args: fake.args,
+    ...(o.breaksCache === undefined ? {} : { breaksCache: o.breaksCache }),
+  });
+  app.resolve(McpOriginToken).set(ORIGIN);
+  const changeId = await startChange(app, projectId);
+  const session = await mainSessionOf(app, changeId);
+  if (session === undefined) throw new Error("no main session stored");
+  return { app, session, projectId };
+}
+
+describe("session pool acceptance (real ACP adapter, fake agent)", () => {
+  test("Input reaches a running session at its next step", async () => {
+    world = await createWorld();
+    const record = join(world.dir, "record.jsonl");
+    const scenario = await writeScenario(world, record, {
+      capabilities: { steering: true },
+      turns: [{ hold: "steer" }],
+    });
+    const { app, session, projectId } = await startOnFake(world, scenario);
+    await until(() => received(record, "session/prompt").length === 1, "first prompt", 2000);
+
+    const pool = app.resolve(SessionPoolToken);
+    const signal = await pool.enqueue(session, {
+      projectId,
+      class: "signal",
+      text: "ci failed on main",
+      idempotencyKey: "signal-1",
+    });
+    if (!signal.ok) throw new Error(signal.error.code);
+    await until(() => received(record, "_session/steering").length === 1, "steering", 2000);
+    expect(sentTexts(record).some((t) => t.includes("ci failed on main"))).toBe(true);
+    expect(received(record, "session/prompt")).toHaveLength(1);
+    await until(
+      async () => (await inputState(app, signal.value.id)) === "read",
+      "signal read",
+      2000,
+    );
+  }, 20_000);
+
+  test("Restart delivers unread Inputs once", async () => {
+    world = await createWorld();
+    const first = join(world.dir, "record-1.jsonl");
+    const scenario = await writeScenario(world, first, {
+      capabilities: { resume: true, mcpHttp: true },
+      sessionId: "agent-session-7",
+      turns: [{ hold: true }],
+    });
+    const { app, session, projectId } = await startOnFake(world, scenario);
+    await until(() => received(first, "session/prompt").length === 1, "first prompt", 2000);
+    const oldBearer = bearerIn(received(first, "session/new")[0]?.params);
+    // No steering: an Input sent while the turn runs is held, delivered but not read.
+    const held = await app.resolve(SessionPoolToken).enqueue(session, {
+      projectId,
+      class: "instruction",
+      text: "first held",
+      idempotencyKey: "held-1",
+    });
+    if (!held.ok) throw new Error(held.error.code);
+    await until(async () => (await inputState(app, held.value.id)) === "delivered", "held", 2000);
+    // Straight on the queue, so nothing delivers it before the restart.
+    const queued = await app.resolve(InputQueueToken).enqueue({
+      projectId,
+      sessionId: session,
+      class: "instruction",
+      text: "second queued",
+      idempotencyKey: "queued-1",
+    });
+    if (!queued.ok) throw new Error(queued.error.code);
+    expect(await inputState(app, queued.value.input.id)).toBe("queued");
+    apps.splice(apps.indexOf(app), 1);
+    await app.dispose();
+
+    const second = join(world.dir, "record-2.jsonl");
+    await writeScenario(world, second, { capabilities: { resume: true, mcpHttp: true } });
+    const restarted = wireSessions(world);
+    apps.push(restarted);
+    restarted.resolve(McpOriginToken).set(ORIGIN);
+    await until(() => received(second, "session/prompt").length > 0, "prompt after resume", 5000);
+    await Bun.sleep(100);
+
+    const resumed = received(second, "session/resume");
+    expect(resumed).toHaveLength(1);
+    const resumeParams = resumed[0]?.params;
+    expect(isRecord(resumeParams) && resumeParams.sessionId).toBe("agent-session-7");
+    const methods = received(second).map((r) => r.method);
+    expect(methods.indexOf("session/resume")).toBeLessThan(methods.indexOf("session/prompt"));
+    const texts = sentTexts(second).join("\n");
+    expect(texts.split("first held")).toHaveLength(2);
+    expect(texts.split("second queued")).toHaveLength(2);
+    expect(texts.indexOf("first held")).toBeLessThan(texts.indexOf("second queued"));
+    expect(texts).not.toContain("Cap per IP");
+
+    const tokens = restarted.resolve(SessionTokensToken);
+    expect(tokens.resolve(bearerIn(resumeParams))?.sessionId).toBe(session);
+    expect(tokens.resolve(oldBearer)).toBeUndefined();
+  }, 20_000);
+
+  test("Flagged model is never changed", async () => {
+    world = await createWorld();
+    const record = join(world.dir, "record.jsonl");
+    const scenario = await writeScenario(world, record, {});
+    const { app, session, projectId } = await startOnFake(world, scenario, { breaksCache: true });
+    const pool = app.resolve(SessionPoolToken);
+    await until(() => received(record, "session/prompt").length === 1, "context turn", 2000);
+    const levelSets = () =>
+      received(record, "session/set_config_option").filter(
+        (r) => isRecord(r.params) && r.params.configId === "level",
+      ).length;
+    const before = levelSets();
+    const gate = await pool.enqueue(
+      session,
+      { projectId, class: "instruction", text: "gate approved", idempotencyKey: "gate-1" },
+      { kind: "gate", id: "gate-1" },
+    );
+    if (!gate.ok) throw new Error(gate.error.code);
+    await until(() => sentTexts(record).some((t) => t.includes("gate approved")), "gate", 2000);
+    expect(levelSets()).toBe(before);
+    const decisions = await app
+      .resolve(StoreToken)
+      .selectFrom("decider_decisions")
+      .select(["kind", "milestone_id"])
+      .execute();
+    expect(decisions.filter((d) => d.milestone_id === "gate-1")).toEqual([]);
+  }, 20_000);
+});

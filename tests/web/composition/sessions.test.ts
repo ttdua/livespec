@@ -8,6 +8,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import {
   bearerOf,
+  changeWorktreeOf,
   createWorld,
   mainSessionOf,
   ScriptedAcpSessions,
@@ -56,11 +57,12 @@ describe("session pool composition", () => {
   test("Started change gets a main session", async () => {
     world = await createWorld();
     const port = new ScriptedAcpSessions();
-    const { app, changeId, session } = await liveMainSession(world, port);
+    const w = world;
+    const { app, changeId, session } = await liveMainSession(w, port);
     const listed = await app.resolve(SessionPoolToken).listSessions({ changeId });
     expect(listed.map((s) => [s.id, s.role])).toEqual([[session, "main"]]);
     const request = port.requestOf(session);
-    expect(request?.cwd).toBe("/home/u/ls_projects/acme/api/.worktrees/per-ip-cap");
+    expect(request?.cwd).toBe(changeWorktreeOf(w));
     expect(request?.mcpServers.some((s) => s.name === "livespec")).toBe(true);
   });
 

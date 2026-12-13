@@ -27,6 +27,20 @@ import {
   type AppDatabase,
 } from "../../apps/web/src/lib/server/composition/tokens.ts";
 import { wireApp } from "../../apps/web/src/lib/server/composition/wire.ts";
+import {
+  McpOriginToken,
+  SessionPoolToken,
+} from "../../apps/web/src/lib/server/composition/tokens.ts";
+import {
+  bearerOf,
+  createWorld,
+  mainSessionOf,
+  ScriptedAcpSessions,
+  seedProject,
+  startChange,
+  until,
+  wireSessions,
+} from "./support/sessions.ts";
 
 const MODULES = [
   forgeMigrations,
@@ -184,5 +198,46 @@ describe("/mcp route", () => {
     expect(response.headers.get("allow")).toBe("POST");
     await app.dispose();
     await ts[Symbol.asyncDispose]();
+  });
+
+  test("Token is refused after close", async () => {
+    const world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const app = wireSessions(world, { agentSessions: port });
+    try {
+      const seeded = await seedProject(world, app);
+      app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+      const changeId = await startChange(app, seeded.projectId);
+      const session = await mainSessionOf(app, changeId);
+      if (session === undefined) throw new Error("no main session");
+      await until(() => port.requestOf(session) !== undefined, "session created");
+      const bearer = bearerOf(port.requestOf(session));
+      const call = () =>
+        createHandle(() => app)({
+          event: {
+            locals: {},
+            request: new Request("http://127.0.0.1/mcp", {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${bearer}`,
+                "content-type": "application/json",
+                accept: "application/json, text/event-stream",
+              },
+              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+            }),
+            route: { id: "/mcp" },
+          },
+          resolve: (e) => serveMcp({ locals: { scope: requestScope(e) }, request: e.request }),
+        });
+      expect((await call()).status).toBe(200);
+      const closed = await app.resolve(SessionPoolToken).close(session);
+      expect(closed.ok).toBe(true);
+      const refused = await call();
+      expect(refused.status).toBe(401);
+      expect(refused.headers.get("www-authenticate")).toBe("Bearer");
+    } finally {
+      await app.dispose();
+      await world.dispose();
+    }
   });
 });

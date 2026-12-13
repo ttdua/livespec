@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changesMigrations } from "@livespec/changes";
@@ -92,7 +92,8 @@ export type SessionWorld = {
 };
 
 export async function createWorld(): Promise<SessionWorld> {
-  const dir = await mkdtemp(join(tmpdir(), "livespec-sessions-"));
+  // Real path: on macOS the temp dir is a symlink, and the permission policy compares real paths.
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "livespec-sessions-")));
   const databasePath = join(dir, "livespec.db");
   const store = openStore<AppDatabase>(databasePath);
   try {
@@ -138,7 +139,7 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
     forge: fakeForgeAdapters(),
     git: world.git,
     ...verifyFakes(),
-    skills: { root: world.skillsRoot, home: "/home/u" },
+    skills: { root: world.skillsRoot, home: world.dir },
     agentProbe:
       o.agentProbe ??
       new ScriptedAgentProbe({
@@ -163,7 +164,7 @@ export async function seedProject(
     command: "agent-a",
   },
 ): Promise<{ projectId: ProjectId; agentId: AgentId }> {
-  await app.resolve(AppSettingsToken).ensure("/home/u");
+  await app.resolve(AppSettingsToken).ensure(world.dir);
   await installBundledPacks(app.resolve(PacksToken));
   const added = await app.resolve(ProjectsToken).add({
     repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
@@ -175,6 +176,8 @@ export async function seedProject(
   // Opening a project clones it; here the fake git gets the clone directly.
   const cloned = await world.git.clone(REMOTE, added.value.clonePath);
   if (!cloned.ok) throw new Error(`clone: ${cloned.error.code}`);
+  // The fake git writes nothing to disk; a real agent process needs its cwd to exist.
+  await mkdir(changeWorktreeOf(world), { recursive: true });
   const pools = app.resolve(ModelPoolsToken);
   const created = await pools.addAgent({
     id: AGENT_ID,
@@ -199,6 +202,10 @@ export async function seedProject(
   if (!edited.ok) throw new Error(`model: ${edited.error.code}`);
   return { projectId: added.value.id, agentId };
 }
+
+/** Where the change `per-ip-cap` of the seeded project is opened. */
+export const changeWorktreeOf = (world: SessionWorld): string =>
+  join(world.dir, "ls_projects", "acme", "api", ".worktrees", "per-ip-cap");
 
 /** Creates and starts a change; returns its id. */
 export async function startChange(app: Scope, projectId: ProjectId): Promise<ChangeId> {

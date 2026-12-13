@@ -15,3 +15,4 @@ export {
   type RecordedLog,
   type RecordedSpan,
 } from "./testbed.ts";
+export { fakeAcpAgentCommand, type FakeAcpScenario, type FakeAcpTurn } from "./fake-agent.ts";
