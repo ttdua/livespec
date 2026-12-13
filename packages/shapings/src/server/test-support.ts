@@ -14,7 +14,7 @@ import {
   noopLogger,
 } from "@livespec/contracts/fakes";
 import { createTestStore } from "@livespec/store/testing";
-import type { Kysely, KyselyPlugin, PluginTransformQueryArgs, RootOperationNode } from "kysely";
+import type { Kysely, KyselyPlugin } from "kysely";
 import {
   FakeChangeCreator,
   FakePackPins,
@@ -52,21 +52,6 @@ export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
     },
   };
 }
-
-/** Throws on an insert or update of `table`: the unit fails after its earlier writes. */
-export const failOn = (table: string): KyselyPlugin => ({
-  transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
-    const node = args.node;
-    if (
-      (node.kind === "InsertQueryNode" || node.kind === "UpdateQueryNode") &&
-      JSON.stringify(node).includes(`"${table}"`)
-    ) {
-      throw new Error(`injected failure on ${table}`);
-    }
-    return node;
-  },
-  transformResult: async (args) => args.result,
-});
 
 /** Counts every query run through the repositories it builds. */
 export function countingRepos(): { repos: ShapingRepositoryFactory; count: () => number } {

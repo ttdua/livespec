@@ -270,6 +270,7 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
+  const stuckRequests = a.stuckRequests ?? inMemoryStuckRequests();
   const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
     db: r.resolve(StoreToken),
     repos: sqliteChangeRepositories,
@@ -288,7 +289,6 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
-  const stuckRequests = a.stuckRequests ?? inMemoryStuckRequests();
   const base = createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(

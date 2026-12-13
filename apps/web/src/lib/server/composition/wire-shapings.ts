@@ -76,6 +76,7 @@ export function bindShapings(
           });
           const unsubscribe = r
             .resolve(EventBusToken)
+            // `wake()` never rejects (store docs), so the floating promise needs no catch.
             .subscribe("shaping.approved", () => void dispatcher.wake());
           unsubscribers.set(dispatcher, unsubscribe);
           return dispatcher;

@@ -3,6 +3,7 @@ import { idOf } from "@livespec/contracts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { shapingFakesMigrations, type FakeDb } from "../fakes/index.ts";
 import { shapingsMigrations } from "../store/index.ts";
+import { failOn } from "../testing/fail-on.ts";
 import {
   P1,
   P2,
@@ -10,7 +11,6 @@ import {
   type Res,
   brief,
   codeOf,
-  failOn,
   inReview,
   issue,
   must,

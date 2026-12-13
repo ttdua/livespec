@@ -4,6 +4,7 @@ import {
   ManualClock,
   noopLogger,
   InMemoryEventBus,
+  InMemoryForge,
   noopTracer,
   InMemoryGit,
   SequentialIdGenerator,
@@ -25,8 +26,7 @@ import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
 import { shapingsMigrations } from "@livespec/shapings";
 import { fakeProjectForge } from "@livespec/mcp/testing";
-import { InMemoryForge } from "@livespec/contracts/fakes";
-import { failOn } from "../../../packages/shapings/src/server/test-support.ts";
+import { failOn } from "@livespec/shapings/testing";
 import { openStore } from "@livespec/store";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
@@ -1157,6 +1157,7 @@ describe("wireApp shapings", () => {
   const approvable = async (
     app: Awaited<ReturnType<typeof setup>>["app"],
     projectId: ProjectId,
+    brief: unknown = BRIEF,
   ) => {
     const shapings = app.resolve(ShapingsToken);
     const opened = await shapings.open(
@@ -1164,7 +1165,7 @@ describe("wireApp shapings", () => {
       "agent",
     );
     if (!opened.ok) throw new Error(opened.error.code);
-    const submitted = await shapings.submitBrief(opened.value.id, BRIEF, "agent");
+    const submitted = await shapings.submitBrief(opened.value.id, brief, "agent");
     if (!submitted.ok) throw new Error(submitted.error.code);
     return opened.value.id;
   };
@@ -1289,9 +1290,14 @@ describe("wireApp shapings", () => {
     expect(two.value.state.stage).toBe("queued");
     const raised = await settings.change(lowered.value.version, { limits: { shapingSessions: 2 } });
     if (!raised.ok) throw new Error(raised.error.code);
-    await Bun.sleep(50);
-    const detail = await shapings.get(two.value.id);
-    expect(detail.ok && detail.value.state.stage).toBe("active");
+    const deadline = Date.now() + 2000;
+    let stage = "";
+    while (stage !== "active" && Date.now() < deadline) {
+      const detail = await shapings.get(two.value.id);
+      stage = detail.ok ? detail.value.state.stage : "";
+      if (stage !== "active") await Bun.sleep(10);
+    }
+    expect(stage).toBe("active");
     await app.dispose();
   }, 5000);
 
@@ -1299,18 +1305,36 @@ describe("wireApp shapings", () => {
     const ts = await createTestStore<AppDatabase>({ modules: MODULES });
     await using _ts = ts;
     let armed = false;
-    const failing = failOn("shaping_board");
+    let failTable = "shaping_board";
+    const changeInserts: string[] = [];
     const store = ts.db.withPlugin({
-      transformQuery: (args) => (armed ? failing.transformQuery(args) : args.node),
+      transformQuery: (args) => {
+        if (!armed) return args.node;
+        if (
+          args.node.kind === "InsertQueryNode" &&
+          JSON.stringify(args.node.into).includes('"change"')
+        ) {
+          changeInserts.push("change");
+        }
+        return failOn(failTable).transformQuery(args);
+      },
       transformResult: async (args) => args.result,
     });
     const { app, bus, projectId } = await setup({ ts, store });
-    const id = await approvable(app, projectId);
+    const twoChanges = {
+      ...BRIEF,
+      changes: [BRIEF.changes[0], { ...BRIEF.changes[0], base: "per-user-cap", covers: [] }],
+    };
+    const id = await approvable(app, projectId, twoChanges);
     const changes = app.resolve(ChangesToken);
     const before = await changes.boardVersion(projectId);
     const published = bus.published.length;
     armed = true;
-    await expect(app.resolve(ShapingsToken).approve(id, "user")).rejects.toThrow("injected");
+    await expect(app.resolve(ShapingsToken).approve(id, "user")).rejects.toThrow(
+      "injected failure on shaping_board",
+    );
+    // Both changes were inserted in the unit before its last write failed.
+    expect(changeInserts).toEqual(["change", "change"]);
     expect(await changes.listChanges(projectId)).toEqual([]);
     expect(await changes.boardVersion(projectId)).toBe(before);
     expect(await ts.db.selectFrom("store_effects").selectAll().execute()).toEqual([]);
