@@ -35,6 +35,7 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
 import {
@@ -71,6 +72,8 @@ import {
   UsageToken,
   PacksToken,
   ChangesToken,
+  EffectDispatcherToken,
+  ShapingsToken,
   ProjectsToken,
   ReferenceSearchToken,
   SessionPoolToken,
@@ -192,6 +195,8 @@ describe("composeApp", () => {
     app.resolve(SkillLibraryToken);
     app.resolve(PacksToken);
     expect(await app.resolve(ChangesToken).boardVersion(idOf("project", "p"))).toBe(0);
+    expect(await app.resolve(ShapingsToken).shapingsVersion(idOf("project", "p"))).toBe(0);
+    app.resolve(EffectDispatcherToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
       entries: [],
@@ -632,6 +637,33 @@ describe("composeApp", () => {
     await store.destroy();
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("sessions").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("Data directory from before the shapings migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("shaping").selectAll().execute();
     expect(rows).toEqual([]);
   });
 

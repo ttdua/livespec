@@ -2,6 +2,7 @@ import {
   createChangeHolderSource,
   createChangesService,
   sqliteChangeRepositories,
+  type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
   type PhaseExitCheck,
@@ -89,6 +90,7 @@ import {
   fsSkillLinks,
   gitLinkExcludes,
 } from "@livespec/skills/server";
+import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -118,6 +120,7 @@ import {
   DialogDraftsToken,
   DialogItemSourcesToken,
   DurableDocsToken,
+  EffectDispatcherToken,
   EventBusToken,
   ForgeConnectionsToken,
   GitToken,
@@ -162,8 +165,9 @@ import {
 import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
+import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 
-export interface AppAdapters {
+export interface AppAdapters extends ShapingAdapters {
   store: Store;
   clock: Clock;
   ids: IdGenerator;
@@ -182,7 +186,7 @@ export interface AppAdapters {
   referenceSources?: readonly ItemSource<AppDatabase>[];
   /** Absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
-  /** Absent → `unavailable` answers from `read_forge`. */
+  /** Absent → `unavailable` answers from `read_forge` and the Shaping forge effects. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
   agentProbe?: AgentProbe;
@@ -202,7 +206,7 @@ export interface AppAdapters {
   telemetry?: DaemonTelemetry;
   /** Absent → pi's model catalog. */
   priceCatalog?: PriceCatalog;
-  /** Absent → the default timer-based scheduler. */
+  /** Absent → the default timer-based scheduler (retention sweep and effects dispatcher). */
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
@@ -241,6 +245,7 @@ export function wireApp(a: AppAdapters): Scope {
   const packsRepo = sqlitePacksRepository(a.store);
   const holderSources = [
     createChangeHolderSource(sqliteChangeRepositories(a.store)),
+    createShapingHolderSource(sqliteShapingRepositories(a.store)),
     ...(a.holderSources ?? []),
   ];
   attachProjectors(a.store, [
@@ -265,6 +270,25 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
+  const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
+    db: r.resolve(StoreToken),
+    repos: sqliteChangeRepositories,
+    flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
+    projects: projectRulesOf(r.resolve(ProjectsToken)),
+    deltas: specDeltasOf(r.resolve(DurableDocsToken)),
+    gates: a.gateStatus ?? noGateStatus,
+    exitChecks: a.phaseExitChecks ?? [],
+    signals: a.statusSignals ?? [],
+    sessions: a.mainSessions ?? poolMainSessionsOf(r),
+    inputs: inputSinkOf(r.resolve(InputQueueToken)),
+    stuck: stuckRequests,
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  });
+  const stuckRequests = a.stuckRequests ?? inMemoryStuckRequests();
   const base = createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
@@ -314,26 +338,7 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       ChangesToken,
-      singleton((r) =>
-        createChangesService({
-          db: r.resolve(StoreToken),
-          repos: sqliteChangeRepositories,
-          flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
-          projects: projectRulesOf(r.resolve(ProjectsToken)),
-          deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-          gates: a.gateStatus ?? noGateStatus,
-          exitChecks: a.phaseExitChecks ?? [],
-          signals: a.statusSignals ?? [],
-          sessions: a.mainSessions ?? poolMainSessionsOf(r),
-          inputs: inputSinkOf(r.resolve(InputQueueToken)),
-          stuck: a.stuckRequests ?? inMemoryStuckRequests(),
-          clock: r.resolve(ClockToken),
-          ids: r.resolve(IdGeneratorToken),
-          bus: r.resolve(EventBusToken),
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
-      ),
+      singleton((r) => createChangesService(changesDepsOf(r))),
     )
     .bind(
       AppSettingsToken,
@@ -585,5 +590,21 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindSessions(registry, a, inputsDeps).build();
+  return bindShapings(bindSessions(registry, a, inputsDeps), a, changesDepsOf).build();
+}
+
+/**
+ * Retries every effect left `failed` by an earlier run (the forge may have been unreachable),
+ * then starts the effects dispatcher; an app-start step.
+ */
+export async function startEffects(scope: Resolver): Promise<void> {
+  const dispatcher = scope.resolve(EffectDispatcherToken);
+  const failed = await scope
+    .resolve(StoreToken)
+    .selectFrom("store_effects")
+    .select("id")
+    .where("state", "=", "failed")
+    .execute();
+  for (const { id } of failed) await dispatcher.retryFailed(id);
+  await dispatcher.start();
 }

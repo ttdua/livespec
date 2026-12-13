@@ -35,6 +35,7 @@
     "@livespec/references": "workspace:*",
     "@livespec/repo-git": "workspace:*",
     "@livespec/session-pool": "workspace:*",
+    "@livespec/shapings": "workspace:*",
     "@livespec/skills": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",

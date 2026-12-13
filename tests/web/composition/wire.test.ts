@@ -8,7 +8,7 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { idOf, type DomainEvent, type VerifyPort } from "@livespec/contracts";
+import { idOf, type DomainEvent, type ProjectId, type VerifyPort } from "@livespec/contracts";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
@@ -23,6 +23,11 @@ import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
+import { shapingsMigrations } from "@livespec/shapings";
+import { fakeProjectForge } from "@livespec/mcp/testing";
+import { InMemoryForge } from "@livespec/contracts/fakes";
+import { failOn } from "../../../packages/shapings/src/server/test-support.ts";
+import { openStore } from "@livespec/store";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
@@ -44,6 +49,8 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   AttentionSourceToken,
+  EffectDispatcherToken,
+  ShapingsToken,
   ClockToken,
   DialogDraftsToken,
   DeciderListToken,
@@ -82,7 +89,7 @@ import {
   type AppDatabase,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
 const MODULES = [
   forgeMigrations,
@@ -99,6 +106,7 @@ const MODULES = [
   mcpLibraryMigrations,
   dialogsMigrations,
   changesMigrations,
+  shapingsMigrations,
 ];
 
 describe("wireApp", () => {
@@ -1073,5 +1081,243 @@ describe("wireApp changes", () => {
     expect(inputs[0]?.class).toBe("instruction");
     expect(inputs[0]?.idempotencyKey).toBe(`change:${changeId}:context`);
     await app.dispose();
+  }, 5000);
+});
+
+describe("wireApp shapings", () => {
+  const REPO = { host: "github.com", owner: "acme", name: "api" };
+  const BRIEF = {
+    decisions: ["cap it"],
+    changes: [
+      {
+        base: "per-ip-cap",
+        intent: "Cap requests per IP",
+        scope: "api",
+        outOfScope: "ui",
+        covers: [1],
+      },
+    ],
+  };
+  const issueSource = { kind: "issue", number: 1, version: "v1", title: "Cap per IP" };
+
+  const setup = async (
+    opts: {
+      withForge?: boolean;
+      store?: Store;
+      ts?: Awaited<ReturnType<typeof createTestStore<AppDatabase>>>;
+      scheduler?: ManualScheduler;
+      clock?: ManualClock;
+      /** The project already stored in `ts`. */
+      existing?: boolean;
+    } = {},
+  ) => {
+    const ts = opts.ts ?? (await createTestStore<AppDatabase>({ modules: MODULES }));
+    const clock = opts.clock ?? new ManualClock(new Date(0));
+    const forge = new InMemoryForge({ marker: "<!-- m -->", clock });
+    forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
+    const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
+    if (!created.ok) throw new Error("fixture issue");
+    const bus = new InMemoryEventBus();
+    const app = wireApp({
+      bus,
+      store: opts.store ?? ts.db,
+      clock,
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      mainSessions: new FakeMainSessions(),
+      ...(opts.withForge === false
+        ? {}
+        : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
+      ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
+    });
+    if (opts.existing === true) {
+      const [only] = await app.resolve(ProjectsToken).list();
+      if (only === undefined) throw new Error("no stored project");
+      return { ts, app, bus, forge, clock, projectId: only.id };
+    }
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    await installBundledPacks(app.resolve(PacksToken));
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", ...REPO },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    return { ts, app, bus, forge, clock, projectId: added.value.id };
+  };
+
+  const approvable = async (
+    app: Awaited<ReturnType<typeof setup>>["app"],
+    projectId: ProjectId,
+  ) => {
+    const shapings = app.resolve(ShapingsToken);
+    const opened = await shapings.open(
+      { projectId, title: "Cap", sources: [issueSource] },
+      "agent",
+    );
+    if (!opened.ok) throw new Error(opened.error.code);
+    const submitted = await shapings.submitBrief(opened.value.id, BRIEF, "agent");
+    if (!submitted.ok) throw new Error(submitted.error.code);
+    return opened.value.id;
+  };
+
+  const otherPack = async (app: Awaited<ReturnType<typeof setup>>["app"]) => {
+    const installed = await app.resolve(PacksToken).install({
+      source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
+      snapshot: {
+        revision: "r1",
+        files: [
+          file(
+            "manifest.yaml",
+            "name: other\nphases:\n  - id: build\n    kind: build\n    gate: self\n    checks: []\n    skills:\n      main:\n        required: [a]\n        optional: []\n    subagents: []\n    fragments: {}\nloops: {}\nlimits: {}\n",
+          ),
+          file("skills/a/SKILL.md", skillMd("a")),
+        ],
+      },
+    });
+    expect(installed.ok).toBe(true);
+  };
+
+  test("open Shaping holds the project's pack", async () => {
+    const { ts, app, projectId } = await setup();
+    await using _ts = ts;
+    await otherPack(app);
+    const shapings = app.resolve(ShapingsToken);
+    const opened = await shapings.open(
+      { projectId, title: "Cap", sources: [issueSource] },
+      "agent",
+    );
+    if (!opened.ok) throw new Error(opened.error.code);
+    const refused = await app.resolve(ProjectsToken).changeSettings(projectId, 1, {
+      workflowPack: "other",
+    });
+    expect(!refused.ok && refused.error.code).toBe("pack-switch-refused");
+    expect(JSON.stringify(!refused.ok && refused.error)).toContain(opened.value.id);
+    await app.dispose();
+  }, 5000);
+
+  test("approved Shaping reaches the forge through the outbox", async () => {
+    const { ts, app, forge, projectId } = await setup();
+    await using _ts = ts;
+    const id = await approvable(app, projectId);
+    const approved = await app.resolve(ShapingsToken).approve(id, "user");
+    if (!approved.ok) throw new Error(approved.error.code);
+    const listed = await app.resolve(ChangesToken).listChanges(projectId);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]?.shapingId).toBe(id);
+    await app.resolve(EffectDispatcherToken).runDue();
+    const issue = await forge.getIssue(REPO, 1);
+    if (!issue.ok) throw new Error(issue.error.code);
+    expect(issue.value.labels).toEqual([`livespec:${listed[0]?.name}`]);
+    expect(issue.value.comments).toHaveLength(1);
+    await app.dispose();
+  }, 5000);
+
+  test("effects dispatcher stops on dispose", async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    await using _ts = ts;
+    const order: string[] = [];
+    const destroy = ts.db.destroy.bind(ts.db);
+    ts.db.destroy = async () => {
+      order.push("store");
+      await destroy();
+    };
+    const { app } = await setup({ ts });
+    const dispatcher = app.resolve(EffectDispatcherToken);
+    const stop = dispatcher.stop.bind(dispatcher);
+    dispatcher.stop = async () => {
+      order.push("stop");
+      await stop();
+    };
+    await app.dispose();
+    expect(order).toEqual(["stop", "store"]);
+  }, 5000);
+
+  test("failed forge effects are retried at the next start", async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    await using _ts = ts;
+    const clock = new ManualClock(new Date(0));
+    const first = await setup({ ts, clock, withForge: false });
+    const id = await approvable(first.app, first.projectId);
+    const approved = await first.app.resolve(ShapingsToken).approve(id, "user");
+    if (!approved.ok) throw new Error(approved.error.code);
+    const dispatcher = first.app.resolve(EffectDispatcherToken);
+    for (const wait of [0, 1000, 2000]) {
+      clock.advance(wait);
+      await dispatcher.runDue();
+    }
+    const failed = await ts.db
+      .selectFrom("store_effects")
+      .select("id")
+      .where("state", "=", "failed")
+      .execute();
+    expect(failed.length).toBeGreaterThan(0);
+    await first.app.dispose();
+
+    const reopened = openStore<AppDatabase>(ts.path);
+    const second = await setup({ ts, clock, store: reopened, existing: true });
+    const again = await second.app.resolve(ShapingsToken).get(id);
+    expect(again.ok).toBe(true);
+    await startEffects(second.app);
+    await second.app.resolve(EffectDispatcherToken).runDue();
+    const issue = await second.forge.getIssue(REPO, 1);
+    if (!issue.ok) throw new Error(issue.error.code);
+    expect(issue.value.labels).toHaveLength(1);
+    expect(issue.value.comments).toHaveLength(1);
+    await second.app.dispose();
+  }, 10000);
+
+  test("settings change activates queued Shapings", async () => {
+    const { ts, app, projectId } = await setup();
+    await using _ts = ts;
+    const settings = app.resolve(AppSettingsToken);
+    const current = await settings.get();
+    const lowered = await settings.change(current.version, { limits: { shapingSessions: 1 } });
+    if (!lowered.ok) throw new Error(lowered.error.code);
+    const shapings = app.resolve(ShapingsToken);
+    const one = await shapings.open({ projectId, title: "A", sources: [issueSource] }, "agent");
+    const two = await shapings.open({ projectId, title: "B", sources: [issueSource] }, "agent");
+    if (!one.ok || !two.ok) throw new Error("open");
+    expect(two.value.state.stage).toBe("queued");
+    const raised = await settings.change(lowered.value.version, { limits: { shapingSessions: 2 } });
+    if (!raised.ok) throw new Error(raised.error.code);
+    await Bun.sleep(50);
+    const detail = await shapings.get(two.value.id);
+    expect(detail.ok && detail.value.state.stage).toBe("active");
+    await app.dispose();
+  }, 5000);
+
+  test("a failed approval leaves no change in the changes service", async () => {
+    const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    await using _ts = ts;
+    let armed = false;
+    const failing = failOn("shaping_board");
+    const store = ts.db.withPlugin({
+      transformQuery: (args) => (armed ? failing.transformQuery(args) : args.node),
+      transformResult: async (args) => args.result,
+    });
+    const { app, bus, projectId } = await setup({ ts, store });
+    const id = await approvable(app, projectId);
+    const changes = app.resolve(ChangesToken);
+    const before = await changes.boardVersion(projectId);
+    const published = bus.published.length;
+    armed = true;
+    await expect(app.resolve(ShapingsToken).approve(id, "user")).rejects.toThrow("injected");
+    expect(await changes.listChanges(projectId)).toEqual([]);
+    expect(await changes.boardVersion(projectId)).toBe(before);
+    expect(await ts.db.selectFrom("store_effects").selectAll().execute()).toEqual([]);
+    expect(bus.published.slice(published).some((e) => e.type === "change.created")).toBe(false);
+    armed = false;
+    const declined = await app.resolve(ShapingsToken).decline(id, "no", "user");
+    expect(declined.ok).toBe(true);
+    expect(await changes.listChanges(projectId)).toEqual([]);
   }, 5000);
 });

@@ -37,6 +37,7 @@ import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { shapingsMigrations } from "@livespec/shapings";
 import { usageMigrations } from "@livespec/usage";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
 import {
@@ -67,6 +68,7 @@ export const SESSION_MODULES = [
   dialogsMigrations,
   changesMigrations,
   sessionsMigrations,
+  shapingsMigrations,
 ];
 
 export const AGENT_ID = "pool-agent";
