@@ -26,9 +26,9 @@ Blocked by: 1
 
 Blocked by: 3
 
-- [ ] 4.1 Repository port and the `shapings` migration set (tables `shaping`, `shaping_source`, `shaping_related_issue`, `shaping_finding`, `shaping_step`, `shaping_board`)
-- [ ] 4.2 SQLite repository with fixed-query list reads and optimistic saves
-- [ ] 4.3 In-memory repository in `fakes` and the repository contract suite in `testing`, run against both
+- [x] 4.1 Repository port and the `shapings` migration set (tables `shaping`, `shaping_source`, `shaping_related_issue`, `shaping_finding`, `shaping_step`, `shaping_board`)
+- [x] 4.2 SQLite repository with fixed-query list reads and optimistic saves
+- [x] 4.3 In-memory repository in `fakes` and the repository contract suite in `testing`, run against both
 
 ## 5. Shapings service: atomic commands, effects and reads
 
