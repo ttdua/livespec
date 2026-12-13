@@ -5,8 +5,6 @@ export type Decided = { readonly model: ModelRef; readonly effort: Effort };
 
 /** What the opener asked for that the stored session row does not keep. */
 export type LaunchIntent = {
-  readonly userModel?: ModelRef;
-  readonly userEffort?: Effort;
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
   /** Kept until the launch succeeds, so a launch waiting for a slot decides once. */
   readonly decided?: Decided;

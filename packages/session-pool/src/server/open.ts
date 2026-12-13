@@ -44,11 +44,7 @@ export async function openSession(
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
-      core.intents.set(stored.session.id, {
-        ...(r.userModel === undefined ? {} : { userModel: r.userModel }),
-        ...(r.userEffort === undefined ? {} : { userEffort: r.userEffort }),
-        ...(r.pack === undefined ? {} : { pack: r.pack }),
-      });
+      core.intents.set(stored.session.id, r.pack === undefined ? {} : { pack: r.pack });
       core.scheduler.requestLaunch(stored.session.id, launchOrderOf(stored.session));
       core.kick();
     }

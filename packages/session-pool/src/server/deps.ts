@@ -65,8 +65,6 @@ export type OpenSessionRequest = {
   /** Main and Shaping sessions: makes `open` idempotent per generation. */
   readonly generation?: number;
   readonly taskId: string;
-  readonly userModel?: ModelRef;
-  readonly userEffort?: Effort;
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
 };
 

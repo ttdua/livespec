@@ -26,14 +26,6 @@ describe("launch", () => {
     expect(bed.decider.requests).toHaveLength(1);
   });
 
-  test("User model skips the decider", async () => {
-    bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b" }] });
-    const id = await openOk(bed, mainRequest({ userModel: modelRef("model-b") }));
-    await until(idle(id));
-    expect(bed.decider.requests).toHaveLength(0);
-    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
-  });
-
   test("Every decider fails", async () => {
     bed = await createBed({ models: [{ id: "model-a" }] });
     bed.decider.stallNext("session");
@@ -65,16 +57,17 @@ describe("launch", () => {
     await until(idle(id));
   });
 
-  test("Effort is clamped and the user's effort wins", async () => {
+  test("Effort is clamped", async () => {
     bed = await createBed({
-      models: [{ id: "model-a", levels: ["low", "medium", "high", "xhigh"] }],
+      models: [
+        { id: "model-a", levels: ["low", "medium", "high", "xhigh"] },
+        { id: "model-b", levels: ["low", "medium"] },
+      ],
     });
-    const clamped = await openOk(bed, mainRequest({ userEffort: "max", generation: 1 }));
-    const chosen = await openOk(bed, mainRequest({ userEffort: "low", generation: 2 }));
+    bed.decider.answerNext("session", { model: modelRef("model-b"), effort: "high", reason: "x" });
+    const clamped = await openOk(bed, mainRequest({ generation: 1 }));
     await until(idle(clamped));
-    await until(idle(chosen));
-    expect(bed.port.requestOf(clamped)?.effort).toBe("xhigh");
-    expect(bed.port.requestOf(chosen)?.effort).toBe("low");
+    expect(bed.port.requestOf(clamped)?.effort).toBe("medium");
   });
 
   test("Created and failed sessions publish events", async () => {

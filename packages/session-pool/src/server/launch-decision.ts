@@ -9,7 +9,7 @@ import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import type { Decided, LaunchIntent } from "./intents.ts";
+import type { Decided } from "./intents.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
 
@@ -61,11 +61,7 @@ function request(
 }
 
 /** `undefined`: no eligible candidate, the session stays pending. */
-export async function decideLaunch(
-  core: PoolCore,
-  r: SessionRecord,
-  intent: LaunchIntent,
-): Promise<Decided | undefined> {
+export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Decided | undefined> {
   const { deps } = core;
   const settings = await deps.projects.settings(r.projectId);
   const raw = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
@@ -79,27 +75,25 @@ export async function decideLaunch(
     recentScores: [],
   });
   if (!rules.ok) return undefined;
-  let chosen: Decided = { model: rules.value.model, effort: rules.value.effort };
-  if (intent.userModel === undefined) {
-    const req = request(r, settings, candidates);
-    const ctx: DecisionContext = {
-      projectId: r.projectId,
-      ...(r.subject.kind === "change" ? { changeId: r.subject.id } : {}),
-      sessionId: r.id,
-      mode: settings.mode,
-      riskSignals: [],
-      supportedEfforts: req.offeredEfforts,
-      sessionKind: sessionKind(r),
-      breaksCache: false,
-      current: "medium",
-      highest: "max",
-    };
-    const decided = await deps.deciders.decideSession(req, ctx, () => rules.value);
-    if (decided.ok)
-      chosen = { model: decided.value.value.model, effort: decided.value.value.effort };
-  } else {
-    chosen = { model: intent.userModel, effort: chosen.effort };
-  }
+  let chosen: Pick<Decided, "model" | "effort"> = {
+    model: rules.value.model,
+    effort: rules.value.effort,
+  };
+  const req = request(r, settings, candidates);
+  const ctx: DecisionContext = {
+    projectId: r.projectId,
+    ...(r.subject.kind === "change" ? { changeId: r.subject.id } : {}),
+    sessionId: r.id,
+    mode: settings.mode,
+    riskSignals: [],
+    supportedEfforts: req.offeredEfforts,
+    sessionKind: sessionKind(r),
+    breaksCache: false,
+    current: "medium",
+    highest: "max",
+  };
+  const decided = await deps.deciders.decideSession(req, ctx, () => rules.value);
+  if (decided.ok) chosen = { model: decided.value.value.model, effort: decided.value.value.effort };
   const offered = await deps.pools.offeredEfforts(chosen.model);
-  return { model: chosen.model, effort: clampEffort(intent.userEffort ?? chosen.effort, offered) };
+  return { model: chosen.model, effort: clampEffort(chosen.effort, offered) };
 }

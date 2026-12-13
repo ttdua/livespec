@@ -33,9 +33,9 @@ async function created(core: PoolCore, rec: SessionRecord): Promise<void> {
 
 /** The decision of this launch: kept from an earlier wait, or asked once and kept. */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
-  const intent = core.intents.get(rec.id);
-  if (intent.decided !== undefined) return intent.decided;
-  const decided = await decideLaunch(core, rec, intent);
+  const kept = core.intents.get(rec.id).decided;
+  if (kept !== undefined) return kept;
+  const decided = await decideLaunch(core, rec);
   if (decided !== undefined) core.intents.keepDecision(rec.id, decided);
   return decided;
 }
