@@ -1,9 +1,8 @@
 import type { Kysely } from "kysely";
+import { GATE_KIND_LIST } from "../domain/request.ts";
 import type { RequestRepository } from "../server/ports.ts";
 import { requestToRow, roundToRow, rowToMessage, rowToRequest, rowToRound } from "./rows.ts";
 import type { RequestsTables } from "./schema.ts";
-
-const GATE_KINDS = ["shaping-review", "define-gate", "plan-gate", "ship-gate"];
 
 export function sqliteRequestRepository(db: Kysely<RequestsTables>): RequestRepository {
   const requests = () => db.selectFrom("request").selectAll();
@@ -23,19 +22,20 @@ export function sqliteRequestRepository(db: Kysely<RequestsTables>): RequestRepo
       return row === undefined ? undefined : rowToRequest(row);
     },
     async openGate(kind, changeId, phaseId, iteration) {
-      const row = await requests()
-        .where("kind", "=", kind)
-        .where("change_id", "=", changeId)
-        .where("phase_id", "=", phaseId)
-        .where("iteration", "=", iteration)
-        .where("is_open", "=", 1)
-        .executeTakeFirst();
+      const row = await oldestFirst(
+        requests()
+          .where("kind", "=", kind)
+          .where("change_id", "=", changeId)
+          .where("phase_id", "=", phaseId)
+          .where("iteration", "=", iteration)
+          .where("is_open", "=", 1),
+      ).executeTakeFirst();
       return row === undefined ? undefined : rowToRequest(row);
     },
     async gates(changeId, phaseId, iteration) {
       const rows = await oldestFirst(
         requests()
-          .where("kind", "in", GATE_KINDS)
+          .where("kind", "in", GATE_KIND_LIST)
           .where("change_id", "=", changeId)
           .where("phase_id", "=", phaseId)
           .where("iteration", "=", iteration),

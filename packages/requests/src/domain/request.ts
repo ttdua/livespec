@@ -124,12 +124,13 @@ export type EvidenceResolution = Readonly<{
 }>;
 
 /** Gate kinds take no options from the caller; the application sets `approve`. */
-export const GATE_KINDS: ReadonlySet<RequestKind> = new Set<RequestKind>([
+export const GATE_KIND_LIST = [
   "shaping-review",
   "define-gate",
   "plan-gate",
   "ship-gate",
-]);
+] as const satisfies readonly RequestKind[];
+export const GATE_KINDS: ReadonlySet<RequestKind> = new Set<RequestKind>(GATE_KIND_LIST);
 export const GATE_PHASE_KIND: Readonly<Partial<Record<RequestKind, PhaseKind>>> = {
   "define-gate": "specify",
   "plan-gate": "plan",

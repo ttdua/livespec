@@ -19,3 +19,21 @@ export {
 } from "./domain/rounds.ts";
 export { decideDiscuss, decideReply } from "./domain/thread.ts";
 export { gateFindingsRefusal } from "./domain/findings.ts";
+export {
+  requestsMigrations,
+  sqliteRequestRepositories,
+  type RequestsTables,
+} from "./store/index.ts";
+export type * from "./server/ports.ts";
+export type { RequestsServiceDeps } from "./server/deps.ts";
+export {
+  createRequestsService,
+  type IterationStuck,
+  type OpenBlocking,
+  type RequestQueries,
+  type RequestsService,
+  type StuckAnswer,
+} from "./server/requests-service.ts";
+export type { RequestRow, RequestView } from "./server/reads.ts";
+export { attachRequestLifecycle } from "./server/lifecycle.ts";
+export { requestItemSource } from "./server/item-source.ts";
