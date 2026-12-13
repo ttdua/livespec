@@ -5,4 +5,4 @@
 {"on":"steer","data":{"disposition":"queued"}}
 {"on":"get_session_stats","data":{}}
 {"__turn__":[{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"working"}},{"__wait_for__":"steer"},{"type":"agent_settled","aborted":false}]}
-{"__turn__":[{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"next run"}},{"type":"agent_settled","aborted":false}]}
+{"__turn__":[{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"again"}]}},{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"late"}]}},{"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"next run"}},{"type":"agent_settled","aborted":false}]}
