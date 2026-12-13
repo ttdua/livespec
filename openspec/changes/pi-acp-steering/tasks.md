@@ -44,9 +44,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Update `crates/pi-acp/README.md`:
+- [x] 3.1 Update `crates/pi-acp/README.md`:
   - `initialize` result (`_meta.steering`);
   - a new "Steering" section with the wire shape, the outcomes, the `user_message_chunk` read signal, the end-of-turn cleanup, and the errors (`-32602`, `-32002`, `-32005`);
   - the known limits: `one-at-a-time` steering mode left unchanged, and the FIFO mapping with extension-injected user messages;
   - the Config options note (line ~127) that mentions steering
-- [ ] 3.2 Run `bun run check` and `cargo test --workspace`; fix lint and format findings
+- [x] 3.2 Run `bun run check` and `cargo test --workspace`; fix lint and format findings
