@@ -8,7 +8,7 @@ import {
   stateOf,
   until,
   USAGE,
-} from "./support.ts";
+} from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {

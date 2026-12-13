@@ -1,6 +1,6 @@
 import { idOf, type SessionId } from "@livespec/contracts";
-import type { Milestone, OpenSessionRequest } from "./deps.ts";
-import { PROJECT, type Bed } from "../testing/index.ts";
+import type { Milestone, OpenSessionRequest } from "../server/deps.ts";
+import { PROJECT, type Bed } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");
 

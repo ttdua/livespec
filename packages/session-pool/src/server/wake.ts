@@ -23,8 +23,12 @@ export function serveWake(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
       purpose,
     });
     if (!slot.ok) return "waiting";
-    const delivered = await deliverNow(core, rec);
-    if (delivered === 0) deps.pools.slots.release(s);
+    let delivered = 0;
+    try {
+      delivered = await deliverNow(core, rec);
+    } finally {
+      if (delivered === 0) deps.pools.slots.release(s);
+    }
     return "served";
   });
 }

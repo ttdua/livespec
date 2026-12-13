@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createBed, type Bed } from "../testing/index.ts";
-import { enqueueOk, mainRequest, openIdle, stateOf, until } from "./support.ts";
+import { enqueueOk, mainRequest, openIdle, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -18,7 +18,6 @@ describe("input delivery", () => {
     await until(() => bed.port.delivered(id).length === 2);
     expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["start", "also this"]);
     bed.port.finishTurn(id);
-    await until(async () => (await bed.queue.get(signal.id)).ok);
     await until(async () => {
       const got = await bed.queue.get(signal.id);
       return got.ok && got.value.state === "read";

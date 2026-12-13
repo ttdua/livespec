@@ -1,4 +1,4 @@
-import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
+import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { launchOrderOf } from "./open.ts";
@@ -33,5 +33,3 @@ export async function reopen(
     return err(domainError("unavailable", "the successor session could not be stored"));
   }
 }
-
-export type { SessionId };

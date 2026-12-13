@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { createBed, PROJECT, type Bed } from "../testing/index.ts";
 import { poolMainSessions } from "./main-sessions.ts";
-import { CHANGE, enqueueOk, mainRequest, stateOf, until } from "./support.ts";
+import { CHANGE, enqueueOk, mainRequest, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {

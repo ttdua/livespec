@@ -2,7 +2,6 @@ import {
   domainError,
   err,
   ok,
-  type AgentId,
   type CreateSessionRequest,
   type DomainError,
   type Effort,
@@ -117,5 +116,3 @@ export async function assemble(
   const warnings = plan.value.skipped.map((s) => `server ${s.name} skipped: ${s.reason}`);
   return ok({ request, warnings });
 }
-
-export type { AgentId };

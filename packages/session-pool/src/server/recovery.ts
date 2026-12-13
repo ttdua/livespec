@@ -1,3 +1,4 @@
+import { ok } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
 import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
@@ -6,37 +7,32 @@ import { endSession } from "./ending.ts";
 import { launchOrderOf } from "./open.ts";
 import { reopen } from "./reopen.ts";
 import { tracedCommand } from "./traced.ts";
-import { ok } from "@livespec/contracts";
 import { watchSession } from "./watch.ts";
 
 async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Promise<void> {
   const { deps } = core;
-  const failed = async (code: string) => {
-    deps.logger.warn("session resume failed", { sessionId: rec.id, code });
-    await endSession(core, rec, { event: "agent-exited", reason: "failed" });
-  };
   const agentId = rec.agentId;
   const model = rec.model;
   const effort = rec.effort;
   const agentSessionId = rec.agentSessionId;
   if (agentId === null || model === null || effort === null || agentSessionId === null) {
-    await forceFail(core, rec);
+    await failResume(core, rec, "incomplete-row");
     return;
   }
   const agent = (await deps.pools.listAgents()).find((a) => a.id === agentId);
   if (agent === undefined) {
-    await forceFail(core, rec);
+    await failResume(core, rec, "agent-missing");
     return;
   }
   const assembled = await assemble(core, { rec, agent, model, effort, intent: {} }, origin);
   if (!assembled.ok) {
-    await forceFail(core, rec);
+    await failResume(core, rec, assembled.error.code);
     return;
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
   const resumed = await deps.port.resume({ ...request, agentSessionId });
   if (!resumed.ok) {
-    await failed(resumed.error.code);
+    await failResume(core, rec, resumed.error.code);
     return;
   }
   await deps.repo.setState(rec.id, "idle");
@@ -45,9 +41,9 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
   void scheduleDelivery(core, rec.id);
 }
 
-/** A stored session that cannot even be assembled again fails like a refused resume. */
-async function forceFail(core: PoolCore, rec: SessionRecord): Promise<void> {
-  core.deps.logger.warn("session cannot be resumed", { sessionId: rec.id });
+/** A session that cannot be resumed, for whatever reason, becomes `failed`; its Inputs stay. */
+async function failResume(core: PoolCore, rec: SessionRecord, code: string): Promise<void> {
+  core.deps.logger.warn("session resume failed", { sessionId: rec.id, code });
   await endSession(core, rec, { event: "agent-exited", reason: "failed" });
 }
 

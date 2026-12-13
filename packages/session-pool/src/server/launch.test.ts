@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err } from "@livespec/contracts";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
-import { mainRequest, openOk, scoutRequest, stateOf, until } from "./support.ts";
+import { mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {

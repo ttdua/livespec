@@ -2,7 +2,6 @@ import {
   EFFORTS,
   type Effort,
   type ModelCandidate,
-  type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
@@ -10,9 +9,7 @@ import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import type { LaunchIntent } from "./intents.ts";
-
-export type Decided = { readonly model: ModelRef; readonly effort: Effort };
+import type { Decided, LaunchIntent } from "./intents.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
 

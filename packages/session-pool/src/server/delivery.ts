@@ -1,7 +1,7 @@
 import type { SessionId } from "@livespec/contracts";
-import { wakes } from "@livespec/inputs";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
+import { wakingInputs } from "./queued.ts";
 import { applyMilestone, firstOpenMilestone } from "./milestones.ts";
 
 /** Hands the session's queued Inputs to the port: a running session at once, an idle one after its slot is held. */
@@ -38,8 +38,7 @@ export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
         return;
       }
       if (rec.state !== "idle") return;
-      const queued = await core.deps.queue.list({ sessionId: s }, { states: ["queued"] });
-      if (!queued.some((i) => wakes(i.class))) return;
+      if ((await wakingInputs(core, s)).length === 0) return;
       core.scheduler.requestWake(s, rec.warmUntil);
       core.kick();
     })

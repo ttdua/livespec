@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createBed, type Bed } from "../testing/index.ts";
-import { enqueueOk, openIdle, openOk, scoutRequest, stateOf, until } from "./support.ts";
+import { enqueueOk, openIdle, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {

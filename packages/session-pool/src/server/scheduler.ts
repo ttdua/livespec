@@ -1,4 +1,4 @@
-import type { Clock, SessionId } from "@livespec/contracts";
+import type { Clock, Logger, SessionId } from "@livespec/contracts";
 import { nextToServe, type LaunchOrder, type Waiting } from "../domain/schedule.ts";
 
 /** `waiting` keeps the request; anything else removes it. */
@@ -21,7 +21,11 @@ export type Scheduler = {
 
 const keyOf = (w: Waiting): string => `${w.kind}:${w.sessionId}`;
 
-export function createScheduler(clock: Clock, servers: () => ScheduleServers): Scheduler {
+export function createScheduler(
+  clock: Clock,
+  log: Logger,
+  servers: () => ScheduleServers,
+): Scheduler {
   const waiting = new Map<string, Waiting>();
   let current: Promise<void> | undefined;
   const flags = { again: false };
@@ -30,6 +34,16 @@ export function createScheduler(clock: Clock, servers: () => ScheduleServers): S
     flags.again = false;
     return was;
   };
+
+  /** A server that throws drops its request; the code-only warning keeps the pass going. */
+  async function serve(w: Waiting): Promise<ServeOutcome> {
+    try {
+      return await servers()[w.kind](w.sessionId);
+    } catch {
+      log.warn("scheduled request failed", { sessionId: w.sessionId, kind: w.kind });
+      return "dropped";
+    }
+  }
 
   /** One pass in service order; a request that has to wait is tried once, the rest go on. */
   async function pass(): Promise<boolean> {
@@ -42,7 +56,7 @@ export function createScheduler(clock: Clock, servers: () => ScheduleServers): S
       );
       if (next === undefined) return served;
       tried.add(keyOf(next));
-      const outcome = await servers()[next.kind](next.sessionId);
+      const outcome = await serve(next);
       if (outcome !== "waiting") {
         waiting.delete(keyOf(next));
         served = true;
@@ -54,12 +68,17 @@ export function createScheduler(clock: Clock, servers: () => ScheduleServers): S
     for (;;) {
       takeAgain();
       const served = await pass();
-      if (!served && !takeAgain()) return;
+      if (!served && !takeAgain()) {
+        // Cleared in the same turn as the decision, so a later `run` starts a new loop.
+        current = undefined;
+        return;
+      }
     }
   }
 
   return {
     requestWake(s, warmUntil) {
+      if (waiting.has(`wake:${s}`)) return;
       waiting.set(`wake:${s}`, {
         kind: "wake",
         sessionId: s,
@@ -79,9 +98,7 @@ export function createScheduler(clock: Clock, servers: () => ScheduleServers): S
         flags.again = true;
         return current;
       }
-      const running = loop().finally(() => {
-        current = undefined;
-      });
+      const running = loop();
       current = running;
       return running;
     },

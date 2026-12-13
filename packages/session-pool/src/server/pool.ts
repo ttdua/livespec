@@ -20,7 +20,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     deps,
     live: createLiveSessions(),
     serial: createSessionSerial(),
-    scheduler: createScheduler(deps.clock, () => ({
+    scheduler: createScheduler(deps.clock, deps.logger, () => ({
       wake: (s) => serveWake(core, s),
       launch: (s) => serveLaunch(core, s),
     })),

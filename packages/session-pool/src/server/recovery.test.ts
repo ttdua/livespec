@@ -12,7 +12,7 @@ import {
   stateOf,
   tokenOf,
   until,
-} from "./support.ts";
+} from "../testing/support.ts";
 
 const beds: Bed[] = [];
 afterEach(async () => {
@@ -130,7 +130,7 @@ describe("recovery", () => {
     const disposing = bed.pool.dispose();
     release();
     await disposing;
-    expect(["starting", "failed", "pending"]).toContain((await stateOf(bed, id)) ?? "");
+    expect(await stateOf(bed, id)).toBe("starting");
     const next = await restart(bed, true);
     await next.pool.recover(ORIGIN);
     await until(async () => {
