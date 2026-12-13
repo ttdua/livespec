@@ -60,16 +60,15 @@ const tierParamsRow = v.object({
 });
 
 /** `satisfies Record` fails typecheck when a rule is added or removed in `SessionTierRule` or `ModelRule`. */
-const TIER_RULE_SET = {
-  cut: true,
-  "answered-tier": true,
-  "answered-model": true,
-  "tier-down": true,
-  frontier: true,
-  "below-threshold": true,
-  "fix-round-four": true,
-} as const satisfies Record<SessionTierRule | ModelRule, true>;
-const TIER_RULES = Object.keys(TIER_RULE_SET) as (keyof typeof TIER_RULE_SET)[];
+const TIER_RULES = {
+  cut: "cut",
+  "answered-tier": "answered-tier",
+  "answered-model": "answered-model",
+  "tier-down": "tier-down",
+  frontier: "frontier",
+  "below-threshold": "below-threshold",
+  "fix-round-four": "fix-round-four",
+} as const satisfies Record<SessionTierRule | ModelRule, SessionTierRule | ModelRule>;
 
 const tierSchema = v.picklist(MODEL_TIERS);
 const tierProbabilities = v.record(tierSchema, finite);
@@ -86,7 +85,7 @@ const tierJson = v.strictObject({
   }),
   requested: tierSchema,
   used: v.exactOptional(tierSchema),
-  rule: v.picklist(TIER_RULES),
+  rule: v.enum(TIER_RULES),
   modelProbabilities: v.exactOptional(v.array(finite)),
 });
 
