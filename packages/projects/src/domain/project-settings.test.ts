@@ -36,6 +36,15 @@ describe("changeProjectSettings", () => {
       payload: { version: 2, changed: ["mode"] },
     });
   });
+  test("new projects default allowTierDown to false", () => {
+    expect(base.settings.value.allowTierDown).toBe(false);
+  });
+  test("allowTierDown change is recorded as a changed path", () => {
+    const r = changeProjectSettings(base, 1, { allowTierDown: true }, ctx);
+    if (!r.ok || r.value.change.kind !== "changed") throw new Error("expected change");
+    expect(r.value.change.next.value.allowTierDown).toBe(true);
+    expect(r.value.event?.payload).toEqual({ version: 2, changed: ["allowTierDown"] });
+  });
   test("equal values and empty patch are unchanged", () => {
     for (const patch of [{ mode: "standard" as const }, {}]) {
       const r = changeProjectSettings(base, 1, patch, ctx);
