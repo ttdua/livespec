@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `offeredTiers` (with `offeredTiersFor`) to `SessionDecisionRequest`, updating every session request literal and `launch-decision.ts`, and optional `tier`, `tierProbabilities`, `modelProbabilities` and `effortProbabilities` to `SessionDecision` in `packages/contracts/src/ports/decider/port.ts`
-- [ ] 1.2 Extend `validateSessionDecision` (`validate.ts`) for the answered tier, the three probability sets and their key/length rules, with tests in `validate.test.ts` for every "Decider answer validation" scenario
-- [ ] 1.3 Make `ScriptedDecider` return the session tier and probabilities as copies (`fake.ts`), with the "Fake returns the session probabilities" test
-- [ ] 1.4 Add the optional `tier: { requested, used }` to the `decider.decided` payload in `packages/contracts/src/events/catalog.ts`, with the sample type-check test
+- [x] 1.1 Add `offeredTiers` (with `offeredTiersFor`) to `SessionDecisionRequest`, updating every session request literal and `launch-decision.ts`, and optional `tier`, `tierProbabilities`, `modelProbabilities` and `effortProbabilities` to `SessionDecision` in `packages/contracts/src/ports/decider/port.ts`
+- [x] 1.2 Extend `validateSessionDecision` (`validate.ts`) for the answered tier, the three probability sets and their key/length rules, with tests in `validate.test.ts` for every "Decider answer validation" scenario
+- [x] 1.3 Make `ScriptedDecider` return the session tier and probabilities as copies (`fake.ts`), with the "Fake returns the session probabilities" test
+- [x] 1.4 Add the optional `tier: { requested, used }` to the `decider.decided` payload in `packages/contracts/src/events/catalog.ts`, with the sample type-check test
 
 ## 2. Rules: downward-only tier moves behind allowTierDown
 
