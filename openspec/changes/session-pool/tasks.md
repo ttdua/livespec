@@ -57,8 +57,8 @@ Blocked by: 2, 3, 4
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `apps/web/src/lib/server/composition/wire-sessions.ts`: bind the pool, the `mainSessionRequest` builder (change, project, `RepoWorkspace.openChange`; failures → `unavailable`), the ACP adapter, `sessions` migrations after `changes`, the `MainSessions` adapter in place of `unavailableMainSessions`, `SessionTokensToken` dispose with `clear()`, an `McpOrigin` holder set through `DaemonDeps.onListening` after `listen` (`daemon.ts`, `main.ts`; `hooks.server.ts` on the dev server) that starts recovery without awaiting it; update `tokens.ts` and `AppDatabase`
-- [ ] 7.2 Composition tests for the new `composition-root` scenarios (migrations from an older data dir, started change gets a main session, recovery waits for the origin, disposal keeps sessions resumable)
-- [ ] 7.3 End-to-end test through the real HTTP `/mcp` route: a stopped session's token answers 401
-- [ ] 7.4 Acceptance tests against the fake ACP agent: an Input reaches a running session at its next step; a restart resumes sessions and delivers unread Inputs once; an effort change is never sent to a flagged model
-- [ ] 7.5 `bun run check` passes
+- [x] 7.1 `apps/web/src/lib/server/composition/wire-sessions.ts`: bind the pool, the `mainSessionRequest` builder (change, project, `RepoWorkspace.openChange`; failures → `unavailable`), the ACP adapter, `sessions` migrations after `changes`, the `MainSessions` adapter in place of `unavailableMainSessions`, `SessionTokensToken` dispose with `clear()`, an `McpOrigin` holder set through `DaemonDeps.onListening` after `listen` (`daemon.ts`, `main.ts`; `hooks.server.ts` on the dev server) that starts recovery without awaiting it; update `tokens.ts` and `AppDatabase`
+- [x] 7.2 Composition tests for the new `composition-root` scenarios (migrations from an older data dir, started change gets a main session, recovery waits for the origin, disposal keeps sessions resumable)
+- [x] 7.3 End-to-end test through the real HTTP `/mcp` route: a stopped session's token answers 401
+- [x] 7.4 Acceptance tests against the fake ACP agent: an Input reaches a running session at its next step; a restart resumes sessions and delivers unread Inputs once; an effort change is never sent to a flagged model
+- [x] 7.5 `bun run check` passes
