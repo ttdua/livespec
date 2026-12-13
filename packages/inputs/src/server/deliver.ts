@@ -4,6 +4,7 @@ import {
   ok,
   type DomainEvent,
   type DeliverResult,
+  type InputId,
   type Result,
   type SessionId,
   type SessionState,
@@ -18,6 +19,7 @@ import type { DeliveryError, DeliveryReport, InputDeliveryDeps } from "./input-d
 import type { SessionChains } from "./session-chain.ts";
 import { inputStateChanged } from "./input-events.ts";
 
+type DeliverOptions = { wake: boolean; holdAt?: InputId };
 type Delivered = DeliveryReport["delivered"][number];
 
 /** Delivers the session's queued Inputs in order, serialized on the session chain (design D4). */
@@ -25,7 +27,7 @@ export function deliverQueued(
   deps: InputDeliveryDeps,
   chains: SessionChains,
   s: SessionId,
-  opts: { wake: boolean },
+  opts: DeliverOptions,
 ): Promise<Result<DeliveryReport, DeliveryError>> {
   return traced(deps.tracer, "inputs.deliver", { "session.id": s }, async (span) => {
     const events: DomainEvent[] = [];
@@ -42,7 +44,7 @@ async function deliverBatch(
   deps: InputDeliveryDeps,
   span: Span,
   s: SessionId,
-  opts: { wake: boolean },
+  opts: DeliverOptions,
   events: DomainEvent[],
 ): Promise<Result<DeliveryReport, DeliveryError>> {
   const fail = failureFor(deps, s);
@@ -52,10 +54,11 @@ async function deliverBatch(
     ok(await deps.repos(deps.db).inputs.listBySession(s, ["queued"])),
   );
   if (!queued.ok) return queued;
-  if (!mayDeliver(state.value, queued.value, opts.wake)) return ok({ delivered: [] });
+  const batch = beforeHeld(queued.value, opts.holdAt);
+  if (!mayDeliver(state.value, batch, opts.wake)) return ok({ delivered: [] });
   const delivered: Delivered[] = [];
   try {
-    for (const input of queued.value) {
+    for (const input of batch) {
       const sent = await fail.port(() =>
         deps.port.deliver(s, { inputId: input.id, text: input.text }),
       );
@@ -69,6 +72,12 @@ async function deliverBatch(
   } finally {
     span.setAttribute("inputs.count", delivered.length);
   }
+}
+
+/** The Inputs enqueued before the held one; all of them when it is not among them. */
+function beforeHeld(queued: readonly Input[], holdAt: InputId | undefined): readonly Input[] {
+  const at = queued.findIndex((i) => i.id === holdAt);
+  return at < 0 ? queued : queued.slice(0, at);
 }
 
 /** Closed sessions take nothing; an idle one only when waking is allowed and something wakes it. */

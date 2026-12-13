@@ -36,6 +36,48 @@ const failingListBySession =
 
 const portState = async (t: InputsTestbed, s: SessionId) => must(await t.port.state(s));
 
+describe("Delivery stops at a held Input", () => {
+  test("Running session stops before the held Input", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    const a = await enqueue(t, s, "signal");
+    const b = await enqueue(t, s, "answer");
+    const c = await enqueue(t, s, "notice");
+    const report = must(await t.delivery.deliver(s, { wake: true, holdAt: b }));
+    expect(report.delivered.map((d) => d.inputId)).toEqual([a]);
+    expect(received(t, s)).toEqual([a]);
+    expect([await stateOf(t, a), await stateOf(t, b), await stateOf(t, c)]).toEqual([
+      "delivered",
+      "queued",
+      "queued",
+    ]);
+  });
+
+  test("Held Input first hands nothing", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1");
+    const b = await enqueue(t, s, "answer");
+    const c = await enqueue(t, s, "signal");
+    expect(must(await t.delivery.deliver(s, { wake: true, holdAt: b })).delivered).toEqual([]);
+    expect(received(t, s)).toEqual([]);
+    expect([await stateOf(t, b), await stateOf(t, c)]).toEqual(["queued", "queued"]);
+  });
+
+  test("Unknown held Input is ignored", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1");
+    t.delivery.watch(s);
+    const read = await enqueue(t, s, "signal");
+    must(await t.delivery.deliver(s, { wake: true })); // read at turn start
+    await t.delivery.settled(s);
+    expect(await stateOf(t, read)).toBe("read");
+    const signal = await enqueue(t, s, "signal");
+    must(await t.delivery.deliver(s, { wake: true, holdAt: read }));
+    expect(received(t, s)).toEqual([read, signal]);
+    expect(await stateOf(t, signal)).toBe("delivered");
+  });
+});
+
 describe("deliver", () => {
   test("Running session is steered", async () => {
     const t = await setup();

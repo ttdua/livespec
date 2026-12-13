@@ -13,7 +13,7 @@ export type InputClass = (typeof INPUT_CLASSES)[number];
 export const INPUT_STATES = ["queued", "delivered", "read", "acknowledged"] as const;
 export type InputState = (typeof INPUT_STATES)[number];
 
-export type TransitionKind = InputState | "transferred";
+export type TransitionKind = InputState | "transferred" | "requeued";
 
 export type Input = {
   readonly id: InputId;

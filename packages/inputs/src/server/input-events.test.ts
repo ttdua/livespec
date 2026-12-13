@@ -13,6 +13,26 @@ const stateEvents = (t: InputsTestbed) =>
   );
 
 describe("acknowledge events", () => {
+  test("Requeue publishes per requeued Input", async () => {
+    const t = await setup();
+    const s1 = await t.openSession("s-1");
+    t.delivery.watch(s1);
+    const read = await enqueue(t, s1, "signal");
+    must(await t.delivery.deliver(s1, { wake: true })); // read at turn start
+    await t.delivery.settled(s1);
+    const a = await enqueue(t, s1, "instruction");
+    const b = await enqueue(t, s1, "notice");
+    must(await t.delivery.deliver(s1, { wake: true })); // steered, unread
+    const before = stateEvents(t).length;
+    expect(must(await t.delivery.requeue(s1))).toEqual([a, b]);
+    const events = stateEvents(t).slice(before);
+    expect(events.map((e) => [e.payload.inputId, e.payload.sessionId, e.payload.state])).toEqual([
+      [a, s1, "requeued"],
+      [b, s1, "requeued"],
+    ]);
+    expect(events.some((e) => e.payload.inputId === read)).toBe(false);
+  });
+
   test("Refused or repeated changes publish nothing", async () => {
     const t = await setup();
     const s = await t.openSession("s-1", "running");
