@@ -1,0 +1,64 @@
+import type { ModuleMigrations } from "@livespec/store";
+import { sql } from "kysely";
+
+export const sessionsMigrations: ModuleMigrations = {
+  module: "sessions",
+  migrations: {
+    "202612140000_sessions_create_tables": {
+      up: async (trx) => {
+        await sql`
+          create table sessions (
+            id text primary key,
+            project_id text not null,
+            subject_kind text not null,
+            subject_id text not null,
+            role text not null,
+            generation integer,
+            task_id text not null,
+            cwd text not null,
+            work text not null,
+            phase_kind text,
+            agent_id text,
+            model_id text,
+            effort text,
+            agent_session_id text,
+            state text not null,
+            warm_until text,
+            activity_version integer not null default 0,
+            created_at text not null,
+            ended_at text,
+            end_reason text,
+            unique (subject_kind, subject_id, role, generation)
+          )
+        `.execute(trx);
+        await sql`
+          create index sessions_subject on sessions (subject_kind, subject_id, created_at)
+        `.execute(trx);
+        await sql`create index sessions_state on sessions (state)`.execute(trx);
+        await sql`
+          create table session_milestones (
+            input_id text primary key,
+            session_id text not null,
+            kind text not null,
+            milestone_id text not null,
+            outcome text,
+            decided_at text
+          )
+        `.execute(trx);
+        await sql`
+          create index session_milestones_session on session_milestones (session_id)
+        `.execute(trx);
+        await sql`
+          create table session_activity (
+            session_id text not null,
+            seq integer not null,
+            kind text not null,
+            text text not null,
+            at text not null,
+            primary key (session_id, seq)
+          )
+        `.execute(trx);
+      },
+    },
+  },
+};

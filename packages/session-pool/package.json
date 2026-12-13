@@ -1,0 +1,29 @@
+{
+  "name": "@livespec/session-pool",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./acp": "./src/acp/index.ts",
+    "./fakes": "./src/fakes/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.13.0",
+    "@livespec/contracts": "workspace:*",
+    "@livespec/decider": "workspace:*",
+    "@livespec/decider-system-one": "workspace:*",
+    "@livespec/inputs": "workspace:*",
+    "@livespec/mcp": "workspace:*",
+    "@livespec/mcp-library": "workspace:*",
+    "@livespec/model-pools": "workspace:*",
+    "@livespec/prompts": "workspace:*",
+    "@livespec/skills": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "@livespec/telemetry": "workspace:*",
+    "kysely": "0.29.9",
+    "valibot": "1.6.0"
+  }
+}

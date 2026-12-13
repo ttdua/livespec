@@ -40,6 +40,7 @@
     "@livespec/prompts": "workspace:*",
     "@livespec/references": "workspace:*",
     "@livespec/repo-git": "workspace:*",
+    "@livespec/session-pool": "workspace:*",
     "@livespec/skills": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",
