@@ -17,10 +17,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 Create `packages/shapings` from `packages/sample` (`@livespec/shapings`, root, `fakes`, `testing` entries, allowed dependencies only) and add `tests/repo/shapings-entries.test.ts` and `tests/repo/shapings-guard.test.ts` (entries, dependencies, forbidden imports, pure domain)
-- [ ] 3.2 Domain types: Shaping, stage, sources, related issues, findings and evidence, brief, outcome, timeline step kinds, actors, error codes
-- [ ] 3.3 Validation of open input, sources, findings and the brief (base-name rule, unique bases, covers, proposed dependency cycle, no-change reason), each reporting every issue with dotted paths
-- [ ] 3.4 Pure decisions: open (active or queued), add sources (version dedup), record related issues, record findings, submit brief, request changes, decline, approve, activation, derived status, approval order (topological), context package text and the forge effect plan
+- [x] 3.1 Create `packages/shapings` from `packages/sample` (`@livespec/shapings`, root, `fakes`, `testing` entries, allowed dependencies only) and add `tests/repo/shapings-entries.test.ts` and `tests/repo/shapings-guard.test.ts` (entries, dependencies, forbidden imports, pure domain)
+- [x] 3.2 Domain types: Shaping, stage, sources, related issues, findings and evidence, brief, outcome, timeline step kinds, actors, error codes
+- [x] 3.3 Validation of open input, sources, findings and the brief (base-name rule, unique bases, covers, proposed dependency cycle, no-change reason), each reporting every issue with dotted paths
+- [x] 3.4 Pure decisions: open (active or queued), add sources (version dedup), record related issues, record findings, submit brief, request changes, decline, approve, activation, derived status, approval order (topological), context package text and the forge effect plan
 
 ## 4. Persistence: migrations, SQLite and in-memory repositories
 
