@@ -26,3 +26,10 @@ export {
   type ChangeHolder,
   type ChangeHolderSource,
 } from "./server/holder-source.ts";
+export type { ChangeUnit } from "./server/deps.ts";
+export {
+  InsertConflict,
+  appendContextInUnit,
+  createInUnit,
+  stagesInUnit,
+} from "./server/in-unit.ts";
