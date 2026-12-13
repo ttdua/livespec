@@ -156,6 +156,8 @@ Known limits:
 - When pi exits mid-turn, a steer still queued in the dead pi is lost with
   it; the `injected` answer of a steer racing the exit may arrive after the
   prompt response.
+- A `steer` that times out is answered `-32005`, but pi may still queue it;
+  a client that sends the Input again can then deliver it twice.
 
 ## Usage and warnings
 

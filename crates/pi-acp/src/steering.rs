@@ -1,6 +1,6 @@
 //! `_session/steering`: request parsing and the per-session steering
-//! gate that serializes steers against the end of a turn (design D1,
-//! D3, D4, D6, D9).
+//! gate that serializes steers against the end of a turn (design
+//! D1 to D6).
 
 use agent_client_protocol::v1::schema::{ContentBlock, Error as AcpError};
 use serde_json::{Value, json};
@@ -226,7 +226,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn closed_pi_in_an_open_gate_is_not_running() {
+    async fn steer_to_a_gone_pi_in_an_open_gate_is_not_running() {
         let runtime = exited_runtime().await;
         let gate = SteeringGate::default();
         gate.open().await;

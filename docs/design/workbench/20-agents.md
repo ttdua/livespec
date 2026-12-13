@@ -452,8 +452,10 @@ A profile expresses a deviation as one semantic flag
 1. #162 `session-pool-steering-wire`. The merged session-pool decodes
    `steered` / `prompt-required`, which no real adapter sends, and sends no
    `idleBehavior`. It must decode `injected` / `promptRequired` and send the
-   opt-in; the pi profile stays `hold` until then, then the pi profile moves to `ext`; codex-acp v1 stays `hold`. #42 is closed; #162 is its
-   follow-up.
+   opt-in.
+   - The pi profile stays `hold` until then, then moves to `ext`.
+   - codex-acp v1 stays `hold`.
+   - #42 is closed; #162 is its follow-up.
 2. #158 agent-profiles.
 3. #159 acp-v2: exact read via `messageId`; codex and claude steering via v2.
 4. Follow ACP PR #1261; when merged, switch to the standard method and keep the
