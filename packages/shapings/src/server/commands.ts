@@ -21,6 +21,7 @@ import {
   activateInUnit,
   bumpAll,
   runCommand,
+  Rollback,
   runUnit,
   type Prepared,
   type ShapingResult,
@@ -45,10 +46,19 @@ export async function open<DB extends ShapingsDb>(
   span.setAttribute("project.id", input.projectId);
   if (input.key !== undefined) {
     const existing = await readRepo(deps).byKey(input.projectId, input.key);
-    if (existing !== undefined) return ok(existing);
+    if (existing !== undefined) {
+      span.setAttribute("shaping.id", existing.id);
+      return ok(existing);
+    }
   }
   const pin = await deps.pins.pin(input.projectId);
-  if (!pin.ok) return pin;
+  if (!pin.ok) {
+    deps.logger.warn("shaping pack pin unavailable", {
+      projectId: input.projectId,
+      code: pin.error.code,
+    });
+    return pin;
+  }
   const ran = await runUnit<DB, Shaping>(deps, actor, async (ctx) => {
     if (input.key !== undefined) {
       const existing = await ctx.repo.byKey(input.projectId, input.key);
@@ -65,7 +75,7 @@ export async function open<DB extends ShapingsDb>(
       },
       ctx.f,
     );
-    if (!decision.ok) return { kind: "done", result: decision };
+    if (!decision.ok) throw new Rollback(decision.error);
     const { shaping, steps, events } = decision.value;
     const stored = input.sources.map((s, i) => ({ ...s, seq: i + 1, addedAt: ctx.f.now }));
     await ctx.repo.insert(shaping, stored, input.key);
@@ -75,6 +85,7 @@ export async function open<DB extends ShapingsDb>(
     return { kind: "done", result: ok(shaping) };
   });
   if (ran.kind === "stale") throw new Error("a new shaping cannot be stale");
+  if (ran.result.ok) span.setAttribute("shaping.id", ran.result.value.id);
   return ran.result;
 }
 
@@ -195,16 +206,14 @@ export async function activateQueued<DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
 ): Promise<readonly ShapingId[]> {
   const ran = await runUnit<DB, readonly ShapingId[]>(deps, "application", async (ctx) => {
-    const before = new Set(
-      (await ctx.repo.queuedOldestFirst(Number.MAX_SAFE_INTEGER)).map((s) => s.id),
-    );
     const { events, projects } = await activateInUnit(ctx.repo, ctx.limit, ctx.f);
     for (const event of events) ctx.uow.recordEvent(event);
     await bumpAll(ctx.repo, projects);
+    // `activateInUnit` emits only `shaping.activated`, one per queued Shaping it activated.
     const ids = events.flatMap((e) =>
       e.type === "shaping.activated" ? [e.payload.shapingId] : [],
     );
-    return { kind: "done", result: ok(ids.filter((id) => before.has(id))) };
+    return { kind: "done", result: ok(ids) };
   });
   if (ran.kind === "stale") throw new Error("activation cannot be stale");
   return ran.result.ok ? ran.result.value : [];

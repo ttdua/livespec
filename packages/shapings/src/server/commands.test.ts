@@ -6,6 +6,8 @@ import { shapingsMigrations } from "../store/index.ts";
 import {
   P1,
   P2,
+  PIN,
+  type Res,
   brief,
   codeOf,
   failOn,
@@ -142,8 +144,10 @@ describe("the active limit", () => {
     const hh = await setup(1);
     const a = await open(hh);
     const q = await open(hh);
+    const mark = hh.bus.published.length;
     const failing = await setupFailing(hh);
     await expect(failing.decline(a.id, "dup", "user")).rejects.toThrow("injected");
+    expect(hh.eventTypes(mark)).toEqual([]);
     expect(must(await hh.service.get(a.id)).state.stage).toBe("active");
     expect(must(await hh.service.get(q.id)).state.stage).toBe("queued");
     expect(hh.eventTypes().filter((t) => t === "shaping.declined")).toEqual([]);
@@ -179,7 +183,9 @@ describe("the active limit", () => {
     hh.limit.set(1);
     expect(await hh.service.activateQueued()).toEqual([]);
     expect((await open(hh)).state.stage).toBe("queued");
-    expect([a, b].map((s) => s.state.stage)).toEqual(["active", "active"]);
+    expect(
+      await Promise.all([a, b].map(async (s) => must(await hh.service.get(s.id)).state.stage)),
+    ).toEqual(["active", "active"]);
   });
 
   test("raising the limit activates queued Shapings", async () => {
@@ -402,24 +408,95 @@ describe("version, rows and rollback", () => {
   });
 
   test("refusal table: version and bus unchanged", async () => {
-    const hh = await setup(1);
+    const hh = await setup(8);
     const a = await open(hh);
-    const q = await open(hh);
+    const closed = must(await hh.service.decline((await open(hh)).id, "x", "user"));
     const ghost = idOf("shaping", "ghost");
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: idOf("change", "c-started"),
+      name: "started",
+      stage: "started",
+    });
+    const rev = await open(hh, { title: "reviewing" });
+    must(await hh.service.submitBrief(rev.id, brief(), "agent"));
+    const amend = await inReview(
+      hh,
+      brief({ amendments: [{ changeId: "c-started", note: "n", covers: [] }] }),
+      { title: "amend" },
+    );
+    const refused = await inReview(hh, undefined, { title: "refused" });
+    hh.changes.refuseOn(0, "invalid-change");
+    const draft = await open(hh, { title: "draft" });
     const v = await hh.service.shapingsVersion(P1);
     const published = hh.bus.published.length;
-    const refusals: [string, Promise<{ ok: boolean } & object>][] = [
-      ["shaping-not-found", hh.service.recordFindings(ghost, [finding()], "agent")],
-      ["shaping-queued", hh.service.recordFindings(q.id, [finding()], "agent")],
-      ["invalid-shaping", hh.service.recordFindings(a.id, [], "agent")],
-      ["actor-not-allowed", hh.service.decline(a.id, "x", "agent")],
-      ["not-in-review", hh.service.approve(a.id, "user")],
-      ["not-in-review", hh.service.requestChanges(a.id, "n", "user")],
-      ["invalid-brief", hh.service.submitBrief(a.id, {}, "agent")],
+    type Run = [string, () => Promise<Res<unknown>>];
+    const refusals: Run[] = [
+      ["shaping-not-found", () => hh.service.recordFindings(ghost, [finding()], "agent")],
+      ["shaping-closed", () => hh.service.addSources(closed.id, [issue(3)], "agent")],
+      ["invalid-shaping", () => hh.service.recordFindings(a.id, [], "agent")],
+      ["actor-not-allowed", () => hh.service.decline(a.id, "x", "agent")],
+      ["not-in-review", () => hh.service.approve(a.id, "user")],
+      ["not-in-review", () => hh.service.requestChanges(a.id, "n", "user")],
+      ["invalid-brief", () => hh.service.submitBrief(a.id, {}, "agent")],
+      ["brief-in-review", () => hh.service.recordFindings(rev.id, [finding()], "agent")],
+      ["amend-not-allowed", () => hh.service.approve(amend.id, "user")],
+      ["change-refused", () => hh.service.approve(refused.id, "user")],
+      [
+        "review-unavailable",
+        async () => {
+          hh.reviews.fail(true);
+          return hh.service.submitBrief(draft.id, brief(), "agent");
+        },
+      ],
     ];
-    for (const [code, pending] of refusals) expect(codeOf((await pending) as never)).toBe(code);
+    for (const [code, run] of refusals) expect(codeOf(await run())).toBe(code);
     expect(await hh.service.shapingsVersion(P1)).toBe(v);
     expect(hh.bus.published).toHaveLength(published);
+  });
+
+  test("a refusal after in-unit writes rolls everything back", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    const mark = hh.bus.published.length;
+    hh.reviews.failAfterWrite(true);
+    expect(codeOf(await hh.service.submitBrief(s.id, brief(), "agent"))).toBe("review-unavailable");
+    expect(await hh.reviews.opened(hh.store.db)).toEqual([]);
+    expect(hh.eventTypes(mark)).toEqual([]);
+  });
+
+  test("logs carry codes and ids, never brief, finding or source text", async () => {
+    const hh = await setup();
+    hh.pins.set(P1, "pack-not-installed");
+    await hh.service.open(newShaping({ title: "SECRET-TITLE" }), "agent");
+    hh.pins.set(P1, PIN);
+    const s = await inReview(hh, brief({ decisions: ["SECRET-DECISION"] }), {
+      title: "t",
+      sources: [issue(12, "SECRET-VERSION")],
+    });
+    hh.changes.refuseOn(0, "invalid-change");
+    await hh.service.approve(s.id, "user");
+    const logs =
+      hh.deps.logger instanceof Object && "logs" in hh.deps.logger ? hh.deps.logger.logs : [];
+    expect(logs).toContainEqual(
+      expect.objectContaining({ fields: { projectId: P1, code: "pack-not-installed" } }),
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        fields: { shapingId: s.id, step: "create:0", code: "invalid-change" },
+      }),
+    );
+    expect(JSON.stringify(logs)).not.toContain("SECRET");
+  });
+
+  test("the open span carries the Shaping id", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    const span = present(
+      hh.tracer.spans.findLast((x) => x.name === "shapings.open"),
+      "span",
+    );
+    expect(span.attributes["shaping.id"]).toBe(s.id);
   });
 
   test("rows in order", async () => {

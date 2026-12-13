@@ -89,15 +89,41 @@ export class FakeShapingForge implements ShapingForge {
 /** Idempotent per key; rows are written through the unit. */
 export class FakeShapingReviews implements ShapingReviews<FakeUnit> {
   private failing = false;
+  private dirty = false;
 
   fail(on: boolean): void {
     this.failing = on;
+  }
+
+  /** Fails like `fail`, but writes a row and records an event first (a port that wrote then refused). */
+  failAfterWrite(on: boolean): void {
+    this.failing = on;
+    this.dirty = on;
   }
 
   async open(
     unit: FakeUnit,
     req: { projectId: ProjectId; shapingId: ShapingId; round: number; key: string },
   ): Async<RequestId, "unavailable"> {
+    if (this.dirty) {
+      await unit.trx
+        .insertInto("shapingfake_review")
+        .values({
+          idempotency_key: `dirty:${req.key}`,
+          request_id: "dirty",
+          project_id: req.projectId,
+          shaping_id: req.shapingId,
+          round: req.round,
+        })
+        .execute();
+      unit.recordEvent({
+        id: idOf("event", `dirty-${req.key}`),
+        type: "shaping.step-recorded",
+        occurredAt: new Date(0),
+        projectId: req.projectId,
+        payload: { shapingId: req.shapingId, step: "brief-submitted" },
+      });
+    }
     if (this.failing) return err(domainError("unavailable", "reviews are unavailable"));
     const existing = await unit.trx
       .selectFrom("shapingfake_review")
@@ -131,6 +157,7 @@ const isStage = (v: string): v is Stage => v === "not-started" || v === "started
 /** A changes service stand-in over `shapingfake_*` tables; refuses by call count per unit. */
 export class FakeChangeCreator implements ChangeCreator<FakeUnit> {
   private refusal: { n: number; code: string } | undefined;
+  private readonly noteRefusals = new Map<ChangeId, string>();
   private readonly calls = new WeakMap<object, number>();
 
   constructor(
@@ -141,6 +168,11 @@ export class FakeChangeCreator implements ChangeCreator<FakeUnit> {
   /** Refuses the creation that is the `n`th (from 0) call of a unit with `code`. */
   refuseOn(n: number, code: string): void {
     this.refusal = { n, code };
+  }
+
+  /** Refuses `appendNote` on `changeId` with `code`. */
+  refuseNoteOn(changeId: ChangeId, code: string): void {
+    this.noteRefusals.set(changeId, code);
   }
 
   async seed(
@@ -265,6 +297,8 @@ export class FakeChangeCreator implements ChangeCreator<FakeUnit> {
   async appendNote(unit: FakeUnit, changeId: ChangeId, note: string): Async<void, string> {
     const call = this.calls.get(unit) ?? 0;
     this.calls.set(unit, call + 1);
+    const refusal = this.noteRefusals.get(changeId);
+    if (refusal !== undefined) return err(domainError(refusal, `refused note on ${changeId}`));
     const row = await unit.trx
       .selectFrom("shapingfake_change")
       .select("stage")

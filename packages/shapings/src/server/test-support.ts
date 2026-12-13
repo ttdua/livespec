@@ -1,5 +1,7 @@
 import {
   idOf,
+  type LogFields,
+  type Logger,
   type ProjectId,
   type Span,
   type SpanAttributes,
@@ -82,6 +84,27 @@ export function countingRepos(): { repos: ShapingRepositoryFactory; count: () =>
   };
 }
 
+export type RecordedLog = { level: string; msg: string; fields?: LogFields };
+
+export function recordingLogger(): Logger & { logs: RecordedLog[] } {
+  const logs: RecordedLog[] = [];
+  const at =
+    (level: string) =>
+    (msg: string, fields?: LogFields): void => {
+      logs.push({ level, msg, ...(fields === undefined ? {} : { fields }) });
+    };
+  const logger: Logger & { logs: RecordedLog[] } = {
+    ...noopLogger,
+    logs,
+    debug: at("debug"),
+    info: at("info"),
+    warn: at("warn"),
+    error: at("error"),
+    child: () => logger,
+  };
+  return logger;
+}
+
 export type SetupOptions = {
   limit?: number;
   repos?: ShapingRepositoryFactory;
@@ -98,6 +121,7 @@ export async function setupShapings(options: SetupOptions = {}) {
   const ids = new SequentialIdGenerator();
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
+  const logger = recordingLogger();
   const pins = new FakePackPins();
   pins.set(P1, PIN);
   pins.set(P2, PIN);
@@ -120,7 +144,7 @@ export async function setupShapings(options: SetupOptions = {}) {
     clock,
     ids,
     bus,
-    logger: noopLogger,
+    logger,
     tracer,
   };
   const service = createShapingsService(deps);
@@ -131,6 +155,7 @@ export async function setupShapings(options: SetupOptions = {}) {
     clock,
     bus,
     tracer,
+    logger,
     pins,
     limit,
     reviews,
@@ -146,7 +171,7 @@ export async function setupShapings(options: SetupOptions = {}) {
 
 export type Harness = Awaited<ReturnType<typeof setupShapings>>;
 
-type Res<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
+export type Res<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
 
 export function must<T>(r: Res<T>): T {
   if (!r.ok) throw new Error(`unexpected ${r.error.code}`);

@@ -189,7 +189,7 @@ describe("approval is all or nothing", () => {
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
   });
 
-  test("a refused amendment names its step", async () => {
+  test("a missing amended change is refused", async () => {
     const hh = await setup();
     const b = brief({ changes: [], amendments: [{ changeId: "ghost", note: "n", covers: [] }] });
     await hh.changes.seed(hh.store.db, {
@@ -202,6 +202,33 @@ describe("approval is all or nothing", () => {
     await hh.store.db.deleteFrom("shapingfake_change").execute();
     const r = await hh.service.approve(s.id, "user");
     expect(codeOf(r)).toBe("amend-not-allowed");
+  });
+});
+
+describe("approval amend refusals", () => {
+  test("a refused amendment returns change-refused and leaves nothing", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    const b = brief({
+      changes: [proposed("rate-limit", { covers: [12] })],
+      amendments: [{ changeId: "c-1", note: "n", covers: [] }],
+    });
+    const s = await inReview(hh, b);
+    const mark = hh.bus.published.length;
+    hh.changes.refuseNoteOn(changeId("c-1"), "note-refused");
+    const r = await hh.service.approve(s.id, "user");
+    expect(codeOf(r)).toBe("change-refused");
+    expect(r.ok === false && r.error.details).toEqual({ step: "amend:c-1", code: "note-refused" });
+    expect(await hh.changes.changes(hh.store.db)).toEqual([]);
+    expect(await hh.changes.notes(hh.store.db)).toEqual([]);
+    expect(await hh.effects()).toEqual([]);
+    expect(hh.eventTypes(mark)).toEqual([]);
+    expect(must(await hh.service.get(s.id)).state).toMatchObject({ stage: "active", review: {} });
   });
 });
 

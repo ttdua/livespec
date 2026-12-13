@@ -82,13 +82,21 @@ async function createAll<DB extends ShapingsDb>(
       context: contextOf(shaping, index, sources, findings),
       key: `shaping:${shaping.id}:${shaping.round}:${index}`,
     });
-    if (!created.ok) throw refusedBy(`create:${index}`, created.error.code);
+    if (!created.ok) {
+      ctx.deps.logger.warn("change creation refused", {
+        shapingId: shaping.id,
+        step: `create:${index}`,
+        code: created.error.code,
+      });
+      throw refusedBy(`create:${index}`, created.error.code);
+    }
     made.set(index, created.value);
   }
   return [...made].toSorted(([a], [b]) => a - b).map(([index, c]) => ({ ...c, index }));
 }
 
 async function amendAll<DB extends ShapingsDb>(
+  shaping: Shaping,
   ctx: UnitCtx<DB>,
   brief: Brief,
   stages: Stages,
@@ -96,7 +104,14 @@ async function amendAll<DB extends ShapingsDb>(
   const amended: { id: ChangeId; name: string }[] = [];
   for (const a of brief.amendments) {
     const done = await ctx.deps.changes.appendNote(ctx.uow, a.changeId, a.note);
-    if (!done.ok) throw refusedBy(`amend:${a.changeId}`, done.error.code);
+    if (!done.ok) {
+      ctx.deps.logger.warn("change amendment refused", {
+        shapingId: shaping.id,
+        step: `amend:${a.changeId}`,
+        code: done.error.code,
+      });
+      throw refusedBy(`amend:${a.changeId}`, done.error.code);
+    }
     const found = stages.get(a.changeId);
     amended.push({
       id: a.changeId,
@@ -118,7 +133,7 @@ async function prepareApproval<DB extends ShapingsDb>(
   const refused = checkNamed(brief, stages);
   if (refused !== undefined) return refused;
   const created = await createAll(ctx, before, brief);
-  const amended = await amendAll(ctx, brief, stages);
+  const amended = await amendAll(before, ctx, brief, stages);
   const outcome: ShapingOutcome = {
     created,
     amended,

@@ -160,7 +160,7 @@ export async function runCommand<DB extends ShapingsDb>(
       if (before === undefined) return { kind: "done", result: notFound(id) };
       span.setAttribute("project.id", before.projectId);
       const prepared = await prepare(ctx, before);
-      if (!prepared.ok) return { kind: "done", result: prepared };
+      if (!prepared.ok) throw new Rollback(prepared.error);
       await commit(ctx, before, prepared.value);
       return { kind: "done", result: ok(prepared.value.outcome.shaping) };
     });
