@@ -16,7 +16,7 @@
 - **Branch**: `change/pi-acp-steering`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: filled in after the push (see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/164`, created at finalize; the feature branch was pushed with `-u`
 
 Deviation from a plain fast-forward:
 - The worktree branch was rebased onto `origin/main` (`e96f9e1`) during apply iteration 2.
@@ -37,7 +37,7 @@ Deviation from a plain fast-forward:
 
 ## PR comment
 
-- **PR comment status**: pending; set after the PR step
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/164#issuecomment-7675830323)
 
 ---
 
