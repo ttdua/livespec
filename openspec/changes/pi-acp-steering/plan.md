@@ -1,11 +1,12 @@
 # pi-acp Steering Implementation Plan
 
 > Executed via `/opsx-apply`, which chooses the executor.
-> Spec reference: this change's `specs/pi-acp/spec.md` and `design.md` (decisions D1 to D9); `brainstorm.md` for the contract C1 to C5.
+> Spec reference: this change's `specs/pi-acp/spec.md` and `design.md` (decisions D1 to D7); `brainstorm.md` for the contract C1, C2, C3, C5.
+> Iteration 2 (Tasks 4 and 5) withdraws the read signal and the end-of-turn cleanup that Tasks 1 to 3 built (brainstorm Alternative A), and writes the agent runtime contract. Tasks 1 to 3 below are the iteration 1 record; where they conflict with Tasks 4 and 5, Tasks 4 and 5 win.
 
-**Goal:** pi-acp serves `_session/steering`: it steers a running pi turn, reports each steered message when pi takes it, and clears the steers pi did not take before the turn answers.
+**Goal:** pi-acp serves `_session/steering` with the shared meaning of the reference adapters: it steers a running pi turn, never drops an `injected` steer, and adds nothing the host must rely on beyond the shared contract.
 
-**Architecture:** A per-session steering gate in the turn state, behind a `tokio::sync::Mutex`, serializes `_session/steering` requests against the end of the turn (D1). `start_prompt` opens it synchronously. Every exit path, including the panic watcher, closes it with `SteeringGate::finish`. The turn reports user messages after its prompt as `user_message_chunk` while steers are outstanding (D2). `finish` clears steers that pi did not take and sends follow-ups back (D4). Unknown and closed sessions are told apart by a `closed` id set in `Sessions` (D5).
+**Architecture:** A per-session steering gate in the turn state, behind a `tokio::sync::Mutex`, serializes `_session/steering` requests against the end of the turn (D1). `start_prompt` opens it synchronously. Every exit path, including the panic watcher, closes it with `SteeringGate::finish`. No read signal and no cleanup (D2): a late steer stays in pi's queue for the next run. Unknown and closed sessions are told apart by a `closed` id set in `Sessions` (D3).
 
 **Tech Stack:** Rust (tokio, serde_json, `agent-client-protocol` v1 schema), the black-box test harness in `crates/pi-acp/tests/common`, and the fake pi `src/bin/fake_pi.rs` with JSONL fixtures.
 
@@ -18,7 +19,8 @@
   - never `startedNewTurn`.
 - Error codes: `-32602` (unknown id, invalid params), `-32002` (closed id), `-32005` (pi refused `steer`). `session/prompt` during a turn stays `-32003`.
 - Never send `set_steering_mode`.
-- A turn with no outstanding steer at its end sends pi no extra command.
+- No turn ever sends pi `clear_queue` or `follow_up`; no `session/update` is sent for a steered message.
+- Agent runtime contract: every behaviour is checked against the reference adapters for meaning, not only wire shape (design D7).
 - Gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `bun run check`.
 - English in code, docs and commits; TDD (failing test first); skills `coding-standards` and `rust-best-practices`.
 
@@ -32,6 +34,16 @@
 
 ---
 
+## Review Focus (iteration 2)
+
+- **A late steer after the last queue check:** it stays in pi's queue; the next prompt runs on the same pi and the stdin log has no `clear_queue`. Test "Late steer is kept for the next run" (Task 4).
+- **A steer racing the turn's end:** still `promptRequired` and never sent to pi. The existing `steer_after_turn_end_began` stays green after `finish` loses its cleanup (Task 4).
+- **A `handled` disposition:** answered `injected`, with no update (Task 4).
+- **Stale code paths:** no `clear_queue`, `follow_up`, `user_message_chunk` or `take_one` is left in `crates/pi-acp/src`. Use a grep assertion in the Task 4 validation step.
+- **Docs drift:** the README and `20-agents.md` say the same about `injected` (Tasks 4 and 5).
+
+---
+
 ## Contracts
 
 | Name | new / modified | Shape | public |
@@ -40,12 +52,12 @@
 | `_session/steering` request params | new | `{"sessionId": string, "prompt": ContentBlock[] (non-empty, at least one text block), "_meta"?: null \| {"steering"?: null \| {"idleBehavior"?: "promptRequired"}}}`; unknown keys ignored | yes |
 | `_session/steering` result | new | `{"outcome":"injected"}` \| `{"outcome":"promptRequired","reason":"noRunningTurn"}` | yes |
 | `_session/steering` errors | new | `-32602` unknown id or invalid params (message names the field); `-32002` closed id with `data: {"sessionId"}` (same as `session_not_found`); `-32005` pi refused `steer` (message from `RuntimeError::CommandFailed`) | yes |
-| `session/update` `user_message_chunk` | new use | `{"sessionId", "update": {"sessionUpdate":"user_message_chunk","content":{"type":"text","text": <text pi took>}}}`, before the prompt response | yes |
-| `SteeringGate` (`src/steering.rs`) | new | `pub struct SteeringGate { inner: tokio::sync::Mutex<GateState> }`, where `GateState { open: bool, outstanding: usize, turn: u64 }`. Methods:<br>• `async fn open(&self) -> u64`: sets `open = true`, `outstanding = 0`, increments `turn` and returns it as the turn's token;<br>• `async fn steer(&self, runtime: &PiRuntime, sink: &SessionSink, message: &str) -> SteerOutcome`: sends `steer` under the lock only when open; on `handled` it sends the `user_message_chunk` before releasing the lock;<br>• `async fn take_one(&self) -> bool`: decrements when > 0;<br>• `async fn finish(&self, token: u64, runtime: &PiRuntime, sink: &SessionSink, pi_exited: bool)`: a no-op unless `token` is the current turn and the gate is open. Under the lock it sets `open = false` and takes `outstanding`, then releases the lock. Only then, if `outstanding > 0 && !pi_exited && !sink.is_closed()`, it sends `clear_queue` and one `follow_up {message}` per returned follow-up; failures go to stderr. The closed flag alone keeps later steers out, so the cleanup RPCs never hold the read loop | no |
-| `SteerOutcome` | new | `enum SteerOutcome { NotRunning, Queued, Handled, Refused(RuntimeError) }`; `Closed` from pi maps to `NotRunning` (D9) | no |
+| `session/update` `user_message_chunk` for steers | withdrawn in iteration 2 | not sent | yes |
+| `SteeringGate` (`src/steering.rs`) | new, modified in iteration 2 | `pub struct SteeringGate { inner: tokio::sync::Mutex<GateState> }`, `GateState { open: bool, turn: u64 }`. Methods:<br>• `async fn open(&self) -> u64`: sets `open = true`, increments `turn`, returns it as the turn's token;<br>• `async fn steer(&self, runtime: &PiRuntime, message: &str) -> SteerOutcome`: sends `steer` under the lock only when open;<br>• `async fn finish(&self, token: u64)`: closes the gate unless `token` is stale. No cleanup, no `outstanding`, no `take_one`, no `uncertain` | no |
+| `SteerOutcome` | new | `enum SteerOutcome { NotRunning, Injected, Refused(RuntimeError) }`; `queued` and `handled` are both `Injected`; `Closed` from pi maps to `NotRunning` (D6) | no |
 | `SteerRequest` + `parse_steer_request` (`src/steering.rs`) | new | `pub struct SteerRequest { pub session_id: String, pub message: String }`; `pub fn parse_steer_request(params: Value) -> Result<SteerRequest, AcpError>` (D6; message = `prompt_text` of the blocks) | no |
 | `TurnState.steering` | modified | `pub steering: SteeringGate` added to `TurnState` (`src/turn.rs`, `Default`) | no |
-| `Sessions.closed` + `Sessions::steer` | modified | `closed: HashSet<String>`; `pub async fn steer(&mut self, params: Value) -> Result<Value, AcpError>`. `close` inserts, `insert` (resume) removes, and a resume that closed a live session and then failed inserts (`Sessions::mark_closed(id)`, called from `Adapter::session_resume`) | no |
+| `Sessions.closed` + `Sessions::steer` | modified | `closed: HashSet<String>`; `pub async fn steer(&self, params: Value) -> Result<Value, AcpError>`. `close` inserts, `insert` (resume) removes, and a resume that closed a live session and then failed inserts (`Sessions::mark_closed(id)`, called from `Adapter::session_resume`) | no |
 
 ---
 
@@ -194,7 +206,80 @@
 
 ---
 
-## Scenario → test
+## Task 4: Withdraw the read signal and the end-of-turn cleanup — implements 4
+
+**Covers:** 4.1, 4.2, 4.3, 4.4, 4.5
+**Difficulty:** Normal
+**Blocked by:** Task 3
+
+**Files:**
+- Modify: `crates/pi-acp/src/steering.rs`, `src/turn.rs`, `src/sessions.rs`, `tests/steering.rs`, `README.md`
+- Delete (if unused afterwards): fixtures `steer-taken.jsonl`, `steer-untaken.jsonl`, `steer-followup.jsonl`, `steer-cancel.jsonl`, `steer-handled-mixed.jsonl`, `steer-crash-outstanding.jsonl`, `steer-handled.jsonl`
+- Create: fixture `steer-late.jsonl` (reuse if it fits: the turn settles without pi taking the steer, then a second turn)
+
+**Interfaces:**
+- Produces: `SteeringGate`, `SteerOutcome` as in Contracts (iteration 2 shapes).
+
+- [ ] **Step 1: Tests first.**
+  - Rewrite `tests/steering.rs` to the delta spec.
+  - Add `late_steer_is_kept_for_the_next_run`: prompt id 3, steer id 4 (`injected`), turn 3 settles without a user message; prompt id 5 runs.
+    - Assert no `clear_queue` and no `follow_up` on stdin.
+    - Assert no `user_message_chunk` update in either turn.
+    - Assert one pid in `logs_by_pid`.
+  - Add `handled_steer_is_injected_without_update`.
+  - Add `no_turn_sends_cleanup_commands`: one test over the fixtures used, asserting stdin never contains `clear_queue` or `follow_up`.
+  - Delete the tests of withdrawn behaviour.
+- [ ] **Step 2: Run** `cargo test -p pi-acp --test steering`. Expected: the new tests FAIL, because the cleanup still runs.
+- [ ] **Step 3: Shrink `SteeringGate` to the Contracts shape.**
+  - Remove `report_user_message`, `user_message_text` and `prompt_seen` from `turn.rs`, and update the `finish` call sites.
+  - Remove the `handled` chunk.
+  - Unit tests in `steering.rs`: stale token is a no-op; `Closed` maps to `NotRunning`; `handled` maps to `Injected`.
+- [ ] **Step 4: Update README › Steering** per 4.4.
+- [ ] **Step 5: Run** the gates of 4.5, plus `! grep -rnE "clear_queue|follow_up|user_message_chunk|take_one|uncertain" crates/pi-acp/src` (expected: no match).
+- [ ] **Step 6: Commit** `refactor(pi-acp): keep injected steers in pi's queue instead of clearing them`.
+
+---
+
+## Task 5: Agent runtime contract — implements 5
+
+**Covers:** 5.1, 5.2
+**Difficulty:** Normal
+**Blocked by:** none
+
+**Files:**
+- Modify: `docs/design/workbench/20-agents.md`
+
+- [ ] **Step 1: Write the section** "Agent runtime contract (decided)" after "Input while an agent is running".
+  - Contents as design D7 lists.
+  - The `session-pool` facts come from the merged code (`packages/session-pool/src/acp/v1/decode.ts`, `src/domain/profiles.ts`). It decodes steering answers as `steered` / `prompt-required`, which no real adapter sends, and it sends no `idleBehavior`. Record this as the first roadmap item, a new session-pool change; #42 is closed and stays closed.
+- [ ] **Step 2: Run** `bun run format:check && bun run lint`. Expected: pass.
+- [ ] **Step 3: Commit** `docs(design): add the agent runtime contract`.
+
+---
+
+## Scenario → test (iteration 2)
+
+- Steer a running turn → `steering::steer_running_turn_is_injected`
+- Steer while idle → `steering::steer_idle_requires_prompt`
+- Idle behaviour opt-in accepted → `steering::steer_idle_with_opt_in`
+- Opt-in during a turn → `steering::steer_opt_in_or_null_meta_during_turn_is_injected`
+- Several text blocks → `steering::steer_joins_text_blocks`
+- Steer after the turn's end began → `steering::steer_after_turn_end_began`
+- pi gone during a turn → unit `steering::tests::steer_to_a_gone_pi_in_an_open_gate_is_not_running`, plus `steering::steer_after_pi_exit_requires_prompt`
+- Prompt during a turn is still refused → `steering::prompt_during_turn_still_refused`
+- Late steer is kept for the next run → `steering::late_steer_is_kept_for_the_next_run`
+- Unsupported idle behaviour → `steering::steer_unsupported_idle_behavior`
+- Empty prompt → `steering::steer_empty_prompt`
+- Unknown session → `steering::steer_unknown_session`
+- Closed session → `steering::steer_closed_session`
+- Closed id after an adapter restart → `steering::steer_closed_id_after_restart`
+- Resumed session is steerable again → `steering::steer_after_resume_is_injected`
+- pi refuses the steer → `steering::steer_refused_by_pi`
+- Supported pi, pi missing, pi too old, pi version unreadable → existing `initialize::*` tests
+- Steering advertised → `initialize::initialize_advertises_steering`
+
+## Scenario → test (iteration 1, superseded)
+
 
 - Steer a running turn → `steering::steer_running_turn_is_injected`
 - Steer while idle → `steering::steer_idle_requires_prompt`

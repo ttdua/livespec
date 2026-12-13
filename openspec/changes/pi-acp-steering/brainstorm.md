@@ -3,70 +3,80 @@
 pi-acp lets the livespec host steer a running pi turn through the pre-standard ACP extension `_session/steering`, so an Input reaches a running pi session at its next step instead of waiting for the turn to end (`20-agents.md` › Input while an agent is running; GitHub issue #157).
 
 The business rules stay in livespec and follow dsh-superagent:
+- Inputs are an append-only log, idempotent by id, delivered in order;
+- a correction is a new Input, and a steered Input is never edited or withdrawn.
 
-- Inputs are an append-only log, idempotent by id, delivered in order, one at a time.
-- An Input is read once it is taken into the agent's history.
-- An Input that was handed over but never read is queued again, never lost and never duplicated.
-- A correction is a new Input; a steered Input is never edited or withdrawn.
+livespec must be able to run other ACP coding agents (opencode, claude-agent-acp, codex-acp, and later ones), so every agent runtime serves these rules through **one shared contract**. pi-acp adds nothing that the host would have to rely on beyond that contract.
 
-Every agent runtime (pi through pi-acp, claude-agent-acp, codex-acp, opencode) serves these rules through the same ACP contract only. pi-acp gets no private path. Its part of the contract:
+pi-acp's part of the contract:
 
 | # | The host needs | pi-acp provides |
 |---|---|---|
-| C1 | to know the agent can steer | `initialize` result `_meta.steering = {supported: true}` |
-| C2 | to steer while a turn runs, and to keep waking an idle session in its own hands | `_session/steering` forwards the text to pi's `steer` and answers `{outcome: "injected"}` at once; when idle it answers `{outcome: "promptRequired", reason: "noRunningTurn"}`, and pi receives nothing |
-| C3 | to know when an Input was read | a `user_message_chunk` session update with the steered text when pi takes it into the turn's context, before the prompt response |
-| C4 | never to leave a handed-over Input inside the agent unread | when the turn settles, any steer pi still holds is dropped, with no `user_message_chunk`; the host saw no read and queues the Input again |
+| C1 | to know the agent can steer | the `initialize` result carries `_meta.steering = {supported: true}` |
+| C2 | to steer while a turn runs, and to wake an idle session itself | `_session/steering` forwards the text to pi's `steer` and answers `{outcome: "injected"}` at once. When idle it answers `{outcome: "promptRequired", reason: "noRunningTurn"}` and pi receives nothing |
+| C3 | an `injected` steer is never lost | the adapter never drops a steer it answered `injected`. pi takes it at its next step; if the turn settles first, pi takes it at the start of its next run (it stays in pi's queue, as in opencode's inbox) |
 | C5 | clear errors | unknown session `-32602`; closed session: the same error as `session/prompt` on a closed session |
 
-The wire shape matches claude-agent-acp v0.117.1, codex-acp (`docs/steering.md`) and opencode v2.5.1, confirmed against their sources:
+How the host counts a steered Input as read stays the shared ACP v1 rule: read when the turn completes after delivery (living spec `inputs` › Read from session updates; `session-pool` › Input delivery through the pool). pi-acp reports no read signal of its own.
 
+The wire shape matches claude-agent-acp v0.117.1, codex-acp (`docs/steering.md`) and opencode v2.5.1, confirmed against their sources:
 - request `{sessionId, prompt: ContentBlock[], _meta?: {steering?: {idleBehavior?: "promptRequired"}}}`;
-- `idleBehavior` other than `"promptRequired"` is `-32602`, as in claude-agent-acp and codex-acp;
+- an `idleBehavior` other than `"promptRequired"` is `-32602`;
 - pi-acp never answers `startedNewTurn`: it behaves as opencode does, and as claude and codex do with the opt-in.
 
-Requirements this changes in `openspec/specs/pi-acp/spec.md`:
+The meaning of `injected` was also checked against the same sources (2026-12-13):
+- **claude-agent-acp** holds the turn until the steered work ran (`Turn.steeredEchoes`).
+- **opencode** keeps the steer in its inbox for the next run (`resume: false`).
+- **codex-acp v1** drops a steer silently when the turn completes before Codex records it. That is an outlier, which the host handles in the agent's profile, not a model for pi-acp.
 
-- **Initialize and pi discovery**: the `initialize` response gains `_meta.steering`.
-- **Turn streaming**: a turn also streams `user_message_chunk` for steered messages. The scenario "Prompt while a turn runs" (`-32003`) stays unchanged.
-- **Session close**: a `_session/steering` request for a closed session fails like `session/prompt` does.
-- New requirement for `_session/steering` itself.
+Requirements this changes in `openspec/specs/pi-acp/spec.md`:
+- **Initialize and pi discovery**: the result gains `_meta.steering`.
+- **New requirement** for `_session/steering`, and one for its errors.
+- **Turn streaming** is unchanged: the scenario "Prompt while a turn runs" (`-32003`) stays.
 
 ## Alternatives Considered
 
-### Alternative A: Recover the race inside pi-acp
+### Alternative A: Read signal and end-of-turn cleanup (iteration 1, withdrawn)
+- **Approach**:
+  - send a `user_message_chunk` when pi takes a steered message;
+  - at the end of a turn, clear the steers pi did not take (`clear_queue`), so the host re-sends them.
+- **Pros**: an exact read state for pi.
+- **Cons**:
+  - No other ACP v1 adapter reports a steered message as read. A host that relies on it needs a pi-only branch.
+  - A clearing adapter makes `injected` revocable, which is the opposite of claude and opencode.
+  - With the living `inputs` read rule, a cleared steer would be lost.
+  - Plain clients may also show the message twice: claude-agent-acp deliberately drops its echo.
+- **Why not chosen**: it breaks the shared contract that lets livespec add other ACP agents. Implemented in iteration 1, then removed in iteration 2.
+
+### Alternative B: Recover the race inside pi-acp
 - **Approach**: at `agent_settled`, take the steers pi still holds and send them again as a `prompt` within the same ACP turn.
-- **Pros**: the `injected` answer always ends in a read in the same turn.
-- **Cons**: the adapter decides to start model work the host did not ask for. That breaks "the host owns delivery and waking". No other adapter does this.
-- **Why not chosen**: the host already re-queues unread Inputs (dsh rule); C3 + C4 give it what it needs without a private behaviour.
+- **Pros**: the steer is read in the same turn.
+- **Cons**: the adapter starts model work the host did not ask for, and no other adapter does this.
+- **Why not chosen**: pi already takes a queued steer at the start of its next run, and the host owns waking.
 
-### Alternative B: Editable steers for pi only
-- **Approach**: give each steer an id. A pi-only method replaces the pending steer list (`clear_queue` then `steer` again) and reports which steers were taken.
-- **Pros**: the user can edit, delete or merge a message until pi reads it.
-- **Cons**: no other ACP agent can do this, so session-pool would need a pi-only branch. It also contradicts the append-only Input log of dsh-superagent.
+### Alternative C: Editable steers for pi only
+- **Approach**: give each steer an id; a pi-only method replaces the pending list.
+- **Pros**: the user could edit a message until pi reads it.
+- **Cons**: no other ACP agent can do it, and it contradicts the append-only Input log.
 - **Why not chosen**: business logic comes first, and it is the same for every agent runtime.
-
-### Alternative C: Accept the end-of-turn race
-- **Approach**: scope of the issue only, with no read signal and no cleanup. A steer that arrives after pi's last queue check stays in pi's queue for the next run.
-- **Pros**: the smallest change.
-- **Cons**: the host marks the Input delivered, while pi takes it in silently at some later run, or never if no prompt follows.
-- **Why not chosen**: it breaks "never lost, never duplicated, read is observable".
 
 ## Agreed Approach
 
-Contract C1 to C5 above, from the dsh-superagent business rules and the shared ACP contract. The alternatives each break one of those two constraints; C1 to C5 keep both.
+C1, C2, C3 and C5 above. pi-acp serves exactly the shared contract, both its wire shape and its meaning, and nothing the host must rely on beyond it. Each alternative breaks either the shared contract or the dsh rules.
 
 ## Key Decisions
 
-- **Business owner**: livespec (`inputs`, `session-pool`) owns ordering, idempotency, waking, reading and re-queueing. pi-acp only reports facts and never starts a turn on its own.
-- **No editing**: there is no editing, deleting or merging of a steered Input in any adapter. A correction is a new Input.
-- **Idle answer**: when idle, pi-acp always answers `promptRequired`, whether or not the request carries `idleBehavior`. The client then sends `session/prompt`.
-- **Read signal**: the read signal is the standard `user_message_chunk` update, not a pi-only `_meta`. A host that does not see it falls back to its current rule.
-- **Steering mode**: pi's steering mode stays `one-at-a-time`. `set_steering_mode` writes pi's global user settings, so pi-acp never sends it. Several steers in one turn reach pi one per step; this is a known limit.
-- **Scope unchanged elsewhere**: `session/prompt` during a turn keeps answering `-32003`. ACP v2 and the client side stay out of scope.
-- **Issue updated**: #157 now lists C3, C4, the `idleBehavior` validation and the steering-mode limit.
+- **Business owner**: livespec (`inputs`, `session-pool`) owns ordering, idempotency, waking, reading and re-queueing. pi-acp only forwards, and never starts a turn on its own.
+- **Extensibility rule**: a behaviour added to pi-acp, or to any adapter livespec ships, must be checked against at least two reference adapters and the ACP standard or proposal, for both wire shape and meaning. A behaviour only one runtime has may be an optional optimisation, never something correctness depends on. Recorded in `20-agents.md` › Agent runtime contract.
+- **Read rule**: pi-acp sends no `user_message_chunk` for steered messages and clears nothing at the end of a turn.
+- **Idle answer**: when idle, pi-acp always answers `promptRequired`, whether or not the request carries `idleBehavior`.
+- **Steering mode**: pi's steering mode stays `one-at-a-time`. `set_steering_mode` writes pi's global user settings, so pi-acp never sends it.
+- **Scope unchanged elsewhere**:
+  - `session/prompt` during a turn keeps answering `-32003`;
+  - ACP v2 and the client side stay out of scope;
+  - #157 drops the read signal and the cleanup.
 - **Effort triggers**: which Inputs re-decide a session's effort is a separate change, #160 `effort-triggers`.
 
 ## Open Questions
 
-- Follow-up outside this change: the `inputs` requirement "Read from session updates" marks every delivered Input read when a turn completes, and never hands a delivered Input to the same session again. With C3 and C4, `session-pool` and `inputs` should use `user_message_chunk` as the read signal for steered Inputs, and queue again a delivered Input that the turn cleared without reading. That is a change to `inputs` and `session-pool` (#42), not to pi-acp. To be raised as its own issue.
+- Outside this change: the merged `session-pool` (#161) decodes steering answers as `steered` / `prompt-required` and sends no `idleBehavior` opt-in, while every real adapter, pi-acp included, answers `injected` / `promptRequired`. Its `pi` profile still says `steering: "hold"`. A new change must fix it; #42 is closed and is not reopened.
