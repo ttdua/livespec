@@ -45,7 +45,7 @@ Internal (recorded per the contracts rule):
 - Migration renamed `202612140000_sessions_create_tables` → `202612200000_sessions_create_tables` (must sort after the latest shipped migration `202612190000_changes_create_tables`).
 - `SessionPoolDeps` service fields are `Pick<>` of the existing services (pools also picks `listModels`, `listAgents`); `poolMainSessions` returns a structural `MainSessionsPort`; the pool self-subscribes `deps.bus` to `change.priority-changed`, `change.paused`, `change.resumed`.
 - Domain transition `pending` + `launch-failed` → `failed`.
-- `SessionRepository` extra methods `listByStates`, `lastActivity`, `decideMilestone`, `setSubjectPriority`, `setSubjectPaused`; `appendActivity` takes a context argument `{at, lastTurn}`; `insert` is idempotent only for a non-null generation.
+- `SessionRepository` extra methods `listByStates`, `lastActivity`, `decideMilestone`, `setSubjectPriority`, `setSubjectPaused`; the domain `appendActivity(last, update, turn, {at, lastTurn})` takes a context argument (the repository `appendActivity(id, row)` is unchanged); `insert` is idempotent only for a non-null generation.
 - Exports added: `sqliteSessionRepository` (`/server`), `fakeAcpAgentCommand` (`/testing`), `errorName` (root).
 - Composition: `InputDeliveryToken`, `AppAdapters.agentTelemetryEnv`, `startSessions(scope)` at app start; `mainSessionRequest` reads the changes repository (DI cycle) and passes `phaseKind`.
 - ACP adapter: `disposeAll` emits no updates; `SessionTurns.deliver` rejects on a closed session (adapter maps it to `closed`); early updates buffered up to 100 for the first subscriber.
