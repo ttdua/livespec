@@ -442,4 +442,5 @@ fn steer_timeout_is_a_runtime_failure() {
         .filter(|f| f.get("id") == Some(&json!(3)) && f.get("method").is_none())
         .count();
     assert_eq!(extra, 0, "a second response with id 3: {frames:#?}");
+    p.assert_no_frame_soon();
 }
