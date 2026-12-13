@@ -1,0 +1,84 @@
+import { ok } from "@livespec/contracts";
+import { advance, makeEvent, refuse, requireOpen, type Decision, type Facts } from "./decision.ts";
+import { gateFindingsRefusal } from "./findings.ts";
+import type { AnswerRecord, FindingsReport, InlineComment, Request } from "./request.ts";
+
+export type AnswerInput = Readonly<{
+  optionId?: string;
+  ownAnswer?: string;
+  notes?: string;
+  comments?: readonly InlineComment[];
+  contentVersion: string;
+}>;
+
+/** `contentVersion` is recomputed at submit; `findings` is present only for Define and Plan gates. */
+export type AnswerContext = Readonly<{ contentVersion: string; findings?: FindingsReport }>;
+
+const OWN = "own";
+
+function shapeProblem(input: AnswerInput): string | undefined {
+  if (input.optionId === undefined || input.optionId === "") return "an option is required";
+  if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
+    return "an own answer needs text";
+  }
+  return undefined;
+}
+
+const knownOption = (r: Request, optionId: string): boolean =>
+  optionId === OWN
+    ? r.kind === "question" && r.content.allowOwnAnswer
+    : r.content.options.some((o) => o.id === optionId);
+
+function choiceText(r: Request, optionId: string, own: string | undefined): string {
+  if (optionId === OWN) return `Own answer: ${own ?? ""}`;
+  const label = r.content.options.find((o) => o.id === optionId)?.label ?? optionId;
+  return `Chose: ${label}`;
+}
+
+/** Refusal order: invalid-answer, request-closed, awaiting-revision, unknown-option, stale, open-findings. */
+export function decideAnswer(
+  r: Request,
+  input: AnswerInput,
+  ctx: AnswerContext,
+  f: Facts,
+): Decision {
+  const problem = shapeProblem(input);
+  if (problem !== undefined) return refuse("invalid-answer", problem);
+  const optionId = input.optionId ?? "";
+  const open = requireOpen(r);
+  if (!open.ok) return open;
+  if (open.value.awaitingRevision) {
+    return refuse("awaiting-revision", "the request awaits a revision");
+  }
+  if (!knownOption(r, optionId)) return refuse("unknown-option", "the request has no such option");
+  if (input.contentVersion !== ctx.contentVersion) {
+    return refuse("stale", "the request changed since it was read");
+  }
+  if (ctx.findings !== undefined) {
+    const refusal = gateFindingsRefusal(r.kind, ctx.findings);
+    if (refusal !== undefined) return { ok: false, error: refusal };
+  }
+  const answer: AnswerRecord = {
+    optionId,
+    ...(optionId === OWN ? { ownAnswer: input.ownAnswer ?? "" } : {}),
+    notes: input.notes ?? "",
+    comments: input.comments ?? [],
+    at: f.now,
+    actor: "user",
+  };
+  const request = advance(r, { state: { stage: "answered", answer } });
+  const notes = answer.notes === "" ? "" : `\nNotes: ${answer.notes}`;
+  return ok({
+    request,
+    rounds: [{ round: r.round, content: r.content, outcome: "answered", at: f.now }],
+    events: [makeEvent(f, request, "request.answered", { requestId: r.id, optionId })],
+    inputs: [
+      {
+        class: "answer",
+        key: `request:${r.id}:answer`,
+        text: `${choiceText(r, optionId, answer.ownAnswer)}${notes}`,
+      },
+    ],
+    clearDraft: true,
+  });
+}
