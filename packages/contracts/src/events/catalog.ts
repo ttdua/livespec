@@ -18,12 +18,22 @@ type ChangeSubject = { readonly changeId: ChangeId };
 
 export type InputStateChange = "delivered" | "read" | "acknowledged" | "transferred" | "requeued";
 
+export type ShapingStepEvent =
+  | "sources-added"
+  | "related-issues-recorded"
+  | "findings-recorded"
+  | "brief-submitted"
+  | "changes-requested";
+
 export type RoutedDecision = "reply" | "command" | "attach" | "shape";
 
 export type EventPayloads = {
   "project.added": { readonly repo: RepoRef };
   "shaping.opened": { readonly shapingId: ShapingId };
   "shaping.approved": { readonly shapingId: ShapingId; readonly changeIds: readonly ChangeId[] };
+  "shaping.activated": { readonly shapingId: ShapingId };
+  "shaping.declined": { readonly shapingId: ShapingId };
+  "shaping.step-recorded": { readonly shapingId: ShapingId; readonly step: ShapingStepEvent };
   "change.created": {
     readonly changeId: ChangeId;
     readonly name: string;
@@ -158,6 +168,9 @@ const EVENT_TYPE_KEYS = {
   "project.added": true,
   "shaping.opened": true,
   "shaping.approved": true,
+  "shaping.activated": true,
+  "shaping.declined": true,
+  "shaping.step-recorded": true,
   "change.created": true,
   "change.started": true,
   "change.paused": true,
