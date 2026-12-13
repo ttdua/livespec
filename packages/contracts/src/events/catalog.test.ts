@@ -329,6 +329,23 @@ describe("event catalog", () => {
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
   });
 
+  test("session activity and requeued input payloads carry their fields", () => {
+    const activity = build("session.activity");
+    expect(activity.payload.sessionId).toBe(idOf("session", "session-1"));
+    expect(activity.payload.version).toBe(3);
+    const requeued: EventPayloads["input.state-changed"] = {
+      inputId: idOf("input", "input-1"),
+      sessionId: idOf("session", "session-2"),
+      state: "requeued",
+    };
+    const event: DomainEvent = { ...build("input.state-changed"), payload: requeued };
+    expect(event.payload).toEqual({
+      inputId: idOf("input", "input-1"),
+      sessionId: idOf("session", "session-2"),
+      state: "requeued",
+    });
+  });
+
   test("switch handles listed types", () => {
     expect(describeType(build("change.started"))).toBe("change.started");
   });
