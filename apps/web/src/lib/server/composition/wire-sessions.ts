@@ -76,10 +76,10 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
         const found = await projects.get(id);
         if (!found.ok) {
           logger.warn("project settings unavailable, using defaults", { code: found.error.code });
-          return { mode: "standard", frontier: false };
+          return { mode: "standard", frontier: false, allowTierDown: false };
         }
-        const { mode, frontier } = found.value.settings.value;
-        return { mode, frontier };
+        const { mode, frontier, allowTierDown } = found.value.settings.value;
+        return { mode, frontier, allowTierDown };
       },
     },
     queue: r.resolve(InputQueueToken),

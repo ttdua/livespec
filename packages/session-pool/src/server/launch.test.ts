@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err } from "@livespec/contracts";
+import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
 import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
@@ -75,6 +76,85 @@ describe("launch", () => {
     bed.origin.set("http://127.0.0.1:9");
     await bed.pool.recover("http://127.0.0.1:9");
     await until(idle(id));
+  });
+
+  test("Empty tier keeps the session pending", async () => {
+    bed = await createBed({ models: [{ id: "model-a", tier: "broad" }] });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "deep",
+      tier: "deep",
+      tierProbabilities: { basic: 0, broad: 0, deep: 1 },
+      modelProbabilities: [1],
+    });
+    const id = await openOk(bed, scoutRequest());
+    await Bun.sleep(50);
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.port.requestOf(id)).toBeUndefined();
+    const recorded = (await bed.deciderStore.listDecisions(CHANGE)).filter(
+      (d) => d.kind === "session",
+    );
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.tier?.requested).toBe("deep");
+    expect(recorded[0]?.tier?.used).toBeUndefined();
+  });
+
+  test("Tier down setting reaches the decision on the decider path", async () => {
+    bed = await createBed({
+      models: [{ id: "model-a", tier: "broad" }],
+      settings: { allowTierDown: true },
+    });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "deep",
+      tier: "deep",
+      tierProbabilities: { basic: 0, broad: 0, deep: 1 },
+      modelProbabilities: [1],
+    });
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a"));
+    const recorded = (await bed.deciderStore.listDecisions(CHANGE)).find(
+      (d) => d.kind === "session",
+    );
+    expect(recorded?.tier?.rule).toBe("tier-down");
+  });
+
+  test("Tier down setting reaches the decision on the rules path", async () => {
+    const seen: SessionRulesInput[] = [];
+    bed = await createBed({
+      models: [{ id: "model-a" }],
+      settings: { allowTierDown: true },
+      sessionRules: (input) => {
+        seen.push(input);
+        return decideSessionByRules(input);
+      },
+    });
+    bed.decider.stallNext("session");
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(seen.map((i) => i.allowTierDown)).toEqual([true]);
+  });
+
+  test("Rules are not computed when the answer decides", async () => {
+    let calls = 0;
+    bed = await createBed({
+      models: [{ id: "model-a" }],
+      sessionRules: (input) => {
+        calls++;
+        return decideSessionByRules(input);
+      },
+    });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "fits",
+    });
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(calls).toBe(0);
   });
 
   test("Effort is clamped", async () => {

@@ -3,6 +3,7 @@ import {
   offeredTiersFor,
   type Effort,
   type ModelCandidate,
+  type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
@@ -70,15 +71,16 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
   const raw = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
   if (raw.length === 0) return undefined;
   const candidates = await withEfforts(core, raw);
-  const rules = decideSessionByRules({
-    work: r.work,
-    candidates,
-    mode: settings.mode,
-    frontierAllowed: settings.frontier,
-    recentScores: [],
-    allowTierDown: false,
-  });
-  if (!rules.ok) return undefined;
+  const { allowTierDown } = settings;
+  const rules = () =>
+    (deps.sessionRules ?? decideSessionByRules)({
+      work: r.work,
+      candidates,
+      mode: settings.mode,
+      frontierAllowed: settings.frontier,
+      recentScores: [],
+      allowTierDown,
+    });
   const req = request(r, settings, candidates);
   const ctx: DecisionContext = {
     projectId: r.projectId,
@@ -91,13 +93,20 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
     breaksCache: false,
     current: "medium",
     highest: "max",
+    allowTierDown,
   };
-  const decided = await deps.deciders.decideSession(req, ctx, () => rules);
-  const chosen = decided.ok ? decided.value.value : rules.value;
-  const offered = await deps.pools.offeredEfforts(chosen.model);
-  return {
-    model: chosen.model,
-    effort: clampEffort(chosen.effort, offered),
-    decisionId: decided.ok ? decisionIdOf(decided.value.recordId) : null,
-  };
+  const decided = await deps.deciders.decideSession(req, ctx, rules);
+  if (decided.ok) return clamped(core, decided.value.value, decisionIdOf(decided.value.recordId));
+  if (decided.error.code === "no-candidate") return undefined;
+  const fallback = rules();
+  return fallback.ok ? clamped(core, fallback.value, null) : undefined;
+}
+
+async function clamped(
+  core: PoolCore,
+  chosen: { model: ModelRef; effort: Effort },
+  decisionId: Decided["decisionId"],
+): Promise<Decided> {
+  const offered = await core.deps.pools.offeredEfforts(chosen.model);
+  return { model: chosen.model, effort: clampEffort(chosen.effort, offered), decisionId };
 }
