@@ -1,10 +1,22 @@
-import type { ProjectId, ShapingId } from "@livespec/contracts";
+import type {
+  Async,
+  ChangeId,
+  DomainEvent,
+  ForgePort,
+  Priority,
+  ProjectId,
+  RepoRef,
+  RequestId,
+  ShapingId,
+} from "@livespec/contracts";
+import type { UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ShapingsDb } from "../store/schema.ts";
 import type {
   Finding,
   RelatedIssue,
   Shaping,
+  ShapingPin,
   ShapingSource,
   ShapingStep,
 } from "../domain/shaping.ts";
@@ -49,3 +61,55 @@ export type ShapingRepository = {
 };
 
 export type ShapingRepositoryFactory = (db: Kysely<ShapingsDb>) => ShapingRepository;
+
+/** The unit of work the Shapings service runs each command in. */
+export type ShapingUnit = UnitOfWork<ShapingsDb, DomainEvent>;
+
+/** Resolves the project's pack pin before a Shaping opens. */
+export type PackPins = {
+  pin(projectId: ProjectId): Async<ShapingPin, "project-not-found" | "pack-not-installed">;
+};
+
+/** The app-wide limit of active Shapings (`limits.shapingSessions`). */
+export type ShapingLimit = { max(): Promise<number> };
+
+/** In-unit: opens the review request of a brief; its write commits or rolls back with `unit`. */
+export type ShapingReviews<U> = {
+  open(
+    unit: U,
+    req: { projectId: ProjectId; shapingId: ShapingId; round: number; key: string },
+  ): Async<RequestId, "unavailable">;
+};
+
+/** Shapings with a pending question or request. */
+export type ShapingSignals = {
+  pending(projectId: ProjectId): Promise<ReadonlySet<ShapingId>>;
+};
+
+export type ChangeStageOf = { name: string; stage: "not-started" | "started" | "closed" };
+
+export type NewChangeRequest = Readonly<{
+  projectId: ProjectId;
+  base: string;
+  priority: Priority;
+  dependsOn: readonly ChangeId[];
+  shapingId: ShapingId;
+  context: { summary: string; references: readonly string[] };
+  key: string;
+}>;
+
+/** In-unit, acting for the approving user; events go to `unit.recordEvent`. */
+export type ChangeCreator<U> = {
+  stages(
+    unit: U,
+    projectId: ProjectId,
+    ids: readonly ChangeId[],
+  ): Promise<ReadonlyMap<ChangeId, ChangeStageOf | "missing">>;
+  create(unit: U, req: NewChangeRequest): Async<{ id: ChangeId; name: string }, string>;
+  appendNote(unit: U, changeId: ChangeId, note: string): Async<void, string>;
+};
+
+/** The forge and repository of a project. */
+export type ShapingForge = {
+  forProject(projectId: ProjectId): Async<{ forge: ForgePort; repo: RepoRef }, string>;
+};

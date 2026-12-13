@@ -33,3 +33,28 @@ export {
   type ShapingsTables,
 } from "./store/index.ts";
 export { deriveShapingStatus, type StatusFacts } from "./domain/status.ts";
+export { validateRelated } from "./domain/validate-related.ts";
+export type {
+  ChangeCreator,
+  ChangeStageOf,
+  NewChangeRequest,
+  PackPins,
+  ShapingForge,
+  ShapingLimit,
+  ShapingReviews,
+  ShapingSignals,
+  ShapingUnit,
+} from "./server/ports.ts";
+export type { ShapingsServiceDeps } from "./server/deps.ts";
+export {
+  createShapingsService,
+  type ShapingDetail,
+  type ShapingRow,
+  type ShapingsService,
+} from "./server/shapings-service.ts";
+export { shapingEffectHandlers } from "./server/effect-handlers.ts";
+export {
+  createShapingHolderSource,
+  type ShapingHolder,
+  type ShapingHolderSource,
+} from "./server/holder-source.ts";
