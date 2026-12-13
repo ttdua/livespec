@@ -75,8 +75,12 @@ export async function until(predicate: () => boolean, ms = 3000): Promise<boolea
  * The ACP adapter over the fake agent run with `scenario`, in a fresh temp dir.
  * `command` overrides the agent command's name (a symlink to bun) to pick a profile.
  */
-export async function rig(scenario: Partial<FakeAcpScenario>, o: RigOptions = {}): Promise<Rig> {
+export async function rig(
+  scenarioOf: Partial<FakeAcpScenario> | ((dir: string) => Partial<FakeAcpScenario>),
+  o: RigOptions = {},
+): Promise<Rig> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "livespec-acp-")));
+  const scenario = typeof scenarioOf === "function" ? scenarioOf(dir) : scenarioOf;
   const record = join(dir, "record.jsonl");
   const control = join(dir, "control.jsonl");
   const scenarioPath = join(dir, "scenario.json");

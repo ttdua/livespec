@@ -183,7 +183,7 @@ async function playTurn(client: AgentContext, sessionId: string, turn: Turn) {
       })),
     };
     const answer = await client.request("session/request_permission", request);
-    record({ permissionAnswer: answer.outcome });
+    record({ method: "permission-answer", params: answer.outcome });
   }
 }
 
