@@ -48,6 +48,7 @@ export function sessionRequest(over: Partial<SessionDecisionRequest> = {}): Sess
     triedModels: [],
     candidates,
     offeredEfforts: ["low", "high", "xhigh"],
+    offeredTiers: ["basic", "broad", "deep"],
     ...over,
   };
 }

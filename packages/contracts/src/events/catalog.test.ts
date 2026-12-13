@@ -302,6 +302,17 @@ describe("event catalog", () => {
     expect(EVENT_TYPES).toContain("doc.locks-changed");
   });
 
+  test("decider.decided carries an optional tier", () => {
+    const withTier: EventPayloads["decider.decided"] = {
+      decision: "session",
+      entry: "jev",
+      failedEntries: [],
+      tier: { requested: "deep", used: "broad" },
+    };
+    expect(withTier.tier?.used).toBe("broad");
+    expect(samples["decider.decided"].tier).toBeUndefined();
+  });
+
   test("workflow outcome events", () => {
     const unitReview: EventPayloads["review.finished"] = samples["review.finished"];
     const changeReview: EventPayloads["review.finished"] = {

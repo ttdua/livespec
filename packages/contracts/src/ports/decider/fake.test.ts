@@ -41,6 +41,7 @@ describe("ScriptedDecider", () => {
       triedModels: [],
       candidates: [],
       offeredEfforts: ["low"],
+      offeredTiers: ["basic", "broad", "deep"],
     });
     expect(!session.ok && session.error.code).toBe("unavailable");
   });
@@ -75,6 +76,7 @@ describe("ScriptedDecider", () => {
       triedModels: [],
       candidates: [{ model: { agentId: agent, modelId: "m" }, tier: "deep", scores: {} }],
       offeredEfforts: ["low"],
+      offeredTiers: ["basic", "broad", "deep"],
     };
     decider.answerNext("session", {
       model: { agentId: "a", modelId: "m" },
@@ -85,6 +87,41 @@ describe("ScriptedDecider", () => {
     if (!result.ok) throw new Error("expected ok");
     Reflect.set(result.value.model, "modelId", "changed");
     expect(req.candidates[0]?.model.modelId).toBe("m");
+  });
+
+  test("fake returns the session probabilities", async () => {
+    const decider = new ScriptedDecider();
+    const req: SessionDecisionRequest = {
+      requestId: "r",
+      role: "implementer",
+      needs: [],
+      mode: "standard",
+      frontierAllowed: false,
+      attempt: 1,
+      triedModels: [],
+      candidates: [
+        { model: { agentId: idOf("agent", "a"), modelId: "m" }, tier: "deep", scores: {} },
+      ],
+      offeredEfforts: ["low", "high"],
+      offeredTiers: ["basic", "broad", "deep"],
+    };
+    const arranged = {
+      model: { agentId: "a", modelId: "m" },
+      effort: "low",
+      reason: "x",
+      tier: "deep",
+      tierProbabilities: { basic: 0.1, broad: 0.2, deep: 0.7 },
+      modelProbabilities: [1],
+      effortProbabilities: { low: 0.6, high: 0.4 },
+    };
+    decider.answerNext("session", arranged);
+    const result = await decider.decideSession(req);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.value.tier).toBe("deep");
+    expect(result.value.tierProbabilities).toEqual(arranged.tierProbabilities);
+    expect(result.value.tierProbabilities).not.toBe(arranged.tierProbabilities);
+    expect(result.value.modelProbabilities).toEqual([1]);
+    expect(result.value.effortProbabilities).toEqual(arranged.effortProbabilities);
   });
 
   test("a returned effort decision carries probabilities as a copy", async () => {

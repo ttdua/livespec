@@ -34,6 +34,7 @@ export type SessionDecisionRequest = {
   readonly implementerModel?: ModelRef;
   readonly candidates: readonly ModelCandidate[];
   readonly offeredEfforts: readonly Effort[];
+  readonly offeredTiers: readonly ModelTier[];
   readonly context?: string;
 };
 
@@ -41,6 +42,11 @@ export type SessionDecision = {
   readonly model: ModelRef;
   readonly effort: Effort;
   readonly reason: string;
+  readonly tier?: ModelTier;
+  readonly tierProbabilities?: Readonly<Partial<Record<ModelTier, number>>>;
+  /** Aligned with `request.candidates`. */
+  readonly modelProbabilities?: readonly number[];
+  readonly effortProbabilities?: Readonly<Partial<Record<Effort, number>>>;
 };
 
 export type EffortDecisionRequest = {

@@ -30,6 +30,7 @@ const session: SessionDecisionRequest = {
     { model: B, tier: "deep", scores: { backend: 0.9 } },
   ],
   offeredEfforts: ["low", "high"],
+  offeredTiers: ["basic", "broad", "deep"],
   context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: ["payments"] }),
 };
 

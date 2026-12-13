@@ -1,5 +1,6 @@
 import {
   EFFORTS,
+  offeredTiersFor,
   type Effort,
   type ModelCandidate,
   type ProjectMode,
@@ -58,6 +59,7 @@ function request(
     ...(implementerModel === undefined ? {} : { implementerModel }),
     candidates: candidates.map(({ efforts: _efforts, ...c }) => c),
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
+    offeredTiers: offeredTiersFor(settings.frontier),
   };
 }
 
