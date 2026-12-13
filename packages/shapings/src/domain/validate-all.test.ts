@@ -95,6 +95,10 @@ describe("validateBrief", () => {
     const r = validateBrief({ amendments: [{ changeId: "c1", note: " ", covers: [] }] }, ctx);
     expect(paths(r)).toEqual(["amendments.0.note"]);
   });
+  test("duplicate amendment of one change", () => {
+    const a = { changeId: "c1", note: "n", covers: [] };
+    expect(paths(validateBrief({ amendments: [a, a] }, ctx))).toEqual(["amendments.1.changeId"]);
+  });
   test("priority defaults to normal", () => {
     const r = withChanges(change());
     expect(r.ok && r.value.changes[0]?.priority).toBe("normal");

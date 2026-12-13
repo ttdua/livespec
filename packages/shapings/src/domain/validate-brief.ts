@@ -111,27 +111,38 @@ function amendment(
   path: string,
   ctx: BriefContext,
   issues: ShapingIssue[],
-): Amendment {
+): Amendment | undefined {
   const item = isRecord(raw) ? raw : {};
   if (!isRecord(raw)) issues.push({ path, message: "must be an object" });
   unknownFields(item, ["changeId", "note", "covers"], path, issues);
   const parsed = typeof item.changeId === "string" ? parseId("change", item.changeId) : undefined;
+  const note = text(item.note, joinPath(path, "note"), issues);
+  const covered = covers(item.covers, joinPath(path, "covers"), ctx, issues);
   if (parsed?.ok !== true) {
     issues.push({ path: joinPath(path, "changeId"), message: "must be a valid change id" });
+    return undefined;
   }
-  const changeId: ChangeId | undefined = parsed?.ok === true ? parsed.value : undefined;
-  return {
-    changeId: changeId ?? parseOrEmpty(),
-    note: text(item.note, joinPath(path, "note"), issues),
-    covers: covers(item.covers, joinPath(path, "covers"), ctx, issues),
-  };
+  return { changeId: parsed.value, note, covers: covered };
 }
 
-// Only reached on a reported issue; the value is discarded with the failed result.
-function parseOrEmpty(): ChangeId {
-  const parsed = parseId("change", "invalid");
-  if (!parsed.ok) throw new Error("unreachable");
-  return parsed.value;
+/** Amendments in order; an unreadable one is reported and skipped, a repeated change refused. */
+function amendments(raw: unknown, ctx: BriefContext, issues: ShapingIssue[]): Amendment[] {
+  const out: Amendment[] = [];
+  const first = new Map<ChangeId, number>();
+  list(raw, "amendments", issues, (item, at, i) => {
+    const a = amendment(item, at, ctx, issues);
+    if (a === undefined) return;
+    const earlier = first.get(a.changeId);
+    if (earlier === undefined) first.set(a.changeId, i);
+    else {
+      issues.push({
+        path: joinPath(at, "changeId"),
+        message: `duplicates amendments.${earlier}.changeId`,
+      });
+    }
+    out.push(a);
+  });
+  return out;
 }
 
 /** Indexes of proposed changes that sit on a dependency cycle. */
@@ -182,14 +193,14 @@ function list<T>(
   raw: unknown,
   path: string,
   issues: ShapingIssue[],
-  each: (item: unknown, at: string) => T,
+  each: (item: unknown, at: string, index: number) => T,
 ): T[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) {
     issues.push({ path, message: "must be a list" });
     return [];
   }
-  return raw.map((item, i) => each(item, joinPath(path, i)));
+  return raw.map((item, i) => each(item, joinPath(path, i), i));
 }
 
 export function validateBrief(raw: unknown, ctx: BriefContext): Result<Brief, InvalidBrief> {
@@ -199,12 +210,10 @@ export function validateBrief(raw: unknown, ctx: BriefContext): Result<Brief, In
   unknownFields(input, ["decisions", "changes", "amendments", "noChangeReason"], "", issues);
   const decisions = strings(input.decisions, "decisions", issues);
   const changes = list(input.changes, "changes", issues, (r, at) => proposed(r, at, ctx, issues));
-  const amendments = list(input.amendments, "amendments", issues, (r, at) =>
-    amendment(r, at, ctx, issues),
-  );
+  const amended = amendments(input.amendments, ctx, issues);
   checkGraph(changes, issues);
   const reason = input.noChangeReason;
-  const empty = changes.length === 0 && amendments.length === 0;
+  const empty = changes.length === 0 && amended.length === 0;
   if (reason !== undefined && typeof reason !== "string") {
     issues.push({ path: "noChangeReason", message: "must be a string" });
   } else if (empty && (reason === undefined || reason.trim() === "")) {
@@ -223,7 +232,7 @@ export function validateBrief(raw: unknown, ctx: BriefContext): Result<Brief, In
     {
       decisions,
       changes,
-      amendments,
+      amendments: amended,
       ...(typeof reason === "string" && empty ? { noChangeReason: reason } : {}),
     },
     invalidBrief,

@@ -74,6 +74,14 @@ function commentBody(names: readonly string[], reason: string | undefined, key: 
   return `${lead}\n\n${commentMarker(key)}`;
 }
 
+const TITLE_MAX = 120;
+
+/** First line of the text, cut to 120 characters (trimmed, `…` when cut). */
+function issueTitle(text: string): string {
+  const line = (text.split("\n")[0] ?? "").trim();
+  return line.length <= TITLE_MAX ? line : `${line.slice(0, TITLE_MAX - 1).trimEnd()}…`;
+}
+
 /** The forge effects an approval enqueues; nothing is written to the forge before approval. */
 export function planEffects(
   shaping: Shaping,
@@ -115,7 +123,7 @@ export function planEffects(
       payload: {
         projectId,
         label: label(c.name),
-        title: (proposed?.intent ?? c.name).split("\n")[0] ?? c.name,
+        title: issueTitle(proposed?.intent ?? c.name),
         body: [proposed?.intent, proposed === undefined ? undefined : `Scope: ${proposed.scope}`]
           .filter((l): l is string => typeof l === "string" && l !== "")
           .join("\n\n"),

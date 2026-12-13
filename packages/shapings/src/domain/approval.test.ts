@@ -87,6 +87,19 @@ describe("planEffects", () => {
     expect(fx.map(keyOf)).toEqual(["shaping:s-1:issue:c2"]);
     expect(fx[0]?.payload).toMatchObject({ label: "livespec:audit-log" });
   });
+  test("the change-issue title is capped at 120 characters", () => {
+    const s = shapingWith(
+      brief({ changes: [proposed("audit-log", { intent: `${"x".repeat(200)}\nmore` })] }),
+    );
+    const out: ShapingOutcome = {
+      created: [{ id: cid("c2"), name: "audit-log", index: 0 }],
+      amended: [],
+    };
+    const p = planEffects(s, [], out)[0]?.payload;
+    const title = p && "title" in p ? p.title : "";
+    expect(title).toBe(`${"x".repeat(119)}…`);
+    expect(title.length).toBe(120);
+  });
   test("an uncovered source issue's comment names every change", () => {
     const s = shapingWith(brief({ changes: [proposed("a"), proposed("b")] }));
     const out: ShapingOutcome = {
