@@ -132,10 +132,6 @@ impl SteeringGate {
     }
 
     /// pi took one queued steer. Returns `false` when none was pending.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "used by the read signal in the next task")
-    )]
     pub async fn take_one(&self) -> bool {
         let mut state = self.inner.lock().await;
         if state.outstanding == 0 {

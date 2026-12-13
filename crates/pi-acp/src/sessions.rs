@@ -152,7 +152,7 @@ impl Sessions {
             trace,
             steer_token,
         };
-        let watch = (Arc::clone(&session.turn), session.runtime.clone());
+        let (state, runtime) = (Arc::clone(&session.turn), session.runtime.clone());
         // Polled on the turn's hub, so a panic is reported under the
         // turn's trace. A panicked turn has released its lease while
         // unwinding; the request is still answered.
@@ -162,7 +162,6 @@ impl Sessions {
                 && e.is_panic()
             {
                 eprintln!("pi-acp: turn panicked; answering with an internal error");
-                let (state, runtime) = watch;
                 state
                     .steering
                     .finish(steer_token, &runtime, &sink, false)
