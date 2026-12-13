@@ -6,13 +6,13 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `pi-acp-steering`
-**Verified at**: `2026-12-13 12:52` (UTC)
-**Iteration**: `1`
+**Verified at**: `2026-12-13 15:45` (UTC)
+**Iteration**: `2`
 **Verifier**:
-- parent session: fresh test runs, spot checks and this report;
+- parent session: fresh runs, spot checks and this report;
 - `superspec.verifier` subagent: independent evidence for checks 1 to 6.
 
-All runs used cwd `/Users/naicoi/Projects/oss/livespec.pi-acp-steering`, branch `pi-acp-steering`, HEAD `caff33c`.
+All runs used cwd `/Users/naicoi/Projects/oss/livespec.pi-acp-steering`, branch `pi-acp-steering`, HEAD `9e1312b`.
 
 ---
 
@@ -34,7 +34,7 @@ exit=0
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-There are 13 `- [x]` and 0 `- [ ]` (`openspec instructions apply` progress `{"total":13,"complete":13,"remaining":0}`).
+`tasks.md` has 20 `- [x]` and 0 `- [ ]` (`openspec instructions apply` progress `{"total":20,"complete":20,"remaining":0}`).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -48,16 +48,14 @@ There are 13 `- [x]` and 0 `- [ ]` (`openspec instructions apply` progress `{"to
 - [x] REMOVED: not applicable (none)
 - [x] RENAMED: not applicable (none)
 
-All paths below are under `crates/pi-acp/`.
+`grep -rnE "clear_queue|follow_up|user_message_chunk|take_one|uncertain" crates/pi-acp/src` prints 0 lines (exit 1). The behaviour withdrawn in iteration 2 is gone.
 
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
-| Session steering | ADDED | Pass | • `src/agent.rs:82` routes `_session/steering`<br>• `src/sessions.rs:182-209`: outcome mapping (`injected` / `promptRequired` + `noRunningTurn`)<br>• `src/steering.rs:128-156`: `steer` sent under the gate lock<br>• `src/steering.rs:47-76`: text joined with `prompt_text`, `idleBehavior` checked<br>• `set_steering_mode` occurs 0 times in `src/` and `tests/` |
-| Session steering errors | ADDED | Pass | • `-32602`: `src/steering.rs:36-71` (params) and `src/sessions.rs:187-190` (unknown id)<br>• `-32002`: `src/sessions.rs:185` (closed set; filled at `:83`, `:176`, and `src/agent.rs:164` for a failed resume)<br>• `-32005`: `src/sessions.rs:206` (`Refused` → `AcpError::from`) |
-| Steered message read | ADDED | Pass | • `src/turn.rs:192-209` (`report_user_message`): skips the prompt's own message, then `take_one`<br>• `src/steering.rs:141`: `handled` chunk sent under the lock |
-| End-of-turn steer cleanup | ADDED | Pass | • `src/steering.rs:170-211`: `finish`, then `clear_queue` and `follow_up`, outside the lock<br>• `src/turn.rs:119-127`: early `finish`, before the usage update; `src/turn.rs:75-79`: safety net<br>• `src/sessions.rs:140-167`: gate opened in `start_prompt`, closed by the panic watcher<br>• `src/steering.rs:91-100`: a timed-out steer sets `uncertain` |
-| Initialize and pi discovery | MODIFIED | Pass | `src/agent.rs:109`: top-level `"_meta": {"steering": {"supported": true}}` |
-| Turn streaming | MODIFIED | Pass | • `src/turn.rs:164-165` and `192-209`: `user_message_chunk` for steered messages<br>• `session/prompt` during a turn is still `-32003` (`src/sessions.rs` `start_prompt`; test `turn_streaming::prompt_during_turn_is_rejected`) |
+| Session steering | ADDED | Pass | `crates/pi-acp/src/agent.rs:82` routes the request.<br>`src/sessions.rs:179` maps `Injected` → `injected` and `NotRunning` → `promptRequired` + `noRunningTurn`.<br>`src/steering.rs:100` (`steer`) sends `steer` under the gate lock.<br>`src/sessions.rs:140` opens the gate before the turn task is spawned.<br>`src/turn.rs:115` calls `finish` before the usage update. |
+| Injected steers are never dropped | ADDED | Pass | `src/steering.rs:113` (`finish`) only closes the gate.<br>No `clear_queue` and no update for steers (grep above).<br>`src/turn.rs:74` and `src/sessions.rs:165` call `finish` as a safety net and from the panic watcher. |
+| Session steering errors | ADDED | Pass | `-32602` (params): `parse_steer_request` in `src/steering.rs`.<br>`-32602` (unknown id) and `-32002` (closed id): `src/sessions.rs:179-190`, with `closed` maintained at `sessions.rs:36,83,173` and `src/agent.rs:164`.<br>`-32005`: `Refused` → `AcpError::from`. |
+| Initialize and pi discovery | MODIFIED | Pass | `src/agent.rs:109` sets the top-level `"_meta": {"steering": {"supported": true}}`. |
 
 ---
 
@@ -66,17 +64,23 @@ All paths below are under `crates/pi-acp/`.
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test commands (fresh, this run):**
+**Test commands** (fresh, this run):
 
 | Command | Exit | Result |
 |---|---|---|
-| `cargo test --workspace` (parent) | 0 | 233 passed, 0 failed, 1 ignored (`real_pi`, opt-in by design) |
-| `cargo test -p pi-acp` (verifier) | 0 | 233 passed, 0 failed, 1 ignored. Per binary: `steering` 26, `main` unit 131, `turn_streaming` 11, `session_launch` 17, `session_lifecycle` 7, `initialize` 6, others green |
-| `bun run check` (parent) | 0 | typecheck, lint, format, `bun test` (4267 pass, 0 fail), build |
+| `cargo test --workspace` (parent) | 0 | 221 passed, 0 failed, 1 ignored (`real_pi`, opt-in) |
+| `cargo test -p pi-acp` (verifier) | 0 | 221 passed, 0 failed, 1 ignored. `steering` 19, unit 126, `initialize` 6, `turn_streaming` 11, `session_lifecycle` 7, the rest green |
+| `bun run check`, run 1 (parent) | 1 | 4584 pass, 1 fail: `packages/mcp-library/src/adapters/sdk-probe.test.ts` › "lists tools over streamable HTTP with headers" (`unsupported path requested: "/mcp"`) |
+| `bun test packages/mcp-library/src/adapters/sdk-probe.test.ts` ×5 (parent) | 0 | 10 pass, 0 fail each time |
+| `bun run check`, run 2 (parent) | 0 | typecheck, lint, format, `bun test` (4585 pass, 0 fail), build |
 
-All 30 delta scenarios map to existing tests, following `plan.md` "Scenario → test":
-- the verifier grepped every `fn <name>(`;
-- the open-gate "pi gone during a turn" case is the unit test `steering::tests::steer_to_a_gone_pi_in_an_open_gate_is_not_running` (`src/steering.rs:325`).
+The `bun run check` failure in run 1 is a flaky test outside this change:
+- the change touches no file under `packages/` (`git diff --name-only e96f9e1..HEAD | grep -c ^packages/` prints 0);
+- the test passed 5 times in isolation and in the full run 2.
+
+It is recorded as a WARNING below.
+
+All 21 delta scenarios map to same-named tests (verifier grep). The mapping is in `plan.md` › Scenario → test (iteration 2):
 
 | Scenario | Test |
 |---|---|
@@ -86,8 +90,9 @@ All 30 delta scenarios map to existing tests, following `plan.md` "Scenario → 
 | Opt-in during a turn | `steering::steer_opt_in_or_null_meta_during_turn_is_injected` |
 | Several text blocks | `steering::steer_joins_text_blocks` |
 | Steer after the turn's end began | `steering::steer_after_turn_end_began` |
-| pi gone during a turn | `steering::tests::steer_to_a_gone_pi_in_an_open_gate_is_not_running`, `steering::steer_after_pi_exit_requires_prompt` |
+| pi gone during a turn | unit `steering::tests::steer_to_a_gone_pi_in_an_open_gate_is_not_running` (`src/steering.rs:229`), `steering::steer_after_pi_exit_requires_prompt` |
 | Prompt during a turn is still refused | `steering::prompt_during_turn_still_refused` |
+| Late steer is kept for the next run | `steering::late_steer_is_kept_for_the_next_run`. It fails when the iteration 1 cleanup or read signal is restored; the parent checked this during apply. |
 | Unsupported idle behaviour | `steering::steer_unsupported_idle_behavior` |
 | Empty prompt | `steering::steer_empty_prompt` |
 | Unknown session | `steering::steer_unknown_session` |
@@ -95,54 +100,55 @@ All 30 delta scenarios map to existing tests, following `plan.md` "Scenario → 
 | Closed id after an adapter restart | `steering::steer_closed_id_after_restart` |
 | Resumed session is steerable again | `steering::steer_after_resume_is_injected` |
 | pi refuses the steer | `steering::steer_refused_by_pi` |
-| Steered message is reported when taken | `steering::steered_message_is_reported_when_taken` |
-| Steer consumed by an input handler | `steering::handled_steer_is_reported_at_once`, `steering::only_handled_steers_need_no_cleanup` |
-| Handled and queued steers in one turn | `steering::handled_and_queued_steers` |
-| Steer not taken before the turn settles | `steering::untaken_steer_is_cleared` |
-| Follow-ups survive the cleanup | `steering::followups_survive_cleanup` |
-| Cancelled turn with a pending steer | `steering::cancelled_turn_clears_pending_steer` |
-| Turn without steers | `steering::turn_without_steers_sends_no_cleanup` |
 | Supported pi | `initialize::initialize_advertises_capabilities_with_supported_pi` |
 | Steering advertised | `initialize::initialize_advertises_steering` |
 | pi missing | `initialize::initialize_fails_when_pi_missing` |
 | pi too old | `initialize::initialize_fails_when_pi_too_old` |
 | pi version unreadable | `initialize::initialize_fails_when_version_unparseable` |
-| Text and thoughts stream | `turn_streaming::text_and_thoughts_stream_before_end_turn` |
-| Tool call lifecycle | `turn_streaming::bash_tool_lifecycle_statuses` |
-| Prompt while a turn runs | `turn_streaming::prompt_during_turn_is_rejected` |
 
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code. D1 to D9 match. D9's timeout path is `src/steering.rs:91-100`, and its `Closed` path is `src/steering.rs:150`.
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code.
+- [x] Decisions in design.md match the code:
+  - D1: gate, sync open, token, `finish` before usage, panic watcher;
+  - D2: no read signal, no cleanup;
+  - D3: closed vs unknown;
+  - D4: params;
+  - D5: dispatch and advertise;
+  - D6: pi exited → `promptRequired`; refusal and timeout → `-32005`; the timeout limit is documented at `crates/pi-acp/README.md:159`;
+  - D7: `docs/design/workbench/20-agents.md:389` "Agent runtime contract (decided)", with principles, contract table, agent matrix and roadmap #162 → #158 → #159.
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code:
 
-| Contracts entry | Result | Compared with |
+| Contracts entry (iteration 2) | Result | Compared with |
 |---|---|---|
 | `initialize` result `_meta` | Matched | `src/agent.rs:109` |
-| `_session/steering` params | Matched | `src/steering.rs:47-76` |
-| `_session/steering` result | Matched | `src/sessions.rs:200-205` |
-| `_session/steering` errors | Matched | `src/steering.rs:36-71`, `src/sessions.rs:185-190`, `:206` |
-| `user_message_chunk` | Matched | `src/turn.rs:204-208`, `src/steering.rs:141` |
-| `SteeringGate` | Matched, with the recorded deviation (`uncertain` field) | `src/steering.rs` |
-| `SteerOutcome` | Matched (`Closed` → `NotRunning`) | `src/steering.rs:150` |
-| `SteerRequest` and `parse_steer_request` | Matched | `src/steering.rs:47-76` |
-| `TurnState.steering` | Matched | `src/turn.rs:44-45` |
-| `Sessions.closed` and `Sessions::steer` | Matched, with the recorded deviation (`&self`) | `src/sessions.rs`, `src/agent.rs:164` |
-| apply.md deviations (`Ended.pi_exited`, `is_handled` reuse, extra fixtures, renamed unit test) | Matched | `src/turn.rs`, `src/steering.rs`, `tests/fixtures/` |
+| `_session/steering` params | Matched | `src/steering.rs` `parse_steer_request` |
+| `_session/steering` result | Matched | `src/sessions.rs:179-202` |
+| `_session/steering` errors | Matched | `src/sessions.rs:179-190`, `src/steering.rs` |
+| `user_message_chunk` for steers (withdrawn) | Matched, not sent | grep above |
+| `SteeringGate { open, turn }` with `open`, `steer` and `finish(token)` | Matched | `src/steering.rs:73-113` |
+| `SteerOutcome { NotRunning, Injected, Refused }` | Matched | `src/steering.rs` |
+| `SteerRequest` and `parse_steer_request` | Matched | `src/steering.rs` |
+| `TurnState.steering` | Matched | `src/turn.rs` |
+| `Sessions.closed` and `Sessions::steer(&self)` | Matched | `src/sessions.rs:36,83,173,179` |
+| apply.md deviations (withdrawals, renamed unit test, `handled` covered black-box) | Matched | `src/steering.rs:229`, `tests/steering.rs` `handled_steer_is_injected_without_update` |
 
 **Drift warnings** (non-blocking):
 
 - None.
 
+**Verifier findings rejected after checking:**
+- "The README timeout caveat is missing." It is present at `crates/pi-acp/README.md:159`; `git show HEAD:crates/pi-acp/README.md | grep -c "times out"` prints 1.
+- "Wrong branch passed." The brief named the worktree `/Users/naicoi/Projects/oss/livespec.pi-acp-steering`, where every check ran.
+
 ---
 
 ## 6. Clean Tree and Commit Range
 
-- [x] Working tree is clean (`git status --porcelain` printed 0 lines)
+- [x] Working tree is clean (`git status --porcelain` prints 0 lines)
 
-**Commit range**: `e308506..caff33c` (10 commits: the 9 commits of the implementation range `e308506..497e223` plus the receipt commit `caff33c`)
+**Commit range**: `e96f9e1..9e1312b` (22 commits: iteration 1 rebased, iteration 2, and the lane merge `a3e12bb`)
 
 ---
 
@@ -151,25 +157,27 @@ All 30 delta scenarios map to existing tests, following `plan.md` "Scenario → 
 **CRITICAL**: none.
 
 **WARNING**
-- The timed-out steer path (`uncertain`, `src/steering.rs:91-100`) is covered only by the unit test `a_timed_out_steer_makes_finish_clear_the_queue`; no black-box test covers it.
-  - Recommendation: add a black-box test if `RPC_TIMEOUT` becomes configurable for tests, for example an env override read only in test builds. Until then, keep the unit test. The parent confirmed it fails without the fix.
+- The `steer` timeout path (`-32005`, D6) has no automated test, because `RPC_TIMEOUT` is a fixed 10 s (`src/runtime.rs:31`).
+  - Recommendation: make the RPC timeout injectable for tests, for example a field on `PiRuntime` set by the test harness. Then add a black-box test where the fake pi never answers `steer`.
+  - Until then, the behaviour is documented at `README.md:159`.
+- Flaky test outside this change: `packages/mcp-library/src/adapters/sdk-probe.test.ts` › "lists tools over streamable HTTP with headers" failed once in a full `bun run check` (`unsupported path requested: "/mcp"`). It passed 5 times alone and in the re-run.
+  - Recommendation: open an issue for `mcp-library` to make the HTTP probe test's server path deterministic. A likely cause is a port collision between parallel test servers.
 
 **SUGGESTION**
-- Three accepted limits are documented only in `crates/pi-acp/README.md` › Steering › Known limits:
-  - a panicked turn racing a new prompt;
-  - an `injected` answer arriving after the prompt response when pi exits;
-  - re-queued follow-ups being expanded again.
-- Recommendation: when `session-pool` (#42) consumes `user_message_chunk`, link to these limits from its design, so its re-queue logic covers them.
-- Follow-up outside this change (from brainstorm Open Questions): open an issue for `inputs` and `session-pool` covering two points:
-  - use `user_message_chunk` as the read signal for steered Inputs;
-  - re-queue delivered Inputs that were cleared unread.
+- `real_pi` is ignored by default, so no real pi verified steering end to end.
+  - Recommendation: before merging #162, run `PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi`, extended with one steered turn, against pi 1.10.
+- Follow-up #162 (`session-pool-steering-wire`) is required before the session pool steers real adapters, pi-acp included.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting that the timed-out steer path has unit coverage only. That is one non-blocking warning; all six checks pass and the fresh tests are green.
+- [x] PASS_WITH_WARNINGS: proceed, noting the two warnings:
+  - the untested timeout path;
+  - a flaky `mcp-library` test outside this change.
+
+  All six checks pass, and the fresh tests are green on the re-run.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
