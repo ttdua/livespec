@@ -108,7 +108,8 @@ export async function rig(
         return proc;
       },
     },
-    env: o.env ?? { PATH: process.env.PATH },
+    // The fake runs from an absolute path, so it needs no PATH.
+    env: o.env ?? {},
     telemetryEnv: o.telemetryEnv ?? {},
     propagator: o.propagator ?? { inject: () => ({}) },
     paths: nodePathResolver,

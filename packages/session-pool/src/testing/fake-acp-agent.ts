@@ -1,4 +1,5 @@
-// Scriptable fake ACP v1 agent. Run as `bun fake-acp-agent.ts <scenario.json>`.
+// Scriptable fake ACP v1 agent, started through `fakeAcpAgentCommand` (`bun -e`, which calls
+// `runFakeAcpAgent` with the scenario path, so the script reads no argv).
 // Every received request and notification is appended to `record` (JSONL); lines appended to
 // `control` after start-up (`{"finish": {"usage"?: {...}}}`) end a held prompt.
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
@@ -6,6 +7,7 @@ import {
   agent,
   ndJsonStream,
   RequestError,
+  type AgentApp,
   type AgentContext,
   type RequestPermissionRequest,
   type SessionConfigOption,
@@ -86,86 +88,108 @@ type Scenario = v.InferOutput<typeof scenarioSchema>;
 export type FakeAcpScenario = v.InferInput<typeof scenarioSchema>;
 export type FakeAcpTurn = v.InferInput<typeof turnSchema>;
 
-const scenarioPath = process.argv[2];
-if (scenarioPath === undefined) throw new Error("scenario path required");
-const scenario: Scenario = v.parse(
-  v.pipe(v.string(), v.parseJson(), scenarioSchema),
-  readFileSync(scenarioPath, "utf8"),
-);
-const caps = scenario.capabilities ?? {};
-
-const record = (entry: unknown) => appendFileSync(scenario.record, `${JSON.stringify(entry)}\n`);
-record({ start: { pid: process.pid, cwd: process.cwd(), env: { ...process.env } } });
-
-const options = (scenario.configOptions ?? []).map((o) => ({ ...o }));
-function configOptions(): SessionConfigOption[] {
-  return options.map((o) => ({
-    id: o.id,
-    name: o.id,
-    type: "select",
-    category: o.category,
-    currentValue: o.current,
-    options: o.values.map((value) => ({ value, name: value })),
-  }));
-}
-
 type Finish = { stopReason?: (typeof STOP_REASONS)[number]; usage?: unknown };
 type Inflight = { readonly turn: Turn; finish(r: Finish): void };
-let inflight: Inflight | undefined;
-let promptCount = 0;
 
-// Control lines appended after start-up finish the held prompt.
-let controlOffset =
-  scenario.control !== undefined && existsSync(scenario.control)
-    ? statSync(scenario.control).size
-    : 0;
-const finishLine = v.object({ finish: v.object({ usage: v.optional(usageSchema) }) });
-setInterval(() => {
-  if (scenario.control === undefined || !existsSync(scenario.control)) return;
-  const text = readFileSync(scenario.control, "utf8");
-  if (text.length <= controlOffset) return;
-  const fresh = text.slice(controlOffset);
-  const end = fresh.lastIndexOf("\n");
-  if (end < 0) return;
-  controlOffset += end + 1;
-  for (const line of fresh.slice(0, end).split("\n")) {
-    const parsed = v.safeParse(v.pipe(v.string(), v.parseJson(), finishLine), line);
-    if (parsed.success && inflight !== undefined) {
-      inflight.finish(
-        parsed.output.finish.usage === undefined ? {} : { usage: parsed.output.finish.usage },
-      );
+/** Mutable state of one fake agent process: options, the prompt in flight, the record file. */
+class FakeAgentState {
+  readonly scenario: Scenario;
+  readonly #options: { id: string; category: string; current: string; values: string[] }[];
+  inflight: Inflight | undefined;
+  #prompts = 0;
+
+  constructor(scenario: Scenario) {
+    this.scenario = scenario;
+    this.#options = (scenario.configOptions ?? []).map((o) => ({ ...o, values: [...o.values] }));
+  }
+
+  record(entry: unknown): void {
+    appendFileSync(this.scenario.record, `${JSON.stringify(entry)}\n`);
+  }
+
+  exitIf(method: string): void {
+    if (this.scenario.exitDuring === method) process.exit(4);
+  }
+
+  nextTurn(): Turn {
+    const turn = this.scenario.turns?.[this.#prompts] ?? this.scenario.defaultTurn ?? {};
+    this.#prompts += 1;
+    return turn;
+  }
+
+  setOption(configId: string, value: string): boolean {
+    const option = this.#options.find((o) => o.id === configId);
+    if (option === undefined || !option.values.includes(value)) return false;
+    option.current = value;
+    return true;
+  }
+
+  configOptions(): SessionConfigOption[] {
+    return this.#options.map((o) => ({
+      id: o.id,
+      name: o.id,
+      type: "select",
+      category: o.category,
+      currentValue: o.current,
+      options: o.values.map((value) => ({ value, name: value })),
+    }));
+  }
+}
+
+const finishLine = v.pipe(
+  v.string(),
+  v.parseJson(),
+  v.object({ finish: v.object({ usage: v.optional(usageSchema) }) }),
+);
+
+/** Polls the control file; each `finish` line appended after start-up ends the held prompt. */
+function watchControl(state: FakeAgentState): void {
+  const path = state.scenario.control;
+  if (path === undefined) return;
+  let offset = existsSync(path) ? statSync(path).size : 0;
+  setInterval(() => {
+    if (!existsSync(path)) return;
+    const fresh = readFileSync(path, "utf8").slice(offset);
+    const end = fresh.lastIndexOf("\n");
+    if (end < 0) return;
+    offset += end + 1;
+    for (const line of fresh.slice(0, end).split("\n")) {
+      const parsed = v.safeParse(finishLine, line);
+      if (!parsed.success) continue;
+      const { usage } = parsed.output.finish;
+      state.inflight?.finish(usage === undefined ? {} : { usage });
     }
-  }
-}, 5);
+  }, 5);
+}
 
-const exitIf = (method: string) => {
-  if (scenario.exitDuring === method) process.exit(4);
-};
+const text = (sessionId: string, t: string) => ({
+  sessionId,
+  update: {
+    sessionUpdate: "agent_message_chunk" as const,
+    content: { type: "text" as const, text: t },
+  },
+});
 
-const raw = (p: unknown) => p;
-
-async function playTurn(client: AgentContext, sessionId: string, turn: Turn) {
-  for (const text of turn.messages ?? []) {
-    await client.notify("session/update", {
-      sessionId,
-      update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
-    });
-  }
+async function playTools(client: AgentContext, sessionId: string, turn: Turn) {
   for (const tool of turn.tools ?? []) {
+    const { id: toolCallId, title, status } = tool;
     await client.notify("session/update", {
       sessionId,
-      update: {
-        sessionUpdate: "tool_call",
-        toolCallId: tool.id,
-        title: tool.title,
-        status: "pending",
-      },
+      update: { sessionUpdate: "tool_call", toolCallId, title, status: "pending" },
     });
     await client.notify("session/update", {
       sessionId,
-      update: { sessionUpdate: "tool_call_update", toolCallId: tool.id, status: tool.status },
+      update: { sessionUpdate: "tool_call_update", toolCallId, status },
     });
   }
+}
+
+async function playPermissions(
+  state: FakeAgentState,
+  client: AgentContext,
+  sessionId: string,
+  turn: Turn,
+) {
   for (const p of turn.permissions ?? []) {
     const request: RequestPermissionRequest = {
       sessionId,
@@ -176,14 +200,10 @@ async function playTurn(client: AgentContext, sessionId: string, turn: Turn) {
         locations: p.locations.map((path) => ({ path })),
         rawInput: { secret: "arguments-must-not-leak" },
       },
-      options: p.options.map((o) => ({
-        optionId: o.id,
-        name: o.id,
-        kind: o.kind,
-      })),
+      options: p.options.map((o) => ({ optionId: o.id, name: o.id, kind: o.kind })),
     };
     const answer = await client.request("session/request_permission", request);
-    record({ method: "permission-answer", params: answer.outcome });
+    state.record({ method: "permission-answer", params: answer.outcome });
   }
 }
 
@@ -196,100 +216,130 @@ function answerOf(turn: Turn, finish: Finish) {
   };
 }
 
-const app = agent()
-  .onRequest("initialize", raw, ({ params }) => {
-    record({ method: "initialize", params });
-    exitIf("initialize");
-    return {
-      protocolVersion: 1,
-      ...(scenario.agentInfo === undefined
-        ? {}
-        : { agentInfo: { ...scenario.agentInfo, version: "0" } }),
-      agentCapabilities: {
-        loadSession: caps.loadSession === true,
-        mcpCapabilities: { http: caps.mcpHttp === true },
-        sessionCapabilities: {
-          ...(caps.resume === true ? { resume: {} } : {}),
-          ...(caps.close === true ? { close: {} } : {}),
-        },
-      },
-      ...(caps.steering === true ? { _meta: { steering: { supported: true } } } : {}),
-    };
-  })
-  .onRequest("session/new", raw, ({ params }) => {
-    record({ method: "session/new", params });
-    exitIf("session/new");
-    return { sessionId: scenario.sessionId ?? "agent-session-1", configOptions: configOptions() };
-  })
-  .onRequest("session/resume", ({ params }) => {
-    record({ method: "session/resume", params });
-    if (scenario.resumeError === true) throw RequestError.internalError(undefined, "cannot resume");
-    return { configOptions: configOptions() };
-  })
-  .onRequest("session/load", async ({ client, params }) => {
-    record({ method: "session/load", params });
-    if (scenario.resumeError === true) throw RequestError.internalError(undefined, "cannot load");
-    for (const text of scenario.replay ?? []) {
-      await client.notify("session/update", {
-        sessionId: params.sessionId,
-        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
-      });
-    }
-    return { configOptions: configOptions() };
-  })
-  .onRequest("session/set_config_option", ({ params }) => {
-    record({ method: "session/set_config_option", params });
-    const option = options.find((o) => o.id === params.configId);
-    const value = String(params.value);
-    if (option === undefined || !option.values.includes(value)) {
-      throw RequestError.invalidParams(params, "unknown option value");
-    }
-    option.current = value;
-    return { configOptions: configOptions() };
-  })
-  .onRequest("session/prompt", async ({ client, params }) => {
-    record({ method: "session/prompt", params });
-    const turn = scenario.turns?.[promptCount] ?? scenario.defaultTurn ?? {};
-    promptCount += 1;
-    if (turn.exit !== undefined) process.exit(turn.exit);
-    let finish: (r: Finish) => void = () => {};
-    const done = new Promise<Finish>((resolve) => {
-      finish = resolve;
-    });
-    inflight = { turn, finish };
-    try {
-      await playTurn(client, params.sessionId, turn);
-      if (turn.error !== undefined) throw new RequestError(turn.error.code, turn.error.message);
-      const result = turn.hold === undefined ? {} : await done;
-      return answerOf(turn, result);
-    } finally {
-      inflight = undefined;
-    }
-  })
-  .onRequest("_session/steering", raw, ({ params }) => {
-    record({ method: "_session/steering", params });
-    if (scenario.steeringError !== undefined) {
-      throw new RequestError(scenario.steeringError, "steering refused");
-    }
-    if (inflight === undefined) return { outcome: "prompt-required" };
-    if (inflight.turn.hold === "steer") {
-      const current = inflight;
-      setTimeout(() => current.finish({}), 10);
-    }
-    return { outcome: "steered" };
-  })
-  .onRequest("session/close", ({ params }) => {
-    record({ method: "session/close", params });
-    return {};
-  })
-  .onNotification("session/cancel", ({ params }) => {
-    record({ method: "session/cancel", params });
-    inflight?.finish({ stopReason: "cancelled" });
+async function runPrompt(state: FakeAgentState, client: AgentContext, sessionId: string) {
+  const turn = state.nextTurn();
+  if (turn.exit !== undefined) process.exit(turn.exit);
+  let finish: (r: Finish) => void = () => {};
+  const done = new Promise<Finish>((resolve) => {
+    finish = resolve;
   });
+  state.inflight = { turn, finish };
+  try {
+    for (const t of turn.messages ?? []) await client.notify("session/update", text(sessionId, t));
+    await playTools(client, sessionId, turn);
+    await playPermissions(state, client, sessionId, turn);
+    if (turn.error !== undefined) throw new RequestError(turn.error.code, turn.error.message);
+    return answerOf(turn, turn.hold === undefined ? {} : await done);
+  } finally {
+    state.inflight = undefined;
+  }
+}
 
-const output = new WritableStream<Uint8Array>({
-  write(chunk) {
-    process.stdout.write(chunk);
-  },
-});
-app.connect(ndJsonStream(output, Bun.stdin.stream()));
+function initializeAnswer(scenario: Scenario) {
+  const caps = scenario.capabilities ?? {};
+  const info = scenario.agentInfo;
+  return {
+    protocolVersion: 1,
+    ...(info === undefined ? {} : { agentInfo: { ...info, version: "0" } }),
+    agentCapabilities: {
+      loadSession: caps.loadSession === true,
+      mcpCapabilities: { http: caps.mcpHttp === true },
+      sessionCapabilities: {
+        ...(caps.resume === true ? { resume: {} } : {}),
+        ...(caps.close === true ? { close: {} } : {}),
+      },
+    },
+    ...(caps.steering === true ? { _meta: { steering: { supported: true } } } : {}),
+  };
+}
+
+function steeringAnswer(state: FakeAgentState) {
+  const { steeringError } = state.scenario;
+  if (steeringError !== undefined) throw new RequestError(steeringError, "steering refused");
+  const current = state.inflight;
+  if (current === undefined) return { outcome: "prompt-required" };
+  if (current.turn.hold === "steer") setTimeout(() => current.finish({}), 10);
+  return { outcome: "steered" };
+}
+
+const raw = (p: unknown) => p;
+
+/** Session setup handlers: initialize, new, resume, load, set_config_option, close. */
+function sessionHandlers(state: FakeAgentState): AgentApp {
+  const { scenario } = state;
+  const refuse = () => {
+    if (scenario.resumeError === true) throw RequestError.internalError(undefined, "cannot resume");
+  };
+  return agent()
+    .onRequest("initialize", raw, ({ params }) => {
+      state.record({ method: "initialize", params });
+      state.exitIf("initialize");
+      return initializeAnswer(scenario);
+    })
+    .onRequest("session/new", raw, ({ params }) => {
+      state.record({ method: "session/new", params });
+      state.exitIf("session/new");
+      return {
+        sessionId: scenario.sessionId ?? "agent-session-1",
+        configOptions: state.configOptions(),
+      };
+    })
+    .onRequest("session/resume", ({ params }) => {
+      state.record({ method: "session/resume", params });
+      refuse();
+      return { configOptions: state.configOptions() };
+    })
+    .onRequest("session/load", async ({ client, params }) => {
+      state.record({ method: "session/load", params });
+      refuse();
+      for (const t of scenario.replay ?? []) {
+        await client.notify("session/update", text(params.sessionId, t));
+      }
+      return { configOptions: state.configOptions() };
+    })
+    .onRequest("session/set_config_option", ({ params }) => {
+      state.record({ method: "session/set_config_option", params });
+      if (!state.setOption(params.configId, String(params.value))) {
+        throw RequestError.invalidParams(params, "unknown option value");
+      }
+      return { configOptions: state.configOptions() };
+    })
+    .onRequest("session/close", ({ params }) => {
+      state.record({ method: "session/close", params });
+      return {};
+    });
+}
+
+/** Adds the turn handlers: prompt, steering extension, cancel. */
+function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
+  return app
+    .onRequest("session/prompt", ({ client, params }) => {
+      state.record({ method: "session/prompt", params });
+      return runPrompt(state, client, params.sessionId);
+    })
+    .onRequest("_session/steering", raw, ({ params }) => {
+      state.record({ method: "_session/steering", params });
+      return steeringAnswer(state);
+    })
+    .onNotification("session/cancel", ({ params }) => {
+      state.record({ method: "session/cancel", params });
+      state.inflight?.finish({ stopReason: "cancelled" });
+    });
+}
+
+/** Serves ACP v1 on stdio as the scenario file at `scenarioPath` describes. */
+export function runFakeAcpAgent(scenarioPath: string): void {
+  const scenario = v.parse(
+    v.pipe(v.string(), v.parseJson(), scenarioSchema),
+    readFileSync(scenarioPath, "utf8"),
+  );
+  const state = new FakeAgentState(scenario);
+  state.record({ start: { pid: process.pid, cwd: process.cwd() } });
+  watchControl(state);
+  const output = new WritableStream<Uint8Array>({
+    write(chunk) {
+      process.stdout.write(chunk);
+    },
+  });
+  withTurnHandlers(state, sessionHandlers(state)).connect(ndJsonStream(output, Bun.stdin.stream()));
+}
