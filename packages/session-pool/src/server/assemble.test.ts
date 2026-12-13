@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { ok } from "@livespec/contracts";
+import { createBed, type Bed } from "../testing/index.ts";
+import { mainRequest, openOk, scoutRequest, stateOf, until } from "./support.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.pool.dispose();
+  await bed.dispose();
+});
+
+const launched = async (id: Parameters<typeof stateOf>[1]) => {
+  await until(async () => ["idle", "failed"].includes((await stateOf(bed, id)) ?? ""));
+};
+
+describe("assembly", () => {
+  test("Livespec server is added with a token", async () => {
+    bed = await createBed();
+    const id = await openOk(bed, mainRequest());
+    await launched(id);
+    const livespec = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
+    expect(livespec?.transport).toBe("http");
+    if (livespec?.transport !== "http") throw new Error("http server expected");
+    expect(livespec.url).toBe("http://127.0.0.1:4321/mcp");
+    const bearer = livespec.headers?.["Authorization"]?.replace("Bearer ", "") ?? "";
+    expect(bed.tokens.resolve(bearer)?.sessionId).toBe(id);
+  });
+
+  test("Skipped server is a warning", async () => {
+    bed = await createBed();
+    bed.mcp.plan = {
+      mcpServers: [],
+      tools: [],
+      excludeTools: [],
+      skipped: [{ name: "sentry", reason: "missing-variable" }],
+    };
+    const id = await openOk(bed, scoutRequest());
+    await launched(id);
+    const rows = await bed.pool.activity(id, { after: 0, limit: 10 });
+    expect(rows.map((r) => r.text).join("\n")).toContain("sentry");
+    expect(rows.map((r) => r.text).join("\n")).toContain("missing-variable");
+    expect(rows[0]?.kind).toBe("warning");
+  });
+
+  test("Runtime tools are reported before planning", async () => {
+    bed = await createBed({ agent: { command: "/bin/codex" } });
+    const order: string[] = [];
+    const report = { servers: [], tools: ["web_search"] };
+    bed.deps.profiles.forAgent = () => ({
+      name: "default",
+      steering: "hold",
+      usageSource: "usage",
+      sessionMeta: () => undefined,
+      runtimeReport: report,
+    });
+    const reported = bed.mcp.reportRuntimeTools.bind(bed.mcp);
+    bed.mcp.reportRuntimeTools = async (a, r) => {
+      order.push("report");
+      await reported(a, r);
+    };
+    bed.mcp.planSession = async () => {
+      order.push("plan");
+      return ok(bed.mcp.plan);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await launched(id);
+    expect(order).toEqual(["report", "plan"]);
+    expect(bed.mcp.reports[0]?.report).toEqual(report);
+  });
+
+  test("The pi profile reports nothing", async () => {
+    bed = await createBed({ agent: { command: "/usr/bin/pi-acp" } });
+    const id = await openOk(bed, scoutRequest());
+    await launched(id);
+    expect(bed.mcp.reports).toHaveLength(0);
+  });
+
+  test("Flag and inline skills", async () => {
+    bed = await createBed({ agent: { skillDelivery: "flag" } });
+    bed.skills.prepared = { skillPaths: ["/skills/a"], inlineText: '<skill name="a">text</skill>' };
+    const flag = await openOk(bed, scoutRequest());
+    await launched(flag);
+    expect(bed.port.requestOf(flag)?.skillPaths).toEqual(["/skills/a"]);
+    expect(bed.port.requestOf(flag)?.preamble).not.toContain(`<skill name=`);
+    await bed.pool.dispose();
+    await bed.dispose();
+
+    bed = await createBed({ agent: { skillDelivery: "inline" } });
+    bed.skills.prepared = { skillPaths: [], inlineText: '<skill name="a">text</skill>' };
+    const inline = await openOk(bed, scoutRequest());
+    await launched(inline);
+    const preamble = bed.port.requestOf(inline)?.preamble ?? "";
+    expect(preamble).toContain("livespec-scouting");
+    expect(preamble.endsWith('<skill name="a">text</skill>')).toBe(true);
+  });
+
+  test("Reviewer cannot write", async () => {
+    bed = await createBed();
+    bed.mcp.plan = { mcpServers: [], tools: [], excludeTools: ["web_search"], skipped: [] };
+    const id = await openOk(
+      bed,
+      scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } }),
+    );
+    await launched(id);
+    expect(bed.port.requestOf(id)?.excludeTools).toEqual(["web_search", "edit", "write"]);
+    expect(bed.port.requestOf(id)?.tools).toEqual([]);
+  });
+
+  test("Secret variable is not logged", async () => {
+    bed = await createBed();
+    bed.mcp.plan = {
+      mcpServers: [
+        { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: "s3cret" } },
+        {
+          transport: "http",
+          name: "sentry",
+          url: "https://s.example.com",
+          headers: { Authorization: "h3ader" },
+        },
+      ],
+      tools: [],
+      excludeTools: [],
+      skipped: [],
+    };
+    const id = await openOk(bed, mainRequest());
+    await launched(id);
+    const livespec = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
+    const token =
+      livespec?.transport === "http"
+        ? (livespec.headers?.["Authorization"]?.replace("Bearer ", "") ?? "")
+        : "";
+    expect(token.length).toBeGreaterThan(10);
+    const seen = JSON.stringify([
+      bed.logger.logs,
+      bed.tracer.spans,
+      await bed.pool.activity(id, { after: 0, limit: 100 }),
+    ]);
+    for (const secret of ["s3cret", "h3ader", token]) expect(seen).not.toContain(secret);
+  });
+});
