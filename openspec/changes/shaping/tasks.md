@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Extract the create, append-context and stage-read logic of `@livespec/changes` into `createInUnit`, `appendContextInUnit` and `stagesInUnit`, which write and record events only through a given unit and bump the board once per unit and project
-- [ ] 2.2 Make `ChangesService.create` and `appendContext` thin wrappers that open their own unit and publish after commit; existing change-lifecycle tests stay green unchanged
-- [ ] 2.3 Tests for the four `change-lifecycle` scenarios (rollback with the caller, publish through the caller, one board bump per unit, same rules as the service) and export the functions from the root entry
+- [x] 2.1 Extract the create, append-context and stage-read logic of `@livespec/changes` into `createInUnit`, `appendContextInUnit` and `stagesInUnit`, which write and record events only through a given unit and bump the board once per unit and project
+- [x] 2.2 Make `ChangesService.create` and `appendContext` thin wrappers that open their own unit and publish after commit; existing change-lifecycle tests stay green unchanged
+- [x] 2.3 Tests for the four `change-lifecycle` scenarios (rollback with the caller, publish through the caller, one board bump per unit, same rules as the service) and export the functions from the root entry
 
 ## 3. Shapings package scaffold, domain types and validation
 
