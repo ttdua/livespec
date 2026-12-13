@@ -27,7 +27,12 @@ describe("launch", () => {
   });
 
   test("Decision is linked to the session", async () => {
-    bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b" }] });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "deep" },
+      ],
+    });
     bed.decider.answerNext("session", {
       model: modelRef("model-b"),
       effort: "medium",
@@ -61,7 +66,7 @@ describe("launch", () => {
         enabled: true,
         available: true,
         thinkingLevels: ["low", "high"],
-        tier: "deep",
+        tier: "basic",
         scores: { backend: 0.9 },
         cost: { input: 1 },
       },
@@ -75,7 +80,7 @@ describe("launch", () => {
   test("Effort is clamped", async () => {
     bed = await createBed({
       models: [
-        { id: "model-a", levels: ["low", "medium", "high", "xhigh"] },
+        { id: "model-a", tier: "deep", levels: ["low", "medium", "high", "xhigh"] },
         { id: "model-b", levels: ["low", "medium"] },
       ],
     });

@@ -155,6 +155,8 @@ export type BedOptions = {
     breaksCache?: boolean;
     tier?: ModelTier;
   }[];
+  /** Tier of models without their own `tier`. `basic` is the cut tier of scout work, `deep` of main work. */
+  readonly tier?: ModelTier;
   readonly originSet?: boolean;
   readonly sqlite?: boolean;
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
@@ -232,7 +234,7 @@ export async function createBed(options: BedOptions = {}) {
         enabled: true,
         available: true,
         thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
-        tier: m.tier ?? "deep",
+        tier: m.tier ?? options.tier ?? "basic",
         scores: POOL_SCORES,
         cost: { input: 1, output: 4 },
         ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),

@@ -34,7 +34,7 @@ async function restart(first: Bed, fresh: boolean): Promise<Bed> {
 }
 
 async function started(): Promise<{ bed: Bed; id: SessionId }> {
-  const bed = await createBed();
+  const bed = await createBed({ tier: "deep" });
   beds.push(bed);
   const id = await openIdle(bed, mainRequest());
   return { bed, id };
@@ -82,7 +82,7 @@ describe("recovery", () => {
   });
 
   test("Pending session keeps its pack after a restart", async () => {
-    const bed = await createBed({ originSet: false });
+    const bed = await createBed({ tier: "deep", originSet: false });
     beds.push(bed);
     const pack = { versionId: "v1", phaseId: "build" };
     const id = await openOk(bed, mainRequest({ pack }));
@@ -119,7 +119,7 @@ describe("recovery", () => {
   });
 
   test("Starting sessions are failed and opened again", async () => {
-    const bed = await createBed();
+    const bed = await createBed({ tier: "deep" });
     beds.push(bed);
     const id = await openIdle(bed, mainRequest());
     await bed.repo.setState(id, "starting");
@@ -137,7 +137,7 @@ describe("recovery", () => {
   });
 
   test("dispose during start", async () => {
-    const bed = await createBed();
+    const bed = await createBed({ tier: "deep" });
     beds.push(bed);
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {

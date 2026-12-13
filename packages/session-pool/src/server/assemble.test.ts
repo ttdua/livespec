@@ -15,7 +15,7 @@ const launched = async (id: Parameters<typeof stateOf>[1]) => {
 
 describe("assembly", () => {
   test("Livespec server is added with a token", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const id = await openOk(bed, mainRequest());
     await launched(id);
     const livespec = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
@@ -107,7 +107,7 @@ describe("assembly", () => {
   });
 
   test("Secret variable is not logged", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     bed.mcp.plan = {
       mcpServers: [
         { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: "s3cret" } },

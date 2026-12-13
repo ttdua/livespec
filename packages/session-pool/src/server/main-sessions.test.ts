@@ -17,7 +17,7 @@ const adapter = () =>
 
 describe("poolMainSessions", () => {
   test("open opens the main session of the generation", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const opened = await adapter().open({ projectId: PROJECT, changeId: CHANGE, generation: 1 });
     expect(opened.ok).toBe(true);
     if (!opened.ok) return;
@@ -25,7 +25,7 @@ describe("poolMainSessions", () => {
   });
 
   test("an unknown change is unavailable", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const opened = await adapter().open({
       projectId: PROJECT,
       changeId: idOf("change", "other"),
@@ -35,7 +35,7 @@ describe("poolMainSessions", () => {
   });
 
   test("replace, interrupt and close answer through the pool", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const main = adapter();
     const opened = await main.open({ projectId: PROJECT, changeId: CHANGE, generation: 1 });
     if (!opened.ok) throw new Error("open failed");

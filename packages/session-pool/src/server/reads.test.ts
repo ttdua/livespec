@@ -18,7 +18,12 @@ afterEach(async () => {
 
 describe("reads", () => {
   test("List does not touch the agent", async () => {
-    bed = await createBed();
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+    });
     await openIdle(bed, mainRequest());
     await openIdle(bed, scoutRequest({ taskId: "a" }));
     await openIdle(bed, scoutRequest({ taskId: "b" }));

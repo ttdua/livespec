@@ -183,7 +183,7 @@ describe("throwing wake", () => {
   });
 
   test("A wake overlapping a late scheduleDelivery takes one slot and releases it once", async () => {
-    bed = await createBed({ totalSessions: 2 });
+    bed = await createBed({ tier: "deep", totalSessions: 2 });
     const id = await openIdle(bed, mainRequest());
     await enqueueOk(bed, id, "instruction", "one");
     await enqueueOk(bed, id, "instruction", "two");
