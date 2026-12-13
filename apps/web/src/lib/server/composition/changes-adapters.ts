@@ -1,22 +1,12 @@
 import type {
   GateStatus,
   InputSink,
-  MainSessions,
   PackFlows,
   ProjectRules,
   SpecDeltas,
   StuckRequests,
 } from "@livespec/changes";
-import {
-  domainError,
-  err,
-  idOf,
-  ok,
-  type ChangeId,
-  type ProjectId,
-  type RequestId,
-  type SessionId,
-} from "@livespec/contracts";
+import { idOf, ok, type ChangeId, type ProjectId, type RequestId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { InputQueue } from "@livespec/inputs";
 import type { PacksService, PackRepository } from "@livespec/packs";
@@ -81,14 +71,6 @@ export function inputSinkOf(queue: Pick<InputQueue, "enqueue">): InputSink {
     },
   };
 }
-
-/** No session owner exists yet: starting a change keeps its main session pending. */
-export const unavailableMainSessions: MainSessions = {
-  open: async () => err(domainError("unavailable", "no main session adapter is bound")),
-  replace: async () => err(domainError("unavailable", "no main session adapter is bound")),
-  interrupt: async () => err(domainError("unavailable", "no main session adapter is bound")),
-  close: async (_session: SessionId) => undefined,
-};
 
 export const noGateStatus: GateStatus = {
   approved: async () => false,

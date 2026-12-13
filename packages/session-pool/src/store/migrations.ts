@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const sessionsMigrations: ModuleMigrations = {
   module: "sessions",
   migrations: {
-    "202612140000_sessions_create_tables": {
+    "202612200000_sessions_create_tables": {
       up: async (trx) => {
         await sql`
           create table sessions (

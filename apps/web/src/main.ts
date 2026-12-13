@@ -1,6 +1,7 @@
 import type { Entry } from "@livespec/adapter-bun";
 import { loadAppConfig, readProcessInput } from "@livespec/config";
 import { composeApp } from "#lib/server/composition/compose.ts";
+import { McpOriginToken } from "#lib/server/composition/tokens.ts";
 import { spawnDetached } from "#lib/server/daemon/browser.ts";
 import { runDaemon } from "#lib/server/daemon/daemon.ts";
 import { processOutput } from "#lib/server/daemon/output.ts";
@@ -16,6 +17,7 @@ const start: Entry = ({ handler, setOrigin }) => {
     pid: process.pid,
     handler,
     setOrigin,
+    onListening: (app, origin) => app.resolve(McpOriginToken).set(origin),
     serve: (port, fetch) => Bun.serve(serveOptions(port, fetch)),
     spawn: spawnDetached,
     isAlive,

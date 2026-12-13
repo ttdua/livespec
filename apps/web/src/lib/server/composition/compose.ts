@@ -34,10 +34,12 @@ import { usageMigrations } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
+  piAcpEnv,
   startDaemonTelemetry,
   telemetrySettings,
   type DaemonTelemetry,
@@ -55,6 +57,7 @@ import {
   type Store,
 } from "./tokens.ts";
 import { wireApp } from "./wire.ts";
+import { startSessions } from "./wire-sessions.ts";
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
 const APP_GIT_IDENTITY = {
@@ -133,6 +136,7 @@ export async function composeApp(
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
+      sessionsMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -170,6 +174,7 @@ export async function composeApp(
         }),
       },
       env: deps.env,
+      agentTelemetryEnv: piAcpEnv(settings),
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
@@ -187,6 +192,7 @@ export async function composeApp(
       await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
       await scope.resolve(VerifyRunnerToken).recover();
+      startSessions(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

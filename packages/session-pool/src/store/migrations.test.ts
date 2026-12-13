@@ -25,6 +25,6 @@ test("Migrations create the tables", async () => {
 test("The migration is named for the sessions module", () => {
   expect(sessionsMigrations.module).toBe("sessions");
   expect(Object.keys(sessionsMigrations.migrations)).toEqual([
-    "202612140000_sessions_create_tables",
+    "202612200000_sessions_create_tables",
   ]);
 });

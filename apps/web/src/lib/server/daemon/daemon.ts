@@ -27,6 +27,8 @@ export interface DaemonDeps {
   handler: FetchHandler;
   /** Sets the public origin the application sees. */
   setOrigin: (origin: string) => void;
+  /** Called once the server listens, after `setOrigin`; a throw is reported and start-up goes on. */
+  onListening: (app: Scope, origin: string) => void;
   serve: (port: number, fetch: FetchHandler) => RunningServer;
   spawn: Spawner;
   isAlive: (pid: number) => boolean;
@@ -67,6 +69,15 @@ function reportRunning(running: Running, config: AppConfig, deps: DaemonDeps): v
 /** Disposes the container once composition settles; a failed composition has nothing to dispose. */
 async function disposeComposed(composing: Promise<Scope> | undefined): Promise<void> {
   await (await composing?.catch(() => undefined))?.dispose();
+}
+
+/** Hands the origin to the app; its failure is reported and never stops start-up. */
+function notifyListening(deps: DaemonDeps, app: Scope, origin: string): void {
+  try {
+    deps.onListening(app, origin);
+  } catch (error) {
+    deps.err(`livespec: start after listen failed: ${message(error)}`);
+  }
 }
 
 async function serveFresh(
@@ -122,7 +133,9 @@ async function serveFresh(
       return;
     }
     bound = server.port;
-    deps.setOrigin(`http://127.0.0.1:${bound}`);
+    const origin = `http://127.0.0.1:${bound}`;
+    deps.setOrigin(origin);
+    notifyListening(deps, app, origin);
     await instance.record(bound);
   } catch (error) {
     await server?.stop(true).catch(() => undefined);

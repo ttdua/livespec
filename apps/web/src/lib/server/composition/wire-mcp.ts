@@ -43,7 +43,7 @@ export function bindMcp(
     )
     .bind(
       SessionTokensToken,
-      singleton(() => createSessionTokens()),
+      singleton(() => createSessionTokens(), { dispose: (tokens) => tokens.clear() }),
     )
     .bind(
       ToolCallsToken,

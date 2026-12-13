@@ -57,6 +57,7 @@ function setup(
     stops: (boolean | undefined)[];
     order: string[];
     origins: string[];
+    listening: { app: Scope; origin: string }[];
     compose: number;
     dispose: number;
   } = {
@@ -68,6 +69,7 @@ function setup(
     stops: [],
     order: [],
     origins: [],
+    listening: [],
     compose: 0,
     dispose: 0,
   };
@@ -88,6 +90,10 @@ function setup(
     setOrigin: (origin) => {
       calls.order.push("origin");
       calls.origins.push(origin);
+    },
+    onListening: (app, origin) => {
+      calls.order.push("listening");
+      calls.listening.push({ app, origin });
     },
     serve: (port, fetch) => {
       calls.order.push("serve");
@@ -158,6 +164,32 @@ describe("runDaemon", () => {
     await runDaemon(t.deps);
     expect(t.calls.origins).toEqual(["http://127.0.0.1:4400"]);
     expect(t.calls.order.indexOf("origin")).toBeLessThan(t.calls.order.indexOf("out"));
+  });
+
+  test("onListening receives the origin after listen, and a throwing callback does not stop startup", async () => {
+    const t = setup({ config: { server: { open: false, port: 4400 } } });
+    await runDaemon(t.deps);
+    expect(t.calls.listening.map((l) => l.origin)).toEqual(["http://127.0.0.1:4400"]);
+    expect(t.calls.listening[0]?.app).toBeInstanceOf(DisposeOnlyScope);
+    expect(t.calls.order.indexOf("origin")).toBeLessThan(t.calls.order.indexOf("listening"));
+    expect(t.calls.order.indexOf("listening")).toBeLessThan(t.calls.order.indexOf("out"));
+    // The first run recorded its instance; a second fresh start needs it gone.
+    await rm(instanceFile(), { force: true });
+
+    const failing = setup({
+      config: { server: { open: false, port: 4400 } },
+      onListening: () => {
+        throw new Error("recovery boom");
+      },
+    });
+    await runDaemon(failing.deps);
+    expect(failing.calls.exit).toEqual([]);
+    expect(failing.calls.out).toContain("Listening on http://127.0.0.1:4400/");
+    expect(failing.calls.err.some((m) => m.includes("recovery boom"))).toBe(true);
+    expect(parseRecord(await readFile(instanceFile(), "utf8"))).toEqual({
+      pid: process.pid,
+      port: 4400,
+    });
   });
 
   test("second launch does not set the origin", async () => {
