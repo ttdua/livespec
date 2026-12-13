@@ -94,9 +94,9 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
       await discard(session, proc, log);
       const code = error instanceof SetupFailure ? error.code : "failed";
       const message = error instanceof Error ? error.message : String(error);
-      // Server names only: the request's env and header values never reach a log.
+      // Code and server names only: setup messages can echo request values (models, env).
       const servers = req.mcpServers.map((s) => s.name);
-      log.warn("agent session setup failed", { code, message, servers });
+      log.warn("agent session setup failed", { code, servers });
       return fail(code, message);
     }
     sessions.set(req.sessionId, session);

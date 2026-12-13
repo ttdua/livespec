@@ -208,3 +208,27 @@ describe("unresolvable paths are denied", () => {
     expect(update).toMatchObject({ decision: "allowed", reason: "inside-worktree" });
   });
 });
+
+describe("physical resolution of relative links and dot segments", () => {
+  test("exploit: a relative dangling link under an absolute link resolves outside", async () => {
+    const outside = join(root, "outside", "deep", "dir");
+    await mkdir(outside, { recursive: true });
+    await symlink(outside, join(cwd, "a"));
+    await symlink("../x", join(outside, "b"));
+    const { update } = await decide(ask({ locations: [join(cwd, "a", "b", "f")] }));
+    expect(update).toMatchObject({ decision: "denied", reason: "outside-worktree" });
+  });
+
+  test("a relative dangling link that stays inside the worktree is allowed", async () => {
+    await mkdir(join(cwd, "sub"));
+    await symlink("sub/new", join(cwd, "l"));
+    const { update } = await decide(ask({ locations: [join(cwd, "l", "f")] }));
+    expect(update).toMatchObject({ decision: "allowed", reason: "inside-worktree" });
+  });
+
+  test("a dot-dot after a missing component is denied, not collapsed", async () => {
+    const { answer, update } = await decide(ask({ locations: [`${cwd}/missing/../x`] }));
+    expect(answer).toEqual({ outcome: "selected", optionId: "no" });
+    expect(update).toMatchObject({ decision: "denied", reason: "outside-worktree" });
+  });
+});

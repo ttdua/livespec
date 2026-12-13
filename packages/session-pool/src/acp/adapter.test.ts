@@ -319,3 +319,16 @@ describe("ACP adapter: lifecycle hardening", () => {
     expect(late).toEqual([]);
   });
 });
+
+describe("setup failure logging", () => {
+  test("a setup failure logs its code, never the message", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(
+      r.request("s1", { model: { agentId: idOf("agent", "fake"), modelId: "b/unlisted" } }),
+    );
+    expect(!created.ok && created.error.message).toContain("b/unlisted");
+    const text = JSON.stringify(r.logs);
+    expect(text).toContain('"code":"failed"');
+    expect(text).not.toContain("b/unlisted");
+  });
+});
