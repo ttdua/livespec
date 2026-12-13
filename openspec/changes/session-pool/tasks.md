@@ -44,14 +44,14 @@ Blocked by: 1, 4
 
 Blocked by: 2, 3, 4
 
-- [ ] 6.1 `McpOrigin` holder; `SessionPool.open` (idempotent per subject and generation, `invalid-role` for orchestrator) and launch: candidates, decider list with the `decideSessionByRules` fallback, user model/effort, clamp, slot acquire, runtime report then plan, skill preparation and core skill, role prompt preamble, token and livespec server, warnings for skipped servers, `port.create`, `session.created`
-- [ ] 6.2 Scheduler: slot purposes, waiting wakes and launches, release on turn end, close and failure
-- [ ] 6.3 Enqueue with optional milestone, delivery through `InputDelivery`, watch; milestone hold to the turn boundary, `decideEffort` once per milestone, `setEffort` only on change, cache-loss report
-- [ ] 6.4 Update handling: states, usage records, activity rows and version, coalesced `session.activity`, `exited` → `failed` and `session.ended`
-- [ ] 6.5 Interrupt (with subagents of the change), stop, replace with transfer and handoff, `MainSessions` adapter
-- [ ] 6.6 Recovery: resume idle and running sessions with fresh tokens, requeue and deliver, failed resume, pending and starting sessions; dispose stops processes without closing sessions
-- [ ] 6.7 List reads (`listSessions`, `activity`), traced commands, secret-free logs (scenario "Secret variable is not logged" at `debug`)
-- [ ] 6.8 Owner decisions 2026-12-13: remove user model/effort override; store `decision_id` on sessions and milestones and `pack` on sessions; slot order by tiers (running change, re-opened change, new change) then priority and subject start; paused change holds launches; priority/pause from change events
+- [x] 6.1 `McpOrigin` holder; `SessionPool.open` (idempotent per subject and generation, `invalid-role` for orchestrator) and launch: candidates, decider list with the `decideSessionByRules` fallback, user model/effort, clamp, slot acquire, runtime report then plan, skill preparation and core skill, role prompt preamble, token and livespec server, warnings for skipped servers, `port.create`, `session.created`
+- [x] 6.2 Scheduler: slot purposes, waiting wakes and launches, release on turn end, close and failure
+- [x] 6.3 Enqueue with optional milestone, delivery through `InputDelivery`, watch; milestone hold to the turn boundary, `decideEffort` once per milestone, `setEffort` only on change, cache-loss report
+- [x] 6.4 Update handling: states, usage records, activity rows and version, coalesced `session.activity`, `exited` → `failed` and `session.ended`
+- [x] 6.5 Interrupt (with subagents of the change), stop, replace with transfer and handoff, `MainSessions` adapter
+- [x] 6.6 Recovery: resume idle and running sessions with fresh tokens, requeue and deliver, failed resume, pending and starting sessions; dispose stops processes without closing sessions
+- [x] 6.7 List reads (`listSessions`, `activity`), traced commands, secret-free logs (scenario "Secret variable is not logged" at `debug`)
+- [x] 6.8 Owner decisions 2026-12-13: remove user model/effort override; store `decision_id` on sessions and milestones and `pack` on sessions; slot order by tiers (running change, re-opened change, new change) then priority and subject start; paused change holds launches; priority/pause from change events
 
 ## 7. Composition and end-to-end proof
 
