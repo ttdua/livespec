@@ -4,7 +4,6 @@ import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
-import { launchOrderOf } from "./open.ts";
 import { reopen } from "./reopen.ts";
 import { tracedCommand } from "./traced.ts";
 import { watchSession } from "./watch.ts";
@@ -64,7 +63,7 @@ export async function recoverSessions(core: PoolCore, origin: string): Promise<v
       stored.map((rec) =>
         core.serial.run(rec.id, async () => {
           if (rec.state === "pending") {
-            core.scheduler.requestLaunch(rec.id, launchOrderOf(rec));
+            core.scheduler.requestLaunch(rec.id);
           } else if (rec.state === "starting") {
             await failAndReopen(core, rec);
           } else {

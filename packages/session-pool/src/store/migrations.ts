@@ -20,6 +20,8 @@ export const sessionsMigrations: ModuleMigrations = {
             phase_kind text,
             pack text,
             decision_id text,
+            priority text not null default 'normal',
+            paused integer not null default 0,
             agent_id text,
             model_id text,
             effort text,

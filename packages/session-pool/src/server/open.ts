@@ -6,20 +6,11 @@ import {
   type SessionId,
   type SessionRole,
 } from "@livespec/contracts";
-import type { LaunchOrder } from "../domain/schedule.ts";
-import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import type { OpenSessionRequest } from "./deps.ts";
 
 export function isWorkerRole(role: SessionRole): role is OpenSessionRequest["role"] {
   return role !== "orchestrator";
-}
-
-/** Launch order of a pending session: the pool does not know the change's priority. */
-export function launchOrderOf(rec: SessionRecord): LaunchOrder {
-  return rec.subject.kind === "shaping"
-    ? { subject: "shaping" }
-    : { subject: "change", priority: "normal", startedAt: rec.createdAt, changeId: rec.subject.id };
 }
 
 export async function openSession(
@@ -42,10 +33,12 @@ export async function openSession(
       work: r.work,
       phaseKind: r.phaseKind ?? null,
       pack: r.pack ?? null,
+      priority: r.priority ?? "normal",
+      paused: false,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
-      core.scheduler.requestLaunch(stored.session.id, launchOrderOf(stored.session));
+      core.scheduler.requestLaunch(stored.session.id);
       core.kick();
     }
     return ok(stored.session.id);

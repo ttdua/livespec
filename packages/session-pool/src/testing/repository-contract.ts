@@ -22,6 +22,8 @@ function newSession(over: Partial<NewSession> = {}): NewSession {
     work: { kind: "main", phase: "build", areas: [], ui: false },
     phaseKind: "build",
     pack: null,
+    priority: "normal",
+    paused: false,
     createdAt: at(counter),
     ...over,
   };
@@ -76,6 +78,25 @@ export function describeSessionRepositoryContract(
         const { session } = await repo.insert(newSession({ pack }));
         expect(session.pack).toEqual(pack);
         expect((await repo.find(session.id))?.pack).toEqual(pack);
+      }));
+
+    test("priority and paused are stored per subject and set for the whole subject", () =>
+      withRepo(async (repo) => {
+        const a = await repo.insert(newSession({ priority: "high" }));
+        const b = await repo.insert(newSession({ role: "scout", generation: null }));
+        const other = await repo.insert(newSession({ subject: change("c2") }));
+        expect(a.session.priority).toBe("high");
+        await repo.setSubjectPriority(change("c1"), "urgent");
+        await repo.setSubjectPaused(change("c1"), true);
+        for (const id of [a.session.id, b.session.id]) {
+          const found = await repo.find(id);
+          expect(found?.priority).toBe("urgent");
+          expect(found?.paused).toBe(true);
+        }
+        expect((await repo.find(other.session.id))?.priority).toBe("normal");
+        expect((await repo.find(other.session.id))?.paused).toBe(false);
+        await repo.setSubjectPaused(change("c1"), false);
+        expect((await repo.find(a.session.id))?.paused).toBe(false);
       }));
 
     test("find of an unknown id is undefined", () =>

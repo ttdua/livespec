@@ -42,6 +42,8 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           work: JSON.stringify(s.work),
           phase_kind: s.phaseKind,
           pack: s.pack === null ? null : JSON.stringify(s.pack),
+          priority: s.priority,
+          paused: s.paused ? 1 : 0,
           state: "pending",
           created_at: toIso(s.createdAt),
         })
@@ -110,6 +112,24 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
 
     async setEffort(id, effort) {
       await db.updateTable("sessions").set({ effort }).where("id", "=", id).execute();
+    },
+
+    async setSubjectPriority(subject, priority) {
+      await db
+        .updateTable("sessions")
+        .set({ priority })
+        .where("subject_kind", "=", subject.kind)
+        .where("subject_id", "=", subject.id)
+        .execute();
+    },
+
+    async setSubjectPaused(subject, paused) {
+      await db
+        .updateTable("sessions")
+        .set({ paused: paused ? 1 : 0 })
+        .where("subject_kind", "=", subject.kind)
+        .where("subject_id", "=", subject.id)
+        .execute();
     },
 
     async listBySubject(subject) {

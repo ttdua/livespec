@@ -24,6 +24,8 @@ export function inMemorySessionRepository(): SessionRepository {
         a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     );
   const all = () => [...sessions.values()];
+  const sameSubject = (s: SessionRecord, subject: SessionRecord["subject"]): boolean =>
+    s.subject.kind === subject.kind && s.subject.id === subject.id;
 
   const fresh = (s: NewSession): SessionRecord => ({
     ...s,
@@ -80,6 +82,12 @@ export function inMemorySessionRepository(): SessionRepository {
     },
     async setEffort(id, effort) {
       update(id, { effort });
+    },
+    async setSubjectPriority(subject, priority) {
+      for (const s of all()) if (sameSubject(s, subject)) update(s.id, { priority });
+    },
+    async setSubjectPaused(subject, paused) {
+      for (const s of all()) if (sameSubject(s, subject)) update(s.id, { paused });
     },
     async listBySubject(subject) {
       return ordered(

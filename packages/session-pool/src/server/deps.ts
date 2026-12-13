@@ -9,6 +9,7 @@ import type {
   Logger,
   ModelRef,
   PhaseKind,
+  Priority,
   ProjectId,
   ProjectMode,
   SessionId,
@@ -65,6 +66,8 @@ export type OpenSessionRequest = {
   /** Main and Shaping sessions: makes `open` idempotent per generation. */
   readonly generation?: number;
   readonly taskId: string;
+  /** The change's priority, for a change subject; defaults to `normal`. */
+  readonly priority?: Priority;
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
 };
 

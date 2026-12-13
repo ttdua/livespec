@@ -1,5 +1,5 @@
 import type { Clock, Logger, SessionId } from "@livespec/contracts";
-import { nextToServe, type LaunchOrder, type Waiting } from "../domain/schedule.ts";
+import { nextToServe, type SlotOrder, type Waiting } from "../domain/schedule.ts";
 
 /** `waiting` keeps the request; anything else removes it. */
 export type ServeOutcome = "served" | "waiting" | "dropped";
@@ -11,7 +11,7 @@ export type ScheduleServers = {
 
 export type Scheduler = {
   requestWake(s: SessionId, warmUntil: Date | null): void;
-  requestLaunch(s: SessionId, order: LaunchOrder): void;
+  requestLaunch(s: SessionId): void;
   cancel(s: SessionId): void;
   /** Serves what can be served, wakes first; calls arriving meanwhile coalesce into one more pass. */
   run(): Promise<void>;
@@ -19,14 +19,25 @@ export type Scheduler = {
   clear(): void;
 };
 
-const keyOf = (w: Waiting): string => `${w.kind}:${w.sessionId}`;
+/** A request as kept; its order is read again at every pass, so it follows priority, pause and liveness. */
+type Request = {
+  readonly kind: "wake" | "launch";
+  readonly sessionId: SessionId;
+  readonly requestedAt: Date;
+  readonly warmUntil?: Date;
+};
+
+export type SlotOrderOf = (s: SessionId, kind: Request["kind"]) => Promise<SlotOrder>;
+
+const keyOf = (w: Request): string => `${w.kind}:${w.sessionId}`;
 
 export function createScheduler(
   clock: Clock,
   log: Logger,
   servers: () => ScheduleServers,
+  orderOf: SlotOrderOf,
 ): Scheduler {
-  const waiting = new Map<string, Waiting>();
+  const waiting = new Map<string, Request>();
   let current: Promise<void> | undefined;
   const flags = { again: false };
   const takeAgain = (): boolean => {
@@ -36,7 +47,7 @@ export function createScheduler(
   };
 
   /** A server that throws drops its request; the code-only warning keeps the pass going. */
-  async function serve(w: Waiting): Promise<ServeOutcome> {
+  async function serve(w: Request): Promise<ServeOutcome> {
     try {
       return await servers()[w.kind](w.sessionId);
     } catch {
@@ -50,10 +61,16 @@ export function createScheduler(
     let served = false;
     const tried = new Set<string>();
     for (;;) {
-      const next = nextToServe(
-        [...waiting.values()].filter((w) => !tried.has(keyOf(w))),
-        clock.now(),
+      const pending = [...waiting.values()].filter((w) => !tried.has(keyOf(w)));
+      const ordered = await Promise.all(
+        pending.map(async (w): Promise<Waiting> => {
+          const order = await orderOf(w.sessionId, w.kind);
+          return w.kind === "wake"
+            ? { ...w, kind: "wake", order }
+            : { kind: "launch", sessionId: w.sessionId, requestedAt: w.requestedAt, order };
+        }),
       );
+      const next = nextToServe(ordered, clock.now());
       if (next === undefined) return served;
       tried.add(keyOf(next));
       const outcome = await serve(next);
@@ -90,8 +107,8 @@ export function createScheduler(
         ...(later === undefined ? {} : { warmUntil: later }),
       });
     },
-    requestLaunch(s, order) {
-      waiting.set(`launch:${s}`, { kind: "launch", sessionId: s, requestedAt: clock.now(), order });
+    requestLaunch(s) {
+      waiting.set(`launch:${s}`, { kind: "launch", sessionId: s, requestedAt: clock.now() });
     },
     cancel(s) {
       waiting.delete(`wake:${s}`);

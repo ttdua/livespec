@@ -15,6 +15,8 @@ export interface SessionsTable {
   /** JSON `{versionId, phaseId}`. */
   pack: string | null;
   decision_id: string | null;
+  priority: Generated<string>;
+  paused: Generated<number>;
   agent_id: string | null;
   model_id: string | null;
   effort: string | null;

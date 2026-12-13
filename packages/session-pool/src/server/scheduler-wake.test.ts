@@ -9,13 +9,23 @@ const B = idOf("session", "b");
 function setup() {
   const clock = new ManualClock(new Date("2026-12-15T10:00:00Z"));
   const served: SessionId[] = [];
-  const scheduler = createScheduler(clock, noopLogger, () => ({
-    wake: async (s) => {
-      served.push(s);
-      return "served";
-    },
-    launch: async () => "dropped",
-  }));
+  const scheduler = createScheduler(
+    clock,
+    noopLogger,
+    () => ({
+      wake: async (s) => {
+        served.push(s);
+        return "served";
+      },
+      launch: async () => "dropped",
+    }),
+    async (_s, _kind) => ({
+      tier: 1,
+      priority: "normal",
+      subjectStart: clock.now(),
+      paused: false,
+    }),
+  );
   const at = (minutes: number) => new Date(clock.now().getTime() + minutes * 60_000);
   return { clock, served, scheduler, at };
 }

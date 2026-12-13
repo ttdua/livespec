@@ -1,6 +1,7 @@
 import type { PoolCore } from "./context.ts";
 import type { SessionPool, SessionPoolDeps } from "./deps.ts";
 import { enqueueInput } from "./enqueue.ts";
+import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
 import { createLaunchIntents } from "./intents.ts";
 import { serveLaunch } from "./launch.ts";
@@ -13,6 +14,7 @@ import { replaceSession } from "./replace.ts";
 import { createScheduler } from "./scheduler.ts";
 import { createSessionSerial } from "./serial.ts";
 import { tracedCommand } from "./traced.ts";
+import { slotOrderOf } from "./slot-order.ts";
 import { serveWake } from "./wake.ts";
 
 function createCore(deps: SessionPoolDeps): PoolCore {
@@ -20,10 +22,15 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     deps,
     live: createLiveSessions(),
     serial: createSessionSerial(),
-    scheduler: createScheduler(deps.clock, deps.logger, () => ({
-      wake: (s) => serveWake(core, s),
-      launch: (s) => serveLaunch(core, s),
-    })),
+    scheduler: createScheduler(
+      deps.clock,
+      deps.logger,
+      () => ({
+        wake: (s) => serveWake(core, s),
+        launch: (s) => serveLaunch(core, s),
+      }),
+      (s, kind) => slotOrderOf(deps.repo, s, kind, deps.clock.now()),
+    ),
     intents: createLaunchIntents(),
     activity: createActivityPublisher(deps),
     events: createSessionEvents(deps),
@@ -42,6 +49,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
 export function createSessionPool(deps: SessionPoolDeps): SessionPool {
   const core = createCore(deps);
   deps.origin.onSet(() => core.kick());
+  const unsubscribe = subscribeChangeEvents(core);
   return {
     open: (r) =>
       tracedCommand(
@@ -74,6 +82,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
     recover: (origin) => recoverSessions(core, origin),
     async dispose() {
       core.flags.disposed = true;
+      unsubscribe();
       for (const id of core.live.ids()) core.live.untrack(id);
       core.activity.dispose();
       core.scheduler.clear();

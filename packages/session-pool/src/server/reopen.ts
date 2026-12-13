@@ -1,7 +1,6 @@
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { launchOrderOf } from "./open.ts";
 
 /** A pending successor of `rec` (next generation, or no generation) that takes over its unread Inputs. */
 export async function reopen(
@@ -22,10 +21,12 @@ export async function reopen(
       work: rec.work,
       phaseKind: rec.phaseKind,
       pack: rec.pack,
+      priority: rec.priority,
+      paused: rec.paused,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
-      core.scheduler.requestLaunch(stored.session.id, launchOrderOf(stored.session));
+      core.scheduler.requestLaunch(stored.session.id);
       await deps.delivery.transfer(rec.id, stored.session.id);
     }
     return ok(stored.session);

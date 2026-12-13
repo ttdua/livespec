@@ -3,6 +3,7 @@ import type {
   Effort,
   ModelRef,
   PhaseKind,
+  Priority,
   ProjectId,
   SessionId,
   SessionRole,
@@ -28,6 +29,10 @@ export type SessionRecord = {
   readonly pack: SessionPack | null;
   /** Record id of the decision that chose model and effort. */
   readonly decisionId: string | null;
+  /** The subject's priority; every session of a change carries the same one. */
+  readonly priority: Priority;
+  /** The change is paused; its launches are held. */
+  readonly paused: boolean;
   readonly agentId: AgentId | null;
   readonly model: ModelRef | null;
   readonly effort: Effort | null;
@@ -53,6 +58,8 @@ export type NewSession = Pick<
   | "work"
   | "phaseKind"
   | "pack"
+  | "priority"
+  | "paused"
   | "createdAt"
 >;
 
@@ -94,6 +101,10 @@ export type SessionRepository = {
   setState(id: SessionId, state: PoolSessionState, patch?: StatePatch): Promise<void>;
   setLaunch(id: SessionId, facts: LaunchFacts): Promise<void>;
   setEffort(id: SessionId, effort: Effort): Promise<void>;
+  /** Sets the priority on every session of the subject. */
+  setSubjectPriority(subject: SessionSubject, priority: Priority): Promise<void>;
+  /** Sets the paused flag on every session of the subject. */
+  setSubjectPaused(subject: SessionSubject, paused: boolean): Promise<void>;
   /** Creation order. */
   listBySubject(subject: SessionSubject): Promise<readonly SessionRecord[]>;
   /** Sessions in `starting`, `idle` or `running`, creation order. */

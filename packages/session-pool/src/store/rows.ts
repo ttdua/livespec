@@ -1,4 +1,4 @@
-import { EFFORTS, PHASE_KINDS, SESSION_ROLES, isOneOf } from "@livespec/contracts";
+import { EFFORTS, PHASE_KINDS, PRIORITIES, SESSION_ROLES, isOneOf } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
@@ -64,6 +64,8 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     phaseKind: r.phase_kind === null ? null : pick(PHASE_KINDS, owner, "phase kind", r.phase_kind),
     pack: r.pack === null ? null : parseStoredJson(packSchema, r.pack, `${owner} pack`),
     decisionId: r.decision_id,
+    priority: pick(PRIORITIES, owner, "priority", r.priority),
+    paused: r.paused !== 0,
     agentId,
     model: agentId === null || r.model_id === null ? null : { agentId, modelId: r.model_id },
     effort: r.effort === null ? null : pick(EFFORTS, owner, "effort", r.effort),
