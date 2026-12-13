@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `session-pool`
-**Iteration**: `1`
-**Applied at**: `2026-12-13 12:20 UTC`
+**Iteration**: `2`
+**Applied at**: `2026-12-13 13:05 UTC`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task and final reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,7 +22,7 @@
 
 ## Commits
 
-- **Range**: `8e326d9..<receipt commit>` (implementation `8e326d9..a51b3d6`, incl. lane merges `0e424b0` (Task 4) and `dcd2ca9` (Task 5), then this receipt)
+- **Range**: `8e326d9..<receipt commit>` (iteration 1: implementation `8e326d9..a51b3d6`, incl. lane merges `0e424b0` (Task 4) and `dcd2ca9` (Task 5), receipts `af94329`, `b6e6bfc`; iteration 2: verify-warning fixes `a3af120..6d80b48`, then this receipt)
 - **Count**: see `git log --oneline 8e326d9..HEAD`
 
 ---
@@ -64,6 +64,7 @@ Internal (recorded per the contracts rule):
 | 6 | sequential | `91cd020..abb8cad` | approved after 3 fix rounds + owner-decision rounds 4-5 | n/a |
 | 7 | sequential | `cb9c7c0..b3a7023` | approved | n/a |
 | final | sequential | `8e326d9..a51b3d6` | whole-branch review "fix first" → one fix wave `a51b3d6`, re-review clean | n/a |
+| iteration 2 | sequential | `a3af120..6d80b48` | verify iteration 1 PASS_WITH_WARNINGS; the user asked to fix every warning: W2–W4 docs (`a3af120`), W1 test (`7947307`), S1 test (`00211a7`), W5 plan map (`6d80b48`) | n/a |
 
 ---
 
@@ -82,4 +83,4 @@ Internal (recorded per the contracts rule):
 
 ---
 
-**Next step**: run `/opsx-verify`.
+**Next step**: run `/opsx-verify` (iteration 2), then finalize resumes at its start (code review gate, step 2b).
