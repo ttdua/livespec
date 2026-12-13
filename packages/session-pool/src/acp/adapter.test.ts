@@ -1,0 +1,334 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type SessionUpdate } from "@livespec/contracts";
+import * as v from "valibot";
+import { bunSpawner } from "./process.ts";
+import type { AgentProcess, AgentSpawner } from "./protocol.ts";
+import { rig, until, type Rig } from "./test-support.ts";
+
+const rigs: Rig[] = [];
+afterEach(async () => {
+  await Promise.all(rigs.splice(0).map((r) => r.dispose()));
+});
+async function open(...a: Parameters<typeof rig>): Promise<Rig> {
+  const r = await rig(...a);
+  rigs.push(r);
+  return r;
+}
+
+const MODEL_OPTIONS = [
+  { id: "model", category: "model", current: "a/x", values: ["a/x", "a/y"] },
+  {
+    id: "thinkingLevel",
+    category: "thought_level",
+    current: "medium",
+    values: ["low", "medium", "high"],
+  },
+];
+
+const warnings = (updates: readonly SessionUpdate[]) =>
+  updates.flatMap((u) => (u.kind === "warning" ? [u.message] : []));
+
+describe("ACP adapter: creation", () => {
+  test("Client advertises nothing interactive", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(true);
+    const [init] = r.received("initialize");
+    expect(init?.params).toEqual({ protocolVersion: 1, clientCapabilities: {} });
+  });
+
+  test("Daemon variables do not reach the agent", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      {
+        env: { PATH: "/usr/bin:/bin", LIVESPEC_TELEMETRY_DSN: "https://k@dsn/1" },
+        telemetryEnv: { PI_ACP_SENTRY_DSN: "https://k@dsn/1" },
+      },
+    );
+    await r.sessions.create(r.request("s1"));
+    const env = r.spawned[0]?.env ?? {};
+    expect(env.PATH).toBe("/usr/bin:/bin");
+    expect(env.PI_ACP_SENTRY_DSN).toBe("https://k@dsn/1");
+    expect(Object.keys(env).filter((k) => k.startsWith("LIVESPEC_"))).toEqual([]);
+  });
+
+  test("the agent process runs in the session's working directory", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    await r.sessions.create(r.request("s1"));
+    const [created] = r.received("session/new");
+    expect(created?.params).toMatchObject({ cwd: r.dir });
+  });
+
+  test("pi session metadata", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "pi-acp" });
+    await r.sessions.create(
+      r.request("s1", { excludeTools: ["write"], skillPaths: ["/s/a"], tools: ["read"] }),
+    );
+    const [created] = r.received("session/new");
+    expect(created?.params).toMatchObject({
+      _meta: { piAcp: { excludeTools: ["write"], skills: ["/s/a"] } },
+    });
+    const json = JSON.stringify(created?.params);
+    expect(json).not.toContain('"tools"');
+  });
+
+  test("a default agent gets no metadata", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    await r.sessions.create(r.request("s1", { excludeTools: ["write"], skillPaths: ["/s/a"] }));
+    const [created] = r.received("session/new");
+    expect(JSON.stringify(created?.params)).not.toContain("_meta");
+  });
+
+  test("an agent reporting another name than its profile adds a warning", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, agentInfo: { name: "opencode" } },
+      { command: "pi-acp" },
+    );
+    await r.sessions.create(r.request("s1"));
+    const updates = r.watch(idOf("session", "s1"));
+    expect(warnings(updates).join()).toContain("pi");
+    expect(warnings(updates).join()).toContain("opencode");
+  });
+
+  test("Model and effort are selected by category", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(
+      r.request("s1", {
+        model: { agentId: idOf("agent", "fake"), modelId: "a/y" },
+        effort: "high",
+      }),
+    );
+    expect(created.ok).toBe(true);
+    expect(r.received("session/set_config_option").map((x) => x.params)).toEqual([
+      { sessionId: "agent-session-1", configId: "model", value: "a/y" },
+      { sessionId: "agent-session-1", configId: "thinkingLevel", value: "high" },
+    ]);
+  });
+
+  test("current model and effort send nothing", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    await r.sessions.create(r.request("s1"));
+    expect(r.received("session/set_config_option")).toEqual([]);
+  });
+
+  test("effort without a matching value keeps the agent's current level and adds a warning", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(r.request("s1", { effort: "xhigh" }));
+    expect(created.ok).toBe(true);
+    expect(r.received("session/set_config_option")).toEqual([]);
+    const updates = r.watch(idOf("session", "s1"));
+    expect(warnings(updates).some((w) => w.includes("xhigh") && w.includes("medium"))).toBe(true);
+  });
+
+  test("an agent without a thought_level option keeps its own level", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS.slice(0, 1) });
+    const created = await r.sessions.create(r.request("s1", { effort: "high" }));
+    expect(created.ok).toBe(true);
+    expect(r.received("session/set_config_option")).toEqual([]);
+    expect(warnings(r.watch(idOf("session", "s1")))).toEqual([]);
+  });
+
+  test("Unknown model fails creation", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(
+      r.request("s1", { model: { agentId: idOf("agent", "fake"), modelId: "b/z" } }),
+    );
+    expect(!created.ok && created.error.code).toBe("failed");
+    const exited = await r.spawned[0]?.proc.exited;
+    expect(exited).not.toBeUndefined();
+    const state = await r.sessions.state(idOf("session", "s1"));
+    expect(!state.ok && state.error.code).toBe("not-found");
+  });
+
+  test("an agent that cannot start fails creation with unavailable", async () => {
+    const r = await open(
+      {},
+      {
+        spawner: {
+          spawn: () => {
+            throw new Error("ENOENT");
+          },
+        },
+      },
+    );
+    const created = await r.sessions.create(r.request("s1"));
+    expect(!created.ok && created.error.code).toBe("unavailable");
+  });
+
+  test("an agent exiting during initialize fails creation", async () => {
+    const r = await open({ exitDuring: "initialize" });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(!created.ok && created.error.code).toBe("failed");
+  });
+
+  test("Agent without HTTP support", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(
+      r.request("s1", {
+        mcpServers: [
+          { transport: "stdio", name: "docs", command: "docs-mcp", args: [], env: { T: "s3cret" } },
+          {
+            transport: "http",
+            name: "sentry",
+            url: "https://mcp.sentry.dev/mcp",
+            headers: { Authorization: "Bearer h3ader" },
+          },
+        ],
+      }),
+    );
+    expect(created.ok).toBe(true);
+    const [newSession] = r.received("session/new");
+    const servers = v.parse(
+      v.object({ mcpServers: v.array(v.object({ name: v.string() })) }),
+      newSession?.params,
+    ).mcpServers;
+    expect(servers.map((s) => s.name)).toEqual(["docs"]);
+    const ws = warnings(r.watch(idOf("session", "s1")));
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toContain("sentry");
+    expect(ws[0]).not.toContain("h3ader");
+  });
+
+  test("an HTTP-capable agent receives HTTP servers", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { mcpHttp: true } });
+    await r.sessions.create(
+      r.request("s1", {
+        mcpServers: [{ transport: "http", name: "livespec", url: "http://127.0.0.1/mcp" }],
+      }),
+    );
+    const [newSession] = r.received("session/new");
+    expect(newSession?.params).toMatchObject({
+      mcpServers: [{ type: "http", name: "livespec", url: "http://127.0.0.1/mcp", headers: [] }],
+    });
+  });
+
+  test("Secrets stay out of logs when setup fails", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { mcpHttp: true } });
+    await r.sessions.create(
+      r.request("s1", {
+        model: { agentId: idOf("agent", "fake"), modelId: "b/z" },
+        mcpServers: [
+          { transport: "stdio", name: "docs", command: "d", args: [], env: { TOKEN: "s3cret" } },
+          { transport: "http", name: "api", url: "http://a", headers: { H: "h3ader" } },
+        ],
+      }),
+    );
+    const text = JSON.stringify(r.logs);
+    expect(text).toContain("docs");
+    expect(text).not.toContain("s3cret");
+    expect(text).not.toContain("h3ader");
+  });
+
+  test("an unknown agent fails creation with unavailable", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create({
+      ...r.request("s1"),
+      agentId: idOf("agent", "missing"),
+    });
+    expect(!created.ok && created.error.code).toBe("unavailable");
+  });
+
+  test("setEffort changes the thought level", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    await r.sessions.create(r.request("s1"));
+    const set = await r.sessions.setEffort(idOf("session", "s1"), "high");
+    expect(set.ok).toBe(true);
+    expect(r.received("session/set_config_option").map((x) => x.params)).toEqual([
+      { sessionId: "agent-session-1", configId: "thinkingLevel", value: "high" },
+    ]);
+  });
+
+  test("close kills the agent process", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { close: true } });
+    await r.sessions.create(r.request("s1"));
+    const updates = r.watch(idOf("session", "s1"));
+    await r.sessions.close(idOf("session", "s1"));
+    expect(r.received("session/close")).toHaveLength(1);
+    expect(await until(() => updates.some((u) => u.kind === "exited"))).toBe(true);
+  });
+});
+
+/** A spawner whose process handle is replaced by `wrap`; records the wrapped `exited` promises. */
+function wrappedSpawner(wrap: (p: AgentProcess) => AgentProcess) {
+  const exits: Promise<number | null>[] = [];
+  return {
+    exits,
+    spawner: {
+      spawn: (a: Parameters<AgentSpawner["spawn"]>[0]) => {
+        const proc = wrap(bunSpawner.spawn(a));
+        exits.push(proc.exited);
+        return proc;
+      },
+    },
+  };
+}
+
+describe("ACP adapter: lifecycle hardening", () => {
+  test("a concurrent second create of one session fails while the first is opening", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const results = await Promise.all([
+      r.sessions.create(r.request("s1")),
+      r.sessions.create(r.request("s1")),
+    ]);
+    expect(results.filter((x) => x.ok)).toHaveLength(1);
+    expect(r.spawned).toHaveLength(1);
+  });
+
+  test("setup that throws after spawn kills the process and returns failed", async () => {
+    const { spawner, exits } = wrappedSpawner((p) => ({
+      ...p,
+      get stdin(): WritableStream<Uint8Array> {
+        throw new Error("no stdin");
+      },
+    }));
+    const r = await open({}, { spawner });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(!created.ok && created.error.code).toBe("failed");
+    expect(await Promise.race([exits[0], Bun.sleep(2000).then(() => "alive")])).not.toBe("alive");
+  });
+
+  test("create returns an error, never throws, when stopping the failed process throws", async () => {
+    const { spawner } = wrappedSpawner((p) => {
+      let kills = 0;
+      return {
+        ...p,
+        get stdin(): WritableStream<Uint8Array> {
+          throw new Error("no stdin");
+        },
+        // Fails once, during the failed setup; the rig's own dispose kills for real.
+        kill: () => (kills++ === 0 ? Promise.reject(new Error("kill failed")) : p.kill()),
+      };
+    });
+    const r = await open({}, { spawner });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(false);
+  });
+
+  test("disposeAll emits no exited or turn-ended to subscribers", async () => {
+    const r = await open({ turns: [{ hold: true }] });
+    const s1 = idOf("session", "s1");
+    await r.sessions.create(r.request("s1"));
+    const updates = r.watch(s1);
+    await r.sessions.deliver(s1, { inputId: idOf("input", "i1"), text: "a" });
+    const before = updates.length;
+    await r.sessions.disposeAll();
+    await Bun.sleep(100);
+    const late = updates
+      .slice(before)
+      .filter((u) => u.kind === "exited" || u.kind === "turn-ended");
+    expect(late).toEqual([]);
+  });
+});
+
+describe("setup failure logging", () => {
+  test("a setup failure logs its code, never the message", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    const created = await r.sessions.create(
+      r.request("s1", { model: { agentId: idOf("agent", "fake"), modelId: "b/unlisted" } }),
+    );
+    expect(!created.ok && created.error.message).toContain("b/unlisted");
+    const text = JSON.stringify(r.logs);
+    expect(text).toContain('"code":"failed"');
+    expect(text).not.toContain("b/unlisted");
+  });
+});
