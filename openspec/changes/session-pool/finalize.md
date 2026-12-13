@@ -16,7 +16,7 @@
 - **Branch**: `change/session-pool`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed at push; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/161` (opened at finalize, title `feat(session-pool): run agent sessions over ACP with slots, steered Inputs, milestone effort and resume`)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/161#issuecomment-7672951906)
 
 ---
 
