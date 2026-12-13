@@ -52,7 +52,8 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
     "sessionCapabilities": { "resume": {}, "close": {} }
   },
   "agentInfo": { "name": "pi-acp", "version": "<version>" },
-  "authMethods": []
+  "authMethods": [],
+  "_meta": { "steering": { "supported": true } }
 }
 ```
 
@@ -129,6 +130,34 @@ steering messages). To apply a level before the next Input, send
 change effort is the client's job. An unknown value is rejected without
 touching pi.
 
+Steering a running turn is covered in [Steering](#steering).
+
+## Steering
+
+`_session/steering` adds a message to the running turn.
+
+- Params: `sessionId`, `prompt` (content blocks; at least one `text` block;
+  text blocks are joined with newlines, other blocks are ignored) and an
+  optional `_meta.steering.idleBehavior`. Only `promptRequired` is accepted;
+  any other value is `-32602`.
+- Result `{"outcome": "injected"}`: pi queued or consumed the message.
+- Result `{"outcome": "promptRequired", "reason": "noRunningTurn"}`: no turn
+  is running, or it is already ending. pi gets nothing; send
+  `session/prompt` instead.
+
+When pi takes a steered message, the adapter sends a `user_message_chunk`
+with the text pi took, before the prompt response. This chunk is the read
+signal: a steer with no chunk was not read.
+
+When the turn ends, steers pi did not take are removed from pi's queue, and
+queued follow-ups are restored to it. Send any steer that was not read again.
+
+Known limits:
+
+- pi's steering mode is not changed (`set_steering_mode` is never sent).
+- An extension that injects user messages during a steered turn can shift
+  the read mapping by one.
+
 ## Usage and warnings
 
 - The `session/prompt` response carries `_meta.piAcp.usage`:
@@ -144,15 +173,15 @@ touching pi.
 
 ## Errors
 
-| Code                         | Meaning                                                        |
-| ---------------------------- | -------------------------------------------------------------- |
-| `-32001`                     | pi not found                                                   |
-| `-32002`                     | session not found (`data.sessionId`)                           |
-| `-32003`                     | a turn is already in flight                                    |
-| `-32004`                     | unsupported pi version (minimum 1.0.4)                         |
-| `-32005`                     | pi runtime failure                                             |
-| `-32602`                     | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server) |
-| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors                                       |
+| Code                         | Meaning                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-32001`                     | pi not found                                                                                                                                  |
+| `-32002`                     | session not found (`data.sessionId`), or a closed id in `_session/steering`                                                                   |
+| `-32003`                     | a turn is already in flight (`session/prompt`; use `_session/steering`)                                                                       |
+| `-32004`                     | unsupported pi version (minimum 1.0.4)                                                                                                        |
+| `-32005`                     | pi runtime failure, or pi refused a `_session/steering` `steer`                                                                               |
+| `-32602`                     | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server, invalid `_session/steering` params, unknown session id in `_session/steering`) |
+| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors                                                                                                                      |
 
 ## Testing
 
