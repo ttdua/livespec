@@ -79,11 +79,15 @@ export function createScheduler(
   return {
     requestWake(s, warmUntil) {
       const known = waiting.get(`wake:${s}`);
+      const knownWarm = known?.kind === "wake" ? known.warmUntil : undefined;
+      const later = [knownWarm, warmUntil ?? undefined]
+        .filter((d) => d !== undefined)
+        .toSorted((a, b) => b.getTime() - a.getTime())[0];
       waiting.set(`wake:${s}`, {
         kind: "wake",
         sessionId: s,
         requestedAt: known?.requestedAt ?? clock.now(),
-        ...(warmUntil === null ? {} : { warmUntil }),
+        ...(later === undefined ? {} : { warmUntil: later }),
       });
     },
     requestLaunch(s, order) {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createBed, modelRef, type Bed } from "../testing/index.ts";
+import { domainError, err } from "@livespec/contracts";
+import { createBed, modelRef, ORIGIN, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
   mainRequest,
@@ -97,22 +98,47 @@ describe("throwing launch", () => {
   });
 
   test("A launch that waits for a slot asks the decider once", async () => {
-    bed = await createBed({ totalSessions: 1 });
-    const blocker = await openIdle(bed, scoutRequest({ taskId: "a" }));
-    await enqueueOk(bed, blocker, "signal", "work");
-    await until(async () => (await stateOf(bed, blocker)) === "running");
-    const before = bed.decider.requests.length;
-    const waiting = await openOk(bed, scoutRequest({ taskId: "b" }));
-    for (let i = 0; i < 5; i++) {
-      await enqueueOk(bed, blocker, "notice", `n${i}`);
-      await Bun.sleep(5);
-    }
-    expect(await stateOf(bed, waiting)).toBe("pending");
-    // No candidate fits while the only slot is taken, so nothing is asked while waiting.
-    expect(bed.decider.requests.length - before).toBe(0);
-    bed.port.finishTurn(blocker);
-    await until(async () => (await stateOf(bed, waiting)) === "idle");
-    expect(bed.decider.requests.length - before).toBe(1);
+    bed = await createBed();
+    const { acquire } = bed.pools.slots;
+    let refusals = 3;
+    bed.pools.slots.acquire = async (r) => {
+      if (refusals > 0) {
+        refusals -= 1;
+        return err(domainError("no-free-slot", "scripted: no free slot"));
+      }
+      return acquire(r);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(() => refusals === 2);
+    await bed.pool.recover(ORIGIN);
+    await until(() => refusals === 1);
+    await bed.pool.recover(ORIGIN);
+    await until(() => refusals === 0);
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.decider.requests).toHaveLength(1);
+    await bed.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    expect(bed.decider.requests).toHaveLength(1);
+  });
+
+  test("A launch interrupted by dispose closes the agent session it created", async () => {
+    bed = await createBed();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const create = bed.port.create.bind(bed.port);
+    bed.port.create = async (req) => {
+      await gate;
+      return create(req);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(async () => (await stateOf(bed, id)) === "starting");
+    const disposing = bed.pool.dispose();
+    release();
+    await disposing;
+    const state = await bed.port.state(id);
+    expect(state.ok && state.value).toBe("closed");
   });
 
   test("A cached decision keeps the model chosen while waiting", async () => {

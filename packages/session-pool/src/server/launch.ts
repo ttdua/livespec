@@ -60,7 +60,11 @@ async function startAgent(
   if (!assembled.ok) return { failed: assembled.error.code };
   const handle = await deps.port.create(assembled.value.request);
   if (handle.ok) progress.agentCreated = true;
-  if (core.flags.disposed) return "served";
+  if (core.flags.disposed) {
+    // The pool is going away: the agent session just created must not outlive it.
+    if (handle.ok) await deps.port.close(starting.id);
+    return "served";
+  }
   if (!handle.ok) return { failed: "unavailable" };
   const now = await deps.repo.find(starting.id);
   if (now?.state !== "starting") {
