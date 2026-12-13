@@ -1,9 +1,10 @@
+import { errorName } from "../error-name.ts";
 import type { PoolCore } from "./context.ts";
 import type { SessionPool, SessionPoolDeps } from "./deps.ts";
 import { enqueueInput } from "./enqueue.ts";
 import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
-import { createLaunchIntents } from "./intents.ts";
+import { createLaunchDecisions } from "./launch-decisions.ts";
 import { serveLaunch } from "./launch.ts";
 import { interruptSession, stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
@@ -31,14 +32,14 @@ function createCore(deps: SessionPoolDeps): PoolCore {
       }),
       (s, kind) => slotOrderOf(deps.repo, s, kind, deps.clock.now()),
     ),
-    intents: createLaunchIntents(),
+    decisions: createLaunchDecisions(),
     activity: createActivityPublisher(deps),
     events: createSessionEvents(deps),
     flags: { disposed: false },
     kick() {
       if (core.flags.disposed) return;
       core.scheduler.run().catch((error: unknown) => {
-        deps.logger.warn("session scheduling failed", { error });
+        deps.logger.warn("session scheduling failed", { error: errorName(error) });
       });
     },
   };

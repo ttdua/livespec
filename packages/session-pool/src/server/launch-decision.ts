@@ -10,7 +10,7 @@ import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
-import type { Decided } from "./intents.ts";
+import type { Decided } from "./launch-decisions.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
 

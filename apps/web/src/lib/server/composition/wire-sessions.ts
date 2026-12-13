@@ -1,8 +1,9 @@
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
 import type { SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
+import { createInputDelivery, type InputsDeps } from "@livespec/inputs";
 import { CORE_SKILLS, coreSkillName } from "@livespec/prompts";
-import { profileFor } from "@livespec/session-pool";
+import { errorName, profileFor } from "@livespec/session-pool";
 import {
   bunSpawner,
   createAcpAgentSessions,
@@ -21,7 +22,6 @@ import {
 import { contentHash, type Materialiser } from "@livespec/skills";
 import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
 import { mainSessionRequest } from "./main-session-request.ts";
-import { createInputDelivery, type InputsDeps } from "@livespec/inputs";
 import {
   AgentSessionsToken,
   ClockToken,
@@ -64,6 +64,7 @@ export function coreSkillPaths(materialiser: Materialiser): CoreSkillPaths {
 
 function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
   const projects = r.resolve(ProjectsToken);
+  const logger = r.resolve(LoggerToken);
   return createSessionPool({
     db: r.resolve(StoreToken),
     repo: sqliteSessionRepository(r.resolve(StoreToken)),
@@ -73,7 +74,10 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     projects: {
       settings: async (id) => {
         const found = await projects.get(id);
-        if (!found.ok) return { mode: "standard", frontier: false };
+        if (!found.ok) {
+          logger.warn("project settings unavailable, using defaults", { code: found.error.code });
+          return { mode: "standard", frontier: false };
+        }
         const { mode, frontier } = found.value.settings.value;
         return { mode, frontier };
       },
@@ -90,7 +94,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
-    logger: r.resolve(LoggerToken),
+    logger,
     tracer: r.resolve(TracerToken),
     timers: systemTimers,
   });
@@ -102,7 +106,7 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
   r.resolve(McpOriginToken).onSet((origin) => {
     pool.recover(origin).catch((error: unknown) => {
       logger.error("session recovery failed", {
-        error: error instanceof Error ? error.name : "unknown",
+        error: errorName(error),
       });
     });
   });

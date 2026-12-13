@@ -18,3 +18,4 @@ export type {
 } from "./store/records.ts";
 export type { SessionsTables } from "./store/schema.ts";
 export { sessionsMigrations } from "./store/migrations.ts";
+export { errorName } from "./error-name.ts";

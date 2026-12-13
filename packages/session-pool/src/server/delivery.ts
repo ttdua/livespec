@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import type { SessionId } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
@@ -43,6 +44,9 @@ export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
       core.kick();
     })
     .catch((error: unknown) => {
-      core.deps.logger.warn("delivery scheduling failed", { sessionId: s, error });
+      core.deps.logger.warn("delivery scheduling failed", {
+        sessionId: s,
+        error: errorName(error),
+      });
     });
 }

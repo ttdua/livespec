@@ -116,6 +116,14 @@ export function describeSessionRepositoryContract(
         expect(await repo.findByKey(change("c1"), "main", 2)).toBeUndefined();
       }));
 
+    test("an id collision surfaces as an error instead of a silent no-op", () =>
+      withRepo(async (repo) => {
+        const first = await repo.insert(newSession());
+        const clash = newSession({ id: first.session.id, subject: change("c2") });
+        await expect(repo.insert(clash)).rejects.toThrow();
+        expect(await repo.listBySubject(change("c2"))).toHaveLength(0);
+      }));
+
     test("sessions without a generation are never merged", () =>
       withRepo(async (repo) => {
         const a = await repo.insert(newSession({ role: "scout", generation: null }));

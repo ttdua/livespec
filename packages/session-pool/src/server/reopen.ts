@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
 import { subjectState } from "./subject-state.ts";
@@ -33,7 +34,7 @@ export async function reopen(
     }
     return ok(stored.session);
   } catch (error) {
-    deps.logger.warn("session reopen failed", { sessionId: rec.id, error });
+    deps.logger.warn("session reopen failed", { sessionId: rec.id, error: errorName(error) });
     return err(domainError("unavailable", "the successor session could not be stored"));
   }
 }

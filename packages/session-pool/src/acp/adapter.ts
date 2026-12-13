@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import {
   domainError,
   err,
@@ -60,7 +61,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     } catch (error) {
       // Class name only: an unexpected error's message may carry request values.
       logger.error("session start failed unexpectedly", {
-        error: error instanceof Error ? error.name : "unknown",
+        error: errorName(error),
       });
       return fail("failed", error instanceof Error ? error.message : String(error));
     } finally {
@@ -83,7 +84,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
         env: agentEnv(deps.env, deps.telemetryEnv),
       });
     } catch (error) {
-      log.warn("agent process did not start", { error });
+      log.warn("agent process did not start", { error: errorName(error) });
       return fail("unavailable", `cannot start agent ${agent.id}`);
     }
     let session: LiveSession | undefined;
@@ -112,7 +113,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     try {
       await (session === undefined ? proc.kill() : session.stop());
     } catch (error) {
-      log.warn("killing the failed agent process failed", { error });
+      log.warn("killing the failed agent process failed", { error: errorName(error) });
     }
   }
 

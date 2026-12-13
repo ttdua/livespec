@@ -14,7 +14,7 @@ export async function endSession(core: PoolCore, rec: SessionRecord, e: Ending):
   deps.pools.slots.release(rec.id);
   deps.tokens.revoke(rec.id);
   core.scheduler.cancel(rec.id);
-  core.intents.forget(rec.id);
+  core.decisions.forget(rec.id);
   core.live.untrack(rec.id);
   const moved = await moveTo(core, rec, e.event, {
     endedAt: deps.clock.now(),

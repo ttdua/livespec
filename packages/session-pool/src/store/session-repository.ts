@@ -47,7 +47,10 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           state: "pending",
           created_at: toIso(s.createdAt),
         })
-        .onConflict((oc) => oc.doNothing())
+        // Only the subject key dedupes; an id collision must surface as an error.
+        .onConflict((oc) =>
+          oc.columns(["subject_kind", "subject_id", "role", "generation"]).doNothing(),
+        )
         .returning("id")
         .executeTakeFirst();
       if (inserted !== undefined) {
@@ -148,26 +151,31 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
     listByStates: byStates,
 
     async appendActivity(id, row) {
-      await db
-        .insertInto("session_activity")
-        .values({
-          session_id: id,
-          seq: row.seq,
-          kind: row.kind,
-          text: row.text,
-          at: toIso(row.at),
-        })
-        .onConflict((oc) =>
-          oc.columns(["session_id", "seq"]).doUpdateSet({ kind: row.kind, text: row.text }),
-        )
-        .execute();
-      const updated = await db
-        .updateTable("sessions")
-        .set({ activity_version: sql<number>`activity_version + 1` })
-        .where("id", "=", id)
-        .returning("activity_version")
-        .executeTakeFirstOrThrow();
-      return updated.activity_version;
+      // One transaction: the row and the version bump land together, whoever calls.
+      const write = async (trx: Kysely<SessionsDb>) => {
+        await trx
+          .insertInto("session_activity")
+          .values({
+            session_id: id,
+            seq: row.seq,
+            kind: row.kind,
+            text: row.text,
+            at: toIso(row.at),
+          })
+          .onConflict((oc) =>
+            oc.columns(["session_id", "seq"]).doUpdateSet({ kind: row.kind, text: row.text }),
+          )
+          .execute();
+        const updated = await trx
+          .updateTable("sessions")
+          .set({ activity_version: sql<number>`activity_version + 1` })
+          .where("id", "=", id)
+          .returning("activity_version")
+          .executeTakeFirstOrThrow();
+        return updated.activity_version;
+      };
+      // Join the caller's transaction when there is one.
+      return db.isTransaction ? write(db) : db.transaction().execute(write);
     },
 
     async lastActivity(id) {

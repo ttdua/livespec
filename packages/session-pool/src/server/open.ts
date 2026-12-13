@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import {
   domainError,
   err,
@@ -45,7 +46,7 @@ export async function openSession(
     }
     return ok(stored.session.id);
   } catch (error) {
-    deps.logger.warn("session open failed", { error });
+    deps.logger.warn("session open failed", { error: errorName(error) });
     return err(domainError("store-failed", "the session could not be stored"));
   }
 }

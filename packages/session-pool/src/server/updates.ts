@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import type { SessionUpdate, TokenUsage, UsageRecord } from "@livespec/contracts";
 import { warmUntilOf } from "../domain/schedule.ts";
 import { isLive } from "../domain/session.ts";
@@ -108,7 +109,7 @@ export function updateListener(core: PoolCore, id: SessionRecord["id"]) {
         await apply(core, rec, u);
       })
       .catch((error: unknown) => {
-        core.deps.logger.warn("session update failed", { sessionId: id, error });
+        core.deps.logger.warn("session update failed", { sessionId: id, error: errorName(error) });
       });
   };
 }

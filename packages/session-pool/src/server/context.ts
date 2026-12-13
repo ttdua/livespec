@@ -1,6 +1,6 @@
 import type { SessionPoolDeps } from "./deps.ts";
 import type { ActivityPublisher, SessionEvents } from "./events.ts";
-import type { LaunchIntents } from "./intents.ts";
+import type { LaunchDecisions } from "./launch-decisions.ts";
 import type { LiveSessions } from "./live-sessions.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { SessionSerial } from "./serial.ts";
@@ -11,7 +11,7 @@ export type PoolCore = {
   readonly live: LiveSessions;
   readonly serial: SessionSerial;
   readonly scheduler: Scheduler;
-  readonly intents: LaunchIntents;
+  readonly decisions: LaunchDecisions;
   readonly activity: ActivityPublisher;
   readonly events: SessionEvents;
   readonly flags: { disposed: boolean };

@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import { domainError, err, ok, type DomainError, type SessionId } from "@livespec/contracts";
 import { isLive } from "../domain/session.ts";
 import type { SessionRecord } from "../store/index.ts";
@@ -6,7 +7,7 @@ import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
-import type { Decided } from "./intents.ts";
+import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
 import type { ServeOutcome } from "./scheduler.ts";
 import { moveTo } from "./state.ts";
@@ -33,10 +34,10 @@ async function created(core: PoolCore, rec: SessionRecord): Promise<void> {
 
 /** The decision of this launch: kept from an earlier wait, or asked once and kept. */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
-  const kept = core.intents.decision(rec.id);
+  const kept = core.decisions.decision(rec.id);
   if (kept !== undefined) return kept;
   const decided = await decideLaunch(core, rec);
-  if (decided !== undefined) core.intents.keepDecision(rec.id, decided);
+  if (decided !== undefined) core.decisions.keepDecision(rec.id, decided);
   return decided;
 }
 
@@ -85,7 +86,7 @@ async function startAgent(
     await appendUpdate(core, launched, { kind: "warning", message });
   }
   await created(core, launched);
-  core.intents.forget(starting.id);
+  core.decisions.forget(starting.id);
   return "served";
 }
 
@@ -118,8 +119,6 @@ async function launchSession(
     return { failed: "unavailable" };
   }
 }
-
-const errorName = (error: unknown): string => (error instanceof Error ? error.name : "unknown");
 
 /**
  * Ends a launch that failed after the slot was held: the agent session is closed when it was

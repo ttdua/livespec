@@ -196,3 +196,20 @@ describe("throwing wake", () => {
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 });
+
+describe("secrets stay out of logs", () => {
+  test("A failing store write logs the error class only", async () => {
+    bed = await createBed();
+    Object.assign(bed.repo, {
+      insert: () => {
+        throw new Error("password=s3cret");
+      },
+    });
+    const r = await bed.pool.open(scoutRequest());
+    expect(r.ok).toBe(false);
+    const logged = bed.logger.logs.filter((l) => l.msg === "session open failed");
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.fields?.error).toBe("Error");
+    expect(JSON.stringify(bed.logger.logs)).not.toContain("s3cret");
+  });
+});

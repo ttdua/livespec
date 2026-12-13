@@ -1,3 +1,4 @@
+import { errorName } from "../error-name.ts";
 import type { ChangeId } from "@livespec/contracts";
 import type { PoolCore } from "./context.ts";
 
@@ -18,7 +19,7 @@ function handler<E extends { readonly payload: { readonly changeId: ChangeId } }
     } catch (error) {
       core.deps.logger.warn("change event not applied", {
         changeId: e.payload.changeId,
-        error: error instanceof Error ? error.name : "unknown",
+        error: errorName(error),
       });
     }
   };
