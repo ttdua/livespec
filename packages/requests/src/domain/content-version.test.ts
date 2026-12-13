@@ -35,4 +35,12 @@ describe("contentVersion", () => {
     };
     expect(contentVersion(1, [r])).toBe("1|unit/u1@missing");
   });
+  test("a changed item uses its current version", () => {
+    const r: EvidenceResolution = {
+      reference: { kind: "requirement", id: "r1", version: 1 },
+      status: "changed",
+      currentVersion: 5,
+    };
+    expect(contentVersion(1, [r])).toBe("1|requirement/r1@5");
+  });
 });

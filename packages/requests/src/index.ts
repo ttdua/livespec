@@ -2,7 +2,8 @@ export * from "./domain/request.ts";
 export { contentVersion } from "./domain/content-version.ts";
 export { claimSupport, type SupportedClaim } from "./domain/claims.ts";
 export {
-  validateNewRequest,
+  checkNewRequest,
   type NewRequest,
   type NewRequestValid,
 } from "./domain/validate-request.ts";
+export { validateNewRequest } from "./validate/validate-request.ts";

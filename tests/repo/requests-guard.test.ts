@@ -28,7 +28,6 @@ const isTest = (path: string) => path.endsWith(".test.ts");
 const allowedDomainImport = (spec: string) =>
   spec === "@livespec/contracts" ||
   spec === "@livespec/references" ||
-  spec === "valibot" ||
   spec.startsWith("./") ||
   spec.startsWith("../");
 
@@ -63,8 +62,8 @@ const USER_ENTRY_ALLOWED = [
   /^apps\/web\/src\/lib\/server\/composition\//,
 ];
 
-const isUserEntry = (spec: string) =>
-  spec === "@livespec/requests/user" || spec.includes("requests/src/user");
+const USER_PATH = /(^|\/)requests\/src\/user(\/|$)/;
+const isUserEntry = (spec: string) => spec === "@livespec/requests/user" || USER_PATH.test(spec);
 
 /** Files outside the allowed places that import the user answer entry. */
 export function findUserEntryImports(files: SourceFile[]): string[] {
@@ -90,6 +89,11 @@ describe("requests guard: domain purity", () => {
       text: 'import type { ItemSource } from "@livespec/references/server";',
     };
     expect(findRequestsViolations([f]).some((m) => m.includes(f.path))).toBe(true);
+  });
+
+  test("a domain import of valibot is reported", () => {
+    const f = { path: `${DOMAIN}x.ts`, text: 'import * as v from "valibot";' };
+    expect(findRequestsViolations([f]).some((m) => m.includes("valibot"))).toBe(true);
   });
 
   test("a domain import of kysely is reported", () => {
@@ -126,6 +130,14 @@ describe("requests guard: only the user entry answers", () => {
       text: 'import { a } from "../../requests/src/user/answers.ts";',
     };
     expect(findUserEntryImports([f])).toEqual([f.path]);
+  });
+
+  test("a sibling path such as requests/src/users is not reported", () => {
+    const f = {
+      path: "packages/a/src/x.ts",
+      text: 'import { a } from "../../requests/src/users/x.ts";',
+    };
+    expect(findUserEntryImports([f])).toEqual([]);
   });
 
   test("dynamic import and re-export are reported", () => {

@@ -127,4 +127,22 @@ describe("validateNewRequest", () => {
   test("non-object input is incomplete", () => {
     expect(code("nope")).toBe("incomplete-request");
   });
+
+  test("a gate citing a requirement and its change is accepted", () => {
+    const raw = withContent(
+      { evidence: [chg, { kind: "requirement", id: "r1", version: 1 }], options: [] },
+      { kind: "define-gate", origin: { phaseId: "ph1", phaseKind: "specify", iteration: 1 } },
+    );
+    expect(code(raw)).toBe("ok");
+  });
+
+  test("caller options on a gate are replaced by the single approve option", () => {
+    const r = validateNewRequest(
+      withContent(
+        { options: [option("x"), option("y")] },
+        { kind: "ship-gate", origin: { phaseId: "ph9", phaseKind: "ship", iteration: 1 } },
+      ),
+    );
+    expect(r.ok && r.value.content.options.map((o) => o.id)).toEqual(["approve"]);
+  });
 });
