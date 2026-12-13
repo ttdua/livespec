@@ -30,13 +30,13 @@ async function runningChange(n: string, priority: Priority = "normal"): Promise<
   return id;
 }
 
-/** Holds the only slot with a running turn; `release()` lets pending passes settle, then ends the turn. */
+/** Holds the only slot with a running turn; `release()` first waits for a scheduler pass (a no-op resume event), then ends the turn. */
 async function holdSlot(): Promise<() => Promise<void>> {
   const holder = await openIdle(bed, scoutRequest({ subject: subject("holder"), taskId: "hold" }));
   await enqueueOk(bed, holder, "signal", "work");
   await until(async () => (await bed.repo.find(holder))?.state === "running");
   return async () => {
-    await Bun.sleep(30);
+    await publish("change.resumed", "holder");
     bed.port.finishTurn(holder);
   };
 }
@@ -137,6 +137,42 @@ describe("slot order", () => {
     await release();
     await until(() => created.length === 2);
     expect(created).toEqual([b, a]);
+  });
+
+  test("A launch opened while the change is paused waits until it is resumed", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    await runningChange("x");
+    await publish("change.paused", "x");
+    const created = createdOrder();
+    const x = await openOk(bed, scout("x", "x-late"));
+    await Bun.sleep(40);
+    expect(created).toEqual([]);
+    expect((await bed.repo.find(x))?.paused).toBe(true);
+    await publish("change.resumed", "x");
+    await until(() => created.length === 1);
+  });
+
+  test("A session opened after a priority change inherits it", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    await runningChange("a");
+    await runningChange("b");
+    await setPriority("b", "urgent");
+    const release = await holdSlot();
+    const created = createdOrder();
+    const a = await openOk(bed, scout("a", "a-1"));
+    const b = await openOk(bed, scout("b", "b-1"));
+    expect((await bed.repo.find(b))?.priority).toBe("urgent");
+    await release();
+    await until(() => created.length === 2);
+    expect(created).toEqual([b, a]);
+  });
+
+  test("A replacement main session of a paused change is held", async () => {
+    bed = await createBed({ totalSessions: 1 });
+    const main = await runningChange("x");
+    await publish("change.paused", "x");
+    const next = await bed.pool.replace(main, 2);
+    expect(next.ok && (await bed.repo.find(next.value))?.paused).toBe(true);
   });
 
   test("a wake of a running change goes before a launch of a new change", async () => {

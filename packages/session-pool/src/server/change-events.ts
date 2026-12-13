@@ -13,7 +13,8 @@ function handler<E extends { readonly payload: { readonly changeId: ChangeId } }
     if (core.flags.disposed) return;
     try {
       await update(e);
-      core.kick();
+      // Resolves once a pass that started after the update has finished.
+      await core.scheduler.run();
     } catch (error) {
       core.deps.logger.warn("change event not applied", {
         changeId: e.payload.changeId,

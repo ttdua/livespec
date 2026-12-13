@@ -6,6 +6,7 @@ import {
   type SessionId,
   type SessionRole,
 } from "@livespec/contracts";
+import { subjectState } from "./subject-state.ts";
 import type { PoolCore } from "./context.ts";
 import type { OpenSessionRequest } from "./deps.ts";
 
@@ -22,6 +23,7 @@ export async function openSession(
     return err(domainError("invalid-role", "orchestrator sessions are not pool sessions"));
   }
   try {
+    const inherited = await subjectState(deps.repo, r.subject);
     const stored = await deps.repo.insert({
       id: deps.ids.next("session"),
       projectId: r.projectId,
@@ -33,8 +35,8 @@ export async function openSession(
       work: r.work,
       phaseKind: r.phaseKind ?? null,
       pack: r.pack ?? null,
-      priority: r.priority ?? "normal",
-      paused: false,
+      priority: r.priority ?? inherited.priority,
+      paused: inherited.paused,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {

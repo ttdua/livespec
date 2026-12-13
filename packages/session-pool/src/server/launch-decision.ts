@@ -9,6 +9,7 @@ import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
+import { decisionIdOf } from "./decision-id.ts";
 import type { Decided } from "./intents.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
@@ -94,6 +95,6 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<De
   return {
     model: chosen.model,
     effort: clampEffort(chosen.effort, offered),
-    decisionId: decided.ok ? decided.value.recordId : null,
+    decisionId: decided.ok ? decisionIdOf(decided.value.recordId) : null,
   };
 }

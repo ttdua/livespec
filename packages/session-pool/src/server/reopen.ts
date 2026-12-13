@@ -1,5 +1,6 @@
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import type { SessionRecord } from "../store/index.ts";
+import { subjectState } from "./subject-state.ts";
 import type { PoolCore } from "./context.ts";
 
 /** A pending successor of `rec` (next generation, or no generation) that takes over its unread Inputs. */
@@ -10,6 +11,7 @@ export async function reopen(
 ): Async<SessionRecord, "unavailable"> {
   const { deps } = core;
   try {
+    const current = await subjectState(deps.repo, rec.subject);
     const stored = await deps.repo.insert({
       id: deps.ids.next("session"),
       projectId: rec.projectId,
@@ -21,8 +23,8 @@ export async function reopen(
       work: rec.work,
       phaseKind: rec.phaseKind,
       pack: rec.pack,
-      priority: rec.priority,
-      paused: rec.paused,
+      priority: current.priority,
+      paused: current.paused,
       createdAt: deps.clock.now(),
     });
     if (stored.added) {

@@ -6,6 +6,7 @@ import { milestoneEligible } from "../domain/milestone.ts";
 import type { MilestoneOutcome, SessionRecord, StoredMilestone } from "../store/index.ts";
 import { appendEffort } from "./activity-log.ts";
 import type { PoolCore } from "./context.ts";
+import { decisionIdOf } from "./decision-id.ts";
 import { tracedCommand } from "./traced.ts";
 import { ok } from "@livespec/contracts";
 
@@ -92,7 +93,7 @@ async function askEffort(
   );
   if (!decided.ok) return { decisionId: null };
   const choice = decided.value.value;
-  const decisionId = decided.value.recordId === "" ? null : decided.value.recordId;
+  const decisionId = decisionIdOf(decided.value.recordId);
   return choice.noop || choice.level === current
     ? { decisionId }
     : { level: choice.level, decisionId };

@@ -61,6 +61,8 @@ export function createScheduler(
     let served = false;
     const tried = new Set<string>();
     for (;;) {
+      // Not cached across the loop: serving a request changes the order of the rest (a launched
+      // main session makes its subject live), so every choice reads the rows again.
       const pending = [...waiting.values()].filter((w) => !tried.has(keyOf(w)));
       const ordered = await Promise.all(
         pending.map(async (w): Promise<Waiting> => {
