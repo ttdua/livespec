@@ -94,6 +94,7 @@ If a test still needs a new fake-pi feature, it stays test-only.
 
 ### D9. Steer to a pi that cannot take it
 - The gate is open but `steer` fails with `RuntimeError::Closed`, because pi exited and the turn is about to end with the crash notice: answer `promptRequired` and count nothing. This window is short and covered by a unit test of the mapping, not by a black-box test. The client's `session/prompt` respawns pi, as Crash recovery defines.
+- The `steer` call times out: pi may still queue the steer later. Answer `-32005` and mark the gate `uncertain`; `finish` then clears pi's queue even with `outstanding == 0`. `open` resets the mark.
 - pi answers `steer` with `success: false`, for example because the message is an extension command: answer `-32005` with pi's error, the same mapping as other runtime failures, and count nothing.
 - A `session/close` racing a steer closes the sink and kills pi. The steer then gets `promptRequired` or `-32002`, whichever comes first; both are correct for a closed session.
 - A `session/resume` that closes a live session and then fails to spawn adds the id to `closed`, so a steer answers `-32002` like a prompt does.

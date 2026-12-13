@@ -179,7 +179,7 @@ impl Sessions {
 
     /// `_session/steering`: steer the running turn, or tell the client to
     /// send a prompt when there is none.
-    pub async fn steer(&mut self, params: Value) -> Result<Value, AcpError> {
+    pub async fn steer(&self, params: Value) -> Result<Value, AcpError> {
         let request = parse_steer_request(params)?;
         let Some(session) = self.open.get(&request.session_id) else {
             return Err(if self.closed.contains(&request.session_id) {

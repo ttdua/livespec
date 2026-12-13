@@ -52,8 +52,9 @@ fn code(frame: &Value) -> i64 {
         .unwrap_or_else(|| panic!("no error: {frame}"))
 }
 
-const PROMPT_REQUIRED: fn() -> Value =
-    || json!({"outcome": "promptRequired", "reason": "noRunningTurn"});
+fn prompt_required() -> Value {
+    json!({"outcome": "promptRequired", "reason": "noRunningTurn"})
+}
 
 fn steer_messages(dir: &std::path::Path) -> Vec<String> {
     stdin_lines(dir)
@@ -105,7 +106,7 @@ fn steer_running_turn_is_injected() {
 fn steer_idle_requires_prompt() {
     let (mut p, dir, session) = start("steer-idle", "steer-turn.jsonl");
     let frame = steer(&mut p, 3, &session, text_blocks(&["x"]), Value::Null);
-    assert_eq!(frame["result"], PROMPT_REQUIRED());
+    assert_eq!(frame["result"], prompt_required());
     assert!(!stdin_types(&dir).contains(&"steer".to_string()));
     p.assert_no_frame_soon();
 }
@@ -115,7 +116,7 @@ fn steer_idle_with_opt_in() {
     let (mut p, _dir, session) = start("steer-idle-opt", "steer-turn.jsonl");
     let meta = json!({"steering": {"idleBehavior": "promptRequired"}});
     let frame = steer(&mut p, 3, &session, text_blocks(&["x"]), meta);
-    assert_eq!(frame["result"], PROMPT_REQUIRED());
+    assert_eq!(frame["result"], prompt_required());
 }
 
 #[test]
@@ -269,7 +270,7 @@ fn steer_after_pi_exit_requires_prompt() {
     let done = frames_until_response(&p, 3).1;
     assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
     let frame = steer(&mut p, 4, &session, text_blocks(&["x"]), Value::Null);
-    assert_eq!(frame["result"], PROMPT_REQUIRED());
+    assert_eq!(frame["result"], prompt_required());
     let again = frames_until_response_after_prompt(&mut p, &session);
     assert_eq!(again["result"]["stopReason"], json!("end_turn"), "{again}");
 }
@@ -377,7 +378,7 @@ fn steer_right_after_prompt_is_reported_once() {
 
 #[test]
 fn handled_steer_is_reported_at_once() {
-    let (mut p, dir, session) = start("steer-handled", "steer-handled-mixed.jsonl");
+    let (mut p, _dir, session) = start("steer-handled", "steer-handled-mixed.jsonl");
     start_turn(&mut p, 3, &session);
     p.send_json(&request(
         4,
@@ -389,7 +390,18 @@ fn handled_steer_is_reported_at_once() {
     assert_eq!(chunk_texts(&before), ["/handled"], "chunk before response");
     let rest = steer_and_finish(&mut p, 5, &session, "second", 3);
     assert!(chunk_texts(&rest).is_empty(), "{rest:?}");
-    drop(dir);
+}
+
+#[test]
+fn only_handled_steers_need_no_cleanup() {
+    let (mut p, dir, session) = start("steer-handled-only", "steer-handled.jsonl");
+    start_turn(&mut p, 3, &session);
+    let frame = steer(&mut p, 4, &session, text_blocks(&["/handled"]), Value::Null);
+    assert_eq!(frame["result"], json!({"outcome": "injected"}), "{frame}");
+    let done = end_turn(&mut p, 3);
+    assert_eq!(done["result"]["stopReason"], json!("end_turn"), "{done}");
+    let types = stdin_types(&dir);
+    assert!(!types.contains(&"clear_queue".to_string()), "{types:?}");
 }
 
 #[test]
@@ -465,10 +477,12 @@ fn turn_without_steers_sends_no_cleanup() {
 fn steer_after_turn_end_began() {
     let (mut p, dir, session) = start("steer-late", "steer-late.jsonl");
     p.send_json(&request(3, "session/prompt", prompt_params(&session, "go")));
+    // `steer-late.jsonl` has no `get_session_stats` reply on purpose, so the
+    // end-of-turn window stays open for `STATS_TIMEOUT` (2 s).
     let log = common::sole_log_path(&dir, "stdin-", ".log");
     common::wait_for_file_contains(&log, "get_session_stats");
     let frame = steer(&mut p, 4, &session, text_blocks(&["late"]), Value::Null);
-    assert_eq!(frame["result"], PROMPT_REQUIRED(), "{frame}");
+    assert_eq!(frame["result"], prompt_required(), "{frame}");
     assert!(!stdin_types(&dir).contains(&"steer".to_string()));
     assert_eq!(
         end_turn(&mut p, 3)["result"]["stopReason"],

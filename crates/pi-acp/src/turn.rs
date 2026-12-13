@@ -264,7 +264,7 @@ fn panic_if_test_trigger(message: &str) {
 }
 
 /// An extension consumed the prompt; no run starts.
-fn is_handled(accepted: &Value) -> bool {
+pub(crate) fn is_handled(accepted: &Value) -> bool {
     accepted.get("disposition").and_then(Value::as_str) == Some("handled")
 }
 
@@ -275,7 +275,7 @@ fn is_user_message_end(event: &Value) -> bool {
 
 /// The text blocks of a pi user `message`, joined by `\n`; a plain
 /// string content is returned as is.
-pub fn user_message_text(message: &Value) -> String {
+fn user_message_text(message: &Value) -> String {
     match message.get("content") {
         Some(Value::String(text)) => text.clone(),
         Some(Value::Array(blocks)) => blocks

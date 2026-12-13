@@ -147,7 +147,9 @@ Steering a running turn is covered in [Steering](#steering).
 
 When pi takes a steered message, the adapter sends a `user_message_chunk`
 with the text pi took, before the prompt response. This chunk is the read
-signal: a steer with no chunk was not read.
+signal: a steer with no chunk was not read. If an input handler consumes the steer
+(pi answers `handled`), the chunk is sent at once, before the
+`_session/steering` response.
 
 When the turn ends, steers pi did not take are removed from pi's queue, and
 queued follow-ups are restored to it. Send any steer that was not read again.
@@ -157,6 +159,14 @@ Known limits:
 - pi's steering mode is not changed (`set_steering_mode` is never sent).
 - An extension that injects user messages during a steered turn can shift
   the read mapping by one.
+- Follow-ups restored after `clear_queue` go through pi's input handlers and
+  template expansion again, and their images are lost (`clear_queue` returns
+  text only).
+- When pi exits mid-turn, the `injected` answer of a steer racing the exit
+  may arrive after the prompt response; the steer then has no
+  `user_message_chunk` and counts as unread.
+- A steer of a turn that panics can stay in pi's queue if a new prompt
+  starts before the panic is reported.
 
 ## Usage and warnings
 

@@ -11,7 +11,7 @@ use tokio::sync::Mutex;
 use crate::rpc::codes;
 use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
-use crate::turn::prompt_text;
+use crate::turn::{is_handled, prompt_text};
 
 /// A validated `_session/steering` request.
 #[derive(Debug, PartialEq, Eq)]
@@ -80,8 +80,28 @@ struct GateState {
     open: bool,
     /// Steers pi queued and has not yet taken.
     outstanding: usize,
+    /// A `steer` timed out: pi may still queue it later.
+    uncertain: bool,
     /// Token of the current turn; see [`SteeringGate::open`].
     turn: u64,
+}
+
+impl GateState {
+    /// Record a failed `steer`. A timeout leaves the queue state unknown.
+    fn note_failed_steer(&mut self, error: &RuntimeError) {
+        if matches!(error, RuntimeError::Timeout { .. }) {
+            self.uncertain = true;
+        }
+    }
+
+    /// Close the gate; returns whether pi's queue must be cleared.
+    fn close(&mut self) -> bool {
+        self.open = false;
+        let needs_clear = self.outstanding > 0 || self.uncertain;
+        self.outstanding = 0;
+        self.uncertain = false;
+        needs_clear
+    }
 }
 
 /// Per-session gate: steers are sent only while a turn runs, and the
@@ -98,6 +118,7 @@ impl SteeringGate {
         let mut state = self.inner.lock().await;
         state.open = true;
         state.outstanding = 0;
+        state.uncertain = false;
         state.turn += 1;
         state.turn
     }
@@ -127,7 +148,10 @@ impl SteeringGate {
                 SteerOutcome::Queued
             }
             Err(RuntimeError::Closed { .. }) => SteerOutcome::NotRunning,
-            Err(e) => SteerOutcome::Refused(e),
+            Err(e) => {
+                state.note_failed_steer(&e);
+                SteerOutcome::Refused(e)
+            }
         }
     }
 
@@ -150,15 +174,14 @@ impl SteeringGate {
         sink: &SessionSink,
         pi_exited: bool,
     ) {
-        let outstanding = {
+        let needs_clear = {
             let mut state = self.inner.lock().await;
             if state.turn != token || !state.open {
                 return;
             }
-            state.open = false;
-            std::mem::take(&mut state.outstanding)
+            state.close()
         };
-        if outstanding > 0 && !pi_exited && !sink.is_closed() {
+        if needs_clear && !pi_exited && !sink.is_closed() {
             clear_queue(runtime).await;
         }
     }
@@ -184,10 +207,6 @@ async fn clear_queue(runtime: &PiRuntime) {
             eprintln!("pi-acp: cannot restore a follow-up: {e}");
         }
     }
-}
-
-fn is_handled(accepted: &Value) -> bool {
-    accepted.get("disposition").and_then(Value::as_str) == Some("handled")
 }
 
 #[cfg(test)]
@@ -324,6 +343,40 @@ mod tests {
         gate.inner.lock().await.outstanding = 3;
         gate.open().await;
         assert_eq!(gate.inner.lock().await.outstanding, 0);
+    }
+
+    #[test]
+    fn a_timed_out_steer_makes_finish_clear_the_queue() {
+        let mut state = GateState::default();
+        state.note_failed_steer(&RuntimeError::Timeout {
+            command: "steer".into(),
+        });
+        assert!(state.uncertain);
+        assert!(state.close(), "cleanup despite outstanding == 0");
+        assert!(!state.uncertain && !state.open);
+    }
+
+    #[test]
+    fn other_failures_and_empty_queues_need_no_cleanup() {
+        let mut state = GateState::default();
+        state.note_failed_steer(&RuntimeError::Closed {
+            command: "steer".into(),
+            detail: "gone".into(),
+        });
+        assert!(!state.uncertain);
+        assert!(!state.close());
+        state.outstanding = 1;
+        assert!(state.close());
+        assert_eq!(state.outstanding, 0);
+    }
+
+    #[tokio::test]
+    async fn open_resets_uncertain() {
+        let gate = SteeringGate::default();
+        gate.open().await;
+        gate.inner.lock().await.uncertain = true;
+        gate.open().await;
+        assert!(!gate.inner.lock().await.uncertain);
     }
 
     #[tokio::test]
