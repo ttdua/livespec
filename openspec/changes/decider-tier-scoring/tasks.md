@@ -46,11 +46,11 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 Ask the three questions and read all three probability sets in `domain/wire.ts` (`sessionWire`, `sessionFrom`), offered tiers from frontier; update `wire.test.ts`
-- [ ] 6.2 Add `offeredTiers` in `sessionRequestFor` and `allowTierDown` to `DecisionContext` (`server/requests.ts`, `server/types.ts`)
-- [ ] 6.3 New `server/session-decision.ts` and `server/session-record.ts`, migrating every test that passes a session rules thunk: walk, session choice, `empty-tier` through `orRules`, rules thunk returning `Result`, `no-candidate` recorded and returned, `SessionChoice` result; remove `session` from `decisions.ts`, wire it in `server/index.ts`
-- [ ] 6.4 Publish the tier move on `decider.decided` and log the warning (`decision-events.ts`), with the "Visible tier change" tests
-- [ ] 6.5 Service tests through `testing/service-kit.ts` for the modified `decider-system-one` scenarios, "Session decision record" and "No candidate result"
+- [x] 6.1 Ask the three questions and read all three probability sets in `domain/wire.ts` (`sessionWire`, `sessionFrom`), offered tiers from frontier; update `wire.test.ts`
+- [x] 6.2 Add `offeredTiers` in `sessionRequestFor` and `allowTierDown` to `DecisionContext` (`server/requests.ts`, `server/types.ts`)
+- [x] 6.3 New `server/session-decision.ts` and `server/session-record.ts`, migrating every test that passes a session rules thunk: walk, session choice, `empty-tier` through `orRules`, rules thunk returning `Result`, `no-candidate` recorded and returned, `SessionChoice` result; remove `session` from `decisions.ts`, wire it in `server/index.ts`
+- [x] 6.4 Publish the tier move on `decider.decided` and log the warning (`decision-events.ts`), with the "Visible tier change" tests
+- [x] 6.5 Service tests through `testing/service-kit.ts` for the modified `decider-system-one` scenarios, "Session decision record" and "No candidate result"
 
 ## 7. Session pool and composition: pass allowTierDown
 
