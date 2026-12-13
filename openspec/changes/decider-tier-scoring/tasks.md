@@ -20,9 +20,9 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 3.1 Add `allowTierDown` (default `false`) to `ProjectSettings` and `DEFAULT_PROJECT_SETTINGS` (`packages/projects/src/domain/values.ts`)
-- [ ] 3.2 Validate it as a boolean in the patch and complete-value checks, filling a missing stored value with `false` (`validate-settings.ts`), with tests for the refusal and the legacy read
-- [ ] 3.3 Extend the repository contract (`testing/repository-contract.ts`) and the SQLite round-trip for a non-default `allowTierDown` and a legacy row without it
+- [x] 3.1 Add `allowTierDown` (default `false`) to `ProjectSettings` and `DEFAULT_PROJECT_SETTINGS` (`packages/projects/src/domain/values.ts`)
+- [x] 3.2 Validate it as a boolean in the patch and complete-value checks, filling a missing stored value with `false` (`validate-settings.ts`), with tests for the refusal and the legacy read
+- [x] 3.3 Extend the repository contract (`testing/repository-contract.ts`) and the SQLite round-trip for a non-default `allowTierDown` and a legacy row without it
 
 ## 4. Decider domain: tier score, tier parameters and session choice
 
