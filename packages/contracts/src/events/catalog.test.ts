@@ -33,6 +33,9 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "change.step-recorded": { changeId, step: "dependency-wait" },
   "request.opened": { requestId: idOf("request", "request-1"), kind: "question" },
   "request.answered": { requestId: idOf("request", "request-1"), optionId: "o1" },
+  "request.revised": { requestId: idOf("request", "request-1"), round: 2, revision: 3 },
+  "request.changes-requested": { requestId: idOf("request", "request-1"), round: 2 },
+  "request.withdrawn": { requestId: idOf("request", "request-1") },
   "verify.started": { runId: idOf("verify-run", "run-1"), changeId },
   "verify.output": { runId: idOf("verify-run", "run-1"), changeId, tail: "out" },
   "verify.finished": { runId: idOf("verify-run", "run-1"), changeId, outcome: "green" },
@@ -118,6 +121,9 @@ function describeType(e: DomainEvent): string {
     case "change.step-recorded":
     case "request.opened":
     case "request.answered":
+    case "request.revised":
+    case "request.changes-requested":
+    case "request.withdrawn":
     case "verify.started":
     case "verify.output":
     case "verify.finished":
@@ -145,7 +151,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 38 types in catalog order without duplicates", () => {
+  test("lists the 41 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "shaping.opened",
@@ -165,6 +171,9 @@ describe("event catalog", () => {
       "change.step-recorded",
       "request.opened",
       "request.answered",
+      "request.revised",
+      "request.changes-requested",
+      "request.withdrawn",
       "verify.started",
       "verify.output",
       "verify.finished",
@@ -186,7 +195,37 @@ describe("event catalog", () => {
       "project.clone-finished",
       "session.activity",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(38);
+    expect(new Set(EVENT_TYPES).size).toBe(41);
+  });
+
+  test("Request round events", () => {
+    const requestId = idOf("request", "request-1");
+    const envelope = {
+      id: idOf("event", "event-request"),
+      occurredAt: new Date("2026-01-01T00:00:00Z"),
+      projectId: idOf("project", "project-1"),
+    };
+    const revised: DomainEvent = {
+      ...envelope,
+      type: "request.revised",
+      payload: { requestId, round: 2, revision: 3 },
+    };
+    const changesRequested: DomainEvent = {
+      ...envelope,
+      type: "request.changes-requested",
+      payload: { requestId, round: 2 },
+    };
+    const withdrawn: DomainEvent = {
+      ...envelope,
+      type: "request.withdrawn",
+      payload: { requestId },
+    };
+    expect(revised.payload).toEqual({ requestId, round: 2, revision: 3 });
+    expect(changesRequested.payload).toEqual({ requestId, round: 2 });
+    expect(withdrawn.payload).toEqual({ requestId });
+    expect(EVENT_TYPES).toContain("request.revised");
+    expect(EVENT_TYPES).toContain("request.changes-requested");
+    expect(EVENT_TYPES).toContain("request.withdrawn");
   });
 
   test("Change lifecycle events", () => {
