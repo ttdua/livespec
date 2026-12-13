@@ -69,3 +69,10 @@ export async function enqueueOk(
   if (!queued.ok) throw new Error(`enqueue failed: ${queued.error.code}`);
   return queued.value;
 }
+
+/** The bearer token the session was launched with. */
+export function tokenOf(bed: Bed, id: SessionId): string {
+  const server = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
+  if (server?.transport !== "http") throw new Error("no livespec server on the session");
+  return server.headers?.["Authorization"]?.replace("Bearer ", "") ?? "";
+}
