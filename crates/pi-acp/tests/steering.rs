@@ -286,7 +286,7 @@ fn frames_until_response_after_prompt(p: &mut AdapterProcess, session: &str) -> 
 // --- read signal and end-of-turn cleanup ---------------------------------
 
 /// Send a steer and collect every frame up to and including the response
-/// of the turn `turn_id` (the steer's own response is among them).
+/// of both the steer `id` and the turn `turn_id`.
 fn steer_and_finish(
     p: &mut AdapterProcess,
     id: u64,
@@ -299,8 +299,16 @@ fn steer_and_finish(
         "_session/steering",
         json!({"sessionId": session, "prompt": text_blocks(&[text])}),
     ));
-    let (mut frames, done) = frames_until_response(p, turn_id);
-    frames.push(done);
+    // The steer's response and the turn's response may arrive in either
+    // order; read until both are in, so no frame leaks into the next step.
+    let mut frames = Vec::new();
+    let (mut steered, mut done) = (false, false);
+    while !(steered && done) {
+        let frame = p.next_frame();
+        steered |= is_response(id)(&frame);
+        done |= is_response(turn_id)(&frame);
+        frames.push(frame);
+    }
     frames
 }
 
