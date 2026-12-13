@@ -90,6 +90,7 @@
 | `InsertConflict` (changes) | moved, exported | `class InsertConflict extends Error` (from `commands.ts` to `in-unit.ts`) | yes |
 | `appendContextInUnit` (changes) | new | `(deps, unit, id: ChangeId, note: string, actor: Actor) => Promise<ChangeResult<Change>>`; same rules as `appendContext` | yes |
 | `stagesInUnit` (changes) | new | `(deps, unit, projectId, ids: readonly ChangeId[]) => Promise<ReadonlyMap<ChangeId, { name: string; stage: "not-started" \| "started" \| "closed" } \| "missing">>` | yes |
+| Apply deviations (internal) | modified | `decideOpen` ctx gains `queued: boolean` (open is active only when nothing is queued); `validateSources` and `validateRelated` validators added (inputs of `addSources` / `recordRelatedIssues`); extra type exports `NewChangeRequest`, `ChangeStageOf`, `FakeDb`, `FakeUnit`; `failOn` exported from `@livespec/shapings/testing` (shared by package and composition tests); `latestSources` exported from `domain/context.ts` (reused by the in-memory repository); `bindShapings` in `apps/web/.../wire-shapings.ts` keeps `wire.ts` small | no |
 | `ShapingsToken`, `EffectDispatcherToken` (apps/web) | new | `token<ShapingsService>("Shapings")`, `token<EffectDispatcher>("EffectDispatcher")` | no |
 
 ---
