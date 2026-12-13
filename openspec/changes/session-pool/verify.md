@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `session-pool`
-**Verified at**: `2026-12-13 12:45 UTC`
-**Iteration**: `1`
-**Verifier**: parent session (checks 1, 2, 6 and the fresh full test run) plus independent evidence from `superspec.verifier` (checks 3–5, focused test runs), all collected in this run in `/Users/naicoi/Projects/oss/livespec.session-pool` at `af94329`. The parent re-checked the verifier's partial items by reading the cited files.
+**Verified at**: `2026-12-13 13:15 UTC`
+**Iteration**: `2`
+**Verifier**: parent session (checks 1, 2, 6 and the fresh full test run) plus independent evidence from `superspec.verifier` (checks 3–5, focused test runs), iteration 1 evidence collected at `af94329`; iteration 2 (`a3af120..f8342ec`, docs and two tests only) re-run fresh by the parent at `f8342ec`: validate, task progress, scenario map, full `bun run check`, clean tree. Requirement and contract evidence for code unchanged since iteration 1 is carried over and was re-checked against the iteration 2 diff (no production code changed).
 
 ---
 
@@ -84,15 +84,15 @@ exit 0   (16 "requirement text is very long" warnings, informational)
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (except one pre-existing scenario, see W1)
+- [x] Every scenario maps to a test
 - [x] Project test command run fresh in this step
 
-134 scenarios in the five delta specs (composition-root 32, domain-contracts 17, inputs 17, mcp-server 4, session-pool 64). Coverage found by grepping test titles and reading test bodies for misses (not taken from plan.md): 133 covered, 1 without a test.
+134 scenarios in the five delta specs (composition-root 32, domain-contracts 17, inputs 17, mcp-server 4, session-pool 64). Coverage found by grepping test titles and reading test bodies for misses (not taken from plan.md): 134 covered. plan.md "Scenario → test" now lists exactly these 134 rows (iteration 2, `6d80b48`).
 
 | Spec | Scenarios | Covered | Notes |
 |---|---|---|---|
-| composition-root | 32 | 31 | "Data directory from before the mcp migrations" has no test, in the baseline too (W1) |
-| domain-contracts | 17 | 17 | "Payloads carry their subjects" covered by per-type samples that type-check against the payload types (`catalog.test.ts:92`); field assertions weak (S1) |
+| composition-root | 32 | 32 | "Data directory from before the mcp migrations" → `tests/web/composition/compose.test.ts` (added in iteration 2, `7947307`) |
+| domain-contracts | 17 | 17 | "Payloads carry their subjects" covered by typed per-type samples plus field assertions for `session.activity` and `input.state-changed` `requeued` (`catalog.test.ts`, `00211a7`) |
 | inputs | 17 | 17 | `requeue.test.ts`, `input-delivery.test.ts`, `input-events.test.ts` |
 | mcp-server | 4 | 4 | `session-tokens.test.ts`; "Token is refused after close" → `tests/web/mcp-route.test.ts:203` |
 | session-pool | 64 | 64 | `src/domain/*.test.ts`, `src/acp/{adapter,contract,turns,permissions}.test.ts`, `src/server/*.test.ts`, `tests/web/session-pool-acceptance.test.ts` |
@@ -102,13 +102,13 @@ Acceptance criteria of issue #42, proven with the real ACP adapter against the f
 **Fresh test run**:
 
 ```text
-$ bun run check        (cwd: worktree; typecheck, lint, format:check, test, build)
+$ bun run check        (cwd: worktree at f8342ec; typecheck, lint, format:check, test, build)
 exit 0
 svelte-check found 0 errors and 0 warnings
-4583 pass, 0 fail — Ran 4583 tests across 513 files [263.14s]
+4585 pass, 0 fail — Ran 4585 tests across 513 files [267.64s]
 @livespec/web build: ✓ built
 
-Focused runs by the verifier (cwd: worktree), all exit 0:
+Focused runs by the verifier in iteration 1 (cwd: worktree at af94329), all exit 0:
 $ bun test packages/session-pool                                         271 pass, 0 fail
 $ bun test packages/inputs packages/contracts packages/mcp               652 pass, 0 fail
 $ bun test tests/web/composition tests/web/session-pool-acceptance.test.ts tests/web/mcp-route.test.ts   124 pass, 0 fail
@@ -120,7 +120,7 @@ $ ps -eo pid,command | grep fake-acp-agent | grep -v grep | wc -l        0  (no 
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] design.md decisions match the code (two naming warnings)
+- [x] design.md decisions match the code
 - [x] plan.md Contracts and apply.md Contract deviations compared
 
 **plan.md Contracts**
@@ -152,30 +152,28 @@ $ ps -eo pid,command | grep fake-acp-agent | grep -v grep | wc -l        0  (no 
 |---|---|---|
 | Owner decisions (no user override, `priority?`, schema columns, tiered slot order, paused hold) | matched | `deps.ts:59-75`; `migrations.ts:21-54`; `schedule.ts:33`; `slot-order.ts`; `slot-order.test.ts` |
 | Migration rename, `Pick<>` deps, structural `MainSessionsPort`, bus self-subscription, `pending`+`launch-failed`→`failed`, extra repository methods, non-null-generation idempotency, extra exports, composition tokens and `startSessions`, adapter `disposeAll`/closed delivery/early buffer | matched | `migrations.ts:7`; `deps.ts:112,116`; `main-sessions.ts:37`; `change-events.ts:34-44`; `session.ts:17`; `records.ts:92-130`; `index.ts:21`; `wire-sessions.ts:31,146,172`; `acp/adapter.ts:158`; `acp/turns.ts:35,78,84`; `acp/updates.ts:5` |
-| "`appendActivity` takes a context argument `{at, lastTurn}`" | **warning W4** | the context is on the domain function `appendActivity(last, u, turn, ctx)` (`server/activity-log.ts:17-22`), not on the repository method (`store/records.ts:115`) |
+| Domain `appendActivity(last, update, turn, {at, lastTurn})` context argument (reworded in iteration 2) | matched | `server/activity-log.ts:17-22`; `store/records.ts:115` |
 
 **design.md**
 
 | Decision | Result |
 |---|---|
-| D1, D3, D5–D17 | matched (`acp/process.ts:17-18`, `acp/env.ts:1-3`, `acp/turns.ts`, `acp/permissions.ts`, `store/migrations.ts`, `server/*`, `composition/wire-sessions.ts`) |
-| D2 | warning W2: design names the seam method `setConfigOption`, code `setOption` (`acp/protocol.ts:94`) |
-| D4 | warning W3: design's profile fields (`toolPolicy`, `unattended`, `runtimeReport()`, `usage(response)`) differ from code (`steering`, `usageSource`, `runtimeReport?`); plan.md Contracts matches the code |
+| D1–D17 | matched (D2 seam method `setOption` and D4 profile fields corrected in iteration 2, `a3af120`) (`acp/process.ts:17-18`, `acp/env.ts:1-3`, `acp/turns.ts`, `acp/permissions.ts`, `store/migrations.ts`, `server/*`, `composition/wire-sessions.ts`) |
 
 ---
 
 ## 6. Clean Tree and Commit Range
 
 - [x] Working tree clean: `git status --porcelain | wc -l` → 0
-- [x] Commit range: `8e326d9..af94329` (40 commits incl. lane merges `0e424b0`, `dcd2ca9`; implementation `8e326d9..a51b3d6`, receipt `af94329`)
+- [x] Commit range: `8e326d9..f8342ec` (incl. lane merges `0e424b0`, `dcd2ca9`; implementation `8e326d9..a51b3d6`; iteration 2 `a3af120..f8342ec`)
 
 ---
 
 ## Overall Decision
 
-**Outcome**: `PASS_WITH_WARNINGS`
+**Outcome**: `PASS`
 
-No CRITICAL issue; fresh `bun run check` green (4583 pass, 0 fail); every task ticked; every requirement has evidence; one pre-existing scenario without a test and documentation drift remain.
+All six checks pass with fresh evidence; `bun run check` green (4585 pass, 0 fail); every task ticked; every requirement has evidence; all 134 scenarios have tests. The iteration 1 warnings W1–W5 and suggestion S1 were fixed in iteration 2 at the user's request; W6 (feature branch behind the worktree branch) is the expected pre-finalize state and is resolved by finalize's merge.
 
 ### Issues
 
@@ -183,13 +181,7 @@ No CRITICAL issue; fresh `bun run check` green (4583 pass, 0 fail); every task t
 - none
 
 **WARNING**
-- W1 — Scenario "Data directory from before the mcp migrations" (`specs/composition-root/spec.md`, also in the living spec `openspec/specs/composition-root/spec.md:176`) has no test, here or in the baseline (`8e326d9` has no such test). Recommendation: add the test in `tests/web/composition/compose.test.ts` next to "Data directory from before the sessions migrations" (build a store migrated with every module except `mcp`, then compose and assert `mcp_tool_calls` exists), in this change or a follow-up.
-- W2 — design.md D2 says `setConfigOption`; code `setOption`. Recommendation: rename in design.md D2.
-- W3 — design.md D4 lists the old profile shape. Recommendation: rewrite D4's profile fields to `name`, `steering`, `sessionMeta`, `usageSource`, `runtimeReport?` as in `domain/profiles.ts` and plan.md.
-- W4 — apply.md misplaces the `{at, lastTurn}` context on the repository `appendActivity`. Recommendation: reword the deviation to the domain `appendActivity(last, update, turn, {at, lastTurn})`.
-- W5 — plan.md "Scenario → test" is stale: it still lists "User model skips the decider" and "Effort is clamped and the user's effort wins" (removed by the owner decision), maps "Adapter passes the port contract" to `acp/adapter.test.ts` (actual: `acp/contract.test.ts`), and lacks the scenarios added on 2026-12-13. Recommendation: update the table at finalize.
-- W6 — `apply.md` names the feature branch `change/session-pool`, which is still at `8e326d9`; the implementation lives on `session-pool`. This is the expected pre-finalize state (finalize merges `session-pool` into `change/session-pool`); recorded so finalize does not skip the merge.
+- none
 
 **SUGGESTION**
-- S1 — "Payloads carry their subjects" relies on typed samples; add field assertions for the two payloads this change touched (`session.activity` has `sessionId` and `version`; `input.state-changed` accepts `requeued`) — the "Session activity event" sample already asserts the first.
-- S2 — Follow-ups recorded in apply.md stay open: project clones are never opened (`ui-connections-projects` #50); location-based permission for `execute` (`agent-profiles` #158); change-event handlers await a scheduler pass.
+- S2 — Follow-ups recorded in apply.md stay open (not part of this change): project clones are never opened (`ui-connections-projects` #50); location-based permission for `execute` (`agent-profiles` #158); change-event handlers await a scheduler pass.
