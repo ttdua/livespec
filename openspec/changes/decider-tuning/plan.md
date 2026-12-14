@@ -604,3 +604,13 @@ Task 2 is carried over from tasks.md: the `QualityReport` groups mirror Task 2's
 | Decision triggers a tuning step | Task 8 `wire.test.ts` |
 | Seeded at start | Task 8 `compose.test.ts` |
 | Disposal removes the subscription | Task 8 `wire.test.ts` |
+
+---
+
+## Contract deviations recorded during apply
+
+- `StateAction` (internal): gains `at?: Date` for the instant of a `pending` record (Task 5).
+- Domain guard/revert units (internal): `guard` returns `{ holds, reason?, snapshot }`; `cooldownLeft` takes instants; `planMarginCheck` is separate from `planMargin` and may return `skip`; `lower-due` carries `pairs`; `stateOf` lives in `domain/tuning/state.ts`; extra files `revert-check.ts`, `cut-set-step.ts` keep `planStep` composition-only (Task 5).
+- Tuning queue (internal): adds `run(fn)` so `undo`, owner edits and `setTargets` run serialised with steps; extra server files `tuning-types.ts`, `tuning-entries.ts`, `tuning-state-book.ts` (Task 7).
+- `TuningLifecycleToken` (internal): `{ detach(): void; idle(): Promise<void> }` instead of `{ detach }`, so disposal can drain the queue (Task 8).
+- `TuningOverview` (public, additive): each `ModeOverview.states` element gains optional `blocked?: { reason: string }` to show the cooldown block the spec requires (final review fix). Additive optional field; no consumer exists yet (#58).
