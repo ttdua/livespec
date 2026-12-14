@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add optional `reviewerIndependence?: boolean` to `DecisionContext` (`server/types.ts`) and `reviewerIndependence: boolean` to `DeciderContext`; encode it in `contextString` (`server/requests.ts`, `domain/context.ts`); decode a missing or non-boolean value as `false` without dropping the other fields
-- [ ] 3.2 Add `reviewerIndependence` to the System One session `state` beside `implementerModel` (`domain/wire.ts`); leave `chooseSession` and answer validation unchanged
-- [ ] 3.3 Tests first: context round-trip and old-context decode (`domain/context.test.ts`), wire state on and off (`domain/wire.test.ts`), a valid answer whose top model probability is the implementer's model stays final with the flag on and the rules not asked (`server/session-decision.test.ts`)
+- [x] 3.1 Add optional `reviewerIndependence?: boolean` to `DecisionContext` (`server/types.ts`) and `reviewerIndependence: boolean` to `DeciderContext`; encode it in `contextString` (`server/requests.ts`, `domain/context.ts`); decode a missing or non-boolean value as `false` without dropping the other fields
+- [x] 3.2 Add `reviewerIndependence` to the System One session `state` beside `implementerModel` (`domain/wire.ts`); leave `chooseSession` and answer validation unchanged
+- [x] 3.3 Tests first: context round-trip and old-context decode (`domain/context.test.ts`), wire state on and off (`domain/wire.test.ts`), a valid answer whose top model probability is the implementer's model stays final with the flag on and the rules not asked (`server/session-decision.test.ts`)
 
 ## 4. Read the setting at each launch decision (session-pool and composition)
 
