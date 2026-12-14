@@ -137,6 +137,31 @@ describe("ScriptedDecider", () => {
     expect(result.ok && result.value.probabilities).toEqual({ low: 0.2, high: 0.8 });
   });
 
+  test("Fake keeps the brief of a session request", async () => {
+    const decider = new ScriptedDecider();
+    const req: SessionDecisionRequest = {
+      requestId: "r",
+      role: "scout",
+      needs: [],
+      mode: "standard",
+      frontierAllowed: false,
+      attempt: 1,
+      triedModels: [],
+      candidates: [],
+      offeredEfforts: ["low"],
+      offeredTiers: ["basic"],
+      brief: { kind: "scout", question: "Q" },
+      facts: { difficulty: "high", files: ["a.ts"] },
+    };
+    decider.answerNext("session", {
+      model: { agentId: "a", modelId: "m" },
+      effort: "low",
+      reason: "x",
+    });
+    await decider.decideSession(req);
+    expect(decider.requests[0]).toEqual(req);
+  });
+
   test("same calls give same results", async () => {
     const run = async () => {
       const decider = new ScriptedDecider();

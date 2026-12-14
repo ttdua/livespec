@@ -4,6 +4,7 @@ import type { SessionId, UnitId } from "../../kernel/ids.ts";
 import type {
   BuildMode,
   Difficulty,
+  Priority,
   Effort,
   ModelTier,
   PhaseKind,
@@ -22,6 +23,52 @@ export type ModelCandidate = {
   readonly costPerMTokens?: number;
 };
 
+export type Size = "small" | "medium" | "large";
+
+/** Most files a work facts record carries; the rest are dropped. */
+export const MAX_FACT_FILES = 50;
+
+export type WorkFacts = {
+  readonly difficulty?: Difficulty;
+  readonly files?: readonly string[];
+  readonly fixRound?: number;
+  readonly persona?: "security" | "ui";
+  readonly risky?: boolean;
+  readonly priority?: Priority;
+};
+
+export type WorkBrief = (
+  | {
+      kind: "change-main";
+      name?: string;
+      summary?: string;
+      references?: readonly string[];
+      notes?: readonly string[];
+    }
+  | {
+      kind: "shaping";
+      title?: string;
+      sources?: readonly { title: string; body: string }[];
+      related?: readonly string[];
+    }
+  | {
+      kind: "implementer";
+      title?: string;
+      description?: string;
+      acceptance?: readonly string[];
+      files?: readonly string[];
+      lastFailure?: string;
+    }
+  | {
+      kind: "reviewer";
+      persona?: "security" | "ui";
+      diff?: { files: Size; lines: Size };
+      summary?: string;
+    }
+  | { kind: "verifier"; target?: string; scope?: string }
+  | { kind: "scout"; question?: string; scope?: string }
+) & { readonly truncated?: true };
+
 export type SessionDecisionRequest = {
   readonly requestId: string;
   readonly role: SessionRole;
@@ -36,6 +83,8 @@ export type SessionDecisionRequest = {
   readonly offeredEfforts: readonly Effort[];
   readonly offeredTiers: readonly ModelTier[];
   readonly context?: string;
+  readonly brief?: WorkBrief;
+  readonly facts?: WorkFacts;
 };
 
 export type SessionDecision = {
