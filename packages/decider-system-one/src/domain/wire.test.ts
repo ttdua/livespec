@@ -31,7 +31,11 @@ const session: SessionDecisionRequest = {
   ],
   offeredEfforts: ["low", "high"],
   offeredTiers: ["basic", "broad", "deep"],
-  context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: ["payments"] }),
+  context: encodeDeciderContext({
+    targetMix: MODE_TARGETS.standard,
+    riskSignals: ["payments"],
+    triggers: [],
+  }),
 };
 
 const effort: EffortDecisionRequest = {
@@ -111,12 +115,47 @@ describe("toQuestions", () => {
   test("risk signals change only state", () => {
     const other = {
       ...session,
-      context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: [] }),
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        triggers: [],
+      }),
     };
     const a = toQuestions("session", session);
     const b = toQuestions("session", other);
     expect(a.questions).toEqual(b.questions);
     expect(a.state).not.toEqual(b.state);
+  });
+
+  test("Effort request carries the batch", () => {
+    const triggers = [
+      { kind: "chat" as const, text: "this turned out to be a security fix" },
+      { kind: "ci-failed" as const, text: "unit tests failed on main" },
+    ];
+    const w = toQuestions("effort", {
+      ...effort,
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        triggers,
+      }),
+    });
+    expect(w.state["triggers"]).toEqual([
+      { kind: "chat", text: "this turned out to be a security fix" },
+      { kind: "ci-failed", text: "unit tests failed on main" },
+    ]);
+  });
+
+  test("session state carries no triggers", () => {
+    const { state } = toQuestions("session", {
+      ...session,
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        triggers: [{ kind: "chat", text: "x" }],
+      }),
+    });
+    expect(state).not.toHaveProperty("triggers");
   });
 
   test("effort: offered efforts exactly, never max", () => {

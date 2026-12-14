@@ -61,6 +61,7 @@ describe("request context", () => {
     expect(decodeDeciderContext(String(sent["context"]))).toEqual({
       targetMix: MODE_TARGETS["standard"],
       riskSignals: ["touches-auth"],
+      triggers: [],
     });
   });
 });

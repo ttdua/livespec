@@ -121,6 +121,7 @@ function effortWire(r: EffortDecisionRequest): WireRequest {
       currentEffort: r.currentEffort,
       targetMix: context.targetMix,
       riskSignals: context.riskSignals,
+      triggers: context.triggers,
     },
     questions: {
       effort: choice("How much effort does this work need?", r.offeredEfforts, "effort"),
