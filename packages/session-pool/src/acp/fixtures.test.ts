@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type SessionUpdate } from "@livespec/contracts";
-import { profileFor } from "../domain/profiles.ts";
 import { claudeFixture } from "../testing/fixtures/claude.ts";
 import { opencodeFixture } from "../testing/fixtures/opencode.ts";
 import { rig, until, type Rig } from "./test-support.ts";
@@ -21,14 +20,15 @@ const AGENT = idOf("agent", "fake");
 const warnings = (updates: readonly SessionUpdate[]) =>
   updates.flatMap((u) => (u.kind === "warning" ? [u.message] : []));
 
-const OPENCODE = profileFor({ command: "opencode", args: ["acp"] });
-const CLAUDE = profileFor({ command: "claude-agent-acp", args: [] });
+const OPENCODE_READ_ONLY_CONFIG = '{"permission":{"edit":"ask"}}';
 
 describe("recorded agent fixtures", () => {
   test("Recorded opencode answers", async () => {
-    const r = await open(opencodeFixture, { forAgent: () => OPENCODE });
+    // The command's file name selects the profile through profileFor.
+    const r = await open(opencodeFixture, { command: "opencode" });
     const created = await r.sessions.create(
       r.request("s1", {
+        role: "reviewer",
         model: { agentId: AGENT, modelId: "9router/gpt-6-luna" },
         effort: "high",
       }),
@@ -39,14 +39,17 @@ describe("recorded agent fixtures", () => {
       { sessionId: "agent-session-1", configId: "model", value: "9router/gpt-6-luna" },
       { sessionId: "agent-session-1", configId: "effort", value: "high" },
     ]);
+    // Only the opencode profile sets this read-only variable for a reviewer.
+    expect(r.spawned[0]?.env.OPENCODE_CONFIG_CONTENT).toBe(OPENCODE_READ_ONLY_CONFIG);
   });
 
   test("Recorded claude modes", async () => {
-    const r = await open(claudeFixture, { forAgent: () => CLAUDE });
+    const r = await open(claudeFixture, { command: "claude-agent-acp" });
     const created = await r.sessions.create(
       r.request("s1", {
         role: "reviewer",
         model: { agentId: AGENT, modelId: "default" },
+        effort: "medium",
       }),
     );
     expect(created.ok).toBe(true);
@@ -57,11 +60,12 @@ describe("recorded agent fixtures", () => {
   });
 
   test("Recorded claude usage", async () => {
-    const r = await open(claudeFixture, { forAgent: () => CLAUDE });
+    const r = await open(claudeFixture, { command: "claude-agent-acp" });
     await r.sessions.create(
       r.request("s1", {
         role: "implementer",
         model: { agentId: AGENT, modelId: "default" },
+        effort: "medium",
       }),
     );
     const updates = r.watch(S1);
