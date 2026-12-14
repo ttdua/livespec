@@ -1,4 +1,11 @@
-import type { ProjectId, ProjectMode, Result } from "@livespec/contracts";
+import {
+  err,
+  ok,
+  type DomainError,
+  type ProjectId,
+  type ProjectMode,
+  type Result,
+} from "@livespec/contracts";
 import { MODE_TARGETS } from "@livespec/decider";
 import type { TierShares, UsageReports, WorkflowQuery } from "@livespec/usage";
 import { windowRange, type ChangeCostBreakdown } from "../domain.ts";
@@ -26,15 +33,18 @@ export async function workflowQuery(
   arg: WorkflowArg,
   now: Date,
   projects: ProjectModes,
-): Promise<WorkflowQuery> {
+): Promise<Result<WorkflowQuery, DomainError<"invalid-query">>> {
   const filters = filterIds(arg);
+  if (!filters.ok) return filters;
   const mix =
-    filters.projectId === undefined ? undefined : await targetMix(projects, filters.projectId);
-  return {
+    filters.value.projectId === undefined
+      ? undefined
+      : await targetMix(projects, filters.value.projectId);
+  return ok({
     ...windowRange(arg.window, now),
-    ...filters,
+    ...filters.value,
     ...(mix === undefined ? {} : { targetMix: mix }),
-  };
+  });
 }
 
 /** Per-phase and per-unit cost of one change over all its retained records. */
@@ -42,12 +52,14 @@ export async function changeCostBreakdown(
   reports: Pick<UsageReports, "workflow">,
   ref: ChangeCostRef,
   now: Date,
-): Promise<ChangeCostBreakdown> {
+): Promise<Result<ChangeCostBreakdown, DomainError<"invalid-query">>> {
+  const filters = filterIds(ref);
+  if (!filters.ok) return filters;
   const result = await reports.workflow({
     from: new Date(0),
     to: new Date(now.getTime() + 1),
-    ...filterIds(ref),
+    ...filters.value,
   });
-  if (!result.ok) return { perPhase: [], perUnit: [] };
-  return { perPhase: result.value.costPerPhase, perUnit: result.value.units.costPerUnit };
+  if (!result.ok) return err(result.error);
+  return ok({ perPhase: result.value.costPerPhase, perUnit: result.value.units.costPerUnit });
 }

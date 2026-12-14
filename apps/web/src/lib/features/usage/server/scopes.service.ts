@@ -1,12 +1,17 @@
-import { parseId } from "@livespec/contracts";
-import type { ChangesService } from "@livespec/changes";
-import type { ProjectService } from "@livespec/projects";
+import { parseId, type ProjectId } from "@livespec/contracts";
 import type { UsageScopes } from "../domain.ts";
 
 /** Filter options: projects as `owner/name`; the project's changes only when a valid project id is given. */
+export type ScopeProjects = {
+  list(): Promise<readonly { id: ProjectId; repo: { owner: string; name: string } }[]>;
+};
+export type ScopeChanges = {
+  listChanges(projectId: ProjectId): Promise<readonly { id: string; name: string }[]>;
+};
+
 export async function usageScopes(
-  projects: Pick<ProjectService, "list">,
-  changes: Pick<ChangesService, "listChanges">,
+  projects: ScopeProjects,
+  changes: ScopeChanges,
   projectId?: string,
 ): Promise<UsageScopes> {
   const listed = await projects.list();
