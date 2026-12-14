@@ -26,6 +26,7 @@ const portsOf = (t: UsageTestbed): UsageSeedPorts => ({
   emit: t.emit,
   clearUsage: async (ids: readonly ProjectId[]) => {
     await t.db.deleteFrom("usage_records").where("project_id", "in", ids).execute();
+    await t.db.deleteFrom("usage_change_events").where("project_id", "in", ids).execute();
   },
   clock: t.clock,
 });
@@ -136,5 +137,29 @@ describe("seedUsageScenario", () => {
     const costs = await t.reports.costs({ ...windowOf(t, 30), groupBy: "day", timeZone: "UTC" });
     if (!costs.ok) throw new Error("costs failed");
     expect(costs.value.rows).toHaveLength(20);
+  });
+
+  test("seeding restores the exact fixture price state", async () => {
+    const t = await bed();
+    const ports = portsOf(t);
+    await seedUsageScenario(ports);
+    const rate = { input: 5, output: 5, cacheRead: 5, cacheWrite: 5 };
+    await t.prices.setOverride({ modelId: "fixture-c/unpriced", rates: rate });
+    await t.prices.setAlias({ from: "fixture-c/unpriced", to: "fixture-a/m1" });
+    await t.prices.removeOverride("fixture-a/m1");
+    await seedUsageScenario(ports);
+    const listed = await t.prices.list();
+    expect(listed.aliases).toEqual([{ from: "fixture-d/proxy", to: "fixture-a/m1" }]);
+    expect(listed.overrides.map((o) => o.modelId).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      "fixture-a/m1",
+      "fixture-b/m2",
+    ]);
+    const costs = await t.reports.costs({ ...windowOf(t, 7), groupBy: "day", timeZone: "UTC" });
+    if (!costs.ok) throw new Error("costs failed");
+    expect(costs.value.total.cost).toEqual({
+      status: "partial",
+      nanoUsd: 10 * NANO,
+      unpricedRecords: 1,
+    });
   });
 });

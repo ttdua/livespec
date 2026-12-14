@@ -131,6 +131,16 @@ async function restoreSettings(ports: UsageSeedPorts): Promise<void> {
 }
 
 async function restorePrices(ports: UsageSeedPorts): Promise<void> {
+  const fixtureOverrides: readonly string[] = [A, B];
+  const listed = await ports.prices.list();
+  for (const { modelId } of listed.overrides) {
+    if (modelId.startsWith("fixture-") && !fixtureOverrides.includes(modelId)) {
+      await ports.prices.removeOverride(modelId);
+    }
+  }
+  for (const { from } of listed.aliases) {
+    if (from.startsWith("fixture-") && from !== D) await ports.prices.removeAlias(from);
+  }
   const rate = { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 };
   for (const modelId of [A, B]) {
     const set = await ports.prices.setOverride({ modelId, rates: rate });
@@ -182,8 +192,12 @@ function dailyRecords(days: number, now: Date, projectId: ProjectId): UsageRecor
 }
 
 async function record(ports: UsageSeedPorts, r: UsageRecord): Promise<void> {
-  // The only refusal is `conflict` (the id is already stored), which counts as done.
-  await ports.usage.record(r);
+  const saved = await ports.usage.record(r);
+  if (saved.ok) return;
+  // `conflict`: the id is already stored, which counts as done; any other refusal is a defect.
+  const code: string = saved.error.code;
+  if (code === "conflict") return;
+  throw new Error(saved.error.message);
 }
 
 /** Seeds the fixed usage scenario (design D11) and returns what the fixture hosts need. */
