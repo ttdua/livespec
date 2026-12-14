@@ -1,0 +1,22 @@
+{
+  "source": "pi-acp 0.1.0, crates/pi-acp fake pi steer-turn.jsonl, 2026-12-14",
+  "initializeMeta": { "steering": { "supported": true } },
+  "exchanges": [
+    {
+      "state": "running",
+      "request": {
+        "prompt": [{ "type": "text", "text": "use the staging database" }],
+        "_meta": { "steering": { "idleBehavior": "promptRequired" } }
+      },
+      "answer": { "outcome": "injected" }
+    },
+    {
+      "state": "idle",
+      "request": {
+        "prompt": [{ "type": "text", "text": "use the staging database" }],
+        "_meta": { "steering": { "idleBehavior": "promptRequired" } }
+      },
+      "answer": { "outcome": "promptRequired", "reason": "noRunningTurn" }
+    }
+  ]
+}
