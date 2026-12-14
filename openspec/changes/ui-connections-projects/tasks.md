@@ -57,11 +57,11 @@ Blocked by: 4, 5
 
 Blocked by: 4, 5, 6
 
-- [ ] 7.1 Remote functions `features/projects/remote/projects.remote.ts` (`getProjects`, `getOrchestratorModels`, `searchRepositories`, `refreshRepositories`, `addProject` form with preflight schema, `cloneProgress` live, `cancelClone`); schemas in `schemas/`
-- [ ] 7.2 Route `/`: project list or first-run steps (live connections, environment); replace the greeting placeholder, drop its re-export from `lib/index.ts`, and repoint `tests/web/executable.test.ts`, `tests/repo/remote-call-hash.test.ts` and `tests/web/telemetry/remote-trace.test.ts` to `projects.remote.ts` before deleting `routes/greeting.remote.ts` and `lib/greeting.ts`
-- [ ] 7.3 Route `/projects/new`: connection select, debounced search with Refresh, permission state per result, model select with the empty-pool notice, field issues
-- [ ] 7.4 Route `/projects/new/[id]`: live progress, Cancel, outcomes (ready, failed code, cancelled, no job), disabled Initialise specs with its note
-- [ ] 7.5 Playwright `tests/e2e/projects.e2e.ts`: `Project list requests stay constant` (1 vs 20), the no-job page, and no response or stream body containing the seeded token during an add
+- [x] 7.1 Remote functions `features/projects/remote/projects.remote.ts` (`getProjects`, `getOrchestratorModels`, `searchRepositories`, `refreshRepositories`, `addProject` form with preflight schema, `cloneProgress` live, `cancelClone`); schemas in `schemas/`
+- [x] 7.2 Route `/`: project list or first-run steps (live connections, environment); replace the greeting placeholder, drop its re-export from `lib/index.ts`, and repoint `tests/web/executable.test.ts`, `tests/repo/remote-call-hash.test.ts` and `tests/web/telemetry/remote-trace.test.ts` to `projects.remote.ts` before deleting `routes/greeting.remote.ts` and `lib/greeting.ts`
+- [x] 7.3 Route `/projects/new`: connection select, debounced search with Refresh, permission state per result, model select with the empty-pool notice, field issues
+- [x] 7.4 Route `/projects/new/[id]`: live progress, Cancel, outcomes (ready, failed code, cancelled, no job), disabled Initialise specs with its note
+- [x] 7.5 Playwright `tests/e2e/projects.e2e.ts`: `Project list requests stay constant` (1 vs 20), the no-job page, and no response or stream body containing the seeded token during an add
 
 ## 8. User journeys
 
