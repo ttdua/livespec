@@ -1347,3 +1347,43 @@ describe("wireApp shapings", () => {
     expect(await changes.listChanges(projectId)).toEqual([]);
   }, 5000);
 });
+
+describe("wireApp usage reports decorator", () => {
+  const adapters = (ts: Awaited<ReturnType<typeof createTestStore<AppDatabase>>>) => ({
+    bus: new InMemoryEventBus(),
+    store: ts.db,
+    clock: new ManualClock(new Date(0)),
+    ids: new SequentialIdGenerator(),
+    logger: noopLogger,
+    tracer: noopTracer,
+    forge: fakeForgeAdapters(),
+    git: new InMemoryGit(),
+    ...verifyFakes(),
+    skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    agentProbe: new ScriptedAgentProbe({}),
+    modelRegistry: new StaticModelRegistry([]),
+  });
+
+  test("a decorator wraps the resolved reports", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    let wrapped = 0;
+    const app = wireApp({
+      ...adapters(ts),
+      decorateUsageReports: (reports) => {
+        wrapped++;
+        return reports;
+      },
+    });
+    const first = app.resolve(UsageReportsToken);
+    expect(app.resolve(UsageReportsToken)).toBe(first);
+    expect(wrapped).toBe(1);
+    await app.dispose();
+  });
+
+  test("without a decorator the plain reports resolve", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp(adapters(ts));
+    expect(typeof app.resolve(UsageReportsToken).costs).toBe("function");
+    await app.dispose();
+  });
+});

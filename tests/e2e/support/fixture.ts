@@ -157,3 +157,12 @@ export async function navigateInApp(page: Page, href: string): Promise<void> {
     anchor.remove();
   }, href);
 }
+
+export async function seedUsage(page: Page): Promise<void> {
+  await ensureApp(page);
+  await callRemote(page, REMOTE, "seedUsage");
+}
+
+export async function usageCalls(page: Page): Promise<number> {
+  return v.parse(v.number(), await callRemote(page, REMOTE, "usageCalls"));
+}
