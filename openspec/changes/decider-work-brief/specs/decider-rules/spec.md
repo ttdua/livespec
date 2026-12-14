@@ -1,7 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Work brief
-The rules package SHALL build the work brief of a work item as a structured object from a work brief source of one kind, with these fields in this order of priority:
+The rules package SHALL build the work brief of a work item as a structured object from a work brief source of one kind. The brief SHALL hold its `kind` and the fields of that kind, in that kind's order of priority as the scenario "Fields per kind" lists. An empty text or empty list SHALL be left out. Building MUST be pure and deterministic.
+
+#### Scenario: Fields per kind
+- **WHEN** a brief of each kind is built from a source with every field filled
+- **THEN** it holds these fields, highest priority first:
 
 | Kind | Fields |
 |---|---|
@@ -11,8 +15,6 @@ The rules package SHALL build the work brief of a work item as a structured obje
 | `reviewer` | `persona`, `diff` (files: `small` up to 5, `medium` up to 20, else `large`; lines: `small` up to 100, `medium` up to 500, else `large`), `summary` |
 | `verifier` | `target`, `scope` |
 | `scout` | `question`, `scope` |
-
-The brief SHALL hold its `kind`. An empty text or empty list SHALL be left out. Building MUST be pure and deterministic.
 
 #### Scenario: Change main brief
 - **WHEN** the brief of a `change-main` source with name `add-login`, summary "Add login", references `#12` and no notes is built
@@ -31,11 +33,22 @@ The brief SHALL hold its `kind`. An empty text or empty list SHALL be left out. 
 - **THEN** its `diff` is `{ files: "large", lines: "large" }`
 
 ### Requirement: Work brief bound
-A work brief SHALL be bounded: a long text field (`summary`, `description`, a source `body`, `lastFailure`, `question`) to 2000 characters, a short one (`name`, `title`, a source `title`, `target`, `scope`, each string list item) to 300 characters, and each list to its first 20 items. While its JSON, counted with the `truncated` mark it will carry, is longer than 4000 characters, the lowest-priority field SHALL be dropped. A cut text SHALL end with `…`, and a brief with any cut, dropped item or dropped field SHALL hold `truncated: true`. The same bounds SHALL apply to a brief given whole.
+A work brief SHALL be bounded per field: a long text field (`summary`, `description`, a source `body`, `lastFailure`, `question`) to 2000 characters, a short one (`name`, `title`, a source `title`, `target`, `scope`, each string list item) to 300 characters, and each list to its first 20 items. A cut text SHALL end with `…`. The same bounds SHALL apply to a brief given whole.
 
 #### Scenario: Long summary is cut
 - **WHEN** a `change-main` source has a 9000-character summary
 - **THEN** the brief's summary is 2000 characters ending with `…`, and the brief holds `truncated: true`
+
+#### Scenario: Long list keeps its first items
+- **WHEN** a `change-main` source has 30 short references
+- **THEN** the brief holds the first 20 references and `truncated: true`
+
+#### Scenario: Given brief is bounded
+- **WHEN** a brief with a 6000-character summary is given whole and bounded
+- **THEN** its summary is cut to 2000 characters and it holds `truncated: true`
+
+### Requirement: Work brief total bound
+While the JSON of a work brief, counted with the `truncated` mark it will carry, is longer than 4000 characters, its lowest-priority field SHALL be dropped. A brief with any cut text, dropped item or dropped field SHALL hold `truncated: true`; a brief within every bound SHALL be returned unchanged.
 
 #### Scenario: Lowest priority dropped first
 - **WHEN** a `change-main` source has a 1500-character summary and 20 notes of 300 characters
@@ -45,14 +58,6 @@ A work brief SHALL be bounded: a long text field (`summary`, `description`, a so
 - **WHEN** a brief whose JSON is 3995 characters before any mark needs one cut
 - **THEN** its JSON with `truncated: true` is at most 4000 characters
 
-#### Scenario: Long list keeps its first items
-- **WHEN** a `change-main` source has 30 short references
-- **THEN** the brief holds the first 20 references and `truncated: true`
-
 #### Scenario: Brief within the bounds is unchanged
 - **WHEN** a brief whose fields are all within their bounds and whose JSON is under 4000 characters is bounded
 - **THEN** it is returned unchanged, without `truncated`
-
-#### Scenario: Given brief is bounded
-- **WHEN** a brief with a 6000-character summary is given whole and bounded
-- **THEN** its summary is cut to 2000 characters and it holds `truncated: true`

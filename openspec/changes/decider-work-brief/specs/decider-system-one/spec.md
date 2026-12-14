@@ -1,18 +1,25 @@
 ## ADDED Requirements
 
 ### Requirement: Session rubric
-The session questions SHALL be asked under a versioned rubric, version 1 in this change. The `tier` and `effort` questions SHALL be System One Score questions whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`) and a focus that states the axis (tier: the capability the work needs; effort: the care each step needs) and asks to judge the work in absolute terms, not against any distribution. Changing an instruction or a level MUST raise the rubric version: a repository test SHALL pin a fingerprint of the instructions and levels of each version and fail when they change without a new version.
-
-#### Scenario: Edit without a version bump fails
-- **WHEN** a level is edited and the rubric version is left at 1
-- **THEN** the rubric fingerprint test fails
+The session questions SHALL be asked under a versioned rubric, version 1 in this change. The `tier` and `effort` questions SHALL be System One Score questions whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`) and a focus that states the axis (tier: the capability the work needs; effort: the care each step needs) and asks to judge the work in absolute terms, not against any distribution.
 
 #### Scenario: Tier and effort are Score questions
 - **WHEN** a session request is sent to a System One entry
 - **THEN** its `tier` and `effort` questions have type `score` and the structured instruction of rubric version 1, and its `model` question has type `choice`
 
+### Requirement: Rubric version
+Changing a session question's instruction or level MUST raise the rubric version. A repository test SHALL pin a fingerprint of the instructions and levels of each version and fail when they change without a new version.
+
+#### Scenario: Edit without a version bump fails
+- **WHEN** a level is edited and the rubric version is left at 1
+- **THEN** the rubric fingerprint test fails
+
 ### Requirement: Session rubric levels
-The levels of the `tier` question SHALL be the offered tiers and those of `effort` the offered efforts, each in rank order (`basic`, `broad`, `deep`, `frontier`; `low`, `medium`, `high`, `xhigh`). Each level SHALL be an object with the same fields, `what`, `not_for` and `examples`, and under rubric version 1 its `what` SHALL be:
+The levels of the `tier` question SHALL be the offered tiers and those of `effort` the offered efforts, each in rank order (`basic`, `broad`, `deep`, `frontier`; `low`, `medium`, `high`, `xhigh`). Each level SHALL be an object with the same fields, `what`, `not_for` and `examples`, and its `what` SHALL be the anchor of its rubric version, as the scenario "Rubric version 1 anchors" lists.
+
+#### Scenario: Rubric version 1 anchors
+- **WHEN** the levels of rubric version 1 are read
+- **THEN** each level's `what` is:
 
 | Level | `what` |
 |---|---|
@@ -34,23 +41,29 @@ The levels of the `tier` question SHALL be the offered tiers and those of `effor
 - **THEN** the `effort` levels are `low`, `high`, `xhigh` and the `tier` levels end with `frontier`
 
 ### Requirement: Score answers
-The answer to a Score question SHALL be read by its probability per level index: each index SHALL map back to the tier or effort sent at that position, giving the tier or effort probabilities of the decision, and the answered tier or effort SHALL be the level with the highest probability, the first on a tie. The answer's own `score` value MUST NOT be used. A Score answer MUST carry probabilities; one whose probabilities do not name exactly the sent level indices, or hold a value outside 0 to 1, MUST be invalid. An absent `tier` answer SHALL still be accepted, as an answer without a tier. A question with exactly one offered level SHALL NOT be sent: its answer SHALL be that level with probability 1.
+The answer to a Score question SHALL be read by its probability per level index: each index SHALL map back to the tier or effort sent at that position, giving the tier or effort probabilities of the decision, and the answered tier or effort SHALL be the level with the highest probability, the first on a tie. The answer's own `score` value MUST NOT be used.
 
 #### Scenario: Level indices map back to efforts
 - **WHEN** efforts `low`, `high` and `xhigh` were sent and the effort answer has probabilities `"0"` 0.1, `"1"` 0.6 and `"2"` 0.3 and score 1.2
 - **THEN** the decision holds effort probabilities `low` 0.1, `high` 0.6 and `xhigh` 0.3 and answered effort `high`
 
-#### Scenario: Absent tier answer is accepted
-- **WHEN** a System One entry answers `model` and `effort` and gives no `tier` answer
-- **THEN** the decision answer holds no tier and is decided as an answer without a tier
-
-#### Scenario: Single offered effort is not asked
-- **WHEN** a session request offers the effort `high` only
-- **THEN** no `effort` question is sent and the decision answer holds effort `high` with probability 1
+### Requirement: Score answer validity
+A Score answer MUST carry probabilities; one whose probabilities do not name exactly the sent level indices, or hold a value outside 0 to 1, MUST be invalid, and the next entry is asked. An absent `tier` answer SHALL still be accepted, as an answer without a tier.
 
 #### Scenario: Missing level index is invalid
 - **WHEN** three tier levels were sent and the tier answer names only indices `"0"` and `"1"`
 - **THEN** the answer is invalid and the next entry is asked
+
+#### Scenario: Absent tier answer is accepted
+- **WHEN** a System One entry answers `model` and `effort` and gives no `tier` answer
+- **THEN** the decision answer holds no tier and is decided as an answer without a tier
+
+### Requirement: Single level questions
+A tier or effort question with exactly one offered level SHALL NOT be sent: its answer SHALL be that level with probability 1.
+
+#### Scenario: Single offered effort is not asked
+- **WHEN** a session request offers the effort `high` only
+- **THEN** no `effort` question is sent and the decision answer holds effort `high` with probability 1
 
 ## MODIFIED Requirements
 

@@ -205,7 +205,7 @@
 
 **Files:**
 - Modify: `apps/web/src/lib/server/composition/main-session-request.ts`
-- Test: `apps/web/src/lib/server/composition/main-session-request.test.ts` (create)
+- Test: `tests/web/composition/main-session-request.test.ts` (existing; the scenario test was merged there in `e414c931`)
 
 **Interfaces:**
 - Consumes: `workBrief` (Task 2), `OpenSessionRequest.brief` (Task 6).
@@ -235,6 +235,7 @@
 
 - domain-contracts › Fake keeps the brief of a session request → `contracts/src/ports/decider/fake.test.ts`
 - domain-contracts › Valid session answer is returned / Build-mode answer is returned / Scoring answer is returned / Scoring carries the cache-breaking trait / Effort answer carries probabilities / Fake returns the probabilities / Session answer carries probabilities / Fake returns the session probabilities → existing `contracts/src/testing/decider.ts` suite and `fake.test.ts`, unchanged
+- decider-rules › Fields per kind → `decider/src/rules/brief.test.ts`
 - decider-rules › Change main brief → `decider/src/rules/brief.test.ts`
 - decider-rules › Last failure only on a fix round → `brief.test.ts`
 - decider-rules › Diff size as words → `brief.test.ts`
@@ -246,6 +247,7 @@
 - decider-rules › Brief within the bounds is unchanged → `brief.test.ts`
 - decider-rules › Given brief is bounded → `brief.test.ts`
 - decider-system-one › Edit without a version bump fails → `decider-system-one/src/domain/rubric.test.ts` (fingerprint)
+- decider-system-one › Rubric version 1 anchors → `domain/rubric.test.ts` ("level what texts are the specified ones")
 - decider-system-one › Tier and effort are Score questions → `domain/wire.test.ts`
 - decider-system-one › Levels are anchored and ordered → `wire.test.ts` (and `rubric.test.ts` for the `what` text)
 - decider-system-one › Only offered levels are sent → `wire.test.ts`
@@ -274,7 +276,7 @@
 - session-pool › Launch request carries the brief and facts → `server/launch.test.ts`
 - session-pool › Launch without a brief → `launch.test.ts`
 - session-pool › Decider picks the model / Decision is linked to the session / Every decider fails / No candidate keeps the session pending / Effort is clamped / Unknown agent is not offered for a reviewer / Only unknown agents keep a reviewer pending / Unknown agent still serves writing roles → existing `server/launch.test.ts`, unchanged
-- session-pool › Main session carries the change brief → `apps/web/src/lib/server/composition/main-session-request.test.ts`
+- session-pool › Main session carries the change brief → `tests/web/composition/main-session-request.test.ts`
 - session-pool › Successor of a failed session keeps the brief → `server/recovery.test.ts`
 - session-pool › Replacement keeps the brief → `server/lifecycle.test.ts`
 - session-pool › Replace moves unread Inputs → existing `main-sessions.test.ts`
