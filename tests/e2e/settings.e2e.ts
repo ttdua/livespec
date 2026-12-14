@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Response } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
+import { untilQuiet } from "./support/request-count.ts";
 import { resetFixture, seedSettings, whenHydrated } from "./support/fixture.ts";
 
 const CONFLICT = "Settings changed since they were loaded. Reload and try again.";
@@ -18,16 +19,19 @@ test("Unknown project settings", async ({ page }) => {
 test("The DSN never reaches the browser", async ({ page }) => {
   await seedSettings(page, { variant: "dsn-stored" });
   const bodies: string[] = [];
+  const unreadable: string[] = [];
   const pending: Promise<void>[] = [];
+  let seen = 0;
   page.on("response", (response: Response) => {
     const type = response.headers()["content-type"] ?? "";
     const own =
       response.url().includes("/_app/remote/") || response.request().isNavigationRequest();
     if (!own || type.includes("event-stream")) return;
+    seen += 1;
     pending.push(
       response.text().then(
         (text) => void bodies.push(text),
-        () => undefined,
+        (cause: unknown) => void unreadable.push(`${response.url()}: ${String(cause)}`),
       ),
     );
   });
@@ -43,11 +47,18 @@ test("The DSN never reaches the browser", async ({ page }) => {
   await whenHydrated(page);
   await expect(config.getByText("Set", { exact: true })).toBeVisible();
 
+  await untilQuiet(() => seen);
   await Promise.all(pending);
+  expect(unreadable).toEqual([]);
+  expect(bodies).toHaveLength(seen);
   expect(bodies.length).toBeGreaterThan(2);
   for (const body of bodies) expect(body).not.toContain(FIXTURE_DSN_KEY);
   await expect(config.getByLabel("Telemetry DSN")).toHaveValue("");
 });
+
+/** The app settings form: the one holding the total sessions field. */
+const settingsForm = (page: Page) =>
+  page.locator("form", { has: page.getByLabel("Total sessions") });
 
 /** Two pages in separate contexts, both on the App tab. */
 async function twoTabs(browser: import("@playwright/test").Browser) {
@@ -73,7 +84,7 @@ test("Change from another tab shows live", async ({ browser }) => {
     const before = await b.getByLabel("Total sessions").inputValue();
     expect(before).not.toBe("10");
     await a.getByLabel("Total sessions").fill("10");
-    await a.getByRole("button", { name: "Save" }).last().click();
+    await settingsForm(a).getByRole("button", { name: "Save" }).click();
     await expect(a.getByLabel("Total sessions")).toHaveValue("10");
     await expect(b.getByLabel("Total sessions")).toHaveValue("10");
   } finally {
@@ -86,13 +97,13 @@ test("Stale app settings save is refused", async ({ browser }) => {
   try {
     const { a, b } = tabs;
     await a.getByLabel("Total sessions").fill("10");
-    await a.getByRole("button", { name: "Save" }).last().click();
+    await settingsForm(a).getByRole("button", { name: "Save" }).click();
     await expect(a.getByLabel("Total sessions")).toHaveValue("10");
     // B learns of the change live, yet its form still holds the version it was loaded at.
     await expect(b.getByLabel("Total sessions")).toHaveValue("10");
 
     await b.getByLabel("Total sessions").fill("11");
-    await b.getByRole("button", { name: "Save" }).last().click();
+    await settingsForm(b).getByRole("button", { name: "Save" }).click();
     await expect(b.getByText(CONFLICT)).toBeVisible();
 
     await b.reload();

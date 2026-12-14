@@ -64,9 +64,9 @@ test("built binary serves no settings fixture and lists no fixture server", asyn
   await withBinary({}, async (base) => {
     const seeded = await page.request.post(
       new URL(`/_app/remote/${kitHash(FIXTURE_REMOTE)}/seedSettings`, base).href,
-      { data: { payload: "" } },
+      { data: { payload: "" }, headers: { origin: new URL(base).origin } },
     );
-    expect(seeded.ok()).toBe(false);
+    expect(seeded.status()).toBe(404);
     await page.goto(new URL("/settings?tab=mcp", base).href);
     await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
     await expect(page.getByText("No servers yet.")).toBeVisible();

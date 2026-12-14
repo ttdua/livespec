@@ -10,6 +10,7 @@ setDefaultTimeout(60_000);
 
 const GREETING = "src/routes/greeting.remote.ts";
 const TELEMETRY = "src/routes/telemetry.remote.ts";
+const SKILLS = "src/lib/features/settings/remote/skills.remote.ts";
 const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
 /** Distinctive argument values that must never reach a span or a log line. */
 const PROJECT = "project-arg-7c1e";
@@ -304,8 +305,6 @@ test("saving the app config traces the call but records no DSN", async () => {
     await ingest.stop();
   }
 });
-
-const SKILLS = "src/lib/features/settings/remote/skills.remote.ts";
 
 test("the skill library query is traced under its function name", async () => {
   const ingest = await startFakeIngest();
