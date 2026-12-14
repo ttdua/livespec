@@ -148,4 +148,52 @@ describe("milestones", () => {
       "effort high → xhigh",
     ]);
   });
+
+  test("Milestone absorbs pending triggers", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    const c = await enqueueOk(bed, id, "instruction", "chat text", { kind: "chat", id: "chat:1" });
+    const m = await enqueueOk(bed, id, "instruction", "phase text", { kind: "phase", id: "m-7" });
+    answer("high");
+    bed.port.finishTurn(id, USAGE);
+    await until(() => bed.port.delivered(id).length === 3);
+    expect(effortRequests()).toBe(1);
+    const stored = [await bed.repo.triggerOf(c.id), await bed.repo.triggerOf(m.id)];
+    expect(stored.map((t) => t?.outcome)).toEqual(["changed", "changed"]);
+    expect(stored[0]?.decisionId).not.toBeNull();
+    expect(stored[0]?.decisionId).toBe(stored[1]?.decisionId ?? "missing");
+  });
+
+  test("milestone awaits a running batch", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    const release = bed.holdEffort();
+    answer("high");
+    const c = await enqueueOk(bed, id, "instruction", "chat text", { kind: "chat", id: "chat:1" });
+    bed.port.emit(id, { kind: "tool-call", name: "t", status: "completed" });
+    await Bun.sleep(30);
+    const m = await enqueueOk(bed, id, "instruction", "phase text", { kind: "phase", id: "m-8" });
+    answer("xhigh");
+    bed.port.finishTurn(id, USAGE);
+    await Bun.sleep(30);
+    expect(bed.port.delivered(id).map((d) => d.text)).not.toContain("phase text");
+    release();
+    await until(() =>
+      bed.port
+        .delivered(id)
+        .map((d) => d.text)
+        .includes("phase text"),
+    );
+    expect((await bed.repo.triggerOf(c.id))?.outcome).toBe("changed");
+    expect((await bed.repo.triggerOf(m.id))?.outcome).toBe("changed");
+    expect((await bed.repo.find(id))?.effort).toBe("xhigh");
+    const rows = await bed.pool.activity(id, { after: 0, limit: 20 });
+    expect(rows.filter((r) => r.kind === "effort").map((r) => r.text)).toEqual([
+      "effort medium → high",
+      "effort high → xhigh",
+    ]);
+    expect(effortRequests()).toBe(2);
+  });
 });

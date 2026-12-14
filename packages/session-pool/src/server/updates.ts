@@ -6,6 +6,7 @@ import type { SessionRecord } from "../store/index.ts";
 import { appendUpdate } from "./activity-log.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
+import { onStepBoundary } from "./effort-batch.ts";
 import { endSession } from "./ending.ts";
 import { moveTo } from "./state.ts";
 
@@ -85,13 +86,17 @@ async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Prom
       return;
     case "turn-ended":
       await onTurnEnded(core, rec, u.usage);
+      await onStepBoundary(core, rec.id, true);
       return;
     case "exited":
       if (live?.closing === true) return;
       await endSession(core, rec, { event: "agent-exited", reason: "exited" });
       return;
-    case "message":
     case "tool-call":
+      await appendUpdate(core, rec, u);
+      if (u.status !== "started") await onStepBoundary(core, rec.id);
+      return;
+    case "message":
     case "warning":
     case "permission":
       await appendUpdate(core, rec, u);

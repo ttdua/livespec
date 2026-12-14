@@ -1,37 +1,13 @@
-import type { Effort, ModelRef } from "@livespec/contracts";
-import { isMilestoneKind } from "@livespec/decider-system-one";
-import type { DecisionContext } from "@livespec/decider-system-one/server";
-import type { Input } from "@livespec/inputs";
-import { EFFORTS } from "@livespec/contracts";
-import { milestoneEligible } from "../domain/milestone.ts";
-import type { SessionRecord, StoredTrigger, TriggerOutcome } from "../store/index.ts";
-import { appendEffort } from "./activity-log.ts";
-import type { PoolCore } from "./context.ts";
-import { decisionIdOf } from "./decision-id.ts";
-import { tracedCommand } from "./traced.ts";
 import { ok } from "@livespec/contracts";
+import { isMilestoneKind } from "@livespec/decider-system-one";
+import type { Input } from "@livespec/inputs";
+import type { SessionRecord, StoredTrigger } from "../store/index.ts";
+import type { PoolCore } from "./context.ts";
+import { applyAsked, settleTriggers } from "./effort-apply.ts";
+import { askEffort, canChangeEffort } from "./effort-ask.ts";
+import { tracedCommand } from "./traced.ts";
 
 export type OpenMilestone = { readonly index: number; readonly input: Input };
-
-async function modelOf(core: PoolCore, rec: SessionRecord) {
-  if (rec.agentId === null || rec.model === null) return undefined;
-  const models = await core.deps.pools.listModels(rec.agentId);
-  return models.find((m) => m.ref.modelId === rec.model?.modelId);
-}
-
-async function eligible(core: PoolCore, rec: SessionRecord): Promise<boolean> {
-  const model = await modelOf(core, rec);
-  return milestoneEligible({ role: rec.role, breaksCache: model?.breaksCache === true });
-}
-
-async function decideOnce(
-  core: PoolCore,
-  m: StoredTrigger,
-  outcome: TriggerOutcome,
-  decisionId: string | null = null,
-): Promise<void> {
-  await core.deps.repo.decideTriggers([m.inputId], outcome, core.deps.clock.now(), decisionId);
-}
 
 /**
  * The first queued Input whose milestone is still open. A milestone the session cannot take
@@ -43,13 +19,13 @@ export async function firstOpenMilestone(
   queued: readonly Input[],
   from = 0,
 ): Promise<OpenMilestone | undefined> {
-  const canChange = await eligible(core, rec);
+  const canChange = await canChangeEffort(core, rec);
   for (const [index, input] of queued.entries()) {
     if (index < from) continue;
     const m = await core.deps.repo.triggerOf(input.id);
     if (m === undefined || m.outcome !== null || !isMilestoneKind(m.trigger.kind)) continue;
     if (!canChange) {
-      await decideOnce(core, m, "kept");
+      await settleTriggers(core, [m], "kept");
       continue;
     }
     return { index, input };
@@ -57,57 +33,45 @@ export async function firstOpenMilestone(
   return undefined;
 }
 
-/** The new level when the decision changes it, and the record of the decision when one was made. */
-type Asked = { readonly level?: Effort; readonly decisionId: string | null };
+/**
+ * A batch decision running for the session is applied here, on the chain, before the milestone is
+ * decided. Awaits the decision promise (never the chain); the batch's own continuation then skips.
+ */
+async function awaitRunningBatch(core: PoolCore, rec: SessionRecord): Promise<SessionRecord> {
+  const claim = core.live.get(rec.id)?.effortBatch;
+  if (claim === undefined) return rec;
+  const done = await claim.decision;
+  if (!claim.applied) {
+    claim.applied = true;
+    await applyAsked(core, rec, done.triggers, done.asked);
+  }
+  return (await core.deps.repo.find(rec.id)) ?? rec;
+}
 
-async function askEffort(
+/** Asks for the milestone and the triggers still undecided, applies the answer, settles them all. */
+async function decideMilestone(
   core: PoolCore,
   rec: SessionRecord,
   m: StoredTrigger,
-  text: string,
-  current: Effort,
-  model: ModelRef,
-): Promise<Asked> {
-  const { deps } = core;
-  const offered = await deps.pools.offeredEfforts(model);
-  const ctx: DecisionContext = {
-    projectId: rec.projectId,
-    ...(rec.subject.kind === "change" ? { changeId: rec.subject.id } : {}),
-    sessionId: rec.id,
-    mode: (await deps.projects.settings(rec.projectId)).mode,
-    riskSignals: [],
-    supportedEfforts: offered,
-    sessionKind: rec.role === "shaping" ? "shaping" : "main",
-    breaksCache: false,
-    triggers: [{ kind: m.trigger.kind, id: m.trigger.id, text }],
-    current,
-    highest: offered.at(-1) ?? EFFORTS[EFFORTS.length - 1] ?? current,
-  };
-  const decided = await deps.deciders.decideEffort(
-    {
-      requestId: `session:${rec.id}:milestone:${m.trigger.id}`,
-      sessionId: rec.id,
-      currentEffort: current,
-      offeredEfforts: offered,
-      context: "",
-    },
-    ctx,
-  );
-  if (!decided.ok) return { decisionId: null };
-  const choice = decided.value.value;
-  const decisionId = decisionIdOf(decided.value.recordId);
-  return choice.noop || choice.level === current
-    ? { decisionId }
-    : { level: choice.level, decisionId };
+  span: Parameters<Parameters<typeof tracedCommand>[3]>[0],
+): Promise<void> {
+  const batch = [m, ...(await core.deps.repo.undecidedTriggers(rec.id))];
+  if (rec.effort === null || rec.model === null) {
+    await settleTriggers(core, batch, "kept");
+    return;
+  }
+  const asked = await askEffort(core, rec, batch, rec.effort, rec.model);
+  await applyAsked(core, rec, batch, asked, span);
 }
 
-/** Decides the milestone once: asks for an effort, sends it when it differs, stores it. */
+/** Decides the milestone once, with the triggers pending beside it. */
 export async function applyMilestone(
   core: PoolCore,
   rec: SessionRecord,
   input: Input,
 ): Promise<void> {
   const { deps } = core;
+  const settled = await awaitRunningBatch(core, rec);
   const m = await deps.repo.triggerOf(input.id);
   if (m === undefined || m.outcome !== null) return;
   await tracedCommand(
@@ -115,28 +79,7 @@ export async function applyMilestone(
     "effort",
     { "session.id": rec.id, "milestone.kind": m.trigger.kind },
     async (span) => {
-      const current = rec.effort;
-      if (current === null || rec.model === null) {
-        await decideOnce(core, m, "kept");
-        return ok(undefined);
-      }
-      const { level, decisionId } = await askEffort(core, rec, m, input.text, current, rec.model);
-      if (level === undefined) {
-        await decideOnce(core, m, "kept", decisionId);
-        return ok(undefined);
-      }
-      const sent = await deps.port.setEffort(rec.id, level);
-      if (!sent.ok) {
-        deps.logger.warn("effort change failed", { sessionId: rec.id, code: sent.error.code });
-        span.setAttribute("error.code", sent.error.code);
-        await decideOnce(core, m, "failed", decisionId);
-        return ok(undefined);
-      }
-      await deps.repo.setEffort(rec.id, level);
-      const live = core.live.get(rec.id);
-      if (live !== undefined) live.effortChanged = true;
-      await appendEffort(core, rec, { from: current, to: level });
-      await decideOnce(core, m, "changed", decisionId);
+      await decideMilestone(core, settled, m, span);
       return ok(undefined);
     },
   );

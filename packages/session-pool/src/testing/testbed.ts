@@ -1,6 +1,7 @@
 import {
   idOf,
   type AgentId,
+  type DeciderPort,
   type Effort,
   type LogFields,
   type Logger,
@@ -273,9 +274,21 @@ export async function createBed(options: BedOptions = {}) {
       position: 0,
     });
   }
+  // Holds the next effort decision until released (see `holdEffort`).
+  const holds: Promise<void>[] = [];
+  const gated: DeciderPort = {
+    decideSession: (r) => decider.decideSession(r),
+    decideBuildMode: (r) => decider.decideBuildMode(r),
+    scoreModel: (r) => decider.scoreModel(r),
+    async decideEffort(r) {
+      const hold = holds.shift();
+      if (hold !== undefined) await hold;
+      return decider.decideEffort(r);
+    },
+  };
   const deciders = createDeciderList({
     store: deciderStore,
-    ports: () => decider,
+    ports: () => gated,
     random: () => 0,
     clock,
     ids,
@@ -386,6 +399,12 @@ export async function createBed(options: BedOptions = {}) {
     coreSkillRoles,
     deps,
     pool,
+    /** Holds the next effort decision; the returned function lets it go. */
+    holdEffort(): () => void {
+      let release: () => void = () => undefined;
+      holds.push(new Promise<void>((resolve) => (release = resolve)));
+      return () => release();
+    },
     effortOf: (r: ModelRef): Promise<readonly Effort[]> => pools.offeredEfforts(r),
     dispose: () => (prior === undefined ? store.dispose() : Promise.resolve()),
   };
