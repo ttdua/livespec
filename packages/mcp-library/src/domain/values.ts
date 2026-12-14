@@ -1,3 +1,4 @@
+import type { SecretOrigin } from "../ports.ts";
 import type { CheckOutcome } from "./check-outcomes.ts";
 import type {
   AgentId,
@@ -19,10 +20,12 @@ export type ServerDefinition = {
 
 export type { CheckOutcome } from "./check-outcomes.ts";
 export type ToolInfo = { name: string; description: string };
+export type VariableResolution = { name: string; resolution: SecretOrigin | "missing" };
 export type ServerCheck = {
   outcome: CheckOutcome;
   message: string;
   missing: readonly string[];
+  variables: readonly VariableResolution[];
   tools: readonly ToolInfo[];
   checkedAt: string;
 };

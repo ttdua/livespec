@@ -15,6 +15,10 @@ const transportSchema = v.variant("kind", [
 
 const toolsSchema = v.array(v.object({ name: v.string(), description: v.string() }));
 
+const variablesSchema = v.array(
+  v.object({ name: v.string(), resolution: v.picklist(["environment", "keychain", "missing"]) }),
+);
+
 const outcomeSchema = v.picklist(CHECK_OUTCOMES);
 
 function toCheck(r: McpServersTable): ServerCheck | null {
@@ -33,6 +37,10 @@ function toCheck(r: McpServersTable): ServerCheck | null {
     outcome,
     message,
     missing: parseStoredJson(stringList, missing, `${owner} check_missing`),
+    variables:
+      r.check_variables === null
+        ? []
+        : parseStoredJson(variablesSchema, r.check_variables, `${owner} check_variables`),
     tools: parseStoredJson(toolsSchema, tools, `${owner} check_tools`),
     checkedAt,
   };
@@ -50,6 +58,7 @@ const noCheck = {
   check_message: null,
   check_missing: null,
   check_tools: null,
+  check_variables: null,
   checked_at: null,
 } as const;
 
@@ -114,6 +123,7 @@ export function serversRepository(db: Kysely<OutboxTables & McpLibraryTables>) {
           check_message: c.message,
           check_missing: JSON.stringify(c.missing),
           check_tools: JSON.stringify(c.tools),
+          check_variables: JSON.stringify(c.variables),
           checked_at: c.checkedAt,
         })
         .where("name", "=", name)

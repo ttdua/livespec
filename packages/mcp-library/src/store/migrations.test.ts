@@ -22,6 +22,8 @@ test("Migrations create the tables", async () => {
     ]) {
       expect(names).toContain(table);
     }
+    const columns = await sql<{ name: string }>`pragma table_info(mcp_servers)`.execute(store.db);
+    expect(columns.rows.map((c) => c.name)).toContain("check_variables");
   } finally {
     await store.dispose();
   }

@@ -80,7 +80,7 @@ export type Built = {
 export async function buildLibrary(
   overrides: Partial<McpLibraryDeps> & {
     store?: TestStore<Db>;
-    values?: Record<string, string>;
+    values?: ConstructorParameters<typeof InMemorySecretSource>[0];
   } = {},
 ): Promise<Built> {
   const { store: shared, values, ...depOverrides } = overrides;

@@ -46,5 +46,10 @@ export const mcpLibraryMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612150100_mcplibrary_add_check_variables": {
+      up: async (trx) => {
+        await sql`alter table mcp_servers add column check_variables text`.execute(trx);
+      },
+    },
   },
 };
