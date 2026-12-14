@@ -64,6 +64,13 @@ export type EventPayloads = {
     readonly shapingId?: ShapingId;
   };
   "request.answered": { readonly requestId: RequestId; readonly optionId: string };
+  "request.revised": {
+    readonly requestId: RequestId;
+    readonly round: number;
+    readonly revision: number;
+  };
+  "request.changes-requested": { readonly requestId: RequestId; readonly round: number };
+  "request.withdrawn": { readonly requestId: RequestId };
   "verify.started": {
     readonly runId: VerifyRunId;
     readonly changeId: ChangeId;
@@ -173,6 +180,9 @@ const EVENT_TYPE_KEYS = {
   "change.step-recorded": true,
   "request.opened": true,
   "request.answered": true,
+  "request.revised": true,
+  "request.changes-requested": true,
+  "request.withdrawn": true,
   "verify.started": true,
   "verify.output": true,
   "verify.finished": true,

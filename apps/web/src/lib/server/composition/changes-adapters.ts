@@ -1,12 +1,5 @@
-import type {
-  GateStatus,
-  InputSink,
-  PackFlows,
-  ProjectRules,
-  SpecDeltas,
-  StuckRequests,
-} from "@livespec/changes";
-import { idOf, ok, type ChangeId, type ProjectId, type RequestId } from "@livespec/contracts";
+import type { InputSink, PackFlows, ProjectRules, SpecDeltas } from "@livespec/changes";
+import { ok, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { InputQueue } from "@livespec/inputs";
 import type { PacksService, PackRepository } from "@livespec/packs";
@@ -68,30 +61,6 @@ export function inputSinkOf(queue: Pick<InputQueue, "enqueue">): InputSink {
         idempotencyKey: key,
       });
       return queued.ok ? ok(undefined) : queued;
-    },
-  };
-}
-
-export const noGateStatus: GateStatus = {
-  approved: async () => false,
-  escalated: async () => false,
-};
-
-/** Keeps Stuck requests in memory until a request owner exists. */
-export function inMemoryStuckRequests(): StuckRequests {
-  const raised = new Map<string, { id: RequestId; changeId: ChangeId }>();
-  return {
-    raise: async ({ changeId, iterations }) => {
-      const key = `${changeId}:${iterations}`;
-      const known = raised.get(key);
-      if (known !== undefined) return known.id;
-      const id = idOf("request", `stuck-${raised.size + 1}`);
-      raised.set(key, { id, changeId });
-      return id;
-    },
-    answer: async ({ changeId, id }) => {
-      for (const r of raised.values()) if (r.id === id && r.changeId === changeId) return "pending";
-      return "not-allowing";
     },
   };
 }
