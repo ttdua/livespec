@@ -1,4 +1,4 @@
-import { err, type Async, domainError } from "@livespec/contracts";
+import { domainError, err, type Async } from "@livespec/contracts";
 import type { SourceFetcher } from "../../ports.ts";
 import type { FetchErrorCode, Snapshot, SourceSpec } from "../../domain/values.ts";
 import { createFolderFetcher } from "./folder.ts";
