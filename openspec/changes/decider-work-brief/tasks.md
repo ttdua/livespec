@@ -58,5 +58,5 @@ Blocked by: 2, 6
 
 Blocked by: 5, 7
 
-- [ ] 8.1 Run `bun run check`; fix any type, lint or format failure
-- [ ] 8.2 Real-stack check through the dev server: start a change on the dev fixture store with a configured decider entry (or the scripted transport) and confirm the stored decision record holds rubric version 1 and a non-zero brief length, and the System One payload holds `state.work` and Score questions for `tier` and `effort`; record the evidence in apply.md
+- [x] 8.1 Run `bun run check`; fix any type, lint or format failure
+- [x] 8.2 Real-stack check through the dev server: start a change on the dev fixture store with a configured decider entry (or the scripted transport) and confirm the stored decision record holds rubric version 1 and a non-zero brief length, and the System One payload holds `state.work` and Score questions for `tier` and `effort`; record the evidence in apply.md
