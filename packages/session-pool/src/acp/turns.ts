@@ -10,12 +10,13 @@ import {
 } from "@livespec/contracts";
 import { turnReason } from "../domain/stop-reason.ts";
 import { usageOf } from "../domain/usage-map.ts";
+import type { SteeringOutcome } from "./protocol.ts";
 import { AcpRequestError, type PromptAnswer } from "./protocol.ts";
 
 /** What the turn machine sends to one agent session; trace metadata is added by the caller. */
 export type TurnIo = {
   prompt(blocks: readonly string[]): Promise<PromptAnswer>;
-  steer(blocks: readonly string[]): Promise<"steered" | "prompt-required">;
+  steer(blocks: readonly string[]): Promise<SteeringOutcome>;
   cancel(): Promise<void>;
 };
 

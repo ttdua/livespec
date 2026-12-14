@@ -281,9 +281,9 @@ function steeringAnswer(state: FakeAgentState) {
   const { steeringError } = state.scenario;
   if (steeringError !== undefined) throw new RequestError(steeringError, "steering refused");
   const current = state.inflight;
-  if (current === undefined) return { outcome: "prompt-required" };
+  if (current === undefined) return { outcome: "promptRequired", reason: "noRunningTurn" };
   if (current.turn.hold === "steer") setTimeout(() => current.finish({}), 10);
-  return { outcome: "steered" };
+  return { outcome: "injected" };
 }
 
 const raw = (p: unknown) => p;
