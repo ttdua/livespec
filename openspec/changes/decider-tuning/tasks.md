@@ -60,6 +60,6 @@ Blocked by: 2, 5, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Bind the tuning service, a `TuningLifecycleToken` and a `QualitySignals` adapter over `UsageReports.workflow` (all projects) in `apps/web/src/lib/server/composition/wire-deciders.ts`; tokens in `tokens.ts`
-- [ ] 8.2 Seed tuning data at app start next to the decider seed in `compose.ts`, subscribe at start, unsubscribe and await `idle()` on disposal before the store closes; composition tests for the composition-root › Decider tuning wiring scenarios
-- [ ] 8.3 Run `bun run check`
+- [x] 8.1 Bind the tuning service, a `TuningLifecycleToken` and a `QualitySignals` adapter over `UsageReports.workflow` (all projects) in `apps/web/src/lib/server/composition/wire-deciders.ts`; tokens in `tokens.ts`
+- [x] 8.2 Seed tuning data at app start next to the decider seed in `compose.ts`, subscribe at start, unsubscribe and await `idle()` on disposal before the store closes; composition tests for the composition-root › Decider tuning wiring scenarios
+- [x] 8.3 Run `bun run check`
