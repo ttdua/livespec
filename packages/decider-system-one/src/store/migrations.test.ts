@@ -98,3 +98,22 @@ test("the milestone dedupe index is unique and partial, and the change index exi
     await store.dispose();
   }
 });
+
+test("the tuning tables migration creates four tables and the history index", async () => {
+  const store = await createTestStore<OutboxTables & DecidersTables>({
+    modules: [decidersMigrations],
+  });
+  try {
+    const rows = await sql<{ name: string; sql: string }>`
+      select name, sql from sqlite_master where name like 'decider_tuning_%'
+    `.execute(store.db);
+    const sqlOf = new Map(rows.rows.map((r) => [r.name, r.sql.toLowerCase()]));
+    for (const table of ["targets", "policy", "state", "history"]) {
+      expect(sqlOf.has(`decider_tuning_${table}`)).toBe(true);
+    }
+    expect(sqlOf.get("decider_tuning_history_lookup")).toContain("(parameter, mode, at)");
+    expect(sqlOf.get("decider_tuning_policy")).toContain("check (id = 1)");
+  } finally {
+    await store.dispose();
+  }
+});

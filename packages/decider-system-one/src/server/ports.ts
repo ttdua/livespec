@@ -1,8 +1,29 @@
-import type { DomainError, ProjectMode, Result, ChangeId, SessionId } from "@livespec/contracts";
+import type {
+  ChangeId,
+  DomainError,
+  ProjectMode,
+  Result,
+  SessionId,
+  TuningParameter,
+} from "@livespec/contracts";
 import type { DeciderEntry, DeciderStrategy } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { TierParameters } from "../domain/tier-params.ts";
+import type {
+  TargetMix,
+  TuningHistoryEntry,
+  TuningPolicy,
+  TuningState,
+} from "../domain/tuning/types.ts";
+
+/** One atomic tuning write: validated parameters, history entries and states. */
+export type TuningWrite = {
+  readonly effort?: EffortParameters;
+  readonly tier?: TierParameters;
+  readonly entries: readonly TuningHistoryEntry[];
+  readonly states: readonly TuningState[];
+};
 
 /** Persistence of the decider list, effort parameters and recorded decisions. Never holds a key value. */
 export interface DeciderStore {
@@ -23,7 +44,7 @@ export interface DeciderStore {
   getTierParameters(mode: ProjectMode): Promise<TierParameters | undefined>;
   /** Stores validated tier cut points; on `invalid-parameters` the stored values stay unchanged. */
   saveTierParameters(p: TierParameters): Promise<Result<void, DomainError<"invalid-parameters">>>;
-  /** Writes the missing `EFFORT_SEED` and `TIER_SEED` rows; never overwrites a stored row. */
+  /** Writes the missing parameter rows, target mixes and policy; never overwrites a stored row. */
   seed(): Promise<void>;
   /** Unique on `(sessionId, milestoneId)` when `milestoneId` is set. */
   insertDecision(r: DecisionRecord): Promise<Result<void, DomainError<"decision-exists">>>;
@@ -38,4 +59,26 @@ export interface DeciderStore {
    * in time order (`occurredAt`, then insertion).
    */
   listTuningDecisions(mode: ProjectMode, limit: number): Promise<readonly DecisionRecord[]>;
+  /** Every stored target mix (per mode and kind). */
+  getTargets(): Promise<readonly TargetMix[]>;
+  /** Stores a validated mix with the instant it was set; on `invalid-targets` nothing changes. */
+  saveTargets(t: TargetMix): Promise<Result<void, DomainError<"invalid-targets">>>;
+  /** The stored policy, or the seed when none is stored. */
+  getPolicy(): Promise<TuningPolicy>;
+  /** Stores a validated policy; on `invalid-policy` nothing changes. */
+  savePolicy(p: TuningPolicy): Promise<Result<void, DomainError<"invalid-policy">>>;
+  /** All tuning states, in one read. */
+  getTuningStates(): Promise<readonly TuningState[]>;
+  /** History entries newest first, filtered by the optional mode and parameter, in one read. */
+  listHistory(q: {
+    mode?: ProjectMode;
+    parameter?: TuningParameter;
+    limit: number;
+  }): Promise<readonly TuningHistoryEntry[]>;
+  findHistory(id: string): Promise<TuningHistoryEntry | undefined>;
+  /**
+   * One transaction: validates and saves `w.effort` / `w.tier` when present, appends
+   * `w.entries`, upserts `w.states` by (parameter, mode). Nothing is written on `invalid-parameters`.
+   */
+  commitTuning(w: TuningWrite): Promise<Result<void, DomainError<"invalid-parameters">>>;
 }
