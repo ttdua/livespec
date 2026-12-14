@@ -47,5 +47,5 @@ Blocked by: 2, 3
 
 Blocked by: 3, 5
 
-- [ ] 6.1 Add a "Supported agents" section to the session-pool package README (create `packages/session-pool/README.md` if absent): the three profiles, `ocd` recommended for opencode and that it migrates opencode's shared data folder, writing roles run unattended and can write outside the worktree, read-only enforcement per agent, running as root disables claude's `bypassPermissions`, and the recommendation not to install runtime subagent plugins for pool runtimes.
-- [ ] 6.2 Note in `AGENTS.md` how to run `bun run test:smoke` with the `SMOKE_*` variables.
+- [x] 6.1 Add a "Supported agents" section to the session-pool package README (create `packages/session-pool/README.md` if absent): the three profiles, `ocd` recommended for opencode and that it migrates opencode's shared data folder, writing roles run unattended and can write outside the worktree, read-only enforcement per agent, running as root disables claude's `bypassPermissions`, and the recommendation not to install runtime subagent plugins for pool runtimes.
+- [x] 6.2 Note in `AGENTS.md` how to run `bun run test:smoke` with the `SMOKE_*` variables.
