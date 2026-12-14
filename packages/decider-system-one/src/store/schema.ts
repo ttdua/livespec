@@ -52,6 +52,8 @@ export interface DecisionsTable {
   mode: string | null;
   role: string | null;
   milestone_kind: string | null;
+  rubric_version: number | null;
+  brief_chars: number | null;
 }
 
 export interface DecidersTables {

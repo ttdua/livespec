@@ -29,6 +29,24 @@ test("the deciders migration creates the four tables and two indexes", async () 
   }
 });
 
+test("the rubric migration adds nullable version and brief length columns", async () => {
+  const store = await createTestStore<OutboxTables & DecidersTables>({
+    modules: [decidersMigrations],
+  });
+  try {
+    const cols = await sql<{ name: string; notnull: number }>`
+      select name, "notnull" from pragma_table_info('decider_decisions')
+      where name in ('rubric_version', 'brief_chars') order by name
+    `.execute(store.db);
+    expect(cols.rows.map((r) => [r.name, r.notnull])).toEqual([
+      ["brief_chars", 0],
+      ["rubric_version", 0],
+    ]);
+  } finally {
+    await store.dispose();
+  }
+});
+
 test("the tier migration adds the tier parameter table and the decision columns", async () => {
   const store = await createTestStore<OutboxTables & DecidersTables>({
     modules: [decidersMigrations],

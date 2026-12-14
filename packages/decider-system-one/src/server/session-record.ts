@@ -1,5 +1,6 @@
 import type { Effort, ModelTier, SessionRole } from "@livespec/contracts";
 import type { RulesSessionDecision } from "@livespec/decider";
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { EffortChoiceData } from "../domain/session-choice.ts";
 import type { SessionTierBlock } from "../domain/records.ts";
@@ -14,6 +15,8 @@ export type SessionBase = {
   offeredTiers: readonly ModelTier[];
   tierParams: TierParameters;
   effortParams: EffortParameters;
+  /** Length of the brief's JSON, 0 without one. */
+  briefChars: number;
 };
 
 /** What a decider entry reached before the rules took over (an empty requested tier). */
@@ -23,7 +26,7 @@ export type Reached = {
   readonly tier: SessionTierBlock;
 };
 
-function baseDraft({ ctx, requestId, role }: SessionBase) {
+function baseDraft({ ctx, requestId, role, briefChars }: SessionBase) {
   return {
     projectId: ctx.projectId,
     ...(ctx.changeId === undefined ? {} : { changeId: ctx.changeId }),
@@ -32,6 +35,8 @@ function baseDraft({ ctx, requestId, role }: SessionBase) {
     mode: ctx.mode,
     role,
     requestId,
+    rubricVersion: RUBRIC_VERSION,
+    briefChars,
   };
 }
 

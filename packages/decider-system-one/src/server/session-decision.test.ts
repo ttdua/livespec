@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { domainError, err, type ModelCandidate } from "@livespec/contracts";
+import { domainError, err, type ModelCandidate, type WorkBrief } from "@livespec/contracts";
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import type { DeciderStore } from "./ports.ts";
 import {
@@ -262,5 +263,39 @@ describe("session decision with unreadable parameters", () => {
     const line = k.logger.lines.find((l) => l.level === "warn");
     expect(line?.msg).toBe("decider parameters unreadable");
     expect(JSON.stringify(line)).not.toContain("secret-row");
+  });
+});
+
+describe("rubric version and brief length in the record", () => {
+  const summary = "SECRET-SUMMARY-".repeat(40);
+  const brief = (): WorkBrief => ({ kind: "change-main", summary });
+
+  test("Record keeps the rubric version and brief length", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", answer());
+    const b = brief();
+    await k.list.decideSession(sessionRequest({ brief: b }), context(), () => rulesSession());
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.rubricVersion).toBe(RUBRIC_VERSION);
+    expect(rec?.briefChars).toBe(JSON.stringify(b).length);
+    expect(JSON.stringify(rec)).not.toContain("SECRET-SUMMARY");
+  });
+
+  test("Record without a brief", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", answer());
+    await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.briefChars).toBe(0);
+  });
+
+  test("Rules decision keeps the rubric version", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").stallNext("session");
+    await k.list.decideSession(sessionRequest({ brief: brief() }), context(), () => rulesSession());
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.entry).toBe("rules");
+    expect(rec?.rubricVersion).toBe(RUBRIC_VERSION);
+    expect(rec?.briefChars).toBe(JSON.stringify(brief()).length);
   });
 });
