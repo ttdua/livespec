@@ -43,11 +43,11 @@ Blocked by: 4
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Seeding logic in `features/dev-fixture/server/usage-seed.ts` over narrow ports (scenario table in design D11, deterministic ids, `key` on change creation, Kysely cleanup in `usage-cleanup.ts`), with `bun test` on stubs plus `setupUsage`; spike first that `ChangesService.create` succeeds on a project made by `seedProject`
-- [ ] 6.1b `seedUsage` (optional `{ days }`) and the extended `resetFixture` in `features/dev-fixture/remote/fixture.remote.ts`
-- [ ] 6.2 Fixture body carries the mapped change; `FixtureMain.svelte` renders `CostGroup` and a "Costs" list with one `ChangeCostCell` per related `Work` row
-- [ ] 6.3 Dev-only `decorateUsageReports` seam in the compose/wire deps (`apps/web/src/lib/server/composition/compose.ts`, `wire.ts`, `apps/web/src/dev/*`) and fixture command `usageCalls`
-- [ ] 6.4 Expose `seedUsage` in `tests/journeys/support/seed.ts`
+- [x] 6.1 Seeding logic in `features/dev-fixture/server/usage-seed.ts` over narrow ports (scenario table in design D11, deterministic ids, `key` on change creation, Kysely cleanup in `usage-cleanup.ts`), with `bun test` on stubs plus `setupUsage`; spike first that `ChangesService.create` succeeds on a project made by `seedProject`
+- [x] 6.1b `seedUsage` (optional `{ days }`) and the extended `resetFixture` in `features/dev-fixture/remote/fixture.remote.ts`
+- [x] 6.2 Fixture body carries the mapped change; `FixtureMain.svelte` renders `CostGroup` and a "Costs" list with one `ChangeCostCell` per related `Work` row
+- [x] 6.3 Dev-only `decorateUsageReports` seam in the compose/wire deps (`apps/web/src/lib/server/composition/compose.ts`, `wire.ts`, `apps/web/src/dev/*`) and fixture command `usageCalls`
+- [x] 6.4 Expose `seedUsage` in `tests/journeys/support/seed.ts`
 
 ## 7. Technical checks (Playwright)
 
