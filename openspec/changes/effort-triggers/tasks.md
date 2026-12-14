@@ -36,12 +36,12 @@ Blocked by: 1
 
 Blocked by: 3, 4
 
-- [ ] 5.1 `enqueue(s, input, trigger?)` records any trigger kind; test *Trigger is recorded with the Input*
-- [ ] 5.2 New `server/effort-ask.ts`: build the effort request from stored triggers, reading each Input's text through `deps.queue.get` (empty text when gone)
-- [ ] 5.3 New `server/effort-batch.ts`, split into `onStepBoundary`, `claimBatch`, `decideBatch`, `applyBatch`: boundary on `tool-call` completed or failed and after `onTurnEnded` (`server/updates.ts`); claim covers only the decider call; apply re-enters the chain unless already applied; settle as kept for subagents and flagged models; drop after close
-- [ ] 5.4 Milestone path (`server/milestones.ts`, `server/delivery.ts`): hold only milestone kinds; await a running claim's decision, apply it, then decide the milestone with the remaining undecided triggers; split `applyMilestone` into small helpers
-- [ ] 5.5 Tests: *Chat trigger is delivered at once and decided at the step boundary*, *Triggers of one step make one request*, *Triggers during a running decision wait for the next boundary*, *Chat message never asks*, *Idle session decides at the first boundary of its turn*, *Failed batch keeps the effort*, *Subagent triggers are settled as kept*, *Repeated trigger id makes no request*, *Same effort sends nothing* (batch), *Milestone absorbs pending triggers*, milestone awaiting a running batch (no deadlock), two completes in one step, `message` is not a boundary, batch result after close dropped, Input gone gives empty text
-- [ ] 5.6 Restart: test *Undecided trigger after a restart* in `server/recovery.test.ts`
+- [x] 5.1 `enqueue(s, input, trigger?)` records any trigger kind; test *Trigger is recorded with the Input*
+- [x] 5.2 New `server/effort-ask.ts`: build the effort request from stored triggers, reading each Input's text through `deps.queue.get` (empty text when gone)
+- [x] 5.3 New `server/effort-batch.ts`, split into `onStepBoundary`, `claimBatch`, `decideBatch`, `applyBatch`: boundary on `tool-call` completed or failed and after `onTurnEnded` (`server/updates.ts`); claim covers only the decider call; apply re-enters the chain unless already applied; settle as kept for subagents and flagged models; drop after close
+- [x] 5.4 Milestone path (`server/milestones.ts`, `server/delivery.ts`): hold only milestone kinds; await a running claim's decision, apply it, then decide the milestone with the remaining undecided triggers; split `applyMilestone` into small helpers
+- [x] 5.5 Tests: *Chat trigger is delivered at once and decided at the step boundary*, *Triggers of one step make one request*, *Triggers during a running decision wait for the next boundary*, *Chat message never asks*, *Idle session decides at the first boundary of its turn*, *Failed batch keeps the effort*, *Subagent triggers are settled as kept*, *Repeated trigger id makes no request*, *Same effort sends nothing* (batch), *Milestone absorbs pending triggers*, milestone awaiting a running batch (no deadlock), two completes in one step, `message` is not a boundary, batch result after close dropped, Input gone gives empty text
+- [x] 5.6 Restart: test *Undecided trigger after a restart* in `server/recovery.test.ts`
 
 ## 6. Design note and gate
 
