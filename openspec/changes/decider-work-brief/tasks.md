@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Write failing tests in `packages/decider/src/rules/brief.test.ts` for every scenario of decider-rules › "Work brief" and "Work brief bound" (fields per kind, empty fields left out, last failure only on fix round ≥ 1, diff size as words, per-field cuts with `…`, list cap 20, lowest-priority field dropped while the JSON exceeds 4000, `truncated: true`, unchanged within bounds, given brief bounded)
-- [ ] 2.2 Implement `WorkBriefSource`, `workBrief`, `boundWorkBrief` and the bounds (`LONG_TEXT_MAX` 2000, `SHORT_TEXT_MAX` 300, `LIST_MAX` 20, `WORK_BRIEF_MAX_CHARS` 4000) in `packages/decider/src/rules/brief.ts`; export from `packages/decider/src/index.ts`; keep the package purity guard green
-- [ ] 2.3 Implement `workFactsOf(work: Work, priority?)` next to `workProfile` (files capped at the first 50) with its unit test
+- [x] 2.1 Write failing tests in `packages/decider/src/rules/brief.test.ts` for every scenario of decider-rules › "Work brief" and "Work brief bound" (fields per kind, empty fields left out, last failure only on fix round ≥ 1, diff size as words, per-field cuts with `…`, list cap 20, lowest-priority field dropped while the JSON exceeds 4000, `truncated: true`, unchanged within bounds, given brief bounded)
+- [x] 2.2 Implement `WorkBriefSource`, `workBrief`, `boundWorkBrief` and the bounds (`LONG_TEXT_MAX` 2000, `SHORT_TEXT_MAX` 300, `LIST_MAX` 20, `WORK_BRIEF_MAX_CHARS` 4000) in `packages/decider/src/rules/brief.ts`; export from `packages/decider/src/index.ts`; keep the package purity guard green
+- [x] 2.3 Implement `workFactsOf(work: Work, priority?)` next to `workProfile` (files capped at the first 50) with its unit test
 
 ## 3. Rubric, session wire and request context in `decider-system-one`
 
