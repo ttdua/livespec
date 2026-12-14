@@ -21,10 +21,10 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add `server/ports.ts` (`SpecsDocs`, `ChangeNames`) and `server/specs.service.ts` (`view`, `version`, `item(kind, projectId, docId)`) with tests over `createDurableDocs` + `InMemoryDocsRepository` and a names map fake, counting calls (four reads for `view`, fixed reads for `item`)
-- [ ] 3.2 Add `server/doc-item-source.ts`: one `DialogItemSource` per spec kind, ids `<projectId>~<docId>` (design D5), `null` for a doc of another kind, related groups per D6, version covering item, related items and badges, `watch` on the three doc events of the project; tests in `tests/web/specs/doc-item-source.test.ts`
-- [ ] 3.3 Add `server/project-guard.ts` (`specsProjectId(raw, projects)` → `ProjectId` or `null`, unit-tested for malformed and unknown ids) and `server/specs-versions.ts` (the `watchSpecs` generator over `liveValue` + `watchEvents` with a project filter), tested in `tests/web/specs/watch-specs.test.ts` (other project ignored, disconnect unsubscribes)
-- [ ] 3.4 Bind `SpecsServiceToken`, the `ChangeNames` adapter over `ChangesService.listChanges` and merge the spec dialog sources into `DialogItemSourcesToken` in `apps/web/src/lib/server/composition/wire.ts`/`tokens.ts`; extend `tests/web/composition/wire.test.ts`
+- [x] 3.1 Add `server/ports.ts` (`SpecsDocs`, `ChangeNames`) and `server/specs.service.ts` (`view`, `version`, `item(kind, projectId, docId)`) with tests over `createDurableDocs` + `InMemoryDocsRepository` and a names map fake, counting calls (four reads for `view`, fixed reads for `item`)
+- [x] 3.2 Add `server/doc-item-source.ts`: one `DialogItemSource` per spec kind, ids `<projectId>~<docId>` (design D5), `null` for a doc of another kind, related groups per D6, version covering item, related items and badges, `watch` on the three doc events of the project; tests in `tests/web/specs/doc-item-source.test.ts`
+- [x] 3.3 Add `server/project-guard.ts` (`specsProjectId(raw, projects)` → `ProjectId` or `null`, unit-tested for malformed and unknown ids) and `server/specs-versions.ts` (the `watchSpecs` generator over `liveValue` + `watchEvents` with a project filter), tested in `tests/web/specs/watch-specs.test.ts` (other project ignored, disconnect unsubscribes)
+- [x] 3.4 Bind `SpecsServiceToken`, the `ChangeNames` adapter over `ChangesService.listChanges` and merge the spec dialog sources into `DialogItemSourcesToken` in `apps/web/src/lib/server/composition/wire.ts`/`tokens.ts`; extend `tests/web/composition/wire.test.ts`
 
 ## 4. Specs page and dialog kinds (UI)
 
