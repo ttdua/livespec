@@ -133,6 +133,45 @@ describe("workBrief", () => {
     expect(summary.isWellFormed()).toBe(true);
   });
 
+  test("Fields per kind", () => {
+    const filled: [WorkBriefSource, string[]][] = [
+      [
+        { kind: "change-main", name: "n", summary: "s", references: ["r"], notes: ["x"] },
+        ["name", "summary", "references", "notes"],
+      ],
+      [
+        {
+          kind: "shaping",
+          title: "t",
+          sources: [{ title: "s", body: "b" }],
+          related: ["r"],
+        },
+        ["title", "sources", "related"],
+      ],
+      [
+        {
+          kind: "implementer",
+          title: "t",
+          description: "d",
+          acceptance: ["a"],
+          files: ["f"],
+          fixRound: 1,
+          lastFailure: "boom",
+        },
+        ["title", "description", "lastFailure", "acceptance", "files"],
+      ],
+      [
+        { kind: "reviewer", persona: "ui", diff: { files: 1, lines: 1 }, summary: "s" },
+        ["persona", "diff", "summary"],
+      ],
+      [{ kind: "verifier", target: "t", scope: "s" }, ["target", "scope"]],
+      [{ kind: "scout", question: "q", scope: "s" }, ["question", "scope"]],
+    ];
+    for (const [source, fields] of filled) {
+      expect(Object.keys(workBrief(source))).toEqual(["kind", ...fields]);
+    }
+  });
+
   test("Short text is cut to 300", () => {
     const brief = workBrief(changeMain({ name: "n".repeat(400) }));
     expect((brief as { name: string }).name.length).toBe(300);
