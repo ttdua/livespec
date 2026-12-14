@@ -118,6 +118,9 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "doc.delta-changed":
     case "doc.locks-changed":
     case "doc.version-created":
+    case "request.revised":
+    case "request.changes-requested":
+    case "request.withdrawn":
     case "input.queued":
     case "input.state-changed":
     case "message.routed":
@@ -129,8 +132,11 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "session.created":
     case "session.activity":
     case "session.ended":
+    case "shaping.activated":
     case "shaping.approved":
+    case "shaping.declined":
     case "shaping.opened":
+    case "shaping.step-recorded":
     case "specs.exported":
     case "verify.finished":
     case "verify.output":

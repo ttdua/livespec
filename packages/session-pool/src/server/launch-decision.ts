@@ -1,8 +1,10 @@
 import {
   EFFORTS,
   type AgentId,
+  offeredTiersFor,
   type Effort,
   type ModelCandidate,
+  type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
@@ -60,6 +62,7 @@ function request(
     ...(implementerModel === undefined ? {} : { implementerModel }),
     candidates: candidates.map(({ efforts: _efforts, ...c }) => c),
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
+    offeredTiers: offeredTiersFor(settings.frontier),
   };
 }
 
@@ -99,20 +102,22 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
 async function decideAmong(
   core: PoolCore,
   r: SessionRecord,
-  settings: { mode: ProjectMode; frontier: boolean },
+  settings: { mode: ProjectMode; frontier: boolean; allowTierDown: boolean },
   raw: readonly ModelCandidate[],
 ): Promise<Decided | undefined> {
   const { deps } = core;
   if (raw.length === 0) return undefined;
   const candidates = await withEfforts(core, raw);
-  const rules = decideSessionByRules({
-    work: r.work,
-    candidates,
-    mode: settings.mode,
-    frontierAllowed: settings.frontier,
-    recentScores: [],
-  });
-  if (!rules.ok) return undefined;
+  const { allowTierDown } = settings;
+  const rules = () =>
+    (deps.sessionRules ?? decideSessionByRules)({
+      work: r.work,
+      candidates,
+      mode: settings.mode,
+      frontierAllowed: settings.frontier,
+      recentScores: [],
+      allowTierDown,
+    });
   const req = request(r, settings, candidates);
   const ctx: DecisionContext = {
     projectId: r.projectId,
@@ -125,13 +130,20 @@ async function decideAmong(
     breaksCache: false,
     current: "medium",
     highest: "max",
+    allowTierDown,
   };
-  const decided = await deps.deciders.decideSession(req, ctx, () => rules.value);
-  const chosen = decided.ok ? decided.value.value : rules.value;
-  const offered = await deps.pools.offeredEfforts(chosen.model);
-  return {
-    model: chosen.model,
-    effort: clampEffort(chosen.effort, offered),
-    decisionId: decided.ok ? decisionIdOf(decided.value.recordId) : null,
-  };
+  const decided = await deps.deciders.decideSession(req, ctx, rules);
+  if (decided.ok) return clamped(core, decided.value.value, decisionIdOf(decided.value.recordId));
+  if (decided.error.code === "no-candidate") return undefined;
+  const fallback = rules();
+  return fallback.ok ? clamped(core, fallback.value, null) : undefined;
+}
+
+async function clamped(
+  core: PoolCore,
+  chosen: { model: ModelRef; effort: Effort },
+  decisionId: Decided["decisionId"],
+): Promise<Decided> {
+  const offered = await core.deps.pools.offeredEfforts(chosen.model);
+  return { model: chosen.model, effort: clampEffort(chosen.effort, offered), decisionId };
 }

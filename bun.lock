@@ -25,7 +25,9 @@
         "@livespec/prompts": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
+        "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -62,7 +64,9 @@
         "@livespec/prompts": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
+        "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -255,6 +259,16 @@
         "valibot": "1.6.0",
       },
     },
+    "packages/requests": {
+      "name": "@livespec/requests",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/references": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
+      },
+    },
     "packages/sample": {
       "name": "@livespec/sample",
     },
@@ -275,6 +289,17 @@
         "@livespec/telemetry": "workspace:*",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
+      },
+    },
+    "packages/shapings": {
+      "name": "@livespec/shapings",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+      "devDependencies": {
+        "@livespec/packs": "workspace:*",
       },
     },
     "packages/skills": {
@@ -463,9 +488,13 @@
 
     "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
 
+    "@livespec/requests": ["@livespec/requests@workspace:packages/requests"],
+
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
     "@livespec/session-pool": ["@livespec/session-pool@workspace:packages/session-pool"],
+
+    "@livespec/shapings": ["@livespec/shapings@workspace:packages/shapings"],
 
     "@livespec/skills": ["@livespec/skills@workspace:packages/skills"],
 

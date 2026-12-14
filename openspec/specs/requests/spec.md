@@ -1,0 +1,260 @@
+# requests Specification
+
+## Purpose
+
+TBD
+
+## Requirements
+
+### Requirement: Requests package
+The workspace SHALL contain `@livespec/requests` at `packages/requests` with a root entry (domain types and rules, the requests service, ports, migrations, SQLite repository and the `request` item source), `@livespec/requests/user` (the user answer commands), `@livespec/requests/fakes` (an in-memory repository and a fake of every port) and `@livespec/requests/testing` (the repository contract suite). Its runtime dependencies MUST be only `@livespec/contracts`, `@livespec/references` (reference values and the item source type), `@livespec/store`, `kysely` and `valibot`, and it MUST NOT import `@livespec/di` or `@livespec/changes`. Modules under `packages/requests/src/domain/` MUST import only `@livespec/contracts`, the root entry of `@livespec/references` (reference values) and other domain modules and MUST NOT read the clock, generate ids or random values, or call Bun or process APIs; a repository test MUST enforce this.
+
+#### Scenario: Entries resolve
+- **WHEN** the repository tests import the root, `user`, `fakes` and `testing` entries
+- **THEN** each import succeeds and the package declares no runtime dependency outside the five allowed
+
+#### Scenario: Domain stays pure
+- **WHEN** the repository guard scans `packages/requests/src/domain/`
+- **THEN** it finds no other import (in particular not `@livespec/references/server`) and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
+
+### Requirement: Request kinds and subjects
+A request SHALL have one kind of `REQUEST_KINDS` and one subject: a change (optionally one of its units) or a Shaping. A request about a change SHALL carry its origin set by the application, not by the agent: the phase id, phase kind and iteration of the change when it was asked, and optionally the unit, attempt and asking session. The caller of the service (the MCP tool layer or a composition adapter) SHALL read the origin from the change; the package does not read changes itself. A Define gate, Plan gate and Ship gate request MUST have a change subject whose origin phase kind is `specify`, `plan` and `ship` respectively, and a Shaping review MUST have a Shaping subject; any other combination MUST be refused with `invalid-subject`.
+
+#### Scenario: Plan gate outside a plan phase is refused
+- **WHEN** a Plan gate request is opened for a change whose origin phase kind is `build`
+- **THEN** the result is `invalid-subject` and nothing is stored
+
+#### Scenario: Change subject without origin is refused
+- **WHEN** a question about a change is opened without an origin phase
+- **THEN** the result is `invalid-subject`
+
+#### Scenario: Question about a unit
+- **WHEN** a question is opened about unit `U3` of a change in `build` iteration 1, asked by session `s-1`
+- **THEN** the stored request has the change and unit as subject and origin `build`, iteration 1 and session `s-1`
+
+### Requirement: Required context
+Opening a request SHALL require the ask (one non-empty line), why now, at least one evidence reference, the options (each with a unique id, a label and a consequence, at most one marked recommended) and what happens if not answered (whether it blocks, and what "answer later" does). Gate kinds (`shaping-review`, `define-gate`, `plan-gate`, `ship-gate`) MUST NOT take options from the caller: the application SHALL give them the single option `approve`; every other kind MUST have at least one option. A gate request MUST cite at least one evidence reference of a kind other than `change` and `session` (the spec items, units or documents it asks about), so that its content version can go stale. A request with any missing or invalid field MUST be refused with `incomplete-request` listing every missing field at once, storing nothing and publishing nothing.
+
+#### Scenario: A request without evidence is refused
+- **WHEN** a question with an ask, why now, two options with consequences and an if-not-answered, but no evidence reference, is opened
+- **THEN** the result is `incomplete-request` listing `evidence`, nothing is stored and no event is published
+
+#### Scenario: Every missing field is listed
+- **WHEN** a question is opened with an empty ask, one option without a consequence and no if-not-answered
+- **THEN** the result is `incomplete-request` listing the ask, the option's consequence and the if-not-answered
+
+#### Scenario: Two recommended options are refused
+- **WHEN** a question is opened with two options both marked recommended
+- **THEN** the result is `incomplete-request`
+
+#### Scenario: Gate citing only its change is refused
+- **WHEN** a Define gate is opened whose only evidence is its change
+- **THEN** the result is `incomplete-request` listing `evidence`
+
+#### Scenario: Gate options come from the application
+- **WHEN** a Ship gate request is opened without options
+- **THEN** it is stored open with the single option `approve`
+
+### Requirement: Evidence must resolve
+Every evidence reference of a request SHALL be resolved through the `EvidenceResolver` port when the request is opened or revised; a reference that does not resolve MUST refuse the request with `unresolved-evidence` listing those references, storing nothing. A reference whose item changed since its referenced version SHALL count as resolved.
+
+#### Scenario: Unresolvable reference is refused by name
+- **WHEN** a question cites one existing requirement and one unit that does not exist
+- **THEN** the result is `unresolved-evidence` listing only the unit reference, and nothing is stored
+
+### Requirement: Briefing claims linked to evidence
+A request SHALL accept an optional agent briefing as a list of claims, each with its text and zero or more references. Reading a request SHALL mark each claim `supported` when it has at least one reference and every one of them resolves, and `unsupported` otherwise. An unsupported claim MUST NOT refuse the request.
+
+#### Scenario: Claim without evidence is flagged
+- **WHEN** a question with the claims "Nginx sets X-Real-IP" citing a document and "X-Forwarded-For can be spoofed" citing nothing is opened and read
+- **THEN** it is open, the first claim is `supported` and the second `unsupported`
+
+### Requirement: Opening a request
+The idempotency key SHALL be checked first. A gate request MUST be refused with `gate-already-open` while a gate request of the same kind, change, phase and iteration is open. A valid request SHALL be stored open in round 1 with revision 1 and version 1, its asking session recorded, and SHALL publish `request.opened` with the request id, kind and its change or Shaping id after commit. Opening with an idempotency key already used in the project SHALL return the stored request and publish nothing.
+
+#### Scenario: One gate per phase iteration
+- **WHEN** a Define gate is open for change `c1`, `define`, iteration 1 and another Define gate with the same origin is opened
+- **THEN** the result is `gate-already-open` with the open request's id; after the first is answered or withdrawn, a new one for iteration 1 opens
+
+#### Scenario: Open publishes the event
+- **WHEN** a valid question about change `c1` is opened
+- **THEN** it is open in round 1, and one `request.opened` with its id, kind `question` and change `c1` is published
+
+#### Scenario: Same key returns the same request
+- **WHEN** the same request is opened twice with the key `k1`
+- **THEN** both results carry the same id and one `request.opened` is published
+
+### Requirement: Gate refused with open review findings
+Opening a Define gate request SHALL ask the `ReviewFindings` port for the spec review findings, and a Plan gate request for the plan review findings, of the request's change, phase and iteration. When that review ran and any of its findings is open, the request MUST be refused with `open-findings` listing those findings. When no such review ran, the gate MUST NOT be blocked. Approving a Define or Plan gate SHALL check the findings again and MUST be refused with `open-findings` the same way. Reading a gate request SHALL return every finding of that review with its disposition.
+
+#### Scenario: Define gate with an open finding is refused
+- **WHEN** a Define gate is opened for a change whose spec review of that iteration has one closed and one open `minor` finding
+- **THEN** the result is `open-findings` listing only the open finding and nothing is stored
+
+#### Scenario: Plan gate with an open finding is refused
+- **WHEN** a Plan gate is opened for a change whose plan review of that iteration has one open finding
+- **THEN** the result is `open-findings` listing it and nothing is stored
+
+#### Scenario: Plan gate without a plan review opens
+- **WHEN** a Plan gate is opened for a change whose pack ran no plan review in that iteration
+- **THEN** the request is open
+
+#### Scenario: Finding opened after the gate blocks approval
+- **WHEN** a Define gate is opened with every finding closed, then the fake reports a new open finding and the user approves
+- **THEN** the result is `open-findings` and the request stays open
+
+#### Scenario: Gate shows findings with dispositions
+- **WHEN** a Plan gate whose plan review has two closed findings, one `fixed` and one `rebutted`, is read
+- **THEN** the read lists both findings with those dispositions
+
+### Requirement: Content version and staleness
+Reading a request SHALL return its content version, derived from the request's revision and the current version of each evidence item in content order, except evidence of kind `change` or `session`, whose versions move with every recorded step and MUST NOT count. An answer or a Request changes MUST carry the content version the user saw and MUST be refused with `stale` when it differs from the content version recomputed at submit, changing nothing.
+
+#### Scenario: An answer against a stale version is refused
+- **WHEN** the user reads a question, the requirement it cites is edited to a new version, and the user answers with the content version read before
+- **THEN** the result is `stale` and the request is still open
+
+#### Scenario: Gate goes stale when its spec changes
+- **WHEN** the user reads a Define gate citing its change and a requirement, the requirement is edited to a new version, and the user approves with the content version read before
+- **THEN** the result is `stale`
+
+#### Scenario: Change steps do not make a request stale
+- **WHEN** the user reads a Stuck request citing its change, the change then records a step, and the user answers with the content version read before
+- **THEN** the answer succeeds
+
+#### Scenario: A revision makes earlier reads stale
+- **WHEN** the user reads a question, the asker revises it and the user answers with the earlier content version
+- **THEN** the result is `stale`
+
+### Requirement: Only the user answers
+Answer, Request changes and the user's discussion messages SHALL be offered only by the `@livespec/requests/user` entry, which records the actor `user`. The root entry MUST NOT offer a command that answers a request. A repository test MUST fail when any module under `packages/` outside `packages/requests`, or any module of `apps/web` outside the feature `remote/` and `server/` folders and the composition root, imports `@livespec/requests/user` (static, dynamic or re-export) or a path into `packages/requests/src/user`.
+
+#### Scenario: No code path lets an agent answer
+- **WHEN** the repository guard scans the workspace sources
+- **THEN** only the allowed web modules import `@livespec/requests/user`, and the root entry's service has no answer, Request changes or user discuss command
+
+#### Scenario: Agent tool import is reported
+- **WHEN** the guard is given a file under `packages/mcp/src/` that imports `@livespec/requests/user`, and one under `packages/session-pool/src/` that imports `../../requests/src/user/answers.ts`
+- **THEN** it reports both files
+
+### Requirement: Answering a request
+Answering SHALL take an option id, optional notes and inline comments, and the content version. It MUST be refused, checked in this order, with `invalid-answer` when the option id is missing or an own answer has empty text, `request-closed` when the request is answered or withdrawn, `awaiting-revision` after Request changes until the asker revises it, `unknown-option` for an option id the request does not have, `stale` as above, and `open-findings` for a gate as above. A recommended option MUST NOT be applied without the user's choice: there is no default answer. A question that allows an own answer SHALL accept the option id `own` with its non-empty text. "Answer later" is not an answer: it records nothing. The answer SHALL record the actor `user`. A successful answer SHALL close the round as answered, store the answer, publish `request.answered` with the request id and option id, enqueue one `answer` Input with the choice and notes to the asker, and clear the request's draft after commit; a refused answer MUST keep the draft.
+
+#### Scenario: Answer moves the request
+- **WHEN** the user answers option `a` of an open question with notes
+- **THEN** it is answered with `a`, the notes and the actor `user`, `request.answered` with option `a` is published, the asker received one `answer` Input, and the draft of the request is cleared
+
+#### Scenario: Recommended option is never preselected
+- **WHEN** a question whose option `a` is recommended is answered without an option id
+- **THEN** the result is `invalid-answer` and the request is still open
+
+#### Scenario: A closed request cannot be answered again
+- **WHEN** an answered question is answered again
+- **THEN** the result is `request-closed`
+
+#### Scenario: Refused answer keeps the draft
+- **WHEN** an answer is refused as `stale`
+- **THEN** the draft of the request is not cleared
+
+#### Scenario: Own answer only for questions
+- **WHEN** the user answers a question that allows an own answer with `own` and text "Use the socket address", and answers a Stuck request with `own`
+- **THEN** the question is answered with that text, and the Stuck answer is `unknown-option`
+
+### Requirement: Request changes and rounds
+Request changes SHALL take non-empty notes (`invalid-answer` otherwise), optional inline comments and the content version; it MUST be refused with `request-closed` on an answered or withdrawn request, `awaiting-revision` when the round is already closed, `no-asker` on a request raised by the application (no asking session can revise it), and `stale` as above. It SHALL close the current round with outcome `changes-requested` and the notes, publish `request.changes-requested` with the request id and round, enqueue one `answer` Input with the notes and comments to the asker, and clear the request's draft after commit. The request SHALL stay open and await a revision; while it awaits one it MUST NOT be listed as waiting and MUST NOT be reported as an `open-request` status reason. A revision by the asker SHALL open the next round with the new content and a new revision, publishing `request.revised`. Every round with its content and outcome SHALL remain readable.
+
+#### Scenario: Request changes goes back to the asker
+- **WHEN** the user requests changes on a Define gate with notes "Split the scenario"
+- **THEN** round 1 is closed as `changes-requested` with those notes, the asker received one Input with them, and an approve before a revision is `awaiting-revision`
+
+#### Scenario: Revision opens the next round
+- **WHEN** the asker revises the same gate
+- **THEN** it is open in round 2 with revision 2, `request.revised` is published, and the read lists round 1 with its notes
+
+#### Scenario: Request changes needs notes
+- **WHEN** the user requests changes with empty notes
+- **THEN** the result is `invalid-answer`
+
+### Requirement: Revising a request
+The asking session or the application SHALL be able to revise an open request's content; a revision from another session MUST be refused with `not-the-asker`; the new content MUST pass the same required context, evidence and gate findings checks as opening. A revision of a round that is still open SHALL replace its content and raise the revision; revising an answered or withdrawn request MUST be refused with `request-closed`. Every revision SHALL publish `request.revised` with the request id, round and revision.
+
+#### Scenario: Revision of an open round
+- **WHEN** the asker revises the ask of an open question in round 1
+- **THEN** it is still round 1 with revision 2 and the new ask
+
+### Requirement: Discussion does not answer
+The user SHALL be able to send a discussion message on an open request; it SHALL be stored in the request's thread and enqueued as one `instruction` Input to the asker. The asking session SHALL be able to reply, stored in the thread; a reply from another session MUST be refused with `not-the-asker`. Discussion MUST NOT change the request's state, round or revision, and discussing an answered or withdrawn request MUST be refused with `request-closed`.
+
+#### Scenario: Discuss keeps the request open
+- **WHEN** the user asks "why not use the socket address?" on an open question and the asker replies
+- **THEN** the thread has both messages in order, the asker received one Input, and the request is open in the same round and revision
+
+### Requirement: Inputs reach the asker
+Inputs created by a request SHALL be enqueued for its asking session with an idempotency key per request and round or message. A request without an asking session SHALL send them to the main session of its change through the `MainSessionOf` port; when there is none, the Input SHALL be skipped and a warning logged with ids only, and the command SHALL still succeed.
+
+#### Scenario: Application-raised request reaches the main session
+- **WHEN** a Stuck request raised by the application is answered and the change's main session is `s-9`
+- **THEN** one `answer` Input is enqueued for `s-9`
+
+### Requirement: Withdrawal
+The package SHALL subscribe to `change.abandoned` and `change.merged` and withdraw every open request of that change, recording the reason and publishing `request.withdrawn`. Withdrawal MUST NOT be an answer, and a withdrawn request MUST refuse answers with `request-closed`.
+
+#### Scenario: Abandoned change withdraws its requests
+- **WHEN** `change.abandoned` is published for a change with one open question and one answered gate
+- **THEN** the question is withdrawn, one `request.withdrawn` is published, and the gate is unchanged
+
+#### Scenario: A request awaiting revision is withdrawn too
+- **WHEN** `change.abandoned` is published for a change whose Define gate awaits a revision after Request changes
+- **THEN** the gate is withdrawn
+
+#### Scenario: Merged change withdraws its requests
+- **WHEN** `change.merged` is published for a change with one open question
+- **THEN** the question is withdrawn
+
+### Requirement: Lists for the UI
+The service SHALL list the open requests of a project that do not await a revision (`listWaiting`) and every request of a change (its unit requests included), a unit or a Shaping, in every state including withdrawn (`listByItem`), each with one read of the request table and the fields a row shows (id, kind, subject, ask, why now, blocking, state, round, opened time), oldest first. Reading one request (`get`) SHALL return its content, state, rounds, thread, content version, claims with support, evidence resolutions and, for a gate, its findings, with one evidence resolution call carrying the distinct references of the evidence and the claims, and at most one findings call.
+
+#### Scenario: Waiting list in one query
+- **WHEN** a project has three open requests and one answered request and `listWaiting` is called
+- **THEN** it returns the three open ones oldest first, reading the request table once
+
+#### Scenario: Requests of a change
+- **WHEN** change `c1` has an answered gate, a withdrawn question and an open question about its unit `U3`, and `listByItem` is called for `c1` and for `U3`
+- **THEN** the first returns the three requests oldest first and the second only the unit question, each reading the request table once
+
+#### Scenario: One read for the dialog
+- **WHEN** a question with three evidence references (a requirement, a unit and a document) and two claims (one citing the document, one citing an issue), all resolvable by the fake resolver, is read
+- **THEN** the evidence resolver is called once with the four distinct references
+
+### Requirement: Gate and Stuck queries for changes
+The service SHALL report a gate approved for a change, phase and iteration only when a gate request with that origin is answered `approve`, and a phase iteration escalated when a Plan gate request with that origin exists in any state. It SHALL raise the Stuck request of the change-iterations cap idempotently per change and iteration count from the change's origin, the iteration count and the return reason given by the caller, with the ask naming the cap, the reason as why now, the change as evidence, the options `continue` (allows the return) and `stop`, and blocking if not answered; and report its answer as `allowing` (answered `continue`), `not-allowing` (answered `stop` or withdrawn) or `pending` (open). A withdrawn Plan gate SHALL still count as escalated for its iteration. It SHALL report, per change of a project, its open blocking requests as `open-request` status reasons with the ask as detail.
+
+#### Scenario: Approval counts only for its iteration
+- **WHEN** the Define gate of change `c1` in `define` iteration 1 is approved
+- **THEN** the gate is approved for `c1`, `define`, 1 and not for iteration 2
+
+#### Scenario: Stuck raised once
+- **WHEN** the Stuck request is raised twice for change `c1` at 4 iterations and then answered `continue`
+- **THEN** both raises return the same request id and its answer is `allowing`
+
+#### Scenario: Open blocking request is a status reason
+- **WHEN** change `c1` has one open blocking question and change `c2` has one open non-blocking question
+- **THEN** the reasons are `open-request` for `c1` only
+
+### Requirement: Request reference items
+The package SHALL provide an item source of kind `request` for the reference index that handles every request event and indexes the request with its version, the ask as title, the why now and option labels as text, its state, and the open flag set while it is open.
+
+#### Scenario: Answered request is indexed closed
+- **WHEN** a question is opened and answered with the item source attached
+- **THEN** the index has the request with its latest version, the ask as title and the open flag false
+
+### Requirement: Requests are stored and traced
+Requests, rounds and thread messages SHALL be stored in the module `requests` tables of the app store, every write SHALL use optimistic concurrency on the request version (a write that loses the race is re-decided once on the stored request), and events SHALL be published after commit. Every command and read SHALL run in a span `requests.<name>` with the request or project id, and refusals SHALL set `error.code`. Logs MUST carry ids and codes only, never the ask, notes or message text. The SQLite repository and the in-memory repository SHALL pass the same repository contract suite.
+
+#### Scenario: Concurrent answers
+- **WHEN** two answers to the same open request are submitted at once with the current content version
+- **THEN** exactly one succeeds, the other is `request-closed`, and one `request.answered` is published
+
+#### Scenario: Repositories pass the contract
+- **WHEN** `bun run test` runs
+- **THEN** the repository contract suite passes against the SQLite and in-memory repositories

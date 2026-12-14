@@ -20,9 +20,15 @@ export {
   type ReturnOutcome,
   type ReturnRequest,
 } from "./server/changes-service.ts";
-export type { ChangesServiceDeps } from "./server/deps.ts";
+export type { ChangeUnit, ChangesServiceDeps } from "./server/deps.ts";
 export {
   createChangeHolderSource,
   type ChangeHolder,
   type ChangeHolderSource,
 } from "./server/holder-source.ts";
+export {
+  InsertConflict,
+  appendContextInUnit,
+  createInUnit,
+  stagesInUnit,
+} from "./server/in-unit.ts";

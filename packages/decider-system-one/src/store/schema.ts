@@ -24,7 +24,15 @@ export interface EffortParamsTable {
   lower_margin: number;
 }
 
-/** Row of `decider_decisions`. `occurred_at` is ISO text; `failed_entries`, `answer` and `effort` are JSON text (`answer` NULL = absent). */
+/** Row of `decider_tier_params`; NULL `basic_max` / `frontier_min` = no such cut. */
+export interface TierParamsTable {
+  mode: string;
+  basic_max: number | null;
+  broad_max: number;
+  frontier_min: number | null;
+}
+
+/** Row of `decider_decisions`. `occurred_at` is ISO text; `failed_entries`, `answer`, `effort` and `tier` are JSON text (NULL = absent); `answered_by` NULL = absent. */
 export interface DecisionsTable {
   id: string;
   project_id: string;
@@ -39,11 +47,14 @@ export interface DecisionsTable {
   answer: string | null;
   reason: string;
   effort: string | null;
+  tier: string | null;
+  answered_by: string | null;
 }
 
 export interface DecidersTables {
   decider_entries: DeciderEntriesTable;
   decider_settings: DeciderSettingsTable;
   decider_effort_params: EffortParamsTable;
+  decider_tier_params: TierParamsTable;
   decider_decisions: DecisionsTable;
 }

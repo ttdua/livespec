@@ -1,7 +1,13 @@
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
-import type { DeciderEntriesTable, DecisionsTable, EffortParamsTable } from "./schema.ts";
+import type { TierParameters } from "../domain/tier-params.ts";
+import type {
+  DeciderEntriesTable,
+  DecisionsTable,
+  EffortParamsTable,
+  TierParamsTable,
+} from "./schema.ts";
 
 /** Row codecs: domain values to table rows. Reads go through `parse-stored.ts`. */
 export function entryToRow(e: DeciderEntry): DeciderEntriesTable {
@@ -26,6 +32,15 @@ export function parametersToRow(p: EffortParameters): EffortParamsTable {
   };
 }
 
+export function tierParametersToRow(p: TierParameters): TierParamsTable {
+  return {
+    mode: p.mode,
+    basic_max: p.basicMax ?? null,
+    broad_max: p.broadMax,
+    frontier_min: p.frontierMin ?? null,
+  };
+}
+
 export function decisionToRow(r: DecisionRecord): DecisionsTable {
   return {
     id: r.id,
@@ -41,5 +56,7 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     answer: r.answer === undefined ? null : JSON.stringify(r.answer),
     reason: r.reason,
     effort: r.effort === undefined ? null : JSON.stringify(r.effort),
+    tier: r.tier === undefined ? null : JSON.stringify(r.tier),
+    answered_by: r.answeredBy ?? null,
   };
 }

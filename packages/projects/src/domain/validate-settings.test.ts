@@ -44,6 +44,11 @@ describe("validateProjectSettingsPatch", () => {
   test("wrong type", () => {
     expect(projectPaths({ frontier: "yes" })).toEqual(["settings.frontier"]);
   });
+  test("allowTierDown must be a boolean", () => {
+    expect(projectPaths({ allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
+    const r = validateProjectSettingsPatch({ allowTierDown: true });
+    expect(r.ok && r.value).toEqual({ allowTierDown: true });
+  });
   test("non-object", () => {
     expect(projectPaths("x")).toEqual(["settings"]);
   });
@@ -105,6 +110,7 @@ describe("validateProjectSettings", () => {
     orchestratorModel: { agentId: "claude", modelId: "opus" },
     mode: "budget",
     frontier: true,
+    allowTierDown: true,
     planGate: "on-escalation",
     dependencyBlock: "build",
     specConcurrency: "detect",
@@ -135,6 +141,19 @@ describe("validateProjectSettings", () => {
   });
   test("non-object", () => {
     expect(paths(null)).toEqual(["settings"]);
+  });
+  test("a value without allowTierDown reads it as false", () => {
+    const { allowTierDown: _omit, ...legacy } = full;
+    const r = validateProjectSettings(legacy);
+    if (!r.ok) throw new Error("expected success");
+    expect(r.value.allowTierDown).toBe(false);
+  });
+  test("a non-boolean allowTierDown is still refused", () => {
+    expect(paths({ ...full, allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
+  });
+  test("a missing key other than allowTierDown is still required", () => {
+    const { workflowPack: _omit, ...partial } = full;
+    expect(paths(partial)).toEqual(["settings.workflowPack"]);
   });
 });
 

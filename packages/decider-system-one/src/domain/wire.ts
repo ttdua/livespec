@@ -102,6 +102,7 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       riskSignals: context.riskSignals,
     },
     questions: {
+      tier: choice("Which model tier fits this work best?", r.offeredTiers, "tier"),
       model: choice(
         "Which candidate model fits this work best?",
         r.candidates.map((c) => modelId(c.model)),
@@ -220,12 +221,26 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   if (!model.ok) return model;
   const effort = readChoice(answers, "effort", r.offeredEfforts);
   if (!effort.ok) return effort;
+  const tier =
+    answers["tier"] === undefined ? undefined : readChoice(answers, "tier", r.offeredTiers);
+  if (tier !== undefined && !tier.ok) return tier;
   const candidate = r.candidates[ids.indexOf(model.value.choice)];
   if (candidate === undefined) return invalid("model choice was not offered");
+  const modelProbabilities = model.value.probabilities;
   return validateSessionDecision(r, {
     model: candidate.model,
     effort: effort.value.choice,
     reason: REASON,
+    ...(tier === undefined ? {} : { tier: tier.value.choice }),
+    ...(tier?.value.probabilities === undefined
+      ? {}
+      : { tierProbabilities: tier.value.probabilities }),
+    ...(modelProbabilities === undefined
+      ? {}
+      : { modelProbabilities: ids.map((id) => modelProbabilities[id]) }),
+    ...(effort.value.probabilities === undefined
+      ? {}
+      : { effortProbabilities: effort.value.probabilities }),
   });
 }
 

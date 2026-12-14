@@ -15,6 +15,7 @@ import type {
   DecidersTables,
 } from "@livespec/decider-system-one/server";
 import type { ChangesService, ChangesTables } from "@livespec/changes";
+import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
@@ -38,11 +39,13 @@ import type { ReferenceSearch, ReferencesTables } from "@livespec/references/ser
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
+import type { RequestsService, RequestsTables } from "@livespec/requests";
+import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import type { McpOrigin, SessionPool } from "@livespec/session-pool/server";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
-import type { openStore, OutboxTables } from "@livespec/store";
+import type { EffectDispatcher, openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 import type {
   RetentionSweep,
@@ -69,7 +72,9 @@ export type AppDatabase = OutboxTables &
   DialogDraftsTables &
   VerifyTables &
   ChangesTables &
-  SessionsTables;
+  SessionsTables &
+  ShapingsTables &
+  RequestsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -111,6 +116,8 @@ export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
 export const ChangesToken = token<ChangesService>("Changes");
+export const ShapingsToken = token<ShapingsService>("Shapings");
+export const EffectDispatcherToken = token<EffectDispatcher>("EffectDispatcher");
 export const PacksToken = token<PacksService>("Packs");
 export const McpLibraryToken = token<McpLibrary>("McpLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");
@@ -122,3 +129,7 @@ export const InputDeliveryToken = token<InputDelivery>("InputDelivery");
 export const AgentSessionsToken = token<AcpAgentSessions>("AgentSessions");
 export const McpOriginToken = token<McpOrigin>("McpOrigin");
 export const SessionPoolToken = token<SessionPool>("SessionPool");
+export const RequestsToken = token<RequestsService>("Requests");
+export const UserAnswersToken = token<UserAnswers>("UserAnswers");
+/** Change-event subscriptions of the requests service; disposal unsubscribes. */
+export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");

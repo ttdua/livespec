@@ -15,7 +15,7 @@ const launched = async (id: Parameters<typeof stateOf>[1]) => {
 
 describe("assembly", () => {
   test("Livespec server is added with a token", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const id = await openOk(bed, mainRequest());
     await launched(id);
     const livespec = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
@@ -81,7 +81,7 @@ describe("assembly", () => {
   });
 
   test("Flag and inline skills", async () => {
-    bed = await createBed({ agent: { skillDelivery: "flag", command: "goose" } });
+    bed = await createBed({ agent: { skillDelivery: "flag", command: "goose" }, tier: "broad" });
     bed.skills.prepared = { skillPaths: ["/skills/a"], inlineText: '<skill name="a">text</skill>' };
     const flag = await openOk(
       bed,
@@ -96,7 +96,7 @@ describe("assembly", () => {
     await bed.pool.dispose();
     await bed.dispose();
 
-    bed = await createBed({ agent: { skillDelivery: "inline", command: "goose" } });
+    bed = await createBed({ agent: { skillDelivery: "inline", command: "goose" }, tier: "broad" });
     bed.skills.prepared = { skillPaths: [], inlineText: '<skill name="a">text</skill>' };
     const inline = await openOk(
       bed,
@@ -121,7 +121,7 @@ describe("assembly", () => {
   });
 
   test("Reviewer cannot write", async () => {
-    bed = await createBed();
+    bed = await createBed({ models: [{ id: "model-a", tier: "broad" }] });
     bed.mcp.plan = { mcpServers: [], tools: [], excludeTools: ["web_search"], skipped: [] };
     const id = await openOk(
       bed,
@@ -133,7 +133,7 @@ describe("assembly", () => {
   });
 
   test("Secret variable is not logged", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     bed.mcp.plan = {
       mcpServers: [
         { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: "s3cret" } },

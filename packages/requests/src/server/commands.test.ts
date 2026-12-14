@@ -1,0 +1,249 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf, type RequestId } from "@livespec/contracts";
+import type { EvidenceResolution, RequestOrigin, RequestSubject } from "../domain/request.ts";
+import type { EvidenceResolver } from "./ports.ts";
+import { createRequestsService } from "./requests-service.ts";
+import {
+  C1,
+  P1,
+  S1,
+  U3,
+  answerStored,
+  codeOf,
+  doc,
+  gate,
+  must,
+  present,
+  question,
+  setupRequests,
+  withdrawStored,
+  type Harness,
+} from "./test-support.ts";
+
+let h: Harness;
+beforeEach(async () => {
+  h = await setupRequests();
+});
+afterEach(() => h.dispose());
+
+const finding = (id: string, open: boolean, disposition?: string) => ({
+  id,
+  title: `finding ${id}`,
+  severity: "minor",
+  open,
+  ...(disposition === undefined ? {} : { disposition }),
+});
+const specReview = (iteration = 1) =>
+  ({ changeId: C1, phaseId: "define", iteration, review: "spec" }) as const;
+const planReview = (iteration = 1) =>
+  ({ changeId: C1, phaseId: "plan", iteration, review: "plan" }) as const;
+
+const stored = (id: RequestId) => h.repo().get(id);
+const allOpen = async () => h.repo().listWaiting(P1);
+
+describe("open", () => {
+  test("stores the question open and publishes request.opened", async () => {
+    const r = must(await h.service.open(question()));
+    expect(r.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect([r.round, r.revision, r.version]).toEqual([1, 1, 1]);
+    expect(r.asker).toBe(S1);
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.bus.published).toHaveLength(1);
+    expect(h.bus.published[0]).toMatchObject({
+      type: "request.opened",
+      projectId: P1,
+      payload: { requestId: r.id, kind: "question", changeId: C1 },
+    });
+    expect(h.tracer.spans[0]).toMatchObject({
+      name: "requests.open",
+      attributes: { "project.id": P1, "request.id": r.id },
+    });
+  });
+
+  test("the same key returns the same request and publishes once", async () => {
+    const first = must(await h.service.open(question({ key: "k1" })));
+    const second = must(await h.service.open(question({ key: "k1" })));
+    expect(second.id).toBe(first.id);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+  });
+
+  test("a unit question keeps its subject and origin", async () => {
+    const subject: RequestSubject = { kind: "change", changeId: C1, unitId: U3 };
+    const origin: RequestOrigin = {
+      phaseId: "build",
+      phaseKind: "build",
+      iteration: 2,
+      unitId: U3,
+      attempt: 1,
+    };
+    const r = must(await h.service.open(question({ subject, origin })));
+    const back = present(await stored(r.id), "stored request");
+    expect(back.subject).toEqual(subject);
+    expect(back.origin).toEqual(origin);
+  });
+
+  test("a ship gate is stored with the single approve option", async () => {
+    const r = must(await h.service.open(gate("ship-gate")));
+    expect(r.content.options.map((o) => o.id)).toEqual(["approve"]);
+    expect(h.findings.calls).toEqual([]);
+  });
+
+  test("an unresolved unit is listed alone and nothing is stored", async () => {
+    const unit = { kind: "unit", id: "U9", version: 1 } as const;
+    const requirement = { kind: "requirement", id: "R1", version: 1 } as const;
+    h.evidence.set(unit, "missing");
+    const r = await h.service.open(question({}, { evidence: [requirement, unit] }));
+    expect(codeOf(r)).toBe("unresolved-evidence");
+    expect(!r.ok && r.error.details).toEqual({ references: ["ref:unit/U9@1"] });
+    expect(await allOpen()).toEqual([]);
+    expect(h.bus.published).toEqual([]);
+    expect(h.tracer.spans[0]?.attributes["error.code"]).toBe("unresolved-evidence");
+  });
+
+  test("a changed reference counts as resolved", async () => {
+    h.evidence.set(doc(), "changed", 4);
+    expect((await h.service.open(question())).ok).toBe(true);
+  });
+
+  test("a define gate with an open spec finding is refused and nothing is stored", async () => {
+    h.findings.set(specReview(), [finding("f1", false), finding("f2", true)]);
+    const r = await h.service.open(gate("define-gate"));
+    expect(codeOf(r)).toBe("open-findings");
+    expect(!r.ok && r.error.details).toEqual({ findings: [finding("f2", true)] });
+    expect(h.findings.calls).toEqual([specReview()]);
+    expect(await allOpen()).toEqual([]);
+  });
+
+  test("a plan gate with an open plan finding is refused", async () => {
+    h.findings.set(planReview(), [finding("f1", true)]);
+    expect(codeOf(await h.service.open(gate("plan-gate")))).toBe("open-findings");
+    expect(h.findings.calls).toEqual([planReview()]);
+  });
+
+  test("a plan gate without a plan review opens", async () => {
+    expect((await h.service.open(gate("plan-gate"))).ok).toBe(true);
+  });
+
+  test("a second gate of the same origin is refused with the open gate's id", async () => {
+    const first = must(await h.service.open(gate("define-gate")));
+    const second = await h.service.open(gate("define-gate"));
+    expect(codeOf(second)).toBe("gate-already-open");
+    expect(!second.ok && second.error.details).toEqual({ requestId: first.id });
+    expect((await h.service.open(gate("define-gate", 2))).ok).toBe(true);
+  });
+
+  test("a new gate opens after the first is answered", async () => {
+    const first = must(await h.service.open(gate("define-gate")));
+    await answerStored(h, first.id, "approve");
+    const next = must(await h.service.open(gate("define-gate")));
+    expect(next.id).not.toBe(first.id);
+  });
+
+  test("a new gate opens after the first is withdrawn", async () => {
+    const first = must(await h.service.open(gate("define-gate")));
+    await withdrawStored(h, first.id);
+    expect((await h.service.open(gate("define-gate"))).ok).toBe(true);
+  });
+
+  test("the idempotency key wins over gate-already-open", async () => {
+    const first = must(await h.service.open(gate("define-gate", 1, { key: "g" })));
+    const again = must(await h.service.open(gate("define-gate", 1, { key: "g" })));
+    expect(again.id).toBe(first.id);
+  });
+
+  test("an invalid request is refused before any port call", async () => {
+    const r = await h.service.open(question({}, { ask: "" }));
+    expect(codeOf(r)).toBe("incomplete-request");
+    expect(h.evidence.calls).toEqual([]);
+  });
+});
+
+describe("revise", () => {
+  const newContent = (ask = "Which port?") => ({
+    ask,
+    whyNow: "Blocks the build",
+    evidence: [doc("d2")],
+    options: [{ id: "a", label: "Socket", consequence: "uses socket" }],
+    ifNotAnswered: { blocking: true, onLater: "waits" },
+  });
+
+  test("the asker revises an open round and request.revised is published", async () => {
+    const r = must(await h.service.open(question()));
+    const next = must(await h.service.revise(r.id, newContent(), { sessionId: S1 }));
+    expect([next.round, next.revision, next.version]).toEqual([1, 2, 2]);
+    expect(next.content.ask).toBe("Which port?");
+    expect(await stored(r.id)).toEqual(next);
+    expect((await h.repo().rounds(r.id)).map((x) => x.content.ask)).toEqual(["Which port?"]);
+    expect(h.bus.published.at(-1)).toMatchObject({
+      type: "request.revised",
+      payload: { requestId: r.id, round: 1, revision: 2 },
+    });
+  });
+
+  test("an unresolvable reference is refused and nothing changes", async () => {
+    const r = must(await h.service.open(question()));
+    h.evidence.set(doc("d2"), "missing");
+    const res = await h.service.revise(r.id, newContent(), { sessionId: S1 });
+    expect(codeOf(res)).toBe("unresolved-evidence");
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+  });
+
+  test("another session is refused not-the-asker", async () => {
+    const r = must(await h.service.open(question()));
+    const res = await h.service.revise(r.id, newContent(), { sessionId: idOf("session", "s2") });
+    expect(codeOf(res)).toBe("not-the-asker");
+  });
+
+  test("a gate revision runs the findings check again", async () => {
+    const r = must(await h.service.open(gate("define-gate")));
+    h.findings.set(specReview(), [finding("f1", true)]);
+    const res = await h.service.revise(r.id, newContent(), { application: true });
+    expect(codeOf(res)).toBe("open-findings");
+  });
+
+  test("an unknown id is request-not-found", async () => {
+    const res = await h.service.revise(idOf("request", "nope"), newContent(), {
+      application: true,
+    });
+    expect(codeOf(res)).toBe("request-not-found");
+  });
+});
+
+describe("reply", () => {
+  test("the asker's reply is stored in the thread without changing the request", async () => {
+    const r = must(await h.service.open(question()));
+    const m = must(await h.service.reply(r.id, S1, "because"));
+    expect(m).toMatchObject({ seq: 1, author: "agent", text: "because" });
+    expect(await h.repo().thread(r.id)).toEqual([m]);
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.inputs.inputs).toEqual([]);
+  });
+
+  test("another session is refused", async () => {
+    const r = must(await h.service.open(question()));
+    expect(codeOf(await h.service.reply(r.id, idOf("session", "s2"), "x"))).toBe("not-the-asker");
+  });
+});
+
+test("the service has no answering command", () => {
+  const keys = Object.keys(h.service);
+  for (const name of ["answer", "requestChanges", "discuss"]) expect(keys).not.toContain(name);
+});
+
+test("a resolver that queries the same store does not deadlock (ports outside the unit)", async () => {
+  const real = h.evidence;
+  const sameStore: EvidenceResolver = {
+    async resolveMany(projectId, refs): Promise<readonly EvidenceResolution[]> {
+      await h.store.db.selectFrom("request").select("id").execute();
+      return real.resolveMany(projectId, refs);
+    },
+  };
+  const service = createRequestsService({
+    ...h.deps,
+    evidence: sameStore,
+  });
+  const r = must(await service.open(gate("define-gate")));
+  must(await service.revise(r.id, gate("define-gate").content, { application: true }));
+  expect((await service.get(r.id)).ok).toBe(true);
+}, 2000);

@@ -13,6 +13,7 @@ import { decidersMigrations } from "./migrations.ts";
 import { sqliteDeciderStore } from "./sqlite-store.ts";
 import type { DecidersTables } from "./schema.ts";
 import { defined } from "../testing/defined.ts";
+import { buildKit, context, rulesSession, sessionRequest } from "../testing/service-kit.ts";
 
 type Db = OutboxTables & DecidersTables;
 
@@ -92,6 +93,47 @@ describe("sqlite decider store specifics", () => {
       .where("id", "=", "odd-level")
       .execute();
     await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-level/);
+  });
+
+  test("a stored tier with an unknown rule makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-rule"));
+    const tier = JSON.stringify({
+      offeredTiers: ["basic"],
+      cutPoints: { mode: "standard", broadMax: 1 },
+      requested: "basic",
+      rule: "bogus",
+    });
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ tier })
+      .where("id", "=", "odd-rule")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-rule/);
+  });
+
+  test("a stored tier that is not JSON makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-tier"));
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ tier: "{not json" })
+      .where("id", "=", "odd-tier")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/decision odd-tier/);
+  });
+
+  test("a corrupt tier parameter row makes the session decision return store-failed", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.seed();
+    await store.db
+      .updateTable("decider_tier_params")
+      .set({ broad_max: Number.POSITIVE_INFINITY })
+      .where("mode", "=", "standard")
+      .execute();
+    const k = await buildKit({ store: sqlite, entryIds: ["A"] });
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    expect(!r.ok && r.error.code).toBe("store-failed");
   });
 
   test("an unknown stored strategy makes getStrategy throw", async () => {

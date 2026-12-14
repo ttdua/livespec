@@ -78,7 +78,13 @@ const setPriority = (n: string, priority: Priority) =>
 
 describe("slot order", () => {
   test("Running change goes before a new change", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("x");
     await runningChange("z");
     const release = await holdSlot();
@@ -97,7 +103,13 @@ describe("slot order", () => {
   });
 
   test("Priority orders a tier", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("a", "normal");
     await runningChange("b", "urgent");
     const release = await holdSlot();
@@ -110,7 +122,13 @@ describe("slot order", () => {
   });
 
   test("Paused change waits", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("x");
     const release = await holdSlot();
     const created = createdOrder();
@@ -126,7 +144,13 @@ describe("slot order", () => {
   });
 
   test("Priority change reaches waiting sessions", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("a");
     await runningChange("b");
     const release = await holdSlot();
@@ -140,7 +164,13 @@ describe("slot order", () => {
   });
 
   test("A launch opened while the change is paused waits until it is resumed", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("x");
     await publish("change.paused", "x");
     const created = createdOrder();
@@ -153,7 +183,13 @@ describe("slot order", () => {
   });
 
   test("A session opened after a priority change inherits it", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     await runningChange("a");
     await runningChange("b");
     await setPriority("b", "urgent");
@@ -168,7 +204,13 @@ describe("slot order", () => {
   });
 
   test("A replacement main session of a paused change is held", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     const main = await runningChange("x");
     await publish("change.paused", "x");
     const next = await bed.pool.replace(main, 2);
@@ -176,7 +218,13 @@ describe("slot order", () => {
   });
 
   test("a wake of a running change goes before a launch of a new change", async () => {
-    bed = await createBed({ totalSessions: 1 });
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+      totalSessions: 1,
+    });
     const main = await runningChange("x");
     const release = await holdSlot();
     const created = createdOrder();
