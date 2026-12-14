@@ -37,7 +37,13 @@ test("Usage page / Choose a window", async ({ app, agent, screen, browser }) => 
 
 test("Stacked daily chart / Totals equal the sum of the chart", async ({ app, screen }) => {
   await app.open("/usage");
-  await expect(screen.getByRole("group", "Daily usage")).toBeVisible();
+  const chart = screen.getByRole("group", "Daily usage");
+  await expect(chart).toBeVisible();
+  // bars of the 7d window: 1 day ago $7.00 (+ 1 unpriced), 2 days ago $2.00, 3 days ago $1.00; 7 + 2 + 1 = 10
+  await expect(chart.getByRole("img")).toHaveCount(3);
+  await expect(chart.getByRole("img", /: \$7\.00/)).toHaveCount(1);
+  await expect(chart.getByRole("img", /: \$2\.00/)).toHaveCount(1);
+  await expect(chart.getByRole("img", /: \$1\.00/)).toHaveCount(1);
   await expect(screen.getByRole("definition").filter({ hasText: "$10.00" }).first()).toBeVisible();
 });
 
@@ -53,9 +59,10 @@ test("Unpriced usage is labelled / Unpriced model is labelled", async ({
   await expect(browser).toHaveURL(/view=breakdown/);
   await agent.act("Choose model in the Break down by selector");
   await expect(browser).toHaveURL(/by=model/);
-  await expect(
-    screen.getByRole("row").filter({ hasText: "fixture-c/unpriced" }).first(),
-  ).toContainText("Unpriced");
+  const row = screen.getByRole("row").filter({ hasText: "fixture-c/unpriced" }).first();
+  await expect(row).toContainText("Unpriced");
+  await expect(row.getByRole("cell", "1")).toBeVisible();
+  await expect(row).not.toContainText("$0.00");
 });
 
 test("Breakdown view / Break down by model", async ({ app, agent, screen, browser }) => {
@@ -64,7 +71,9 @@ test("Breakdown view / Break down by model", async ({ app, agent, screen, browse
   await expect(browser).toHaveURL(/by=model/);
   await expect(screen.getByRole("row").filter({ hasText: "fixture-a/m1" }).first()).toBeVisible();
   await expect(screen.getByRole("row").filter({ hasText: "fixture-b/m2" }).first()).toBeVisible();
-  await expect(screen.getByRole("row").filter({ hasText: "Total" }).first()).toBeVisible();
+  await expect(screen.getByRole("row").filter({ hasText: "Total" }).first()).toContainText(
+    "$10.00",
+  );
 });
 
 test("Breakdown view / Records without the attribute", async ({ app, agent, screen, browser }) => {
@@ -76,5 +85,7 @@ test("Breakdown view / Records without the attribute", async ({ app, agent, scre
 
 test("Workflow metrics / Metrics follow the window", async ({ app, screen }) => {
   await app.open("/usage");
-  await expect(screen.getByRole("definition").filter({ hasText: "$3.00" }).first()).toBeVisible();
+  await expect(screen.getByRole("region", "Cost")).toContainText(
+    /Cost per merged change\s*\$3\.00/,
+  );
 });

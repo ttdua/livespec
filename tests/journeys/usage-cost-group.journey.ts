@@ -8,6 +8,7 @@ beforeEach(async ({ app, browser }) => {
   await seedUsage(browser);
 });
 
+// The change dialog belongs to #56; no product entry point exists yet, so open the fixture dialog by URL.
 test("Cost group / Cost group of a change", async ({ app, screen }) => {
   await app.open("/?d=fixture:cost-c");
   const group = screen.getByRole("dialog").last();

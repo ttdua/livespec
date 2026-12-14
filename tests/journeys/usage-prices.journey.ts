@@ -57,7 +57,9 @@ test("Price settings / Refused rate is shown on its field", async ({ app, agent,
     "In the price override form set Model id to {model}, Input to {input} and Output, Cache read and Cache write to {rate}, then click Set price",
     { params: { model: "fixture-z/refused", input: "-1", rate: "1" } },
   );
-  await expect(screen.getByRole("alert")).toContainText("must be a finite number of at least 0");
+  const input = screen.getByRole("spinbutton", /^Input/);
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAccessibleName(/must be a finite number of at least 0/);
   await expect(screen.getByText(/fixture-z\/refused: input/)).toHaveCount(0);
 });
 
