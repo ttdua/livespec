@@ -34,14 +34,14 @@ export const WINDOW_SIZE = 200;
 export const WINDOW_MIN = 100;
 
 // Score at the 1-based position for `percent` of n, in whole-percent integer math.
-function quantileAt(sorted: readonly number[], percent: number): number {
+export function quantileAt(sorted: readonly number[], percent: number): number {
   const n = sorted.length;
   const pos = Math.min(Math.max(Math.floor((percent * n + 50) / 100), 1), n);
   return sorted[pos - 1] ?? Infinity;
 }
 
 // Lowest score above `broadMax` whose count at or above it fits the cap.
-function frontierCut(sorted: readonly number[], broadMax: number, cap: number): number {
+export function frontierCut(sorted: readonly number[], broadMax: number, cap: number): number {
   const limit = Math.floor((cap * sorted.length) / 100);
   if (limit <= 0) return Infinity;
   const above = sorted.filter((score) => score > broadMax);
