@@ -171,15 +171,27 @@ Changing project settings SHALL only write the project's rows and publish the `p
 - **THEN** the handler receives exactly one event, of type `project.settings-changed`
 
 ### Requirement: App settings defaults
-App settings SHALL consist of `projectsRoot` (an absolute path) and `limits` with `totalSessions` and `shapingSessions`, integers of at least 1, `shapingSessions` at most `totalSessions`. Defaults MUST be `projectsRoot` `<home>/ls_projects` (`<home>` an absolute path given by the caller; a relative one is refused), `totalSessions` 8 and `shapingSessions` 2. Ensuring app settings SHALL store the defaults as version 1 only when none are stored.
+App settings SHALL consist of `projectsRoot` (an absolute path), `limits` with `totalSessions` and `shapingSessions`, integers of at least 1, `shapingSessions` at most `totalSessions`, and `reviewerIndependence`, a boolean that turns on the rule "reviewer avoids the implementer's model" of the decider rules. Defaults MUST be `projectsRoot` `<home>/ls_projects` (`<home>` an absolute path given by the caller; a relative one is refused), `totalSessions` 8, `shapingSessions` 2 and `reviewerIndependence` `false`. Ensuring app settings SHALL store the defaults as version 1 only when none are stored. A stored app settings value without `reviewerIndependence` SHALL read as `reviewerIndependence` `false`; a stored non-boolean value MUST make the read throw, as for any other invalid stored setting.
 
 #### Scenario: Defaults on first start
 - **WHEN** app settings are ensured with home `/home/u` on an empty database
-- **THEN** the app settings are version 1 with `projectsRoot` `/home/u/ls_projects`, `totalSessions` 8 and `shapingSessions` 2
+- **THEN** the app settings are version 1 with `projectsRoot` `/home/u/ls_projects`, `totalSessions` 8, `shapingSessions` 2 and `reviewerIndependence` `false`
 
 #### Scenario: Stored settings survive a restart
 - **WHEN** the projects root is changed to `/data/projects` and app settings are then ensured again with home `/home/u`
 - **THEN** `projectsRoot` is still `/data/projects`
+
+#### Scenario: Changed independence survives ensuring again
+- **WHEN** `reviewerIndependence` is changed to `true` and app settings are then ensured again with home `/home/u`
+- **THEN** `reviewerIndependence` is still `true`
+
+#### Scenario: Stored settings from before the independence setting
+- **WHEN** the stored app settings value holds `projectsRoot` and `limits` but no `reviewerIndependence`
+- **THEN** reading the app settings returns `reviewerIndependence` `false` and the other values unchanged
+
+#### Scenario: Stored non-boolean independence fails the read
+- **WHEN** the stored app settings value holds `reviewerIndependence` `"yes"`
+- **THEN** reading the app settings throws an error starting with `corrupt app settings` that names `settings.reviewerIndependence`
 
 #### Scenario: Relative home is refused
 - **WHEN** app settings are ensured with home `home/u` on an empty database
@@ -195,6 +207,14 @@ Changing app settings SHALL take the expected current version and a partial set 
 #### Scenario: Shaping limit above the total is refused
 - **WHEN** app settings are changed with `shapingSessions` 9 while `totalSessions` is 8
 - **THEN** the change is refused with an issue at path `settings.limits.shapingSessions`
+
+#### Scenario: Non-boolean independence is refused
+- **WHEN** app settings are changed with `reviewerIndependence` `"yes"`
+- **THEN** the change is refused with an issue at path `settings.reviewerIndependence`
+
+#### Scenario: Independence change is versioned and announced
+- **WHEN** app settings at version 1 are changed with `reviewerIndependence` `true` and expected version 1
+- **THEN** app settings are version 2 with `reviewerIndependence` `true`, the history entry for version 2 names `reviewerIndependence` as changed, and one `app.settings-changed` event is published with version 2 and changed `["reviewerIndependence"]`
 
 #### Scenario: Limit change stores a new version
 - **WHEN** app settings at version 1 are changed with `totalSessions` 12 and expected version 1
