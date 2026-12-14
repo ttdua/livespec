@@ -10,8 +10,8 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `acp/turns.test.ts` (`SessionTurns` scripted IO): failing tests for `started-new-turn` while the prompt runs (result `steered`, no inbox entry, no second prompt, one `turn-ended`) and after the prompt returned (result `steered`, one `warning` update, no `turn-started`, no prompt), and that steering stays on after `prompt-required` and `started-new-turn`
-- [ ] 2.2 `acp/turns.ts` `#accept` / `#steer`: handle the three outcomes per design D3 and D4
+- [x] 2.1 `acp/turns.test.ts` (`SessionTurns` scripted IO): failing tests for `started-new-turn` while the prompt runs (result `steered`, no inbox entry, no second prompt, one `turn-ended`) and after the prompt returned (result `steered`, one `warning` update, no `turn-started`, no prompt), and that steering stays on after `prompt-required` and `started-new-turn`
+- [x] 2.2 `acp/turns.ts` `#accept` / `#steer`: handle the three outcomes per design D3 and D4
 
 ## 3. Profiles and the fake agent on the real wire
 
