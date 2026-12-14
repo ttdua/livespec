@@ -54,19 +54,29 @@ const unitsGroup = (m: WorkflowMetrics): MetricGroup => ({
   ],
 });
 
-/** Counts carry no "no data" of their own: a window without any usage or review facts has none. */
-const hasReviewData = (m: WorkflowMetrics): boolean =>
+/** Counts carry no "no data" of their own: a window without any usage record or workflow fact has none. */
+const hasWindowData = (m: WorkflowMetrics): boolean =>
   m.stuckCount > 0 ||
   m.findingsPerReview !== undefined ||
+  m.findingsPerPersona.length > 0 ||
   m.decider.length > 0 ||
   m.costPerPhase.length > 0 ||
   m.costPerChange.length > 0 ||
-  m.units.costPerUnit.length > 0;
+  m.costPerMergedChange !== "none" ||
+  m.units.costPerUnit.length > 0 ||
+  m.units.costPerRound.length > 0 ||
+  m.units.byBuilder.length > 0 ||
+  m.cache.byRole.length > 0 ||
+  m.cache.byModel.length > 0 ||
+  Object.keys(m.tierMix.actual).length > 0 ||
+  m.timePerPhaseMs.length > 0 ||
+  m.waiting.answered > 0 ||
+  m.waiting.open.length > 0;
 
 const reviewsGroup = (m: WorkflowMetrics): MetricGroup => ({
   title: "Reviews and decider",
   rows: [
-    { label: "Stuck units", value: hasReviewData(m) ? String(m.stuckCount) : NO_DATA },
+    { label: "Stuck units", value: hasWindowData(m) ? String(m.stuckCount) : NO_DATA },
     { label: "Findings per review", value: number(m.findingsPerReview) },
     ...listRows("Findings per persona", m.findingsPerPersona, (p) => ({
       label: `Persona ${p.persona ?? NONE}`,

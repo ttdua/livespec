@@ -12,7 +12,7 @@ test("Usage page / Open the Usage page", async ({ app, agent, screen, browser })
   await app.open("/");
   await agent.act("Click the link Usage");
   await expect(browser).toHaveURL(/\/usage$/);
-  await expect(screen.getByRole("tab", "Cost")).toHaveAttribute("aria-selected", "true");
+  await expect(screen.getByRole("button", "Cost")).toHaveAttribute("aria-pressed", "true");
   await expect(screen.getByRole("button", "7d")).toHaveAttribute("aria-pressed", "true");
   await expect(screen.getByText("Costs are API-equivalent estimates, not a bill.")).toBeVisible();
 });

@@ -26,16 +26,18 @@
   list: { message: string }[] | undefined,
   name: string,
 )}
-  <label class="flex flex-col text-xs">
-    {label}
-    <input
-      {...props}
-      class={inputClass}
-      aria-invalid={list === undefined ? undefined : "true"}
-      aria-describedby={list === undefined ? undefined : `${id}-${name}-0`}
-    />
+  <div class="flex flex-col text-xs">
+    <label class="flex flex-col">
+      {label}
+      <input
+        {...props}
+        class={inputClass}
+        aria-invalid={list === undefined ? undefined : "true"}
+        aria-describedby={list === undefined || list.length === 0 ? undefined : `${id}-${name}-0`}
+      />
+    </label>
     {@render issues(list, `${id}-${name}`)}
-  </label>
+  </div>
 {/snippet}
 
 <section class="flex flex-col gap-4" aria-labelledby="{id}-title">

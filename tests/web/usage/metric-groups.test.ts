@@ -37,6 +37,14 @@ test("no merged change reads No data; merged cost is shown", () => {
   );
 });
 
+test("a stuck count of zero reads 0 once any other group has data", () => {
+  const withCache = {
+    ...empty,
+    cache: { byRole: [{ role: "implementer" as const }], byModel: [] },
+  };
+  expect(metricGroups(withCache)[2]?.rows[0]).toEqual({ label: "Stuck units", value: "0" });
+});
+
 test("a stuck count shows once there is data", () => {
   const rows = metricGroups({ ...empty, stuckCount: 2 })[2]?.rows;
   expect(rows?.[0]).toEqual({ label: "Stuck units", value: "2" });

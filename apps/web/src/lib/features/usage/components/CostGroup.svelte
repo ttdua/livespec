@@ -15,8 +15,7 @@
 <section aria-labelledby="cost-group-{changeId}" class="flex flex-col gap-2 text-sm">
   <h3 id="cost-group-{changeId}" class="font-medium">Cost</h3>
   <svelte:boundary>
-    {const cost = await view.cost}
-    {const breakdown = await view.breakdown}
+    {const [cost, breakdown] = await Promise.all([view.cost, view.breakdown])}
     {#if cost.status === "ok"}
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt>Total so far</dt>

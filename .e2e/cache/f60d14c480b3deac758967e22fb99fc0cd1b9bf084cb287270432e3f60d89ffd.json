@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:49:55.894Z",
+  "createdAt": "2026-12-14T05:23:42.655Z",
   "payload": {
     "actions": [
       {
@@ -79,7 +79,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Model id to fixture-z/refused, Input to -1, and Output, Cache read, and Cache write to 1; clicked Set price. The form refused the negative input and shows “must be a finite number of at least 0” on the Input field.",
+    "summary": "The recorded Set price submission left the form showing Model id fixture-z/refused and Input -1 with the validation alert “must be a finite number of at least 0”; no refused-price entry was added. The requested interaction was executed, and the invalid Input was refused on its field.",
     "startPath": "/usage",
     "endPath": "/usage",
     "endAnchors": [
@@ -94,7 +94,7 @@
       },
       {
         "role": "spinbutton",
-        "name": "Input must be a finite number of at least 0",
+        "name": "Input",
         "value": "-1"
       },
       {
@@ -135,7 +135,7 @@
         "name": "Cache write"
       }
     ],
-    "endWaitMs": 12697,
+    "endWaitMs": 10121,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

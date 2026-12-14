@@ -1,14 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:45:52.431Z",
+  "createdAt": "2026-12-14T05:22:57.543Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap tab \"Tokens\"",
+        "summary": "tap button \"Tokens\" in \"Cost\"",
         "target": {
-          "role": "tab",
-          "name": "Tokens"
+          "role": "button",
+          "name": "Tokens",
+          "within": "Cost"
         }
       }
     ],
@@ -28,18 +29,18 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Tokens tab; Tokens is now selected and token usage metrics are displayed.",
+    "summary": "Clicked the Tokens tab. Tokens is now pressed, and the usage view shows token totals including uncached input, output, cache read, cache write, and cache hit rate.",
     "startPath": "/usage",
     "endPath": "/usage?view=tokens",
     "endAnchors": [
       {
-        "role": "tab",
+        "role": "button",
         "name": "Cost"
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Tokens",
-        "states": ["selected"]
+        "states": ["pressed"]
       },
       {
         "text": "Uncached input"
@@ -63,12 +64,12 @@
     ],
     "goneAnchors": [
       {
-        "role": "tab",
+        "role": "button",
         "name": "Cost",
-        "states": ["selected"]
+        "states": ["pressed"]
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Tokens"
       },
       {
@@ -93,7 +94,7 @@
         "name": "fixture-c"
       }
     ],
-    "endWaitMs": 12534,
+    "endWaitMs": 12378,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
