@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { testAppConfig } from "@livespec/config/testing";
+import type { Scope } from "@livespec/di";
+import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
+import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
+import {
+  devFixtureAdapters,
+  fixtureHandles,
+} from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
+import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
+import {
+  AppSettingsToken,
+  CloneJobsToken,
+  ConnectionsViewToken,
+  EnvironmentProbeToken,
+  ModelPoolsToken,
+  ProjectsToken,
+  RepositorySearchToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+
+let dir = "";
+let app: Scope | undefined;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "livespec-fixture-"));
+});
+afterEach(async () => {
+  await app?.dispose();
+  app = undefined;
+  await rm(dir, { recursive: true, force: true });
+});
+
+const config = () =>
+  testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "livespec.db") } });
+
+async function composeWith(env: Record<string, string>): Promise<Scope> {
+  const { dialogItemSources, attention, ...overrides } = devFixtureAdapters(env);
+  app = await composeApp(config(), {
+    home: "/home/u",
+    env: {},
+    keychain: new InMemoryKeychain(),
+    ui: { dialogItemSources, attention },
+    ...overrides,
+  });
+  return app;
+}
+
+const wait = async (probe: () => boolean | Promise<boolean>): Promise<void> => {
+  for (let i = 0; i < 200; i++) {
+    if (await probe()) return;
+    await Bun.sleep(10);
+  }
+  throw new Error("timed out");
+};
+
+describe("fixture modes", () => {
+  test("flag off: only the dialog fixtures, no adapter override", () => {
+    const adapters = devFixtureAdapters({});
+    expect(Object.keys(adapters).toSorted()).toEqual(["attention", "dialogItemSources"]);
+    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(2);
+  });
+
+  test("flag on: every override is present", () => {
+    const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
+    expect(Object.keys(adapters).toSorted()).toEqual([
+      "attention",
+      "dialogItemSources",
+      "environment",
+      "forge",
+      "forgeFactories",
+      "git",
+      "modelRegistry",
+      "wrapProjects",
+    ]);
+  });
+
+  test("flag off: the composed app probes the real machine, not the fixture", async () => {
+    const scope = await composeWith({});
+    fixtureHandles().environment.setGitOutput("git version 0.0.1");
+    const real = await scope.resolve(EnvironmentProbeToken).gitVersion();
+    expect(real).not.toBe("git version 0.0.1");
+    fixtureHandles().environment.reset();
+  });
+
+  test("flag on: seeds drive the composed app and reset restores the fresh state", async () => {
+    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+    const handles = fixtureHandles();
+    await resetFixtureState(scope, handles);
+
+    expect(await scope.resolve(EnvironmentProbeToken).gitVersion()).toBe("git version 2.45.1");
+    handles.forge.seedAccounts({ github: ["bob"], gitea: [] });
+    const ref = "github:github.com:bob";
+    const view = scope.resolve(ConnectionsViewToken);
+    const connected = await view.connect(ref);
+    expect(connected.ok).toBe(true);
+    handles.models.add("anthropic/claude-opus-5");
+    const model = await scope
+      .resolve(ModelPoolsToken)
+      .addOrchestratorModel("anthropic/claude-opus-5");
+    expect(model.ok).toBe(true);
+    for (const url of handles.forge.addRepositories(ref, [{ name: "acme/api" }])) {
+      handles.git.know(url);
+    }
+    handles.git.setBehaviour("pause-at:40");
+
+    const found = await scope
+      .resolve(RepositorySearchToken)
+      .search({ connection: ref, text: "api" });
+    expect(found.ok && found.value.length).toBe(1);
+    const added = await scope.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: ref,
+      orchestratorModel: { agentId: "pi-ai", modelId: "anthropic/claude-opus-5" },
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    const connection = (await view.list()).connections.find((c) => c.ref === ref);
+    if (connection === undefined) throw new Error("connection vanished");
+    const jobs = scope.resolve(CloneJobsToken);
+    jobs.start(added.value, connection);
+    await wait(() => jobs.state(added.value.id)?.percent === 40);
+    expect(handles.counters.snapshot().tokenReads).toBeGreaterThan(0);
+
+    await resetFixtureState(scope, handles);
+    expect(handles.counters.snapshot()).toEqual({
+      ghCalls: 0,
+      scopeChecks: 0,
+      tokenReads: 0,
+      projectLists: 0,
+    });
+
+    expect(jobs.state(added.value.id)).toBeUndefined();
+    expect(await scope.resolve(ProjectsToken).list()).toEqual([]);
+    expect(await scope.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
+    expect((await view.list()).connections).toEqual([]);
+    expect((await view.accounts()).accounts).toEqual([]);
+    expect((await scope.resolve(AppSettingsToken).get()).value.projectsRoot).toBe(
+      "/home/u/ls_projects",
+    );
+  });
+
+  test("projectLists counts ProjectService.list calls", async () => {
+    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+    const handles = fixtureHandles();
+    handles.counters.reset();
+    await scope.resolve(ProjectsToken).list();
+    await scope.resolve(ProjectsToken).list();
+    expect(handles.counters.snapshot().projectLists).toBe(2);
+  });
+});

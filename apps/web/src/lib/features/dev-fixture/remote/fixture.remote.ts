@@ -13,7 +13,25 @@ import {
   maxValue,
 } from "valibot";
 import { watchItems } from "#lib/features/dialogs/index.ts";
-import { EventBusToken, IdGeneratorToken, ProjectsToken } from "#lib/server/composition/tokens.ts";
+import {
+  ConnectionsViewToken,
+  EventBusToken,
+  IdGeneratorToken,
+  ModelPoolsToken,
+  ProjectsToken,
+  RepositorySearchToken,
+} from "#lib/server/composition/tokens.ts";
+import {
+  seedAccountsSchema,
+  seedCloneSchema,
+  seedConnectionSchema,
+  seedEnvironmentSchema,
+  seedOrchestratorModelSchema,
+  seedRepositoriesSchema,
+} from "../schemas/seed.ts";
+import { resetFixtureState } from "../server/fixture-reset.ts";
+import { forgeErrorCode } from "../server/forge-fixture.ts";
+import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
 
 // Commands for the e2e tests; the module is only part of the dev server build (`#dev-extensions`).
@@ -70,9 +88,77 @@ export const removeFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.remove(id);
 });
 
+/** The seed commands change adapters that exist only under `LIVESPEC_DEV_FIXTURE=1`. */
+function requireFixtures(): ReturnType<typeof fixtureHandles> {
+  if (!fixtureHandles().active) {
+    error(
+      500,
+      "Fixtures are off: start the dev server with LIVESPEC_DEV_FIXTURE=1 (a dev server already on this port was started without it)",
+    );
+  }
+  return fixtureHandles();
+}
+
 export const resetFixture = command(async () => {
-  fixtureHandles().source.reset();
+  const handles = fixtureHandles();
+  handles.source.reset();
+  if (!handles.active) return;
+  await resetFixtureState(getRequestEvent().locals.scope, handles);
 });
+
+export const seedAccounts = command(seedAccountsSchema, async (accounts) => {
+  requireFixtures().forge.seedAccounts(accounts);
+});
+
+/**
+ * Sets what the account's token reports and connects it (the account must be seeded). A new
+ * connection is scope-checked once; changing the seed of an existing one leaves its stored report
+ * for the user's Check again.
+ */
+export const seedConnection = command(seedConnectionSchema, async (input) => {
+  const { forge } = requireFixtures();
+  forge.setScopes(input.ref, input.scopes);
+  forge.failCheck(
+    input.ref,
+    input.checkFails === undefined ? undefined : forgeErrorCode(input.checkFails),
+  );
+  const view = getRequestEvent().locals.scope.resolve(ConnectionsViewToken);
+  if ((await view.list()).connections.some((c) => c.ref === input.ref)) return;
+  const connected = await view.connect(input.ref);
+  if (!connected.ok) throw new Error(`seedConnection: ${connected.error.message}`);
+});
+
+export const seedRepositories = command(seedRepositoriesSchema, async (input) => {
+  const { forge, git } = requireFixtures();
+  for (const url of forge.addRepositories(input.connection, input.repos)) git.know(url);
+  getRequestEvent().locals.scope.resolve(RepositorySearchToken).invalidate(input.connection);
+});
+
+export const seedClone = command(seedCloneSchema, async ({ behaviour }) => {
+  const { git } = requireFixtures();
+  git.setBehaviour(parseBehaviour(behaviour));
+});
+
+export const releaseClone = command(async () => {
+  requireFixtures().git.release();
+});
+
+export const seedOrchestratorModel = command(seedOrchestratorModelSchema, async ({ modelId }) => {
+  const { models } = requireFixtures();
+  models.add(modelId);
+  const added = await getRequestEvent()
+    .locals.scope.resolve(ModelPoolsToken)
+    .addOrchestratorModel(modelId);
+  if (!added.ok && added.error.code !== "model-exists") {
+    throw new Error(`seedOrchestratorModel: ${added.error.message}`);
+  }
+});
+
+export const seedEnvironment = command(seedEnvironmentSchema, async ({ gitVersion }) => {
+  requireFixtures().environment.setGitOutput(gitVersion);
+});
+
+export const fixtureCounters = command(async () => requireFixtures().counters.snapshot());
 
 /** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */
 export const editFixture = command(fixtureId, async (id) => {

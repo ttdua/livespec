@@ -12,7 +12,24 @@ type RemoteArg =
   | string
   | { id: string; count: number }
   | { projectId: string; count: number }
-  | { key: string; value: DraftValue };
+  | { key: string; value: DraftValue }
+  | SeedArg;
+
+/** Arguments of the connections and projects seed commands. */
+type SeedArg =
+  | { github: string[]; gitea: string[]; ghFails?: string }
+  | { ref: string; scopes: string[]; checkFails?: string }
+  | { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] }
+  | { behaviour: string }
+  | { modelId: string }
+  | { gitVersion: string | null };
+
+export type FixtureCounters = {
+  ghCalls: number;
+  scopeChecks: number;
+  tokenReads: number;
+  projectLists: number;
+};
 
 interface RemoteCall {
   module: string;
@@ -156,4 +173,58 @@ export async function navigateInApp(page: Page, href: string): Promise<void> {
     anchor.click();
     anchor.remove();
   }, href);
+}
+
+async function seed(page: Page, name: string, ...args: RemoteArg[]): Promise<unknown> {
+  await ensureApp(page);
+  return callRemote(page, REMOTE, name, ...args);
+}
+
+export async function seedAccounts(
+  page: Page,
+  accounts: { github: string[]; gitea: string[]; ghFails?: string },
+): Promise<void> {
+  await seed(page, "seedAccounts", accounts);
+}
+
+export async function seedConnection(
+  page: Page,
+  connection: { ref: string; scopes: string[]; checkFails?: string },
+): Promise<void> {
+  await seed(page, "seedConnection", connection);
+}
+
+export async function seedRepositories(
+  page: Page,
+  input: { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] },
+): Promise<void> {
+  await seed(page, "seedRepositories", input);
+}
+
+export async function seedClone(page: Page, behaviour: string): Promise<void> {
+  await seed(page, "seedClone", { behaviour });
+}
+
+export async function releaseClone(page: Page): Promise<void> {
+  await seed(page, "releaseClone");
+}
+
+export async function seedOrchestratorModel(page: Page, modelId: string): Promise<void> {
+  await seed(page, "seedOrchestratorModel", { modelId });
+}
+
+export async function seedEnvironment(page: Page, gitVersion: string | null): Promise<void> {
+  await seed(page, "seedEnvironment", { gitVersion });
+}
+
+export async function fixtureCounters(page: Page): Promise<FixtureCounters> {
+  return v.parse(
+    v.object({
+      ghCalls: v.number(),
+      scopeChecks: v.number(),
+      tokenReads: v.number(),
+      projectLists: v.number(),
+    }),
+    await seed(page, "fixtureCounters"),
+  );
 }

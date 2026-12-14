@@ -25,6 +25,7 @@ export default {
             "--strictPort",
           ],
           inheritEnv: ["LIVESPEC_DATA_DIR"],
+          env: { LIVESPEC_DEV_FIXTURE: "1" },
           log: ".e2e/logs/app.log",
           reuseExisting: true,
         },

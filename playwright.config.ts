@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: "bun run --cwd apps/web dev --host 127.0.0.1 --port 4399 --strictPort",
     url: "http://127.0.0.1:4399/",
-    env: { LIVESPEC_DATA_DIR: process.env.LIVESPEC_E2E_DATA },
+    env: { LIVESPEC_DATA_DIR: process.env.LIVESPEC_E2E_DATA, LIVESPEC_DEV_FIXTURE: "1" },
   },
   projects: [
     {

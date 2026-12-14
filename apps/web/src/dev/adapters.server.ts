@@ -4,5 +4,5 @@ import { devFixtureAdapters } from "#lib/features/dev-fixture/server/handles.ts"
 import "#lib/features/dev-fixture/remote/fixture.remote.ts";
 import type { DevAdapters } from "./dev-extensions.ts";
 
-/** Dev-server shape: the fixture source and attention. */
+/** Dev-server shape: the fixture source and attention, plus the fakes under `LIVESPEC_DEV_FIXTURE=1`. */
 export const devAdapters: DevAdapters = { adapters: devFixtureAdapters };
