@@ -18,10 +18,10 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Bind the config settings service (`createConfigSettings`) and the `SpecInit` port (`unavailableSpecInit`) in the composition root; `SpecInit` port and in-memory fake in `features/settings/server/spec-init.ts`
-- [ ] 3.2 Valibot schemas in `features/settings/schemas/` for every remote argument and form (project id, source spec, server definition, skill setting, opt-in, denial, pack switch, app config fields, app settings)
-- [ ] 3.3 Page view services in `features/settings/server/` (`skillLibraryView`, `mcpLibraryView`, `projectSettingsView`, `appConfigView`) with a fixed number of service calls; error-code messages in `features/settings/domain/messages.ts`
-- [ ] 3.4 Remote files `app-config`, `app-settings` (with `query.live` version), `skills`, `mcp`, `project-settings` per design D1–D5; each edit `.set`s its page query
+- [x] 3.1 Bind the config settings service (`createConfigSettings`) and the `SpecInit` port (`unavailableSpecInit`) in the composition root; `SpecInit` port and in-memory fake in `features/settings/server/spec-init.ts`
+- [x] 3.2 Valibot schemas in `features/settings/schemas/` for every remote argument and form (project id, source spec, server definition, skill setting, opt-in, denial, pack switch, app config fields, app settings)
+- [x] 3.3 Page view services in `features/settings/server/` (`skillLibraryView`, `mcpLibraryView`, `projectSettingsView`, `appConfigView`) with a fixed number of service calls; error-code messages in `features/settings/domain/messages.ts`
+- [x] 3.4 Remote files `app-config`, `app-settings` (with `query.live` version), `skills`, `mcp`, `project-settings` per design D1–D5; each edit `.set`s its page query
 
 ## 4. Settings pages UI
 
