@@ -15,6 +15,7 @@ import {
   type SpecItemBody,
   type SpecKind,
 } from "../domain.ts";
+import { digestOf } from "./digest.ts";
 
 export type Badges = ReadonlyMap<DocId, readonly Badge[]>;
 
@@ -121,13 +122,14 @@ export function itemVersion(
   badges: Badges,
 ): string {
   const shown = [item, ...Object.values(related).flat()];
-  return shown
+  const canonical = shown
     .flatMap((i) => [
       `i:${i.id}@${i.version}`,
       ...(badges.get(i.id) ?? []).map((b) => `b:${i.id}|${b.changeId}|${b.name}`),
     ])
     .toSorted(compareCodePoints)
     .join("\n");
+  return digestOf(canonical);
 }
 
 function bodyOf(

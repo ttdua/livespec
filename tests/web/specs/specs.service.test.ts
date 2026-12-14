@@ -142,6 +142,17 @@ describe("SpecsService.view version", () => {
     await seedCapability(s, 2);
     expect((await s.service.view(P)).version).toBe(await s.service.version(P));
   });
+
+  test("has the same length for 1 and 20 capabilities", async () => {
+    const lengths: number[] = [];
+    for (const n of [1, 20]) {
+      const s = setup();
+      for (let i = 0; i < n; i++) await seedCapability(s, 2, `cap-${i}`);
+      lengths.push((await s.service.version(P)).length);
+    }
+    expect(lengths[1]).toBe(lengths[0]);
+    expect(lengths[0]).toBeLessThanOrEqual(64);
+  });
 });
 
 describe("SpecsService.version", () => {

@@ -231,6 +231,19 @@ describe("badgesFor", () => {
     expect(names_(map, "term")).toEqual(["a-change", "b-change"]);
   });
 
+  test("two changes with ops on one item are each listed once, in name order", () => {
+    const op = (changeId: ChangeId) =>
+      deltaOp({
+        itemId: cterm.id,
+        op: "change",
+        changeId,
+        kind: "glossary-term",
+        content: { term: "Cap", definition: "x" },
+      });
+    const map = run({ open: [delta(b, op(b)), delta(a, op(a))] });
+    expect(names_(map, "term")).toEqual(["a-change", "b-change"]);
+  });
+
   test("an unknown change falls back to its id", () => {
     const x = idOf("change", "zz-unknown");
     expect(run({ locks: [lock("term", x)] }).get(cterm.id)).toEqual([

@@ -11,6 +11,7 @@ import {
   type SpecsView,
 } from "../domain.ts";
 import type { ChangeNames, SpecsDocs } from "./ports.ts";
+import { digestOf } from "./digest.ts";
 import { assembleItem, historyIds } from "./spec-item.ts";
 
 export interface SpecsService {
@@ -36,7 +37,7 @@ export function createSpecsService(deps: SpecsServiceDeps): SpecsService {
   return {
     async view(p) {
       const read = await readAll(deps, p);
-      const version = specsVersion(read.living, read.locks, read.open);
+      const version = digestOf(specsVersion(read.living, read.locks, read.open));
       return buildSpecsView(p, read.living, badgesFor(read), version);
     },
     async version(p) {
@@ -45,7 +46,7 @@ export function createSpecsService(deps: SpecsServiceDeps): SpecsService {
         deps.docs.locks(p),
         deps.docs.openDeltas(p),
       ]);
-      return specsVersion(living, locks, open);
+      return digestOf(specsVersion(living, locks, open));
     },
     async item(kind, p, docId) {
       const read = await readAll(deps, p);

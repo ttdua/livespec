@@ -73,7 +73,10 @@ function projectIdOf(raw: string): ProjectId {
   return id.value;
 }
 
-export const seedProject = command(async () => ensureProject("demo"));
+/** A project with no docs (`acme/<repo>`, default `demo`). */
+export const seedProject = command(seedSpecsArgs, async (args) =>
+  ensureProject(args?.repo ?? "demo"),
+);
 
 export const seedSpecs = command(seedSpecsArgs, async (args) => {
   const projectId = await ensureProject(args?.repo ?? "demo");

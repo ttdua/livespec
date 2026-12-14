@@ -130,9 +130,13 @@ export async function editFixture(page: Page, id: string): Promise<void> {
   );
 }
 
-export async function seedProject(page: Page): Promise<string> {
+/** Creates the docs-less project `acme/<repo>` (default `demo`); returns its id. */
+export async function seedProject(page: Page, repo?: string): Promise<string> {
   await ensureApp(page);
-  return v.parse(v.string(), await callRemote(page, REMOTE, "seedProject"));
+  const id = await (repo === undefined
+    ? callRemote(page, REMOTE, "seedProject")
+    : callRemote(page, REMOTE, "seedProject", { repo }));
+  return v.parse(v.string(), id);
 }
 
 /** Seeds the Specs fixture on project `acme/<repo>` (default `demo`); returns the project id. */
