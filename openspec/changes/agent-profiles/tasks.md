@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Test first in `packages/session-pool/src/domain/profiles.test.ts`: selection by command and args (scenario *Profiles by command*: `pi-acp` path, `opencode acp`, `ocd`, `npx -y @agentclientprotocol/claude-agent-acp@0.117.1`, `bunx claude-agent-acp`, `goose`), and the values of each profile (scenarios *pi/opencode/Claude/default profile values*).
-- [ ] 1.2 Extend `AgentProfile` in `packages/session-pool/src/domain/profiles.ts` with `reportedNames`, `skillDelivery`, `readOnly`, `mode(role)`, `env(role)` and role-aware `sessionMeta`; change `profileFor` to take `{ command, args }` (design D1, D2).
-- [ ] 1.3 Add the `opencode` and `claude` profiles and the read-only roles constant shared with `server/assemble.ts`; claude metadata maps excluded tools to Claude Code names (*Claude deny list*); opencode env for read-only roles (*opencode permission requests for read-only roles*).
-- [ ] 1.4 Add `accepts(profile, reportedName)` for the name check (default accepts any) and test it.
+- [x] 1.1 Test first in `packages/session-pool/src/domain/profiles.test.ts`: selection by command and args (scenario *Profiles by command*: `pi-acp` path, `opencode acp`, `ocd`, `npx -y @agentclientprotocol/claude-agent-acp@0.117.1`, `bunx claude-agent-acp`, `goose`), and the values of each profile (scenarios *pi/opencode/Claude/default profile values*).
+- [x] 1.2 Extend `AgentProfile` in `packages/session-pool/src/domain/profiles.ts` with `reportedNames`, `skillDelivery`, `readOnly`, `mode(role)`, `env(role)` and role-aware `sessionMeta`; change `profileFor` to take `{ command, args }` (design D1, D2).
+- [x] 1.3 Add the `opencode` and `claude` profiles and the read-only roles constant shared with `server/assemble.ts`; claude metadata maps excluded tools to Claude Code names (*Claude deny list*); opencode env for read-only roles (*opencode permission requests for read-only roles*).
+- [x] 1.4 Add `accepts(profile, reportedName)` for the name check (default accepts any) and test it.
 
 ## 2. ACP session mode and profile environment in the adapter
 
