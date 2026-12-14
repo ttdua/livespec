@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T04:45:52.431Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap tab \"Tokens\"",
+        "target": {
+          "role": "tab",
+          "name": "Tokens"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-page.journey.ts::Usage%20page%20%2F%20Switch%20to%20the%20Tokens%20view",
+      "targetId": "web",
+      "instructionDigest": "b7b707da3a27fbe28f6e8e4f896de6533d667ec201627ed719ea754e8d9f62ea",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Tokens tab; Tokens is now selected and token usage metrics are displayed.",
+    "startPath": "/usage",
+    "endPath": "/usage?view=tokens",
+    "endAnchors": [
+      {
+        "role": "tab",
+        "name": "Cost"
+      },
+      {
+        "role": "tab",
+        "name": "Tokens",
+        "states": ["selected"]
+      },
+      {
+        "text": "Uncached input"
+      },
+      {
+        "text": "1,100,000"
+      },
+      {
+        "text": "8,000,000"
+      },
+      {
+        "text": "1,400,000"
+      },
+      {
+        "text": "Cache hit rate"
+      },
+      {
+        "role": "listitem",
+        "name": "input"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "tab",
+        "name": "Cost",
+        "states": ["selected"]
+      },
+      {
+        "role": "tab",
+        "name": "Tokens"
+      },
+      {
+        "text": "Total cost"
+      },
+      {
+        "text": "$10.00"
+      },
+      {
+        "text": "+ 1 unpriced"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-a"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-b"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-c"
+      }
+    ],
+    "endWaitMs": 12534,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
