@@ -28,9 +28,9 @@ same wave are independent of each other.
 - **Wave 5** (12): `observability`, `project-settings`, `durable-docs`, `inputs`, `references-search`, `repo-workspace`, `forge-accounts`, `model-pools`, `mcp-server`, `skill-library`, `usage-metrics`, `ui-shell-dialogs`
 - **Wave 6** (17): `user-journeys`, `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `web-remote-platform`, `inputs-remote-ready`, `references-remote-ready`, `durable-docs-remote-ready`, `model-pools-remote-ready`, `usage-remote-ready`, `project-settings-remote-ready`
 - **Wave 7** (5): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-shell-dialogs-remote-ready`
-- **Wave 8** (8): `shaping`, `requests`, `ui-connections-projects`, `ui-timelines`, `ui-specs-view`, `ui-settings-pools`, `ui-usage`, `ui-settings-library`
+- **Wave 8** (7): `shaping`, `requests`, `ui-connections-projects`, `ui-specs-view`, `ui-settings-pools`, `ui-usage`, `ui-settings-library`
 - **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`
-- **Wave 10** (3): `review-findings`, `ui-chat`, `ui-review-plan-build`
+- **Wave 10** (4): `review-findings`, `ui-chat`, `ui-review-plan-build`, `ui-timelines`
 - **Wave 11** (3): `mcp-tools-change`, `fix-loop`, `ship-and-merge`
 - **Wave 12** (3): `fix-without-spec-change`, `spec-init`, `ui-review-ship`
 
@@ -141,7 +141,7 @@ same wave are independent of each other.
 | `ui-review-shaping-define` | 9 | Shaping review and Define gate dialogs | `ui-shell-dialogs`, `requests`, `shaping`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-review-plan-build` | 10 | Plan gate, question, stuck, amendment, new dependency, scope decision dialogs | `ui-shell-dialogs`, `requests`, `units-and-evidence`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
-| `ui-timelines` | 8 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-timelines` | 10 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys`, `shaping`, `units-and-evidence`, `ui-usage` |
 | `ui-specs-view` | 8 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one`, `model-pools-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-usage` | 8 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics`, `usage-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
