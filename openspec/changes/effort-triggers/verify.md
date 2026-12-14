@@ -6,7 +6,7 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `effort-triggers`
-**Verified at**: `2026-12-14 22:45`
+**Verified at**: `2026-12-14 23:29`
 **Iteration**: `1`
 **Verifier**: parent session (fresh test run, receipt) with evidence from `superspec.verifier` (read-only), both run in this verify
 
@@ -68,14 +68,14 @@ No residue of the old fields: `grep -rn "milestoneId|milestoneKind|findDecisionB
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run test` (cwd: worktree, HEAD `ac23ef40`)
+**Test command**: `bun run test` (cwd: worktree, HEAD `4a1c2df0`)
 **Result**: exit 0 — 5507 pass, 3 skip (opt-in real-agent smoke tests), 0 fail; 5510 tests across 608 files
 
 70 scenarios (32 decider-system-one, 16 session-pool, 22 decider-tuning), each mapped to a test per `plan.md` "Scenario → test"; the verifier found none without a test. Notable mappings:
 
 | Scenario | Test |
 |---|---|
-| Decisions of a mode in one query | DS1 `store/sqlite-store.test.ts:77` "three queries regardless of rows" (plan.md names `store-contract.ts`; see suggestion) |
+| Decisions of a mode in one query | DS1 `store/sqlite-store.test.ts:77` "three queries regardless of rows" (plan.md reference corrected in `4a1c2df0`) |
 | Trigger text and count are bounded | DS1 `domain/context.test.ts:51,55`; `server/effort-decision.test.ts:363` |
 | Stored milestone becomes a trigger | DS1 `store/migrations.test.ts` |
 | Chat trigger is delivered at once and decided at the step boundary | SP `server/effort-batch.test.ts` |
@@ -90,10 +90,10 @@ No residue of the old fields: `grep -rn "milestoneId|milestoneKind|findDecisionB
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code (D1–D11 matched; D12 not verified)
+- [x] Decisions in design.md match the code (D1–D12 matched)
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-Design decisions: D1 `triggers.ts:2-14`; D2 `trigger-ref.ts:4` + text from `effort-ask.ts:25`; D3 `updates.ts:94,102`; D4 `effort-batch.ts:54-71`, `live-sessions.ts:30`; D5 `milestones.ts:41-58`; 5a `effort-ask.ts:25`; 5b `redecision.ts:23` (caller #43 out of scope); D6 DS1 `store/migrations.ts:10-21`, `effort-dedupe.ts:21-27`; D7 DS1 `store/migrations.ts:7-33`; D8 SP `store/migrations.ts:68-78`; D9 `context.ts:17-34`; D10 `redecision.ts:23-27`; D11 tuning files use `isTriggered`. D12 (each task commit typechecks): **not verified**, per-commit typecheck was not rerun; the final HEAD typechecks (gate run at `cc9d5811`, tests fresh here).
+Design decisions: D1 `triggers.ts:2-14`; D2 `trigger-ref.ts:4` + text from `effort-ask.ts:25`; D3 `updates.ts:94,102`; D4 `effort-batch.ts:54-71`, `live-sessions.ts:30`; D5 `milestones.ts:41-58`; 5a `effort-ask.ts:25`; 5b `redecision.ts:23` (caller #43 out of scope); D6 DS1 `store/migrations.ts:10-21`, `effort-dedupe.ts:21-27`; D7 DS1 `store/migrations.ts:7-33`; D8 SP `store/migrations.ts:68-78`; D9 `context.ts:17-34`; D10 `redecision.ts:23-27`; D11 tuning files use `isTriggered`. D12 (each task commit typechecks): matched — `tsc --noEmit` (root `tsconfig.json`) run in a detached throwaway worktree on each `feat`/`fix`/`refactor` commit 26b53fd5, afccaa60, a59a71b0, afea84b8, d5ca6427, 1a67ea7c, d5a44917, a1b85f5d, 195f3269, cc9d5811: all exit 0 (no commit touched `apps/`, so `svelte-check` is unaffected).
 
 Contracts: `EFFORT_TRIGGER_KINDS`, `MILESTONE_KINDS`, `EffortTriggerKind`, `EffortTrigger`, `isMilestoneKind` (DS1 `index.ts:13-15`); `DeciderContext.triggers`, bounds (`context.ts:9-34`); effort wire `triggers`; `DecisionRecord.triggers` (`records.ts`); `findDecisionsByTriggers` (`ports.ts:55`); `RedecisionInput.triggers`; table and migration `decider_decision_triggers`; `StoredTrigger`, `TriggerOutcome`, repository trigger methods (SP `store/records.ts:81-132`); `SessionPool.enqueue` (`deps.ts:95`); `LiveSession.effortBatch` (`live-sessions.ts:30`); table `session_effort_triggers` — all matched.
 
@@ -101,7 +101,7 @@ Contract deviations from apply.md, all matched in code: `ContextTrigger` (`conte
 
 **Drift warnings** (non-blocking):
 
-- Naming residue: SP `server/milestones.ts:52` `decideMilestone` and `store/records.ts:132` `pendingMilestone` keep milestone names. They do handle milestones only, as plan.md names them; no behaviour drift.
+- None. Note (not drift): `decideMilestone` (SP `server/milestones.ts:52`) and `pendingMilestone` (SP `store/records.ts:132`) keep milestone names; they handle milestones only, as plan.md names them. Kept by owner decision.
 
 ---
 
@@ -109,7 +109,7 @@ Contract deviations from apply.md, all matched in code: `ContextTrigger` (`conte
 
 - [x] Working tree is clean (`git status --porcelain`: 0 lines)
 
-**Commit range**: `86bfedf2..ac23ef40` (19 commits; this receipt commit follows)
+**Commit range**: `86bfedf2..4a1c2df0` (21 commits; this receipt commit follows)
 
 Note: the feature branch `change/effort-triggers` is still at `86bfedf2`; the worktree branch `effort-triggers` is merged into it at finalize.
 
@@ -117,16 +117,15 @@ Note: the feature branch `change/effort-triggers` is still at `86bfedf2`; the wo
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: design decision D12 (per-commit typecheck) not verified; naming residue warning; plan.md scenario mapping suggestion
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting: —
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 Issues:
 
 - CRITICAL: none.
-- WARNING: D12 not verified — if per-commit bisectability matters, run `bun run typecheck` on each `feat`/`fix` commit of the range before merge; otherwise accept (HEAD is green).
-- SUGGESTION: plan.md "Scenario → test" maps "Decisions of a mode in one query" to `store-contract.ts`; the covering test is `packages/decider-system-one/src/store/sqlite-store.test.ts:77` — correct the reference at archive.
-- SUGGESTION: rename `decideMilestone` / `pendingMilestone` only if #190 or #184 touch them; they are accurate for milestone-only behaviour.
+- WARNING: none.
+- SUGGESTION: none.
 
 **Next step**:
 
