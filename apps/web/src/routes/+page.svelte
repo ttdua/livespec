@@ -17,7 +17,7 @@
     {#if projects.length === 0}
       <FirstRunSteps />
     {:else}
-      <ProjectList />
+      <ProjectList {projects} />
     {/if}
     {#snippet pending()}
       <p class="text-muted-foreground">Loading…</p>

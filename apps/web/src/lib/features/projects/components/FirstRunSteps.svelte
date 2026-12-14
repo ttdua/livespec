@@ -20,7 +20,7 @@
         {environmentOk ? "ok" : "needs attention"}
       </Badge>
     </div>
-    <EnvironmentStatus />
+    <EnvironmentStatus {environment} />
   </li>
   <li class="flex flex-col gap-2 rounded-lg border p-3" aria-label="Step Connections">
     <div class="flex items-center gap-2">

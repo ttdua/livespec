@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { getEnvironment } from "../remote/environment.remote.ts";
+  import type { EnvironmentReport } from "../server/environment.ts";
 
-  const { git } = await getEnvironment();
+  const { environment }: { environment: EnvironmentReport } = $props();
+  const git = $derived(environment.git);
 </script>
 
 <section aria-label="Environment" class="flex flex-col gap-1">

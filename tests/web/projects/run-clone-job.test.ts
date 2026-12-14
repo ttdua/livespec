@@ -157,4 +157,13 @@ describe("CloneJobs", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(jobs.state(project.id)).toEqual({ outcome: "cancelled" });
   });
+
+  test("a clonePath that does not end in owner/name fails invalid-name and removes the project", async () => {
+    const s = cloneSetup();
+    const r = removable();
+    const odd = { ...project, clonePath: "/somewhere/else" };
+    await runCloneJob({ ...s, tokens: tokens(), projects: r.projects }, odd, connection);
+    expect(s.store.state(project.id)).toEqual({ outcome: { failed: "invalid-name" } });
+    expect(r.removed).toEqual([project.id]);
+  });
 });

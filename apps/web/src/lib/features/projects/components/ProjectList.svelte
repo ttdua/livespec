@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { getProjects } from "../remote/projects.remote.ts";
+  import type { ProjectRow } from "../server/project-rows.ts";
 
-  const projects = $derived(await getProjects());
+  const { projects }: { projects: ProjectRow[] } = $props();
 </script>
 
 <ul class="flex flex-col gap-3" aria-label="Projects">

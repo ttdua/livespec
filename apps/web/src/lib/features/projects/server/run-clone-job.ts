@@ -13,12 +13,15 @@ export type CloneJobDeps = {
   logger: Logger;
 };
 
-/** The projects root a stored project was built with: `clonePath` minus `/<owner>/<name>`. */
-function rootOf(project: Project): string {
+/**
+ * The projects root a stored project was built with. Coupled to ProjectService, which builds
+ * `clonePath` as `<projectsRoot>/<owner>/<name>`; a mismatch yields undefined (the job fails).
+ */
+function rootOf(project: Project): string | undefined {
   const suffix = `/${project.repo.owner}/${project.repo.name}`;
   return project.clonePath.endsWith(suffix)
     ? project.clonePath.slice(0, -suffix.length)
-    : project.clonePath;
+    : undefined;
 }
 
 type Failure = { code: string; cancelled: boolean };
@@ -32,8 +35,10 @@ async function clone(
   const token = await d.tokens.token(connection);
   if (!token.ok) return { code: token.error.code, cancelled: false };
   const { owner, name } = project.repo;
+  const root = rootOf(project);
+  if (root === undefined) return { code: "invalid-name", cancelled: false };
   const opened = await d.workspace.openProject(
-    { root: rootOf(project), owner, repo: name },
+    { root, owner, repo: name },
     {
       url: cloneUrl(connection, { owner, name }),
       auth: { username: connection.user, token: token.value },
