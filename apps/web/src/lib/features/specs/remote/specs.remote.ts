@@ -2,7 +2,7 @@ import { error } from "@sveltejs/kit";
 import { getRequestEvent, query } from "$app/server";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import { EventBusToken, ProjectsToken, SpecsServiceToken } from "#lib/server/composition/tokens.ts";
-import { projectIdSchema } from "../schemas/project-id.schema.ts";
+import { projectIdSchema } from "#lib/features/shell/index.ts";
 import { specsProjectId } from "../server/project-guard.ts";
 import { specsVersions } from "../server/specs-versions.ts";
 
