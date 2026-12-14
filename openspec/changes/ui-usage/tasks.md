@@ -10,7 +10,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add `apps/web/src/lib/server/remote/domain-error.ts` with `invalidFromDomain` and `errorFromDomain` and `bun test` cases for "Issues keep their paths", an error without issues (form-level message) and the status table with the 500 default
+- [x] 2.1 Add `apps/web/src/lib/server/remote/domain-error.ts` with `invalidFromDomain` and `errorFromDomain` and `bun test` cases for "Issues keep their paths", an error without issues (form-level message) and the status table with the 500 default
 
 ## 3. Journey check reads every spec and allows `seedUsage`
 
