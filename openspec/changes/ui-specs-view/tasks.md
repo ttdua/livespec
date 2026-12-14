@@ -11,11 +11,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add `apps/web/src/lib/features/specs/domain/` types for rows, sections, badges and history entries
-- [ ] 2.2 Implement `badgesFor` per design D4 (op or lock per item, product and constraints keys, whole-capability lock or remove/rename op reaching requirements, requirement adds rolling up, dedupe, code point order, id fallback) with tests in `tests/web/specs/badges.test.ts`
-- [ ] 2.3 Implement `buildSpecsView` (section order, row content, sort orders, "1 requirement"/"<n> requirements", product and constraints first line) with tests in `tests/web/specs/specs-view.test.ts`
-- [ ] 2.4 Implement `historyEntries` (newest first, ties by item id then version desc, requirement names, removed flag, change name fallback) with tests
-- [ ] 2.5 Implement `specsVersion` (string over living ids+versions, lock keys+holders, open op items+changes) and `filterTerms` (case-insensitive, trimmed, empty shows all) with tests
+- [x] 2.1 Add `apps/web/src/lib/features/specs/domain/` types for rows, sections, badges and history entries
+- [x] 2.2 Implement `badgesFor` per design D4 (op or lock per item, product and constraints keys, whole-capability lock or remove/rename op reaching requirements, requirement adds rolling up, dedupe, code point order, id fallback) with tests in `tests/web/specs/badges.test.ts`
+- [x] 2.3 Implement `buildSpecsView` (section order, row content, sort orders, "1 requirement"/"<n> requirements", product and constraints first line) with tests in `tests/web/specs/specs-view.test.ts`
+- [x] 2.4 Implement `historyEntries` (newest first, ties by item id then version desc, requirement names, removed flag, change name fallback) with tests
+- [x] 2.5 Implement `specsVersion` (string over living ids+versions, lock keys+holders, open op items+changes) and `filterTerms` (case-insensitive, trimmed, empty shows all) with tests
 
 ## 3. Specs server service, ports and remote functions
 
