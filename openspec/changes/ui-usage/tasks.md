@@ -16,8 +16,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Build the scenario set in `tests/repo/journeys.test.ts` from every `openspec/specs/*/spec.md` and the `ADDED`/`MODIFIED` scenarios of active changes under `openspec/changes/*/specs/` (not `archive`); test "Journey of an active change" with fixtures under `tests/repo/fixtures/spec-sources/`
-- [ ] 3.2 Allow `seedUsage` in `tests/repo/journeys-check.ts` and keep refusing other fixture functions ("Usage is seeded through the fixture")
+- [x] 3.1 Build the scenario set in `tests/repo/journeys.test.ts` from every `openspec/specs/*/spec.md` and the `ADDED`/`MODIFIED` scenarios of active changes under `openspec/changes/*/specs/` (not `archive`); test "Journey of an active change" with fixtures under `tests/repo/fixtures/spec-sources/`
+- [x] 3.2 Allow `seedUsage` in `tests/repo/journeys-check.ts` and keep refusing other fixture functions ("Usage is seeded through the fixture")
 
 ## 4. Usage server services and remote functions
 
