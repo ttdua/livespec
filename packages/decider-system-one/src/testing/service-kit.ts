@@ -103,7 +103,7 @@ export function context(over: Partial<DecisionContext> = {}): DecisionContext {
     supportedEfforts: SUPPORTED_EFFORTS,
     sessionKind: "main",
     breaksCache: false,
-    milestone: { kind: "phase", id: "m-1" },
+    triggers: [{ kind: "phase", id: "m-1", text: "phase done" }],
     current: "medium",
     highest: "max",
     ...over,

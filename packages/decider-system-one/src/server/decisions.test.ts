@@ -227,7 +227,7 @@ describe("tuning fields", () => {
         offeredEfforts: ["low"],
         context: "",
       },
-      context({ mode: "standard", milestone: { kind: "phase", id: "m-1" } }),
+      context({ mode: "standard" }),
     );
     const [session, effort] = await k.store.listDecisions(CHANGE);
     expect(session).toMatchObject({ kind: "session", mode: "budget", role: "implementer" });

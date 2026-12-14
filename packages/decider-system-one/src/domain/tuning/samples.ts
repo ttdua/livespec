@@ -1,3 +1,4 @@
+import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import type { DecisionRecord } from "../records.ts";
 
@@ -97,7 +98,7 @@ export function effortSamples(
     window,
   );
   const milestonesOf = Map.groupBy(
-    records.filter((r) => r.kind === "effort" && r.sessionId !== undefined),
+    records.filter((r) => isTriggered(r) && r.sessionId !== undefined),
     (r) => r.sessionId,
   );
   const samples = sessions

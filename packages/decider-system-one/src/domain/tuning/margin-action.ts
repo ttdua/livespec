@@ -1,3 +1,4 @@
+import { isTriggered } from "./triggered.ts";
 import { cooldownLeft } from "./eligibility.ts";
 import { flipFlopShare, flipFlopShareAfter, nextMargin } from "./margin.ts";
 import { marginRevertDue, ownFieldsHold } from "./revert.ts";
@@ -12,7 +13,7 @@ import {
 } from "./types.ts";
 
 const milestoneTimes = (mode: ModeInput): readonly Date[] =>
-  mode.decisions.filter((r) => r.kind === "effort").map((r) => r.occurredAt);
+  mode.decisions.filter(isTriggered).map((r) => r.occurredAt);
 
 /** The rise of one mode's margin, when the flip-flops call for it and nothing holds it. */
 export function planMargin(mode: ModeInput, input: StepInput): { change?: ChangeAction } {

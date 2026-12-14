@@ -128,6 +128,7 @@ async function decideAmong(
     supportedEfforts: req.offeredEfforts,
     sessionKind: sessionKind(r),
     breaksCache: false,
+    triggers: [],
     current: "medium",
     highest: "max",
     allowTierDown,

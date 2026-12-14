@@ -59,6 +59,25 @@ describe("tuning overview", () => {
     expect(view.quality?.byEffort[0]?.units).toBe(12);
   });
 
+  test("Chat decision counts in the creation gap", async () => {
+    const k = await tuningKit();
+    const base = k.clock.now().getTime();
+    await k.store.insertDecision(
+      sessionRecord({
+        role: "main",
+        sessionId: "main-2",
+        effortScore: 0.4,
+        at: new Date(base + 1000),
+      }),
+    );
+    await k.store.insertDecision(
+      milestoneRecord({ sessionId: "main-2", kind: "chat", score: 1.4, at: new Date(base + 2000) }),
+    );
+    const view = await k.service.overview();
+    const standard = view.modes.find((m) => m.mode === "standard");
+    expect(standard?.creationGapByRole.main).toBeCloseTo(1.0, 9);
+  });
+
   test("overview of an empty mode", async () => {
     const k = await tuningKit();
     const view = await k.service.overview();

@@ -1,27 +1,30 @@
 import { expect, test } from "bun:test";
+import { EFFORT_TRIGGER_KINDS } from "./triggers.ts";
 import { decideRedecision, type RedecisionInput } from "./redecision.ts";
 
 const base: RedecisionInput = {
   sessionKind: "main",
   breaksCache: false,
-  milestone: { kind: "phase", id: "m1" },
+  triggers: [{ kind: "phase", id: "m1", text: "" }],
   current: "high",
   highest: "max",
 };
 
-test("main and shaping ask on each milestone kind", () => {
+test("main and shaping ask on each trigger kind", () => {
   for (const sessionKind of ["main", "shaping"] as const) {
-    for (const kind of ["phase", "gate", "answer"] as const) {
-      expect(decideRedecision({ ...base, sessionKind, milestone: { kind, id: "x" } })).toEqual({
-        action: "ask",
-      });
+    for (const kind of EFFORT_TRIGGER_KINDS) {
+      expect(
+        decideRedecision({ ...base, sessionKind, triggers: [{ kind, id: "x", text: "" }] }),
+      ).toEqual({ action: "ask" });
     }
   }
 });
 
-test("no milestone keeps", () => {
-  const { milestone: _m, ...rest } = base;
-  expect(decideRedecision(rest).action).toBe("keep");
+test("empty batch keeps", () => {
+  expect(decideRedecision({ ...base, triggers: [] })).toEqual({
+    action: "keep",
+    reason: "no trigger",
+  });
 });
 
 test("subagent keeps", () => {

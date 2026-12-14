@@ -1,7 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { isRecord, type EffortDecisionRequest } from "@livespec/contracts";
 import type { DecisionContext } from "./types.ts";
+import type { EffortTrigger } from "../domain/triggers.ts";
 import { buildKit, CHANGE, context, SESSION } from "../testing/service-kit.ts";
+
+type Kit = Awaited<ReturnType<typeof buildKit>>;
+
+/** The triggers the decider saw in its n-th request context. */
+function sentTriggers(k: Kit, n: number): { kind: string; text: string }[] {
+  const sent = k.decider("A").requests[n];
+  const raw = isRecord(sent) && typeof sent["context"] === "string" ? sent["context"] : "{}";
+  const parsed: unknown = JSON.parse(raw);
+  const list = isRecord(parsed) ? parsed["triggers"] : undefined;
+  return Array.isArray(list) ? list : [];
+}
 
 const req: EffortDecisionRequest = {
   requestId: "req-e",
@@ -168,12 +180,8 @@ describe("effort decision", () => {
     expect(r.ok && r.value.value.level).toBe("xhigh");
   });
 
-  const withoutMilestone = (): DecisionContext => {
-    const { milestone: _omitted, ...rest } = context();
-    return rest;
-  };
   test.each<[string, DecisionContext]>([
-    ["chat message", withoutMilestone()],
+    ["empty batch", context({ triggers: [] })],
     ["flagged model", context({ breaksCache: true })],
     ["subagent", context({ sessionKind: "subagent" })],
   ])("%s keeps the level with no call", async (_n, ctx) => {
@@ -184,7 +192,7 @@ describe("effort decision", () => {
     expect(k.bus.published).toHaveLength(0);
   });
 
-  test("without a session the dedupe key is the milestone id alone", async () => {
+  test("without a session the dedupe key is the trigger ids alone", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
     const { sessionId: _omitted, ...ctx } = context();
@@ -194,5 +202,170 @@ describe("effort decision", () => {
     ]);
     expect(k.decider("A").requests).toHaveLength(1);
     expect(a.ok && b.ok && a.value.recordId === b.value.recordId).toBe(true);
+  });
+
+  const trig = (id: string, kind: EffortTrigger["kind"] = "chat", text = id): EffortTrigger => ({
+    kind,
+    id,
+    text,
+  });
+  const answerEffort = (k: Kit, level = "high"): void =>
+    k.decider("A").answerNext("effort", { effort: level as "high", reason: "r", probabilities: P });
+
+  test("Chat message asks", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const r = await k.list.decideEffort(req, context({ triggers: [trig("c1")] }));
+    expect(r.ok && r.value.source).toBe("decider");
+    expect(k.decider("A").requests).toHaveLength(1);
+  });
+
+  test("One call for a batch", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const triggers = [trig("c1", "chat"), trig("r1", "review-comment"), trig("f1", "ci-failed")];
+    await k.list.decideEffort(req, context({ triggers }));
+    expect(k.decider("A").requests).toHaveLength(1);
+    const records = await k.store.listDecisions(CHANGE);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.triggers).toEqual([
+      { kind: "chat", id: "c1" },
+      { kind: "review-comment", id: "r1" },
+      { kind: "ci-failed", id: "f1" },
+    ]);
+  });
+
+  test("Decided ids leave the batch", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    await k.list.decideEffort(req, context({ triggers: [trig("a")] }));
+    answerEffort(k);
+    await k.list.decideEffort(req, context({ triggers: [trig("a"), trig("b")] }));
+    expect(k.decider("A").requests).toHaveLength(2);
+    expect(sentTriggers(k, 1)).toEqual([{ kind: "chat", text: "b" }]);
+  });
+
+  test("Dedupe on the milestone id", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const ctx = context({ triggers: [trig("m", "gate")] });
+    const first = await k.list.decideEffort(req, ctx);
+    const second = await k.list.decideEffort(req, ctx);
+    expect(k.decider("A").requests).toHaveLength(1);
+    expect(first.ok && second.ok && first.value.recordId === second.value.recordId).toBe(true);
+  });
+
+  test("Dedupe on the trigger id", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const ctx = context({ triggers: [trig("c1")] });
+    const first = await k.list.decideEffort(req, ctx);
+    const second = await k.list.decideEffort(req, ctx);
+    expect(k.decider("A").requests).toHaveLength(1);
+    expect(first.ok && second.ok && first.value.recordId === second.value.recordId).toBe(true);
+  });
+
+  test("partial overlap: {a,b} then {b,c} concurrently asks c once and records b once", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    answerEffort(k);
+    const [one, two] = await Promise.all([
+      k.list.decideEffort(req, context({ triggers: [trig("a"), trig("b")] })),
+      k.list.decideEffort(req, context({ triggers: [trig("b"), trig("c")] })),
+    ]);
+    expect(one.ok && two.ok).toBe(true);
+    expect(k.decider("A").requests).toHaveLength(2);
+    expect(sentTriggers(k, 1)).toEqual([{ kind: "chat", text: "c" }]);
+    const ids = (await k.store.listDecisions(CHANGE)).flatMap(
+      (r) => r.triggers?.map((t) => t.id) ?? [],
+    );
+    expect(ids.toSorted()).toEqual(["a", "b", "c"]);
+  });
+
+  test("Trigger decision lowers the level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("effort", {
+      effort: "medium",
+      reason: "r",
+      probabilities: { low: 0.15, medium: 0.85, high: 0, xhigh: 0 },
+    });
+    const r = await k.list.decideEffort(req, context({ current: "high", triggers: [trig("c1")] }));
+    expect(r.ok && [r.value.value.score, r.value.value.level]).toEqual([0.85, "medium"]);
+  });
+
+  test("Effort named in a message is not an override", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const r = await k.list.decideEffort(
+      req,
+      context({ triggers: [trig("c1", "chat", "use max effort now")] }),
+    );
+    expect(k.decider("A").requests).toHaveLength(1);
+    expect(r.ok && r.value.value.level).toBe("high");
+  });
+
+  test("Failure keeps the level for a batch and each id alone", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").failNext("effort", "unavailable");
+    const r = await k.list.decideEffort(
+      req,
+      context({ current: "high", triggers: [trig("a"), trig("b")] }),
+    );
+    expect(r.ok && [r.value.source, r.value.value.level]).toEqual(["kept", "high"]);
+    for (const id of ["a", "b"]) {
+      const again = await k.list.decideEffort(
+        req,
+        context({ current: "high", triggers: [trig(id)] }),
+      );
+      expect(again.ok && again.value.source).toBe("kept");
+    }
+    expect(k.decider("A").requests).toHaveLength(1);
+  });
+
+  test("Fix round five decides its triggers", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const ctx = context({ fixRound: 5, triggers: [trig("c1")] });
+    const first = await k.list.decideEffort(req, ctx);
+    expect(first.ok && first.value.entry).toBe("rules");
+    const second = await k.list.decideEffort(req, context({ triggers: [trig("c1")] }));
+    expect(second.ok && first.ok && second.value.recordId === first.value.recordId).toBe(true);
+    expect(k.decider("A").requests).toHaveLength(0);
+  });
+
+  test("Trigger text and count are bounded", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const triggers = Array.from({ length: 25 }, (_, i) => trig(`t${i}`, "chat", "x".repeat(3000)));
+    await k.list.decideEffort(req, context({ triggers }));
+    const sent = sentTriggers(k, 0);
+    expect(sent).toHaveLength(20);
+    expect(sent.every((t) => t.text.length === 2000)).toBe(true);
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.triggers).toHaveLength(25);
+  });
+
+  test("Records keep mode, role and trigger kinds", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    await k.list.decideEffort(
+      req,
+      context({ mode: "premium", triggers: [trig("g", "gate"), trig("i", "instruction")] }),
+    );
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec).toMatchObject({
+      mode: "premium",
+      triggers: [
+        { kind: "gate", id: "g" },
+        { kind: "instruction", id: "i" },
+      ],
+    });
+    expect(rec?.role).toBeUndefined();
+  });
+
+  test("request context carries the batch triggers", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    await k.list.decideEffort(req, context({ triggers: [trig("a", "phase", "hello")] }));
+    expect(sentTriggers(k, 0)).toEqual([{ kind: "phase", text: "hello" }]);
   });
 });

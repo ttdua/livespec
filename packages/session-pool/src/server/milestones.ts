@@ -63,6 +63,7 @@ async function askEffort(
   core: PoolCore,
   rec: SessionRecord,
   m: StoredMilestone,
+  text: string,
   current: Effort,
   model: ModelRef,
 ): Promise<Asked> {
@@ -77,7 +78,7 @@ async function askEffort(
     supportedEfforts: offered,
     sessionKind: rec.role === "shaping" ? "shaping" : "main",
     breaksCache: false,
-    milestone: m.milestone,
+    triggers: [{ kind: m.milestone.kind, id: m.milestone.id, text }],
     current,
     highest: offered.at(-1) ?? EFFORTS[EFFORTS.length - 1] ?? current,
   };
@@ -118,7 +119,7 @@ export async function applyMilestone(
         await decideOnce(core, m, "kept");
         return ok(undefined);
       }
-      const { level, decisionId } = await askEffort(core, rec, m, current, rec.model);
+      const { level, decisionId } = await askEffort(core, rec, m, input.text, current, rec.model);
       if (level === undefined) {
         await decideOnce(core, m, "kept", decisionId);
         return ok(undefined);

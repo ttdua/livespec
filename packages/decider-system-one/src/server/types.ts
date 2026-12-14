@@ -27,7 +27,7 @@ import type { DecisionRecord, SessionTierRule } from "../domain/records.ts";
 import type { DeciderStore } from "./ports.ts";
 import type { RedecisionInput } from "../domain/redecision.ts";
 
-/** What the caller knows about the decision; `milestone` and the rest come from `RedecisionInput`. */
+/** What the caller knows about the decision; `triggers` and the rest come from `RedecisionInput`. */
 export type DecisionContext = RedecisionInput & {
   readonly projectId: ProjectId;
   readonly changeId?: ChangeId;
