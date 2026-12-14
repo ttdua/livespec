@@ -4,20 +4,26 @@ import { missingVariables, resolveServer } from "../domain/plan.ts";
 import type { ServerCheck } from "../domain/values.ts";
 import { serverNotFound } from "./errors.ts";
 import { DEFAULT_CHECK_TIMEOUT_MS, inUnit, readRepos, type McpLibraryDeps } from "./deps.ts";
-import { resolveVariables } from "./variables.ts";
+import { resolveVariables, valuesOf } from "./variables.ts";
 
 async function runCheck(
   deps: McpLibraryDeps,
   def: Parameters<typeof resolveServer>[0],
 ): Promise<ServerCheck> {
   const checkedAt = deps.clock.now().toISOString();
-  const values = await resolveVariables(deps, def.variables);
+  const resolved = await resolveVariables(deps, def.variables);
+  const values = valuesOf(resolved);
+  const variables = def.variables.map((name) => ({
+    name,
+    resolution: resolved.get(name)?.origin ?? ("missing" as const),
+  }));
   const missing = missingVariables(def, values);
   if (missing.length > 0) {
     return {
       outcome: "missing-variable",
       message: `missing variables: ${missing.join(", ")}`,
       missing,
+      variables,
       tools: [],
       checkedAt,
     };
@@ -32,6 +38,7 @@ async function runCheck(
       outcome: code,
       message: maskSecrets(message, secrets),
       missing: [],
+      variables,
       tools: [],
       checkedAt,
     };
@@ -40,7 +47,7 @@ async function runCheck(
     name: maskSecrets(t.name, secrets),
     description: maskSecrets(t.description, secrets),
   }));
-  return { outcome: "ok", message: "", missing: [], tools, checkedAt };
+  return { outcome: "ok", message: "", missing: [], variables, tools, checkedAt };
 }
 
 /** What a probe depends on; excludes the stored check, which a concurrent check may rewrite. */

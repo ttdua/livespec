@@ -10,7 +10,7 @@ import {
 describe("fakes", () => {
   test("secret source returns values and records requests", async () => {
     const s = new InMemorySecretSource({ A: "1" });
-    expect(await s.get("A")).toBe("1");
+    expect(await s.get("A")).toEqual({ value: "1", origin: "environment" });
     expect(await s.get("B")).toBeUndefined();
     expect(s.requested).toEqual(["A", "B"]);
   });
