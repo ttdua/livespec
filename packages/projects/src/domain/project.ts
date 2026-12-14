@@ -45,3 +45,14 @@ export function createProject(
     },
   };
 }
+
+export function projectRemoved(project: Project, ctx: DecideContext): EventOf<"project.removed"> {
+  const { host, owner, name } = project.repo;
+  return {
+    id: ctx.eventId,
+    type: "project.removed",
+    occurredAt: ctx.now,
+    projectId: project.id,
+    payload: { repo: { host, owner, name } },
+  };
+}
