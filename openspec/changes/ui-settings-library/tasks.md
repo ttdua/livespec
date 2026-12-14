@@ -53,8 +53,8 @@ Blocked by: 4, 5
 
 Blocked by: 4, 5
 
-- [ ] 7.1 One journey per user scenario of `specs/ui-settings-library/spec.md` (matrix in plan.md), titled `<Requirement> / <Scenario>`
-- [ ] 7.2 Record with `bun run test:journeys`, replay with `bun run test:journeys:replay`, commit `.e2e/cache/` with the journeys
+- [x] 7.1 One journey per user scenario of `specs/ui-settings-library/spec.md` (matrix in plan.md), titled `<Requirement> / <Scenario>`
+- [x] 7.2 Record with `bun run test:journeys`, replay with `bun run test:journeys:replay`, commit `.e2e/cache/` with the journeys
 
 ## 8. Full gate
 
