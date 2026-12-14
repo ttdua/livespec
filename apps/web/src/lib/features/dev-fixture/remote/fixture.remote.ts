@@ -30,6 +30,8 @@ import {
   seedProjectsSchema,
   seedRepositoriesSchema,
 } from "../schemas/seed.ts";
+import { seedProjectsOn } from "../server/seed-projects.ts";
+import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
 import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
@@ -64,32 +66,8 @@ export const seedProject = command(async () => {
   return existing.id;
 });
 
-/**
- * Stores projects without cloning them: `count` projects `acme/bulk-<n>` (for list-size checks)
- * and the named `repositories` on github.com with their connection reference.
- */
-export const seedProjects = command(seedProjectsSchema, async ({ count, repositories }) => {
-  const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
-  const wanted = [
-    ...Array.from({ length: count ?? 0 }, (_, n) => ({
-      owner: "acme",
-      name: `bulk-${n + 1}`,
-      connection: "conn-1",
-    })),
-    ...(repositories ?? []).map((r) => {
-      const [owner = "", name = ""] = r.name.split("/");
-      return { owner, name, connection: r.connection };
-    }),
-  ];
-  for (const { owner, name, connection } of wanted) {
-    const added = await projects.add({
-      repo: { forge: "github", host: "github.com", owner, name },
-      integrationBranch: "main",
-      connection,
-      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
-    });
-    if (!added.ok && added.error.code !== "project-exists") throw new Error(added.error.message);
-  }
+export const seedProjects = command(seedProjectsSchema, async (input) => {
+  await seedProjectsOn(getRequestEvent().locals.scope.resolve(ProjectsToken), input);
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
@@ -154,14 +132,8 @@ export const seedConnection = command(seedConnectionSchema, async (input) => {
 });
 
 export const seedRepositories = command(seedRepositoriesSchema, async (input) => {
-  const { forge, git } = requireFixtures();
   const search = getRequestEvent().locals.scope.resolve(RepositorySearchToken);
-  for (const url of forge.addRepositories(input.connection, input.repos)) git.know(url);
-  search.invalidate(input.connection);
-  if (input.afterListing === undefined) return;
-  // Cache the listing as it is now, then create the rest on the forge behind the cache.
-  await search.search({ connection: input.connection, text: "" });
-  for (const url of forge.addRepositories(input.connection, input.afterListing)) git.know(url);
+  await seedRepositoriesOn(requireFixtures(), search, input);
 });
 
 export const seedClone = command(seedCloneSchema, async ({ behaviour, later }) => {
