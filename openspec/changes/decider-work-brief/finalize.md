@@ -16,7 +16,7 @@
 - **Branch**: `change/decider-work-brief`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; the push creates the remote branch, and finalize step 11 offers to open one)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/193` (opened at finalize step 11)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated below if a PR is opened in step 11)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/193#issuecomment-7706776605)
 
 ---
 
