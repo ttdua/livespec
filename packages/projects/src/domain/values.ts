@@ -42,11 +42,13 @@ export const DEFAULT_PROJECT_SETTINGS: Omit<ProjectSettings, "connection" | "orc
 export type AppSettings = Readonly<{
   projectsRoot: string;
   limits: Readonly<{ totalSessions: number; shapingSessions: number }>;
+  reviewerIndependence: boolean;
 }>;
 
 export type AppSettingsPatch = {
   projectsRoot?: string;
   limits?: { totalSessions?: number; shapingSessions?: number };
+  reviewerIndependence?: boolean;
 };
 
 export type NewProjectInput = {
