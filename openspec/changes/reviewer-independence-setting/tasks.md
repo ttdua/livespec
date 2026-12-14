@@ -36,3 +36,5 @@ Blocked by: none
 
 - [ ] 5.1 Reword "reviewer ≠ implementer" in `docs/design/workbench/20-agents.md` (hard-rules paragraph, "Choosing the model" step 3, the "Jev decides" table and its bullet) to: optional app setting `reviewerIndependence`, off by default; rules fallback only; Jev gets it as context
 - [ ] 5.2 Note in `tasks.md`/`apply.md` for sync and archive: reword the `decider-rules` Purpose line ("with reviewer and verifier independence from the implementer's model" → "optional, by the app setting `reviewerIndependence`")
+
+Follow-up for sync/archive: reword the `decider-rules` Purpose line to "…with reviewer and verifier independence from the implementer's model when the app setting `reviewerIndependence` is on".

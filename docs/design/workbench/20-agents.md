@@ -846,8 +846,10 @@ Jev answers: **model** (one of the candidates) and **effort** (`low` … `max`).
 Code then checks the answer (candidate valid, slot free) and records model,
 effort and Jev's confidence on the step.
 
-Hard rules applied in code regardless of Jev: a reviewer or verifier never uses
-the model that implemented the work when another candidate exists; a fallback
+Hard rules applied in code regardless of Jev: when the app setting
+`reviewerIndependence` is on (off by default), the rules fallback keeps a reviewer
+or verifier off the model that implemented the work when another candidate
+exists; Jev gets the setting as context; a fallback
 never goes to `frontier`; user overrides (model or effort on a change, unit or
 launch) win.
 
@@ -1082,7 +1084,8 @@ Change-level mode override is dropped (decided).
 1. Candidates: enabled, a free slot, tier allowed by the project (below),
    `fit` ≥ threshold.
 2. The mode's **tier policy** picks among candidates (below).
-3. Peers: least busy, then least recently used; reviewer ≠ implementer model.
+3. Peers: least busy, then least recently used; with `reviewerIndependence` on,
+   reviewer ≠ implementer model.
 
 **Choosing the effort (proposal):** from the work's care factors only.
 
@@ -1156,15 +1159,15 @@ raise, cap or replace its answer.
 |---|---|---|
 | Eligibility (code, facts only) | models that exist, are enabled, have a free slot, and are allowed by the project's frontier switch | same |
 | Context | everything else is **context in the request**: work profile and tags, mode and its target mix, recent mix, risk signals, attempt history, models already tried, which model implemented the work under review, each candidate's tier, tag scores and cost, the allowed effort options (`low` … `xhigh`) | — |
-| Decision | the decider picks **model** and **effort** | rules: `fit`, mode tier policy, effort from the work profile, risk floor, reviewer ≠ implementer |
+| Decision | the decider picks **model** and **effort** | rules: `fit`, mode tier policy, effort from the work profile, risk floor, reviewer ≠ implementer when `reviewerIndependence` is on |
 | Validation (code) | the answer must name an offered candidate and an offered effort; otherwise the next decider is asked, then rules | — |
 | After | the user's explicit override on a change, unit or launch wins | same |
 
 - The effort ceiling `xhigh` is expressed by **offering** only `low` … `xhigh`
   to the decider, not by clamping its answer. Clamping to the model's supported
   range happens only if the model cannot run the level, and is recorded.
-- Mode, frontier policy and reviewer ≠ implementer reach the decider as
-  context; it may weigh them.
+- Mode, frontier policy, reviewer ≠ implementer and the `reviewerIndependence`
+  setting reach the decider as context; it may weigh them.
 - Every decision records the decider, its answer, and, for the rules fallback,
   the rule that decided.
 
