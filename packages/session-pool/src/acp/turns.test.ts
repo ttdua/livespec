@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, ZERO_USAGE, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
-import type { PromptAnswer } from "./protocol.ts";
+import type { PromptAnswer, SteeringOutcome } from "./protocol.ts";
 import { promptTexts, rig, until, type Rig } from "./test-support.ts";
 import { SessionTurns, type TurnIo } from "./turns.ts";
 
@@ -242,7 +242,7 @@ function scripted() {
   const prompts: string[][] = [];
   const steers: string[][] = [];
   const pending: ((a: PromptAnswer) => void)[] = [];
-  let steerWith: () => Promise<"steered" | "prompt-required"> = async () => "steered";
+  let steerWith: () => Promise<SteeringOutcome> = async () => "steered";
   const io: TurnIo = {
     prompt: (blocks) => {
       prompts.push([...blocks]);
@@ -261,7 +261,7 @@ function scripted() {
     answer(stopReason = "end_turn") {
       pending.shift()?.({ stopReason, response: { stopReason } });
     },
-    set steer(f: () => Promise<"steered" | "prompt-required">) {
+    set steer(f: () => Promise<SteeringOutcome>) {
       steerWith = f;
     },
   };
@@ -340,6 +340,84 @@ describe("SessionTurns", () => {
     s.answer("refusal");
     expect(await until(() => updates.some((u) => u.kind === "turn-ended"))).toBe(true);
     expect(v.is(v.object({ reason: v.literal("failed") }), updates.at(-1))).toBe(true);
+  });
+  test("a started-new-turn answer during a running prompt is steered once", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    s.steer = async () => "started-new-turn";
+    expect(await turns.deliver({ inputId: i2, text: "b" })).toBe("steered");
+    s.answer();
+    expect(await until(() => updates.some((u) => u.kind === "turn-ended"))).toBe(true);
+    expect(s.prompts).toEqual([["a"]]);
+    expect(updates.filter((u) => u.kind === "turn-started")).toHaveLength(1);
+    expect(updates.filter((u) => u.kind === "turn-ended")).toHaveLength(1);
+    expect(await turns.deliver({ inputId: i2, text: "b" })).toBe("steered");
+    expect(s.steers).toHaveLength(1);
+  });
+
+  test("a started-new-turn answer after the prompt returned warns and starts no turn", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    s.steer = async () => {
+      s.answer();
+      await Bun.sleep(0);
+      return "started-new-turn";
+    };
+    expect(await turns.deliver({ inputId: i2, text: "b" })).toBe("steered");
+    expect(updates.filter((u) => u.kind === "warning")).toHaveLength(1);
+    expect(updates.filter((u) => u.kind === "turn-started")).toHaveLength(1);
+    expect(updates.filter((u) => u.kind === "turn-ended")).toHaveLength(1);
+    expect(s.prompts).toEqual([["a"]]);
+    expect(turns.state()).toBe("idle");
+  });
+
+  test("a prompt-required answer during a running prompt holds the Input", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    s.steer = async () => "prompt-required";
+    expect(await turns.deliver({ inputId: i2, text: "b" })).toBe("steered");
+    s.answer();
+    expect(await until(() => s.prompts.length === 2)).toBe(true);
+    expect(s.prompts).toEqual([["a"], ["b"]]);
+    s.answer();
+    expect(await until(() => updates.some((u) => u.kind === "turn-ended"))).toBe(true);
+    expect(updates.filter((u) => u.kind === "turn-started")).toHaveLength(1);
+    expect(updates.filter((u) => u.kind === "turn-ended")).toHaveLength(1);
+  });
+
+  for (const outcome of ["prompt-required", "started-new-turn"] as const) {
+    test(`steering stays on after a ${outcome} answer`, async () => {
+      const s = scripted();
+      const { turns } = turnsWith(s, true);
+      await turns.deliver({ inputId: i1, text: "a" });
+      s.steer = async () => outcome;
+      await turns.deliver({ inputId: i2, text: "b" });
+      // Drain the turn: prompt-required holds b for one more prompt; started-new-turn ends at once.
+      for (let n = 0; n < 2 && turns.state() === "running"; n++) {
+        s.answer();
+        await Bun.sleep(0);
+      }
+      expect(turns.state()).toBe("idle");
+      expect(await turns.deliver({ inputId: i3, text: "c" })).toBe("started");
+      expect(await turns.deliver({ inputId: idOf("input", "i4"), text: "d" })).toBe("steered");
+      expect(s.steers).toHaveLength(2);
+    });
+  }
+
+  test("closed while a started-new-turn steer is in flight is refused without a warning", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    s.steer = async () => {
+      turns.close();
+      return "started-new-turn";
+    };
+    await expect(turns.deliver({ inputId: i2, text: "b" })).rejects.toThrow("session is closed");
+    expect(updates.some((u) => u.kind === "warning")).toBe(false);
+    expect(s.prompts).toEqual([["a"]]);
   });
 });
 

@@ -10,8 +10,7 @@ import {
 } from "@livespec/contracts";
 import { turnReason } from "../domain/stop-reason.ts";
 import { usageOf } from "../domain/usage-map.ts";
-import type { SteeringOutcome } from "./protocol.ts";
-import { AcpRequestError, type PromptAnswer } from "./protocol.ts";
+import { AcpRequestError, type PromptAnswer, type SteeringOutcome } from "./protocol.ts";
 
 /** What the turn machine sends to one agent session; trace metadata is added by the caller. */
 export type TurnIo = {
@@ -89,10 +88,11 @@ export class SessionTurns {
     if (this.state() === "closed") throw new Error("session is closed");
     if (this.state() === "idle") return this.#start(input);
     if (this.#steering) {
-      const steered = await this.#steer(input);
+      const outcome = await this.#steer(input);
       // Closed while the steering request was in flight: the Input is refused, not held.
       if (this.state() === "closed") throw new Error("session is closed");
-      if (steered) return "steered";
+      if (outcome === "steered") return "steered";
+      if (outcome === "started-new-turn") return this.#deliveredOnOwnTurn();
     }
     // Steering is off, unavailable, or the agent says the turn already ended.
     if (this.state() === "idle") return this.#start(input);
@@ -100,14 +100,25 @@ export class SessionTurns {
     return "steered";
   }
 
-  async #steer(input: InputDelivery): Promise<boolean> {
+  /** The agent started a turn the pool did not prompt (D3): the Input is delivered, not held. */
+  #deliveredOnOwnTurn(): "steered" {
+    if (this.state() === "idle") {
+      this.#o.emit({
+        kind: "warning",
+        message: "agent started a turn on its own for a steered Input",
+      });
+    }
+    return "steered";
+  }
+
+  async #steer(input: InputDelivery): Promise<SteeringOutcome | "lost"> {
     try {
-      return (await this.#o.io.steer([input.text])) === "steered";
+      return await this.#o.io.steer([input.text]);
     } catch (error) {
       // An error answer means the agent cannot steer: hold Inputs for the rest of the session.
       this.#steering = false;
       this.#o.onSteeringLost(error);
-      return false;
+      return "lost";
     }
   }
 
