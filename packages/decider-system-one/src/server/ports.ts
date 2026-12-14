@@ -46,12 +46,16 @@ export interface DeciderStore {
   saveTierParameters(p: TierParameters): Promise<Result<void, DomainError<"invalid-parameters">>>;
   /** Writes the missing parameter rows, target mixes and policy; never overwrites a stored row. */
   seed(): Promise<void>;
-  /** Unique on `(sessionId, milestoneId)` when `milestoneId` is set. */
+  /**
+   * Stores the record and its triggers all or nothing; `decision-exists` when the id or any
+   * `(sessionId, trigger id)` pair is already stored.
+   */
   insertDecision(r: DecisionRecord): Promise<Result<void, DomainError<"decision-exists">>>;
-  findDecisionByMilestone(
+  /** The latest decision among those of `sessionId` that hold any of `ids`, and every id decided. */
+  findDecisionsByTriggers(
     sessionId: SessionId,
-    milestoneId: string,
-  ): Promise<DecisionRecord | undefined>;
+    ids: readonly string[],
+  ): Promise<{ readonly latest?: DecisionRecord; readonly decided: ReadonlySet<string> }>;
   /** Decisions of one change in time order (`occurredAt`, then insertion). */
   listDecisions(changeId: ChangeId): Promise<readonly DecisionRecord[]>;
   /**

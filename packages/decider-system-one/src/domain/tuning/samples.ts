@@ -62,7 +62,7 @@ function segmentSamples(sessionId: string, milestones: readonly DecisionRecord[]
   const firstPerSegment = new Map<number, EffortSample>();
   let segment = 0;
   for (const r of milestones.toSorted(byTime)) {
-    if (r.milestoneKind === "phase") segment += 1;
+    if (r.triggers?.some((t) => t.kind === "phase") === true) segment += 1;
     const score = scoredEffort(r);
     if (score === undefined || firstPerSegment.has(segment)) continue;
     firstPerSegment.set(segment, { score, sessionId, segment, at: r.occurredAt });

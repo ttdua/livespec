@@ -206,7 +206,7 @@ describe("build-mode and scoring", () => {
 });
 
 describe("tuning fields", () => {
-  test("records keep mode, role and milestone kind", async () => {
+  test("records keep mode, role and triggers", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", sessionAnswer);
     await k.list.decideSession(
@@ -231,8 +231,12 @@ describe("tuning fields", () => {
     );
     const [session, effort] = await k.store.listDecisions(CHANGE);
     expect(session).toMatchObject({ kind: "session", mode: "budget", role: "implementer" });
-    expect(session?.milestoneKind).toBeUndefined();
-    expect(effort).toMatchObject({ kind: "effort", mode: "standard", milestoneKind: "phase" });
+    expect(session?.triggers).toBeUndefined();
+    expect(effort).toMatchObject({
+      kind: "effort",
+      mode: "standard",
+      triggers: [{ kind: "phase", id: "m-1" }],
+    });
     expect(effort?.role).toBeUndefined();
   });
 });

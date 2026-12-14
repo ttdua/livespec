@@ -11,7 +11,7 @@ import {
   entryOf,
   historyOf,
 } from "../testing/store-contract.ts";
-import { decisionToRow } from "./rows.ts";
+import { decisionToRow, triggerRows } from "./rows.ts";
 import { POLICY_SEED } from "../domain/tuning/policy.ts";
 import { decidersMigrations } from "./migrations.ts";
 import { sqliteDeciderStore } from "./sqlite-store.ts";
@@ -33,12 +33,12 @@ describe("sqlite decider store specifics", () => {
   });
   afterEach(() => store.dispose());
 
-  test("two queries regardless of rows", async () => {
+  test("three queries regardless of rows", async () => {
     const countFor = async (sessions: number) => {
       const queries: string[] = [];
       const t = await createTestStore<Db>({ modules: [decidersMigrations] });
       try {
-        const rows = Array.from({ length: sessions }, (_, i) => i).flatMap((i) => {
+        const records = Array.from({ length: sessions }, (_, i) => i).flatMap((i) => {
           const sessionId = idOf("session", `s-${i}`);
           const at = new Date(Date.UTC(2026, 11, 1) + i * 1000);
           return [
@@ -46,17 +46,32 @@ describe("sqlite decider store specifics", () => {
             ...Array.from({ length: 10 }, (_, j) =>
               decisionOf(
                 `e${i}-${j}`,
-                { kind: "effort", mode: "standard", sessionId, milestoneId: `m${j}` },
+                {
+                  kind: "effort",
+                  mode: "standard",
+                  sessionId,
+                  triggers: [{ kind: "gate", id: `m${j}` }],
+                },
                 at.toISOString(),
               ),
             ),
-          ].map(decisionToRow);
+          ];
         });
+        const rows = records.map(decisionToRow);
         await t.db.transaction().execute(async (trx) => {
           for (let i = 0; i < rows.length; i += 50) {
             await trx
               .insertInto("decider_decisions")
               .values(rows.slice(i, i + 50))
+              .execute();
+          }
+        });
+        const triggers = records.flatMap(triggerRows);
+        await t.db.transaction().execute(async (trx) => {
+          for (let i = 0; i < triggers.length; i += 50) {
+            await trx
+              .insertInto("decider_decision_triggers")
+              .values(triggers.slice(i, i + 50))
               .execute();
           }
         });
@@ -74,15 +89,16 @@ describe("sqlite decider store specifics", () => {
         await t.dispose();
       }
     };
-    expect(await countFor(10)).toBe(2);
-    expect(await countFor(2000)).toBe(2);
+    expect(await countFor(10)).toBe(3);
+    expect(await countFor(2000)).toBe(3);
   });
 
-  test("a milestone row written outside the store maps to decision-exists", async () => {
+  test("a trigger reused in the same session maps to decision-exists", async () => {
     const sqlite = sqliteDeciderStore(store.db);
-    await sqlite.insertDecision(decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" }));
+    const triggers = [{ kind: "gate" as const, id: "m1" }];
+    await sqlite.insertDecision(decisionOf("d1", { sessionId: SESSION_1, triggers }));
     const result = await sqlite.insertDecision(
-      decisionOf("d2", { sessionId: SESSION_1, milestoneId: "m1" }),
+      decisionOf("d2", { sessionId: SESSION_1, triggers }),
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("decision-exists");

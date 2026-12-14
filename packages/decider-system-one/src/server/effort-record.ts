@@ -14,10 +14,11 @@ function baseDraft({
     projectId: ctx.projectId,
     ...(ctx.changeId === undefined ? {} : { changeId: ctx.changeId }),
     ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
-    ...(ctx.milestone === undefined ? {} : { milestoneId: ctx.milestone.id }),
     kind: "effort",
     mode: ctx.mode,
-    ...(ctx.milestone === undefined ? {} : { milestoneKind: ctx.milestone.kind }),
+    ...(ctx.milestone === undefined
+      ? {}
+      : { triggers: [{ kind: ctx.milestone.kind, id: ctx.milestone.id }] }),
     requestId,
   };
 }

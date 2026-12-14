@@ -73,7 +73,9 @@ export function createEffortDecision(deps: Deps) {
   function recorded(ctx: DecisionContext): Promise<DecisionRecord | undefined> {
     if (ctx.sessionId === undefined || ctx.milestone === undefined)
       return Promise.resolve(undefined);
-    return store.findDecisionByMilestone(ctx.sessionId, ctx.milestone.id);
+    return store
+      .findDecisionsByTriggers(ctx.sessionId, [ctx.milestone.id])
+      .then((found) => found.latest);
   }
 
   async function walkEntries(

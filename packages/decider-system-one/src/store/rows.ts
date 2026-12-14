@@ -5,6 +5,7 @@ import type { TierParameters } from "../domain/tier-params.ts";
 import type {
   DeciderEntriesTable,
   DecisionsTable,
+  DecisionTriggersTable,
   EffortParamsTable,
   TierParamsTable,
 } from "./schema.ts";
@@ -47,7 +48,6 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     project_id: r.projectId,
     change_id: r.changeId ?? null,
     session_id: r.sessionId ?? null,
-    milestone_id: r.milestoneId ?? null,
     kind: r.kind,
     request_id: r.requestId,
     occurred_at: r.occurredAt.toISOString(),
@@ -60,6 +60,15 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     answered_by: r.answeredBy ?? null,
     mode: r.mode ?? null,
     role: r.role ?? null,
-    milestone_kind: r.milestoneKind ?? null,
   };
+}
+
+export function triggerRows(r: DecisionRecord): DecisionTriggersTable[] {
+  return (r.triggers ?? []).map((t, position) => ({
+    decision_id: r.id,
+    session_id: r.sessionId ?? null,
+    trigger_id: t.id,
+    kind: t.kind,
+    position,
+  }));
 }

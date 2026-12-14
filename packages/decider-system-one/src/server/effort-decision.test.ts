@@ -101,15 +101,16 @@ describe("effort decision", () => {
   test("a store decision-exists conflict returns the stored decision", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
-    const real = k.store.findDecisionByMilestone.bind(k.store);
+    const real = k.store.findDecisionsByTriggers.bind(k.store);
     let hidden = true;
-    k.store.findDecisionByMilestone = async (s, m) => (hidden ? undefined : real(s, m));
+    k.store.findDecisionsByTriggers = async (s, ids) =>
+      hidden ? { decided: new Set() } : real(s, ids);
     const winner = {
       id: "event-w",
       projectId: context().projectId,
       changeId: CHANGE,
       sessionId: SESSION,
-      milestoneId: "m-1",
+      triggers: [{ kind: "phase" as const, id: "m-1" }],
       kind: "effort" as const,
       requestId: "x",
       occurredAt: new Date(),

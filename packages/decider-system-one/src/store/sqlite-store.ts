@@ -5,8 +5,15 @@ import { TIER_SEED, validateTierParameters } from "../domain/tier-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
 import { POLICY_SEED, validatePolicy } from "../domain/tuning/policy.ts";
 import { TARGET_SEED, validateTargets } from "../domain/tuning/targets.ts";
+import type { DecisionRecord } from "../domain/records.ts";
 import type { DeciderStore } from "../server/ports.ts";
-import { decisionToRow, entryToRow, parametersToRow, tierParametersToRow } from "./rows.ts";
+import {
+  decisionToRow,
+  entryToRow,
+  parametersToRow,
+  tierParametersToRow,
+  triggerRows,
+} from "./rows.ts";
 import {
   parseStoredHistory,
   parseStoredPolicy,
@@ -20,10 +27,30 @@ import {
   parseStoredParameters,
   parseStoredTierParameters,
 } from "./parse-stored.ts";
-import type { DecidersTables } from "./schema.ts";
+import type { DecidersTables, DecisionsTable } from "./schema.ts";
 
 const DUPLICATE_CODES = ["SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"];
 const STRATEGIES: readonly DeciderStrategy[] = ["ordered", "round-robin", "random"];
+
+/** Parses decision rows with their trigger rows, loaded in one extra query. */
+async function withTriggers(
+  db: Kysely<DecidersTables>,
+  rows: readonly DecisionsTable[],
+): Promise<DecisionRecord[]> {
+  if (rows.length === 0) return [];
+  const triggers = await db
+    .selectFrom("decider_decision_triggers")
+    .selectAll()
+    .where(
+      "decision_id",
+      "in",
+      rows.map((r) => r.id),
+    )
+    .orderBy("position")
+    .execute();
+  const byDecision = Map.groupBy(triggers, (t) => t.decision_id);
+  return rows.map((r) => parseStoredDecision(r, byDecision.get(r.id) ?? []));
+}
 
 /** True when the error is a primary-key or unique violation, the duplicate-row case. */
 function isDuplicateKey(error: unknown): boolean {
@@ -172,8 +199,17 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
     },
 
     async insertDecision(r) {
+      const write = async (trx: Kysely<DecidersTables>) => {
+        await trx.insertInto("decider_decisions").values(decisionToRow(r)).execute();
+        const triggers = triggerRows(r);
+        if (triggers.length > 0) {
+          await trx.insertInto("decider_decision_triggers").values(triggers).execute();
+        }
+      };
       try {
-        await db.insertInto("decider_decisions").values(decisionToRow(r)).execute();
+        // Join the caller's transaction when there is one.
+        if (db.isTransaction) await write(db);
+        else await db.transaction().execute(write);
       } catch (error) {
         if (isDuplicateKey(error)) {
           return err(domainError("decision-exists", `decision ${r.id} already recorded`));
@@ -183,14 +219,31 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
       return ok(undefined);
     },
 
-    async findDecisionByMilestone(sessionId, milestoneId) {
-      const row = await db
+    async findDecisionsByTriggers(sessionId, ids) {
+      if (ids.length === 0) return { decided: new Set<string>() };
+      const hits = await db
+        .selectFrom("decider_decision_triggers")
+        .select(["decision_id", "trigger_id"])
+        .where("session_id", "=", sessionId)
+        .where("trigger_id", "in", ids)
+        .execute();
+      const decided = new Set(hits.map((h) => h.trigger_id));
+      if (hits.length === 0) return { decided };
+      const rows = await db
         .selectFrom("decider_decisions")
         .selectAll()
-        .where("session_id", "=", sessionId)
-        .where("milestone_id", "=", milestoneId)
-        .executeTakeFirst();
-      return row === undefined ? undefined : parseStoredDecision(row);
+        .where(
+          "id",
+          "in",
+          hits.map((h) => h.decision_id),
+        )
+        .orderBy("occurred_at", "desc")
+        // Kysely does not type SQLite's implicit rowid, hence the raw reference.
+        .orderBy(sql`rowid`, "desc")
+        .limit(1)
+        .execute();
+      const [latest] = await withTriggers(db, rows);
+      return latest === undefined ? { decided } : { latest, decided };
     },
 
     async listDecisions(changeId) {
@@ -202,7 +255,7 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         // Kysely does not type SQLite's implicit rowid, hence the raw reference.
         .orderBy(sql`rowid`)
         .execute();
-      return rows.map(parseStoredDecision);
+      return withTriggers(db, rows);
     },
 
     async listTuningDecisions(mode, limit) {
@@ -234,15 +287,14 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
               .where("latest.session_id", "is not", null),
           )
           .execute();
-        return [...sessions, ...efforts]
-          .toSorted((a, b) =>
-            a.occurred_at === b.occurred_at
-              ? a.row_id - b.row_id
-              : a.occurred_at < b.occurred_at
-                ? -1
-                : 1,
-          )
-          .map(parseStoredDecision);
+        const ordered = [...sessions, ...efforts].toSorted((a, b) =>
+          a.occurred_at === b.occurred_at
+            ? a.row_id - b.row_id
+            : a.occurred_at < b.occurred_at
+              ? -1
+              : 1,
+        );
+        return withTriggers(trx, ordered);
       };
       return db.isTransaction ? read(db) : db.transaction().execute(read);
     },

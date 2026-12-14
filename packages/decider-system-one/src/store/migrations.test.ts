@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import type { OutboxTables } from "@livespec/store";
+import { migrateToLatest, storeMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
+import { idOf } from "@livespec/contracts";
 import { decidersMigrations } from "./migrations.ts";
 import type { DecidersTables } from "./schema.ts";
+import { sqliteDeciderStore } from "./sqlite-store.ts";
 
 test("the deciders migration creates the four tables and two indexes", async () => {
   const store = await createTestStore<OutboxTables & DecidersTables>({
@@ -19,7 +21,7 @@ test("the deciders migration creates the four tables and two indexes", async () 
       "decider_settings",
       "decider_effort_params",
       "decider_decisions",
-      "decider_decisions_milestone",
+      "decider_decision_triggers",
       "decider_decisions_change",
     ]) {
       expect(names).toContain(expected);
@@ -58,7 +60,7 @@ test("the tier migration adds the tier parameter table and the decision columns"
   }
 });
 
-test("the tuning migration adds mode, role and milestone kind columns and two indexes", async () => {
+test("the tuning migration adds mode and role columns and two indexes", async () => {
   const store = await createTestStore<OutboxTables & DecidersTables>({
     modules: [decidersMigrations],
   });
@@ -67,7 +69,7 @@ test("the tuning migration adds mode, role and milestone kind columns and two in
       select name, "notnull" from pragma_table_info('decider_decisions')
     `.execute(store.db);
     const byName = new Map(columns.rows.map((r) => [r.name, r.notnull]));
-    for (const name of ["mode", "role", "milestone_kind"]) expect(byName.get(name)).toBe(0);
+    for (const name of ["mode", "role"]) expect(byName.get(name)).toBe(0);
     const indexes = await sql<{ name: string; sql: string }>`
       select name, sql from sqlite_master where type = 'index' and name like 'decider_decisions_%'
     `.execute(store.db);
@@ -79,7 +81,7 @@ test("the tuning migration adds mode, role and milestone kind columns and two in
   }
 });
 
-test("the milestone dedupe index is unique and partial, and the change index exists", async () => {
+test("the change index exists and the milestone columns and index are gone", async () => {
   const store = await createTestStore<OutboxTables & DecidersTables>({
     modules: [decidersMigrations],
   });
@@ -88,12 +90,65 @@ test("the milestone dedupe index is unique and partial, and the change index exi
       select name, sql from sqlite_master where type = 'index' and name like 'decider_decisions_%'
     `.execute(store.db);
     const byName = new Map(rows.rows.map((r) => [r.name, r.sql.toLowerCase()]));
-    const milestone = byName.get("decider_decisions_milestone") ?? "";
-    expect(milestone).toContain("unique");
-    expect(milestone).toContain("where milestone_id is not null");
+    expect(byName.has("decider_decisions_milestone")).toBe(false);
     const change = byName.get("decider_decisions_change") ?? "";
     expect(change).toContain("change_id");
     expect(change).toContain("occurred_at");
+    const columns = await sql<{ name: string }>`
+      select name from pragma_table_info('decider_decisions')
+    `.execute(store.db);
+    const names = columns.rows.map((r) => r.name);
+    expect(names).not.toContain("milestone_id");
+    expect(names).not.toContain("milestone_kind");
+    const triggers = await sql<{ name: string; sql: string }>`
+      select name, sql from sqlite_master where tbl_name = 'decider_decision_triggers' and sql is not null
+    `.execute(store.db);
+    expect(triggers.rows.some((r) => r.sql.toLowerCase().includes("unique"))).toBe(true);
+  } finally {
+    await store.dispose();
+  }
+});
+
+test("the triggers migration turns stored milestones into triggers", async () => {
+  const previous = {
+    module: decidersMigrations.module,
+    migrations: Object.fromEntries(
+      Object.entries(decidersMigrations.migrations).filter(
+        ([name]) => name < "202612240000_deciders_decision_triggers",
+      ),
+    ),
+  };
+  const store = await createTestStore<OutboxTables & DecidersTables>({ modules: [previous] });
+  try {
+    const insert = (id: string, milestone: string, kind: string | null) =>
+      sql`
+      insert into decider_decisions
+        (id, project_id, change_id, session_id, milestone_id, kind, request_id, occurred_at,
+         entry, failed_entries, answer, reason, effort, milestone_kind)
+      values (${id}, 'project-1', 'change-a', 'session-1', ${milestone}, 'effort', ${`req-${id}`},
+        '2026-12-11T10:00:00.000Z', 'one', '[]', null, 'r', null, ${kind})
+    `.execute(store.db);
+    await insert("d1", "m-1", "gate");
+    await insert("d0", "m-0", null);
+    await migrateToLatest(store.db, [storeMigrations, decidersMigrations]);
+    const rows = await sql<{
+      decision_id: string;
+      kind: string;
+      trigger_id: string;
+      position: number;
+    }>`
+      select decision_id, kind, trigger_id, position from decider_decision_triggers
+      order by trigger_id
+    `.execute(store.db);
+    expect(rows.rows).toEqual([
+      { decision_id: "d0", kind: "gate", trigger_id: "m-0", position: 0 },
+      { decision_id: "d1", kind: "gate", trigger_id: "m-1", position: 0 },
+    ]);
+    const found = await sqliteDeciderStore(store.db).findDecisionsByTriggers(
+      idOf("session", "session-1"),
+      ["m-1"],
+    );
+    expect(found.latest).toMatchObject({ id: "d1", triggers: [{ kind: "gate", id: "m-1" }] });
   } finally {
     await store.dispose();
   }
