@@ -21,11 +21,8 @@ async function refreshed(): Promise<void> {
 /** `saveMcpServer.for(name | "new")`: adds, or updates when `originalName` is sent. */
 export const saveMcpServer = form(serverFormSchema, async (data) => {
   const saved = await saveServer(library(), data);
-  if (!saved.ok) {
-    await refreshed();
-    invalidIssues(saved.error);
-  }
   await refreshed();
+  if (!saved.ok) invalidIssues(saved.error);
   return { saved: saved.value.name };
 });
 

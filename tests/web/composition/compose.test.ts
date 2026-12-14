@@ -183,11 +183,16 @@ describe("composeApp settings bindings", () => {
     });
   });
 
-  test("the dev server's own argv fails at loadAppConfig, before compose", async () => {
+  test("the dev server's argv fails at loadAppConfig; without argv it composes and settings resolve", async () => {
     const input = processInput(["dev"]);
     await expect(loadAppConfig(input)).rejects.toBeInstanceOf(ConfigError);
-    // `hooks.server.ts` drops argv, so the same input composes.
-    expect(await loadAppConfig({ ...input, argv: [] })).toBeDefined();
+    // As `hooks.server.ts`: the same input without argv feeds both load and compose.
+    const devInput = { ...input, argv: [] };
+    const devConfig = await loadAppConfig(devInput);
+    app = await compose(devConfig, { input: devInput });
+    expect((await app.resolve(ConfigSettingsToken).readSettingsView()).level).toMatchObject({
+      value: "info",
+    });
   });
 });
 

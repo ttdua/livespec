@@ -50,7 +50,7 @@ test("saveServer adds without originalName, updates with it", async () => {
     },
   };
   await saveServer(library, form);
-  await saveServer(library, { ...form, originalName: "docs", name: "renamed" });
+  await saveServer(library, { ...form, originalName: "docs", name: "docs" });
   expect(added).toEqual(["docs"]);
   expect(updated).toEqual(["docs"]);
 });
@@ -99,4 +99,25 @@ test("name-taken maps to name; server-not-found is form-level", async () => {
     "docs",
   );
   expect(checked.ok).toBe(false);
+});
+
+test("a rename on update is refused on name and calls nothing", async () => {
+  let calls = 0;
+  const count = async () => {
+    calls++;
+    return ok(undefined as never);
+  };
+  const result = await saveServer(
+    { addServer: count, updateServer: count },
+    { ...form, originalName: "docs", name: "renamed" },
+  );
+  expect(result).toEqual(
+    err([
+      {
+        path: ["name"],
+        message: "Renaming a server is not supported; remove it and add a new one.",
+      },
+    ]),
+  );
+  expect(calls).toBe(0);
 });

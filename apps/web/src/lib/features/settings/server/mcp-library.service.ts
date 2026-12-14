@@ -3,6 +3,8 @@ import type { McpLibrary, ServerCheck, ServerDefinition } from "@livespec/mcp-li
 import { mcpServerIssues, type FormIssue } from "../domain/messages.ts";
 import type { ServerForm } from "../schemas/server.schema.ts";
 
+const RENAME_MESSAGE = "Renaming a server is not supported; remove it and add a new one.";
+
 /** One call whatever the number of servers. */
 export const mcpLibraryView = (library: Pick<McpLibrary, "listServers">) => library.listServers();
 
@@ -25,6 +27,9 @@ export function saveServer(
   library: Pick<McpLibrary, "addServer" | "updateServer">,
   form: ServerForm,
 ): Promise<Result<ServerDefinition, FormIssue[]>> {
+  if (form.originalName !== undefined && form.originalName !== form.name) {
+    return Promise.resolve(err([{ path: ["name"], message: RENAME_MESSAGE }]));
+  }
   const definition = definitionOf(form);
   return refused(
     form.originalName === undefined
