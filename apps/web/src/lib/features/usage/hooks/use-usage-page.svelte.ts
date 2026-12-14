@@ -1,6 +1,5 @@
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
-import { USAGE_WINDOWS } from "../domain/window.ts";
 import {
   parsePageState,
   type ParamSource,
@@ -8,8 +7,6 @@ import {
   type UsagePageState,
 } from "../domain/page-state.ts";
 import { getUsageCosts, getUsageScopes, getWorkflowMetrics } from "../remote/usage.remote.ts";
-
-export { USAGE_WINDOWS };
 
 /** A change to the page state; `undefined` clears an optional filter. */
 export type UsagePatch = {
@@ -34,7 +31,7 @@ export interface UsagePage {
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-class UsagePageState_ implements UsagePage {
+class UsagePageHook implements UsagePage {
   readonly state: UsagePageState;
 
   constructor(params: () => ParamSource) {
@@ -98,5 +95,5 @@ class UsagePageState_ implements UsagePage {
 }
 
 export function useUsagePage(params: () => ParamSource): UsagePage {
-  return new UsagePageState_(params);
+  return new UsagePageHook(params);
 }

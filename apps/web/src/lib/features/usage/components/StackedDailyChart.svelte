@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ChartLayout } from "../domain/chart-layout.ts";
+  import type { ChartBar, ChartLayout } from "../domain/chart-layout.ts";
 
   interface Props {
     layout: ChartLayout;
@@ -20,7 +20,7 @@
   const heightOf = (value: number) => (layout.max === 0 ? 0 : (value / layout.max) * HEIGHT);
 
   /** Segments stacked from the baseline up, each with its own `y`. */
-  const stacked = (segments: { key: string; value: number }[]) => {
+  const stacked = (segments: ChartBar["segments"]) => {
     let top = HEIGHT;
     return segments.map((s) => {
       const height = heightOf(s.value);
@@ -38,7 +38,9 @@
       <g role="img" aria-label={bar.label} transform="translate({i * (barWidth + GAP)} 0)">
         <title>{bar.label}</title>
         {#each stacked(bar.segments) as segment (segment.key)}
-          <rect width={barWidth} y={segment.y} height={segment.height} fill={colorOf(segment.key)} />
+          <rect width={barWidth} y={segment.y} height={segment.height} fill={colorOf(segment.key)}>
+            <title>{segment.key}: {segment.text}</title>
+          </rect>
         {/each}
         {#if bar.total === 0}
           <rect width={barWidth} y={HEIGHT - 1} height="1" class="fill-muted-foreground" />

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { UsageAggregate } from "@livespec/usage";
   import { formatCost, formatRate } from "../domain/format.ts";
-  import { BREAKDOWN_DIMENSIONS, type BreakdownDimension } from "../domain/page-state.ts";
+  import { BREAKDOWN_DIMENSIONS, parseDimension, type BreakdownDimension } from "../domain/page-state.ts";
   import CostAmount from "./CostAmount.svelte";
 
   interface Props {
@@ -13,7 +13,6 @@
   let { aggregate, by, onby }: Props = $props();
   const id = $props.id();
   const number = (n: number) => n.toLocaleString("en-US");
-  const parseDimension = (raw: string) => BREAKDOWN_DIMENSIONS.find((d) => d === raw);
 </script>
 
 <div class="flex flex-col gap-3">
@@ -22,10 +21,7 @@
     id="{id}-by"
     class="border-input bg-background h-8 w-40 rounded-lg border px-2 text-sm"
     value={by}
-    onchange={(e) => {
-      const next = parseDimension(e.currentTarget.value);
-      if (next !== undefined) onby(next);
-    }}
+    onchange={(e) => onby(parseDimension(e.currentTarget.value) ?? by)}
   >
     {#each BREAKDOWN_DIMENSIONS as dimension (dimension)}
       <option value={dimension}>{dimension}</option>

@@ -19,6 +19,10 @@ export const BREAKDOWN_DIMENSIONS = [
   "phase",
 ] as const satisfies readonly BreakdownDimension[];
 
+/** The dimension named by a form value, if it is one. */
+export const parseDimension = (raw: string): BreakdownDimension | undefined =>
+  BREAKDOWN_DIMENSIONS.find((d) => d === raw);
+
 export type UsagePageState = {
   view: UsageView;
   window: UsageWindow;

@@ -37,8 +37,8 @@ test("cost mode: bar totals are the sum of segments and layout total the sum of 
   expect(layout.max).toBe(5e9);
   expect(layout.bars[0]?.label).toBe("2026-12-01: $3.00");
   expect(layout.bars[0]?.segments).toEqual([
-    { key: "anthropic", value: 1e9 },
-    { key: "openai", value: 2e9 },
+    { key: "anthropic", value: 1e9, text: "$1.00" },
+    { key: "openai", value: 2e9, text: "$2.00" },
   ]);
 });
 
@@ -51,10 +51,10 @@ test("tokens mode: one segment per token kind", () => {
   };
   const layout = layoutChart([row], "tokens");
   expect(layout.bars[0]?.segments).toEqual([
-    { key: "input", value: 10 },
-    { key: "output", value: 20 },
-    { key: "cacheRead", value: 30 },
-    { key: "cacheWrite", value: 40 },
+    { key: "input", value: 10, text: "10" },
+    { key: "output", value: 20, text: "20" },
+    { key: "cacheRead", value: 30, text: "30" },
+    { key: "cacheWrite", value: 40, text: "40" },
   ]);
   expect(layout.total).toBe(100);
 });
@@ -77,4 +77,5 @@ test("an all-unpriced day still has a zero bar labelled Unpriced", () => {
   expect(layout.bars).toHaveLength(1);
   expect(layout.bars[0]?.total).toBe(0);
   expect(layout.bars[0]?.label).toBe("2026-12-03: Unpriced");
+  expect(layout.bars[0]?.segments[0]?.text).toBe("Unpriced");
 });

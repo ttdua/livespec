@@ -3,11 +3,14 @@ import { formatCost } from "./format.ts";
 
 export type ChartMode = "cost" | "tokens";
 
+/** `text` is the segment's value as shown: money in cost mode, a token count in tokens mode. */
+export type ChartSegment = { key: string; value: number; text: string };
+
 export type ChartBar = {
   day: string;
   total: number;
   label: string;
-  segments: { key: string; value: number }[];
+  segments: ChartSegment[];
 };
 
 export type ChartLayout = { bars: ChartBar[]; max: number; total: number };
@@ -20,18 +23,29 @@ type Costed = Pick<UsageRow, "key" | "cost">;
 /** Unpriced usage contributes no amount: its bar stays at zero and says "Unpriced". */
 const nanoOf = ({ cost }: Costed): number => (cost.status === "unpriced" ? 0 : cost.nanoUsd);
 
+function costText(cost: UsageRow["cost"]): string {
+  const { amount, unpriced } = formatCost(cost);
+  return amount === "Unpriced" || unpriced === undefined ? amount : `${amount} ${unpriced}`;
+}
+
 function costBar(row: UsageRow): ChartBar {
   const day = row.key ?? NONE;
-  const segments = (row.stack ?? [row]).map((s) => ({ key: s.key ?? NONE, value: nanoOf(s) }));
+  const segments = (row.stack ?? [row]).map((s) => ({
+    key: s.key ?? NONE,
+    value: nanoOf(s),
+    text: costText(s.cost),
+  }));
   const total = segments.reduce((n, s) => n + s.value, 0);
-  const shown = formatCost(row.cost);
-  const text = shown.amount === "Unpriced" ? "Unpriced" : [shown.amount, shown.unpriced].join(" ");
-  return { day, total, label: `${day}: ${text.trim()}`, segments };
+  return { day, total, label: `${day}: ${costText(row.cost)}`, segments };
 }
 
 function tokenBar(row: UsageRow): ChartBar {
   const day = row.key ?? NONE;
-  const segments = TOKEN_KINDS.map((key) => ({ key, value: row.tokens[key] }));
+  const segments = TOKEN_KINDS.map((key) => ({
+    key,
+    value: row.tokens[key],
+    text: row.tokens[key].toLocaleString("en-US"),
+  }));
   const total = segments.reduce((n, s) => n + s.value, 0);
   return { day, total, label: `${day}: ${total.toLocaleString("en-US")} tokens`, segments };
 }
