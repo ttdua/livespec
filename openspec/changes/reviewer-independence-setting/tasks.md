@@ -10,8 +10,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add required `reviewerIndependence: boolean` to `SessionRulesInput`; `chooseFor` passes `avoid` only for a reviewer or verifier with the flag on (`packages/decider/src/rules/session.ts`)
-- [ ] 2.2 Tests first: the three existing reviewer/verifier scenarios with the flag on, the two "independence is off" scenarios (rule `cut` for the verifier) and "Other roles ignore the setting" (`rules/session.test.ts`); update every other `decideSessionByRules` call in tests to pass the flag
+- [x] 2.1 Add required `reviewerIndependence: boolean` to `SessionRulesInput`; `chooseFor` passes `avoid` only for a reviewer or verifier with the flag on (`packages/decider/src/rules/session.ts`)
+- [x] 2.2 Tests first: the three existing reviewer/verifier scenarios with the flag on, the two "independence is off" scenarios (rule `cut` for the verifier) and "Other roles ignore the setting" (`rules/session.test.ts`); update every other `decideSessionByRules` call in tests to pass the flag
 
 ## 3. Independence in the decider request context (decider-system-one)
 
