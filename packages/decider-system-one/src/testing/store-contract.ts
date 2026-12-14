@@ -415,6 +415,15 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(idOf("change", "change-none"))).toEqual([]);
       });
 
+      test("tuning decisions with a limit of zero or less are empty", async () => {
+        await store.insertDecision(
+          decisionOf("d1", { kind: "session", mode: "standard", sessionId: SESSION_1 }),
+        );
+        expect(await store.listTuningDecisions("standard", 0)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", -1)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", 1)).toHaveLength(1);
+      });
+
       test("tuning decisions of a mode", async () => {
         await seedTuning(store, { standard: 2000, budget: 10, effortsForLatest: 600 });
         const rows = await store.listTuningDecisions("standard", 500);

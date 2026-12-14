@@ -187,40 +187,45 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
     },
 
     async listTuningDecisions(mode, limit) {
-      const latestSessions = () =>
-        db
+      if (limit <= 0) return [];
+      // One snapshot, so the effort set matches the session window; join the caller's transaction.
+      const read = async (trx: Kysely<DecidersTables>) => {
+        const latestSessions = () =>
+          trx
+            .selectFrom("decider_decisions")
+            .selectAll()
+            .select(sql<number>`rowid`.as("row_id"))
+            .where("kind", "=", "session")
+            .where("mode", "=", mode)
+            .orderBy("occurred_at", "desc")
+            .orderBy(sql`rowid`, "desc")
+            .limit(limit);
+        const sessions = await latestSessions().execute();
+        const efforts = await trx
           .selectFrom("decider_decisions")
           .selectAll()
           .select(sql<number>`rowid`.as("row_id"))
-          .where("kind", "=", "session")
-          .where("mode", "=", mode)
-          .orderBy("occurred_at", "desc")
-          .orderBy(sql`rowid`, "desc")
-          .limit(limit);
-      const sessions = await latestSessions().execute();
-      const efforts = await db
-        .selectFrom("decider_decisions")
-        .selectAll()
-        .select(sql<number>`rowid`.as("row_id"))
-        .where("kind", "=", "effort")
-        .where(
-          "session_id",
-          "in",
-          db
-            .selectFrom(latestSessions().as("latest"))
-            .select("latest.session_id")
-            .where("latest.session_id", "is not", null),
-        )
-        .execute();
-      return [...sessions, ...efforts]
-        .toSorted((a, b) =>
-          a.occurred_at === b.occurred_at
-            ? a.row_id - b.row_id
-            : a.occurred_at < b.occurred_at
-              ? -1
-              : 1,
-        )
-        .map(parseStoredDecision);
+          .where("kind", "=", "effort")
+          .where(
+            "session_id",
+            "in",
+            trx
+              .selectFrom(latestSessions().as("latest"))
+              .select("latest.session_id")
+              .where("latest.session_id", "is not", null),
+          )
+          .execute();
+        return [...sessions, ...efforts]
+          .toSorted((a, b) =>
+            a.occurred_at === b.occurred_at
+              ? a.row_id - b.row_id
+              : a.occurred_at < b.occurred_at
+                ? -1
+                : 1,
+          )
+          .map(parseStoredDecision);
+      };
+      return db.isTransaction ? read(db) : db.transaction().execute(read);
     },
   };
 }

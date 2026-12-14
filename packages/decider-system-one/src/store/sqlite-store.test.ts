@@ -115,6 +115,17 @@ describe("sqlite decider store specifics", () => {
     await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/decision bad/);
   });
 
+  test("a decision with an unknown stored mode makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-mode"));
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ mode: "bogus" })
+      .where("id", "=", "odd-mode")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-mode/);
+  });
+
   test("a decision with an unknown stored kind makes the read throw naming the decision", async () => {
     const sqlite = sqliteDeciderStore(store.db);
     await sqlite.insertDecision(decisionOf("odd-kind"));

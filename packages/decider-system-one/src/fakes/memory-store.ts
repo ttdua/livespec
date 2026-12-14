@@ -96,6 +96,7 @@ export function memoryDeciderStore(): DeciderStore {
       return copy(rows.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()));
     },
     async listTuningDecisions(mode, limit) {
+      if (limit <= 0) return [];
       const byTime = (a: DecisionRecord, b: DecisionRecord) =>
         a.occurredAt.getTime() - b.occurredAt.getTime();
       const latest = decisions
