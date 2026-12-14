@@ -1,0 +1,111 @@
+## ADDED Requirements
+
+### Requirement: Session rubric
+The session questions SHALL be asked under a versioned rubric, version 1 in this change. The rubric SHALL give the three questions one shared instruction that defines tier as the capability the work needs (reasoning depth, novelty, ambiguity, breadth), effort as the care each step needs (risk, irreversibility, blast radius, how soon mistakes show) and model as the candidate that best fits the needed capabilities, and asks to judge the work in absolute terms, not against any distribution. Changing the instruction or a criterion MUST raise the rubric version: a repository test SHALL pin a fingerprint of the instruction and criteria for each rubric version and fail when they change without a new version.
+
+#### Scenario: Edit without a version bump fails
+- **WHEN** a criterion is edited and the rubric version is left at 1
+- **THEN** the rubric fingerprint test fails
+
+#### Scenario: Shared instruction on every question
+- **WHEN** a session request is sent to a System One entry
+- **THEN** the `tier`, `model` and `effort` questions carry the shared instruction of rubric version 1
+
+### Requirement: Session rubric criteria
+Under rubric version 1, each option of `tier` and `effort` SHALL carry its own anchored criterion:
+
+| Option | Criterion |
+|---|---|
+| tier `basic` | follows a clear pattern already in the repository; mechanical edits |
+| tier `broad` | an ordinary feature or fix across a few modules, with precedent |
+| tier `deep` | new design, coordination across many modules, or non-trivial algorithms or concurrency |
+| tier `frontier` | no known solution path, large ambiguity, or correctness very hard to check |
+| effort `low` | mechanical change with immediate feedback; mistakes are cheap |
+| effort `medium` | routine work, checked by tests |
+| effort `high` | mistakes are costly or slow to notice: data, security, public API, wide blast radius |
+| effort `xhigh` | irreversible, or the work already failed before |
+
+#### Scenario: Criteria are anchored
+- **WHEN** a session request offering `basic`, `broad` and `deep` and efforts `low` to `xhigh` is sent to a System One entry
+- **THEN** each tier and effort option carries its criterion from the table
+
+#### Scenario: Frontier criterion only when offered
+- **WHEN** a session request is sent for a project with frontier on
+- **THEN** the `tier` question also offers `frontier` with its criterion
+
+## MODIFIED Requirements
+
+### Requirement: Request context
+A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, fix round, persona, risk and priority), the work brief when the caller gives one, the project mode, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The session request sent to an entry MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning; the effort request is not changed by this requirement. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers, `model` over the candidates, and `effort` over the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
+
+#### Scenario: Offered efforts end at xhigh
+- **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
+- **THEN** the efforts sent to the decider are `low`, `high` and `xhigh`
+
+#### Scenario: Candidates pass through unchanged
+- **WHEN** three candidates are given to the service
+- **THEN** the request sent to each entry lists the same three candidates in the same order with their tier, scores and cost
+
+#### Scenario: Three questions are asked
+- **WHEN** a session request is sent to a System One entry for a project with frontier off
+- **THEN** it asks `tier` with options `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts
+
+#### Scenario: Probabilities are read from the answer
+- **WHEN** a System One entry answers the three questions with a choice and probabilities each
+- **THEN** the decision answer holds the tier, model and effort probabilities
+
+#### Scenario: Brief and facts reach the entry
+- **WHEN** a session request with a work brief and difficulty `high` is sent to a System One entry
+- **THEN** the request state holds the brief and difficulty `high` next to the role, phase and needs
+
+#### Scenario: No brief is sent as null
+- **WHEN** a session request without a work brief is sent to a System One entry
+- **THEN** the request state holds the brief as `null`
+
+#### Scenario: Files are capped
+- **WHEN** a session request with work facts holding 80 files is sent to a System One entry
+- **THEN** the request state holds the first 50 files
+
+#### Scenario: Target mix is not sent
+- **WHEN** a session request is sent to a System One entry in mode `budget`
+- **THEN** the request state holds the mode and no target mix
+
+### Requirement: Recorded decisions and events
+Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for a session or effort decision the project mode of its context; for a session decision the session role of its request, the rubric version it was asked under and the length in characters of its work brief (0 without one), never the brief text; for an effort decision of a milestone the milestone kind (`phase`, `gate` or `answer`); for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error. The store SHALL read, for one mode, the latest session decisions up to a limit and the effort decisions of those sessions, in a fixed number of queries, in time order.
+
+#### Scenario: Decision recorded and published
+- **WHEN** entry B answers a session request after A timed out
+- **THEN** one record holds entry `B` and failed entries `["A"]`, and the bus received one `decider.decided` with `decision` `session`, `entry` `B` and `failedEntries` `["A"]`
+
+#### Scenario: Rules decision is published
+- **WHEN** every entry fails and the rules decide
+- **THEN** the event carries entry `rules` and all failed entries in order
+
+#### Scenario: Effort record keeps the data for tuning
+- **WHEN** an effort decision is recorded from an answer with probabilities
+- **THEN** the record holds the probabilities, the score, the cut points and margin used, and the level
+
+#### Scenario: Records keep mode, role and milestone kind
+- **WHEN** an implementer session decision in mode `budget` and an effort decision of a `phase` milestone in mode `standard` are recorded
+- **THEN** the first record holds mode `budget` and role `implementer`, and the second mode `standard` and milestone kind `phase`
+
+#### Scenario: Decisions of a mode in one query
+- **WHEN** the decisions of mode `standard` are read with limit 500 against 10 and against 2000 stored session decisions, each session with 10 effort decisions, with a counting store
+- **THEN** both reads use the same number of queries, and the second returns the latest 500 session decisions of `standard` with all their effort decisions, in time order
+
+#### Scenario: Failing bus does not fail the decision
+- **WHEN** the bus rejects the publish
+- **THEN** the decision is still returned and recorded
+
+#### Scenario: Event without a tier move
+- **WHEN** a session decision uses the tier it requested
+- **THEN** its `decider.decided` event carries no tier
+
+#### Scenario: Record without a brief
+- **WHEN** a session decision is made for a session without a work brief
+- **THEN** its record holds brief length 0
+
+#### Scenario: Record keeps the rubric version and brief length
+- **WHEN** a session decision is made under rubric version 1 with a work brief of 812 characters
+- **THEN** its record holds rubric version 1 and brief length 812, and no record field holds the brief text
+
