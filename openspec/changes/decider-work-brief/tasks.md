@@ -27,9 +27,9 @@ Blocked by: 1
 
 Blocked by: 3
 
-- [ ] 4.1 Failing store tests (`store/sqlite-store.test.ts` and the in-memory store contract) that a session record round-trips `rubricVersion` and `briefChars`, and an older row without them reads as absent
-- [ ] 4.2 Add migration `deciders` `202612240000_deciders_rubric_columns` (nullable `rubric_version`, `brief_chars` on `decider_decisions`), schema types, `rows.ts`, `parse-stored.ts`, `DecisionRecord` fields
-- [ ] 4.3 Failing tests in `server/session-decision.test.ts`: answered and rules records hold rubric version 1 and the length of the brief's JSON (0 without a brief), and no record field holds the brief; then set them in `session-record.ts` (`baseDraft`)
+- [x] 4.1 Failing store tests (`store/sqlite-store.test.ts` and the in-memory store contract) that a session record round-trips `rubricVersion` and `briefChars`, and an older row without them reads as absent
+- [x] 4.2 Add migration `deciders` `202612240000_deciders_rubric_columns` (nullable `rubric_version`, `brief_chars` on `decider_decisions`), schema types, `rows.ts`, `parse-stored.ts`, `DecisionRecord` fields
+- [x] 4.3 Failing tests in `server/session-decision.test.ts`: answered and rules records hold rubric version 1 and the length of the brief's JSON (0 without a brief), and no record field holds the brief; then set them in `session-record.ts` (`baseDraft`)
 
 ## 5. Tuning windows filter by rubric version
 
