@@ -23,12 +23,12 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 4.1 `apps/web/src/lib/features/usage/schemas/`: Valibot schemas for the window name, the costs and workflow query arguments (time zone, optional project and change ids, `groupBy`, `stackBy`), the change cost ref, the price override and alias forms and the retention form
-- [ ] 4.2 `features/usage/domain/window.ts` (window name → `[now − length, now)`), `server/change-costs.service.ts` (group refs by project, one `costs` call per project, lookup with zero default) and `scopes.service.ts` (projects and a project's changes); `bun test` for "One service call per project" and "Change without usage"
-- [ ] 4.3 `features/usage/remote/usage.remote.ts`: `getUsageCosts`, `getWorkflowMetrics` (mode target from `MODE_TARGETS` when a project is set), `getUsageScopes`, `getChangeCost` (`query.batch`), `getChangeCostBreakdown`; unknown time zone → 400 via `errorFromDomain`
-- [ ] 4.4 `features/usage/remote/prices.remote.ts` (`getUsagePrices`, forms `setPriceOverride`, `removePriceOverride`, `setModelAlias`, `removeModelAlias`) and `features/usage/remote/usage-settings.remote.ts` (`getUsageSettings`, form `updateRetention`), refusals via `invalidFromDomain`, refreshes via `set` and `requested(..., LIMIT).refreshAll()`
-- [ ] 4.5 Add `@livespec/decider` to `apps/web/package.json` (workspace dependency, for `MODE_TARGETS`; approved with this plan) and run `bun install`; do this first in the group
-- [ ] 4.6 Add a stub `apps/web/src/routes/usage/+page.svelte` importing the usage remotes through a hook so the remote-files repository test stays green until group 5
+- [x] 4.1 `apps/web/src/lib/features/usage/schemas/`: Valibot schemas for the window name, the costs and workflow query arguments (time zone, optional project and change ids, `groupBy`, `stackBy`), the change cost ref, the price override and alias forms and the retention form
+- [x] 4.2 `features/usage/domain/window.ts` (window name → `[now − length, now)`), `server/change-costs.service.ts` (group refs by project, one `costs` call per project, lookup with zero default) and `scopes.service.ts` (projects and a project's changes); `bun test` for "One service call per project" and "Change without usage"
+- [x] 4.3 `features/usage/remote/usage.remote.ts`: `getUsageCosts`, `getWorkflowMetrics` (mode target from `MODE_TARGETS` when a project is set), `getUsageScopes`, `getChangeCost` (`query.batch`), `getChangeCostBreakdown`; unknown time zone → 400 via `errorFromDomain`
+- [x] 4.4 `features/usage/remote/prices.remote.ts` (`getUsagePrices`, forms `setPriceOverride`, `removePriceOverride`, `setModelAlias`, `removeModelAlias`) and `features/usage/remote/usage-settings.remote.ts` (`getUsageSettings`, form `updateRetention`), refusals via `invalidFromDomain`, refreshes via `set` and `requested(..., LIMIT).refreshAll()`
+- [x] 4.5 Add `@livespec/decider` to `apps/web/package.json` (workspace dependency, for `MODE_TARGETS`; approved with this plan) and run `bun install`; do this first in the group
+- [x] 4.6 Add a stub `apps/web/src/routes/usage/+page.svelte` importing the usage remotes through a hook so the remote-files repository test stays green until group 5
 
 ## 5. Usage page UI
 
