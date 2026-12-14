@@ -1,4 +1,5 @@
-import { filterTerms, type TermRow } from "../domain.ts";
+import { filterTerms } from "../domain/glossary-filter.ts";
+import type { TermRow } from "../domain/types.ts";
 
 export interface GlossarySearch {
   text: string;

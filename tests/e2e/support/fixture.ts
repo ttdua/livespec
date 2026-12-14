@@ -3,6 +3,7 @@ import * as v from "valibot";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
+const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
 
@@ -12,7 +13,12 @@ type RemoteArg =
   | string
   | { id: string; count: number }
   | { projectId: string; count: number }
-  | { key: string; value: DraftValue };
+  | { key: string; value: DraftValue }
+  | { repo: string }
+  | { projectId: string; count: number; requirements: number }
+  | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean };
+
+type SpecDeltaOp = "change-requirement" | "add-term";
 
 interface RemoteCall {
   module: string;
@@ -21,7 +27,7 @@ interface RemoteCall {
 }
 
 /** Waits for the root layout to hydrate: `goto` resolves at `load`, before that. */
-async function whenHydrated(page: Page): Promise<void> {
+export async function whenHydrated(page: Page): Promise<void> {
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
@@ -127,6 +133,70 @@ export async function editFixture(page: Page, id: string): Promise<void> {
 export async function seedProject(page: Page): Promise<string> {
   await ensureApp(page);
   return v.parse(v.string(), await callRemote(page, REMOTE, "seedProject"));
+}
+
+/** Seeds the Specs fixture on project `acme/<repo>` (default `demo`); returns the project id. */
+export async function seedSpecs(page: Page, repo?: string): Promise<string> {
+  await ensureApp(page);
+  const id = await (repo === undefined
+    ? callRemote(page, REMOTE, "seedSpecs")
+    : callRemote(page, REMOTE, "seedSpecs", { repo }));
+  return v.parse(v.string(), id);
+}
+
+export async function addCapabilities(
+  page: Page,
+  projectId: string,
+  count: number,
+  requirements: number,
+): Promise<string[]> {
+  const ids = await callRemote(page, REMOTE, "addCapabilities", { projectId, count, requirements });
+  return v.parse(v.array(v.string()), ids);
+}
+
+export async function writeSpecDelta(
+  page: Page,
+  projectId: string,
+  change: string,
+  op: SpecDeltaOp,
+  target: string,
+  apply: boolean,
+): Promise<void> {
+  await callRemote(page, REMOTE, "writeSpecDelta", { projectId, change, op, target, apply });
+}
+
+/** Calls the `getSpecs` query from the page; resolves to the rejection's status and message, if any. */
+export async function getSpecsFailure(
+  page: Page,
+  projectId: string,
+): Promise<{ status: unknown; message: unknown } | null> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; id: string }) => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, "getSpecs")?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error("missing getSpecs");
+      try {
+        await Reflect.apply(fn, undefined, [call.id]);
+        return null;
+      } catch (e: unknown) {
+        const field = (name: string): unknown =>
+          typeof e === "object" && e !== null
+            ? Object.getOwnPropertyDescriptor(e, name)?.value
+            : undefined;
+        const body = field("body");
+        const message =
+          typeof body === "object" && body !== null
+            ? Object.getOwnPropertyDescriptor(body, "message")?.value
+            : field("message");
+        return { status: field("status"), message };
+      }
+    },
+    { module: SPECS_REMOTE, id: projectId },
+  );
 }
 
 export async function setAttention(page: Page, projectId: string, count: number): Promise<void> {
