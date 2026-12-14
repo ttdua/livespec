@@ -20,7 +20,7 @@ const byTime = (a: DecisionRecord, b: DecisionRecord): number =>
   a.occurredAt.getTime() - b.occurredAt.getTime();
 
 /** A session decision asked under the current rubric; a record without a version counts as 0. */
-const isCurrentRubric = (r: DecisionRecord): boolean =>
+const isCurrentSessionDecision = (r: DecisionRecord): boolean =>
   r.kind === "session" && (r.rubricVersion ?? 0) === RUBRIC_VERSION;
 
 const latest = <T>(items: readonly T[], count: number): readonly T[] =>
@@ -55,7 +55,7 @@ export function tierSamples(
   records: readonly DecisionRecord[],
   window: number,
 ): readonly TierSample[] {
-  const samples = records.filter(isCurrentRubric).toSorted(byTime).flatMap(toTierSample);
+  const samples = records.filter(isCurrentSessionDecision).toSorted(byTime).flatMap(toTierSample);
   return latest(samples, window);
 }
 
@@ -95,7 +95,9 @@ export function effortSamples(
   window: number,
 ): readonly EffortSample[] {
   const sessions = latest(
-    records.filter((r) => isCurrentRubric(r) && r.sessionId !== undefined).toSorted(byTime),
+    records
+      .filter((r) => isCurrentSessionDecision(r) && r.sessionId !== undefined)
+      .toSorted(byTime),
     window,
   );
   const milestonesOf = Map.groupBy(

@@ -1,13 +1,13 @@
 import type {
   AgentId,
   Effort,
-  WorkBrief,
   ModelRef,
   PhaseKind,
   Priority,
   ProjectId,
   SessionId,
   SessionRole,
+  WorkBrief,
   InputId,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";

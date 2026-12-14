@@ -48,56 +48,58 @@ function cutText(text: string, max: number): string {
   return `${text.slice(0, end)}…`;
 }
 
-/** Tracks whether any bound changed the brief. */
-class Cut {
-  hit = false;
-  text(value: string | undefined, max: number): string | undefined {
-    if (value === undefined) return undefined;
-    const out = cutText(value, max);
-    if (out !== value) this.hit = true;
-    return out;
-  }
-  list(value: readonly string[] | undefined): readonly string[] | undefined {
-    if (value === undefined) return undefined;
-    if (value.length > LIST_MAX) this.hit = true;
-    return value
-      .slice(0, LIST_MAX)
-      .map((item) => cutText(item, SHORT_TEXT_MAX))
-      .map((item, i) => {
-        if (item !== value[i]) this.hit = true;
-        return item;
-      });
-  }
-  sources(
-    value: readonly { title: string; body: string }[] | undefined,
-  ): readonly { title: string; body: string }[] | undefined {
-    if (value === undefined) return undefined;
-    if (value.length > LIST_MAX) this.hit = true;
-    return value.slice(0, LIST_MAX).map((item) => ({
-      title: this.text(item.title, SHORT_TEXT_MAX) ?? "",
-      body: this.text(item.body, LONG_TEXT_MAX) ?? "",
-    }));
-  }
-}
+/** A bounded value and whether the bound changed it. */
+type Bounded<T> = { readonly value: T | undefined; readonly hit: boolean };
+type ListItem = { title: string; body: string };
+
+const boundText = (value: string | undefined, max: number): Bounded<string> => {
+  if (value === undefined) return { value, hit: false };
+  const out = cutText(value, max);
+  return { value: out, hit: out !== value };
+};
+
+const boundList = (value: readonly string[] | undefined): Bounded<readonly string[]> => {
+  if (value === undefined) return { value, hit: false };
+  const items = value.slice(0, LIST_MAX).map((item) => cutText(item, SHORT_TEXT_MAX));
+  return {
+    value: items,
+    hit: value.length > LIST_MAX || items.some((item, i) => item !== value[i]),
+  };
+};
+
+const boundSources = (value: readonly ListItem[] | undefined): Bounded<readonly ListItem[]> => {
+  if (value === undefined) return { value, hit: false };
+  const cuts = value.slice(0, LIST_MAX).map((item) => ({
+    title: boundText(item.title, SHORT_TEXT_MAX),
+    body: boundText(item.body, LONG_TEXT_MAX),
+  }));
+  return {
+    value: cuts.map((c) => ({ title: c.title.value ?? "", body: c.body.value ?? "" })),
+    hit: value.length > LIST_MAX || cuts.some((c) => c.title.hit || c.body.hit),
+  };
+};
+
+/** One brief field: present in the part only when it has a value. */
+type Field = { readonly part: Readonly<Record<string, unknown>>; readonly hit: boolean };
+
+const field = (key: string, bounded: Bounded<unknown>): Field => ({
+  part: bounded.value === undefined ? {} : { [key]: bounded.value },
+  hit: bounded.hit,
+});
 
 const jsonLength = (value: object) => JSON.stringify(value).length;
 
-/** Parts in priority order, highest first; the last parts are dropped first. */
-function fit<B extends WorkBrief>(
-  original: WorkBrief,
-  base: B,
-  parts: readonly Partial<Omit<B, "kind">>[],
-  cut: Cut,
-): WorkBrief {
-  const assemble = (count: number): B =>
-    parts.slice(0, count).reduce<B>((acc, part) => ({ ...acc, ...part }), base);
+/** Fields in priority order, highest first; the last fields are dropped first. */
+function fit(original: WorkBrief, base: WorkBrief, fields: readonly Field[]): WorkBrief {
+  const assemble = (count: number): WorkBrief =>
+    fields.slice(0, count).reduce<WorkBrief>((acc, { part }) => ({ ...acc, ...part }), base);
   if (
-    !cut.hit &&
+    !fields.some((f) => f.hit) &&
     original.truncated === undefined &&
-    jsonLength(assemble(parts.length)) <= WORK_BRIEF_MAX_CHARS
+    jsonLength(assemble(fields.length)) <= WORK_BRIEF_MAX_CHARS
   )
     return original;
-  for (let count = parts.length; count > 0; count -= 1) {
+  for (let count = fields.length; count > 0; count -= 1) {
     const marked = { ...assemble(count), truncated: true as const };
     if (jsonLength(marked) <= WORK_BRIEF_MAX_CHARS) return marked;
   }
@@ -105,92 +107,44 @@ function fit<B extends WorkBrief>(
 }
 
 export function boundWorkBrief(brief: WorkBrief): WorkBrief {
-  const cut = new Cut();
   switch (brief.kind) {
-    case "change-main": {
-      const name = cut.text(brief.name, SHORT_TEXT_MAX);
-      const summary = cut.text(brief.summary, LONG_TEXT_MAX);
-      const references = cut.list(brief.references);
-      const notes = cut.list(brief.notes);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [
-          name === undefined ? {} : { name },
-          summary === undefined ? {} : { summary },
-          references === undefined ? {} : { references },
-          notes === undefined ? {} : { notes },
-        ],
-        cut,
-      );
-    }
-    case "shaping": {
-      const title = cut.text(brief.title, SHORT_TEXT_MAX);
-      const sources = cut.sources(brief.sources);
-      const related = cut.list(brief.related);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [
-          title === undefined ? {} : { title },
-          sources === undefined ? {} : { sources },
-          related === undefined ? {} : { related },
-        ],
-        cut,
-      );
-    }
-    case "implementer": {
-      const title = cut.text(brief.title, SHORT_TEXT_MAX);
-      const description = cut.text(brief.description, LONG_TEXT_MAX);
-      const lastFailure = cut.text(brief.lastFailure, LONG_TEXT_MAX);
-      const acceptance = cut.list(brief.acceptance);
-      const files = cut.list(brief.files);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [
-          title === undefined ? {} : { title },
-          description === undefined ? {} : { description },
-          lastFailure === undefined ? {} : { lastFailure },
-          acceptance === undefined ? {} : { acceptance },
-          files === undefined ? {} : { files },
-        ],
-        cut,
-      );
-    }
-    case "reviewer": {
-      const summary = cut.text(brief.summary, LONG_TEXT_MAX);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [
-          brief.persona === undefined ? {} : { persona: brief.persona },
-          brief.diff === undefined ? {} : { diff: brief.diff },
-          summary === undefined ? {} : { summary },
-        ],
-        cut,
-      );
-    }
-    case "verifier": {
-      const target = cut.text(brief.target, SHORT_TEXT_MAX);
-      const scope = cut.text(brief.scope, SHORT_TEXT_MAX);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [target === undefined ? {} : { target }, scope === undefined ? {} : { scope }],
-        cut,
-      );
-    }
-    case "scout": {
-      const question = cut.text(brief.question, LONG_TEXT_MAX);
-      const scope = cut.text(brief.scope, SHORT_TEXT_MAX);
-      return fit(
-        brief,
-        { kind: brief.kind },
-        [question === undefined ? {} : { question }, scope === undefined ? {} : { scope }],
-        cut,
-      );
-    }
+    case "change-main":
+      return fit(brief, { kind: brief.kind }, [
+        field("name", boundText(brief.name, SHORT_TEXT_MAX)),
+        field("summary", boundText(brief.summary, LONG_TEXT_MAX)),
+        field("references", boundList(brief.references)),
+        field("notes", boundList(brief.notes)),
+      ]);
+    case "shaping":
+      return fit(brief, { kind: brief.kind }, [
+        field("title", boundText(brief.title, SHORT_TEXT_MAX)),
+        field("sources", boundSources(brief.sources)),
+        field("related", boundList(brief.related)),
+      ]);
+    case "implementer":
+      return fit(brief, { kind: brief.kind }, [
+        field("title", boundText(brief.title, SHORT_TEXT_MAX)),
+        field("description", boundText(brief.description, LONG_TEXT_MAX)),
+        field("lastFailure", boundText(brief.lastFailure, LONG_TEXT_MAX)),
+        field("acceptance", boundList(brief.acceptance)),
+        field("files", boundList(brief.files)),
+      ]);
+    case "reviewer":
+      return fit(brief, { kind: brief.kind }, [
+        field("persona", { value: brief.persona, hit: false }),
+        field("diff", { value: brief.diff, hit: false }),
+        field("summary", boundText(brief.summary, LONG_TEXT_MAX)),
+      ]);
+    case "verifier":
+      return fit(brief, { kind: brief.kind }, [
+        field("target", boundText(brief.target, SHORT_TEXT_MAX)),
+        field("scope", boundText(brief.scope, SHORT_TEXT_MAX)),
+      ]);
+    case "scout":
+      return fit(brief, { kind: brief.kind }, [
+        field("question", boundText(brief.question, LONG_TEXT_MAX)),
+        field("scope", boundText(brief.scope, SHORT_TEXT_MAX)),
+      ]);
     default:
       return assertNever(brief);
   }

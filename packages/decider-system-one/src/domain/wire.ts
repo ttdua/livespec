@@ -1,7 +1,7 @@
 import {
   BUILD_MODES,
-  MAX_FACT_FILES,
   CAPABILITY_TAGS,
+  MAX_FACT_FILES,
   MODEL_TIERS,
   OPERATING_TRAITS,
   validateBuildModeDecision,
@@ -276,7 +276,7 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   if (!effort.ok) return effort;
   const tiers = tierLevels(r);
   const tier =
-    answers["tier"] === undefined && tiers.length !== 1
+    tiers.length === 0 || (answers["tier"] === undefined && tiers.length !== 1)
       ? undefined
       : readLevels(answers, "tier", tiers);
   if (tier !== undefined && !tier.ok) return tier;

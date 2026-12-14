@@ -1,9 +1,9 @@
 import { dirname } from "node:path";
 import type { Change, ChangeRepository } from "@livespec/changes";
 import type { ChangeId, Logger, ProjectId } from "@livespec/contracts";
+import { workBrief } from "@livespec/decider";
 import type { Project, ProjectService } from "@livespec/projects";
 import type { RepoWorkspace } from "@livespec/repo-git";
-import { workBrief } from "@livespec/decider";
 import type { OpenSessionRequest } from "@livespec/session-pool/server";
 
 export type MainSessionRequestDeps = {

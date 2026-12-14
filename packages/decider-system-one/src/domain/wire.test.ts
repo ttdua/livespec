@@ -343,6 +343,13 @@ describe("fromAnswers", () => {
       expect(r.ok && r.value.tier).toBeUndefined();
     });
 
+    test("an unsolicited tier answer is ignored when no tier is offered", () => {
+      const none = { ...three, offeredTiers: [] };
+      const r = run(score(["a", "b", "c"], [0.1, 0.6, 0.3]), { tier: score(["a"], [1]) }, none);
+      expect(r.ok && r.value.tier).toBeUndefined();
+      expect(r.ok && r.value.tierProbabilities).toBeUndefined();
+    });
+
     test("no offered effort stays invalid", () => {
       const none = { ...session, offeredEfforts: [] };
       const r = fromAnswers("session", none, { model });

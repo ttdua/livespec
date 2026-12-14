@@ -1,5 +1,11 @@
-import { EFFORTS, PHASE_KINDS, PRIORITIES, SESSION_ROLES, isOneOf } from "@livespec/contracts";
-import type { WorkBrief } from "@livespec/contracts";
+import {
+  EFFORTS,
+  PHASE_KINDS,
+  PRIORITIES,
+  SESSION_ROLES,
+  isOneOf,
+  type WorkBrief,
+} from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
@@ -29,9 +35,9 @@ const optionalList = v.exactOptional(textList);
 const size = v.picklist(["small", "medium", "large"]);
 const persona = v.picklist(["security", "ui"]);
 
-/** Strict objects: an unknown key is a corrupt row, like an unknown kind. */
+/** Unknown keys are dropped: a brief written by a newer version must still read after a rollback. */
 const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
-  v.strictObject({
+  v.object({
     kind: v.literal("change-main"),
     name: optionalText,
     summary: optionalText,
@@ -39,14 +45,14 @@ const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
     notes: optionalList,
     truncated: v.exactOptional(v.literal(true)),
   }),
-  v.strictObject({
+  v.object({
     kind: v.literal("shaping"),
     title: optionalText,
-    sources: v.exactOptional(v.array(v.strictObject({ title: v.string(), body: v.string() }))),
+    sources: v.exactOptional(v.array(v.object({ title: v.string(), body: v.string() }))),
     related: optionalList,
     truncated: v.exactOptional(v.literal(true)),
   }),
-  v.strictObject({
+  v.object({
     kind: v.literal("implementer"),
     title: optionalText,
     description: optionalText,
@@ -55,20 +61,20 @@ const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
     lastFailure: optionalText,
     truncated: v.exactOptional(v.literal(true)),
   }),
-  v.strictObject({
+  v.object({
     kind: v.literal("reviewer"),
     persona: v.exactOptional(persona),
-    diff: v.exactOptional(v.strictObject({ files: size, lines: size })),
+    diff: v.exactOptional(v.object({ files: size, lines: size })),
     summary: optionalText,
     truncated: v.exactOptional(v.literal(true)),
   }),
-  v.strictObject({
+  v.object({
     kind: v.literal("verifier"),
     target: optionalText,
     scope: optionalText,
     truncated: v.exactOptional(v.literal(true)),
   }),
-  v.strictObject({
+  v.object({
     kind: v.literal("scout"),
     question: optionalText,
     scope: optionalText,

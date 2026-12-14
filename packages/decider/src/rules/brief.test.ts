@@ -88,6 +88,10 @@ describe("workBrief", () => {
     });
     expect(brief).toMatchObject({ truncated: true });
     expect("related" in brief).toBe(false);
+    const [source] = (brief as unknown as { sources: { title: string; body: string }[] }).sources;
+    expect(source?.title).toBe("s");
+    expect(source?.body.length).toBe(2000);
+    expect(source?.body.endsWith("…")).toBe(true);
   });
 
   test("Long summary is cut", () => {
