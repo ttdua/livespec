@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
 import type { QualityReport, TuningHistoryEntry, TuningState } from "./types.ts";
-import { sessionRecord } from "../../testing/tuning-records.ts";
+import { milestoneRecord, sessionRecord } from "../../testing/tuning-records.ts";
 import {
   BASIC_HEAVY,
   HIGH_HEAVY,
+  LOW_HEAVY,
   instantOf,
   modeInput,
   ramp,
   stepInput,
 } from "../../testing/tuning-windows.ts";
+import { planCutSet } from "./candidate.ts";
 import { planStep } from "./step.ts";
 
 /** Effort mix 18/30/36/16 (distance 8) against 10/30/40/20. */
@@ -220,4 +222,131 @@ test("a due revert check without quality asks for it", () => {
     }),
   );
   expect(plan.needQuality).toBe(true);
+});
+
+test("a margin change is planned when nothing else is", () => {
+  const flip = Array.from({ length: 122 }, (_, k) =>
+    milestoneRecord({
+      sessionId: "x",
+      level: k < 19 ? (k % 2 === 0 ? "low" : "high") : "medium",
+      at: instantOf(k),
+    }),
+  );
+  const plan = planStep(stepInput([modeInput("standard", flip)]));
+  expect(plan.change).toMatchObject({ parameter: "lower-margin", to: { lowerMargin: 0.15 } });
+});
+
+test("a margin check reverts a rise that did not help", () => {
+  const flip = Array.from({ length: 122 }, (_, k) =>
+    milestoneRecord({
+      sessionId: "x",
+      level: k < 19 ? (k % 2 === 0 ? "low" : "high") : "medium",
+      at: instantOf(k),
+    }),
+  );
+  const entry: TuningHistoryEntry = {
+    ...awaitingEntry,
+    id: "m1",
+    parameter: "lower-margin",
+    from: { lowerMargin: 0.1 },
+    to: { lowerMargin: 0.15 },
+    at: instantOf(-1),
+    metrics: { flipFlopShare: 14 },
+  };
+  const base = modeInput("standard", flip);
+  const mode = { ...base, effort: { ...base.effort, lowerMargin: 0.15 } };
+  const state: TuningState = {
+    parameter: "lower-margin",
+    mode: "standard",
+    awaitingCheck: { entryId: "m1", at: entry.at },
+  };
+  const plan = planStep(stepInput([mode], { states: [state], awaiting: [entry] }));
+  expect(plan.change).toMatchObject({
+    parameter: "lower-margin",
+    cause: "revert",
+    revertsId: "m1",
+    to: { lowerMargin: 0.1 },
+  });
+  expect(plan.needQuality).toBe(false);
+});
+
+test("effort before tier on a tie of distance", () => {
+  const mode = modeInput("standard", sessions("standard", LOW_HEAVY, TIER_12));
+  const effort = planCutSet(mode, "effort", stepInput([]));
+  const tier = planCutSet(mode, "tier", stepInput([]));
+  expect(
+    effort.kind === "raise" && tier.kind === "raise" && effort.distance === tier.distance,
+  ).toBe(true);
+  expect(planStep(stepInput([mode])).change?.parameter).toBe("effort-cuts");
+});
+
+test("a tier revert reads byTier and no raised share", () => {
+  const tierEntry: TuningHistoryEntry = {
+    ...awaitingEntry,
+    id: "t1",
+    parameter: "tier-cuts",
+    from: { broadMax: 1.7 },
+    to: { basicMax: 1.045, broadMax: 1.636, frontierMin: 2.055 },
+    metrics: {
+      guard: {
+        pairs: [
+          {
+            lower: "broad",
+            higher: "deep",
+            lowerGreen: 0.8,
+            higherGreen: 0.84,
+            lowerRounds: 1.2,
+            higherRounds: 1.2,
+            lowerUnits: 30,
+            higherUnits: 30,
+          },
+        ],
+      },
+    },
+  };
+  const state: TuningState = {
+    parameter: "tier-cuts",
+    mode: "standard",
+    awaitingCheck: { entryId: "t1", at: tierEntry.at },
+  };
+  const byTier = (green: number): QualityReport => ({
+    ...goodQuality,
+    byTier: [{ key: "broad", units: 30, firstAttemptGreenRate: green, roundsPerUnit: 1.2 }],
+  });
+  const run = (green: number) =>
+    planStep(
+      stepInput([modeInput("standard", sessions("standard", [], ramp(0.5, 0.01, 150)))], {
+        states: [state],
+        awaiting: [tierEntry],
+        quality: { revert: { t1: byTier(green) } },
+      }),
+    );
+  expect(run(0.6).change).toMatchObject({
+    parameter: "tier-cuts",
+    cause: "revert",
+    revertsId: "t1",
+  });
+  expect(run(0.79).change?.cause).not.toBe("revert");
+});
+
+test("no quality read is requested once a revert is chosen", () => {
+  const budget = modeInput("budget", sessions("budget", HIGH_HEAVY, []));
+  const worse: QualityReport = {
+    ...goodQuality,
+    byEffort: goodQuality.byEffort.map((g) => ({ ...g, firstAttemptGreenRate: 0.6 })),
+  };
+  const state: TuningState = {
+    parameter: "effort-cuts",
+    mode: "standard",
+    awaitingCheck: { entryId: "h1", at: awaitingEntry.at },
+  };
+  const plan = planStep(
+    stepInput([budget, modeInput("standard", sessions("standard", EFFORT_8, []))], {
+      states: [state, pendingState("effort-cuts", "budget")],
+      awaiting: [awaitingEntry],
+      quality: { revert: { h1: worse } },
+    }),
+  );
+  expect(plan.change?.cause).toBe("revert");
+  expect(plan.needQuality).toBe(false);
 });

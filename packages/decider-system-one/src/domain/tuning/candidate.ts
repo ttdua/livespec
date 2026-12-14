@@ -3,6 +3,7 @@ import { effortCuts, sameCuts, tierCuts, withinAnchor } from "./position.ts";
 import { effortSamples, tierSamples } from "./samples.ts";
 import { validateParameters } from "../effort-params.ts";
 import { validateTierParameters } from "../tier-params.ts";
+import { stateOf } from "./state.ts";
 import { countAfter, cooldownLeft } from "./eligibility.ts";
 import { distance, effortMix, meanRank, shiftedPairs, tierMix } from "./mix.ts";
 import {
@@ -106,13 +107,7 @@ function tierView(mode: ModeInput, input: StepInput): View {
   };
 }
 
-const stateOf = (input: StepInput, parameter: TuningParameter, mode: ModeInput): TuningState =>
-  input.states.find((s) => s.parameter === parameter && s.mode === mode.mode) ?? {
-    parameter,
-    mode: mode.mode,
-  };
-
-/** The decision of a cut set that needs no new cuts: drift, too few samples, cooldown. */
+/** Why a cut set is not looked at this step: drift or too few samples. */
 function heldReason(view: View, state: TuningState, input: StepInput): string | undefined {
   if (state.drift !== undefined) return `drift: ${state.drift.reason}`;
   if (view.times.length < input.policy.minWindow) {
@@ -153,7 +148,7 @@ function lowering(
 /** What one cut set of one mode needs this step. */
 export function planCutSet(mode: ModeInput, kind: "effort" | "tier", input: StepInput): CutSetPlan {
   const view = kind === "effort" ? effortView(mode, input) : tierView(mode, input);
-  const state = stateOf(input, view.parameter, mode);
+  const state = stateOf(input, view.parameter, mode.mode);
   const held = heldReason(view, state, input);
   if (held !== undefined) return { kind: "held", reason: held };
   const gap = distance(view.mix, view.target.shares, input.policy, kind);

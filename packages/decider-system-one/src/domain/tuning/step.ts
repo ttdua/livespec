@@ -50,7 +50,11 @@ function marginChange(input: StepInput): ChangeAction | undefined {
 export function planStep(input: StepInput): StepPlan {
   const acc: Acc = { records: [], needQuality: false };
   revertChecks(input, acc);
+  const revertChosen = acc.change !== undefined;
+  const asked = acc.needQuality;
   const best = cutSets(input, acc);
+  // a chosen revert already has its report; do not ask for a second read for lowerings
+  if (revertChosen) acc.needQuality = asked;
   if (acc.change === undefined && best !== undefined) {
     const { distance: _distance, ...change } = best;
     acc.change = change;

@@ -81,3 +81,18 @@ test("a missing rate fails", () => {
   );
   expect(r.holds).toBe(false);
 });
+
+test("a missing rounds figure fails", () => {
+  const r = guard(
+    pair,
+    [group("medium", 30, 0.8), group("high", 30, 0.84, 1.2)],
+    undefined,
+    POLICY_SEED,
+    "tier",
+  );
+  expect(r.holds).toBe(false);
+});
+
+test("the raised share applies only when a pair moves share down", () => {
+  expect(guard([], [], 50, POLICY_SEED, "effort").holds).toBe(true);
+});

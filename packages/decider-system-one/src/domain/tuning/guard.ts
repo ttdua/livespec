@@ -38,20 +38,18 @@ function pairFailure(pair: GuardPair, policy: TuningPolicy): string | undefined 
     return "too few units";
   }
   if (pair.lowerGreen === undefined || pair.higherGreen === undefined) return "no green rate";
+  if (pair.lowerRounds === undefined || pair.higherRounds === undefined) return "no rounds";
   if ((pair.higherGreen - pair.lowerGreen) * POINTS > policy.qualityGap) return "quality";
-  if (
-    pair.lowerRounds !== undefined &&
-    pair.higherRounds !== undefined &&
-    pair.lowerRounds > pair.higherRounds + policy.roundsGap
-  ) {
+  if (pair.lowerRounds > pair.higherRounds + policy.roundsGap) {
     return "rounds";
   }
   return undefined;
 }
 
 /**
- * The quality guard of a lowering over the pairs whose boundary moves up. No pairs holds; for
- * effort the raised share (percent) must also stay within `raisedMax`.
+ * The quality guard of a lowering over the pairs whose boundary moves up. No pairs holds,
+ * raised share included; with pairs, effort also needs the raised share (percent) within
+ * `raisedMax`.
  */
 export function guard(
   pairs: readonly Pair[],
@@ -65,7 +63,7 @@ export function guard(
     ...(kind === "effort" && raised !== undefined ? { raisedShare: raised } : {}),
   };
   const failures = snapshot.pairs.flatMap((p) => pairFailure(p, policy) ?? []);
-  if (kind === "effort" && raised !== undefined && raised > policy.raisedMax) {
+  if (kind === "effort" && pairs.length > 0 && raised !== undefined && raised > policy.raisedMax) {
     failures.push("raised share");
   }
   const [reason] = failures;

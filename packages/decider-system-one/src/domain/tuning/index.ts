@@ -11,5 +11,6 @@ export * from "./position.ts";
 export * from "./revert.ts";
 export * from "./samples.ts";
 export * from "./step.ts";
+export * from "./state.ts";
 export * from "./targets.ts";
 export * from "./types.ts";
