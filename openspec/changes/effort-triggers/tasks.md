@@ -28,9 +28,9 @@ Blocked by: 1, 2
 
 Blocked by: 1
 
-- [ ] 4.1 Replace `Milestone` by the stored trigger (`{ kind: EffortTriggerKind; id }`) in `domain/values.ts` and the repository API (`store/records.ts`): `saveTrigger`, `decideTriggers`, `triggerOf`, `undecidedTriggers(sessionId)`, `pendingMilestone` (milestone kinds only); repository contract tests first (`testing/repository-contract.ts`); fake repository
-- [ ] 4.2 Migration `202612240000_sessions_effort_triggers`: rename the table and the id column, keep rows and outcomes; SQLite repository and row parsing with the widened kinds; migration test
-- [ ] 4.3 Rename the call sites (`server/enqueue.ts`, `server/milestones.ts`, `server/milestones.test.ts`, `server/delivery.ts`, `server/pool.ts`, `server/deps.ts`, `server/index.ts`, `testing/support.ts`, `src/index.ts`) with no behaviour change; `bun run typecheck` green
+- [x] 4.1 Replace `Milestone` by the stored trigger (`{ kind: EffortTriggerKind; id }`) in `domain/values.ts` and the repository API (`store/records.ts`): `saveTrigger`, `decideTriggers`, `triggerOf`, `undecidedTriggers(sessionId)`, `pendingMilestone` (milestone kinds only); repository contract tests first (`testing/repository-contract.ts`); fake repository
+- [x] 4.2 Migration `202612240000_sessions_effort_triggers`: rename the table and the id column, keep rows and outcomes; SQLite repository and row parsing with the widened kinds; migration test
+- [x] 4.3 Rename the call sites (`server/enqueue.ts`, `server/milestones.ts`, `server/milestones.test.ts`, `server/delivery.ts`, `server/pool.ts`, `server/deps.ts`, `server/index.ts`, `testing/support.ts`, `src/index.ts`) with no behaviour change; `bun run typecheck` green
 
 ## 5. Batching at the step boundary (session-pool flow)
 
