@@ -41,6 +41,15 @@ class InMemoryTx implements DocsTx {
     );
   }
 
+  async histories(p: ProjectId, itemIds: readonly DocId[]): Promise<readonly ItemVersion[]> {
+    const wanted = new Set(itemIds);
+    return structuredClone(
+      this.state.versions
+        .filter((v) => wanted.has(v.itemId) && this.state.items.get(v.itemId) === p)
+        .toSorted((a, b) => compareCodePoints(a.itemId, b.itemId) || a.version - b.version),
+    );
+  }
+
   async openOps(p: ProjectId): Promise<readonly DeltaOp[]> {
     return structuredClone(
       this.state.ops

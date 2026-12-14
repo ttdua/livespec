@@ -147,7 +147,14 @@ describe("wireApp", () => {
     expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
-    expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
+    expect([...app.resolve(DialogItemSourcesToken).keys()].toSorted()).toEqual([
+      "spec-capability",
+      "spec-constraints",
+      "spec-decision",
+      "spec-product",
+      "spec-requirement",
+      "spec-term",
+    ]);
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     const changeId: string = app.resolve(IdGeneratorToken).next("change");
@@ -386,7 +393,9 @@ limits: {}
       dialogItemSources: sources,
       attention,
     });
-    expect(app.resolve(DialogItemSourcesToken)).toBe(sources);
+    const merged = app.resolve(DialogItemSourcesToken);
+    expect(merged.get("fixture")).toBe(sources.get("fixture"));
+    expect(merged.size).toBe(sources.size + 6);
     expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
