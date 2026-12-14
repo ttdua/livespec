@@ -1,5 +1,10 @@
 import type { AgentId, EventId } from "../kernel/ids.ts";
+import type { ProjectMode } from "../kernel/values.ts";
 import type { DomainEvent, EventType } from "./catalog.ts";
+
+export type TuningParameter = "effort-cuts" | "tier-cuts" | "lower-margin";
+
+export type TuningCause = "tune" | "revert" | "undo" | "user" | "drift";
 
 export type AppEventPayloads = {
   "app.settings-changed": { readonly version: number; readonly changed: readonly string[] };
@@ -11,6 +16,12 @@ export type AppEventPayloads = {
   "forge.connection-changed": { readonly connectionKey: string };
   "usage.settings-changed": {
     readonly changed: readonly ("priceOverride" | "modelAlias" | "retentionDays")[];
+  };
+  "decider.tuned": {
+    readonly parameter: TuningParameter;
+    readonly mode: ProjectMode;
+    readonly cause: TuningCause;
+    readonly line: string;
   };
 };
 
@@ -30,6 +41,7 @@ const APP_EVENT_TYPE_KEYS = {
   "pools.changed": true,
   "forge.connection-changed": true,
   "usage.settings-changed": true,
+  "decider.tuned": true,
 } as const satisfies Record<AppEventType, true>;
 
 /** Every app event type, in catalog order. */

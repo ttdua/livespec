@@ -1,7 +1,8 @@
-import { singleton, type Registry } from "@livespec/di";
+import { singleton, type Registry, type Resolver } from "@livespec/di";
 import {
   createDeciderList,
   createSystemOneDecider,
+  createTuningService,
   platformTransport,
   sqliteDeciderStore,
 } from "@livespec/decider-system-one/server";
@@ -13,7 +14,11 @@ import {
   IdGeneratorToken,
   LoggerToken,
   TracerToken,
+  TuningLifecycleToken,
+  TuningServiceToken,
+  UsageReportsToken,
 } from "./tokens.ts";
+import { qualitySignalsOf } from "./quality-signals.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /**
@@ -52,5 +57,40 @@ export function bindDeciders(
           tracer: r.resolve(TracerToken),
         });
       }),
+    )
+    .bind(
+      TuningServiceToken,
+      singleton((r) =>
+        createTuningService({
+          store: r.resolve(DeciderStoreToken),
+          quality: qualitySignalsOf(r.resolve(UsageReportsToken)),
+          clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          bus: r.resolve(EventBusToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+        }),
+      ),
+    )
+    .bind(
+      TuningLifecycleToken,
+      singleton(
+        (r) => {
+          const service = r.resolve(TuningServiceToken);
+          return { detach: service.attach(r.resolve(EventBusToken)), idle: () => service.idle() };
+        },
+        // detach, then drain the queue; created after the store, so disposed before it
+        {
+          dispose: async (lifecycle) => {
+            lifecycle.detach();
+            await lifecycle.idle();
+          },
+        },
+      ),
     );
+}
+
+/** Subscribes the tuning service to decision events; an app-start step. */
+export function startTuning(r: Resolver): void {
+  r.resolve(TuningLifecycleToken);
 }

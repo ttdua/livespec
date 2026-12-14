@@ -5,6 +5,7 @@ const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
 const SEED_ALLOWED = new Set([
   "seedProject",
   "seedProjects",
+  "seedSpecs",
   "seedUsage",
   "resetFixture",
   "seedAccounts",

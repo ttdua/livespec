@@ -152,6 +152,7 @@ export function createSessionDecision(deps: Deps) {
     const base: SessionBase = {
       ctx,
       requestId: req.requestId,
+      role: req.role,
       offeredTiers: request.offeredTiers,
       tierParams: params.tier,
       effortParams: params.effort,

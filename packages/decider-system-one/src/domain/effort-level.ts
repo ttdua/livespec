@@ -11,7 +11,8 @@ export type EffortLevelInput = {
   readonly current?: Effort;
 };
 
-function band(score: number, p: EffortParameters): RankedEffort {
+/** The level a score falls in under the cuts, with no lowering margin. */
+export function effortBand(score: number, p: EffortParameters): RankedEffort {
   if (score <= p.lowMax) return "low";
   if (score <= p.mediumMax) return "medium";
   if (score <= p.highMax) return "high";
@@ -39,7 +40,7 @@ function nearestOffered(target: RankedEffort, offered: readonly Effort[]): Effor
 export function effortLevel(input: EffortLevelInput): { level: Effort; score?: number } {
   const { score, answered, params, offered, current } = input;
   if (score === undefined) return { level: answered };
-  const mapped = nearestOffered(band(score, params), offered);
+  const mapped = nearestOffered(effortBand(score, params), offered);
   if (current === undefined) return { level: mapped, score };
   const comparable: RankedEffort =
     isRanked(current) && offered.includes(current) ? current : "xhigh";

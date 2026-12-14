@@ -45,6 +45,29 @@ describe("Kysely DocsRepository", () => {
     }
   });
 
+  test("histories runs one statement", async () => {
+    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    try {
+      let statements = 0;
+      const counter: KyselyPlugin = {
+        transformQuery: (a) => {
+          statements += 1;
+          return a.node;
+        },
+        transformResult: async (a) => a.result,
+      };
+      const repo = createDocsRepository(store.db.withPlugin(counter), { now: () => new Date(0) });
+      const ids = Array.from({ length: 20 }, (_, i) => idOf("doc", `d${i}`));
+      await repo.transaction(async (tx) => {
+        statements = 0;
+        await tx.histories(idOf("project", "p1"), ids);
+      });
+      expect(statements).toBe(1);
+    } finally {
+      await store.dispose();
+    }
+  });
+
   test("a stored op with an unknown kind is refused, naming the item", async () => {
     const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
     try {

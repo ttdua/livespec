@@ -1,5 +1,5 @@
 import type { ModelRule } from "@livespec/decider";
-import { EFFORTS, MODEL_TIERS, PROJECT_MODES } from "@livespec/contracts";
+import { EFFORTS, MODEL_TIERS, PROJECT_MODES, SESSION_ROLES } from "@livespec/contracts";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import type { DeciderEntry } from "../domain/entry.ts";
@@ -89,6 +89,11 @@ const tierJson = v.strictObject({
   modelProbabilities: v.exactOptional(v.array(finite)),
 });
 
+const MILESTONE_KINDS = ["phase", "gate", "answer"] as const;
+const modeColumn = v.nullable(v.picklist(PROJECT_MODES, "not a project mode"));
+const roleColumn = v.nullable(v.picklist(SESSION_ROLES, "not a session role"));
+const milestoneKindColumn = v.nullable(v.picklist(MILESTONE_KINDS, "not a milestone kind"));
+
 const kindSchema = v.picklist(KINDS, `must be one of ${KINDS.join(", ")}`);
 const failedEntriesJson = v.array(v.string(), "must be an array of strings");
 
@@ -156,6 +161,14 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   if (Number.isNaN(occurredAt.getTime())) throw corrupt(owner, ["occurredAt: must be an ISO date"]);
   const kind = v.safeParse(kindSchema, row.kind);
   if (!kind.success) throw corrupt(owner, describeIssues(kind.issues, "kind: "));
+  const mode = v.safeParse(modeColumn, row.mode);
+  if (!mode.success) throw corrupt(owner, describeIssues(mode.issues, "mode: "));
+  const role = v.safeParse(roleColumn, row.role);
+  if (!role.success) throw corrupt(owner, describeIssues(role.issues, "role: "));
+  const milestoneKind = v.safeParse(milestoneKindColumn, row.milestone_kind);
+  if (!milestoneKind.success) {
+    throw corrupt(owner, describeIssues(milestoneKind.issues, "milestoneKind: "));
+  }
   const effort =
     row.effort === null ? undefined : parseStoredJson(effortJson, row.effort, `${owner}: effort`);
   const tier =
@@ -167,6 +180,9 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
     ...(row.session_id === null ? {} : { sessionId: storedId("session", owner, row.session_id) }),
     ...(row.milestone_id === null ? {} : { milestoneId: row.milestone_id }),
     kind: kind.output,
+    ...(mode.output === null ? {} : { mode: mode.output }),
+    ...(role.output === null ? {} : { role: role.output }),
+    ...(milestoneKind.output === null ? {} : { milestoneKind: milestoneKind.output }),
     requestId: row.request_id,
     occurredAt,
     entry: row.entry,

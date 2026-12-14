@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T06:11:00.917Z",
+  "createdAt": "2026-12-14T04:10:13.932Z",
   "payload": {
     "actions": [
       {
@@ -28,12 +28,32 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Specs in the project navigation; the Specs view opened and displays “Specs is not available yet.”.",
-    "startPath": "/projects/d7a7f615-22ec-4d0e-bd2c-a543ee58c1f5",
-    "endPath": "/projects/d7a7f615-22ec-4d0e-bd2c-a543ee58c1f5/specs",
+    "summary": "The Specs link was already activated; the current URL ends in /specs and the Specs view is displayed with Capabilities, Product, Constraints, Glossary, and Decisions sections.",
+    "startPath": "/projects/fdb45554-fd6a-4e3d-a0c2-c7b7b517b6ae",
+    "endPath": "/projects/fdb45554-fd6a-4e3d-a0c2-c7b7b517b6ae/specs",
     "endAnchors": [
       {
-        "text": "Specs is not available yet."
+        "role": "heading",
+        "name": "Capabilities"
+      },
+      {
+        "text": "None"
+      },
+      {
+        "role": "heading",
+        "name": "Product"
+      },
+      {
+        "role": "heading",
+        "name": "Constraints"
+      },
+      {
+        "role": "heading",
+        "name": "Glossary"
+      },
+      {
+        "role": "heading",
+        "name": "Decisions"
       }
     ],
     "goneAnchors": [
@@ -41,7 +61,7 @@
         "text": "Changes is not available yet."
       }
     ],
-    "endWaitMs": 13551,
+    "endWaitMs": 10101,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

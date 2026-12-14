@@ -66,6 +66,7 @@ import {
   type Store,
 } from "./tokens.ts";
 import { startEffects, wireApp } from "./wire.ts";
+import { startTuning } from "./wire-deciders.ts";
 import { startRequests } from "./wire-requests.ts";
 import { startSessions } from "./wire-sessions.ts";
 
@@ -229,6 +230,7 @@ export async function composeApp(
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
       startRequests(scope);
+      startTuning(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

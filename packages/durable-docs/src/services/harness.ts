@@ -6,6 +6,7 @@ import {
   type DocId,
   type DomainEvent,
   type ProjectId,
+  type Tracer,
 } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -39,6 +40,8 @@ export type Harness = {
   readonly docs: DurableDocs;
   readonly clock: ManualClock;
   readonly logs: LogRecord[];
+  /** Names of the spans opened so far, in order. */
+  readonly spans: string[];
   /** Domain events published on the bus, in order. */
   readonly events: DomainEvent[];
   readonly bus: InMemoryEventBus;
@@ -103,6 +106,13 @@ async function build(backend: Backend): Promise<Harness> {
   const concurrency = mutableConcurrency();
   const { logger, records } = recordingLogger();
   const bus = new InMemoryEventBus();
+  const spans: string[] = [];
+  const tracer: Tracer = {
+    span: (name, fn, attributes) => {
+      spans.push(name);
+      return noopTracer.span(name, fn, attributes);
+    },
+  };
   const events: DomainEvent[] = [];
   bus.subscribe("*", (e) => {
     events.push(e);
@@ -113,7 +123,7 @@ async function build(backend: Backend): Promise<Harness> {
     clock,
     ids: new SequentialIdGenerator(),
     logger,
-    tracer: noopTracer,
+    tracer,
     bus,
   });
   const write = async (w: DeltaWrite) => unwrap(await docs.writeDelta(w)).itemId;
@@ -121,6 +131,7 @@ async function build(backend: Backend): Promise<Harness> {
     docs,
     clock,
     logs: records,
+    spans,
     events,
     bus,
     setMode: (mode) => concurrency.set(mode),

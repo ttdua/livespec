@@ -13,6 +13,7 @@ import type {
   DeciderList,
   DeciderStore,
   DecidersTables,
+  TuningService,
 } from "@livespec/decider-system-one/server";
 import type { ChangesService, ChangesTables } from "@livespec/changes";
 import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
@@ -35,6 +36,7 @@ import type { RepositorySearch } from "#lib/features/projects/server/repository-
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
@@ -141,3 +143,9 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
+export const TuningServiceToken = token<TuningService>("TuningService");
+/** Decision-event subscription of the tuning service; disposal detaches, then drains the queue. */
+export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void> }>(
+  "TuningLifecycle",
+);
+export const SpecsServiceToken = token<SpecsService>("SpecsService");

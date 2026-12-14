@@ -9,7 +9,16 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { idOf, type DomainEvent, type ProjectId, type VerifyPort } from "@livespec/contracts";
+import {
+  idOf,
+  type DomainEvent,
+  type ProjectId,
+  type Span,
+  type SpanAttributes,
+  type Tracer,
+  type VerifyPort,
+} from "@livespec/contracts";
+import { recordingLogger, recordingTracer } from "@livespec/mcp/testing";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
@@ -56,6 +65,7 @@ import {
   DialogDraftsToken,
   DeciderListToken,
   DeciderStoreToken,
+  TuningServiceToken,
   DialogItemSourcesToken,
   DurableDocsToken,
   ForgeConnectionsToken,
@@ -90,6 +100,7 @@ import {
   type AppDatabase,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { startTuning } from "../../../apps/web/src/lib/server/composition/wire-deciders.ts";
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 
 const MODULES = [
@@ -147,7 +158,14 @@ describe("wireApp", () => {
     expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
-    expect(app.resolve(DialogItemSourcesToken).size).toBe(0);
+    expect([...app.resolve(DialogItemSourcesToken).keys()].toSorted()).toEqual([
+      "spec-capability",
+      "spec-constraints",
+      "spec-decision",
+      "spec-product",
+      "spec-requirement",
+      "spec-term",
+    ]);
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
     const changeId: string = app.resolve(IdGeneratorToken).next("change");
@@ -386,7 +404,9 @@ limits: {}
       dialogItemSources: sources,
       attention,
     });
-    expect(app.resolve(DialogItemSourcesToken)).toBe(sources);
+    const merged = app.resolve(DialogItemSourcesToken);
+    expect(merged.get("fixture")).toBe(sources.get("fixture"));
+    expect(merged.size).toBe(sources.size + 6);
     expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
@@ -1346,6 +1366,85 @@ describe("wireApp shapings", () => {
     expect(declined.ok).toBe(true);
     expect(await changes.listChanges(projectId)).toEqual([]);
   }, 5000);
+});
+
+describe("decider tuning wiring", () => {
+  const decided = (n: number): DomainEvent => ({
+    id: idOf("event", `e-${n}`),
+    type: "decider.decided",
+    occurredAt: new Date(0),
+    projectId: idOf("project", "p"),
+    payload: { decision: "session", entry: "A", failedEntries: [] },
+  });
+
+  async function tuningApp(ts: { db: Store }, tracer: Tracer, logger = noopLogger) {
+    const bus = new InMemoryEventBus();
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger,
+      tracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    await app.resolve(DeciderStoreToken).seed();
+    startTuning(app);
+    return { app, bus };
+  }
+
+  const tuneSpans = (t: { spans: { name: string }[] }) =>
+    t.spans.filter((s) => s.name === "deciders.tune");
+
+  test("Decision triggers a tuning step", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const tracer = recordingTracer();
+    const { app, bus } = await tuningApp(ts, tracer);
+    await bus.publish([decided(1)]);
+    await app.resolve(TuningServiceToken).idle();
+    expect(tuneSpans(tracer)).toHaveLength(1);
+    await app.dispose();
+  });
+
+  test("Disposal removes the subscription", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const tracer = recordingTracer();
+    const { app, bus } = await tuningApp(ts, tracer);
+    await app.dispose();
+    await bus.publish([decided(1)]);
+    expect(tuneSpans(tracer)).toHaveLength(0);
+  });
+
+  test("disposal drains tuning", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const inner = recordingTracer();
+    const logger = recordingLogger();
+    const gate = Promise.withResolvers<void>();
+    let finished = false;
+    const tracer: Tracer = {
+      span: ((name: string, fn: (span: Span) => unknown, attributes?: SpanAttributes) =>
+        name === "deciders.tune"
+          ? gate.promise
+              .then(() => inner.span(name, fn, attributes))
+              .finally(() => {
+                finished = true;
+              })
+          : inner.span(name, fn, attributes)) as Tracer["span"],
+    };
+    const { app, bus } = await tuningApp(ts, tracer, logger);
+    await bus.publish([decided(1)]);
+    const disposing = app.dispose();
+    await Bun.sleep(10);
+    expect(finished).toBe(false);
+    gate.resolve();
+    await disposing;
+    expect(finished).toBe(true);
+    expect(tuneSpans(inner)).toHaveLength(1);
+    expect(logger.logs.filter((l) => l.level === "error")).toEqual([]);
+  });
 });
 
 describe("wireApp usage reports decorator", () => {

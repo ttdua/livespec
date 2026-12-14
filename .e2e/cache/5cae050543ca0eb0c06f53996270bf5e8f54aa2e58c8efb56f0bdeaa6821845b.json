@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T04:01:24.756Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"zzz\" into searchbox \"Search glossary\"",
+        "target": {
+          "role": "searchbox",
+          "name": "Search glossary",
+          "placeholder": "Search glossary"
+        },
+        "value": "zzz"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/specs-view.journey.ts::Glossary%20search%20%2F%20No%20match",
+      "targetId": "web",
+      "instructionDigest": "68069766f42b28dd45d55ff623c3fd25a28100b18aa351afab7b39bb950c02c9",
+      "paramsDigest": "d5d29b91c51ff6d1c93daa58b016d948df84fec8b2a8225d63f8c7700b67ef24",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “zzz” into the Search glossary box; the glossary now displays “No matching terms.”‌.",
+    "startPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs",
+    "endPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search glossary",
+        "placeholder": "Search glossary",
+        "value": "zzz"
+      },
+      {
+        "text": "No matching terms"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search glossary",
+        "placeholder": "Search glossary"
+      },
+      {
+        "text": "Cap"
+      },
+      {
+        "text": "The most requests allowed."
+      },
+      {
+        "text": "Unit"
+      },
+      {
+        "text": "One counted request."
+      },
+      {
+        "role": "button",
+        "name": "Cap The most requests allowed."
+      },
+      {
+        "role": "button",
+        "name": "Unit One counted request."
+      }
+    ],
+    "endWaitMs": 17631,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

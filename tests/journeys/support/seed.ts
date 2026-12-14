@@ -47,6 +47,13 @@ export async function seedProject(browser: Browser): Promise<string> {
   return id;
 }
 
+export async function seedSpecs(browser: Browser): Promise<string> {
+  // own repo: seeded docs must not leak into the empty `acme/demo` project of other journeys
+  const id = await callFixture(browser, "seedSpecs", { repo: "specs-demo" });
+  if (typeof id !== "string") throw new Error("seedSpecs returned no project id");
+  return id;
+}
+
 export async function resetFixture(browser: Browser): Promise<void> {
   await callFixture(browser, "resetFixture");
 }

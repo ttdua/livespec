@@ -58,5 +58,8 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     effort: r.effort === undefined ? null : JSON.stringify(r.effort),
     tier: r.tier === undefined ? null : JSON.stringify(r.tier),
     answered_by: r.answeredBy ?? null,
+    mode: r.mode ?? null,
+    role: r.role ?? null,
+    milestone_kind: r.milestoneKind ?? null,
   };
 }
