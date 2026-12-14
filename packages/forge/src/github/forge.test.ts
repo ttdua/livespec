@@ -22,6 +22,7 @@ const repoJson = (name: string) => ({
   name,
   default_branch: "main",
   private: true,
+  permissions: { push: true, triage: false },
 });
 
 describe("issue reads", () => {
