@@ -18,22 +18,22 @@ A hard but low-risk task (exploring an architecture) can be `deep` with `medium`
 
 **What the launch request carries (this change).**
 
-- **Work brief** (bounded markdown, truncated by priority, built by one reusable function of the session's work so a re-decision can send it later):
+- **Work brief** (a structured JSON object in the request state, not prose or markdown, bounded per field and in total, built by one reusable function of the session's work so a re-decision can send it later; System One models read named JSON fields best and questions can point at them by path, such as `` `work.summary` ``):
   - change main session: name, summary, references, notes (the same context the agent receives as its first Input); the current phase is a structured fact;
   - Shaping session: title, sources (issue title and body), related issues;
   - subagent: implementer unit title, description, acceptance, files, planned difficulty, and for a fix round the last failure; reviewer persona and diff size; verifier and scout target and scope.
-- **Structured facts** as typed fields, not prose: role, phase, difficulty, tags, files, fix round, attempt, models tried, priority, risky flag, risk signals.
+- **Structured facts** as typed fields, not prose: role, phase, difficulty, tags, files, fix round, attempt, models tried, priority, risky flag, risk signals. Numbers the decider would have to compare (fix round, attempt) are sent as words (`first attempt`, `retry after one failure`, `retry after several failures`), since System One models judge words better than numbers.
 - **Candidates**: id, tier, capability scores, cost (for the model choice only).
 - **Not sent any more**: the mode's target mix. The mix is the cut points' and tuning's job; showing it to the decider pulls its answer toward the mix and spoils scoring by content.
 
-**How the questions are asked.** One shared instruction defines the three axes and says to judge the work in absolute terms, not against any distribution. Each option of `tier` and `effort` gets an anchored criterion (for example `basic`: follows a clear pattern already in the repository; `deep`: new design across modules or non-trivial algorithms or concurrency; effort `low`: mechanical change with immediate feedback; `xhigh`: irreversible, or failed several times). Anchors keep scores ordered the same way across sessions, which tuning relies on. The rubric carries a version recorded with each decision, so tuning knows when the scale changed.
+**How the questions are asked.** Tier and effort are ordered scales, so they are asked as System One **Score** questions (ordered levels, a probability per level), not as Choice questions: a Choice has no order and leans toward its first option. Each instruction is structured (the question, the state fields to inspect, the focus) and says to judge the work in absolute terms, not against any distribution. Each level is an object with the same fields (what it covers, what it is not for, examples), describing a situation rather than a degree. The levels are anchored (for example `basic`: follows a clear pattern already in the repository; `deep`: new design across modules or non-trivial algorithms or concurrency; effort `low`: mechanical change with immediate feedback; `xhigh`: irreversible, or failed several times). Anchors keep scores ordered the same way across sessions, which tuning relies on. The answer still comes back to the port as tier and effort probabilities, so the tier and effort scores, cut points and tuning keep their meaning. The rubric carries a version recorded with each decision, so tuning knows when the scale changed.
 
 **Goals.** Launch scores separate work items by their content; the same rubric can serve re-decisions later; the brief is cheap to build and bounded.
-**Non-goals (tracked elsewhere).** Opening Shaping sessions (#180) and subagent sessions (`fix-loop` #43, scouts via `mcp-tools-shaping` #39); milestone wiring (#181); need questions and model choice by fit (#182); risk signals and risk questions (#183); the brief and history in effort re-decisions (#184); trigger contents (#160).
+**Non-goals (tracked elsewhere).** Splitting tier and effort into several atomic Score or Noul questions combined in code (novelty, breadth, ambiguity, irreversibility…), as System One guidance recommends: #182 and #183. Opening Shaping sessions (#180) and subagent sessions (`fix-loop` #43, scouts via `mcp-tools-shaping` #39); milestone wiring (#181); need questions and model choice by fit (#182); risk signals and risk questions (#183); the brief and history in effort re-decisions (#184); trigger contents (#160).
 **Anti-goals.** A brief so long it dominates the decider's cost or latency; prose duplicating structured facts; the decider seeing the target mix or cut points.
 
 **Existing requirements altered.**
-- `decider-system-one` › *Request context*: the request also carries the work brief and the structured facts; it no longer carries the target mix; the `tier` and `effort` questions get the shared instruction and anchored criteria with a rubric version. The three questions stay (`tier`, `model`, `effort`) until #182 replaces `model`.
+- `decider-system-one` › *Request context*: the request also carries the work brief and the structured facts; it no longer carries the target mix; the `tier` and `effort` questions become Score questions with structured instructions and anchored level objects under a rubric version; the `model` question stays a Choice until #182 replaces it.
 - `decider-system-one` › *Recorded decisions and events*: a session decision also records the rubric version and whether a brief was sent (its length), not the brief text.
 - `session-pool` › *Opening a session* and *Launching a session*: opening takes an optional work brief; the launch request sends it; a replacement session keeps it.
 - `domain-contracts`: `SessionDecisionRequest` gains the brief and facts (additive).
@@ -52,6 +52,12 @@ A hard but low-risk task (exploring an architecture) can be `deep` with `medium`
 - **Cons**: without anchors the decider has no shared scale, so the brief changes scores but not reliably their order; the target mix keeps pulling answers toward the mix.
 - **Why not chosen**: the goal is a stable order by content; anchors are what give it.
 
+### Alternative D: Markdown brief and Choice questions
+- **Approach**: render the brief as markdown text and keep `tier` and `effort` as Choice questions with anchored criteria.
+- **Pros**: closest to today's wire.
+- **Cons**: System One models read named JSON fields best and point questions at them by path; a Choice ignores the order of tiers and efforts and leans toward its first option.
+- **Why not chosen**: the owner chose the structured state and Score questions after reviewing the System One request model.
+
 ### Alternative C: Full redesign in one change (brief, needs, risk, re-decision)
 - **Approach**: also add need and risk questions, model choice by fit, and the brief in effort requests.
 - **Pros**: one consistent step.
@@ -65,13 +71,13 @@ Alternative B extended with anchors (owner-approved): a typed work brief and str
 ## Key Decisions
 
 1. Tier = capability, effort = care, model = fit; the request states this (owner).
-2. The brief is a typed field, not part of `context` (owner, to stay clear of #160).
-3. Anchored criteria with a recorded rubric version for `tier` and `effort` (owner).
+2. The brief is a typed field, not part of `context` (owner, to stay clear of #160), and a JSON object, not markdown (owner, after reviewing the System One request model).
+3. `tier` and `effort` are Score questions with anchored level objects and a recorded rubric version (owner). Atomic sub-questions are left to #182 and #183 (owner).
 4. The target mix is no longer sent to the decider (owner).
 5. Scope limited to the launch request; follow-ups tracked as #180–#184 and comments on #43 and #39 (owner).
 6. The change main brief is the same content as its first Input: name, summary, references, notes; the phase goes in the structured facts (my call, accepted).
 7. The brief is not stored in the decision record; its length and the rubric version are (my call).
-8. Bounded size with truncation by section priority, ellipsis marked (my call; the bound itself is a design decision).
+8. Bounded size per field and in total, truncation marked in the object (my call; the bounds are a design decision).
 
 ## Open Questions
 
