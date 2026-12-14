@@ -35,4 +35,4 @@ Blocked by: 1
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Run `bun run check` and `cargo test -p pi-acp`; fix failures within the change scope
+- [x] 5.1 Run `bun run check` and `cargo test -p pi-acp`; fix failures within the change scope
