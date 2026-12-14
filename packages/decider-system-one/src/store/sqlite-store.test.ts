@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { sql } from "kysely";
 import { idOf } from "@livespec/contracts";
 import { EFFORT_SEED } from "../domain/effort-params.ts";
 import {
@@ -32,6 +33,46 @@ describe("sqlite decider store specifics", () => {
     store = await createTestStore<Db>({ modules: [decidersMigrations] });
   });
   afterEach(() => store.dispose());
+
+  test("reads bind a fixed number of parameters whatever the row count", async () => {
+    await sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 300)
+      insert into decider_decisions
+        (id, project_id, change_id, session_id, kind, request_id, occurred_at, entry,
+         failed_entries, answer, reason, effort, mode)
+      select 'e' || i, 'project-1', 'change-a', 's' || (i % 3), 'effort', 'r' || i,
+        '2026-12-11T10:00:00.000Z', 'one', '[]', null, 'r', null, 'standard' from n
+    `.execute(store.db);
+    await sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 300)
+      insert into decider_decision_triggers (decision_id, session_id, trigger_id, kind, position)
+      select 'e' || i, 's' || (i % 3), 't' || i, 'gate', 0 from n
+    `.execute(store.db);
+    await sql`
+      insert into decider_decisions
+        (id, project_id, change_id, session_id, kind, request_id, occurred_at, entry,
+         failed_entries, answer, reason, effort, mode)
+      values ('s0', 'project-1', 'change-a', 's0', 'session', 'q0',
+        '2026-12-11T09:00:00.000Z', 'one', '[]', null, 'r', null, 'standard')
+    `.execute(store.db);
+    const parameterCounts: number[] = [];
+    const counted = store.db.withPlugin({
+      transformQuery: (args) => {
+        parameterCounts.push(
+          store.db.getExecutor().compileQuery(args.node, args.queryId).parameters.length,
+        );
+        return args.node;
+      },
+      transformResult: async (args) => args.result,
+    });
+    const sqlite = sqliteDeciderStore(counted);
+    const listed = await sqlite.listDecisions(CHANGE_A);
+    expect(listed).toHaveLength(301);
+    expect(listed.find((r) => r.id === "e300")?.triggers).toEqual([{ kind: "gate", id: "t300" }]);
+    const tuning = await sqlite.listTuningDecisions("standard", 500);
+    expect(tuning.find((r) => r.id === "e3")?.triggers).toEqual([{ kind: "gate", id: "t3" }]);
+    expect(Math.max(...parameterCounts)).toBeLessThanOrEqual(10);
+  });
 
   test("three queries regardless of rows", async () => {
     const countFor = async (sessions: number) => {

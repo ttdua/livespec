@@ -158,7 +158,7 @@ export function parseStoredTierParameters(row: TierParamsTable): TierParameters 
 /** Parses a stored decision row; throws `corrupt decision <id>: …` on the first defect. */
 export function parseStoredDecision(
   row: DecisionsTable,
-  storedTriggers: readonly DecisionTriggersTable[] = [],
+  storedTriggers: readonly DecisionTriggersTable[],
 ): DecisionRecord {
   const owner = `decision ${row.id}`;
   const occurredAt = new Date(row.occurred_at);

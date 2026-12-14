@@ -1,5 +1,5 @@
 import { domainError, err, isRecord, ok } from "@livespec/contracts";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 import { EFFORT_SEED, validateParameters } from "../domain/effort-params.ts";
 import { TIER_SEED, validateTierParameters } from "../domain/tier-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
@@ -32,20 +32,23 @@ import type { DecidersTables, DecisionsTable } from "./schema.ts";
 const DUPLICATE_CODES = ["SQLITE_CONSTRAINT_PRIMARYKEY", "SQLITE_CONSTRAINT_UNIQUE"];
 const STRATEGIES: readonly DeciderStrategy[] = ["ordered", "round-robin", "random"];
 
-/** Parses decision rows with their trigger rows, loaded in one extra query. */
+/** The ids of the decisions a read returned, as a subquery (no per-id bound parameter). */
+type IdsOf = SelectQueryBuilder<DecidersTables, "decider_decisions", { id: string }>;
+
+/**
+ * Parses decision rows with their trigger rows, loaded in one extra query that selects by the
+ * same predicate as the decision read, so the parameter count stays fixed.
+ */
 async function withTriggers(
   db: Kysely<DecidersTables>,
   rows: readonly DecisionsTable[],
+  ids: IdsOf,
 ): Promise<DecisionRecord[]> {
   if (rows.length === 0) return [];
   const triggers = await db
     .selectFrom("decider_decision_triggers")
     .selectAll()
-    .where(
-      "decision_id",
-      "in",
-      rows.map((r) => r.id),
-    )
+    .where("decision_id", "in", ids)
     .orderBy("position")
     .execute();
   const byDecision = Map.groupBy(triggers, (t) => t.decision_id);
@@ -242,7 +245,14 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .orderBy(sql`rowid`, "desc")
         .limit(1)
         .execute();
-      const [latest] = await withTriggers(db, rows);
+      const [latest] = await withTriggers(
+        db,
+        rows,
+        db
+          .selectFrom("decider_decisions")
+          .select("id")
+          .where("id", "=", rows[0]?.id ?? ""),
+      );
       return latest === undefined ? { decided } : { latest, decided };
     },
 
@@ -255,7 +265,11 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         // Kysely does not type SQLite's implicit rowid, hence the raw reference.
         .orderBy(sql`rowid`)
         .execute();
-      return withTriggers(db, rows);
+      return withTriggers(
+        db,
+        rows,
+        db.selectFrom("decider_decisions").select("id").where("change_id", "=", changeId),
+      );
     },
 
     async listTuningDecisions(mode, limit) {
@@ -294,7 +308,20 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
               ? -1
               : 1,
         );
-        return withTriggers(trx, ordered);
+        const sessionIds = trx
+          .selectFrom(latestSessions().as("latest"))
+          .select("latest.session_id")
+          .where("latest.session_id", "is not", null);
+        const scope = trx
+          .selectFrom("decider_decisions")
+          .select("id")
+          .where((eb) =>
+            eb.or([
+              eb("id", "in", trx.selectFrom(latestSessions().as("latest")).select("latest.id")),
+              eb.and([eb("kind", "=", "effort"), eb("session_id", "in", sessionIds)]),
+            ]),
+          );
+        return withTriggers(trx, ordered, scope);
       };
       return db.isTransaction ? read(db) : db.transaction().execute(read);
     },

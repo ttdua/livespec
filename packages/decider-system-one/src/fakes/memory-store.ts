@@ -97,8 +97,10 @@ export function memoryDeciderStore(): DeciderStore {
       policy ??= copy(POLICY_SEED);
     },
     async insertDecision(r) {
-      const keys = new Set(triggerKeys(r));
+      const own = triggerKeys(r);
+      const keys = new Set(own);
       const taken =
+        keys.size < own.length ||
         decisions.some((d) => d.id === r.id) ||
         decisions.some((d) => triggerKeys(d).some((k) => keys.has(k)));
       if (taken) return err(domainError("decision-exists", `decision ${r.id} already recorded`));

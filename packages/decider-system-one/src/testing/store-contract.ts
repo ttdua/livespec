@@ -435,6 +435,21 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(CHANGE_A)).toEqual([first]);
       });
 
+      test("a record repeating one trigger id is decision-exists and stores nothing", async () => {
+        const result = await store.insertDecision(
+          decisionOf("d1", {
+            sessionId: SESSION_1,
+            triggers: [
+              { kind: "chat", id: "dup" },
+              { kind: "chat", id: "dup" },
+            ],
+          }),
+        );
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe("decision-exists");
+        expect(await store.listDecisions(CHANGE_A)).toEqual([]);
+      });
+
       test("the same trigger id in two sessions is allowed", async () => {
         const at = (id: string, s: SessionId) =>
           store.insertDecision(
