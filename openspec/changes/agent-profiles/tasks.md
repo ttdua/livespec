@@ -11,11 +11,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Test first in `packages/session-pool/src/acp/v1/connection.test.ts` and `acp/adapter.test.ts`: `modes` decoded from `session/new`, `session/resume` and `session/load`; `session/set_mode` sent before config options (*Claude runs without asking*), again on resume (*Mode is set again on resume*), not sent when equal, warning when not offered or on error (*Mode not offered*).
-- [ ] 2.2 Add `modes`, a `session/set_mode` handler and an optional permission `meta` to the fake ACP agent (`packages/session-pool/src/testing/fake-acp-agent.ts` scenario schema).
-- [ ] 2.3 Add `mode` to `OpenedSession` and `setMode` to `AcpSessionProtocol` (`acp/protocol.ts`), implement in `acp/v1/decode.ts` and `acp/v1/connection.ts`, and add the mode step to `LiveSession` (`acp/session-runtime.ts`) between attach and model selection.
-- [ ] 2.4 Test first, then implement: the adapter takes the profile through an injected `profiles.forAgent` dependency instead of importing `profileFor` (*Pool and adapter agree*); profile env applied over `agentEnv` with a debug log naming only the variable (*Profile variables override the daemon's*); `#checkName` uses `accepts` (*Reported name does not match the profile*).
-- [ ] 2.5 Adapter tests for metadata per role: *pi reviewer excludes write tools*, *Claude reviewer has no edit tools*, *Claude implementer has every tool*, *opencode reviewer edit is denied and recorded*, *opencode implementer keeps its defaults*, *Agent's own subagent asks on the session*.
+- [x] 2.1 Test first in `packages/session-pool/src/acp/v1/connection.test.ts` and `acp/adapter.test.ts`: `modes` decoded from `session/new`, `session/resume` and `session/load`; `session/set_mode` sent before config options (*Claude runs without asking*), again on resume (*Mode is set again on resume*), not sent when equal, warning when not offered or on error (*Mode not offered*).
+- [x] 2.2 Add `modes`, a `session/set_mode` handler and an optional permission `meta` to the fake ACP agent (`packages/session-pool/src/testing/fake-acp-agent.ts` scenario schema).
+- [x] 2.3 Add `mode` to `OpenedSession` and `setMode` to `AcpSessionProtocol` (`acp/protocol.ts`), implement in `acp/v1/decode.ts` and `acp/v1/connection.ts`, and add the mode step to `LiveSession` (`acp/session-runtime.ts`) between attach and model selection.
+- [x] 2.4 Test first, then implement: the adapter takes the profile through an injected `profiles.forAgent` dependency instead of importing `profileFor` (*Pool and adapter agree*); profile env applied over `agentEnv` with a debug log naming only the variable (*Profile variables override the daemon's*); `#checkName` uses `accepts` (*Reported name does not match the profile*).
+- [x] 2.5 Adapter tests for metadata per role: *pi reviewer excludes write tools*, *Claude reviewer has no edit tools*, *Claude implementer has every tool*, *opencode reviewer edit is denied and recorded*, *opencode implementer keeps its defaults*, *Agent's own subagent asks on the session*.
 
 ## 3. Pool: skill delivery by profile and read-only eligibility
 

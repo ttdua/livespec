@@ -14,7 +14,7 @@ import {
 } from "@livespec/contracts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
-import { profileFor } from "../domain/profiles.ts";
+import type { AgentProfile } from "../domain/profiles.ts";
 import { agentEnv } from "./env.ts";
 import type { AgentProcess, AgentSpawner, PathResolver } from "./protocol.ts";
 import { LiveSession, SetupFailure } from "./session-runtime.ts";
@@ -30,6 +30,8 @@ export type AcpAgentSessionsDeps = {
   propagator: TracePropagator;
   paths: PathResolver;
   logger: Logger;
+  /** The same selection the pool uses, so both agree on the agent's profile. */
+  readonly profiles: { forAgent(a: WorkerAgent): AgentProfile };
 };
 
 export type AcpAgentSessions = AgentSessionPort & { disposeAll(): Promise<void> };
@@ -75,13 +77,14 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     resumeId: string | undefined,
   ): Async<SessionHandle, C> {
     const log = logger.child({ sessionId: req.sessionId, agentId: agent.id });
+    const profile = deps.profiles.forAgent(agent);
     let proc: AgentProcess;
     try {
       proc = deps.spawner.spawn({
         command: agent.command,
         args: agent.args,
         cwd: req.cwd,
-        env: agentEnv(deps.env, deps.telemetryEnv),
+        env: spawnEnv(profile, req, log),
       });
     } catch (error) {
       log.warn("agent process did not start", { error: errorName(error) });
@@ -90,7 +93,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     let session: LiveSession | undefined;
     try {
       session = new LiveSession(proc, connectV1(proc.stdin, proc.stdout), deps);
-      await session.open({ profile: profileFor(agent), req, resumeId });
+      await session.open({ profile, req, resumeId });
     } catch (error) {
       await discard(session, proc, log);
       const code = error instanceof SetupFailure ? error.code : "failed";
@@ -102,6 +105,16 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     }
     sessions.set(req.sessionId, session);
     return ok({ sessionId: req.sessionId, agentSessionId: session.agentSessionId });
+  }
+
+  /** The daemon's agent environment with the profile's variables on top; names only are logged. */
+  function spawnEnv(profile: AgentProfile, req: CreateSessionRequest, log: Logger) {
+    const base = agentEnv(deps.env, deps.telemetryEnv);
+    const own = profile.env(req.role);
+    for (const variable of Object.keys(own)) {
+      if (variable in base) log.debug("profile overrides agent variable", { variable });
+    }
+    return { ...base, ...own };
   }
 
   /** Kills a process whose session never opened; a failing kill is logged, not thrown. */

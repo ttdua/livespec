@@ -1,13 +1,20 @@
 import type {
   InitializeResponse,
   McpServer,
+  SessionModeState,
   SessionConfigOption,
   SessionUpdate,
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import type { McpServerSpec } from "@livespec/contracts";
 import * as v from "valibot";
-import type { AgentInfo, AgentUpdate, ConfigOption, PermissionAsk } from "../protocol.ts";
+import type {
+  AgentInfo,
+  AgentUpdate,
+  ConfigOption,
+  PermissionAsk,
+  SessionModes,
+} from "../protocol.ts";
 
 const steeringMeta = v.object({ steering: v.object({ supported: v.literal(true) }) });
 const steeringAnswer = v.object({ outcome: v.picklist(["steered", "prompt-required"]) });
@@ -43,6 +50,11 @@ export function configOptionsOf(
     out.push({ id: o.id, category, current: o.currentValue, values });
   }
   return out;
+}
+
+export function modesOf(state: SessionModeState | null | undefined): SessionModes | undefined {
+  if (state === null || state === undefined) return undefined;
+  return { current: state.currentModeId, available: state.availableModes.map((m) => m.id) };
 }
 
 /** Maps a `session/update`; updates the adapter does not report are `undefined`. */

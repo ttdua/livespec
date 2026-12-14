@@ -138,6 +138,7 @@ export function bindSessions(
             propagator: r.resolve(TracePropagatorToken),
             paths: nodePathResolver,
             logger: r.resolve(LoggerToken),
+            profiles: { forAgent: (agent) => profileFor(agent) },
           }),
         { dispose: (sessions) => sessions.disposeAll() },
       ),
