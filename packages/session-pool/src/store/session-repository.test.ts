@@ -78,3 +78,35 @@ test("A stored brief with an unknown key reads back without it", async () => {
     await store.dispose();
   }
 });
+
+test("A stored brief with a wrong field type fails parsing", async () => {
+  const store = await createTestStore<OutboxTables & SessionsTables>({
+    modules: [sessionsMigrations],
+  });
+  try {
+    const repo = sqliteSessionRepository(store.db);
+    const { session } = await repo.insert({
+      id: idOf("session", "s3"),
+      projectId: idOf("project", "p1"),
+      subject: { kind: "change", id: idOf("change", "c1") },
+      role: "scout",
+      generation: null,
+      taskId: "t",
+      cwd: "/w",
+      work: { kind: "scout" },
+      phaseKind: null,
+      pack: null,
+      priority: "normal",
+      paused: false,
+      createdAt: new Date(0),
+    });
+    await store.db
+      .updateTable("sessions")
+      .set({ brief: JSON.stringify({ kind: "scout", question: 1 }) })
+      .where("id", "=", session.id)
+      .execute();
+    await expect(repo.find(session.id)).rejects.toThrow(/brief/);
+  } finally {
+    await store.dispose();
+  }
+});

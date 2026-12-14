@@ -79,10 +79,18 @@ const boundSources = (value: readonly ListItem[] | undefined): Bounded<readonly 
   };
 };
 
-/** One brief field: present in the part only when it has a value. */
-type Field = { readonly part: Readonly<Record<string, unknown>>; readonly hit: boolean };
+/** One field of brief variant V: present in the part only when it has a value. */
+type Field<V extends WorkBrief> = {
+  readonly part: Readonly<Record<string, unknown>>;
+  /** Phantom: ties the field to its brief variant at the type level; never set. */
+  readonly brief?: V;
+  readonly hit: boolean;
+};
 
-const field = (key: string, bounded: Bounded<unknown>): Field => ({
+const field = <V extends WorkBrief, K extends keyof Omit<V, "kind" | "truncated">>(
+  key: K,
+  bounded: Bounded<V[K]>,
+): Field<V> => ({
   part: bounded.value === undefined ? {} : { [key]: bounded.value },
   hit: bounded.hit,
 });
@@ -90,7 +98,8 @@ const field = (key: string, bounded: Bounded<unknown>): Field => ({
 const jsonLength = (value: object) => JSON.stringify(value).length;
 
 /** Fields in priority order, highest first; the last fields are dropped first. */
-function fit(original: WorkBrief, base: WorkBrief, fields: readonly Field[]): WorkBrief {
+function fit<V extends WorkBrief>(original: V, fields: readonly Field<V>[]): WorkBrief {
+  const base: WorkBrief = { kind: original.kind };
   const assemble = (count: number): WorkBrief =>
     fields.slice(0, count).reduce<WorkBrief>((acc, { part }) => ({ ...acc, ...part }), base);
   if (
@@ -109,20 +118,20 @@ function fit(original: WorkBrief, base: WorkBrief, fields: readonly Field[]): Wo
 export function boundWorkBrief(brief: WorkBrief): WorkBrief {
   switch (brief.kind) {
     case "change-main":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("name", boundText(brief.name, SHORT_TEXT_MAX)),
         field("summary", boundText(brief.summary, LONG_TEXT_MAX)),
         field("references", boundList(brief.references)),
         field("notes", boundList(brief.notes)),
       ]);
     case "shaping":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("title", boundText(brief.title, SHORT_TEXT_MAX)),
         field("sources", boundSources(brief.sources)),
         field("related", boundList(brief.related)),
       ]);
     case "implementer":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("title", boundText(brief.title, SHORT_TEXT_MAX)),
         field("description", boundText(brief.description, LONG_TEXT_MAX)),
         field("lastFailure", boundText(brief.lastFailure, LONG_TEXT_MAX)),
@@ -130,18 +139,18 @@ export function boundWorkBrief(brief: WorkBrief): WorkBrief {
         field("files", boundList(brief.files)),
       ]);
     case "reviewer":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("persona", { value: brief.persona, hit: false }),
         field("diff", { value: brief.diff, hit: false }),
         field("summary", boundText(brief.summary, LONG_TEXT_MAX)),
       ]);
     case "verifier":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("target", boundText(brief.target, SHORT_TEXT_MAX)),
         field("scope", boundText(brief.scope, SHORT_TEXT_MAX)),
       ]);
     case "scout":
-      return fit(brief, { kind: brief.kind }, [
+      return fit(brief, [
         field("question", boundText(brief.question, LONG_TEXT_MAX)),
         field("scope", boundText(brief.scope, SHORT_TEXT_MAX)),
       ]);
