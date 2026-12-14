@@ -90,7 +90,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     let session: LiveSession | undefined;
     try {
       session = new LiveSession(proc, connectV1(proc.stdin, proc.stdout), deps);
-      await session.open({ profile: profileFor(agent.command), req, resumeId });
+      await session.open({ profile: profileFor(agent), req, resumeId });
     } catch (error) {
       await discard(session, proc, log);
       const code = error instanceof SetupFailure ? error.code : "failed";

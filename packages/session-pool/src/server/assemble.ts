@@ -8,14 +8,13 @@ import {
   type McpServerSpec,
   type ModelRef,
   type Result,
-  type SessionRole,
 } from "@livespec/contracts";
 import { renderRolePrompt } from "@livespec/prompts";
 import type { WorkerAgent } from "@livespec/model-pools";
+import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 
-const READ_ONLY_ROLES: readonly SessionRole[] = ["shaping", "scout", "reviewer", "verifier"];
 const WRITE_TOOLS = ["edit", "write"];
 
 export type Assembled = {

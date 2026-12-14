@@ -1,6 +1,6 @@
 import type { PermissionReason, SessionRole } from "@livespec/contracts";
+import { READ_ONLY_ROLES } from "./roles.ts";
 
-const READ_ONLY_ROLES: readonly SessionRole[] = ["shaping", "scout", "reviewer", "verifier"];
 const WRITE_KINDS: readonly string[] = ["edit", "delete", "move"];
 
 export type PermissionInput = {

@@ -48,8 +48,13 @@ describe("assembly", () => {
     const report = { servers: [], tools: ["web_search"] };
     bed.deps.profiles.forAgent = () => ({
       name: "default",
+      reportedNames: "any",
       steering: "hold",
       usageSource: "usage",
+      skillDelivery: undefined,
+      readOnly: "exclude",
+      mode: () => undefined,
+      env: () => ({}),
       sessionMeta: () => undefined,
       runtimeReport: report,
     });

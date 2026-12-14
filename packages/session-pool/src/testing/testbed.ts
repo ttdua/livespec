@@ -318,7 +318,7 @@ export async function createBed(options: BedOptions = {}) {
     tokens,
     usage,
     origin,
-    profiles: { forAgent: (a) => profileFor(a.command) },
+    profiles: { forAgent: (a) => profileFor(a) },
     clock,
     ids,
     bus,

@@ -9,7 +9,7 @@ import type {
   SessionUpdate,
 } from "@livespec/contracts";
 import type { TracePropagator } from "@livespec/telemetry";
-import { profileFor, type AgentProfile } from "../domain/profiles.ts";
+import { accepts, type AgentProfile } from "../domain/profiles.ts";
 import { effortStep, modelStep, type OptionStep } from "./config.ts";
 import { answerPermission } from "./permissions.ts";
 import {
@@ -174,8 +174,7 @@ export class LiveSession {
 
   #checkName(profile: AgentProfile, info: AgentInfo): void {
     if (info.name === undefined) return;
-    const reported = profileFor(info.name).name;
-    if (reported !== profile.name) {
+    if (!accepts(profile, info.name)) {
       this.#warn(`agent profile ${profile.name} chosen, but the agent reports ${info.name}`);
     }
   }

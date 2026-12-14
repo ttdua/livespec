@@ -90,7 +90,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     tokens: r.resolve(SessionTokensToken),
     usage: r.resolve(UsageToken),
     origin: r.resolve(McpOriginToken),
-    profiles: { forAgent: (agent) => profileFor(agent.command) },
+    profiles: { forAgent: (agent) => profileFor(agent) },
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
