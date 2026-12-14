@@ -58,6 +58,7 @@ export async function assemble(
     baseTools: [],
   });
   if (!plan.ok) return err(unavailable(`session plan failed: ${plan.error.code}`));
+  const delivery = profile.skillDelivery ?? agent.skillDelivery;
   const prepared = await deps.skills.prepareSession({
     sessionId: rec.id,
     projectId: rec.projectId,
@@ -65,7 +66,7 @@ export async function assemble(
     role: rec.role,
     ...(rec.phaseKind === null ? {} : { phaseKind: rec.phaseKind }),
     ...(rec.pack === null ? {} : { pack: rec.pack }),
-    delivery: agent.skillDelivery,
+    delivery,
     worktreeDir: rec.cwd,
   });
   if (!prepared.ok) return err(unavailable(`skill preparation failed: ${prepared.error.code}`));
@@ -77,7 +78,7 @@ export async function assemble(
     coreSkillPath: corePath,
   });
   if (!prompt.ok) return err(unavailable("the role prompt could not be rendered"));
-  const inline = agent.skillDelivery === "inline" && prepared.value.inlineText.length > 0;
+  const inline = delivery === "inline" && prepared.value.inlineText.length > 0;
   const preamble = inline ? `${prompt.value}\n\n${prepared.value.inlineText}` : prompt.value;
   const token = deps.tokens.issue({
     sessionId: rec.id,

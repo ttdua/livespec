@@ -43,7 +43,7 @@ describe("assembly", () => {
   });
 
   test("Runtime tools are reported before planning", async () => {
-    bed = await createBed({ agent: { command: "/bin/codex" } });
+    bed = await createBed({ agent: { command: "/bin/pi-acp" } });
     const order: string[] = [];
     const report = { servers: [], tools: ["web_search"] };
     bed.deps.profiles.forAgent = () => ({
@@ -81,22 +81,43 @@ describe("assembly", () => {
   });
 
   test("Flag and inline skills", async () => {
-    bed = await createBed({ agent: { skillDelivery: "flag" } });
+    bed = await createBed({ agent: { skillDelivery: "flag", command: "goose" } });
     bed.skills.prepared = { skillPaths: ["/skills/a"], inlineText: '<skill name="a">text</skill>' };
-    const flag = await openOk(bed, scoutRequest());
+    const flag = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 0 },
+      }),
+    );
     await launched(flag);
     expect(bed.port.requestOf(flag)?.skillPaths).toEqual(["/skills/a"]);
     expect(bed.port.requestOf(flag)?.preamble).not.toContain(`<skill name=`);
     await bed.pool.dispose();
     await bed.dispose();
 
-    bed = await createBed({ agent: { skillDelivery: "inline" } });
+    bed = await createBed({ agent: { skillDelivery: "inline", command: "goose" } });
     bed.skills.prepared = { skillPaths: [], inlineText: '<skill name="a">text</skill>' };
-    const inline = await openOk(bed, scoutRequest());
+    const inline = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 0 },
+      }),
+    );
     await launched(inline);
     const preamble = bed.port.requestOf(inline)?.preamble ?? "";
-    expect(preamble).toContain("livespec-scouting");
+    expect(preamble).toContain("livespec-implementing");
     expect(preamble.endsWith('<skill name="a">text</skill>')).toBe(true);
+  });
+
+  test("Profile delivery wins over the agent row", async () => {
+    bed = await createBed({ agent: { skillDelivery: "inline", command: "opencode" } });
+    bed.skills.prepared = { skillPaths: [], inlineText: '<skill name="a">text</skill>' };
+    const id = await openOk(bed, scoutRequest());
+    await launched(id);
+    expect((bed.skills.requests[0] as { delivery?: string }).delivery).toBe("project-dir");
+    expect(bed.port.requestOf(id)?.preamble).not.toContain("<skill name=");
   });
 
   test("Reviewer cannot write", async () => {

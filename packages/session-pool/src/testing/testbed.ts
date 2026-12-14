@@ -149,6 +149,8 @@ export type Shared = {
 export type BedOptions = {
   readonly totalSessions?: number;
   readonly agent?: Partial<WorkerAgent>;
+  /** Agents to register (default: one `pi-acp` agent); each gets every model. */
+  readonly agents?: readonly { id: string; command: string }[];
   readonly models?: readonly { id: string; levels?: readonly string[]; breaksCache?: boolean }[];
   readonly originSet?: boolean;
   readonly sqlite?: boolean;
@@ -210,28 +212,35 @@ export async function createBed(options: BedOptions = {}) {
     ids,
   });
   if (prior === undefined) {
-    await poolsRepo.insertAgent({
-      id: AGENT,
-      command: "agent-a",
-      args: [],
-      skillDelivery: "flag",
-      sessionLimit: 8,
-      enabled: true,
-      lastCheck: { ok: true, at: clock.now() },
-      ...options.agent,
-    });
+    const agents: readonly { id: string; command: string }[] = options.agents ?? [
+      { id: AGENT, command: "pi-acp" },
+    ];
+    for (const a of agents) {
+      await poolsRepo.insertAgent({
+        id: idOf("agent", a.id),
+        command: a.command,
+        args: [],
+        skillDelivery: "flag",
+        sessionLimit: 8,
+        enabled: true,
+        lastCheck: { ok: true, at: clock.now() },
+        ...options.agent,
+      });
+    }
     const models = options.models ?? [{ id: "model-a" }];
     await poolsRepo.saveModels(
-      models.map((m): WorkerModel => ({
-        ref: modelRef(m.id),
-        enabled: true,
-        available: true,
-        thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
-        tier: "deep",
-        scores: POOL_SCORES,
-        cost: { input: 1, output: 4 },
-        ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
-      })),
+      agents.flatMap((a) =>
+        models.map((m): WorkerModel => ({
+          ref: modelRef(m.id, idOf("agent", a.id)),
+          enabled: true,
+          available: true,
+          thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
+          tier: "deep",
+          scores: POOL_SCORES,
+          cost: { input: 1, output: 4 },
+          ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
+        })),
+      ),
     );
   }
 
