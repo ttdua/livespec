@@ -846,12 +846,12 @@ Jev answers: **model** (one of the candidates) and **effort** (`low` … `max`).
 Code then checks the answer (candidate valid, slot free) and records model,
 effort and Jev's confidence on the step.
 
-Hard rules applied in code regardless of Jev: when the app setting
-`reviewerIndependence` is on (off by default), the rules fallback keeps a reviewer
-or verifier off the model that implemented the work when another candidate
-exists; Jev gets the setting as context; a fallback
-never goes to `frontier`; user overrides (model or effort on a change, unit or
-launch) win.
+Hard rules applied in code: when the app setting `reviewerIndependence` is on
+(off by default), the rules fallback keeps a reviewer or verifier off the
+implementer's model when another candidate exists. When a decider answers, its
+valid answer stands; the setting reaches it only as context. A fallback never
+goes to `frontier`; user overrides (model or effort on a change, unit or launch)
+win.
 
 **Without Jev** (no key, timeout, error): rules pick the candidate with the best
 score on the needed tags at the lowest sufficient tier, and effort from unit
