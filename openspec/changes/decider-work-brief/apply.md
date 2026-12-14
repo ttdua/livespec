@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `b582736b..18b3ebb7` (this receipt is committed after it)
-- **Count**: `19`
+- **Range**: `b582736b..e671cb91` (this receipt is committed after it)
+- **Count**: `22`
 
 ---
 
@@ -53,12 +53,13 @@
 | 6 | sequential | `09029dd4..0cd66ada` | approved | n/a |
 | 7 | sequential | `5cbc19d7..e414c931` | approved; gate fix re-review addressed | n/a |
 | 8 | sequential | `1b7bf12c..18b3ebb7` | final whole-branch review: ready to merge | n/a |
+| fix wave (review minors) | sequential | `cdac6892..e671cb91` | re-reviews: all addressed, no new findings | n/a |
 
 ---
 
 ## Validation
 
-- `bun run check` at `18b3ebb7`: exit 0 (typecheck, lint, format:check, 5632 pass / 3 skip / 0 fail, build).
+- `bun run check` at `e671cb91`: exit 0 (typecheck, lint, format:check, 5635 pass / 3 skip / 0 fail, build).
 - Real-stack probe (Task 8.2): decider list on a SQLite deciders store → `createSystemOneDecider` → HTTPS POST `https://api.typesafe.ai/v1/systemone`, model `jev-latest` (answered by `jev-1.14.0`).
   - Request state held `workProfile`, `work` (change-main brief), `facts`, mode, candidates, `riskSignals`; no `targetMix`. Question types: `tier` score, `model` choice, `effort` score, levels as `{what, not_for, examples}`.
   - `fix-readme-typo` → tier `basic`, effort `low`; record rubric version 1, brief length 139, tier score 0, effort score 0.
@@ -66,12 +67,16 @@
   - Neither record holds the brief text.
 - Limitation: the full UI flow (start a change in the dev server → pool launch → ACP agent) was not run; it needs a cloned project, a pinned pack and a live ACP agent. Fallback evidence: session-pool tests on SQLite (open stores the bounded brief, replace and recovery keep it, launch sends brief and facts) and `tests/web/composition/main-session-request.test.ts` (the opener builds the change brief).
 
-## Deferred minors (from the reviews; none required before merge)
+## Review minors
 
-- `rows.ts` `workBriefSchema` uses `strictObject`: a future `WorkBrief` field must ship with a schema relaxation or migration, or stored briefs fail to parse.
-- `wire.ts`: an unsolicited `tier` answer when no tier is offered is invalid rather than ignored.
-- `parse-stored.ts` `countColumn` accepts negative or fractional values (same style as the existing columns).
-- Naming and import-order nits (`isCurrentRubric`, `Cut` mutable flag, imports in `wire.ts`, `records.ts`, `main-session-request.ts`); `brief.test.ts` "Shaping sources" asserts no body length.
+Fixed in the fix wave (`3f7fae18`, `e671cb91`), at the owner's request before verify:
+- stored briefs tolerate unknown keys (`v.object`), so a rollback after a newer brief field still resumes; a wrong field type still fails as a corrupt row;
+- an unsolicited `tier` answer when no tier is offered is ignored, not invalid;
+- `brief.test.ts` asserts the Shaping source bounds; the test cast is replaced by narrowing;
+- `isCurrentRubric` renamed `isCurrentSessionDecision`; the mutable `Cut` class replaced by pure folds; brief fields typed per kind (a misspelled or cross-kind key fails typecheck);
+- import order tidied.
+
+Kept by ruling: `parse-stored.ts` `countColumn` accepts negative or fractional numbers, like every other count column of the deciders store; only this code writes it. Tightening one column alone would split the store's style.
 
 ---
 
