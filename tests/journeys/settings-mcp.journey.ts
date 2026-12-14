@@ -57,6 +57,7 @@ test("MCP library management / Invalid command is shown on its field", async ({
   );
   const form = screen.getByRole("form", "Add a server");
   await expect(form.getByLabel("Command")).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByRole("alert")).toHaveText("command must be an absolute path");
   await expect(screen.getByRole("listitem", "bad")).not.toBeVisible();
 });
 
@@ -77,7 +78,7 @@ test("MCP server check / Check lists tools and variable sources", async ({
   const row = screen.getByRole("listitem", "docs");
   await expect(row).toBeVisible();
   await agent.act("Click Check for the server docs");
-  await expect(row).toContainText("ok");
+  await expect(row.getByText("ok", { exact: true })).toBeVisible();
   await expect(row).toContainText("search");
   await expect(row).toContainText("fetch");
   await expect(row).toContainText("DOCS_TOKEN: environment");

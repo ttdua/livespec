@@ -25,7 +25,7 @@ export class InMemorySpecInit implements SpecInit {
     if (!this.#available) return err(domainError("unavailable", SPEC_INIT_UNAVAILABLE));
     if (this.#open !== null) return err(domainError("already-open", "spec init is already open"));
     this.started.push(projectId);
-    this.#open = { id: `spec-init-${this.started.length}`, name: "Init specs" };
+    this.#open = { id: `spec-init-${this.started.length}`, name: "spec-init-fixture" };
     return ok(this.#open);
   }
 }

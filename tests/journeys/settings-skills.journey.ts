@@ -26,7 +26,18 @@ describe("fresh library", () => {
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await expect(screen.getByRole("cell", "fixture-b")).toBeVisible();
     await expect(screen.getByRole("cell", "folder")).toBeVisible();
-    await expect(screen.getByRole("row", /fixture-a/)).toContainText("1");
+    await expect(
+      screen
+        .getByRole("row")
+        .filter({ has: screen.getByRole("cell", "fixture-a") })
+        .getByRole("cell", "1"),
+    ).toBeVisible();
+    await expect(
+      screen
+        .getByRole("row")
+        .filter({ has: screen.getByRole("cell", "fixture-b") })
+        .getByRole("cell", "1"),
+    ).toBeVisible();
   });
 
   test("Skill library management / Folder outside home is refused", async ({
@@ -70,6 +81,12 @@ describe("imported library", () => {
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
     await expect(screen.getByText("Already up to date.")).toBeVisible();
+    await expect(
+      screen
+        .getByRole("row")
+        .filter({ has: screen.getByRole("cell", "fixture-a") })
+        .getByRole("cell", "1"),
+    ).toBeVisible();
   });
 });
 
@@ -86,10 +103,19 @@ describe("changed skill", () => {
     await app.open("/settings?tab=skills");
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
-    await expect(screen.getByText(/fixture-a/).first()).toBeVisible();
-    await expect(screen.getByRole("row", /fixture-a/)).toContainText("2");
+    await expect(screen.getByText("Updated: fixture-a")).toBeVisible();
+    await expect(
+      screen
+        .getByRole("row")
+        .filter({ has: screen.getByRole("cell", "fixture-a") })
+        .getByRole("cell", "2"),
+    ).toBeVisible();
     await agent.act("Open the Versions of fixture-a");
-    await expect(screen.getByRole("listitem").filter({ hasText: /^v2 / })).toBeVisible();
-    await expect(screen.getByRole("listitem").filter({ hasText: /^v1 / })).toBeVisible();
+    await expect(
+      screen
+        .getByRole("row")
+        .filter({ has: screen.getByRole("cell", "fixture-a") })
+        .getByRole("listitem"),
+    ).toHaveText([/^v2 · /, /^v1 · /]);
   });
 });

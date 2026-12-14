@@ -3,6 +3,7 @@ import { expect } from "e2e";
 import { resetFixture, seedSettings } from "./support/seed.ts";
 
 let projectId = "";
+let otherProjectId = "";
 
 beforeEach(async ({ app, browser }) => {
   await app.open("/");
@@ -11,7 +12,7 @@ beforeEach(async ({ app, browser }) => {
 
 describe("default fixture", () => {
   beforeEach(async ({ browser }) => {
-    projectId = (await seedSettings(browser, "skills-imported")).projectId;
+    ({ projectId, heldProjectId: otherProjectId } = await seedSettings(browser, "skills-imported"));
   });
 
   test("Project skill state / Disable a skill for a project", async ({ app, agent, screen }) => {
@@ -23,6 +24,8 @@ describe("default fixture", () => {
     await app.open(`/projects/${projectId}/settings`);
     await expect(screen.getByRole("listitem", "fixture-a")).toContainText("Disabled");
     await expect(screen.getByRole("listitem", "fixture-b")).toContainText("Enabled");
+    await app.open(`/projects/${otherProjectId}/settings`);
+    await expect(screen.getByRole("listitem", "fixture-a")).toContainText("Enabled");
   });
 
   test("Project skill state / Limit a skill to roles", async ({ app, agent, screen }) => {
@@ -101,6 +104,6 @@ describe("spec init available", () => {
     await app.open(`/projects/${projectId}/settings`);
     await expect(screen.getByRole("button", "Init specs")).toBeEnabled();
     await agent.act("Click Init specs");
-    await expect(screen.getByRole("status").filter({ hasText: "Started" })).toBeVisible();
+    await expect(screen.getByRole("status")).toHaveText("Started spec-init-fixture");
   });
 });

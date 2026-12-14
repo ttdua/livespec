@@ -23,7 +23,7 @@ test("InMemorySpecInit starts a change once available", async () => {
   init.setAvailable();
   expect(await init.state()).toEqual({ available: true, openChange: null });
   const started = await init.start(project);
-  expect(started.ok).toBe(true);
+  expect(started).toEqual({ ok: true, value: { id: "spec-init-1", name: "spec-init-fixture" } });
   expect(init.started).toEqual([project]);
 });
 
