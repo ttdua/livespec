@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 `acp/v1/connection.test.ts`: failing tests that `steer` sends `_meta` with the trace keys at the top level plus `steering.idleBehavior: "promptRequired"`, and that the answers `injected`, `promptRequired` (with and without `reason`) and `startedNewTurn` decode to `steered`, `prompt-required` and `started-new-turn`; `{outcome: "steered"}`, `{outcome: "prompt-required"}` and a missing outcome throw
-- [ ] 1.2 `acp/v1/decode.ts` `steeringOutcome`: decode the real wire (design D1); `acp/protocol.ts` and `acp/turns.ts` `TurnIo`: add `started-new-turn` to the steering outcome type
-- [ ] 1.3 `acp/v1/connection.ts` `steer`: merge the steering opt-in into the request `_meta` next to the trace values (design D2)
+- [x] 1.1 `acp/v1/connection.test.ts`: failing tests that `steer` sends `_meta` with the trace keys at the top level plus `steering.idleBehavior: "promptRequired"`, and that the answers `injected`, `promptRequired` (with and without `reason`) and `startedNewTurn` decode to `steered`, `prompt-required` and `started-new-turn`; `{outcome: "steered"}`, `{outcome: "prompt-required"}` and a missing outcome throw
+- [x] 1.2 `acp/v1/decode.ts` `steeringOutcome`: decode the real wire (design D1); `acp/protocol.ts` and `acp/turns.ts` `TurnIo`: add `started-new-turn` to the steering outcome type
+- [x] 1.3 `acp/v1/connection.ts` `steer`: merge the steering opt-in into the request `_meta` next to the trace values (design D2)
 
 ## 2. startedNewTurn in the turn machine
 
