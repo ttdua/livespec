@@ -59,6 +59,6 @@ describe("session rubric", () => {
 
   test("an edit without a version bump changes the fingerprint", () => {
     const hash = createHash("sha256").update(JSON.stringify(SESSION_RUBRIC)).digest("hex");
-    expect(hash).toBe(FINGERPRINTS[RUBRIC_VERSION]);
+    expect(hash).toBe(FINGERPRINTS[RUBRIC_VERSION] ?? "");
   });
 });

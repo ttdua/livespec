@@ -1,29 +1,33 @@
 import {
   BUILD_MODES,
+  MAX_FACT_FILES,
   CAPABILITY_TAGS,
   MODEL_TIERS,
   OPERATING_TRAITS,
-  domainError,
-  err,
   validateBuildModeDecision,
   validateEffortDecision,
   validateModelScoring,
   validateSessionDecision,
   type BuildModeDecision,
   type BuildModeRequest,
-  type DomainError,
   type EffortDecision,
   type EffortDecisionRequest,
   type ModelCandidate,
   type ModelRef,
+  type ModelTier,
   type ModelScoring,
   type ModelScoringRequest,
   type Result,
   type SessionDecision,
   type SessionDecisionRequest,
+  type WorkFacts,
 } from "@livespec/contracts";
 import { decodeDeciderContext } from "./context.ts";
+import { offerableEfforts } from "./offered.ts";
 import { recordOrNull } from "./record-or-null.ts";
+import { inUnit, invalid, type Answers, type Invalid } from "./answers.ts";
+import { readLevels } from "./score-answer.ts";
+import { SESSION_RUBRIC, type Instruction, type Level } from "./rubric.ts";
 
 export type WireKind = "session" | "effort" | "build-mode" | "scoring";
 
@@ -44,21 +48,19 @@ export type NoulQuestion = {
   readonly instructions: string;
   readonly criteria: { readonly true: string; readonly false: string };
 };
-export type Question = ChoiceQuestion | NoulQuestion;
+export type ScoreQuestion = {
+  readonly type: "score";
+  readonly instructions: Instruction;
+  readonly criteria: readonly Level[];
+};
+export type Question = ChoiceQuestion | NoulQuestion | ScoreQuestion;
 
 export type WireRequest = {
   readonly state: Readonly<Record<string, unknown>>;
   readonly questions: Readonly<Record<string, Question>>;
 };
 
-type Invalid = DomainError<"invalid-answer">;
-type Answers = Readonly<Record<string, unknown>>;
-
 const REASON = "System One answer";
-
-function invalid(what: string): Result<never, Invalid> {
-  return err(domainError("invalid-answer", `System One answer is invalid: ${what}`));
-}
 
 const modelId = (m: ModelRef): string => `${m.agentId}/${m.modelId}`;
 
@@ -87,29 +89,85 @@ function candidateState(c: ModelCandidate) {
   };
 }
 
+const TIER_ORDER: readonly ModelTier[] = MODEL_TIERS;
+
+const inOrder = <T extends string>(offered: readonly T[], order: readonly T[]): readonly T[] =>
+  order.filter((level) => offered.includes(level));
+
+/** The levels a Score question asks, in rank order; the answer maps indices back to these. */
+function tierLevels(r: SessionDecisionRequest): readonly ModelTier[] {
+  return inOrder(r.offeredTiers, TIER_ORDER);
+}
+
+const EFFORT_RANK = ["low", "medium", "high", "xhigh"] as const;
+
+function effortLevels(r: SessionDecisionRequest): readonly (typeof EFFORT_RANK)[number][] {
+  const offered = offerableEfforts(r.offeredEfforts);
+  return EFFORT_RANK.filter((e) => offered.includes(e));
+}
+
+function fixRoundWords(round: number): string {
+  if (round <= 0) return "first attempt";
+  return round === 1 ? "retry after one failure" : "retry after several failures";
+}
+
+function factsState(facts: WorkFacts | undefined) {
+  return {
+    difficulty: facts?.difficulty ?? null,
+    files: facts?.files === undefined ? null : facts.files.slice(0, MAX_FACT_FILES),
+    fixRound: facts?.fixRound === undefined ? null : fixRoundWords(facts.fixRound),
+    persona: facts?.persona ?? null,
+    risky: facts?.risky ?? null,
+    priority: facts?.priority ?? null,
+  };
+}
+
+function scoreQuestions(r: SessionDecisionRequest): Record<string, Question> {
+  const tiers = tierLevels(r);
+  const efforts = effortLevels(r);
+  return {
+    ...(tiers.length < 2
+      ? {}
+      : {
+          tier: {
+            type: "score",
+            instructions: SESSION_RUBRIC.tierInstruction,
+            criteria: tiers.map((t) => SESSION_RUBRIC.tiers[t]),
+          } satisfies ScoreQuestion,
+        }),
+    model: choice(
+      "Which candidate model fits this work best?",
+      r.candidates.map((c) => modelId(c.model)),
+      "model",
+    ),
+    ...(efforts.length < 2
+      ? {}
+      : {
+          effort: {
+            type: "score",
+            instructions: SESSION_RUBRIC.effortInstruction,
+            criteria: efforts.map((e) => SESSION_RUBRIC.efforts[e]),
+          } satisfies ScoreQuestion,
+        }),
+  };
+}
+
 function sessionWire(r: SessionDecisionRequest): WireRequest {
   const context = decodeDeciderContext(r.context);
   return {
     state: {
       workProfile: { role: r.role, phaseKind: r.phaseKind ?? null, needs: r.needs },
+      work: r.brief ?? null,
+      facts: factsState(r.facts),
       mode: r.mode,
       frontierAllowed: r.frontierAllowed,
       attempt: r.attempt,
       triedModels: r.triedModels.map(modelId),
       implementerModel: r.implementerModel === undefined ? null : modelId(r.implementerModel),
       candidates: r.candidates.map(candidateState),
-      targetMix: context.targetMix,
       riskSignals: context.riskSignals,
     },
-    questions: {
-      tier: choice("Which model tier fits this work best?", r.offeredTiers, "tier"),
-      model: choice(
-        "Which candidate model fits this work best?",
-        r.candidates.map((c) => modelId(c.model)),
-        "model",
-      ),
-      effort: choice("How much effort does this work need?", r.offeredEfforts, "effort"),
-    },
+    questions: scoreQuestions(r),
   };
 }
 
@@ -165,9 +223,6 @@ function scoringWire(r: ModelScoringRequest): WireRequest {
   };
 }
 
-const inUnit = (v: unknown): v is number =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
-
 type ChoiceAnswer = { choice: string; probabilities?: Record<string, number> };
 
 function readProbabilities(
@@ -219,10 +274,13 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   const ids = r.candidates.map((c) => modelId(c.model));
   const model = readChoice(answers, "model", ids);
   if (!model.ok) return model;
-  const effort = readChoice(answers, "effort", r.offeredEfforts);
+  const effort = readLevels(answers, "effort", effortLevels(r));
   if (!effort.ok) return effort;
+  const tiers = tierLevels(r);
   const tier =
-    answers["tier"] === undefined ? undefined : readChoice(answers, "tier", r.offeredTiers);
+    answers["tier"] === undefined && tiers.length > 1
+      ? undefined
+      : readLevels(answers, "tier", tiers);
   if (tier !== undefined && !tier.ok) return tier;
   const candidate = r.candidates[ids.indexOf(model.value.choice)];
   if (candidate === undefined) return invalid("model choice was not offered");
@@ -232,15 +290,11 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
     effort: effort.value.choice,
     reason: REASON,
     ...(tier === undefined ? {} : { tier: tier.value.choice }),
-    ...(tier?.value.probabilities === undefined
-      ? {}
-      : { tierProbabilities: tier.value.probabilities }),
+    ...(tier === undefined ? {} : { tierProbabilities: tier.value.probabilities }),
     ...(modelProbabilities === undefined
       ? {}
       : { modelProbabilities: ids.map((id) => modelProbabilities[id]) }),
-    ...(effort.value.probabilities === undefined
-      ? {}
-      : { effortProbabilities: effort.value.probabilities }),
+    effortProbabilities: effort.value.probabilities,
   });
 }
 

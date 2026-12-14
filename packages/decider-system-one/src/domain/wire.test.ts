@@ -9,6 +9,7 @@ import {
 import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
 import { MODE_TARGETS } from "@livespec/decider";
 import { encodeDeciderContext } from "./context.ts";
+import { SESSION_RUBRIC } from "./rubric.ts";
 import { fromAnswers, toQuestions } from "./wire.ts";
 import { defined } from "../testing/defined.ts";
 
@@ -55,6 +56,18 @@ const buildMode: BuildModeRequest = {
 const scoring: ModelScoringRequest = { requestId: "r4", model: A };
 
 const probs = (keys: readonly string[], v = 0.25) => Object.fromEntries(keys.map((k) => [k, v]));
+const recordOf = (v: unknown): Record<string, unknown> => defined(v as Record<string, unknown>);
+const levels = (q: { criteria: unknown } | undefined): readonly unknown[] => {
+  const c = defined(q).criteria;
+  if (!Array.isArray(c)) throw new Error("criteria is not a level list");
+  return c;
+};
+const score = (keys: readonly string[], values: readonly number[]) => ({
+  type: "score",
+  score: 1,
+  confidence: 0.5,
+  probabilities: Object.fromEntries(keys.map((_k, i) => [String(i), values[i]])),
+});
 const pick = (c: string, keys: readonly string[]) => ({
   type: "choice",
   choice: c,
@@ -63,28 +76,126 @@ const pick = (c: string, keys: readonly string[]) => ({
 });
 
 describe("toQuestions", () => {
-  test("session: choice over candidate ids and over offered efforts", () => {
+  test("session: choice over candidate ids, score over offered efforts", () => {
     const w = toQuestions("session", session);
     expect(w.questions["model"]?.type).toBe("choice");
     expect(Object.keys(defined(w.questions["model"]).criteria)).toEqual([
       "agent-a/m-a",
       "agent-b/m-b",
     ]);
-    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual(["low", "high"]);
+    expect(levels(w.questions["effort"])).toHaveLength(2);
   });
 
   test("three questions are asked", () => {
     const w = toQuestions("session", session);
     expect(Object.keys(w.questions)).toEqual(["tier", "model", "effort"]);
-    expect(Object.keys(defined(w.questions["tier"]).criteria)).toEqual(["basic", "broad", "deep"]);
+    expect(levels(w.questions["tier"])).toHaveLength(3);
     expect(Object.keys(defined(w.questions["model"]).criteria)).toHaveLength(2);
-    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual(["low", "high"]);
-    const frontier = toQuestions("session", {
+    expect(levels(w.questions["effort"])).toHaveLength(2);
+  });
+
+  test("tier and effort are score questions under the rubric", () => {
+    const { questions } = toQuestions("session", session);
+    expect(questions["tier"]).toEqual({
+      type: "score",
+      instructions: SESSION_RUBRIC.tierInstruction,
+      criteria: [SESSION_RUBRIC.tiers.basic, SESSION_RUBRIC.tiers.broad, SESSION_RUBRIC.tiers.deep],
+    });
+    expect(questions["effort"]?.type).toBe("score");
+    expect(questions["effort"]?.instructions).toEqual(SESSION_RUBRIC.effortInstruction);
+    expect(questions["model"]?.type).toBe("choice");
+  });
+
+  test("levels are anchored and ordered", () => {
+    const full = toQuestions("session", {
+      ...session,
+      offeredTiers: ["deep", "basic", "broad"],
+      offeredEfforts: ["xhigh", "low", "medium", "high"],
+    });
+    expect(levels(full.questions["tier"])).toEqual([
+      SESSION_RUBRIC.tiers.basic,
+      SESSION_RUBRIC.tiers.broad,
+      SESSION_RUBRIC.tiers.deep,
+    ]);
+    expect(levels(full.questions["effort"])).toEqual([
+      SESSION_RUBRIC.efforts.low,
+      SESSION_RUBRIC.efforts.medium,
+      SESSION_RUBRIC.efforts.high,
+      SESSION_RUBRIC.efforts.xhigh,
+    ]);
+  });
+
+  test("only offered levels are sent", () => {
+    const w = toQuestions("session", {
       ...session,
       frontierAllowed: true,
       offeredTiers: ["basic", "broad", "deep", "frontier"],
+      offeredEfforts: ["low", "high", "xhigh"],
     });
-    expect(Object.keys(defined(frontier.questions["tier"]).criteria)).toContain("frontier");
+    expect(levels(w.questions["effort"])).toEqual([
+      SESSION_RUBRIC.efforts.low,
+      SESSION_RUBRIC.efforts.high,
+      SESSION_RUBRIC.efforts.xhigh,
+    ]);
+    expect(levels(w.questions["tier"]).at(-1)).toEqual(SESSION_RUBRIC.tiers.frontier);
+  });
+
+  test("a single offered level is not asked", () => {
+    const w = toQuestions("session", { ...session, offeredEfforts: ["high"] });
+    expect(Object.keys(w.questions)).toEqual(["tier", "model"]);
+    const t = toQuestions("session", { ...session, offeredTiers: ["deep"] });
+    expect(Object.keys(t.questions)).toEqual(["model", "effort"]);
+  });
+
+  test("brief and facts reach the entry", () => {
+    const { state } = toQuestions("session", {
+      ...session,
+      brief: { kind: "scout", question: "where?" },
+      facts: { difficulty: "high", risky: true },
+    });
+    expect(state["work"]).toEqual({ kind: "scout", question: "where?" });
+    expect(state["facts"]).toEqual({
+      difficulty: "high",
+      files: null,
+      fixRound: null,
+      persona: null,
+      risky: true,
+      priority: null,
+    });
+  });
+
+  test("no brief is sent as null", () => {
+    const { state } = toQuestions("session", session);
+    expect(state["work"]).toBeNull();
+    expect(state["facts"]).toEqual({
+      difficulty: null,
+      files: null,
+      fixRound: null,
+      persona: null,
+      risky: null,
+      priority: null,
+    });
+  });
+
+  test("files are capped", () => {
+    const files = Array.from({ length: 80 }, (_, i) => `f${i}.ts`);
+    const { state } = toQuestions("session", { ...session, facts: { files } });
+    expect(defined(recordOf(state["facts"])["files"])).toEqual(files.slice(0, 50));
+  });
+
+  test.each([
+    [0, "first attempt"],
+    [1, "retry after one failure"],
+    [2, "retry after several failures"],
+  ])("fix round %p is sent as %p", (fixRound, words) => {
+    const { state } = toQuestions("session", { ...session, facts: { fixRound } });
+    expect(recordOf(state["facts"])["fixRound"]).toBe(words);
+  });
+
+  test("target mix is not sent, risk signals are", () => {
+    const { state } = toQuestions("session", session);
+    expect("targetMix" in state).toBe(false);
+    expect(state["riskSignals"]).toEqual(["payments"]);
   });
 
   test("session state holds profile, mode, frontier, attempt, tried, implementer, candidates, context", () => {
@@ -96,7 +207,6 @@ describe("toQuestions", () => {
       attempt: 2,
       triedModels: ["agent-b/m-b"],
       implementerModel: "agent-a/m-a",
-      targetMix: MODE_TARGETS.standard,
       riskSignals: ["payments"],
     });
     const listed = state["candidates"];
@@ -117,6 +227,12 @@ describe("toQuestions", () => {
     const b = toQuestions("session", other);
     expect(a.questions).toEqual(b.questions);
     expect(a.state).not.toEqual(b.state);
+  });
+
+  test("effort wire keeps targetMix and a choice question", () => {
+    const w = toQuestions("effort", effort);
+    expect(w.state["targetMix"]).toBeDefined();
+    expect(w.questions["effort"]?.type).toBe("choice");
   });
 
   test("effort: offered efforts exactly, never max", () => {
@@ -143,7 +259,7 @@ describe("fromAnswers", () => {
   test("session returns the request's candidate", () => {
     const r = fromAnswers("session", session, {
       model: pick("agent-b/m-b", ["agent-a/m-a", "agent-b/m-b"]),
-      effort: pick("high", ["low", "high"]),
+      effort: score(["low", "high"], [0.2, 0.8]),
     });
     expect(r.ok && r.value.model).toBe(defined(session.candidates[1]).model);
     expect(r.ok && r.value.effort).toBe("high");
@@ -152,17 +268,88 @@ describe("fromAnswers", () => {
   test("probabilities are read from the answer", () => {
     const ids = ["agent-a/m-a", "agent-b/m-b"];
     const r = fromAnswers("session", session, {
-      tier: pick("broad", ["basic", "broad", "deep"]),
+      tier: score(["basic", "broad", "deep"], [0.2, 0.5, 0.3]),
       model: {
         ...pick("agent-b/m-b", ids),
         probabilities: { "agent-a/m-a": 0.2, "agent-b/m-b": 0.7 },
       },
-      effort: pick("high", ["low", "high"]),
+      effort: score(["low", "high"], [0.4, 0.6]),
     });
     expect(r.ok && r.value.tier).toBe("broad");
-    expect(r.ok && r.value.tierProbabilities).toEqual(probs(["basic", "broad", "deep"]));
+    expect(r.ok && r.value.tierProbabilities).toEqual({ basic: 0.2, broad: 0.5, deep: 0.3 });
     expect(r.ok && r.value.modelProbabilities).toEqual([0.2, 0.7]);
-    expect(r.ok && r.value.effortProbabilities).toEqual(probs(["low", "high"]));
+    expect(r.ok && r.value.effortProbabilities).toEqual({ low: 0.4, high: 0.6 });
+  });
+
+  describe("session score answers", () => {
+    const three: SessionDecisionRequest = { ...session, offeredEfforts: ["low", "high", "xhigh"] };
+    const model = { type: "choice", choice: "agent-a/m-a" };
+    const run = (effortAnswer: unknown, extra: Record<string, unknown> = {}, r = three) =>
+      fromAnswers("session", r, { model, effort: effortAnswer, ...extra });
+
+    test("level indices map back to efforts", () => {
+      const r = run({
+        type: "score",
+        score: 1.2,
+        probabilities: { "0": 0.1, "1": 0.6, "2": 0.3 },
+      });
+      expect(r.ok && r.value.effort).toBe("high");
+      expect(r.ok && r.value.effortProbabilities).toEqual({ low: 0.1, high: 0.6, xhigh: 0.3 });
+    });
+
+    test("a tie goes to the first level", () => {
+      const r = run(score(["a", "b", "c"], [0.4, 0.4, 0.2]));
+      expect(r.ok && r.value.effort).toBe("low");
+    });
+
+    test("the api score value never changes the result", () => {
+      const p = { "0": 0.1, "1": 0.6, "2": 0.3 };
+      const a = run({ type: "score", score: 0, probabilities: p });
+      const b = run({ type: "score", score: 2, probabilities: p });
+      expect(a).toEqual(b);
+    });
+
+    test.each([
+      ["missing index", { "0": 0.5, "1": 0.5 }],
+      ["extra index", { "0": 0.1, "1": 0.1, "2": 0.1, "3": 0.1 }],
+      ["out of range", { "0": 0.1, "1": 2, "2": 0.1 }],
+      ["not an index", { low: 0.1, high: 0.6, xhigh: 0.3 }],
+    ])("%s is invalid", (_n, probabilities) => {
+      const r = run({ type: "score", score: 1, probabilities });
+      expect(!r.ok && r.error.code).toBe("invalid-answer");
+    });
+
+    test("score without probabilities is invalid", () => {
+      const r = run({ type: "score", score: 1 });
+      expect(!r.ok && r.error.code).toBe("invalid-answer");
+    });
+
+    test("a choice answer to a score question is invalid", () => {
+      expect(run(pick("high", ["low", "high", "xhigh"])).ok).toBe(false);
+      const r = run(score(["a", "b", "c"], [0.1, 0.6, 0.3]), {
+        tier: pick("broad", ["basic", "broad", "deep"]),
+      });
+      expect(r.ok).toBe(false);
+    });
+
+    test("absent tier answer is accepted", () => {
+      const r = run(score(["a", "b", "c"], [0.1, 0.6, 0.3]));
+      expect(r.ok && r.value.tier).toBeUndefined();
+    });
+
+    test("single offered effort is not asked and answers itself", () => {
+      const one = { ...session, offeredEfforts: ["high" as const] };
+      const r = fromAnswers("session", one, { model });
+      expect(r.ok && r.value.effort).toBe("high");
+      expect(r.ok && r.value.effortProbabilities).toEqual({ high: 1 });
+    });
+
+    test("single offered tier is filled with probability 1", () => {
+      const one = { ...session, offeredTiers: ["deep" as const] };
+      const r = fromAnswers("session", one, { model, effort: score(["a", "b"], [0.5, 0.5]) });
+      expect(r.ok && r.value.tier).toBe("deep");
+      expect(r.ok && r.value.tierProbabilities).toEqual({ deep: 1 });
+    });
   });
 
   test("effort choice carries probabilities", () => {
@@ -179,7 +366,7 @@ describe("fromAnswers", () => {
   test("session and build-mode answers without probabilities are ok", () => {
     const s = fromAnswers("session", session, {
       model: { type: "choice", choice: "agent-a/m-a" },
-      effort: { type: "choice", choice: "low" },
+      effort: score(["low", "high"], [0.9, 0.1]),
     });
     expect(s.ok).toBe(true);
     const b = fromAnswers("build-mode", buildMode, {
