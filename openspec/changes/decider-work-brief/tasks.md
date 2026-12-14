@@ -51,8 +51,8 @@ Blocked by: 2
 
 Blocked by: 2, 6
 
-- [ ] 7.1 Failing test for `apps/web/src/lib/server/composition/main-session-request.ts`: the open request of a started change carries `workBrief({ kind: "change-main", name, summary, references, notes })`
-- [ ] 7.2 Set `brief` in `requestOf`; check `ensureMainSession` and replace paths still pass (`packages/changes` and composition tests)
+- [x] 7.1 Failing test for `apps/web/src/lib/server/composition/main-session-request.ts`: the open request of a started change carries `workBrief({ kind: "change-main", name, summary, references, notes })`
+- [x] 7.2 Set `brief` in `requestOf`; check `ensureMainSession` and replace paths still pass (`packages/changes` and composition tests)
 
 ## 8. Whole-change check
 
