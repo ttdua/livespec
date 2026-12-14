@@ -11,11 +11,9 @@ import {
 } from "@livespec/contracts";
 import { renderRolePrompt } from "@livespec/prompts";
 import type { WorkerAgent } from "@livespec/model-pools";
-import { READ_ONLY_ROLES } from "../domain/roles.ts";
+import { READ_ONLY_ROLES, WRITE_TOOLS } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-
-const WRITE_TOOLS = ["edit", "write"];
 
 export type Assembled = {
   readonly request: CreateSessionRequest;

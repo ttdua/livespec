@@ -1,5 +1,6 @@
 import {
   EFFORTS,
+  type AgentId,
   type Effort,
   type ModelCandidate,
   type ProjectMode,
@@ -7,7 +8,6 @@ import {
 } from "@livespec/contracts";
 import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
-import type { AgentId } from "@livespec/contracts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";

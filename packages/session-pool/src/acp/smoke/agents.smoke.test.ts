@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import { profileFor } from "../../domain/profiles.ts";
+import { WRITE_TOOLS } from "../../domain/roles.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "../adapter.ts";
 import { nodePathResolver } from "../permissions.ts";
 import { bunSpawner } from "../process.ts";
@@ -119,7 +120,7 @@ describe("real ACP agents (opt-in)", () => {
             // The pool excludes the write tools for read-only roles (server/assemble.ts).
             const reviewer = {
               ...request("smoke-2", dir, agent.model, "reviewer"),
-              excludeTools: ["edit", "write"],
+              excludeTools: WRITE_TOOLS,
             };
             const opened = await second.create(reviewer);
             if (!opened.ok) throw new Error(opened.error.message);

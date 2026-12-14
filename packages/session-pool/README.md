@@ -15,6 +15,7 @@ The profile is chosen from the agent row's command: the file name, or the packag
 
 Notes:
 
+- Read-only roles keep shell access on every agent (pi, claude and opencode); the role prompt limits shell use to reading and running tests. "Read-only" covers the built-in edit and write tools, not files changed through shell. For opencode, shell requests are still answered by the policy.
 - Writing roles run unattended. An agent can write outside the worktree without a permission request or a record. Agents cannot push (`pushurl` disabled, no forge token), which is the remaining guard.
 - `ocd` is the recommended opencode binary: it reports a 35 MB idle server, against about 280 MB per session for `opencode acp` (measured on one machine).
 - `ocd` and `opencode` share opencode's data folder, including provider logins. livespec does not isolate it. `ocd` migrates that folder on first use.
