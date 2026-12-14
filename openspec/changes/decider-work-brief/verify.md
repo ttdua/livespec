@@ -6,7 +6,7 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `decider-work-brief`
-**Verified at**: `2026-12-14 22:45`
+**Verified at**: `2026-12-14 23:20` (re-run after the warning fixes)
 **Iteration**: `1`
 **Verifier**: parent session (fresh test run, spot checks) with independent evidence from `superspec.verifier`
 
@@ -19,11 +19,10 @@
 **Result**:
 
 ```text
-openspec validate decider-work-brief            → exit 0, valid
-openspec validate decider-work-brief --strict   → exit 1, only the 5 known warnings
-  "Requirement text is very long (>500 characters)": decider-rules "Work brief",
-  "Work brief bound"; decider-system-one "Session rubric", "Session rubric levels",
-  "Score answers" (requirements carrying tables, as the existing "Work profiles")
+openspec validate decider-work-brief --strict   → "Change 'decider-work-brief' is valid", exit 0
+(the long requirements were split in 812d6619: tables moved into scenarios
+ "Fields per kind" and "Rubric version 1 anchors"; new requirements "Work brief total bound",
+ "Rubric version", "Score answer validity", "Single level questions")
 ```
 
 ---
@@ -50,9 +49,13 @@ openspec validate decider-work-brief --strict   → exit 1, only the 5 known war
 |---|---|---|---|
 | decider-rules › Work brief | ADDED | Pass | `packages/decider/src/rules/brief.ts` (`workBrief` :221, `WorkBriefSource`); `facts.ts:29` |
 | decider-rules › Work brief bound | ADDED | Pass | `brief.ts:5-8` bounds, `boundWorkBrief` :118 |
+| decider-rules › Work brief total bound | ADDED | Pass | `brief.ts` `fit` (drops lowest-priority field while JSON with the mark exceeds 4000) |
 | decider-system-one › Session rubric | ADDED | Pass | `packages/decider-system-one/src/domain/rubric.ts:4` (`RUBRIC_VERSION`), instructions |
 | decider-system-one › Session rubric levels | ADDED | Pass | `rubric.ts:28` levels; `wire.ts` level lists by rank |
+| decider-system-one › Rubric version | ADDED | Pass | `rubric.ts` `RUBRIC_VERSION`; fingerprint pinned in `rubric.test.ts:60` |
 | decider-system-one › Score answers | ADDED | Pass | `domain/score-answer.ts:37` (`readLevels`/`readScore`); `wire.ts` `sessionFrom` |
+| decider-system-one › Score answer validity | ADDED | Pass | `score-answer.ts` (`readScore` rejects missing/extra/out-of-range); `wire.ts` absent tier accepted |
+| decider-system-one › Single level questions | ADDED | Pass | `wire.ts` (`< 2` levels not sent), `score-answer.ts` `readLevels` fill |
 | decider-system-one › Request context | MODIFIED | Pass | `wire.ts:155-159` (`workProfile`, `work: r.brief ?? null`, `facts`); `targetMix` only in `effortWire` (`wire.ts:178`) |
 | decider-system-one › Recorded decisions and events | MODIFIED | Pass | `server/session-decision.ts:159` (`briefChars`), `server/session-record.ts:38-39`, `domain/records.ts:55-57` |
 | decider-tier-scoring › Session decision record | MODIFIED | Pass | `session-record.ts:38`; store `migrations.ts:9-10`, `schema.ts:55-56`, `rows.ts:64-65`, `parse-stored.ts:174-211` |
@@ -70,15 +73,17 @@ openspec validate decider-work-brief --strict   → exit 1, only the 5 known war
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run test` (cwd `/Users/naicoi/Projects/oss/livespec.decider-work-brief`, HEAD `0a19818a`)
-**Result**: exit 0 — 5635 pass, 3 skip, 0 fail, 5638 tests across 624 files.
+**Test command**: `bun run test` (cwd `/Users/naicoi/Projects/oss/livespec.decider-work-brief`, HEAD `812d6619`)
+**Result**: exit 0 — 5636 pass, 3 skip, 0 fail, 5639 tests across 624 files.
 
 Focused runs by the verifier (same cwd): `packages/decider/src/rules` 136 pass; `packages/decider-system-one` 541 pass; `packages/session-pool` 324 pass; `packages/contracts/src/ports/decider` 51 pass; `tests/web/composition/main-session-request.test.ts` 6 pass; 0 fail in each.
 
 | Scenario | Test |
 |---|---|
+| decider-rules › Fields per kind | `brief.test.ts` "Fields per kind" (`1dfbb436`) |
 | decider-rules › Change main brief, Last failure only on a fix round, Diff size as words, Large diff, Long summary is cut, Lowest priority dropped first, Mark counts toward the bound, Long list keeps its first items, Brief within the bounds is unchanged, Given brief is bounded | `packages/decider/src/rules/brief.test.ts` |
 | decider-system-one › Edit without a version bump fails | `domain/rubric.test.ts:60` |
+| decider-system-one › Rubric version 1 anchors | `domain/rubric.test.ts:31` |
 | decider-system-one › Tier and effort are Score questions | `domain/wire.test.ts:97` |
 | decider-system-one › Levels are anchored and ordered | `wire.test.ts:109` |
 | decider-system-one › Only offered levels are sent | `wire.test.ts:128` |
@@ -142,7 +147,7 @@ Existing scenarios marked "unchanged" are traced through plan.md's mapping and t
 
 **Drift warnings** (non-blocking):
 
-- plan.md Task 7 and "Scenario → test" name `apps/web/src/lib/server/composition/main-session-request.test.ts`; the test lives in `tests/web/composition/main-session-request.test.ts` (merged there in `e414c931`).
+- None. (The stale test path in plan.md was fixed in `812d6619`.)
 
 ---
 
@@ -152,7 +157,17 @@ Existing scenarios marked "unchanged" are traced through plan.md's mapping and t
 
 `git status --porcelain` → empty (before writing this receipt).
 
-**Commit range**: `b582736b..0a19818a` (23 commits; implementation `b582736b..e671cb91` plus the apply receipt commits)
+**Commit range**: `b582736b..812d6619` (26 commits: implementation `b582736b..e671cb91`, the apply receipts, the first verify receipt, `1dfbb436` test for "Fields per kind", `812d6619` spec split and plan path fix)
+
+---
+
+## Real-stack run
+
+Full flow (throwaway test on the acceptance harness, deleted after the run; evidence in the apply worktree's `.superpowers/e2e/evidence.md`): real app wiring, the real ACP probe and adapter spawning `pi-acp`, and the real System One decider (`https://api.typesafe.ai/v1/systemone`, `jev-latest`); git and forge were fakes.
+- Starting change `per-ip-cap` launched session-1 to `running` on `pi-acp` (agent session `72a2bc8b…`, model `9router/cmc/gpt-6-luna`, effort `xhigh`).
+- `sessions.brief` held the change-main brief (name, summary, references, notes).
+- Jev received `state.work` = that brief, no `targetMix`, questions `tier`=score, `model`=choice, `effort`=score.
+- `decider_decisions`: rubric version 1, brief length 238, Jev tier score 1.55, effort score 1.97 → `xhigh`. Entry `rules` because the requested tier `broad` had no candidate (the only pool model is `deep`): existing empty-tier behaviour, with Jev's scores kept in the record.
 
 ---
 
@@ -160,20 +175,18 @@ Existing scenarios marked "unchanged" are traced through plan.md's mapping and t
 
 **CRITICAL**: none.
 
-**WARNING**
-1. `openspec validate --strict` exits 1 on 5 "requirement text is very long" warnings (`specs/decider-rules/spec.md` "Work brief", "Work brief bound"; `specs/decider-system-one/spec.md` "Session rubric", "Session rubric levels", "Score answers"). Recommendation: if strict validation becomes a CI gate, move the tables of those requirements into scenarios or split them; non-strict validation passes today.
-2. plan.md names the wrong path for the main-session-request test (`plan.md` Task 7 and the "Scenario → test" row "Main session carries the change brief"). Recommendation: change it to `tests/web/composition/main-session-request.test.ts` before archive.
-3. Real-stack coverage: the full UI flow (start a change in the dev server → pool launch → ACP agent) was not run; it needs a cloned project, a pinned pack and a live ACP agent. Evidence in its place: the live Jev probe recorded in `apply.md` (Score questions, `work` state, no `targetMix`, records with rubric version 1 and brief length) and the SQLite-backed pool tests. Recommendation: exercise one change start end to end once a live agent is configured, and check the stored decision record.
+**WARNING**: none.
 
 **SUGGESTION**
-4. Scenarios of unchanged requirements are traced through plan.md's mapping, not by test names. Recommendation: when those tests are next touched, add the scenario name to their titles.
+1. Scenarios of unchanged requirements are traced through plan.md's mapping, not by test names. Recommendation: when those tests are next touched, add the scenario name to their titles.
+2. The real-stack run used fake git and forge; a run against a real clone and forge remains for `ship-and-merge`-era end-to-end tests. Recommendation: none needed for this change.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: strict validation warnings on long requirement text, a stale test path in plan.md, and the full UI → ACP flow not run end to end (Jev probe and SQLite tests in its place)
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting: —
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
