@@ -2,7 +2,7 @@
 
 **Change**: `decider-tuning`
 **Finalized at**: `2026-12-14 10:51`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/decider-tuning`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; PR decision recorded below)
-- **PR URL**: `N/A` (no PR existed at push)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/177`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/177#issuecomment-7696266991)
 
 ---
 
@@ -44,6 +44,6 @@
 
 ## Next step
 
-Wait for PR code-review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands both the implementation and the archive into main.
 
 Deviation: the worktree was created by Worktrunk outside `.worktrees/`, so the provenance guard would have preserved it; AGENTS.md makes `wt` the owner of worktree lifecycle, so it was removed with `wt remove` after the fast-forward merge (clean tree, branch fully merged).
