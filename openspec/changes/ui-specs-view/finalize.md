@@ -16,7 +16,7 @@
 - **Branch**: `change/ui-specs-view`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed before finalize; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/173` (opened at finalize step 11; closes #57)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/173#issuecomment-7695602025)
 
 ---
 
