@@ -219,7 +219,7 @@
 - Records keep mode, role and milestone kind → `effort-decision.test.ts` (Task 3)
 - Records keep mode, role and trigger kinds → `effort-decision.test.ts` (Task 3)
 - Stored milestone becomes a trigger → `store/migrations.test.ts` (Task 2)
-- Decisions of a mode in one query → `testing/store-contract.ts` counting test (Task 2)
+- Decisions of a mode in one query → `store/sqlite-store.test.ts` "three queries regardless of rows" (Task 2)
 - Failing bus does not fail the decision → existing `decision-events.test.ts`
 - Event without a tier move → existing `decision-events.test.ts`
 
