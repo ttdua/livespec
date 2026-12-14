@@ -27,19 +27,19 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Routes `/settings` (tabs in `?tab=`) and `/projects/[project]/settings`; `Settings` links on the home page and in `ProjectHeader`
-- [ ] 4.2 App tab: config form (`_dsn` Set/Not set, Clear DSN, read-only "Set by …", field issues, restart notice, unreadable file message) and app settings form with live refresh
-- [ ] 4.3 Skills tab: sources, import form, update result, skill versions
-- [ ] 4.4 MCP servers tab: server list, add/edit form with stored-text hint and `LIVESPEC_*` warning, remove with confirmation, check result with variable resolutions
-- [ ] 4.5 Project settings sections: workflow pack switch with holders, skill state, MCP opt-in, runtime tools with flag hint and denials, maintenance with "Init specs"
+- [x] 4.1 Routes `/settings` (tabs in `?tab=`) and `/projects/[project]/settings`; `Settings` links on the home page and in `ProjectHeader`
+- [x] 4.2 App tab: config form (`_dsn` Set/Not set, Clear DSN, read-only "Set by …", field issues, restart notice, unreadable file message) and app settings form with live refresh
+- [x] 4.3 Skills tab: sources, import form, update result, skill versions
+- [x] 4.4 MCP servers tab: server list, add/edit form with stored-text hint and `LIVESPEC_*` warning, remove with confirmation, check result with variable resolutions
+- [x] 4.5 Project settings sections: workflow pack switch with holders, skill state, MCP opt-in, runtime tools with flag hint and denials, maintenance with "Init specs"
 
 ## 5. Dev fixture seeding for settings
 
 Blocked by: 3
 
-- [ ] 5.1 Dev adapters gain optional `holderSources`, `mcpLibrary` (probe, secret source), `skillFolderRoots`, `specInit` and settings service call counters; `adapters-none` omits them
-- [ ] 5.2 `seedSettings` fixture command: `fixture-pack`, a holder for a seeded project, skill fixture folders, MCP servers `docs` and `wiki`, runtime report for agent `pi`; `resetFixture` clears them; options for 1 vs 20 rows
-- [ ] 5.3 `tests/journeys/support/seed.ts` exposes `seedSettings`; `tests/repo/journeys-check.ts` allows it
+- [x] 5.1 Dev adapters gain optional `holderSources`, `mcpLibrary` (probe, secret source), `skillFolderRoots`, `specInit` and settings service call counters; `adapters-none` omits them
+- [x] 5.2 `seedSettings` fixture command: `fixture-pack`, a holder for a seeded project, skill fixture folders, MCP servers `docs` and `wiki`, runtime report for agent `pi`; `resetFixture` clears them; options for 1 vs 20 rows
+- [x] 5.3 `tests/journeys/support/seed.ts` exposes `seedSettings`; `tests/repo/journeys-check.ts` allows it
 
 ## 6. Technical checks
 
