@@ -16,7 +16,7 @@
 - **Branch**: `change/session-pool-steering-wire`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: N/A at the time of writing. No PR existed and the feature branch had no remote, so step 10's push creates the remote branch and step 11 offers the PR.
+- **PR URL**: https://github.com/ttdua/livespec/pull/186 (opened at step 11, after the push created the remote branch)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated by step 12 if a PR is opened)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/186#issuecomment-7702299057)
 
 ---
 
