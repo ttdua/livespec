@@ -15,7 +15,9 @@ async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
-  return composeApp(await loadAppConfig({ ...input, argv: [] }), {
+  const devInput = { ...input, argv: [] };
+  return composeApp(await loadAppConfig(devInput), {
+    input: devInput,
     home: input.home,
     env: input.env,
     ui: devAdapters.adapters(),

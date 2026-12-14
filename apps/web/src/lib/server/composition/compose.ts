@@ -3,7 +3,7 @@ import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts"
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { changesMigrations } from "@livespec/changes";
-import type { AppConfig } from "@livespec/config";
+import type { AppConfig, ProcessInput } from "@livespec/config";
 import {
   createEventBus,
   systemClock,
@@ -59,6 +59,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startRequests } from "./wire-requests.ts";
 import { startSessions } from "./wire-sessions.ts";
@@ -90,6 +91,8 @@ export async function composeApp(
   config: AppConfig,
   deps: {
     home: string;
+    /** The input given to `loadAppConfig`; the settings service reads the same layers. */
+    input: ProcessInput;
     /** Process environment; the first source of MCP server variables. */
     env: Readonly<Record<string, string | undefined>>;
     /** Fallback source of MCP server variables; absent → the user keychain. */
@@ -184,6 +187,7 @@ export async function composeApp(
         }),
       },
       env: deps.env,
+      configSettings: lazyConfigSettings(deps.input, config.dataDir),
       agentTelemetryEnv: piAcpEnv(settings),
       skills: { root: join(config.dataDir, "skills"), home: deps.home },
       ...(telemetry === undefined ? {} : { telemetry }),

@@ -31,7 +31,9 @@ import type { McpTables } from "@livespec/mcp/server";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { ConfigSettings } from "@livespec/config";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
@@ -133,3 +135,5 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
+export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
+export const SpecInitToken = token<SpecInit>("SpecInit");

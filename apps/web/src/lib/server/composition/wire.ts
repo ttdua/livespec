@@ -158,7 +158,10 @@ import {
 } from "./tokens.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
+import type { ConfigSettings } from "@livespec/config";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
+import { bindSettings } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
@@ -228,6 +231,10 @@ export interface AppAdapters extends ShapingAdapters {
   reviewFindings?: ReviewFindings;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
+  /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
+  configSettings?: ConfigSettings;
+  /** Absent → `unavailableSpecInit`. */
+  specInit?: SpecInit;
   /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Process environment that decider entries read their keys from; absent → empty. */
@@ -598,7 +605,7 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
   return bindShapings(
-    bindRequests(bindSessions(registry, a, inputsDeps), a),
+    bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
     a,
     changesDepsOf,
   ).build();
