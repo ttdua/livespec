@@ -49,8 +49,8 @@ Blocked by: 3, 4
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Add `seedSpecs` to `tests/journeys/support/seed.ts` and to the allowed seed names in `tests/repo/journeys-check.ts`
-- [ ] 6.2 Widen `tests/repo/journeys.test.ts` to every living spec and the `specs/` of open changes (excluding `archive/`)
-- [ ] 6.3 Add `tests/journeys/specs-view.journey.ts` with one journey per user scenario (10, listed in design D10 and the plan's matrix)
-- [ ] 6.4 Record with `bun run test:journeys`, commit `.e2e/cache/` entries, and pass `bun run test:journeys:replay`
-- [ ] 6.5 Run `bun run check` and `bun run test:e2e`
+- [x] 6.1 Add `seedSpecs` to `tests/journeys/support/seed.ts` and to the allowed seed names in `tests/repo/journeys-check.ts`
+- [x] 6.2 Widen `tests/repo/journeys.test.ts` to every living spec and the `specs/` of open changes (excluding `archive/`)
+- [x] 6.3 Add `tests/journeys/specs-view.journey.ts` with one journey per user scenario (10, listed in design D10 and the plan's matrix)
+- [x] 6.4 Record with `bun run test:journeys`, commit `.e2e/cache/` entries, and pass `bun run test:journeys:replay`
+- [x] 6.5 Run `bun run check` and `bun run test:e2e`
