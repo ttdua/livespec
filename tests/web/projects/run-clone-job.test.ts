@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { domainError, err, ok, type DomainError } from "@livespec/contracts";
+import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
 import { createCloneJobs } from "../../../apps/web/src/lib/features/projects/server/clone-jobs.ts";
 import { subscribeCloneProgress } from "../../../apps/web/src/lib/features/projects/server/clone-progress.ts";
 import { runCloneJob } from "../../../apps/web/src/lib/features/projects/server/run-clone-job.ts";
@@ -13,9 +13,9 @@ import {
   tokens,
 } from "./support.ts";
 
-const unauthorized = err(domainError("unauthorized", "no")) as ReturnType<
-  typeof err<DomainError<"unauthorized">>
->;
+const unauthorized: Result<string, DomainError<"unauthorized">> = err(
+  domainError("unauthorized", "no"),
+);
 
 describe("runCloneJob", () => {
   test("success ends succeeded and keeps the project", async () => {

@@ -29,7 +29,8 @@ export function environmentReport(
     return { git: { status: "missing", ...withCommand(installCommand(platform, "install")) } };
   }
   const version = match[0];
-  const [major = 0, minor = 0] = [Number(match[1]), Number(match[2])];
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
   const current = major > MIN_GIT.major || (major === MIN_GIT.major && minor >= MIN_GIT.minor);
   return current
     ? { git: { status: "ok", version } }

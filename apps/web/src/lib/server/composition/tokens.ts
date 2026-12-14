@@ -27,6 +27,10 @@ import type {
 } from "@livespec/forge";
 import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { McpTables } from "@livespec/mcp/server";
+import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
+import type { ConnectionsView } from "#lib/features/connections/server/connections-view.ts";
+import type { CloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
+import type { RepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -94,6 +98,10 @@ export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections")
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const GiteaForgeFactoryToken = token<GiteaForgeFactory>("GiteaForgeFactory");
+export const EnvironmentProbeToken = token<EnvironmentProbe>("EnvironmentProbe");
+export const ConnectionsViewToken = token<ConnectionsView>("ConnectionsView");
+export const RepositorySearchToken = token<RepositorySearch>("RepositorySearch");
+export const CloneJobsToken = token<CloneJobs>("CloneJobs");
 export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");
 export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");

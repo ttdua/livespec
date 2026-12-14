@@ -1,9 +1,14 @@
 import { ScriptedVerify } from "@livespec/contracts/fakes";
 import { RecordingDependencyLinker } from "@livespec/repo-git/testing";
+import type { EnvironmentProbe } from "../../../apps/web/src/lib/features/environment/server/probe.ts";
 
-/** Verify adapters of `wireApp` for tests: scripted commands, a linker that links nothing. */
+/**
+ * Verify and environment adapters of `wireApp` for tests: scripted commands, a linker that links
+ * nothing, and a probe that reports a current git.
+ */
 export const verifyFakes = () => ({
   verify: new ScriptedVerify(),
   linker: new RecordingDependencyLinker(),
   knownSecrets: (): readonly string[] => [],
+  environment: { gitVersion: async () => "git version 2.45.1" } satisfies EnvironmentProbe,
 });

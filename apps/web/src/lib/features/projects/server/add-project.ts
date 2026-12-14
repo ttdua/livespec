@@ -50,7 +50,8 @@ const forgeMessage = (code: ForgeErrorCode) => `The forge refused the request: $
  */
 export async function addProject(deps: AddProjectDeps, input: AddProjectInput): Promise<Added> {
   const [owner, name, ...rest] = input.repository.split("/");
-  if (!owner || !name || rest.length > 0) return fail("repository", "Use the form owner/name.");
+  if (owner === undefined || owner === "" || name === undefined || name === "" || rest.length > 0)
+    return fail("repository", "Use the form owner/name.");
   const connection = await deps.connections.get(input.connection);
   if (!connection.ok) return fail("connection", forgeMessage(connection.error.code));
   const models = await deps.pools.listOrchestrator();

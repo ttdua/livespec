@@ -36,7 +36,7 @@ export function createCloneJobStore(): CloneJobStore {
   const watchers = new Map<ProjectId, Set<() => void>>();
 
   const notify = (id: ProjectId): void => {
-    for (const onChange of [...(watchers.get(id) ?? [])]) onChange();
+    for (const onChange of watchers.get(id) ?? []) onChange();
   };
   const running = (id: ProjectId): Job | undefined => {
     const job = jobs.get(id);
