@@ -16,11 +16,13 @@ async function composeForDev(): Promise<Scope> {
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
   const devInput = { ...input, argv: [] };
+  const { holderSources, ...ui } = devAdapters.adapters();
   return composeApp(await loadAppConfig(devInput), {
     input: devInput,
     home: input.home,
     env: input.env,
-    ui: devAdapters.adapters(),
+    ui,
+    ...(holderSources === undefined ? {} : { holderSources }),
   });
 }
 

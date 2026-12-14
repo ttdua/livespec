@@ -88,12 +88,19 @@ import {
   UsageToken,
   VerifyRunnerToken,
   SkillLibraryToken,
+  SpecInitToken,
   SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { unavailableSpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
+import type { SpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+
+const unused = (): never => {
+  throw new Error("unused");
+};
 
 const MODULES = [
   forgeMigrations,
@@ -364,6 +371,87 @@ limits: {}
     holders.add(projectId, { kind: "change", id: "c1", title: "Per-IP cap" });
     const refused = await projects.changeSettings(projectId, 1, { workflowPack: "other" });
     expect(!refused.ok && refused.error.code).toBe("pack-switch-refused");
+    await app.dispose();
+  });
+
+  test("settings seams from adapters", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const calls: string[] = [];
+    const specInit: SpecInit = {
+      state: async () => ({ available: true, openChange: null }),
+      start: unused,
+    };
+    const holders = new InMemoryHolderSource();
+    holders.add(idOf("project", "p1"), { kind: "change", id: "c1", title: "Held" });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      specInit,
+      holderSources: [holders],
+      decorateSettingsServices: {
+        skills: (s) => ({
+          ...s,
+          listSkills: () => {
+            calls.push("skills");
+            return s.listSkills();
+          },
+        }),
+        mcp: (s) => ({
+          ...s,
+          listServers: (p) => {
+            calls.push("mcp");
+            return s.listServers(p);
+          },
+        }),
+        packs: (s) => ({
+          ...s,
+          list: (p) => {
+            calls.push("packs");
+            return s.list(p);
+          },
+        }),
+        projects: (s) => ({
+          ...s,
+          list: () => {
+            calls.push("projects");
+            return s.list();
+          },
+        }),
+      },
+    });
+    expect(app.resolve(SpecInitToken)).toBe(specInit);
+    await app.resolve(SkillLibraryToken).listSkills();
+    await app.resolve(McpLibraryToken).listServers();
+    expect((await app.resolve(PacksToken).list(idOf("project", "p1"))).holders).toHaveLength(1);
+    await app.resolve(ProjectsToken).list();
+    expect(calls).toEqual(["skills", "mcp", "packs", "projects"]);
+    await app.dispose();
+  });
+
+  test("without settings adapters the unavailable spec init and the plain services are bound", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    expect(app.resolve(SpecInitToken)).toBe(unavailableSpecInit);
+    expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
     await app.dispose();
   });
 
