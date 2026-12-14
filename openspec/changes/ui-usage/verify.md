@@ -91,7 +91,7 @@ Change 'ui-usage' is valid
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code (one stale decision, see warnings)
+- [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 Matched (files compared): D1 `aggregate.ts:74,88`; D2 `group-key.ts:13,58`; D5 `workflow.service.ts:27-28`; D6 `change-costs.service.ts:55-59`, `usage.remote.ts:48`; D9 `domain-error.ts:5,20-29`; D11 `fixture.remote.ts:78`; D12 `journeys-check.ts:21-24`; D14 `routes/+page.svelte:7`. Contracts: `aggregate` with `stackBy`, `UsageRow`, `getChangeCost` batch, `ChangeCost` invalid variant (`change-costs.service.ts:15`), `errorFromDomain` default 500 (`domain-error.ts:5`), `retentionFormSchema` (`expectedVersion` integer ≥ 1, `retentionDays` number, `schemas/retention.schema.ts`), `seedUsage` shape.
@@ -99,7 +99,7 @@ Contract deviations (apply.md): `costsQuery`/`filterIds` (`costs-query.service.t
 
 **Drift warnings** (non-blocking):
 
-- design.md D10 still states `measureRequests(browser, { path, ready, serviceCalls })`; code and the recorded deviation use `measureRequests(browser, setup, opts)`.
+- None. (D10 was stale; fixed in `b3a1fec5`: design.md now states `measureRequests(browser, setup, { path, ready, serviceCalls })`, matching `tests/e2e/support/request-count.ts:20-24`.)
 
 ---
 
@@ -116,18 +116,17 @@ Contract deviations (apply.md): `costsQuery`/`filterIds` (`costs-query.service.t
 **CRITICAL**: none.
 
 **WARNING**
-- design.md D10 is stale against the implemented `measureRequests` signature. Recommendation: update D10 to `measureRequests(browser, setup, { path, ready, serviceCalls })` before archive.
 - `bun run test:journeys:replay` fails with `APP_ALREADY_RUNNING` whenever another worktree's dev server holds port 4410 (CI is unaffected; locally several worktrees use the same port). Recommendation: stop other journey dev servers before replaying locally, or open a follow-up to give `e2e.config.ts` a per-worktree port with a fixed `app.identity`.
 
 **SUGGESTION**
-- Name in plan.md the checker fixture that covers "Actions through the agent, results through expect" and "Seed does not operate the UI" (today mapped to the checker as a whole).
+- None open. (The plan.md mapping for "Actions through the agent, results through expect" and "Seed does not operate the UI" now names the exact checker tests, `b3a1fec5`.)
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: one stale design decision (D10) and a local port conflict for journey replay; no CRITICAL item, fresh tests green.
+- [x] PASS_WITH_WARNINGS: proceed, noting: a local port conflict for journey replay (environment, not code; CI unaffected); no CRITICAL item, fresh tests green. D10 drift and the plan.md mapping suggestion were fixed in `b3a1fec5` (artifact-only, `openspec validate ui-usage` exit 0).
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
