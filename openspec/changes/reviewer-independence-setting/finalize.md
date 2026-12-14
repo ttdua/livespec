@@ -7,7 +7,7 @@
 
 **Change**: `reviewer-independence-setting`
 **Finalized at**: `2026-12-14 21:02`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/reviewer-independence-setting`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `PR_URL`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/185`
 
 ---
 
@@ -35,7 +35,7 @@ Deviations from the canonical steps, following the project `AGENTS.md` worktree 
 
 ## PR comment
 
-- **PR comment status**: `PR_COMMENT_STATUS`
+- **PR comment status**: `posted`
 
 ---
 
