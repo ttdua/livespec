@@ -155,6 +155,8 @@ export type StateAction = {
   readonly mode: ProjectMode;
   readonly reason: string;
   readonly key?: string;
+  /** Instant of a `pending` record. */
+  readonly at?: Date;
   readonly metrics?: TuningMetrics;
 };
 

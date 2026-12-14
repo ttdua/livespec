@@ -1,0 +1,83 @@
+import { expect, test } from "bun:test";
+import { guard } from "./guard.ts";
+import { POLICY_SEED } from "./policy.ts";
+import type { QualityGroup } from "./types.ts";
+
+const pair = [{ lower: "medium", higher: "high" }];
+const group = (
+  key: string,
+  units: number,
+  green?: number,
+  rounds?: number,
+): QualityGroup<string> => ({
+  key,
+  units,
+  ...(green === undefined ? {} : { firstAttemptGreenRate: green }),
+  ...(rounds === undefined ? {} : { roundsPerUnit: rounds }),
+});
+
+test("Lowering applied after the guard holds", () => {
+  const r = guard(
+    pair,
+    [group("medium", 30, 0.8, 1.3), group("high", 30, 0.84, 1.2)],
+    undefined,
+    POLICY_SEED,
+    "effort",
+  );
+  expect(r.holds).toBe(true);
+  expect(r.snapshot.pairs[0]).toMatchObject({ lowerGreen: 0.8, higherGreen: 0.84, lowerUnits: 30 });
+});
+
+test("Quality blocks a lowering", () => {
+  const r = guard(
+    pair,
+    [group("medium", 30, 0.65, 1.2), group("high", 30, 0.84, 1.2)],
+    undefined,
+    POLICY_SEED,
+    "effort",
+  );
+  expect(r).toMatchObject({ holds: false, reason: "quality" });
+});
+
+test("Too few units blocks a lowering", () => {
+  const r = guard(
+    pair,
+    [group("medium", 12, 0.8, 1.2), group("high", 30, 0.84, 1.2)],
+    undefined,
+    POLICY_SEED,
+    "effort",
+  );
+  expect(r).toMatchObject({ holds: false, reason: "too few units" });
+});
+
+test("rounds above the gap block a lowering", () => {
+  const r = guard(
+    pair,
+    [group("medium", 30, 0.84, 2), group("high", 30, 0.84, 1.2)],
+    undefined,
+    POLICY_SEED,
+    "tier",
+  );
+  expect(r).toMatchObject({ holds: false, reason: "rounds" });
+});
+
+test("a raised share above 20 fails", () => {
+  const groups = [group("medium", 30, 0.8, 1.2), group("high", 30, 0.84, 1.2)];
+  expect(guard(pair, groups, 25, POLICY_SEED, "effort").holds).toBe(false);
+  expect(guard(pair, groups, 25, POLICY_SEED, "tier").holds).toBe(true);
+});
+
+test("no pairs holds", () => {
+  expect(guard([], [], undefined, POLICY_SEED, "effort").holds).toBe(true);
+});
+
+test("a missing rate fails", () => {
+  const r = guard(
+    pair,
+    [group("medium", 30), group("high", 30, 0.84)],
+    undefined,
+    POLICY_SEED,
+    "effort",
+  );
+  expect(r.holds).toBe(false);
+});
