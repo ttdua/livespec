@@ -14,6 +14,7 @@ import {
 } from "../../apps/web/src/lib/server/composition/tokens.ts";
 import {
   createWorld,
+  linkAgent,
   mainSessionOf,
   MODEL_ID,
   seedProject,
@@ -94,7 +95,7 @@ async function inputState(app: Scope, id: InputId) {
 async function startOnFake(
   w: SessionWorld,
   scenario: string,
-  o: { breaksCache?: boolean } = {},
+  o: { breaksCache?: boolean; command?: string } = {},
 ): Promise<{
   app: Scope;
   session: SessionId;
@@ -104,7 +105,7 @@ async function startOnFake(
   apps.push(app);
   const fake = fakeAcpAgentCommand(scenario);
   const { projectId } = await seedProject(w, app, {
-    command: fake.command,
+    command: o.command ?? fake.command,
     args: fake.args,
     ...(o.breaksCache === undefined ? {} : { breaksCache: o.breaksCache }),
   });
@@ -123,7 +124,9 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       capabilities: { steering: true },
       turns: [{ hold: "steer" }],
     });
-    const { app, session, projectId } = await startOnFake(world, scenario);
+    const { app, session, projectId } = await startOnFake(world, scenario, {
+      command: await linkAgent(world, "pi-acp"),
+    });
     await until(() => received(record, "session/prompt").length === 1, "first prompt", 2000);
 
     const pool = app.resolve(SessionPoolToken);

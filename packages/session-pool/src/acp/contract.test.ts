@@ -9,14 +9,17 @@ afterEach(async () => {
 });
 
 describeAgentSessionContract("acp adapter", async () => {
-  const r = await rig({
-    capabilities: { steering: true, resume: true, close: true },
-    configOptions: [
-      { id: "model", category: "model", current: "a/x", values: ["a/x"] },
-      { id: "effort", category: "thought_level", current: "medium", values: ["medium", "high"] },
-    ],
-    defaultTurn: { hold: true },
-  });
+  const r = await rig(
+    {
+      capabilities: { steering: true, resume: true, close: true },
+      configOptions: [
+        { id: "model", category: "model", current: "a/x", values: ["a/x"] },
+        { id: "effort", category: "thought_level", current: "medium", values: ["medium", "high"] },
+      ],
+      defaultTurn: { hold: true },
+    },
+    { command: "pi-acp" },
+  );
   rigs.push(r);
   const ids = new Map<string, InputId>();
   const preambles = new Map<SessionId, string>();
