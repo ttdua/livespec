@@ -47,5 +47,5 @@ Blocked by: 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 Update `docs/design/workbench/20-agents.md` › *Effort changes inside a session (decided)* with the trigger list, the per-step batch and the trigger content
-- [ ] 6.2 Run `bun run check`; no user journey is added because the change has no user-facing screen
+- [x] 6.1 Update `docs/design/workbench/20-agents.md` › *Effort changes inside a session (decided)* with the trigger list, the per-step batch and the trigger content
+- [x] 6.2 Run `bun run check`; no user journey is added because the change has no user-facing screen
