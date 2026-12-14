@@ -34,9 +34,9 @@ Blocked by: 1, 3
 
 Blocked by: 4
 
-- [ ] 5.1 `domain/tuning/guard.ts` and `revert.ts`: quality guard per pair of adjacent levels with raised share; revert checks for lowerings and margin rises against the recorded snapshot (› Quality guard on lowering, › Revert of a lowering)
-- [ ] 5.2 `domain/tuning/eligibility.ts`, `candidate.ts`, `margin-action.ts` and `step.ts`: pure `planStep` returning a `StepPlan` (state records plus at most one change) with ranking, eligibility, cooldown from `lastChangeAt` and target instants, direction by mean rank, need-quality and quality-failed handling (› One change per step and cooldown, › Raising applies at once, › Lowering waits for a later look, › Minimum window)
-- [ ] 5.3 `domain/tuning/line.ts`: display lines with ` · undo` only for applied `tune`, `revert` and `user` (› Display line and event)
+- [x] 5.1 `domain/tuning/guard.ts` and `revert.ts`: quality guard per pair of adjacent levels with raised share; revert checks for lowerings and margin rises against the recorded snapshot (› Quality guard on lowering, › Revert of a lowering)
+- [x] 5.2 `domain/tuning/eligibility.ts`, `candidate.ts`, `margin-action.ts` and `step.ts`: pure `planStep` returning a `StepPlan` (state records plus at most one change) with ranking, eligibility, cooldown from `lastChangeAt` and target instants, direction by mean rank, need-quality and quality-failed handling (› One change per step and cooldown, › Raising applies at once, › Lowering waits for a later look, › Minimum window)
+- [x] 5.3 `domain/tuning/line.ts`: display lines with ` · undo` only for applied `tune`, `revert` and `user` (› Display line and event)
 
 ## 6. Tuning store
 
