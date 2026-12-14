@@ -12,11 +12,16 @@ beforeEach(async ({ app, browser }) => {
 
 test("Specs view sections / Sections list the living docs", async ({ app, screen }) => {
   await app.open(`/projects/${projectId}/specs`);
-  await expect(screen.getByRole("heading", "Capabilities")).toBeVisible();
-  await expect(screen.getByRole("heading", "Product")).toBeVisible();
-  await expect(screen.getByRole("heading", "Constraints")).toBeVisible();
-  await expect(screen.getByRole("heading", "Glossary")).toBeVisible();
-  await expect(screen.getByRole("heading", "Decisions")).toBeVisible();
+  await expect(screen.getByRole("heading")).toHaveText([
+    "acme/specs-demo",
+    "Capabilities",
+    "Product",
+    "Constraints",
+    "Glossary",
+    "Decisions",
+  ]);
+  await expect(screen.getByRole("button", /Livespec keeps specs live\./)).toBeVisible();
+  await expect(screen.getByRole("button", /Bun only\./)).toBeVisible();
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await expect(screen.getByRole("button", /^Cap /)).toBeVisible();
   await expect(screen.getByRole("button", /^Unit /)).toBeVisible();
@@ -56,6 +61,7 @@ test("Item dialog content / Capability opens its dialog", async ({ app, agent, s
   await expect(dialog.getByRole("heading", "rate-limit").first()).toBeVisible();
   await expect(dialog).toContainText("Caps requests.");
   await expect(dialog).toContainText("src/limits/**");
+  await expect(dialog.getByRole("button", "Requirements")).toBeVisible();
   await expect(dialog.getByRole("button", /Per-IP cap/)).toBeVisible();
   await expect(dialog.getByRole("button", /Burst/)).toBeVisible();
 });
@@ -88,6 +94,7 @@ test("Item dialog related groups / Requirement opens from its capability", async
   await expect(top).toContainText("a client sends a request");
   await expect(top).toContainText("THEN");
   await expect(top).toContainText("the limit is checked");
+  await expect(top.getByRole("button", "Capability")).toBeVisible();
   await expect(top.getByRole("button", /rate-limit/)).toBeVisible();
 });
 
@@ -102,6 +109,7 @@ test("Item dialog related groups / Decision shows its successor", async ({
   const dialog = screen.getByRole("dialog");
   await expect(dialog.getByRole("heading", "1. Use SQLite").first()).toBeVisible();
   await expect(dialog).toContainText("superseded");
+  await expect(dialog.getByRole("button", "Superseded by")).toBeVisible();
   await expect(dialog.getByRole("button", /Use files/)).toBeVisible();
 });
 
