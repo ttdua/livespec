@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `histories(p, itemIds)` contract cases to `packages/durable-docs/test/repository-contract.ts` (several items, foreign and unknown ids skipped, empty list, item id by code point then version order)
-- [ ] 1.2 Implement `DocsTx.histories` in `packages/durable-docs/src/ports.ts`, `store/docs-repository.ts` (one `where item_id in (…)` query, no query for an empty list) and `store/in-memory-repository.ts`
-- [ ] 1.3 Add "histories runs one statement" to `store/docs-repository.test.ts` with 20 ids
-- [ ] 1.4 Add `DurableDocs.histories` traced as `durable-docs.histories` in `services/durable-docs.ts` with a service test
+- [x] 1.1 Add `histories(p, itemIds)` contract cases to `packages/durable-docs/test/repository-contract.ts` (several items, foreign and unknown ids skipped, empty list, item id by code point then version order)
+- [x] 1.2 Implement `DocsTx.histories` in `packages/durable-docs/src/ports.ts`, `store/docs-repository.ts` (one `where item_id in (…)` query, no query for an empty list) and `store/in-memory-repository.ts`
+- [x] 1.3 Add "histories runs one statement" to `store/docs-repository.test.ts` with 20 ids
+- [x] 1.4 Add `DurableDocs.histories` traced as `durable-docs.histories` in `services/durable-docs.ts` with a service test
 
 ## 2. Specs view model (pure domain)
 
