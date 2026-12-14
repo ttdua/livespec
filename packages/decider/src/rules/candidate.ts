@@ -4,7 +4,7 @@ import type { Effort, ModelCandidate } from "@livespec/contracts";
 export type RuleCandidate = ModelCandidate & { readonly efforts?: readonly Effort[] };
 
 /** Which rule chose the model. */
-export type ModelRule = "cut" | "frontier" | "fallback" | "below-threshold" | "fix-round-four";
+export type ModelRule = "cut" | "frontier" | "tier-down" | "below-threshold" | "fix-round-four";
 
 export type ModelChoice = {
   readonly candidate: RuleCandidate;

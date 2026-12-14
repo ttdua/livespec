@@ -33,6 +33,7 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -48,6 +49,7 @@ import {
   ProjectsToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { startSessions } from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
 import { wireApp, type AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "../composition/verify-fakes.ts";
@@ -69,6 +71,7 @@ export const SESSION_MODULES = [
   changesMigrations,
   sessionsMigrations,
   shapingsMigrations,
+  requestsMigrations,
 ];
 
 export const AGENT_ID = "pool-agent";
@@ -127,7 +130,8 @@ export type WireOptions = {
 };
 
 /**
- * Wires the app on a new connection to the world's database and starts the session pool, as
+ * Wires the app on a new connection to the world's database and starts the session pool and the
+ * request lifecycle, as
  * `composeApp` does; disposing the app closes that connection.
  */
 export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
@@ -152,6 +156,7 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
     ...o.extra,
   });
   startSessions(app);
+  startRequests(app);
   return app;
 }
 

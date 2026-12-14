@@ -27,6 +27,7 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.7), cand("b", "broad", 0.9)],
       needs,
       tier: "broad",
+      allowTierDown: true,
     });
     expect(pick(r)).toEqual({ id: "b", rule: "cut", fit: 0.9 });
   });
@@ -36,6 +37,7 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.8, 6), cand("b", "broad", 0.8, 3)],
       needs,
       tier: "broad",
+      allowTierDown: true,
     });
     expect(pick(r).id).toBe("b");
   });
@@ -45,6 +47,7 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.8), cand("b", "broad", 0.8)],
       needs,
       tier: "broad",
+      allowTierDown: true,
     });
     expect(pick(r).id).toBe("a");
   });
@@ -54,17 +57,51 @@ describe("chooseModel", () => {
       candidates: [cand("d", "deep", 0.4), cand("f", "frontier", 0.9), cand("b", "broad", 0.7)],
       needs,
       tier: "deep",
+      allowTierDown: true,
     });
-    expect(pick(r)).toMatchObject({ id: "b", rule: "fallback" });
+    expect(pick(r)).toMatchObject({ id: "b", rule: "tier-down" });
   });
 
-  test("tier moves up when nothing below fits", () => {
+  test("no move with tier down off", () => {
+    const r = chooseModel({
+      candidates: [cand("d", "deep", 0.4), cand("b", "broad", 0.9)],
+      needs,
+      tier: "deep",
+      allowTierDown: false,
+    });
+    expect(pick(r)).toMatchObject({ id: "d", rule: "below-threshold" });
+  });
+
+  test("empty tier with tier down off", () => {
+    const r = chooseModel({
+      candidates: [cand("b", "broad", 0.9)],
+      needs,
+      tier: "deep",
+      allowTierDown: false,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("no-candidate");
+  });
+
+  test("tier never moves up", () => {
     const r = chooseModel({
       candidates: [cand("b", "basic", 0.3), cand("d", "deep", 0.8)],
       needs,
       tier: "basic",
+      allowTierDown: true,
     });
-    expect(pick(r)).toMatchObject({ id: "d", rule: "fallback" });
+    expect(pick(r)).toMatchObject({ id: "b", rule: "below-threshold" });
+  });
+
+  test("nothing in or below the cut tier", () => {
+    const r = chooseModel({
+      candidates: [cand("d", "deep", 0.8)],
+      needs,
+      tier: "basic",
+      allowTierDown: true,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("no-candidate");
   });
 
   test("nothing reaches the threshold", () => {
@@ -72,12 +109,18 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.3), cand("b", "broad", 0.5)],
       needs,
       tier: "broad",
+      allowTierDown: true,
     });
     expect(pick(r)).toMatchObject({ id: "b", rule: "below-threshold" });
   });
 
   test("cut gives frontier", () => {
-    const r = chooseModel({ candidates: [cand("f", "frontier", 0.8)], needs, tier: "frontier" });
+    const r = chooseModel({
+      candidates: [cand("f", "frontier", 0.8)],
+      needs,
+      tier: "frontier",
+      allowTierDown: true,
+    });
     expect(pick(r)).toMatchObject({ id: "f", rule: "frontier" });
   });
 
@@ -86,12 +129,18 @@ describe("chooseModel", () => {
       candidates: [cand("f", "frontier", 0.9), cand("b", "broad", 0.4)],
       needs,
       tier: "deep",
+      allowTierDown: true,
     });
     expect(pick(r)).toMatchObject({ id: "b", rule: "below-threshold" });
   });
 
   test("only frontier outside a frontier cut", () => {
-    const r = chooseModel({ candidates: [cand("f", "frontier", 0.9)], needs, tier: "broad" });
+    const r = chooseModel({
+      candidates: [cand("f", "frontier", 0.9)],
+      needs,
+      tier: "broad",
+      allowTierDown: true,
+    });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("no-candidate");
   });
@@ -101,6 +150,7 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.9), cand("b", "broad", 0.7)],
       needs,
       tier: "broad",
+      allowTierDown: true,
       avoid: ref("a"),
     });
     expect(pick(r)).toMatchObject({ id: "b", rule: "cut" });
@@ -111,6 +161,7 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.9), cand("b", "broad", 0.4)],
       needs,
       tier: "broad",
+      allowTierDown: true,
       avoid: ref("a"),
     });
     expect(pick(r)).toMatchObject({ id: "b", rule: "below-threshold" });
@@ -121,13 +172,14 @@ describe("chooseModel", () => {
       candidates: [cand("a", "broad", 0.9)],
       needs,
       tier: "broad",
+      allowTierDown: true,
       avoid: ref("a"),
     });
     expect(pick(r).id).toBe("a");
   });
 
   test("no candidate", () => {
-    const r = chooseModel({ candidates: [], needs, tier: "broad" });
+    const r = chooseModel({ candidates: [], needs, tier: "broad", allowTierDown: true });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("no-candidate");
   });

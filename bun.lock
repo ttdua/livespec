@@ -25,6 +25,7 @@
         "@livespec/prompts": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
         "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
@@ -63,6 +64,7 @@
         "@livespec/prompts": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/repo-git": "workspace:*",
+        "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
         "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
@@ -252,6 +254,16 @@
       "name": "@livespec/repo-git",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
+      },
+    },
+    "packages/requests": {
+      "name": "@livespec/requests",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/references": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
@@ -475,6 +487,8 @@
     "@livespec/references": ["@livespec/references@workspace:packages/references"],
 
     "@livespec/repo-git": ["@livespec/repo-git@workspace:packages/repo-git"],
+
+    "@livespec/requests": ["@livespec/requests@workspace:packages/requests"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 

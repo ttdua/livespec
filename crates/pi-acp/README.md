@@ -52,7 +52,8 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
     "sessionCapabilities": { "resume": {}, "close": {} }
   },
   "agentInfo": { "name": "pi-acp", "version": "<version>" },
-  "authMethods": []
+  "authMethods": [],
+  "_meta": { "steering": { "supported": true } }
 }
 ```
 
@@ -129,6 +130,35 @@ steering messages). To apply a level before the next Input, send
 change effort is the client's job. An unknown value is rejected without
 touching pi.
 
+Steering a running turn is covered in [Steering](#steering).
+
+## Steering
+
+`_session/steering` adds a message to the running turn.
+
+- Params: `sessionId`, `prompt` (content blocks; at least one `text` block;
+  text blocks are joined with newlines, other blocks are ignored) and an
+  optional `_meta.steering.idleBehavior`. Only `promptRequired` is accepted;
+  any other value is `-32602`.
+- Result `{"outcome": "injected"}`: pi queued or consumed the message. An
+  `injected` steer is never dropped by the adapter.
+- Result `{"outcome": "promptRequired", "reason": "noRunningTurn"}`: no turn
+  is running, or it is already ending. pi gets nothing; send
+  `session/prompt` instead.
+
+The adapter sends no `session/update` for a steered message, and it does not
+report whether pi has read it. If pi has not taken a steer when the turn ends,
+the steer stays in pi's queue and pi takes it in the next run.
+
+Known limits:
+
+- pi's steering mode is not changed (`set_steering_mode` is never sent).
+- When pi exits mid-turn, a steer still queued in the dead pi is lost with
+  it; the `injected` answer of a steer racing the exit may arrive after the
+  prompt response.
+- A `steer` that times out is answered `-32005`, but pi may still queue it;
+  a client that sends the Input again can then deliver it twice.
+
 ## Usage and warnings
 
 - The `session/prompt` response carries `_meta.piAcp.usage`:
@@ -144,15 +174,15 @@ touching pi.
 
 ## Errors
 
-| Code                         | Meaning                                                        |
-| ---------------------------- | -------------------------------------------------------------- |
-| `-32001`                     | pi not found                                                   |
-| `-32002`                     | session not found (`data.sessionId`)                           |
-| `-32003`                     | a turn is already in flight                                    |
-| `-32004`                     | unsupported pi version (minimum 1.0.4)                         |
-| `-32005`                     | pi runtime failure                                             |
-| `-32602`                     | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server) |
-| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors                                       |
+| Code                         | Meaning                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-32001`                     | pi not found                                                                                                                                  |
+| `-32002`                     | session not found (`data.sessionId`), or a closed id in `_session/steering`                                                                   |
+| `-32003`                     | a turn is already in flight (`session/prompt`; use `_session/steering`)                                                                       |
+| `-32004`                     | unsupported pi version (minimum 1.0.4)                                                                                                        |
+| `-32005`                     | pi runtime failure, or pi refused a `_session/steering` `steer`                                                                               |
+| `-32602`                     | invalid params (bad `_meta.piAcp`, relative `cwd`, SSE server, invalid `_session/steering` params, unknown session id in `_session/steering`) |
+| `-32700`, `-32600`, `-32601` | standard JSON-RPC errors                                                                                                                      |
 
 ## Testing
 
@@ -163,6 +193,10 @@ scrubbed environment and a scripted `fake-pi` binary (test-only, not shipped).
 `FAKE_PI_CWD_LOG`, `FAKE_PI_STDIN_LOG` (paths may contain `{pid}`),
 `FAKE_PI_EXIT_GATE`, `FAKE_PI_EXIT_CODE` and `FAKE_PI_FAIL_START_GATE`
 (one-shot startup failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
+
+`PI_ACP_TEST_RPC_TIMEOUT_MS` is a test-only knob on `pi-acp` itself: it
+shortens the 10 s pi RPC timeout (read once; absent, empty, zero or
+non-numeric values keep the default). Do not set it in production.
 
 ### Real pi (opt-in)
 
@@ -175,4 +209,9 @@ a real model.
 PI_ACP_REAL_PI=1 cargo test -p pi-acp --test real_pi -- --ignored --nocapture
 ```
 
-Without `PI_ACP_REAL_PI=1` the test skips. It runs in a temp directory.
+`steer_reaches_a_running_real_pi_turn` (same opt-in) starts a `sleep 8`
+bash turn, sends `_session/steering` about 2 s after the first tool call and
+checks the answer is `injected`, the turn ends with `end_turn` and the final
+answer contains the steered word.
+
+Without `PI_ACP_REAL_PI=1` the tests skip. Both tests run in a temp directory.

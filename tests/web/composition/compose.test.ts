@@ -25,6 +25,7 @@ import { forgeMigrations } from "@livespec/forge";
 import { inputsMigrations } from "@livespec/inputs";
 import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
+import { requestsMigrations } from "@livespec/requests";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -33,9 +34,9 @@ import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
-import { sessionsMigrations } from "@livespec/session-pool";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
 import {
@@ -76,6 +77,7 @@ import {
   ShapingsToken,
   ProjectsToken,
   ReferenceSearchToken,
+  RequestsToken,
   SessionPoolToken,
   SessionTokensToken,
   SkillLibraryToken,
@@ -85,6 +87,7 @@ import {
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
+  UserAnswersToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -198,6 +201,8 @@ describe("composeApp", () => {
     expect(await app.resolve(ShapingsToken).shapingsVersion(idOf("project", "p"))).toBe(0);
     app.resolve(EffectDispatcherToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
+    expect(await app.resolve(RequestsToken).listWaiting(idOf("project", "p"))).toEqual([]);
+    app.resolve(UserAnswersToken);
     expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
       entries: [],
       strategy: "ordered",
@@ -588,6 +593,14 @@ describe("composeApp", () => {
     expect(pin.ok && pin.value.packId).toBe("agent-skills");
   });
 
+  // The tier migration is newer than the changes tables, so an older directory lacks it.
+  const releasedDeciders = {
+    ...decidersMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(decidersMigrations.migrations).filter(([name]) => name < "202612190000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -598,7 +611,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
+      releasedDeciders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -660,10 +673,38 @@ describe("composeApp", () => {
       verifyMigrations,
       changesMigrations,
       sessionsMigrations,
+      requestsMigrations,
     ]);
     await store.destroy();
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("shaping").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("Data directory from before the requests migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("request").selectAll().execute();
     expect(rows).toEqual([]);
   });
 

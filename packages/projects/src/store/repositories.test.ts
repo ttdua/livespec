@@ -51,6 +51,15 @@ describe("sqlite specifics", () => {
     await expect(repos.projects.list()).rejects.toThrow(/p1/);
   });
 
+  test("a legacy stored value without allowTierDown reads it as false", async () => {
+    const repos = await seed();
+    const { allowTierDown: _omit, ...legacy } = SETTINGS;
+    await overwrite(JSON.stringify(legacy));
+    expect(
+      (await repos.projects.findById(idOf("project", "p1")))?.settings.value.allowTierDown,
+    ).toBe(false);
+  });
+
   test("a stored forge outside the known kinds makes the read throw naming the project", async () => {
     const repos = await seed();
     await store.db.updateTable("projects").set({ forge: "svn" }).where("id", "=", "p1").execute();

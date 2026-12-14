@@ -386,6 +386,81 @@ The change page has an **Interrupt** action, separate from Pause:
 
 Interrupt is a user action only; no agent or rule triggers it.
 
+## Agent runtime contract (decided)
+
+livespec runs any ACP coding agent (pi via pi-acp, opencode, claude-agent-acp,
+codex-acp, later others) under one set of business rules. This section is the
+contract between livespec and the adapters.
+
+### Principles
+
+- **P1.** Business logic lives only in livespec (inputs, session-pool, decider).
+  Adapters hold no workbench rules.
+- **P2.** One neutral `AgentSessionPort`: `deliver` returns `started` or
+  `steered`; the port emits `turn-started` and `turn-ended`. No agent-specific
+  notion crosses it.
+- **P3.** One generic ACP client driven by the `initialize` capabilities, plus a
+  small declarative `AgentProfile` for what ACP does not say.
+- **P4.** Correctness relies only on shared meaning. A behaviour only one
+  runtime has may be an optional optimisation, never something correctness
+  depends on.
+- **P5.** Every capability has a fallback that is safer, never less safe.
+- **P6.** A behaviour added to an adapter that livespec ships or relies on is
+  checked against at least two reference adapters and the ACP standard or
+  proposal, for meaning, not only wire shape.
+
+### Contract
+
+| Capability | Shared meaning | Fallback |
+|---|---|---|
+| Steer while running | `_session/steering` → `injected`: the agent owns the steer. It is read in this run or the next, and the adapter never drops it | hold the Input to the turn boundary and send it with `session/prompt` |
+| Steer while idle | `promptRequired`, returned when the request opts in with `_meta.steering.idleBehavior: "promptRequired"`; the host then wakes the session with `session/prompt` | The host always sends the opt-in. If an agent still answers `startedNewTurn`, the Input counts as delivered and that turn as started; the host never sends a second `session/prompt`. An agent without steering is woken with `session/prompt` directly. |
+| Read | ACP v1: the Input is read when the turn completes after delivery. ACP v2: a user message with the matching `messageId` | the v1 rule |
+| Effort mid-turn | `session/set_config_option` on the `thought_level` option; applies from the next step, never interrupts | keep the current effort |
+| Resume | `session/resume` or `session/load`, per capability | new session with context reloaded |
+| Tool limits | wire allowlist per profile | permission policy; an agent with neither is refused for read-only roles |
+| Usage | `usage` / `usage_update`, mapped by profile | recorded as unknown |
+
+### Agent matrix (verified 2026-12-13 against adapter sources)
+
+| Agent | Steering | Notes | Handling |
+|---|---|---|---|
+| pi-acp | yes (v1), after #157 | keeps the `injected` meaning: a late steer stays in pi's queue for the next run | native |
+| opencode v2.5.1 | yes | a late steer stays in its inbox; `resume: false` | native |
+| claude-agent-acp v0.117.1 | yes | holds the turn until the steered work ran (`Turn.steeredEchoes`); the default idle answer is `startedNewTurn`, so livespec sends the opt-in | native |
+| codex-acp | yes (v1, lossy) | drops a steer silently if the turn completes before Codex records it (`trackSteerLanding`), which breaks `injected` | profile `hold` on v1; steer via ACP v2 (#159) |
+| pig-acp, Gemini CLI, agy | none or unverified | | `hold` |
+
+A profile expresses a deviation as one semantic flag
+(`steering: "ext" | "hold"`), never as agent-specific code.
+
+### Verification
+
+- The `AgentSessionPort` contract suite gains the semantic cases:
+  - a late `injected` steer is read in the next run, not lost or duplicated;
+  - a prompt during a turn errors or queues without breaking the turn;
+  - on `promptRequired` the agent receives nothing and the host wakes the session with `session/prompt`;
+  - the read rule holds for v1 and v2;
+  - mid-turn effort does not interrupt.
+- The suite runs against a fake ACP agent (v1 and v2) and recorded fixtures per
+  adapter in CI, plus opt-in smoke tests against the real adapters (#158).
+- An agent is enabled in the pool only after it passes the suite with its
+  profile.
+
+### Roadmap
+
+1. #162 `session-pool-steering-wire`. The merged session-pool decodes
+   `steered` / `prompt-required`, which no real adapter sends, and sends no
+   `idleBehavior`. It must decode `injected` / `promptRequired` and send the
+   opt-in.
+   - The pi profile stays `hold` until then, then moves to `ext`.
+   - codex-acp v1 stays `hold`.
+   - #42 is closed; #162 is its follow-up.
+2. #158 agent-profiles.
+3. #159 acp-v2: exact read via `messageId`; codex and claude steering via v2.
+4. Follow ACP PR #1261; when merged, switch to the standard method and keep the
+   `_session/steering` alias for a while.
+
 ## Shaping: from issues, PRs and ideas to changes (proposal; supersedes "triage")
 
 In pi-livespec, `shape` is the first phase of a change (`interview-me`, optional

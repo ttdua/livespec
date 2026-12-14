@@ -1,0 +1,32 @@
+import { describe, expect, test } from "bun:test";
+import { decideDiscuss, decideReply } from "./thread.ts";
+import { facts, openRequest, sid } from "./testkit.ts";
+
+describe("discussion", () => {
+  test("discuss plans an instruction and leaves the state alone", () => {
+    const r = openRequest();
+    const d = decideDiscuss(r, "why not the socket?", facts());
+    if (!d.ok) throw new Error("expected ok");
+    expect(d.value.request).toBe(r);
+    expect(d.value.message).toMatchObject({ author: "user", text: "why not the socket?" });
+    expect(d.value.inputs).toHaveLength(1);
+    expect(d.value.inputs[0]).toMatchObject({ class: "instruction", key: `request:${r.id}:msg` });
+    expect(d.value.events).toEqual([]);
+    expect(d.value.clearDraft).toBe(false);
+  });
+  test("a closed request refuses discussion", () => {
+    const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
+    const d = decideDiscuss(closed, "hi", facts());
+    expect(d.ok ? "ok" : d.error.code).toBe("request-closed");
+  });
+  test("reply by the asker is stored, by another session refused", () => {
+    const ok = decideReply(openRequest(), sid("s1"), "because", facts());
+    expect(ok.ok && ok.value.message).toMatchObject({ author: "agent", text: "because" });
+    expect(ok.ok && ok.value.inputs).toEqual([]);
+    const other = decideReply(openRequest(), sid("s2"), "x", facts());
+    expect(other.ok ? "ok" : other.error.code).toBe("not-the-asker");
+    const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
+    const c = decideReply(closed, sid("s1"), "x", facts());
+    expect(c.ok ? "ok" : c.error.code).toBe("request-closed");
+  });
+});

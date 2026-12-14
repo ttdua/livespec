@@ -1,5 +1,23 @@
-import type { ChangeId, Effort, ProjectId, SessionId } from "@livespec/contracts";
+import type { ChangeId, Effort, ModelTier, ProjectId, SessionId } from "@livespec/contracts";
+import type { ModelRule } from "@livespec/decider";
 import type { EffortParameters } from "./effort-params.ts";
+import type { TierParameters } from "./tier-params.ts";
+
+/** How the decider path got its tier. */
+export type SessionTierRule = "cut" | "answered-tier" | "answered-model" | "tier-down";
+
+/** The tier part of a session decision record. */
+export type SessionTierBlock = {
+  readonly offeredTiers: readonly ModelTier[];
+  readonly tierProbabilities?: Readonly<Partial<Record<ModelTier, number>>>;
+  readonly tierScore?: number;
+  readonly cutPoints: TierParameters;
+  readonly requested: ModelTier;
+  /** Absent when no candidate could be used. */
+  readonly used?: ModelTier;
+  readonly rule: SessionTierRule | ModelRule;
+  readonly modelProbabilities?: readonly number[];
+};
 
 export type DecisionKind = "session" | "effort" | "build-mode" | "scoring";
 
@@ -17,6 +35,8 @@ export type DecisionRecord = {
   readonly failedEntries: readonly string[];
   readonly answer: unknown;
   readonly reason: string;
+  readonly tier?: SessionTierBlock;
+  readonly answeredBy?: string;
   readonly effort?: {
     readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
     readonly score?: number;

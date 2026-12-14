@@ -12,7 +12,14 @@ import type {
 } from "../kernel/ids.ts";
 import type { ModelRef, RepoRef } from "../kernel/records.ts";
 import type { CloneProgress } from "../ports/git/port.ts";
-import type { Effort, PhaseKind, Priority, RequestKind, SessionRole } from "../kernel/values.ts";
+import type {
+  Effort,
+  ModelTier,
+  PhaseKind,
+  Priority,
+  RequestKind,
+  SessionRole,
+} from "../kernel/values.ts";
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
@@ -74,6 +81,13 @@ export type EventPayloads = {
     readonly shapingId?: ShapingId;
   };
   "request.answered": { readonly requestId: RequestId; readonly optionId: string };
+  "request.revised": {
+    readonly requestId: RequestId;
+    readonly round: number;
+    readonly revision: number;
+  };
+  "request.changes-requested": { readonly requestId: RequestId; readonly round: number };
+  "request.withdrawn": { readonly requestId: RequestId };
   "verify.started": {
     readonly runId: VerifyRunId;
     readonly changeId: ChangeId;
@@ -126,6 +140,7 @@ export type EventPayloads = {
     readonly decision: "session" | "effort" | "build-mode" | "scoring";
     readonly entry: string;
     readonly failedEntries: readonly string[];
+    readonly tier?: { readonly requested: ModelTier; readonly used: ModelTier };
   };
   "specs.exported": { readonly changeId: ChangeId; readonly sha: string };
   "input.state-changed": {
@@ -186,6 +201,9 @@ const EVENT_TYPE_KEYS = {
   "change.step-recorded": true,
   "request.opened": true,
   "request.answered": true,
+  "request.revised": true,
+  "request.changes-requested": true,
+  "request.withdrawn": true,
   "verify.started": true,
   "verify.output": true,
   "verify.finished": true,

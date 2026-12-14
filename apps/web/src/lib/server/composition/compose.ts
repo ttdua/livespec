@@ -34,6 +34,7 @@ import { usageMigrations } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
+import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -59,6 +60,7 @@ import {
   type Store,
 } from "./tokens.ts";
 import { startEffects, wireApp } from "./wire.ts";
+import { startRequests } from "./wire-requests.ts";
 import { startSessions } from "./wire-sessions.ts";
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
@@ -140,6 +142,7 @@ export async function composeApp(
       changesMigrations,
       sessionsMigrations,
       shapingsMigrations,
+      requestsMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -198,6 +201,7 @@ export async function composeApp(
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
+      startRequests(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

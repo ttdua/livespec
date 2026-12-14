@@ -91,6 +91,7 @@ import {
   gitLinkExcludes,
 } from "@livespec/skills/server";
 import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
+import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -154,16 +155,10 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
-import {
-  inMemoryStuckRequests,
-  inputSinkOf,
-  noGateStatus,
-  packFlowsOf,
-  projectRulesOf,
-  specDeltasOf,
-} from "./changes-adapters.ts";
+import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
+import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 
@@ -218,14 +213,16 @@ export interface AppAdapters extends ShapingAdapters {
   agentSessions?: AcpAgentSessions;
   /** Telemetry variables for the spawned agents (`piAcpEnv`); absent → none. */
   agentTelemetryEnv?: Record<string, string>;
-  /** Gate approvals and escalations; absent → none approved. */
+  /** Gate approvals and escalations; absent → the requests service's gates. */
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
-  /** Extra status signal sources; absent → none. */
+  /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
-  /** Stuck requests; absent → kept in memory. */
+  /** Stuck requests; absent → the requests service's Stuck requests. */
   stuckRequests?: StuckRequests;
+  /** Review findings the gates check; absent → no review ran. */
+  reviewFindings?: ReviewFindings;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
   /** Process environment that decider entries read their keys from; absent → empty. */
@@ -249,7 +246,10 @@ export function wireApp(a: AppAdapters): Scope {
     ...(a.holderSources ?? []),
   ];
   attachProjectors(a.store, [
-    createReferencesProjector<AppDatabase>(a.referenceSources ?? [], (index) => index),
+    createReferencesProjector<AppDatabase>(
+      [requestItemSource, ...(a.referenceSources ?? [])],
+      (index) => index,
+    ),
     createUsageFactsProjector(),
   ]);
   const inputsDeps = (r: Resolver): InputsDeps => ({
@@ -270,19 +270,16 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
-  const stuckRequests = a.stuckRequests ?? inMemoryStuckRequests();
   const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
     db: r.resolve(StoreToken),
     repos: sqliteChangeRepositories,
     flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-    gates: a.gateStatus ?? noGateStatus,
+    ...requestAdaptersOf(r, a),
     exitChecks: a.phaseExitChecks ?? [],
-    signals: a.statusSignals ?? [],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),
-    stuck: stuckRequests,
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
@@ -590,7 +587,11 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindShapings(bindSessions(registry, a, inputsDeps), a, changesDepsOf).build();
+  return bindShapings(
+    bindRequests(bindSessions(registry, a, inputsDeps), a),
+    a,
+    changesDepsOf,
+  ).build();
 }
 
 /**

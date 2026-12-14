@@ -16,4 +16,5 @@ export type {
   DecisionOutcome,
   EffortChoice,
   EntryPatch,
+  SessionChoice,
 } from "./types.ts";

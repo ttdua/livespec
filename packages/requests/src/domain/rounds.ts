@@ -1,0 +1,109 @@
+import { ok, type SessionId } from "@livespec/contracts";
+import {
+  advance,
+  makeEvent,
+  refuse,
+  requireOpen,
+  unchanged,
+  type Decision,
+  type Facts,
+} from "./decision.ts";
+import type { InlineComment, Request } from "./request.ts";
+import type { NewRequestValid } from "./validate-request.ts";
+
+export type ChangesInput = Readonly<{
+  notes: string;
+  comments?: readonly InlineComment[];
+  contentVersion: string;
+}>;
+
+/** Refusal order: invalid-answer, request-closed, awaiting-revision, no-asker, stale. */
+export function decideRequestChanges(
+  r: Request,
+  input: ChangesInput,
+  ctx: Readonly<{ contentVersion: string }>,
+  f: Facts,
+): Decision {
+  if (input.notes.trim() === "") return refuse("invalid-answer", "changes need notes");
+  const open = requireOpen(r);
+  if (!open.ok) return open;
+  if (open.value.awaitingRevision) {
+    return refuse("awaiting-revision", "the request awaits a revision");
+  }
+  if (r.asker === undefined) return refuse("no-asker", "no asking session can revise it");
+  if (input.contentVersion !== ctx.contentVersion) {
+    return refuse("stale", "the request changed since it was read");
+  }
+  const comments = input.comments ?? [];
+  const request = advance(r, { state: { stage: "open", awaitingRevision: true } });
+  const lines = comments.map((c) => `${c.target}: ${c.text}`);
+  return ok({
+    request,
+    rounds: [
+      {
+        round: r.round,
+        content: r.content,
+        outcome: "changes-requested",
+        notes: input.notes,
+        comments,
+        at: f.now,
+      },
+    ],
+    events: [
+      makeEvent(f, request, "request.changes-requested", { requestId: r.id, round: r.round }),
+    ],
+    inputs: [
+      {
+        class: "answer",
+        key: `request:${r.id}:round:${r.round}`,
+        text: [`Changes requested: ${input.notes}`, ...lines].join("\n"),
+      },
+    ],
+    clearDraft: true,
+  });
+}
+
+export type Reviser = Readonly<{ sessionId?: SessionId; application?: true }>;
+
+const mayRevise = (r: Request, by: Reviser): boolean =>
+  by.application === true || (r.asker !== undefined && by.sessionId === r.asker);
+
+/** The asker or the application revises; an awaiting request starts the next round. */
+export function decideRevise(r: Request, valid: NewRequestValid, by: Reviser, f: Facts): Decision {
+  const open = requireOpen(r);
+  if (!open.ok) return open;
+  if (!mayRevise(r, by)) return refuse("not-the-asker", "only the asking session revises");
+  const round = open.value.awaitingRevision ? r.round + 1 : r.round;
+  const request = advance(r, {
+    content: valid.content,
+    state: { stage: "open", awaitingRevision: false },
+    round,
+    revision: r.revision + 1,
+  });
+  return ok({
+    ...unchanged(request),
+    request,
+    rounds: [{ round, content: valid.content, outcome: "open" }],
+    events: [
+      makeEvent(f, request, "request.revised", {
+        requestId: r.id,
+        round,
+        revision: request.revision,
+      }),
+    ],
+  });
+}
+
+/** Withdrawal of a closed request is a no-op. */
+export function decideWithdraw(r: Request, reason: string, f: Facts): Decision {
+  if (r.state.stage !== "open") return ok(unchanged(r));
+  const request = advance(r, { state: { stage: "withdrawn", reason, at: f.now } });
+  return ok({
+    ...unchanged(request),
+    request,
+    rounds: r.state.awaitingRevision
+      ? []
+      : [{ round: r.round, content: r.content, outcome: "withdrawn", at: f.now }],
+    events: [makeEvent(f, request, "request.withdrawn", { requestId: r.id })],
+  });
+}

@@ -78,7 +78,7 @@ describe("effort by rules", () => {
     });
   });
 
-  test.each<ModelRule>(["fallback", "below-threshold"])(
+  test.each<ModelRule>(["tier-down", "below-threshold"])(
     "fallback move raises effort: %s",
     (modelRule) => {
       expect(decideEffort({ work: implementer("medium"), modelRule })).toEqual({
@@ -111,7 +111,7 @@ describe("effort by rules", () => {
 
   test("never max outside fix round 5", () => {
     for (const work of ALL_WORK) {
-      const { effort } = decideEffort({ work, modelRule: "fallback", offered: EFFORTS });
+      const { effort } = decideEffort({ work, modelRule: "tier-down", offered: EFFORTS });
       expect(effort).not.toBe("max");
       expect(effort).not.toBe("low");
     }
