@@ -132,11 +132,11 @@
 
 **Files:**
 - Modify: `packages/session-pool/src/domain/profiles.ts`, `packages/session-pool/src/testing/fake-acp-agent.ts`
-- Test: `packages/session-pool/src/domain/profiles.test.ts`, `packages/session-pool/src/acp/turns.test.ts` (the fake-agent `describe`), `packages/session-pool/src/acp/contract.test.ts`, `tests/web/session-pool-acceptance.test.ts`, `tests/web/support/sessions.ts` (new helper `linkAgent(world: SessionWorld, name: string): Promise<string>`, a symlink `name` → `process.execPath` in `world.dir`; `linkBun` is private to `acp/test-support.ts`)
+- Test: `packages/session-pool/src/domain/profiles.test.ts`, `packages/session-pool/src/acp/turns.test.ts` (the fake-agent `describe`), `packages/session-pool/src/acp/contract.test.ts`, `tests/web/session-pool-acceptance.test.ts`, `tests/web/support/sessions.ts`; shared helper `linkFakeAgent(dir: string, name: string): Promise<string>` in `packages/session-pool/src/testing/fake-agent.ts` (a symlink `name` → `process.execPath` in `dir`, exported from `testing/index.ts`, replacing `acp/test-support.ts` `linkBun`; changed in apply review to avoid a duplicate helper)
 
 **Interfaces:**
 - Consumes: Task 1 wire, Task 2 turn behaviour.
-- Produces: the fake scenario fields `steeringIdle` and `steeringReply` (Contracts), and the profile values.
+- Produces: the fake scenario field `steeringReply` (Contracts), and the profile values.
 
 - [ ] **Step 1: Profiles, test first.**
   - In `profiles.test.ts`: `pi.steering` is `"ext"` (was `hold`) and `other.steering` (default) is `"hold"`.
@@ -149,7 +149,7 @@
 - [ ] **Step 3: Fake agent on the real wire.** In `fake-acp-agent.ts` `steeringAnswer(state, params)`:
   - Throw `steeringError` as today.
   - If `params._meta?.steering?.idleBehavior !== "promptRequired"`, throw `RequestError.invalidParams(undefined, "only promptRequired is supported")` (code `-32602`).
-  - When idle, return `scenario.steeringIdle === "startedNewTurn" ? {outcome:"startedNewTurn"} : {outcome:"promptRequired", reason:"noRunningTurn"}`.
+  - When idle, return `{outcome:"promptRequired", reason:"noRunningTurn"}`.
   - During a turn, keep the `hold: "steer"` finish. Return `scenario.steeringReply ?? {outcome:"injected"}`.
   - Add both fields to `scenarioSchema` (`steeringReply: v.optional(v.unknown())`).
 - [ ] **Step 4: Fake-agent turn tests** in `turns.test.ts` `describe("ACP adapter: turns over the fake agent")`. Every steering test passes `{ command: "pi-acp" }` to `open`.
@@ -172,7 +172,7 @@
 - [ ] **Step 5: Contract and acceptance.**
   - `contract.test.ts`: pass `{ command: "pi-acp" }` to `rig`.
   - `tests/web/session-pool-acceptance.test.ts` "Input reaches a running session at its next step":
-    - Seed the pool agent with `command: await linkAgent(world, "pi-acp")` and `args: fake.args` (the pool agent check runs the command, which resolves through the symlink as `rig` already relies on).
+    - Seed the pool agent with `command: await linkFakeAgent(world.dir, "pi-acp")` and `args: fake.args` (the pool agent check runs the command, which resolves through the symlink as `rig` already relies on).
     - The other acceptance tests keep `fake.command`.
   - Run `bun test packages/session-pool tests/web/session-pool-acceptance.test.ts`. Expected: PASS.
 - [ ] **Step 6: Commit** `feat(session-pool): steer pi sessions, hold unverified agents, fake agent on the real wire`.

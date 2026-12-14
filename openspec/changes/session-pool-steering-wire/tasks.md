@@ -17,11 +17,11 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `domain/profiles.test.ts`: expect `pi` steering `ext` and `default` steering `hold`, and `profileFor({command: "codex-acp", args: []})` is `default`; then change `domain/profiles.ts` (design D5) with the recorded reason on `default`
-- [ ] 3.2 `testing/fake-acp-agent.ts`: answer `injected` / `promptRequired` + `reason: "noRunningTurn"`, refuse a request without `_meta.steering.idleBehavior: "promptRequired"` with `-32602`, add scenario fields `steeringIdle: "startedNewTurn"` and `steeringReply` (raw answer during a turn) (design D6)
-- [ ] 3.3 `acp/turns.test.ts` (fake-agent part): launch steering tests through `command: "pi-acp"`; cover the delta scenarios "Steering agent takes the Input at its next step" (with trace `_meta`), "Steering stays on after an injected answer", "Agent-started turn is not prompted again", "Unknown steering answer holds Inputs", "Steering error answer holds Inputs"; replace "a steering agent on the pi profile is held" with "codex-acp holds Inputs" (`command: "codex-acp"`)
-- [ ] 3.4 `acp/contract.test.ts`: run the `AgentSessionPort` contract suite on the `pi` profile (`command: "pi-acp"`) so it exercises steering
-- [ ] 3.5 `tests/web/session-pool-acceptance.test.ts` "Input reaches a running session at its next step": seed the pool agent under a `pi-acp`-named command through a new `tests/web/support/sessions.ts` helper `linkAgent` (a symlink to bun, as `acp/test-support.ts` `linkBun` does)
+- [x] 3.1 `domain/profiles.test.ts`: expect `pi` steering `ext` and `default` steering `hold`, and `profileFor({command: "codex-acp", args: []})` is `default`; then change `domain/profiles.ts` (design D5) with the recorded reason on `default`
+- [x] 3.2 `testing/fake-acp-agent.ts`: answer `injected` / `promptRequired` + `reason: "noRunningTurn"`, refuse a request without `_meta.steering.idleBehavior: "promptRequired"` with `-32602`, add scenario field `steeringReply` (raw answer during a turn) (design D6)
+- [x] 3.3 `acp/turns.test.ts` (fake-agent part): launch steering tests through `command: "pi-acp"`; cover the delta scenarios "Steering agent takes the Input at its next step" (with trace `_meta`), "Steering stays on after an injected answer", "Agent-started turn is not prompted again", "Unknown steering answer holds Inputs", "Steering error answer holds Inputs"; replace "a steering agent on the pi profile is held" with "codex-acp holds Inputs" (`command: "codex-acp"`)
+- [x] 3.4 `acp/contract.test.ts`: run the `AgentSessionPort` contract suite on the `pi` profile (`command: "pi-acp"`) so it exercises steering
+- [x] 3.5 `tests/web/session-pool-acceptance.test.ts` "Input reaches a running session at its next step": seed the pool agent under a `pi-acp`-named command through the shared helper `linkFakeAgent` (`testing/fake-agent.ts`, a symlink to bun), also used by `acp/test-support.ts`
 
 ## 4. Recorded pi-acp steering exchange
 
