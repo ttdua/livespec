@@ -33,4 +33,9 @@ export interface DeciderStore {
   ): Promise<DecisionRecord | undefined>;
   /** Decisions of one change in time order (`occurredAt`, then insertion). */
   listDecisions(changeId: ChangeId): Promise<readonly DecisionRecord[]>;
+  /**
+   * The latest `limit` session decisions of `mode` plus every effort decision of their sessions,
+   * in time order (`occurredAt`, then insertion).
+   */
+  listTuningDecisions(mode: ProjectMode, limit: number): Promise<readonly DecisionRecord[]>;
 }

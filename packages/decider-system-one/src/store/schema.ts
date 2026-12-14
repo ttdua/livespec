@@ -49,6 +49,9 @@ export interface DecisionsTable {
   effort: string | null;
   tier: string | null;
   answered_by: string | null;
+  mode: string | null;
+  role: string | null;
+  milestone_kind: string | null;
 }
 
 export interface DecidersTables {
