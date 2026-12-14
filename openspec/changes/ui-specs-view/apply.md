@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `ui-specs-view`
-**Iteration**: `1`
-**Applied at**: `2026-12-14 11:41`
+**Iteration**: `2`
+**Applied at**: `2026-12-14 13:25`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `dc6c2117..083a1fb1` (code; this receipt commit follows)
-- **Count**: `18`
+- **Range**: `dc6c2117..0c85b39c` (iteration 1 code `dc6c2117..083a1fb1`; iteration 2 fixes `1c5c3c9c..0c85b39c`; receipt commits follow)
+- **Count**: `22`
 
 ---
 
@@ -51,8 +51,11 @@
 | 5 | sequential | `c4c902bb..d4c545d8` | approved after 1 fix round | n/a |
 | 6 | sequential | `2accb2c7..844f3d72` | approved after 1 fix round | n/a |
 | final review | sequential | `15336932..083a1fb1` | with fixes → fix wave addressed 5/5 | n/a |
+| iteration 2 (verify warnings W1–W6) | sequential | `1c5c3c9c..0c85b39c` | approved; 1 Important + 3 minors fixed in round 2 | n/a |
 
-Validation at the end of apply: `bun run check` green (4954 tests), `bun run test:e2e` 54 passed, `bun run test:journeys:replay` 23 passed (24 cache entries, 0 model calls).
+Iteration 2: closed verify warnings W1–W6 (empty-project and not-found e2e in `tests/e2e/specs-states.e2e.ts`, op-only badge test, `watchSpecs` idle-stream test on the binary seeded via `@livespec/projects`, plan.md `badgesFor` row, docs/item versions digested to 16 hex chars in `server/digest.ts`). `seedProject` dev command gained optional `{ repo }`.
+
+Validation at the end of iteration 1: `bun run check` green (4954 tests), `bun run test:e2e` 54 passed, `bun run test:journeys:replay` 23 passed (24 cache entries, 0 model calls).
 
 Rulings recorded during apply:
 1. `badgesFor` returns `ReadonlyMap<DocId, readonly Badge[]>`; product and constraints lock keys resolve to their living item ids. If wrong, it costs a type tweak.
@@ -69,4 +72,4 @@ Also changed outside the plan: the existing `Project navigation / Switching view
 
 ## Next step
 
-Run `/opsx-verify`.
+Run `/opsx-verify` (iteration 2).
