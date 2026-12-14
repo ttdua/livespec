@@ -903,13 +903,18 @@ Consequences:
 
 ### Effort changes inside a session (decided)
 
-Before a significant turn of a long-lived session (main session of a change,
-Shaping session), for example a new phase or the answer to a gate, the
-application asks the decider for an effort level and delivers it **like a
-queued Input**: it never interrupts the running turn. The new level applies
-from the session's next step (ACP `session/set_config_option` on the
-`thought_level` option, sent between steps). An agent without a thinking-level
-option keeps its level. The change is recorded on the timeline.
+Effort of a main session (change) and a Shaping session is re-decided by the
+decider list on these triggers: milestones (phase transition, gate decision,
+answer to a stuck report or scope decision) and, batched, a user chat message,
+an orchestrator instruction, a CI failure and a review comment. CI success,
+dependency merged and notice never trigger. Only models not flagged
+`effort-change-breaks-cache` are changed. Triggers of one step are decided in one
+request at the step boundary; the request carries each trigger's kind, id and
+text (max 2000 characters each, latest 20). A milestone is held until no turn
+runs and absorbs pending triggers; other triggers are delivered at once and
+their effort applies from the next step. Lowering is allowed under `lowerMargin`.
+No effort override is parsed from chat. Fix-loop round 5 is `max`. The change
+is recorded on the timeline with every trigger kind and id it covered.
 
 ### Decider list (decided, global)
 
