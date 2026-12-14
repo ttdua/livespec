@@ -4,6 +4,8 @@
   import * as DropdownMenu from "#lib/shared/components/ui/dropdown-menu/index.ts";
   import * as RadioGroup from "#lib/shared/components/ui/radio-group/index.ts";
   import { Textarea } from "#lib/shared/components/ui/textarea/index.ts";
+  import { ChangeCostCell, CostGroup } from "#lib/features/usage/index.ts";
+  import { useFixtureCosts } from "../hooks/use-fixture-costs.svelte.ts";
   import { useFixtureActions } from "../hooks/use-fixture-actions.svelte.ts";
   import * as v from "valibot";
   import {
@@ -17,6 +19,7 @@
 
   const answer = useFixtureAnswer(() => dialogKey);
   const actions = useFixtureActions(() => dialogKey);
+  const costs = useFixtureCosts(() => item.body);
   const paragraphs = $derived(v.parse(fixtureBodySchema, item.body).paragraphs);
 </script>
 
@@ -56,6 +59,21 @@
   </DropdownMenu.Root>
 
   <Button disabled={stale} onclick={answer.submit}>Submit</Button>
+
+  {#if costs.cost !== undefined}
+    <CostGroup projectId={costs.cost.projectId} changeId={costs.cost.changeId} />
+  {/if}
+
+  {#if costs.workCosts.length > 0}
+    <section aria-labelledby="{dialogKey}-costs">
+      <h3 id="{dialogKey}-costs" class="font-medium">Costs</h3>
+      <ul>
+        {#each costs.workCosts as row (row.id)}
+          <li><ChangeCostCell projectId={row.projectId} changeId={row.changeId} /></li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   {#each { length: paragraphs } as _, n (n)}
     <p class="text-sm text-muted-foreground">Paragraph {n + 1}: lorem ipsum dolor sit amet.</p>

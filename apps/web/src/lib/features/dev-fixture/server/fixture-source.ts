@@ -7,11 +7,15 @@ export interface FixtureSource extends DialogItemSource {
   reset(): void;
   /** Makes `load` return `count` related work rows for the id. */
   setRelated(id: string, count: number): void;
+  /** Makes the item with the id (or the work row with that id) carry a change's cost. */
+  setCostTarget(id: string, target: CostTarget): void;
   /** Number of `load` calls since creation or the last `reset`. */
   loads(): number;
   /** Current number of active watchers. */
   watchers(): number;
 }
+
+export type CostTarget = { projectId: string; changeId: string };
 
 const PARAGRAPHS = 60;
 
@@ -27,6 +31,7 @@ export function createFixtureSource(): FixtureSource {
   const versions = new Map<string, number>();
   const removed = new Set<string>();
   const related = new Map<string, number>();
+  const targets = new Map<string, CostTarget>();
   let loadCalls = 0;
   const watchers = new Map<string, Set<() => void>>();
 
@@ -39,6 +44,13 @@ export function createFixtureSource(): FixtureSource {
     async load(id): Promise<ItemView | null> {
       loadCalls++;
       if (removed.has(id)) return null;
+      const workCount = related.get(id) ?? 0;
+      const workCosts = Array.from({ length: workCount }, (_, n) => {
+        const rowId = `${id}-rel${n + 1}`;
+        const target = targets.get(rowId);
+        return target === undefined ? [] : [{ id: rowId, ...target }];
+      }).flat();
+      const cost = targets.get(id);
       return {
         ref: { kind: "fixture", id },
         title: `Fixture ${id}`,
@@ -50,7 +62,11 @@ export function createFixtureSource(): FixtureSource {
           ),
           origin: [row(`${id}-origin`, `Origin ${id}`)],
         },
-        body: { paragraphs: PARAGRAPHS },
+        body: {
+          paragraphs: PARAGRAPHS,
+          ...(cost === undefined ? {} : { cost }),
+          ...(workCosts.length === 0 ? {} : { workCosts }),
+        },
       };
     },
     watch(id, onChange) {
@@ -76,7 +92,11 @@ export function createFixtureSource(): FixtureSource {
       removed.clear();
       versions.clear();
       related.clear();
+      targets.clear();
       loadCalls = 0;
+    },
+    setCostTarget(id, target) {
+      targets.set(id, target);
     },
     setRelated(id, count) {
       related.set(id, count);
