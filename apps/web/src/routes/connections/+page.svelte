@@ -1,6 +1,5 @@
 <script lang="ts">
   import { ConnectDialog, ConnectionsList } from "#lib/features/connections/index.ts";
-  import { EnvironmentStatus } from "#lib/features/environment/index.ts";
 </script>
 
 <main class="flex flex-col gap-4 p-6">
@@ -13,8 +12,5 @@
     {#snippet pending()}
       <p class="text-muted-foreground">Loading connections…</p>
     {/snippet}
-  </svelte:boundary>
-  <svelte:boundary>
-    <EnvironmentStatus />
   </svelte:boundary>
 </main>

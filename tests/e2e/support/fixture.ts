@@ -23,6 +23,7 @@ type SeedArg =
   | { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] }
   | { behaviour: string }
   | { modelId: string }
+  | { count: number }
   | { gitVersion: string | null };
 
 export type FixtureCounters = {
@@ -228,4 +229,8 @@ export async function fixtureCounters(page: Page): Promise<FixtureCounters> {
     }),
     await seed(page, "fixtureCounters"),
   );
+}
+
+export async function seedProjects(page: Page, count: number): Promise<void> {
+  await seed(page, "seedProjects", { count });
 }

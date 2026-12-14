@@ -27,6 +27,7 @@ import {
   seedConnectionSchema,
   seedEnvironmentSchema,
   seedOrchestratorModelSchema,
+  seedProjectsSchema,
   seedRepositoriesSchema,
 } from "../schemas/seed.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
@@ -61,6 +62,20 @@ export const seedProject = command(async () => {
   );
   if (existing === undefined) throw new Error("seeded project vanished");
   return existing.id;
+});
+
+/** Stores `count` projects (`acme/bulk-<n>`) without cloning them, for list-size checks. */
+export const seedProjects = command(seedProjectsSchema, async ({ count }) => {
+  const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
+  for (let n = 1; n <= count; n += 1) {
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: `bulk-${n}` },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok && added.error.code !== "project-exists") throw new Error(added.error.message);
+  }
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {

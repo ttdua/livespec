@@ -2,6 +2,10 @@ import {
   array,
   literal,
   boolean,
+  integer,
+  maxValue,
+  minValue,
+  number,
   maxLength,
   minLength,
   nullable,
@@ -57,4 +61,8 @@ export const seedOrchestratorModelSchema = object({ modelId: text });
 
 export const seedEnvironmentSchema = object({
   gitVersion: nullable(pipe(string(), maxLength(100))),
+});
+
+export const seedProjectsSchema = object({
+  count: pipe(number(), integer(), minValue(1), maxValue(50)),
 });

@@ -8,7 +8,7 @@ import { launchServer, remoteUrl, waitFor } from "../../support/web-binary.ts";
 
 setDefaultTimeout(60_000);
 
-const GREETING = "src/routes/greeting.remote.ts";
+const PROJECTS = "src/lib/features/projects/remote/projects.remote.ts";
 const TELEMETRY = "src/routes/telemetry.remote.ts";
 const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
 /** Distinctive argument values that must never reach a span or a log line. */
@@ -55,9 +55,9 @@ test("remote calls and live streams reach the ingest under their function names"
     const { base } = server;
     const origin = new URL(base).origin;
 
-    const greetingUrl = remoteUrl(base, GREETING, "getGreeting");
-    const greeting = await fetch(greetingUrl);
-    expect((await jsonRecord(greeting)).type).toBe("result");
+    const projectsUrl = remoteUrl(base, PROJECTS, "getProjects");
+    const projects = await fetch(projectsUrl);
+    expect((await jsonRecord(projects)).type).toBe("result");
 
     const failing = await fetch(remoteUrl(base, TELEMETRY, "raiseTestError"), {
       method: "POST",
@@ -100,15 +100,15 @@ test("remote calls and live streams reach the ingest under their function names"
     const names = transactions(items).map((i) => i.payload.transaction);
 
     // A remote call is named by its function, under the request span, with no argument.
-    const greetingRoot = requestTransaction(items, `GET ${greetingUrl.pathname}`);
-    expect(greetingRoot, `transactions: ${names.join(", ")}`).toBeDefined();
-    const greetingSpan = spansOf(greetingRoot?.payload ?? {}).find(
-      (s) => s.description === `remote:${GREETING}/getGreeting`,
+    const projectsRoot = requestTransaction(items, `GET ${projectsUrl.pathname}`);
+    expect(projectsRoot, `transactions: ${names.join(", ")}`).toBeDefined();
+    const projectsSpan = spansOf(projectsRoot?.payload ?? {}).find(
+      (s) => s.description === `remote:${PROJECTS}/getProjects`,
     );
-    expect(greetingSpan).toMatchObject({
+    expect(projectsSpan).toMatchObject({
       op: "http.server.remote",
       status: "ok",
-      parent_span_id: traceOf(greetingRoot?.payload ?? {}).span_id,
+      parent_span_id: traceOf(projectsRoot?.payload ?? {}).span_id,
     });
 
     // A failing call records an error status on its remote span.

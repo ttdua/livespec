@@ -63,6 +63,18 @@ async function setup(opts: { models?: string[] } = {}) {
     defaultBranch: "trunk",
     private: false,
   });
+  forge.addRepository({
+    repo: { host: "github.com", owner: "acme", name: "site" },
+    defaultBranch: "main",
+    private: false,
+    permissions: { push: false },
+  });
+  forge.addRepository({
+    repo: { host: "github.com", owner: "acme", name: "tracker" },
+    defaultBranch: "main",
+    private: false,
+    permissions: { issues: false },
+  });
   const search = createRepositorySearch({
     connections: { get: async (ref) => (ref === REF ? ok(connection) : fail()) },
     factories: {
@@ -135,6 +147,22 @@ describe("addProject", () => {
     const t = await setup();
     const r = await addProject(t.addDeps, { ...input, repository: "acme/missing" });
     expect(!r.ok && r.error.issues[0]?.path).toBe("repository");
+    expect(t.started).toHaveLength(0);
+  });
+
+  test("a repository without push access is refused and names the permission", async () => {
+    const t = await setup();
+    const r = await addProject(t.addDeps, { ...input, repository: "acme/site" });
+    expect(!r.ok && r.error.issues[0]?.path).toBe("repository");
+    expect(!r.ok && r.error.issues[0]?.message).toContain("push");
+    expect(t.started).toHaveLength(0);
+    expect(await t.projects.list()).toHaveLength(0);
+  });
+
+  test("a repository without issue access is refused and names the permission", async () => {
+    const t = await setup();
+    const r = await addProject(t.addDeps, { ...input, repository: "acme/tracker" });
+    expect(!r.ok && r.error.issues[0]?.message).toContain("issues");
     expect(t.started).toHaveLength(0);
   });
 

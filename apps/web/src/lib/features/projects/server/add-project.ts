@@ -3,6 +3,7 @@ import type { AccountRef, ForgeConnections } from "@livespec/forge";
 import type { OrchestratorModel } from "@livespec/model-pools";
 import type { Project, ProjectService } from "@livespec/projects";
 import type { CloneJobs } from "./clone-jobs.ts";
+import { permissionState } from "./permission-state.ts";
 import type { RepositorySearch } from "./repository-search.ts";
 
 export type AddProjectInput = {
@@ -61,6 +62,10 @@ export async function addProject(deps: AddProjectDeps, input: AddProjectInput): 
   if (!listed.ok) return fail("repository", forgeMessage(listed.error.code));
   if (listed.value === undefined) {
     return fail("repository", "This connection cannot reach that repository.");
+  }
+  const permission = permissionState(listed.value);
+  if (!permission.selectable) {
+    return fail("repository", `Missing ${permission.missing.join(" and ")} access.`);
   }
   const { host } = connection.value;
   const added = await deps.projects.add({
