@@ -30,11 +30,11 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Add `remote/specs.remote.ts` with `getSpecs` (`query`, shell `projectIdSchema`, 404 "Project not found" through the guard) and `watchSpecs` (`query.live`, app scope); it lands with its importer so `tests/repo/remote-files.test.ts` stays green
-- [ ] 4.2 Add `hooks/use-specs.svelte.ts` (reads `getSpecs`, watches `watchSpecs`, refreshes on version change) and `hooks/use-glossary-search.svelte.ts`
-- [ ] 4.3 Add page section components and replace the placeholder in `apps/web/src/routes/projects/[project]/specs/+page.svelte`; rows open dialogs through `getDialogStack().open`
-- [ ] 4.4 Add one main panel component per kind (content, badges, history) and register the six kinds in `apps/web/src/routes/dialog-kinds.ts`
-- [ ] 4.5 Run `bun run check`; fix violations without suppressions
+- [x] 4.1 Add `remote/specs.remote.ts` with `getSpecs` (`query`, shell `projectIdSchema`, 404 "Project not found" through the guard) and `watchSpecs` (`query.live`, app scope); it lands with its importer so `tests/repo/remote-files.test.ts` stays green
+- [x] 4.2 Add `hooks/use-specs.svelte.ts` (reads `getSpecs`, watches `watchSpecs`, refreshes on version change) and `hooks/use-glossary-search.svelte.ts`
+- [x] 4.3 Add page section components and replace the placeholder in `apps/web/src/routes/projects/[project]/specs/+page.svelte`; rows open dialogs through `getDialogStack().open`
+- [x] 4.4 Add one main panel component per kind (content, badges, history) and register the six kinds in `apps/web/src/routes/dialog-kinds.ts`
+- [x] 4.5 Run `bun run check`; fix violations without suppressions
 
 ## 5. Dev fixture seeding and technical checks
 
