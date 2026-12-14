@@ -26,14 +26,14 @@ Blocked by: 1
 
 Blocked by: 1, 3
 
-- [ ] 4.1 `environment` server: `EnvironmentProbe` port, Bun adapter, pure `environmentReport(output, platform)` (ok, missing, too-old; `brew` on darwin, `apt-get` on linux, no command elsewhere); tests in `tests/web/environment/`
-- [ ] 4.2 `connections` server: `ConnectionsView` (`list` with the event version, `accounts`, `connect` that keeps the connection when only the check fails, `check`); tests in `tests/web/connections/` on `@livespec/forge/testing` fakes
-- [ ] 4.3 `projects` server: `RepositorySearch` (forge through the factories, literal case-insensitive match, 50 max, 5-minute `Clock` cache, `invalidate(connection)`), pure `permissionState(repo)`, default-branch lookup from the cache; tests in `tests/web/projects/`
-- [ ] 4.4 `projects` server clone units: `CloneJobStore`, `cloneUrl`, `runCloneJob`, `subscribeCloneProgress`, `CloneJobs` facade; tests with `InMemoryGit`, a pausing git test double, fake bus, clock and logger
-- [ ] 4.5 `projects` server: `addProject(deps, input)` (model must be in the orchestrator pool, branch from the cached listing, issue path mapping to `connection`, `repository`, `model`, start the job); tests
-- [ ] 4.6 Live helper: add `watchAppEvents` next to `watchEvents` (`lib/server/live/watch-events.ts`), test in `tests/web/live/`
-- [ ] 4.7 Composition: tokens and app-scope bindings for the probe, `ConnectionsView`, `RepositorySearch` and `CloneJobs`; `RepoWorkspace` built with `bus`, `clock`, `ids`; `AppAdapters` gains `environment` and `forgeFactories?`; `composeApp` gains `forgeFactories?`, `git?`, `environment?`, `modelRegistry?`; wiring test `Clone publishes progress` in `tests/web/composition/`
-- [ ] 4.8 Integration test in `tests/web/projects/`: `runCloneJob` with a Gitea connection whose base URL is the local authenticated `http:` git server and a `RepoWorkspace` built with `schemes: ["http:"]` clones into `<root>/<owner>/<name>`; `remote.origin.url` equals the server URL without credentials; no log record or event contains the token
+- [x] 4.1 `environment` server: `EnvironmentProbe` port, Bun adapter, pure `environmentReport(output, platform)` (ok, missing, too-old; `brew` on darwin, `apt-get` on linux, no command elsewhere); tests in `tests/web/environment/`
+- [x] 4.2 `connections` server: `ConnectionsView` (`list` with the event version, `accounts`, `connect` that keeps the connection when only the check fails, `check`); tests in `tests/web/connections/` on `@livespec/forge/testing` fakes
+- [x] 4.3 `projects` server: `RepositorySearch` (forge through the factories, literal case-insensitive match, 50 max, 5-minute `Clock` cache, `invalidate(connection)`), pure `permissionState(repo)`, default-branch lookup from the cache; tests in `tests/web/projects/`
+- [x] 4.4 `projects` server clone units: `CloneJobStore`, `cloneUrl`, `runCloneJob`, `subscribeCloneProgress`, `CloneJobs` facade; tests with `InMemoryGit`, a pausing git test double, fake bus, clock and logger
+- [x] 4.5 `projects` server: `addProject(deps, input)` (model must be in the orchestrator pool, branch from the cached listing, issue path mapping to `connection`, `repository`, `model`, start the job); tests
+- [x] 4.6 Live helper: add `watchAppEvents` next to `watchEvents` (`lib/server/live/watch-events.ts`), test in `tests/web/live/`
+- [x] 4.7 Composition: tokens and app-scope bindings for the probe, `ConnectionsView`, `RepositorySearch` and `CloneJobs`; `RepoWorkspace` built with `bus`, `clock`, `ids`; `AppAdapters` gains `environment` and `forgeFactories?`; `composeApp` gains `forgeFactories?`, `git?`, `environment?`, `modelRegistry?`; wiring test `Clone publishes progress` in `tests/web/composition/`
+- [x] 4.8 Integration test in `tests/web/projects/`: `runCloneJob` with a Gitea connection whose base URL is the local authenticated `http:` git server and a `RepoWorkspace` built with `schemes: ["http:"]` clones into `<root>/<owner>/<name>`; `remote.origin.url` equals the server URL without credentials; no log record or event contains the token
 
 ## 5. Switchable dev fixtures
 
