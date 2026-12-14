@@ -324,8 +324,8 @@
 **user-journeys**
 - Journey names a living scenario → `tests/repo/journeys.test.ts` (existing + Task 3)
 - Journey of an active change → `tests/repo/journeys.test.ts` (Task 3)
-- Actions through the agent, results through expect → `tests/repo/journeys.test.ts` checker (existing)
-- Seed does not operate the UI → `tests/repo/journeys.test.ts` checker (existing)
+- Actions through the agent, results through expect → `tests/repo/journeys.test.ts` "journeys name living scenarios once, use no agent.assert, and seed only via fixtures" and "checker rejects agent.assert/waitFor/extract" (existing)
+- Seed does not operate the UI → `tests/repo/journeys.test.ts` "checker rejects seed helpers calling other fixture functions" and "checker accepts a seed helper calling seedUsage"
 - Usage is seeded through the fixture → `tests/repo/journeys.test.ts` (Task 3)
 
 **ui-usage** (journeys in Task 8 per the matrix above; others:)
