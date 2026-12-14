@@ -5,7 +5,7 @@ import {
   buildModeRequest,
   context,
   SESSION,
-  ref,
+  rulesSession,
   scoringRequest,
   sessionAnswer,
   sessionRequest,
@@ -18,7 +18,7 @@ const effortRequest: EffortDecisionRequest = {
   offeredEfforts: ["low"],
   context: "",
 };
-const rules = () => ({ model: ref("m2"), effort: "low" as const, reason: "rules" });
+const rules = () => rulesSession();
 
 describe("tracing and logs", () => {
   test("session span names the answering entry", async () => {

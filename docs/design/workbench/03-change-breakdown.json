@@ -448,7 +448,10 @@
    "session-pool",
    "inputs-remote-ready",
    "ui-shell-dialogs-remote-ready",
-   "user-journeys"
+   "user-journeys",
+   "shaping",
+   "units-and-evidence",
+   "ui-usage"
   ]
  ],
  [

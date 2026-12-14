@@ -3,6 +3,7 @@ import type {
   Async,
   ChangeId,
   Clock,
+  DomainError,
   Effort,
   EventBus,
   IdGenerator,
@@ -12,6 +13,7 @@ import type {
   Priority,
   ProjectId,
   ProjectMode,
+  Result,
   SessionId,
   SessionRole,
   ShapingId,
@@ -19,7 +21,7 @@ import type {
   UsagePort,
 } from "@livespec/contracts";
 import type { DeciderList } from "@livespec/decider-system-one/server";
-import type { Work } from "@livespec/decider";
+import type { RulesSessionDecision, SessionRulesInput, Work } from "@livespec/decider";
 import type {
   Input,
   InputDelivery as InputDeliveryService,
@@ -115,8 +117,14 @@ export type SessionPoolDeps = {
   >;
   readonly deciders: Pick<DeciderList, "decideSession" | "decideEffort">;
   readonly projects: {
-    settings(p: ProjectId): Promise<{ mode: ProjectMode; frontier: boolean }>;
+    settings(
+      p: ProjectId,
+    ): Promise<{ mode: ProjectMode; frontier: boolean; allowTierDown: boolean }>;
   };
+  /** Test seam; defaults to `decideSessionByRules`. */
+  readonly sessionRules?: (
+    input: SessionRulesInput,
+  ) => Result<RulesSessionDecision, DomainError<"no-candidate">>;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;
   readonly delivery: Pick<InputDeliveryService, "deliver" | "requeue" | "watch" | "transfer">;
   readonly mcp: Pick<McpLibrary, "reportRuntimeTools" | "planSession">;

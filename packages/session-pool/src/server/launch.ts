@@ -1,5 +1,12 @@
 import { errorName } from "../error-name.ts";
-import { domainError, err, ok, type DomainError, type SessionId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  type AgentId,
+  type DomainError,
+  type SessionId,
+} from "@livespec/contracts";
 import { isLive } from "../domain/session.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { appendUpdate } from "./activity-log.ts";
@@ -32,11 +39,26 @@ async function created(core: PoolCore, rec: SessionRecord): Promise<void> {
   core.kick();
 }
 
+/** One warning per session, however often the launch is retried. */
+async function warnLeftOut(
+  core: PoolCore,
+  rec: SessionRecord,
+  leftOut: readonly AgentId[],
+): Promise<void> {
+  if (leftOut.length === 0 || core.decisions.warnedReadOnly(rec.id)) return;
+  core.decisions.markWarnedReadOnly(rec.id);
+  await appendUpdate(core, rec, {
+    kind: "warning",
+    message: `agent ${leftOut.join(", ")} cannot run read-only roles`,
+  });
+}
+
 /** The decision of this launch: kept from an earlier wait, or asked once and kept. */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
   const kept = core.decisions.decision(rec.id);
   if (kept !== undefined) return kept;
-  const decided = await decideLaunch(core, rec);
+  const { decided, leftOut } = await decideLaunch(core, rec);
+  await warnLeftOut(core, rec, leftOut);
   if (decided !== undefined) core.decisions.keepDecision(rec.id, decided);
   return decided;
 }

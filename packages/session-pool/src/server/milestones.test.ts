@@ -21,7 +21,7 @@ const answer = (effort: string) =>
   bed.decider.answerNext("effort", { effort, reason: "milestone" });
 
 async function mainOn(models: Parameters<typeof createBed>[0]) {
-  bed = await createBed(models);
+  bed = await createBed({ tier: "deep", ...models });
   bed.decider.answerNext("session", {
     model: { agentId: "agent-a", modelId: "model-a" },
     effort: "medium",

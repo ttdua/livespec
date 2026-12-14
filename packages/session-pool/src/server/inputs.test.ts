@@ -10,7 +10,7 @@ afterEach(async () => {
 
 describe("input delivery", () => {
   test("Input reaches a running session at its next step", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const id = await openIdle(bed, mainRequest());
     const first = await enqueueOk(bed, id, "instruction", "start");
     await until(async () => (await stateOf(bed, id)) === "running");

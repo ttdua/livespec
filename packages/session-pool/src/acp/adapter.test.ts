@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
+import { profileFor } from "../domain/profiles.ts";
 import { bunSpawner } from "./process.ts";
 import type { AgentProcess, AgentSpawner } from "./protocol.ts";
 import { rig, until, type Rig } from "./test-support.ts";
@@ -81,13 +82,22 @@ describe("ACP adapter: creation", () => {
 
   test("an agent reporting another name than its profile adds a warning", async () => {
     const r = await open(
-      { configOptions: MODEL_OPTIONS, agentInfo: { name: "opencode" } },
-      { command: "pi-acp" },
+      { configOptions: MODEL_OPTIONS, agentInfo: { name: "Antigravity ACP Server" } },
+      { command: "opencode" },
     );
     await r.sessions.create(r.request("s1"));
     const updates = r.watch(idOf("session", "s1"));
-    expect(warnings(updates).join()).toContain("pi");
     expect(warnings(updates).join()).toContain("opencode");
+    expect(warnings(updates).join()).toContain("Antigravity ACP Server");
+  });
+
+  test("an agent reporting its profile's name adds no warning", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, agentInfo: { name: "OpenCode" } },
+      { command: "opencode" },
+    );
+    await r.sessions.create(r.request("s1"));
+    expect(warnings(r.watch(idOf("session", "s1")))).toEqual([]);
   });
 
   test("Model and effort are selected by category", async () => {
@@ -330,5 +340,151 @@ describe("setup failure logging", () => {
     const text = JSON.stringify(r.logs);
     expect(text).toContain('"code":"failed"');
     expect(text).not.toContain("b/unlisted");
+  });
+});
+
+const CLAUDE_MODES = { current: "auto", available: ["default", "auto", "bypassPermissions"] };
+const ids = { s1: idOf("session", "s1") };
+
+describe("ACP adapter: session mode", () => {
+  test("Claude runs without asking", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, modes: CLAUDE_MODES },
+      { command: "claude-agent-acp" },
+    );
+    const created = await r.sessions.create(r.request("s1", { effort: "high" }));
+    expect(created.ok).toBe(true);
+    const order = r
+      .received()
+      .map((x) => x.method)
+      .filter((m) => m === "session/set_mode" || m === "session/set_config_option");
+    expect(order[0]).toBe("session/set_mode");
+    expect(order.length).toBeGreaterThan(1);
+    expect(r.received("session/set_mode")[0]?.params).toMatchObject({
+      modeId: "bypassPermissions",
+    });
+  });
+
+  test("mode equal sends nothing", async () => {
+    const r = await open(
+      {
+        configOptions: MODEL_OPTIONS,
+        modes: { current: "bypassPermissions", available: CLAUDE_MODES.available },
+      },
+      { command: "claude-agent-acp" },
+    );
+    await r.sessions.create(r.request("s1"));
+    expect(r.received("session/set_mode")).toEqual([]);
+  });
+
+  test("Mode not offered", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, modes: { current: "default", available: ["default"] } },
+      { command: "claude-agent-acp" },
+    );
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(true);
+    expect(r.received("session/set_mode")).toEqual([]);
+    expect(warnings(r.watch(ids.s1)).join()).toContain("bypassPermissions");
+  });
+
+  test("an answer without modes warns", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "claude-agent-acp" });
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(true);
+    expect(warnings(r.watch(ids.s1)).join()).toContain("bypassPermissions");
+  });
+
+  test("set_mode error keeps the session", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, modes: CLAUDE_MODES, setModeError: true },
+      { command: "claude-agent-acp" },
+    );
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(true);
+    expect(warnings(r.watch(ids.s1)).join()).toContain("bypassPermissions");
+  });
+
+  test("a profile without a mode never sets one", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, modes: CLAUDE_MODES });
+    await r.sessions.create(r.request("s1"));
+    expect(r.received("session/set_mode")).toEqual([]);
+  });
+
+  test("an exit while setting the mode fails the session", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, modes: CLAUDE_MODES, exitDuring: "session/set_mode" },
+      { command: "claude-agent-acp" },
+    );
+    const created = await r.sessions.create(r.request("s1"));
+    expect(created.ok).toBe(false);
+  });
+});
+
+describe("ACP adapter: profiles", () => {
+  test("Pool and adapter agree", async () => {
+    const seen: string[] = [];
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      {
+        forAgent: (a) => {
+          seen.push(a.id);
+          return profileFor({ command: "pi-acp", args: [] });
+        },
+      },
+    );
+    await r.sessions.create(r.request("s1", { excludeTools: ["write"] }));
+    expect(seen).toEqual(["fake"]);
+    expect(r.received("session/new")[0]?.params).toMatchObject({
+      _meta: { piAcp: { excludeTools: ["write"] } },
+    });
+  });
+
+  test("Profile variables override the daemon's", async () => {
+    const daemon = '{"x":1}';
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { command: "opencode", env: { OPENCODE_CONFIG_CONTENT: daemon } },
+    );
+    await r.sessions.create(r.request("s1", { role: "reviewer" }));
+    const own = '{"permission":{"edit":"ask"}}';
+    expect(r.spawned[0]?.env.OPENCODE_CONFIG_CONTENT).toBe(own);
+    const debug = r.logs.filter((l) => l.level === "debug");
+    expect(debug.map((l) => l.fields)).toContainEqual({ variable: "OPENCODE_CONFIG_CONTENT" });
+    const all = JSON.stringify(r.logs);
+    expect(all).not.toContain(daemon);
+    expect(all).not.toContain("permission");
+  });
+
+  test("opencode implementer keeps its defaults", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "opencode" });
+    await r.sessions.create(r.request("s1"));
+    expect(r.spawned[0]?.env.OPENCODE_CONFIG_CONTENT).toBeUndefined();
+  });
+
+  test("pi reviewer excludes write tools", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "pi-acp" });
+    await r.sessions.create(r.request("s1", { role: "reviewer", excludeTools: ["edit", "write"] }));
+    expect(r.received("session/new")[0]?.params).toMatchObject({
+      _meta: { piAcp: { excludeTools: ["edit", "write"] } },
+    });
+  });
+
+  test("Claude reviewer has no edit tools", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "claude-agent-acp" });
+    await r.sessions.create(r.request("s1", { role: "reviewer", excludeTools: ["edit", "write"] }));
+    expect(r.received("session/new")[0]?.params).toMatchObject({
+      _meta: {
+        claudeCode: {
+          options: { disallowedTools: ["Edit", "MultiEdit", "NotebookEdit", "Write"] },
+        },
+      },
+    });
+  });
+
+  test("Claude implementer has every tool", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { command: "claude-agent-acp" });
+    await r.sessions.create(r.request("s1"));
+    expect(JSON.stringify(r.received("session/new")[0]?.params)).not.toContain("disallowedTools");
   });
 });

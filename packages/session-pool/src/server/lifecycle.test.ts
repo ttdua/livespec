@@ -24,7 +24,12 @@ const running = async (id: Parameters<typeof stateOf>[1]) => {
 
 describe("interrupt and stop", () => {
   test("Interrupt stops subagents", async () => {
-    bed = await createBed();
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+    });
     const main = await openIdle(bed, mainRequest());
     const sub = await openIdle(bed, scoutRequest());
     await running(main);
@@ -36,7 +41,7 @@ describe("interrupt and stop", () => {
   });
 
   test("Interrupt of an idle session does nothing", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const main = await openIdle(bed, mainRequest());
     expect((await bed.pool.interrupt(main)).ok).toBe(true);
     expect(await stateOf(bed, main)).toBe("idle");
@@ -96,7 +101,7 @@ describe("interrupt and stop", () => {
   });
 
   test("Replace moves unread Inputs", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const old = await openIdle(bed, mainRequest());
     await running(old);
     const token = tokenOf(bed, old);

@@ -26,7 +26,7 @@ export function describeHolderSourceContract(
     const project = idOf("project", "p1");
     const held: readonly Holder[] = [
       { kind: "change", id: "c1", title: "Add x" },
-      { kind: "shaping", id: "s1" },
+      { kind: "shaping", id: "s1", title: "Shape y" },
     ];
 
     test("a project without holders gives []", async () => {

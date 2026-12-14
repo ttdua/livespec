@@ -7,7 +7,8 @@ export type EffortLevelInput = {
   readonly answered: Effort;
   readonly params: EffortParameters;
   readonly offered: readonly Effort[];
-  readonly current: Effort;
+  /** Absent: a first decision, no lowering check. */
+  readonly current?: Effort;
 };
 
 function band(score: number, p: EffortParameters): RankedEffort {
@@ -39,6 +40,7 @@ export function effortLevel(input: EffortLevelInput): { level: Effort; score?: n
   const { score, answered, params, offered, current } = input;
   if (score === undefined) return { level: answered };
   const mapped = nearestOffered(band(score, params), offered);
+  if (current === undefined) return { level: mapped, score };
   const comparable: RankedEffort =
     isRanked(current) && offered.includes(current) ? current : "xhigh";
   if (!isRanked(mapped) || EFFORT_RANK[mapped] >= EFFORT_RANK[comparable])

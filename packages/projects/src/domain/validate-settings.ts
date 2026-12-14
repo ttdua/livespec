@@ -59,6 +59,7 @@ const PROJECT_CHECKS: ReadonlyMap<string, Apply<ProjectDraft>> = new Map([
   projectField("orchestratorModel", model),
   projectField("mode", oneOf(PROJECT_MODES)),
   projectField("frontier", bool),
+  projectField("allowTierDown", bool),
   projectField("planGate", oneOf(PLAN_GATES)),
   projectField("dependencyBlock", oneOf(DEPENDENCY_BLOCKS)),
   projectField("specConcurrency", oneOf(SPEC_CONCURRENCIES)),
@@ -161,7 +162,14 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
   if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   const checked = checkEntries<ProjectDraft>(c, "settings", value, PROJECT_CHECKS, {});
-  requireKeys(c, "settings", value, PROJECT_CHECKS.keys());
+  // Rows written before allowTierDown existed omit it; they read as the default (false).
+  requireKeys(
+    c,
+    "settings",
+    value,
+    [...PROJECT_CHECKS.keys()].filter((key) => key !== "allowTierDown"),
+  );
+  const allowTierDown = checked.allowTierDown ?? false;
   const { connection, orchestratorModel, mode, frontier, planGate } = checked;
   const { dependencyBlock, specConcurrency, workflowPack } = checked;
   // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
@@ -183,6 +191,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
     orchestratorModel,
     mode,
     frontier,
+    allowTierDown,
     planGate,
     dependencyBlock,
     specConcurrency,

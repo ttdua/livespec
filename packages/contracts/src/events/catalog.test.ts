@@ -13,6 +13,9 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "project.removed": { repo: { host: "h", owner: "o", name: "n" } },
   "shaping.opened": { shapingId },
   "shaping.approved": { shapingId, changeIds: [changeId] },
+  "shaping.activated": { shapingId },
+  "shaping.declined": { shapingId },
+  "shaping.step-recorded": { shapingId, step: "findings-recorded" },
   "change.created": { changeId, name: "x", shapingId },
   "change.started": { changeId },
   "change.paused": { changeId },
@@ -108,6 +111,9 @@ function describeType(e: DomainEvent): string {
     case "project.removed":
     case "shaping.opened":
     case "shaping.approved":
+    case "shaping.activated":
+    case "shaping.declined":
+    case "shaping.step-recorded":
     case "change.created":
     case "change.started":
     case "change.paused":
@@ -153,12 +159,15 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 42 types in catalog order without duplicates", () => {
+  test("lists the 45 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "project.removed",
       "shaping.opened",
       "shaping.approved",
+      "shaping.activated",
+      "shaping.declined",
+      "shaping.step-recorded",
       "change.created",
       "change.started",
       "change.paused",
@@ -198,7 +207,34 @@ describe("event catalog", () => {
       "project.clone-finished",
       "session.activity",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(42);
+    expect(new Set(EVENT_TYPES).size).toBe(45);
+  });
+
+  test("Shaping lifecycle events", () => {
+    const envelope = {
+      id: idOf("event", "event-shaping"),
+      occurredAt: new Date("2026-01-01T00:00:00Z"),
+      projectId: idOf("project", "project-1"),
+    };
+    const activated: DomainEvent = {
+      ...envelope,
+      type: "shaping.activated",
+      payload: { shapingId },
+    };
+    const declined: DomainEvent = {
+      ...envelope,
+      type: "shaping.declined",
+      payload: { shapingId },
+    };
+    const step: DomainEvent = {
+      ...envelope,
+      type: "shaping.step-recorded",
+      payload: { shapingId, step: "findings-recorded" },
+    };
+    expect(activated.payload.shapingId).toBe(shapingId);
+    expect(declined.payload.shapingId).toBe(shapingId);
+    expect(step.payload.step).toBe("findings-recorded");
+    expect(EVENT_TYPES).toContain("shaping.step-recorded");
   });
 
   test("Request round events", () => {
@@ -342,6 +378,17 @@ describe("event catalog", () => {
     expect(locks.payload).toEqual({ changeId });
     expect(EVENT_TYPES).toContain("doc.delta-changed");
     expect(EVENT_TYPES).toContain("doc.locks-changed");
+  });
+
+  test("decider.decided carries an optional tier", () => {
+    const withTier: EventPayloads["decider.decided"] = {
+      decision: "session",
+      entry: "jev",
+      failedEntries: [],
+      tier: { requested: "deep", used: "broad" },
+    };
+    expect(withTier.tier?.used).toBe("broad");
+    expect(samples["decider.decided"].tier).toBeUndefined();
   });
 
   test("workflow outcome events", () => {

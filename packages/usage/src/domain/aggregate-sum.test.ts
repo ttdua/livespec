@@ -142,3 +142,24 @@ describe("the generated data covers every cost status", () => {
     expect(model.has("unpriced")).toBe(true);
   });
 });
+
+describe("Rows equal the sum of their sub-rows", () => {
+  const records = generate(1000);
+  const result = aggregate(records, costOfRecord, "day", TZ, "provider");
+
+  test("every row's stack adds up to the row", () => {
+    for (const row of result.rows) {
+      const stack = row.stack ?? [];
+      const subCost = sumCosts(stack.flatMap((s) => expand(s.cost)));
+      expect(subCost).toEqual(row.cost);
+      for (const kind of ["input", "output", "cacheRead", "cacheWrite"] as const) {
+        expect(stack.reduce((n, s) => n + s.tokens[kind], 0)).toBe(row.tokens[kind]);
+      }
+      expect(stack.reduce((n, s) => n + s.records, 0)).toBe(row.records);
+    }
+  });
+
+  test("the total equals the sum of the rows", () => {
+    expect(result.total.records).toBe(result.rows.reduce((n, r) => n + r.records, 0));
+  });
+});

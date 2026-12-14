@@ -39,6 +39,28 @@ describe("ACP adapter: resume", () => {
     ]);
   });
 
+  test("Mode is set again on resume", async () => {
+    const r = await open(
+      {
+        capabilities: { resume: true },
+        configOptions: OPTIONS,
+        modes: { current: "default", available: ["default", "bypassPermissions"] },
+      },
+      { command: "claude-agent-acp" },
+    );
+    const resumed = await r.sessions.resume({ ...r.request("s1"), agentSessionId: "stored-1" });
+    expect(resumed.ok).toBe(true);
+    const order = r
+      .received()
+      .map((x) => x.method)
+      .filter((m) => m === "session/resume" || m === "session/set_mode");
+    expect(order).toEqual(["session/resume", "session/set_mode"]);
+    expect(r.received("session/set_mode")[0]?.params).toMatchObject({
+      sessionId: "stored-1",
+      modeId: "bypassPermissions",
+    });
+  });
+
   test("resume is preferred over load", async () => {
     const r = await open(
       {

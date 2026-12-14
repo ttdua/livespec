@@ -1,6 +1,7 @@
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
-import type { SessionRole } from "@livespec/contracts";
+import type { Logger, SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
+import type { ProjectService } from "@livespec/projects";
 import { createInputDelivery, type InputsDeps } from "@livespec/inputs";
 import { CORE_SKILLS, coreSkillName } from "@livespec/prompts";
 import { errorName, profileFor } from "@livespec/session-pool";
@@ -17,6 +18,7 @@ import {
   sqliteSessionRepository,
   systemTimers,
   type CoreSkillPaths,
+  type SessionPoolDeps,
   type SessionPool,
 } from "@livespec/session-pool/server";
 import { contentHash, type Materialiser } from "@livespec/skills";
@@ -62,6 +64,22 @@ export function coreSkillPaths(materialiser: Materialiser): CoreSkillPaths {
   };
 }
 
+/** The launch's view of a project's settings; a failed lookup yields the defaults. */
+export function projectSettingsOf(
+  projects: Pick<ProjectService, "get">,
+  logger: Logger,
+): SessionPoolDeps["projects"]["settings"] {
+  return async (id) => {
+    const found = await projects.get(id);
+    if (!found.ok) {
+      logger.warn("project settings unavailable, using defaults", { code: found.error.code });
+      return { mode: "standard", frontier: false, allowTierDown: false };
+    }
+    const { mode, frontier, allowTierDown } = found.value.settings.value;
+    return { mode, frontier, allowTierDown };
+  };
+}
+
 function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
@@ -71,17 +89,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     port: r.resolve(AgentSessionsToken),
     pools: r.resolve(ModelPoolsToken),
     deciders: r.resolve(DeciderListToken),
-    projects: {
-      settings: async (id) => {
-        const found = await projects.get(id);
-        if (!found.ok) {
-          logger.warn("project settings unavailable, using defaults", { code: found.error.code });
-          return { mode: "standard", frontier: false };
-        }
-        const { mode, frontier } = found.value.settings.value;
-        return { mode, frontier };
-      },
-    },
+    projects: { settings: projectSettingsOf(projects, logger) },
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
@@ -90,7 +98,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     tokens: r.resolve(SessionTokensToken),
     usage: r.resolve(UsageToken),
     origin: r.resolve(McpOriginToken),
-    profiles: { forAgent: (agent) => profileFor(agent.command) },
+    profiles: { forAgent: (agent) => profileFor(agent) },
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
@@ -138,6 +146,7 @@ export function bindSessions(
             propagator: r.resolve(TracePropagatorToken),
             paths: nodePathResolver,
             logger: r.resolve(LoggerToken),
+            profiles: { forAgent: (agent) => profileFor(agent) },
           }),
         { dispose: (sessions) => sessions.disposeAll() },
       ),

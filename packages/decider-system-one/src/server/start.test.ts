@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { buildKit, context, sessionAnswer, sessionRequest, ref } from "../testing/service-kit.ts";
+import {
+  buildKit,
+  context,
+  rulesSession,
+  sessionAnswer,
+  sessionRequest,
+} from "../testing/service-kit.ts";
 import { defined } from "../testing/defined.ts";
 
-const rules = () => ({ model: ref("m2"), effort: "low" as const, reason: "rules" });
+const rules = () => rulesSession();
 const answer = { ...sessionAnswer };
 
 describe("start reservation", () => {

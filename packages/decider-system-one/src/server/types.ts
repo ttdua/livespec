@@ -6,6 +6,7 @@ import type {
   EventBus,
   IdGenerator,
   Logger,
+  ModelTier,
   Tracer,
   ChangeId,
   DomainError,
@@ -20,8 +21,9 @@ import type {
   SessionDecisionRequest,
   SessionId,
 } from "@livespec/contracts";
+import type { ModelRule, RulesSessionDecision } from "@livespec/decider";
 import type { DeciderEntry, DeciderStrategy, EntryDraft, EntryError } from "../domain/entry.ts";
-import type { DecisionRecord } from "../domain/records.ts";
+import type { DecisionRecord, SessionTierRule } from "../domain/records.ts";
 import type { DeciderStore } from "./ports.ts";
 import type { RedecisionInput } from "../domain/redecision.ts";
 
@@ -33,9 +35,11 @@ export type DecisionContext = RedecisionInput & {
   readonly mode: ProjectMode;
   readonly riskSignals: readonly string[];
   readonly supportedEfforts: readonly Effort[];
+  /** Absent means `false`: a session never moves below its requested tier. */
+  readonly allowTierDown?: boolean;
 };
 
-export type DecisionError = DomainError<"unavailable" | "store-failed">;
+export type DecisionError = DomainError<"unavailable" | "store-failed" | "no-candidate">;
 
 export type DecisionOutcome<T> = {
   readonly value: T;
@@ -56,6 +60,14 @@ export type EffortChoice = {
   readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
 };
 
+/** A session decision with the tier it used and the tier that was asked for. */
+export type SessionChoice = SessionDecision & {
+  readonly tier: ModelTier;
+  readonly requestedTier: ModelTier;
+  readonly tierScore?: number;
+  readonly rule: SessionTierRule | ModelRule;
+};
+
 export type DecisionResult<T> = Promise<Result<DecisionOutcome<T>, DecisionError>>;
 
 export type EntryPatch = Partial<Omit<EntryDraft, "id">>;
@@ -69,8 +81,8 @@ export interface DeciderList {
   decideSession(
     req: SessionDecisionRequest,
     ctx: DecisionContext,
-    rules: () => SessionDecision,
-  ): DecisionResult<SessionDecision>;
+    rules: () => Result<RulesSessionDecision, DomainError<"no-candidate">>,
+  ): DecisionResult<SessionChoice>;
   decideEffort(req: EffortDecisionRequest, ctx: DecisionContext): DecisionResult<EffortChoice>;
   decideBuildMode(
     req: BuildModeRequest,

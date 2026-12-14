@@ -1,0 +1,326 @@
+# shaping Specification
+
+## Purpose
+
+TBD
+
+## Requirements
+
+### Requirement: Shapings package
+The repository SHALL contain the workspace package `@livespec/shapings` at `packages/shapings`, following the workspace package conventions, with a root entry (domain types and rules, service, ports, migrations, SQLite repository, holder source, forge effect handlers), `@livespec/shapings/fakes` (in-memory repository and fakes of every port) and `@livespec/shapings/testing` (contract suites). Its runtime dependencies MUST be only `@livespec/contracts`, `@livespec/store` and `kysely`; `@livespec/packs` MAY be a development dependency used only by tests. It MUST NOT import `@livespec/changes`, `@livespec/projects`, `@livespec/mcp` or `@livespec/di`.
+
+#### Scenario: Entries resolve
+- **WHEN** the repository tests import the root, `fakes` and `testing` entries
+- **THEN** each import succeeds, the package declares no runtime dependency outside the three allowed, and no non-test module imports a forbidden package
+
+### Requirement: Pure Shaping domain
+Modules under `packages/shapings/src/domain/` MUST import only `@livespec/contracts` and other domain modules, and MUST NOT read the clock, generate ids or random values, or call Bun or process APIs. A repository test MUST enforce this.
+
+#### Scenario: Domain stays pure
+- **WHEN** the repository guard scans `packages/shapings/src/domain/`
+- **THEN** it finds no other import and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
+
+### Requirement: Shapings service surface
+The package SHALL export `createShapingsService(deps)` returning a service with the commands `open`, `addSources`, `recordRelatedIssues`, `recordFindings`, `submitBrief`, `requestChanges`, `approve`, `decline` and `activateQueued`, and the reads `get`, `listShapings`, `timeline` and `shapingsVersion`. Each command SHALL run in exactly one transaction of the shared store, in which it writes its Shaping rows, timeline rows, Shapings version bump, outbox effects and every write made through an in-unit port, and records its events; the events SHALL be published only after commit, and a command that is refused or throws SHALL leave all of these unchanged. Commands that accept a list or text SHALL validate it whole and refuse it with `invalid-shaping` (or `invalid-brief` for a brief) listing dotted paths: an empty source list, an empty or blank source version, related-issue reason or state, a blank change-request note or decline reason. Every command on an id that names no Shaping MUST be refused with `shaping-not-found`. Refusals SHALL use only these codes: `invalid-shaping`, `invalid-brief`, `shaping-not-found`, `shaping-queued`, `shaping-closed`, `brief-in-review`, `not-in-review`, `actor-not-allowed`, `review-unavailable`, `amend-not-allowed`, `change-refused`, `project-not-found` and `pack-not-installed`.
+
+#### Scenario: Unknown Shaping
+- **WHEN** findings are recorded on a Shaping id that does not exist
+- **THEN** the result is `shaping-not-found`
+
+#### Scenario: Blank decline reason
+- **WHEN** a Shaping is declined with reason `  `
+- **THEN** the result is `invalid-shaping` with an issue at `reason` and nothing changes
+
+#### Scenario: Blank change-request note
+- **WHEN** changes are requested with an empty note
+- **THEN** the result is `invalid-shaping` with an issue at `note` and the Shaping stays in review
+
+### Requirement: Shapings ports
+The package SHALL define these ports, each with an in-memory fake in `fakes`: `PackPins.pin(projectId)` returning pack id, version id and number or `project-not-found` / `pack-not-installed`; `ShapingLimit.max()` returning an integer of at least 1; `ShapingSignals.pending(projectId)` returning the set of Shaping ids with a pending request; `ShapingForge.forProject(projectId)` returning a `ForgePort` and its repository or a failure; and two ports that act inside the caller's transaction, given the Shapings unit of work, so their writes commit or roll back with the Shaping's: `ShapingReviews.open(unit, { projectId, shapingId, round, key })` returning a request id or `unavailable`, idempotent per key, and `ChangeCreator` (acting for the approving user) with `stages(unit, projectId, ids)` returning for each change id its name and stage (`not-started`, `started` or `closed`), or `missing` when it is not a change of that project, `create(unit, { projectId, base, priority, dependsOn, shapingId, context, key })` returning the created change's id and final name or a refusal code, idempotent per key, and `appendNote(unit, changeId, note)` returning success or a refusal code. The in-unit ports MUST NOT publish events themselves; they record them on the unit, which the Shapings service publishes after commit.
+
+#### Scenario: Change creator fake is idempotent per key
+- **WHEN** the change creator fake creates base `rate-limit` twice with key `shaping:s-1:1:0`
+- **THEN** both calls return the same id and name and the fake holds one change
+
+#### Scenario: In-unit writes roll back with the Shaping
+- **WHEN** a unit of the Shapings service creates a change and opens a review request through the fakes and then throws
+- **THEN** the fakes hold no change and no request, and no event is published
+
+### Requirement: Opening a Shaping
+Opening a Shaping SHALL take a project id, a non-empty title, at least one source and an optional idempotency key, and SHALL validate the whole input, reporting every problem in one `invalid-shaping` error whose `details.issues` lists dotted field paths and messages. A source SHALL be an `issue` (number, version, title), a `message` (message id, version) or a `reference` (reference string, version), where the version is a non-empty string. The order SHALL be: validate the input; when a key is given and a Shaping of the project was opened with it, return that Shaping; resolve the project's pack pin through the `PackPins` port, where `project-not-found` and `pack-not-installed` MUST be returned unchanged and store nothing; store. The key lookup SHALL be repeated inside the storing transaction. The Shaping, its sources, an `opened` timeline row (and an `activated` row when it opens active), and one Shapings version bump SHALL be written in one transaction, and `shaping.opened` SHALL be published after commit. A repeated idempotency key in the same project MUST return the Shaping opened with it, unchanged whatever the new valid input, and store nothing; invalid input is refused first.
+
+#### Scenario: Open from issues
+- **WHEN** a Shaping titled `Rate limits` is opened in project `p1` with issue sources #12 (version `2026-12-01T10:00Z`) and #15
+- **THEN** it is stored with both sources and their versions, its timeline has one `opened` row, and one `shaping.opened` event with its id is published
+
+#### Scenario: Open from a routed message
+- **WHEN** a Shaping is opened with one `message` source `m-7` version `1`
+- **THEN** it is stored with that source
+
+#### Scenario: Invalid input lists every issue
+- **WHEN** a Shaping is opened with an empty title and no source
+- **THEN** the result is `invalid-shaping` with issues at `title` and `sources` and nothing is stored
+
+#### Scenario: Repeated idempotency key
+- **WHEN** a Shaping is opened twice with key `route:m-7`
+- **THEN** both calls return the same Shaping, only one Shaping exists and one `shaping.opened` event was published
+
+### Requirement: Pack version pinned at open
+Opening a Shaping SHALL store the resolved pack id, version id (`shaping.workflow_pack_version_id`) and version number, and the pin MUST NOT change for the life of the Shaping, whatever the project's pack later becomes.
+
+#### Scenario: A later pack switch does not change the pin
+- **WHEN** a Shaping opens while the project's pack `agent-skills` is at version 2, the Shaping is declined, the project switches to another pack, and the Shaping is read
+- **THEN** its pin is still `agent-skills` version 2
+
+### Requirement: Concurrency limit
+The number of active Shapings across the application SHALL NOT exceed the limit read from the `ShapingLimit` port (the app setting `limits.shapingSessions`). Opening a Shaping SHALL store it `active` when fewer active Shapings exist and no Shaping is queued, and `queued` otherwise, counting inside its transaction, so a new Shaping never overtakes an older queued one. Approving or declining an active Shaping SHALL, in the same transaction, activate queued Shapings oldest first (by open time, then id, across projects) while the count is below the limit, so a Shaping that ends never leaves a free place unused. `activateQueued` SHALL do the same on its own; the application SHALL call it when the app settings change and at start. Each activation SHALL record an `activated` row and publish `shaping.activated`; a Shaping opened active SHALL also publish `shaping.activated` after `shaping.opened`. An activation of a Shaping of another project SHALL bump that project's Shapings version by one in the same transaction. Lowering the limit below the number of active Shapings MUST NOT deactivate any; new Shapings queue until the count is below the limit.
+
+#### Scenario: The third Shaping is queued
+- **WHEN** the limit is 2 and three Shapings are opened
+- **THEN** the first two are active with an `activated` row, the third has status `queued` and no `activated` row, and `shaping.activated` was published for the first two only
+
+#### Scenario: Declining frees a place
+- **WHEN** the limit is 2, two Shapings are active and one is queued, and one active Shaping is declined
+- **THEN** in the same transaction the queued Shaping becomes active, and `shaping.declined` then `shaping.activated` are published
+
+#### Scenario: Activation rolls back with its decline
+- **WHEN** the limit is 1, one Shaping is active and one queued, and the decline's transaction throws after the activation is written
+- **THEN** the first Shaping is still active, the second still queued, and no event is published
+
+#### Scenario: Activation in another project
+- **WHEN** the limit is 1, project `p1` has an active Shaping and project `p2` a queued one, and the `p1` Shaping is declined
+- **THEN** the `p2` Shaping is active, and the Shapings version of each project rose by exactly 1
+
+#### Scenario: A new Shaping does not overtake a queued one
+- **WHEN** the limit is 1 with one active and one queued Shaping, the limit is raised to 2, and a Shaping is opened before `activateQueued` runs
+- **THEN** the new Shaping is `queued` and the older queued Shaping is still first in line
+
+#### Scenario: Lowering the limit keeps active Shapings
+- **WHEN** the limit is 2 with two active Shapings and it is lowered to 1
+- **THEN** both stay active and the next opened Shaping is `queued`
+
+#### Scenario: Raising the limit activates queued Shapings
+- **WHEN** the limit is 1 with one active and two queued Shapings, the limit is raised to 3 and `activateQueued` runs
+- **THEN** both queued Shapings become active, the older first
+
+### Requirement: Adding sources
+Adding sources to a queued or active Shaping SHALL store each new source with its version, record a `sources-added` row and publish `shaping.step-recorded` with step `sources-added`. A source equal in kind, ref and version to a stored one SHALL be skipped; a known source with a new version SHALL be stored as a new version. Adding sources to an approved or declined Shaping MUST be refused with `shaping-closed`.
+
+#### Scenario: A new version of an issue is kept
+- **WHEN** issue #12 version `v1` is a source and #12 version `v2` is added
+- **THEN** the Shaping lists #12 at version `v2` and both versions are stored
+
+#### Scenario: Same source twice records once
+- **WHEN** issue #12 version `v1` is added again
+- **THEN** the call succeeds and nothing is stored or published
+
+### Requirement: Related issues
+Recording related issues on an active Shaping SHALL store each with its number, title, state (`open` or `closed`) and the reason it is related, replacing an earlier record of the same number, record a `related-issues-recorded` row and publish `shaping.step-recorded`. A related issue is not a source. It MUST be refused with `shaping-queued` on a queued Shaping, `brief-in-review` while the brief is in review and `shaping-closed` on a closed one.
+
+#### Scenario: Related issues are kept apart from sources
+- **WHEN** issue #9 is recorded as related with reason `same endpoint`
+- **THEN** the Shaping lists #9 under related issues with that reason and not under sources
+
+### Requirement: Findings
+Recording findings on an active Shaping SHALL take 1 to N findings, each with a non-empty claim, a status `confirmed`, `refuted` or `unclear`, and at least one evidence item (`file` with path and line, `command` with command and output, or `link` with a URL), validate all of them together, store them with the current round, record a `findings-recorded` row and publish `shaping.step-recorded`. Invalid findings MUST be refused with `invalid-shaping` listing every issue and store none. It MUST be refused with `shaping-queued`, `brief-in-review` or `shaping-closed` in those states.
+
+#### Scenario: Findings with evidence
+- **WHEN** a confirmed finding with a `file` evidence and an unclear finding with a `command` evidence are recorded
+- **THEN** both are stored with their status, evidence and round 1
+
+#### Scenario: A finding without evidence is refused
+- **WHEN** two findings are recorded and the second has no evidence
+- **THEN** the result is `invalid-shaping` with an issue at `findings.1.evidence` and no finding is stored
+
+### Requirement: Shaping brief
+Submitting a brief SHALL validate the whole brief and report every problem in one `invalid-brief` error with dotted paths. A brief SHALL hold the user's decisions in their words, proposed changes, amendments of existing changes and a no-change reason, where the no-change reason MUST be given exactly when there is no proposed change and no amendment. A fix without a spec change is a proposed change like any other (its define phase finds no spec delta). A proposed change SHALL hold a base name matching `^[a-z0-9]+(-[a-z0-9]+)*$` of at most 41 characters and unique within the brief, a non-empty intent, scope, out of scope, affected capability and requirement references, constraints and decisions, open questions for define, a priority (default `normal`), `dependsOn` entries that each name another proposed change by index or an existing change id, work profile tags, and `covers`, the issue numbers it covers, each among the Shaping's issue sources and related issues. Proposed dependencies MUST NOT form a cycle. An amendment SHALL name an existing change id, a non-empty note and `covers`. The brief MUST be refused with `shaping-queued`, `brief-in-review` or `shaping-closed` in those states.
+
+#### Scenario: Missing no-change reason
+- **WHEN** a brief with no proposed change, no amendment and no no-change reason is submitted
+- **THEN** the result is `invalid-brief` with an issue at `noChangeReason`
+
+#### Scenario: Cover outside the sources
+- **WHEN** a proposed change covers issue #99, which is neither a source nor a related issue
+- **THEN** the result is `invalid-brief` with an issue at `changes.0.covers.0`
+
+#### Scenario: Proposed dependency cycle
+- **WHEN** proposed change 0 depends on 1 and 1 depends on 0
+- **THEN** the result is `invalid-brief` with an issue at `changes.0.dependsOn`
+
+#### Scenario: Invalid base name
+- **WHEN** a proposed change has base `Add_Login`
+- **THEN** the result is `invalid-brief` with an issue at `changes.0.base`
+
+### Requirement: Shaping review request
+A valid brief SHALL be stored for the current round and one `shaping-review` request SHALL be opened through `ShapingReviews.open` with key `shaping:<shaping id>:review:<round>` in the same transaction; an `unavailable` answer MUST return `review-unavailable` and roll everything back. Storing SHALL record a `brief-submitted` row with the request id and publish `shaping.step-recorded`. While the brief is in review, only adding sources, approving, requesting changes and declining SHALL be allowed. Requesting changes SHALL take a non-empty note, be allowed only while in review, end the review, increase the round by one, record a `changes-requested` row with the note and publish `shaping.step-recorded`; the next brief opens a new review request.
+
+#### Scenario: Brief opens the review
+- **WHEN** a valid brief is submitted in round 1
+- **THEN** the reviews fake holds one request with key `shaping:<id>:review:1`, the Shaping is in review, and its status is `waiting-for-you`
+
+#### Scenario: Unavailable review stores nothing
+- **WHEN** the reviews fake answers `unavailable` and a valid brief is submitted
+- **THEN** the result is `review-unavailable`, no brief is stored and the fake holds no request
+
+#### Scenario: Request changes starts a new round
+- **WHEN** changes are requested with note `split the cap into its own change` and a new brief is submitted
+- **THEN** the timeline holds `brief-submitted` (round 1), `changes-requested` and `brief-submitted` (round 2) in that order, and the second request has key `shaping:<id>:review:2`
+
+#### Scenario: Findings are refused during review
+- **WHEN** a finding is recorded while the brief is in review
+- **THEN** the result is `brief-in-review` and nothing is stored
+
+### Requirement: User decides the review
+Approving, requesting changes and declining SHALL be actions of the user: a call whose actor is not `user` MUST be refused with `actor-not-allowed`. Approving or requesting changes on a Shaping that is not in review MUST be refused with `not-in-review`. Refusals are checked in this order: `shaping-not-found`, `actor-not-allowed`, `shaping-closed`, `not-in-review`, then input validation (`invalid-shaping`).
+
+#### Scenario: An agent cannot approve
+- **WHEN** an agent approves a Shaping in review
+- **THEN** the result is `actor-not-allowed` and nothing changes
+
+### Requirement: Approval creates the changes
+Approving a Shaping in review SHALL run in one transaction. In it the service SHALL read through `ChangeCreator.stages` every amended change and every existing change named in a `dependsOn`, and refuse with `amend-not-allowed` (naming the change) unless each amended change is a not-started change of the project, and with `invalid-brief` (issue at `changes.<i>.dependsOn.<j>`) when a named dependency is not a change of the project. It SHALL then create every proposed change through `ChangeCreator.create`, not started, in an order where each change comes after the proposed changes it depends on, with its base name, priority, `dependsOn` (proposed indexes mapped to the created change ids, existing ids kept), `shapingId`, idempotency key `shaping:<shaping id>:<round>:<index>`, and a context package whose summary holds the change's part of the brief, the decisions and the findings, and whose references list the latest version of each source at approval, the covered issues and the affected references; the final names SHALL be those the changes service returns. It SHALL append each amendment's note through `ChangeCreator.appendNote`; an amended change keeps its name. It SHALL then set the Shaping `approved` with the outcome (created changes with final names, amended changes), record an `approved` row, enqueue the forge effects, activate queued Shapings, and bump the Shapings version. After commit it SHALL publish the changes' events, then `shaping.approved` with the created change ids, then any `shaping.activated`.
+
+#### Scenario: Approval creates every proposed change with its dependencies
+- **WHEN** a brief proposes `rate-limit` and `per-ip-cap` depending on `rate-limit`, and the Shaping is approved
+- **THEN** the change creator fake holds both changes not started, `rate-limit` created first, `per-ip-cap` depending on its id, each with `shapingId`, and `shaping.approved` names both ids
+
+#### Scenario: Final names come from the changes service
+- **WHEN** the change creator fake already has `rate-limit` in the project and a brief proposing `rate-limit` is approved
+- **THEN** the outcome names the created change `rate-limit-2`
+
+#### Scenario: Amending a started change is refused
+- **WHEN** a brief amends a started change and the Shaping is approved
+- **THEN** the result is `amend-not-allowed` naming that change, no change is created and the Shaping stays in review
+
+#### Scenario: Unknown existing dependency is refused
+- **WHEN** a brief's proposed change depends on a change id that is not in the project and the Shaping is approved
+- **THEN** the result is `invalid-brief` with an issue at `changes.0.dependsOn.0` and no change is created
+
+#### Scenario: Amendment of a not-started change
+- **WHEN** a brief amends not-started change `add-login` with note `also cover #12` covering #12, and the Shaping is approved
+- **THEN** the change creator fake appended that note to `add-login`, the outcome lists it as amended, and no change is created
+
+#### Scenario: Context package carries the brief
+- **WHEN** a Shaping with issue source #12 version `v1`, one confirmed finding and decision `keep the default at 100` is approved
+- **THEN** the created change's summary contains its intent, the decision and the finding's claim, and its references include `issue#12@v1`
+
+### Requirement: Approval is all or nothing
+When any step of an approval is refused or fails, the whole transaction SHALL roll back: no change is created, no note is appended, no forge effect is enqueued, no event is published, and the Shaping stays in review in the same round, so requesting changes or declining afterwards leaves no change behind. A refusal of `ChangeCreator.create` or `appendNote` SHALL be returned as `change-refused` with the step (`create:<index>` or `amend:<change id>`) and the changes service's code. Approving again SHALL start from the beginning.
+
+#### Scenario: A refused creation leaves nothing
+- **WHEN** the change creator fake refuses the second of three creations and the Shaping is approved
+- **THEN** the result is `change-refused` naming `create:1`, the fake holds no change, the outbox holds no effect, no event is published, and the Shaping is in review
+
+#### Scenario: Decline after a refused approval creates nothing
+- **WHEN** an approval was refused and the Shaping is then declined
+- **THEN** it is `declined` and the change creator fake holds no change
+
+#### Scenario: Request changes after a refused approval
+- **WHEN** an approval was refused and changes are requested
+- **THEN** the round increases by one and the change creator fake holds no change
+
+### Requirement: No forge write before approval
+The Shaping package MUST NOT write to the forge except through the effects it enqueues in the approving transaction, which commit together with the approval or not at all. Opening, adding sources, recording related issues and findings, submitting a brief, requesting changes and declining MUST NOT enqueue any effect or call a forge port.
+
+#### Scenario: A whole Shaping before approval leaves the forge untouched
+- **WHEN** a Shaping is opened from issue #12, gets findings, a related issue and a brief, and has changes requested once
+- **THEN** the outbox holds no effect and the forge fake recorded no write
+
+### Requirement: Forge effects on approval
+The approving transaction SHALL enqueue: for every issue covered by a created or amended change, one `shaping.issue-label` effect adding `livespec:<name>` (the final name of a created change, the existing name of an amended one); for every issue that is an issue source or is covered, exactly one `shaping.issue-comment` effect whose body names the changes covering that issue, or when none covers it every created and amended change, or the no-change reason; and for every created change that covers no issue, exactly one `shaping.change-issue` effect. A related issue that no change covers gets no effect; a Shaping without issue sources and without covered issues that proposes no change enqueues no effect. Keys SHALL be `shaping:<id>:label:<issue>:<label>`, `shaping:<id>:comment:<issue>` and `shaping:<id>:issue:<change id>`. The package SHALL export the handlers of the three kinds over a `ShapingForge` port that resolves a project's forge and repository: the label handler ensures the label then adds it; the comment effect's body, planned at approval, ends with the line `<!-- livespec:<effect key> -->`, and the comment handler skips the issue when one of its comments contains that line; the change-issue handler ensures the label and creates the issue with it, unless an open issue already carries the label. A handler SHALL fail (so the outbox retries) when the forge returns an error.
+
+#### Scenario: A change without a related issue gets exactly one new issue
+- **WHEN** a brief proposes `rate-limit` covering #12 and `audit-log` covering no issue, it is approved, and the outbox dispatcher runs every effect twice through a recovery
+- **THEN** the forge fake holds exactly one new issue, labelled `livespec:audit-log`, and #12 has label `livespec:rate-limit` and one comment
+
+#### Scenario: Covered related issue and amendment
+- **WHEN** a Shaping from message `m-1` has related issues #9 and #10, a brief creates `rate-limit` covering #9 and amends `add-login` covering #10, and it is approved
+- **THEN** #9 gets label `livespec:rate-limit` and one comment, #10 gets label `livespec:add-login` and one comment, and no `shaping.change-issue` effect is enqueued
+
+#### Scenario: Message-only Shaping with no change
+- **WHEN** a Shaping from message `m-1` with no issue source approves a brief with no change and a reason
+- **THEN** the outbox holds no effect
+
+#### Scenario: Declined Shaping writes nothing
+- **WHEN** a Shaping with an issue source is declined
+- **THEN** the outbox holds no effect
+
+#### Scenario: No-change outcome comments the reason
+- **WHEN** a brief with no change and reason `already fixed by add-login` is approved for issue source #12
+- **THEN** one `shaping.issue-comment` effect for #12 holds that reason and no label or issue effect is enqueued
+
+### Requirement: Decline
+Declining a queued or active Shaping, in review or not, SHALL take a non-empty reason and, in one transaction, set it `declined` with the reason and time, record a `declined` row, activate queued Shapings, bump the Shapings version, and after commit publish `shaping.declined` then any `shaping.activated`. A pending review request is left to its owner; a later answer to it that approves or requests changes is refused with `shaping-closed`. Declining never creates or changes a change. Declining an approved or declined Shaping MUST be refused with `shaping-closed`.
+
+#### Scenario: Decline ends the Shaping
+- **WHEN** an active Shaping is declined with reason `duplicate of #3`
+- **THEN** its status is `declined`, the timeline ends with a `declined` row holding that reason, and `shaping.declined` is published
+
+#### Scenario: Decline during review
+- **WHEN** a Shaping whose brief is in review is declined with reason `not needed`
+- **THEN** its status is `declined` and no change was created
+
+#### Scenario: Late review answer after decline
+- **WHEN** a Shaping declined during review is then approved by the user
+- **THEN** the result is `shaping-closed` and no change is created
+
+### Requirement: Shaping derived status
+A Shaping's status SHALL be derived on read and never stored: `queued`, `approved` and `declined` from its stage; for an active Shaping, `waiting-for-you` when its brief is in review or the `ShapingSignals` port reports a pending request for it, otherwise `discussing` when it has at least one finding, otherwise `investigating`.
+
+#### Scenario: Each status from its facts
+- **WHEN** Shapings are read that are, in order: queued; active without findings; active with a finding; active with a pending question signal; in review; approved; declined
+- **THEN** their statuses are `queued`, `investigating`, `discussing`, `waiting-for-you`, `waiting-for-you`, `approved` and `declined`
+
+### Requirement: Shaping holder source
+The package SHALL provide a holder source, built from the Shapings repository alone, whose holders for a project are its queued and active Shapings, each with kind `shaping`, its id and its title. Approved and declined Shapings MUST NOT hold the pack. It SHALL pass the `HolderSource` contract suite of `@livespec/packs/testing`.
+
+#### Scenario: An open Shaping holds the pack
+- **WHEN** a project has an active Shaping `Rate limits`, a queued one and a declined one
+- **THEN** the holder source returns exactly the active and the queued Shaping with kind `shaping`
+
+### Requirement: Shaping list read
+`listShapings(projectId)` SHALL return every Shaping of the project in one call, ordered by open time then id, each with its title, stage, derived status, round, sources (latest version of each), related issue count, finding counts by status, pin, outcome (created and amended changes with names) and its open, activation, close and last update times. It MUST read with a fixed number of queries and call the `ShapingSignals` port once per call, whatever the number of Shapings. An unknown project SHALL return an empty list. `get(id)` SHALL return one Shaping with its sources, related issues, findings and current brief, and `timeline(id)` its rows in order.
+
+#### Scenario: One call, every status
+- **WHEN** a project has 1 Shaping and then 20 Shapings and `listShapings` is called each time
+- **THEN** each row carries its status, and both calls make the same number of repository queries and one call to the signals port
+
+### Requirement: Shapings version
+Each project SHALL have a Shapings version, starting at 0, increased by exactly 1 in every transaction that appends at least one Shaping timeline row of the project, whatever the number of rows and Shapings of the project it touches, and readable in one call. A refused command MUST NOT change it.
+
+#### Scenario: Approval with an activation bumps once
+- **WHEN** the limit is 1, a project has a Shaping in review and a queued one, and the first is approved
+- **THEN** the second is active and the project's Shapings version rose by exactly 1
+
+#### Scenario: Refusals keep the version
+- **WHEN** a Shaping is opened, a finding is recorded, and then an agent's approval is refused
+- **THEN** the version went from 0 to 2
+
+### Requirement: Shaping timeline
+Every command that changes a Shaping SHALL append timeline rows in the same transaction: `opened`, `activated`, `sources-added`, `related-issues-recorded`, `findings-recorded`, `brief-submitted`, `changes-requested`, `approved`, `declined`. A row SHALL hold a sequence number per Shaping, its kind, the time, the actor (`user`, `agent` or `application`), the round and, when relevant, a detail (note, reason, request id or counts). Rows MUST NOT be changed or deleted.
+
+#### Scenario: Rows in order
+- **WHEN** a Shaping is opened active, gets a finding, a brief, a changes request, a second brief and is approved
+- **THEN** its timeline is `opened`, `activated`, `findings-recorded`, `brief-submitted`, `changes-requested`, `brief-submitted`, `approved`
+
+### Requirement: Shapings persistence
+Shapings, sources, related issues, findings, timeline rows and Shapings versions SHALL be stored in the shared SQLite database through the migration set `shapings`. The `fakes` entry SHALL provide an in-memory repository, and it and the SQLite repository SHALL pass the same repository contract suite. Events SHALL be published only after the transaction commits.
+
+#### Scenario: Restart keeps the Shaping
+- **WHEN** a Shaping is opened, gets findings and a brief, the store is closed and reopened by a new service
+- **THEN** the Shaping, its pin, sources, findings, brief, timeline and the Shapings version read back unchanged
+
+#### Scenario: Rollback publishes nothing
+- **WHEN** a command's transaction throws after recording its event
+- **THEN** nothing is stored and no event is published
+
+#### Scenario: Every command writes in one transaction
+- **WHEN** each command (open, addSources, recordRelatedIssues, recordFindings, submitBrief, requestChanges, approve, decline, activateQueued) is run, each with a fixture where it writes (for `activateQueued`, a queued Shaping and a free place), on a SQLite test store that fails the last Shapings version update of the command's transaction
+- **THEN** after each, the Shaping, its rows, the Shapings version, the outbox and the tables of the in-unit fakes are as before the call, and no event was published
+
+### Requirement: Traced Shaping commands
+Each command and read of the shapings service SHALL run inside a span of the injected `Tracer` named `shapings.<command>`, with attributes `project.id` and `shaping.id` when known; a refused command SHALL record its error code as attribute `error.code`, and failures of a port call SHALL be logged through the `Logger` without brief, finding or source text.
+
+#### Scenario: Refused command is traced
+- **WHEN** `approve` is refused with `actor-not-allowed`
+- **THEN** the span `shapings.approve` has `shaping.id` and `error.code` `actor-not-allowed`

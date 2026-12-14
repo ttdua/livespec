@@ -2,6 +2,7 @@ import type { ForgeErrorCode } from "@livespec/contracts";
 // Owner-approved `browser.evaluate` use: seeding and reset only, never UI operations.
 // Journeys operate the UI through `agent.act` and assert through `expect`.
 import type { Browser } from "@e2e-dev/web";
+import * as v from "valibot";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 
@@ -110,4 +111,17 @@ export async function seedOrchestratorModel(browser: Browser, modelId: string): 
 
 export async function seedEnvironment(browser: Browser, gitVersion: string | null): Promise<void> {
   await callFixture(browser, "seedEnvironment", { gitVersion });
+}
+
+const seededUsageSchema = v.object({
+  projects: v.array(v.object({ id: v.string(), name: v.string() })),
+  changes: v.array(v.object({ id: v.string(), name: v.string(), projectId: v.string() })),
+});
+
+export type SeededUsage = v.InferOutput<typeof seededUsageSchema>;
+
+/** Seeds the fixed usage scenario (design D11) through the dev fixture. */
+export async function seedUsage(browser: Browser): Promise<SeededUsage> {
+  const json = v.parse(v.string(), await callFixture(browser, "seedUsage"));
+  return v.parse(seededUsageSchema, JSON.parse(json));
 }

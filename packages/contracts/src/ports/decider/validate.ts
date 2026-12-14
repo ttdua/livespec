@@ -9,7 +9,6 @@ import {
   MODEL_TIERS,
   OPERATING_TRAITS,
   isOneOf,
-  type Effort,
   type Scored,
 } from "../../kernel/values.ts";
 import type {
@@ -60,7 +59,52 @@ export function validateSessionDecision(
     return invalid("effort was not offered");
   }
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");
-  return ok({ model: candidate.model, effort, reason: a["reason"] });
+  const extras = validateSessionExtras(req, a);
+  if (!extras.ok) return extras;
+  return ok({ model: candidate.model, effort, reason: a["reason"], ...extras.value });
+}
+
+type SessionExtras = Pick<
+  SessionDecision,
+  "tier" | "tierProbabilities" | "modelProbabilities" | "effortProbabilities"
+>;
+
+function validateSessionExtras(
+  req: SessionDecisionRequest,
+  a: Readonly<Record<string, unknown>>,
+): Result<SessionExtras, Invalid> {
+  const extras: { -readonly [K in keyof SessionExtras]: SessionExtras[K] } = {};
+  const tier = a["tier"];
+  if (tier !== undefined) {
+    if (!isOneOf(req.offeredTiers, tier)) return invalid("tier was not offered");
+    extras.tier = tier;
+  }
+  if (a["tierProbabilities"] !== undefined) {
+    const p = validateProbabilities(req.offeredTiers, a["tierProbabilities"], "tiers");
+    if (!p.ok) return p;
+    extras.tierProbabilities = p.value;
+  }
+  if (a["effortProbabilities"] !== undefined) {
+    const p = validateProbabilities(req.offeredEfforts, a["effortProbabilities"], "efforts");
+    if (!p.ok) return p;
+    extras.effortProbabilities = p.value;
+  }
+  const models = a["modelProbabilities"];
+  if (models !== undefined) {
+    if (
+      !Array.isArray(models) ||
+      models.length !== req.candidates.length ||
+      !models.every(isProbability)
+    ) {
+      return invalid("modelProbabilities must hold one value in [0,1] per candidate");
+    }
+    extras.modelProbabilities = [...models];
+  }
+  return ok(extras);
+}
+
+function isProbability(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 }
 
 export function validateEffortDecision(
@@ -74,28 +118,27 @@ export function validateEffortDecision(
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");
   const probabilities = a["probabilities"];
   if (probabilities === undefined) return ok({ effort, reason: a["reason"] });
-  const p = validateProbabilities(req.offeredEfforts, probabilities);
+  const p = validateProbabilities(req.offeredEfforts, probabilities, "efforts");
   if (!p.ok) return p;
   return ok({ effort, reason: a["reason"], probabilities: p.value });
 }
 
-function validateProbabilities(
-  offered: readonly Effort[],
+function validateProbabilities<K extends string>(
+  offered: readonly K[],
   input: unknown,
-): Result<Partial<Record<Effort, number>>, Invalid> {
+  noun: string,
+): Result<Partial<Record<K, number>>, Invalid> {
   const raw = asRecord(input);
   if (raw === null) return invalid("probabilities must be an object");
   const keys = Object.keys(raw);
-  if (keys.length !== offered.length || !offered.every((e) => keys.includes(e))) {
-    return invalid("probabilities must name exactly the offered efforts");
+  if (keys.length !== offered.length || !offered.every((k) => keys.includes(k))) {
+    return invalid(`probabilities must name exactly the offered ${noun}`);
   }
-  const copy: Partial<Record<Effort, number>> = {};
-  for (const effort of offered) {
-    const v = raw[effort];
-    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) {
-      return invalid(`probability ${effort} must be in [0,1]`);
-    }
-    copy[effort] = v;
+  const copy: Partial<Record<K, number>> = {};
+  for (const key of offered) {
+    const v = raw[key];
+    if (!isProbability(v)) return invalid(`probability ${key} must be in [0,1]`);
+    copy[key] = v;
   }
   return ok(copy);
 }

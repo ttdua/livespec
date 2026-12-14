@@ -42,7 +42,7 @@ import type { PreparedSession } from "@livespec/skills";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
 import type { DeciderStore } from "@livespec/decider-system-one/server";
 import type { SessionTokens } from "@livespec/mcp";
-import { ok } from "@livespec/contracts";
+import { ok, type ModelTier, type ProjectMode } from "@livespec/contracts";
 import { profileFor } from "../domain/profiles.ts";
 import { inMemorySessionRepository } from "../fakes/index.ts";
 import type { PoolTimers, SessionPoolDeps } from "../server/deps.ts";
@@ -149,8 +149,25 @@ export type Shared = {
 export type BedOptions = {
   readonly totalSessions?: number;
   readonly agent?: Partial<WorkerAgent>;
-  readonly models?: readonly { id: string; levels?: readonly string[]; breaksCache?: boolean }[];
+  /** Agents to register (default: one `pi-acp` agent); each gets every model. */
+  readonly agents?: readonly { id: string; command: string }[];
+  readonly models?: readonly {
+    id: string;
+    levels?: readonly string[];
+    breaksCache?: boolean;
+    tier?: ModelTier;
+  }[];
+  /** Tier of models without their own `tier`. `basic` is the cut tier of scout work, `deep` of main work. */
+  readonly tier?: ModelTier;
   readonly originSet?: boolean;
+  /** Project settings the launch reads; unset fields keep `standard`, no frontier, no tier down. */
+  readonly settings?: {
+    readonly mode?: ProjectMode;
+    readonly frontier?: boolean;
+    readonly allowTierDown?: boolean;
+  };
+  /** Replaces the rules called on a launch (see `SessionPoolDeps.sessionRules`). */
+  readonly sessionRules?: SessionPoolDeps["sessionRules"];
   readonly sqlite?: boolean;
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
   readonly continueFrom?: Shared;
@@ -210,28 +227,35 @@ export async function createBed(options: BedOptions = {}) {
     ids,
   });
   if (prior === undefined) {
-    await poolsRepo.insertAgent({
-      id: AGENT,
-      command: "agent-a",
-      args: [],
-      skillDelivery: "flag",
-      sessionLimit: 8,
-      enabled: true,
-      lastCheck: { ok: true, at: clock.now() },
-      ...options.agent,
-    });
+    const agents: readonly { id: string; command: string }[] = options.agents ?? [
+      { id: AGENT, command: "pi-acp" },
+    ];
+    for (const a of agents) {
+      await poolsRepo.insertAgent({
+        id: idOf("agent", a.id),
+        command: a.command,
+        args: [],
+        skillDelivery: "flag",
+        sessionLimit: 8,
+        enabled: true,
+        lastCheck: { ok: true, at: clock.now() },
+        ...options.agent,
+      });
+    }
     const models = options.models ?? [{ id: "model-a" }];
     await poolsRepo.saveModels(
-      models.map((m): WorkerModel => ({
-        ref: modelRef(m.id),
-        enabled: true,
-        available: true,
-        thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
-        tier: "deep",
-        scores: POOL_SCORES,
-        cost: { input: 1, output: 4 },
-        ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
-      })),
+      agents.flatMap((a) =>
+        models.map((m): WorkerModel => ({
+          ref: modelRef(m.id, idOf("agent", a.id)),
+          enabled: true,
+          available: true,
+          thinkingLevels: m.levels ?? ["low", "medium", "high", "xhigh"],
+          tier: m.tier ?? options.tier ?? "basic",
+          scores: POOL_SCORES,
+          cost: { input: 1, output: 4 },
+          ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
+        })),
+      ),
     );
   }
 
@@ -295,7 +319,12 @@ export async function createBed(options: BedOptions = {}) {
       return ok({ ...emptyPrepared(req.sessionId), ...skills.prepared });
     },
   };
-  const settings = { mode: "standard" as const, frontier: false };
+  const settings = {
+    mode: "standard" as ProjectMode,
+    frontier: false,
+    allowTierDown: false,
+    ...options.settings,
+  };
   const coreSkillRoles: SessionRole[] = [];
 
   const deps: SessionPoolDeps = {
@@ -305,6 +334,7 @@ export async function createBed(options: BedOptions = {}) {
     pools,
     deciders,
     projects: { settings: async () => settings },
+    ...(options.sessionRules === undefined ? {} : { sessionRules: options.sessionRules }),
     queue,
     delivery,
     mcp,
@@ -318,7 +348,7 @@ export async function createBed(options: BedOptions = {}) {
     tokens,
     usage,
     origin,
-    profiles: { forAgent: (a) => profileFor(a.command) },
+    profiles: { forAgent: (a) => profileFor(a) },
     clock,
     ids,
     bus,

@@ -29,6 +29,35 @@ test("the deciders migration creates the four tables and two indexes", async () 
   }
 });
 
+test("the tier migration adds the tier parameter table and the decision columns", async () => {
+  const store = await createTestStore<OutboxTables & DecidersTables>({
+    modules: [decidersMigrations],
+  });
+  try {
+    const tables = await sql<{ name: string }>`
+      select name from sqlite_master where type = 'table'
+    `.execute(store.db);
+    expect(tables.rows.map((r) => r.name)).toContain("decider_tier_params");
+    const params = await sql<{ name: string; notnull: number }>`
+      select name, "notnull" from pragma_table_info('decider_tier_params')
+    `.execute(store.db);
+    expect(params.rows.map((r) => [r.name, r.notnull])).toEqual([
+      ["mode", 0],
+      ["basic_max", 0],
+      ["broad_max", 1],
+      ["frontier_min", 0],
+    ]);
+    const columns = await sql<{ name: string }>`
+      select name from pragma_table_info('decider_decisions')
+    `.execute(store.db);
+    const names = columns.rows.map((r) => r.name);
+    expect(names).toContain("tier");
+    expect(names).toContain("answered_by");
+  } finally {
+    await store.dispose();
+  }
+});
+
 test("the milestone dedupe index is unique and partial, and the change index exists", async () => {
   const store = await createTestStore<OutboxTables & DecidersTables>({
     modules: [decidersMigrations],

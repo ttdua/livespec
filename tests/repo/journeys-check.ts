@@ -5,6 +5,7 @@ const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
 const SEED_ALLOWED = new Set([
   "seedProject",
   "seedProjects",
+  "seedUsage",
   "resetFixture",
   "seedAccounts",
   "seedConnection",
@@ -48,6 +49,19 @@ export async function loadScenarios(
     }
   }
   return { scenarios, problems };
+}
+
+/** Scenarios of every living spec plus the delta specs of active (non-archived) changes. */
+export async function collectScenarios(root: string): Promise<Set<string>> {
+  const all = new Set<string>();
+  const patterns = ["openspec/specs/*/spec.md", "openspec/changes/*/specs/*/spec.md"];
+  for (const pattern of patterns) {
+    for await (const path of new Glob(pattern).scan({ cwd: root })) {
+      if (path.startsWith("openspec/changes/archive/")) continue;
+      for (const pair of parseScenarios(await Bun.file(resolve(root, path)).text())) all.add(pair);
+    }
+  }
+  return all;
 }
 
 /** Violations found in the journey files under `dir` against the living `scenarios`. */

@@ -15,13 +15,16 @@ async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
-  const { dialogItemSources, attention, ...overrides } = devAdapters.adapters(input.env);
+  const { dialogItemSources, attention, decorateUsageReports, ...overrides } = devAdapters.adapters(
+    input.env,
+  );
   return composeApp(await loadAppConfig({ ...input, argv: [] }), {
     home: input.home,
     env: input.env,
     ui: {
       ...(dialogItemSources === undefined ? {} : { dialogItemSources }),
       ...(attention === undefined ? {} : { attention }),
+      ...(decorateUsageReports === undefined ? {} : { decorateUsageReports }),
     },
     ...overrides,
   });

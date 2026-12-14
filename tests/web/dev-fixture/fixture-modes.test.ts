@@ -65,10 +65,14 @@ const wait = async (probe: () => boolean | Promise<boolean>): Promise<void> => {
 };
 
 describe("fixture modes", () => {
-  test("flag off: only the dialog fixtures, no adapter override", () => {
+  test("flag off: only the dialog and usage fixtures, no adapter override", () => {
     const adapters = devFixtureAdapters({});
-    expect(Object.keys(adapters).toSorted()).toEqual(["attention", "dialogItemSources"]);
-    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(2);
+    expect(Object.keys(adapters).toSorted()).toEqual([
+      "attention",
+      "decorateUsageReports",
+      "dialogItemSources",
+    ]);
+    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(3);
   });
 
   test("flag off: the composed app binds the real forge factories and git", async () => {
@@ -106,6 +110,7 @@ describe("fixture modes", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
       "attention",
+      "decorateUsageReports",
       "dialogItemSources",
       "environment",
       "forge",

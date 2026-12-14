@@ -68,6 +68,7 @@ test("Token stays on the server", async () => {
         orchestratorModel: { agentId: idOf("agent", "pi-ai"), modelId: "m" },
         mode: "standard",
         frontier: false,
+        allowTierDown: false,
         planGate: "always",
         dependencyBlock: "start",
         specConcurrency: "lock",

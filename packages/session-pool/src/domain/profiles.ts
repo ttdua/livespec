@@ -1,4 +1,5 @@
-import type { CreateSessionRequest } from "@livespec/contracts";
+import type { CreateSessionRequest, SessionRole } from "@livespec/contracts";
+import { READ_ONLY_ROLES } from "./roles.ts";
 
 /** Structurally the `RuntimeReport` of `@livespec/mcp-library`; the domain imports no other package. */
 export type RuntimeReport = {
@@ -6,24 +7,43 @@ export type RuntimeReport = {
   readonly tools: readonly string[];
 };
 
+export type ProfileName = "pi" | "opencode" | "claude" | "default";
+export type ReadOnlyEnforcement = "exclude" | "deny-list" | "permission" | "none";
+/** How skills reach the agent; declared here so the domain imports no other package. */
+export type SkillDelivery = "flag" | "project-dir" | "inline";
+
 export type AgentProfile = {
-  readonly name: "pi" | "default";
+  readonly name: ProfileName;
+  /** Agent names accepted from `initialize`; `"any"` accepts every name. */
+  readonly reportedNames: readonly string[] | "any";
   readonly steering: "ext" | "hold";
-  sessionMeta(r: CreateSessionRequest): Record<string, unknown> | undefined;
   readonly usageSource: "pi-meta" | "usage";
+  /** `undefined` keeps the agent row's delivery. */
+  readonly skillDelivery: SkillDelivery | undefined;
+  readonly readOnly: ReadOnlyEnforcement;
+  mode(role: SessionRole): string | undefined;
+  env(role: SessionRole): Readonly<Record<string, string>>;
+  sessionMeta(r: CreateSessionRequest): Record<string, unknown> | undefined;
   readonly runtimeReport?: RuntimeReport;
 };
 
-function basename(command: string): string {
-  const parts = command.split("/");
-  return parts[parts.length - 1] ?? command;
+export function accepts(p: AgentProfile, reportedName: string): boolean {
+  return p.reportedNames === "any" || p.reportedNames.includes(reportedName);
 }
+
+const NO_ENV = (): Readonly<Record<string, string>> => ({});
+const NO_MODE = (): string | undefined => undefined;
 
 const PI: AgentProfile = {
   name: "pi",
+  reportedNames: ["pi-acp"],
   // pi-acp has no steering extension until pi-acp-steering (#157); hold at the turn boundary.
   steering: "hold",
   usageSource: "pi-meta",
+  skillDelivery: "flag",
+  readOnly: "exclude",
+  mode: NO_MODE,
+  env: NO_ENV,
   sessionMeta: (r) => {
     const piAcp: Record<string, unknown> = {};
     if (r.excludeTools !== undefined && r.excludeTools.length > 0) {
@@ -34,15 +54,87 @@ const PI: AgentProfile = {
   },
 };
 
-const DEFAULT: AgentProfile = {
-  name: "default",
-  // Used only when the agent also advertises `_meta.steering.supported`.
+const OPENCODE_READ_ONLY_CONFIG = '{"permission":{"edit":"ask"}}';
+
+const OPENCODE: AgentProfile = {
+  name: "opencode",
+  reportedNames: ["OpenCode"],
   steering: "ext",
   usageSource: "usage",
+  skillDelivery: "project-dir",
+  readOnly: "permission",
+  mode: NO_MODE,
+  env: (role) =>
+    READ_ONLY_ROLES.includes(role) ? { OPENCODE_CONFIG_CONTENT: OPENCODE_READ_ONLY_CONFIG } : {},
   sessionMeta: () => undefined,
 };
 
-/** The profile for an agent command, chosen by the command's file name. */
-export function profileFor(command: string): AgentProfile {
-  return basename(command) === "pi-acp" ? PI : DEFAULT;
+/** Claude's built-in tool names for each excluded tool; other names pass unchanged. */
+const CLAUDE_TOOLS: Readonly<Record<string, readonly string[]>> = {
+  edit: ["Edit", "MultiEdit", "NotebookEdit"],
+  write: ["Write"],
+};
+
+const CLAUDE: AgentProfile = {
+  name: "claude",
+  reportedNames: ["@agentclientprotocol/claude-agent-acp"],
+  steering: "ext",
+  usageSource: "usage",
+  skillDelivery: "project-dir",
+  readOnly: "deny-list",
+  mode: () => "bypassPermissions",
+  env: NO_ENV,
+  sessionMeta: (r) => {
+    const disallowedTools = (r.excludeTools ?? []).flatMap((t) => CLAUDE_TOOLS[t] ?? [t]);
+    if (disallowedTools.length === 0) return undefined;
+    return { claudeCode: { options: { disallowedTools } } };
+  },
+};
+
+const DEFAULT: AgentProfile = {
+  name: "default",
+  reportedNames: "any",
+  // Used only when the agent also advertises `_meta.steering.supported`.
+  steering: "ext",
+  usageSource: "usage",
+  skillDelivery: undefined,
+  readOnly: "none",
+  mode: NO_MODE,
+  env: NO_ENV,
+  sessionMeta: () => undefined,
+};
+
+const PACKAGE_RUNNERS: readonly string[] = ["npx", "bunx", "pnpx"];
+
+function basename(path: string): string {
+  const parts = path.split("/");
+  return parts[parts.length - 1] ?? path;
+}
+
+/** The agent's program name: the command's file name, or the package a runner starts. */
+function programName(agent: {
+  readonly command: string;
+  readonly args: readonly string[];
+}): string {
+  const command = basename(agent.command);
+  if (!PACKAGE_RUNNERS.includes(command)) return command;
+  const spec = agent.args.find((a) => !a.startsWith("-"));
+  if (spec === undefined) return command;
+  const unversioned = spec.replace(/(?<=.)@[^/@]*$/, "");
+  return basename(unversioned);
+}
+
+const PROFILES_BY_PROGRAM: Readonly<Record<string, AgentProfile>> = {
+  "pi-acp": PI,
+  opencode: OPENCODE,
+  ocd: OPENCODE,
+  "claude-agent-acp": CLAUDE,
+};
+
+/** The profile for an agent, chosen by its program name (through `npx`/`bunx`/`pnpx` too). */
+export function profileFor(agent: {
+  readonly command: string;
+  readonly args: readonly string[];
+}): AgentProfile {
+  return PROFILES_BY_PROGRAM[programName(agent)] ?? DEFAULT;
 }

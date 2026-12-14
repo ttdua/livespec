@@ -12,11 +12,25 @@ import type {
 } from "../kernel/ids.ts";
 import type { ModelRef, RepoRef } from "../kernel/records.ts";
 import type { CloneProgress } from "../ports/git/port.ts";
-import type { Effort, PhaseKind, Priority, RequestKind, SessionRole } from "../kernel/values.ts";
+import type {
+  Effort,
+  ModelTier,
+  PhaseKind,
+  Priority,
+  RequestKind,
+  SessionRole,
+} from "../kernel/values.ts";
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
 export type InputStateChange = "delivered" | "read" | "acknowledged" | "transferred" | "requeued";
+
+export type ShapingStepEvent =
+  | "sources-added"
+  | "related-issues-recorded"
+  | "findings-recorded"
+  | "brief-submitted"
+  | "changes-requested";
 
 export type RoutedDecision = "reply" | "command" | "attach" | "shape";
 
@@ -25,6 +39,9 @@ export type EventPayloads = {
   "project.removed": { readonly repo: RepoRef };
   "shaping.opened": { readonly shapingId: ShapingId };
   "shaping.approved": { readonly shapingId: ShapingId; readonly changeIds: readonly ChangeId[] };
+  "shaping.activated": { readonly shapingId: ShapingId };
+  "shaping.declined": { readonly shapingId: ShapingId };
+  "shaping.step-recorded": { readonly shapingId: ShapingId; readonly step: ShapingStepEvent };
   "change.created": {
     readonly changeId: ChangeId;
     readonly name: string;
@@ -124,6 +141,7 @@ export type EventPayloads = {
     readonly decision: "session" | "effort" | "build-mode" | "scoring";
     readonly entry: string;
     readonly failedEntries: readonly string[];
+    readonly tier?: { readonly requested: ModelTier; readonly used: ModelTier };
   };
   "specs.exported": { readonly changeId: ChangeId; readonly sha: string };
   "input.state-changed": {
@@ -167,6 +185,9 @@ const EVENT_TYPE_KEYS = {
   "project.removed": true,
   "shaping.opened": true,
   "shaping.approved": true,
+  "shaping.activated": true,
+  "shaping.declined": true,
+  "shaping.step-recorded": true,
   "change.created": true,
   "change.started": true,
   "change.paused": true,

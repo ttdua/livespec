@@ -74,3 +74,8 @@ test("max current is compared as xhigh", () => {
 test("a current level not offered is compared as xhigh", () => {
   expect(level(1.5, { current: "medium", offered: ["low", "high", "xhigh"] }).level).toBe("high");
 });
+
+test("session decision has no margin", () => {
+  const r = effortLevel({ score: 0.95, answered: "high", params, offered: ALL });
+  expect(r).toEqual({ level: "medium", score: 0.95 });
+});

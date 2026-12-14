@@ -6,6 +6,7 @@ const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
+const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
 /** The argument shapes the remote functions take; all survive Playwright's evaluate serialisation. */
 type DraftValue = Record<string, string | number>;
@@ -14,6 +15,8 @@ type RemoteArg =
   | { id: string; count: number }
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
+  | { days: number }
+  | { window: string; timeZone: string; groupBy: string }
   | SeedArg;
 
 /** Arguments of the connections and projects seed commands. */
@@ -40,7 +43,7 @@ interface RemoteCall {
 }
 
 /** Waits for the root layout to hydrate: `goto` resolves at `load`, before that. */
-async function whenHydrated(page: Page): Promise<void> {
+export async function whenHydrated(page: Page): Promise<void> {
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 
@@ -233,4 +236,56 @@ export async function fixtureCounters(page: Page): Promise<FixtureCounters> {
 
 export async function seedProjects(page: Page, count: number): Promise<void> {
   await seed(page, "seedProjects", { count });
+}
+
+const seededUsageSchema = v.object({
+  projects: v.array(v.object({ id: v.string(), name: v.string() })),
+  changes: v.array(v.object({ id: v.string(), name: v.string(), projectId: v.string() })),
+});
+
+export type SeededUsage = v.InferOutput<typeof seededUsageSchema>;
+
+export async function seedUsage(page: Page, days?: 1 | 20): Promise<SeededUsage> {
+  await ensureApp(page);
+  const json = await callRemote(
+    page,
+    REMOTE,
+    "seedUsage",
+    ...(days === undefined ? [] : [{ days }]),
+  );
+  return v.parse(seededUsageSchema, JSON.parse(v.parse(v.string(), json)));
+}
+
+export async function usageCalls(page: Page): Promise<number> {
+  return v.parse(v.number(), await callRemote(page, REMOTE, "usageCalls"));
+}
+
+/** The HTTP status of the error `getUsageCosts` rejects with, or 0 when it resolves. */
+export async function getUsageCostsStatus(
+  page: Page,
+  arg: { window: string; timeZone: string; groupBy: string },
+): Promise<number> {
+  await ensureApp(page);
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; arg: typeof arg }): Promise<number> => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, "getUsageCosts")?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error("getUsageCosts is not exported");
+      try {
+        await Reflect.apply(fn, undefined, [call.arg]);
+        return 0;
+      } catch (cause) {
+        const status: unknown =
+          typeof cause === "object" && cause !== null
+            ? Object.getOwnPropertyDescriptor(cause, "status")?.value
+            : undefined;
+        return typeof status === "number" ? status : -1;
+      }
+    },
+    { module: USAGE, arg },
+  );
 }

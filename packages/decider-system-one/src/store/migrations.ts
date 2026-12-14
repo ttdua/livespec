@@ -4,6 +4,20 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
+    "202612200000_deciders_tier_params": {
+      up: async (trx) => {
+        await sql`
+          create table decider_tier_params (
+            mode text primary key,
+            basic_max real,
+            broad_max real not null,
+            frontier_min real
+          )
+        `.execute(trx);
+        await sql`alter table decider_decisions add column tier text`.execute(trx);
+        await sql`alter table decider_decisions add column answered_by text`.execute(trx);
+      },
+    },
     "202612180000_deciders_create_tables": {
       up: async (trx) => {
         await sql`

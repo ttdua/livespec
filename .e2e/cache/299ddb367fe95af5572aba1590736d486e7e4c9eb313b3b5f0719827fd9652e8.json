@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T04:46:08.641Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"model\" in combobox \"Break down by\"",
+        "target": {
+          "role": "combobox",
+          "name": "Break down by"
+        },
+        "value": "model"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-page.journey.ts::Unpriced%20usage%20is%20labelled%20%2F%20Unpriced%20model%20is%20labelled",
+      "targetId": "web",
+      "instructionDigest": "af7038ab07d1077ef107e575a51a120aad765ab4de0bfc22b53ddc8e9367e3c5",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected model in the Break down by selector. The selector now shows model and the table is Usage by model, with the unpriced model fixture-c/unpriced labelled “Unpriced 1 record”.",
+    "startPath": "/usage?view=breakdown",
+    "endPath": "/usage?view=breakdown&by=model",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "provider"
+      },
+      {
+        "role": "option",
+        "name": "model",
+        "states": ["selected"]
+      },
+      {
+        "text": "Usage by model"
+      },
+      {
+        "role": "columnheader",
+        "name": "model"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-a/m1"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-b/m2"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-c/unpriced"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-d/proxy"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "provider",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "model"
+      },
+      {
+        "text": "Usage by provider"
+      },
+      {
+        "role": "columnheader",
+        "name": "provider"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-a"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-b"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-c"
+      },
+      {
+        "role": "rowheader",
+        "name": "fixture-d"
+      }
+    ],
+    "endWaitMs": 12596,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

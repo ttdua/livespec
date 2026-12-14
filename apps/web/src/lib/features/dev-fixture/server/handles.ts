@@ -11,6 +11,8 @@ import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { UsageReports } from "@livespec/usage";
+import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
@@ -20,10 +22,13 @@ import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 import { createModelsFixture, type ModelsFixture } from "./models-fixture.ts";
 
 type Attention = ReturnType<typeof createFixtureAttention>;
+type Counter = ReturnType<typeof countingReports>;
 export type Handles = {
   source: FixtureSource;
   attention: Attention;
   counters: FixtureCounters;
+  /** The usage reports call counter (`decorateUsageReports`); always on, like the dialog fixtures. */
+  counter: { current?: Counter };
   forge: ForgeFixture;
   git: GitFixture;
   environment: EnvironmentFixture;
@@ -49,6 +54,7 @@ function createHandles(): Handles {
     source: createFixtureSource(),
     attention: createFixtureAttention(),
     counters,
+    counter: {},
     forge: createForgeFixture(counters),
     git: createGitFixture(),
     environment: createEnvironmentFixture(),
@@ -63,10 +69,11 @@ export function fixtureHandles(): Handles {
   return globalThis.__livespecDevFixture;
 }
 
-/** What the dev composer takes from the fixture; the keys after `attention` are `composeApp` overrides. */
+/** What the dev composer takes from the fixture; the keys after `decorateUsageReports` are `composeApp` overrides. */
 export type FixtureAdapters = {
   dialogItemSources: DialogItemSources;
   attention: AttentionSource;
+  decorateUsageReports: (reports: UsageReports) => UsageReports;
   forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
   forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
   git?: GitPort;
@@ -76,17 +83,24 @@ export type FixtureAdapters = {
 };
 
 /**
- * `ui` adapters for the dev composer: the fixture source and attention always (the dialog
- * fixtures predate the flag), the forge, git, environment and model fakes only with
+ * `ui` adapters for the dev composer: the fixture source, attention and the usage call counter
+ * always (they predate the flag), the forge, git, environment and model fakes only with
  * `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters.
  */
 export function devFixtureAdapters(
   env: Readonly<Record<string, string | undefined>>,
 ): FixtureAdapters {
   const handles = fixtureHandles();
-  const { source, attention, counters, forge, git, environment, models } = handles;
+  const { source, attention, counter, counters, forge, git, environment, models } = handles;
   handles.active = fixturesOn(env);
-  const ui = { dialogItemSources: new Map([["fixture", source]]), attention: attention.source };
+  const ui = {
+    dialogItemSources: new Map([["fixture", source]]),
+    attention: attention.source,
+    decorateUsageReports: (reports: UsageReports) => {
+      counter.current = countingReports(reports);
+      return counter.current;
+    },
+  };
   if (!handles.active) return ui;
   return {
     ...ui,

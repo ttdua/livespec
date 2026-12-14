@@ -27,6 +27,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
+        "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -49,6 +50,7 @@
         "@livespec/changes": "workspace:*",
         "@livespec/config": "workspace:*",
         "@livespec/contracts": "workspace:*",
+        "@livespec/decider": "workspace:*",
         "@livespec/decider-system-one": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
@@ -65,6 +67,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/requests": "workspace:*",
         "@livespec/session-pool": "workspace:*",
+        "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -289,6 +292,17 @@
         "valibot": "1.6.0",
       },
     },
+    "packages/shapings": {
+      "name": "@livespec/shapings",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+      },
+      "devDependencies": {
+        "@livespec/packs": "workspace:*",
+      },
+    },
     "packages/skills": {
       "name": "@livespec/skills",
       "dependencies": {
@@ -480,6 +494,8 @@
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
 
     "@livespec/session-pool": ["@livespec/session-pool@workspace:packages/session-pool"],
+
+    "@livespec/shapings": ["@livespec/shapings@workspace:packages/shapings"],
 
     "@livespec/skills": ["@livespec/skills@workspace:packages/skills"],
 

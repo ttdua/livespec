@@ -37,6 +37,7 @@ function sessionRequest(): SessionDecisionRequest {
       { model: modelB, tier: "deep", scores: { backend: 0.9 }, costPerMTokens: 10 },
     ],
     offeredEfforts: EFFORTS_OFFERED,
+    offeredTiers: ["basic", "broad", "deep"],
   };
 }
 
