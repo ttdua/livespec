@@ -21,12 +21,12 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.0 Point the testbed default agent and `assemble.test.ts` agents at `pi-acp` so existing read-only-role tests stay eligible.
-- [ ] 3.1 Test first in `packages/session-pool/src/server/assemble.test.ts`: *Profile delivery wins over the agent row*; adjust *Flag and inline skills* to agents with command `goose`.
-- [ ] 3.2 In `server/assemble.ts` use `profile.skillDelivery ?? agent.skillDelivery` for `prepareSession` and the inline preamble; take the read-only roles from the shared constant.
-- [ ] 3.3 Test first in `server/launch.test.ts`: *Unknown agent is not offered for a reviewer*, *Only unknown agents keep a reviewer pending* (one warning across retries), *Unknown agent still serves writing roles*.
-- [ ] 3.4 In `server/launch-decision.ts` drop candidates whose agent's profile has read-only `none` for read-only roles, using `pools.listAgents()` and `profiles.forAgent`; return the left-out agents; in `server/launch.ts` append the warning once per session (remembered in `LaunchDecisions` next to the kept decision).
-- [ ] 3.5 Update `testing/testbed.ts` and `apps/web/src/lib/server/composition/wire-sessions.ts` to wire `profileFor(agent)` with the new signature into both the pool and the ACP adapter.
+- [x] 3.0 Point the testbed default agent and `assemble.test.ts` agents at `pi-acp` so existing read-only-role tests stay eligible.
+- [x] 3.1 Test first in `packages/session-pool/src/server/assemble.test.ts`: *Profile delivery wins over the agent row*; adjust *Flag and inline skills* to agents with command `goose`.
+- [x] 3.2 In `server/assemble.ts` use `profile.skillDelivery ?? agent.skillDelivery` for `prepareSession` and the inline preamble; take the read-only roles from the shared constant.
+- [x] 3.3 Test first in `server/launch.test.ts`: *Unknown agent is not offered for a reviewer*, *Only unknown agents keep a reviewer pending* (one warning across retries), *Unknown agent still serves writing roles*.
+- [x] 3.4 In `server/launch-decision.ts` drop candidates whose agent's profile has read-only `none` for read-only roles, using `pools.listAgents()` and `profiles.forAgent`; return the left-out agents; in `server/launch.ts` append the warning once per session (remembered in `LaunchDecisions` next to the kept decision).
+- [x] 3.5 Update `testing/testbed.ts` and `apps/web/src/lib/server/composition/wire-sessions.ts` to wire `profileFor(agent)` with the new signature into both the pool and the ACP adapter.
 
 ## 4. Recorded fixtures for opencode and claude
 
