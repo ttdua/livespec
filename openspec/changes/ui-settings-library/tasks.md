@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `SecretSource.get` returns `{ value, origin }`; update `envThenKeychain`, `InMemorySecretSource` (origin `environment` unless given) and the contract suite
-- [ ] 2.2 `mcplibrary` migration adds nullable `mcp_servers.check_variables`; repository reads a null column as `[]`
-- [ ] 2.3 Check records `variables: [{ name, resolution }]` in declaration order for every outcome; `missing-variable` marks missing names `missing`; tests for the modified scenarios
+- [x] 2.1 `SecretSource.get` returns `{ value, origin }`; update `envThenKeychain`, `InMemorySecretSource` (origin `environment` unless given) and the contract suite
+- [x] 2.2 `mcplibrary` migration adds nullable `mcp_servers.check_variables`; repository reads a null column as `[]`
+- [x] 2.3 Check records `variables: [{ name, resolution }]` in declaration order for every outcome; `missing-variable` marks missing names `missing`; tests for the modified scenarios
 
 ## 3. Settings feature server side
 
