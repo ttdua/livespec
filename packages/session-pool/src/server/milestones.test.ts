@@ -90,7 +90,7 @@ describe("milestones", () => {
     const id = await openIdle(bed, scoutRequest());
     await enqueueOk(bed, id, "instruction", "x", { kind: "phase", id: "m-9" });
     await until(() => bed.port.delivered(id).length === 1);
-    expect(effortRequests()).toBeLessThanOrEqual(0);
+    expect(effortRequests()).toBe(0);
   });
 
   test("Same effort sends nothing", async () => {

@@ -609,7 +609,7 @@ describe("composeApp", () => {
     ),
   };
 
-  // The effort trigger rename is newer than the shapings and requests tables.
+  // The effort trigger rename (202612240000) is newer than the shapings and requests tables, so older data dirs lack it.
   const sessionsBeforeTriggers = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(

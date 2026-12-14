@@ -4,18 +4,6 @@ import { sql } from "kysely";
 export const sessionsMigrations: ModuleMigrations = {
   module: "sessions",
   migrations: {
-    "202612240000_sessions_effort_triggers": {
-      up: async (trx) => {
-        await sql`alter table session_milestones rename to session_effort_triggers`.execute(trx);
-        await sql`
-          alter table session_effort_triggers rename column milestone_id to trigger_id
-        `.execute(trx);
-        await sql`drop index session_milestones_session`.execute(trx);
-        await sql`
-          create index session_effort_triggers_session on session_effort_triggers (session_id)
-        `.execute(trx);
-      },
-    },
     "202612200000_sessions_create_tables": {
       up: async (trx) => {
         await sql`
@@ -74,6 +62,18 @@ export const sessionsMigrations: ModuleMigrations = {
             at text not null,
             primary key (session_id, seq)
           )
+        `.execute(trx);
+      },
+    },
+    "202612240000_sessions_effort_triggers": {
+      up: async (trx) => {
+        await sql`alter table session_milestones rename to session_effort_triggers`.execute(trx);
+        await sql`
+          alter table session_effort_triggers rename column milestone_id to trigger_id
+        `.execute(trx);
+        await sql`drop index session_milestones_session`.execute(trx);
+        await sql`
+          create index session_effort_triggers_session on session_effort_triggers (session_id)
         `.execute(trx);
       },
     },

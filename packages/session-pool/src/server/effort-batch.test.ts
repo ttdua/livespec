@@ -146,6 +146,25 @@ describe("effort batch", () => {
     expect(asked()).toBe(1);
   });
 
+  test("A turn end the state machine refuses decides nothing", async () => {
+    const id = await running();
+    const release = bed.holdEffort();
+    answer("high");
+    await chat(id, "first", "chat:a");
+    boundary(id);
+    await settle();
+    await enqueueOk(bed, id, "signal", "later", { kind: "ci-failed", id: "ci:b" });
+    bed.port.finishTurn(id, USAGE);
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    release();
+    await until(async () => (await bed.repo.find(id))?.effort === "high");
+    expect(asked()).toBe(1);
+    bed.port.emit(id, { kind: "turn-ended", reason: "completed", usage: USAGE });
+    await settle();
+    expect(asked()).toBe(1);
+    expect(await stateOf(bed, id)).toBe("idle");
+  });
+
   test("Idle session decides at the first boundary of its turn", async () => {
     bed = await createBed({ tier: "deep" });
     bed.decider.answerNext("session", {

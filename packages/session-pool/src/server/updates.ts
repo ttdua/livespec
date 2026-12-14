@@ -54,14 +54,19 @@ async function measureCacheLoss(core: PoolCore, rec: SessionRecord, usage: Token
   live.lastCacheRead = usage.cacheRead;
 }
 
-async function onTurnEnded(core: PoolCore, rec: SessionRecord, usage: TokenUsage): Promise<void> {
+/** Whether the turn end was applied; `false` when the state machine refused it. */
+async function onTurnEnded(
+  core: PoolCore,
+  rec: SessionRecord,
+  usage: TokenUsage,
+): Promise<boolean> {
   const { deps } = core;
   const live = core.live.get(rec.id);
   const now = deps.clock.now();
   const started = live?.turnStartedAt;
   const moved = await moveTo(core, rec, "turn-end", { warmUntil: warmUntilOf(now) });
   deps.pools.slots.release(rec.id);
-  if (moved === undefined) return;
+  if (moved === undefined) return false;
   await recordUsage(
     core,
     rec,
@@ -72,6 +77,7 @@ async function onTurnEnded(core: PoolCore, rec: SessionRecord, usage: TokenUsage
   if (live !== undefined) live.turnStartedAt = undefined;
   void scheduleDelivery(core, rec.id);
   core.kick();
+  return true;
 }
 
 async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Promise<void> {
@@ -85,8 +91,7 @@ async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Prom
       await moveTo(core, rec, "turn-start");
       return;
     case "turn-ended":
-      await onTurnEnded(core, rec, u.usage);
-      await onStepBoundary(core, rec.id, true);
+      if (await onTurnEnded(core, rec, u.usage)) await onStepBoundary(core, rec.id, true);
       return;
     case "exited":
       if (live?.closing === true) return;

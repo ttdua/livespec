@@ -13,7 +13,7 @@ import { traced } from "@livespec/contracts/app";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import { effortLevel } from "../domain/effort-level.ts";
 import { effortScore } from "../domain/effort-score.ts";
-import { decideRedecision } from "../domain/redecision.ts";
+import { decideRedecision, type RedecisionOutcome } from "../domain/redecision.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { EffortTrigger } from "../domain/triggers.ts";
 import type { AskEntries } from "./ask-entries.ts";
@@ -73,12 +73,6 @@ export function createEffortDecision(deps: Deps) {
     if (stored !== undefined) return stored;
     await store.seed();
     return store.getParameters(ctx.mode);
-  }
-
-  /** The policy's `keep` outcome, or undefined when a decision follows. */
-  function policyOutcome(ctx: DecisionContext): Outcome | undefined {
-    const policy = decideRedecision(ctx);
-    return policy.action === "keep" ? keptOutcome(ctx.current, policy.reason) : undefined;
   }
 
   /** What the store already knows of the batch: the latest record and the ids still to decide. */
@@ -177,10 +171,9 @@ export function createEffortDecision(deps: Deps) {
   async function decideBatch(
     req: EffortDecisionRequest,
     ctx: DecisionContext,
+    policy: Exclude<RedecisionOutcome, { action: "keep" }>,
     attempt: number,
   ): Promise<Outcome> {
-    const policy = decideRedecision(ctx);
-    if (policy.action === "keep") return keptOutcome(ctx.current, policy.reason);
     const { latest, pending } = await recordedOutcome(ctx);
     if (pending.length === 0 && latest !== undefined)
       return ok({ ...outcomeOfRecord(latest), replayed: true });
@@ -188,7 +181,7 @@ export function createEffortDecision(deps: Deps) {
     const params = await parametersOf(ctx);
     if (params === undefined) return err(storeFailed());
     const batch: DecisionContext = { ...ctx, triggers: pending };
-    const again = () => decideBatch(req, ctx, attempt + 1);
+    const again = () => decideBatch(req, ctx, policy, attempt + 1);
     return policy.action === "fixed"
       ? fixedBatch(req, batch, params, policy.level, again)
       : askBatch(req, batch, params, again);
@@ -196,8 +189,11 @@ export function createEffortDecision(deps: Deps) {
 
   return (req: EffortDecisionRequest, ctx: DecisionContext): DecisionResult<EffortChoice> =>
     traced(tracer, "deciders.effort", {}, async (span) => {
-      const kept = policyOutcome(ctx);
-      const result = kept ?? (await exclusive(ctx, () => decideBatch(req, ctx, 0)));
+      const policy = decideRedecision(ctx);
+      const result =
+        policy.action === "keep"
+          ? keptOutcome(ctx.current, policy.reason)
+          : await exclusive(ctx, () => decideBatch(req, ctx, policy, 0));
       if (result.ok) span.setAttribute("decider.entry", result.value.entry);
       return result;
     });
