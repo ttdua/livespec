@@ -1,4 +1,3 @@
-import type { SecretOrigin } from "../ports.ts";
 import type { CheckOutcome } from "./check-outcomes.ts";
 import type {
   AgentId,
@@ -7,6 +6,8 @@ import type {
   ProjectId,
   SessionRole,
 } from "@livespec/contracts";
+
+export type SecretOrigin = "environment" | "keychain";
 
 export type ServerTransport =
   | { kind: "stdio"; command: string; args: readonly string[] }
