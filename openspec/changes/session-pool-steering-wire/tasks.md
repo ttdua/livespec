@@ -27,9 +27,9 @@ Blocked by: 2
 
 Blocked by: 1
 
-- [ ] 4.1 Capture from `crates/pi-acp` with fake pi fixture `steer-turn.jsonl`: the `initialize` result `_meta`, a running-turn steer with its `injected` answer, an idle steer with its `promptRequired` answer; write `packages/session-pool/src/testing/fixtures/pi-acp-steering.json` with a `source` provenance field, and add that path to the `rust` paths filter in `.github/workflows/ci.yml`
-- [ ] 4.2 `acp/fixtures.test.ts`: "Recorded pi-acp exchange decodes": `agentInfoOf` reports steering, and each answer decodes through `steeringOutcome` to its expected outcome
-- [ ] 4.3 `crates/pi-acp/tests/steering.rs`: "Recorded exchange matches pi-acp": read the fixture via `CARGO_MANIFEST_DIR`, send the recorded requests, and assert the `initialize` `_meta` and both answers equal the recorded ones
+- [x] 4.1 Capture from `crates/pi-acp` with fake pi fixture `steer-turn.jsonl`: the `initialize` result `_meta`, a running-turn steer with its `injected` answer, an idle steer with its `promptRequired` answer; write `packages/session-pool/src/testing/fixtures/pi-acp-steering.json` with a `source` provenance field, and add that path to the `rust` paths filter in `.github/workflows/ci.yml`
+- [x] 4.2 `acp/fixtures.test.ts`: "Recorded pi-acp exchange decodes": `agentInfoOf` reports steering, and each answer decodes through `steeringOutcome` to its expected outcome
+- [x] 4.3 `crates/pi-acp/tests/steering.rs`: "Recorded exchange matches pi-acp": read the fixture via `CARGO_MANIFEST_DIR`, send the recorded requests, and assert the `initialize` `_meta` and both answers equal the recorded ones
 
 ## 5. Gate
 
