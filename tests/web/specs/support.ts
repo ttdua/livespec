@@ -62,13 +62,13 @@ export function setup() {
 export const scenario = { name: "Over cap", when: ["a client exceeds"], then: ["it is refused"] };
 
 /** Seeds a capability with `n` requirements, applied by change `seed`; returns their ids. */
-export async function seedCapability(s: ReturnType<typeof setup>, n: number) {
+export async function seedCapability(s: ReturnType<typeof setup>, n: number, name = "rate-limit") {
   const cap = await s.write({
     projectId: P,
     changeId: SEED,
     op: "add",
     kind: "capability",
-    content: { name: "rate-limit", purpose: "Caps requests.", paths: ["src/limits/**"] },
+    content: { name, purpose: "Caps requests.", paths: ["src/limits/**"] },
   });
   const reqs: DocId[] = [];
   for (let i = 0; i < n; i++) {

@@ -14,6 +14,19 @@ describe("SpecsService.view", () => {
     });
   }
 
+  test("view reads cost the same for 1 and 20 capabilities", async () => {
+    const counts: Record<string, number>[] = [];
+    for (const n of [1, 20]) {
+      const s = setup();
+      for (let i = 0; i < n; i++) await seedCapability(s, 1, `cap-${i}`);
+      await s.service.view(P);
+      counts.push({ ...s.calls });
+    }
+    expect(counts[0]).toEqual({ living: 1, locks: 1, openDeltas: 1, names: 1 });
+    expect(counts[1]).toEqual(counts[0]);
+    expect(counts[1]?.["histories"]).toBeUndefined();
+  });
+
   test("an open delta badges the capability, a discard removes it", async () => {
     const s = setup();
     const { cap, reqs } = await seedCapability(s, 1);

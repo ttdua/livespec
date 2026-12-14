@@ -1,29 +1,31 @@
-import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { Glob } from "bun";
+import { resolve } from "node:path";
+import { clientViolations, runtimeSpecifiers } from "../support/client-imports.ts";
 
-const HOOK = resolve("apps/web/src/lib/features/specs/hooks/use-glossary-search.svelte.ts");
+const SPECS = resolve("apps/web/src/lib/features/specs");
 
-/** Runtime (non-type) import specifiers of a source file. */
-function runtimeImports(file: string): string[] {
-  const source = readFileSync(file, "utf8");
-  const found = [...source.matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+"([^"]+)"/gms)];
-  return found.map((m) => m[1] ?? "");
+function clientEntries(): string[] {
+  const patterns = ["hooks/*.ts", "components/*.svelte", "schemas/*.ts", "kinds.ts"];
+  return patterns.flatMap((p) => [...new Glob(p).scanSync({ cwd: SPECS, absolute: true })]);
 }
 
-/** Every bare package a client module reaches through relative runtime imports. */
-function packagesReached(file: string, seen = new Set<string>()): Set<string> {
-  const packages = new Set<string>();
-  if (seen.has(file)) return packages;
-  seen.add(file);
-  for (const spec of runtimeImports(file)) {
-    if (spec.startsWith(".")) {
-      for (const p of packagesReached(resolve(dirname(file), spec), seen)) packages.add(p);
-    } else packages.add(spec);
-  }
-  return packages;
-}
+describe("runtimeSpecifiers", () => {
+  test("ignores type-only imports, keeps side-effect and dynamic ones", () => {
+    const source = [
+      'import type { A } from "a";',
+      'import { type B, type C } from "b";',
+      'import { type D, e } from "c";',
+      'export type { F } from "f";',
+      'import "side";',
+      'const x = import("dyn");',
+    ].join("\n");
+    expect(runtimeSpecifiers(source)).toEqual(["c", "side", "dyn"]);
+  });
+});
 
-test("the glossary search hook reaches no server-only package", () => {
-  expect([...packagesReached(HOOK)].filter((p) => p.startsWith("@livespec/"))).toEqual([]);
+test("the specs client modules reach no server-only code", () => {
+  const entries = clientEntries();
+  expect(entries.length).toBeGreaterThan(10);
+  expect(clientViolations(entries)).toEqual([]);
 });

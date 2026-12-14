@@ -40,10 +40,10 @@ Blocked by: 3
 
 Blocked by: 3, 4
 
-- [x] 5.1 Add `seedSpecs` (design D10: four keyed seed changes, each step idempotent, optional `{ repo }`), plus Playwright-only `addCapabilities` and `writeSpecDelta` commands to `apps/web/src/lib/features/dev-fixture/remote/fixture.remote.ts`, with a server helper and unit test in `tests/web/dev-fixture/`
-- [x] 5.2 Add helpers to `tests/e2e/support/fixture.ts`
-- [x] 5.3 Add `tests/e2e/specs-request-count.e2e.ts`: 1 vs 20 capabilities and 1 vs 20 requirements in a dialog give equal remote requests and service reads; glossary typing makes no remote request; `getSpecs` with an unknown id fails with 404 "Project not found"
-- [x] 5.4 Add `tests/e2e/specs-live.e2e.ts`: a delta write shows a badge live, an applied glossary add appears live, an open requirement dialog shows "Content changed" and Reload shows the badge
+- [ ] 5.1 Add `seedSpecs` (design D10: four keyed seed changes, each step idempotent, optional `{ repo }`), plus Playwright-only `addCapabilities` and `writeSpecDelta` commands to `apps/web/src/lib/features/dev-fixture/remote/fixture.remote.ts`, with a server helper and unit test in `tests/web/dev-fixture/`
+- [ ] 5.2 Add helpers to `tests/e2e/support/fixture.ts`
+- [ ] 5.3 Add `tests/e2e/specs-request-count.e2e.ts`: 1 vs 20 capabilities and 1 vs 20 requirements in a dialog give equal remote requests and service reads; glossary typing makes no remote request; `getSpecs` with an unknown id fails with 404 "Project not found"
+- [ ] 5.4 Add `tests/e2e/specs-live.e2e.ts`: a delta write shows a badge live, an applied glossary add appears live, an open requirement dialog shows "Content changed" and Reload shows the badge
 
 ## 6. User journeys
 
