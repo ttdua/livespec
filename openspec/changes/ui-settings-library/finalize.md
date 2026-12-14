@@ -7,7 +7,7 @@
 
 **Change**: `ui-settings-library`
 **Finalized at**: `2026-12-14 21:54`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/ui-settings-library`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (to be filled after the PR step)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/188`
 
 Deviations from the canonical steps (project `AGENTS.md` overrides):
 - Step 3: the feature branch had no remote tracking branch yet, so `git pull` was skipped; `git merge --ff-only ui-settings-library` fast-forwarded `change/ui-settings-library` to `a5a236ba`.
@@ -33,7 +33,7 @@ Deviations from the canonical steps (project `AGENTS.md` overrides):
 
 ## PR comment
 
-- **PR comment status**: pending
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/188#issuecomment-7703194353)
 
 ---
 
@@ -53,4 +53,4 @@ Deviations from the canonical steps (project `AGENTS.md` overrides):
 
 ## Next step
 
-Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands both the implementation and the archive into main.
