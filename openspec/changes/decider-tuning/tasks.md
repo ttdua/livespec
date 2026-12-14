@@ -42,8 +42,8 @@ Blocked by: 4
 
 Blocked by: 3, 4
 
-- [ ] 6.1 Migration `202612230001_deciders_tuning_tables`: tables `decider_tuning_targets`, `decider_tuning_policy`, `decider_tuning_state`, `decider_tuning_history` with schema and rows
-- [ ] 6.2 Store methods on `DeciderStore` (SQLite and in-memory): targets, policy, states, history read newest first in one read and by id, `commitTuning` (validated parameters, entries and states in one transaction); `seed()` writes missing target and policy rows only; store contract tests
+- [x] 6.1 Migration `202612230001_deciders_tuning_tables`: tables `decider_tuning_targets`, `decider_tuning_policy`, `decider_tuning_state`, `decider_tuning_history` with schema and rows
+- [x] 6.2 Store methods on `DeciderStore` (SQLite and in-memory): targets, policy, states, history read newest first in one read and by id, `commitTuning` (validated parameters, entries and states in one transaction); `seed()` writes missing target and policy rows only; store contract tests
 
 ## 7. Tuning service
 
