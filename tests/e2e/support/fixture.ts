@@ -24,7 +24,7 @@ interface RemoteCall {
 }
 
 /** Waits for the root layout to hydrate: `goto` resolves at `load`, before that. */
-async function whenHydrated(page: Page): Promise<void> {
+export async function whenHydrated(page: Page): Promise<void> {
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
 }
 

@@ -1,23 +1,39 @@
-import { expect, test } from "@playwright/test";
-import { getUsageCostsStatus, resetFixture, seedUsage } from "./support/fixture.ts";
+import { expect, test, type BrowserContext } from "@playwright/test";
+import {
+  getUsageCostsStatus,
+  resetFixture,
+  seedUsage,
+  whenHydrated,
+  type SeededUsage,
+} from "./support/fixture.ts";
 
 const MESSAGE = "Settings changed since they were loaded. Reload and try again.";
+
+let seeded: SeededUsage;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await resetFixture(page);
-  await seedUsage(page);
+  seeded = await seedUsage(page);
 });
 
 test("Stale retention form", async ({ browser }) => {
-  const a = await (await browser.newContext()).newPage();
-  const b = await (await browser.newContext()).newPage();
+  const contexts: BrowserContext[] = [];
   try {
+    const open = async () => {
+      const context = await browser.newContext();
+      contexts.push(context);
+      return context.newPage();
+    };
+    const a = await open();
+    const b = await open();
     await b.goto("/usage");
+    await whenHydrated(b);
     const retentionB = b.getByLabel("Retention (days)");
     await expect(retentionB).toHaveValue("92");
 
     await a.goto("/usage");
+    await whenHydrated(a);
     await a.getByLabel("Retention (days)").fill("30");
     await a.getByRole("button", { name: "Save" }).click();
     await expect(a.getByLabel("Retention (days)")).toHaveValue("30");
@@ -29,8 +45,7 @@ test("Stale retention form", async ({ browser }) => {
     await b.reload();
     await expect(b.getByLabel("Retention (days)")).toHaveValue("30");
   } finally {
-    await a.context().close();
-    await b.context().close();
+    for (const context of contexts) await context.close();
   }
 });
 
@@ -56,6 +71,7 @@ test("State survives a reload", async ({ page }) => {
     );
     await expect(page.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
     await expect(page).toHaveURL(/by=model/);
+    await expect(page.getByLabel("Break down by")).toHaveValue("model");
   };
   await expectState();
   await page.reload();
@@ -63,7 +79,6 @@ test("State survives a reload", async ({ page }) => {
 });
 
 test("Every metric group is shown", async ({ page }) => {
-  const seeded = await seedUsage(page);
   const empty = seeded.projects.find((p) => p.name === "acme/empty");
   if (empty === undefined) throw new Error("seeded usage has no acme/empty project");
   await page.goto(`/usage?window=24h&project=${empty.id}&view=breakdown`);
