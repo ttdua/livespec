@@ -11,6 +11,9 @@ import {
 import type { SystemOneTransport } from "@livespec/decider-system-one/server";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
+import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
+import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
   Clock,
@@ -137,6 +140,7 @@ import {
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
+  SpecsServiceToken,
   SkillLibraryToken,
   StoreToken,
   TokenSourceToken,
@@ -581,7 +585,25 @@ export function wireApp(a: AppAdapters): Scope {
       DialogDraftsToken,
       singleton((r) => createDialogDrafts(r.resolve(StoreToken), r.resolve(ClockToken))),
     )
-    .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
+    .bind(
+      SpecsServiceToken,
+      singleton((r) =>
+        createSpecsService({
+          docs: r.resolve(DurableDocsToken),
+          names: changeNamesFrom(r.resolve(ChangesToken)),
+        }),
+      ),
+    )
+    .bind(
+      DialogItemSourcesToken,
+      singleton<DialogItemSources>(
+        (r) =>
+          new Map([
+            ...(a.dialogItemSources ?? []),
+            ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
+          ]),
+      ),
+    )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
   return bindRequests(bindSessions(registry, a, inputsDeps), a).build();
 }
