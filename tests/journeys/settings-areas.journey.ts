@@ -15,8 +15,9 @@ test("Settings areas / Open the app settings", async ({ app, agent, screen, brow
   await expect(screen.getByRole("link", "Settings")).toBeVisible();
   await agent.act("Click the Settings link");
   await expect(browser).toHaveURL("/settings");
-  await expect(screen.getByRole("tab")).toHaveText(["App", "Skills", "MCP servers"]);
-  await expect(screen.getByRole("tab", "App")).toHaveAttribute("aria-selected", "true");
+  const sections = screen.getByRole("navigation", "Settings sections");
+  await expect(sections.getByRole("link")).toHaveText(["App", "Skills", "MCP servers"]);
+  await expect(sections.getByRole("link", "App")).toHaveAttribute("aria-current", "page");
 });
 
 test("Settings areas / Open the project settings", async ({ app, agent, screen, browser }) => {

@@ -61,7 +61,13 @@ export async function saveAppConfig(
   const read = await appConfigView(settings);
   if (read.status === "unreadable") return err([{ path: [], message: read.message }]);
   const current = read.fields;
-  const written = await settings.writeSettings(configPatchOf(form, current));
+  let written: Awaited<ReturnType<ConfigSettings["writeSettings"]>>;
+  try {
+    written = await settings.writeSettings(configPatchOf(form, current));
+  } catch (error) {
+    if (error instanceof ConfigError) return err([{ path: [], message: error.message }]);
+    throw error;
+  }
   if (!written.ok) {
     return err(
       written.error.map(({ field, message }) => ({

@@ -19,6 +19,7 @@
   const all = $derived(fields.allIssues());
   const stdio = $derived(server?.transport.kind === "stdio" ? server.transport : undefined);
   const http = $derived(server?.transport.kind === "http" ? server.transport : undefined);
+  const transport = $derived(fields.transport.value() ?? server?.transport.kind ?? "stdio");
   const variablesText = $derived(fields.variables.value() ?? server?.variables.join("\n") ?? "");
   const inputClass = "border-input bg-background h-8 rounded-lg border px-2 text-sm";
   const areaClass = "border-input bg-background min-h-16 rounded-lg border px-2 py-1 text-sm";
@@ -45,17 +46,7 @@
       </select>
     {/snippet}
   </SettingsField>
-  
-    <SettingsField label="Command" issues={issuesFor(all, "command")}>
-      {#snippet control(aria)}
-        <input {...fields.command.as("text", stdio?.command ?? "")} {...aria} class={inputClass} />
-      {/snippet}
-    </SettingsField>
-    <SettingsField label="Arguments" note={STORED_TEXT_HINT} issues={issuesFor(all, "args")}>
-      {#snippet control(aria)}
-        <textarea {...fields.args.as("text", stdio?.args.join("\n") ?? "")} {...aria} class={areaClass}></textarea>
-      {/snippet}
-    </SettingsField>
+  {#if transport === "http"}
     <SettingsField label="URL" issues={issuesFor(all, "url")}>
       {#snippet control(aria)}
         <input {...fields.url.as("text", http?.url ?? "")} {...aria} class={inputClass} />
@@ -70,6 +61,18 @@
         ></textarea>
       {/snippet}
     </SettingsField>
+  {:else}
+    <SettingsField label="Command" issues={issuesFor(all, "command")}>
+      {#snippet control(aria)}
+        <input {...fields.command.as("text", stdio?.command ?? "")} {...aria} class={inputClass} />
+      {/snippet}
+    </SettingsField>
+    <SettingsField label="Arguments" note={STORED_TEXT_HINT} issues={issuesFor(all, "args")}>
+      {#snippet control(aria)}
+        <textarea {...fields.args.as("text", stdio?.args.join("\n") ?? "")} {...aria} class={areaClass}></textarea>
+      {/snippet}
+    </SettingsField>
+  {/if}
   <SettingsField label="Variables" issues={issuesFor(all, "variables")}>
     {#snippet control(aria)}
       <textarea {...fields.variables.as("text", server?.variables.join("\n") ?? "")} {...aria} class={areaClass}></textarea>

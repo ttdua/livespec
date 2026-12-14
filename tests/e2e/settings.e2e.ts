@@ -113,3 +113,21 @@ test("Stale app settings save is refused", async ({ browser }) => {
     await tabs.close();
   }
 });
+
+test("An http MCP server is added and listed with transport http", async ({ page }) => {
+  await seedSettings(page);
+  await page.goto("/settings?tab=mcp");
+  await whenHydrated(page);
+  await page.getByText("Add a server", { exact: true }).click();
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("remote");
+  await form.getByLabel("Transport").selectOption("http");
+  await expect(form.getByLabel("Command")).toHaveCount(0);
+  await form.getByLabel("URL").fill("https://mcp.example.com/mcp");
+  await form.getByLabel("Headers").fill("Authorization: Bearer ${T}");
+  await form.getByLabel("Variables").fill("T");
+  await form.getByRole("button", { name: "Add server" }).click();
+  const row = page.getByRole("listitem", { name: "remote" });
+  await expect(row).toBeVisible();
+  await expect(row.locator("div > span", { hasText: /^http$/ })).toBeVisible();
+});

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T14:23:00.396Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"http\" in combobox \"Transport\" in \"Add a server\"",
+        "target": {
+          "role": "combobox",
+          "name": "Transport",
+          "within": "Add a server"
+        },
+        "value": "http"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-mcp.journey.ts::MCP%20library%20management%20%2F%20Stored-text%20hint",
+      "targetId": "web",
+      "instructionDigest": "ec7bd6be688470e44accd65fd1df3fa546bc2ea40a9b187feed29d4eef50dc0b",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected http in the Add a server form; the Transport control now shows http and the URL and Headers fields are displayed.",
+    "startPath": "/settings?tab=mcp",
+    "endPath": "/settings?tab=mcp",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "stdio"
+      },
+      {
+        "role": "option",
+        "name": "http",
+        "states": [
+          "selected"
+        ]
+      },
+      {
+        "role": "textbox",
+        "name": "URL"
+      },
+      {
+        "role": "textbox",
+        "name": "Headers"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "http"
+      },
+      {
+        "text": "URL"
+      },
+      {
+        "text": "Headers"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "stdio",
+        "states": [
+          "selected"
+        ]
+      },
+      {
+        "role": "option",
+        "name": "http"
+      },
+      {
+        "role": "textbox",
+        "name": "Command"
+      },
+      {
+        "role": "textbox",
+        "name": "Arguments"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "stdio"
+      },
+      {
+        "text": "Command"
+      },
+      {
+        "text": "Arguments"
+      }
+    ],
+    "endWaitMs": 12401,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

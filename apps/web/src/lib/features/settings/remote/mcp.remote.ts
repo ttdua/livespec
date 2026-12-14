@@ -1,6 +1,6 @@
 import { form, getRequestEvent, query } from "$app/server";
 import { McpLibraryToken } from "#lib/server/composition/tokens.ts";
-import { removeServerFormSchema, serverFormSchema } from "../schemas/server.schema.ts";
+import { serverNameFormSchema, serverFormSchema } from "../schemas/server.schema.ts";
 import {
   checkServer,
   mcpLibraryView,
@@ -26,14 +26,14 @@ export const saveMcpServer = form(serverFormSchema, async (data) => {
   return { saved: saved.value.name };
 });
 
-export const removeMcpServer = form(removeServerFormSchema, async ({ name }) => {
+export const removeMcpServer = form(serverNameFormSchema, async ({ name }) => {
   const removed = await removeServer(library(), name);
   await refreshed();
   if (!removed.ok) invalidIssues(removed.error);
 });
 
 /** Checks one server; the page query carries the stored outcome. */
-export const checkMcpServer = form(removeServerFormSchema, async ({ name }) => {
+export const checkMcpServer = form(serverNameFormSchema, async ({ name }) => {
   const checked = await checkServer(library(), name);
   await refreshed();
   if (!checked.ok) invalidIssues(checked.error);

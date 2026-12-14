@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T13:38:20.899Z",
+  "createdAt": "2026-12-14T14:23:18.129Z",
   "payload": {
     "actions": [
       {
@@ -37,7 +37,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened Add a server and entered LIVESPEC_TELEMETRY_DSN in the Variables field; the variable warning is displayed.",
+    "summary": "The Add a server form is open and the Variables field contains LIVESPEC_TELEMETRY_DSN; the warning states that livespec uses this variable itself and its value would be passed to the server.",
     "startPath": "/settings?tab=mcp",
     "endPath": "/settings?tab=mcp",
     "endAnchors": [
@@ -48,7 +48,9 @@
       {
         "role": "option",
         "name": "stdio",
-        "states": ["selected"]
+        "states": [
+          "selected"
+        ]
       },
       {
         "role": "option",
@@ -67,14 +69,14 @@
       },
       {
         "role": "textbox",
-        "name": "URL"
+        "name": "Variables",
+        "value": "LIVESPEC_TELEMETRY_DSN"
       },
       {
-        "role": "textbox",
-        "name": "Headers"
+        "text": "LIVESPEC_TELEMETRY_DSN: livespec uses this variable itself; its value would be passed to the server."
       }
     ],
-    "endWaitMs": 12794,
+    "endWaitMs": 10102,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

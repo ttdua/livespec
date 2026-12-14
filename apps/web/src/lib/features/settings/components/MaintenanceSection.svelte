@@ -29,7 +29,7 @@
       <p class="text-sm">Spec init is already open: {open.name}</p>
     {/if}
     {#if form.result !== undefined}
-      <p role="status" class="text-sm">Started {String(form.result.started.name)}</p>
+      <p role="status" class="text-sm">Started {form.result.started.name}</p>
     {/if}
   </form>
 </section>

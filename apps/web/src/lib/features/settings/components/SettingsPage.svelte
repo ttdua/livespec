@@ -15,19 +15,18 @@
 
 <main class="mx-auto flex max-w-5xl flex-col gap-4 p-6">
   <h1 class="text-2xl font-semibold">Settings</h1>
-  <div role="tablist" aria-label="Settings areas" class="flex gap-4 border-b">
+  <nav aria-label="Settings sections" class="flex gap-4 border-b">
     {#each SETTINGS_TABS as tab (tab)}
       <a
-        role="tab"
         href={settings.href(tab)}
-        aria-selected={settings.tab === tab}
-        class="text-muted-foreground aria-selected:text-foreground aria-selected:font-medium py-2 text-sm"
+        aria-current={settings.tab === tab ? "page" : undefined}
+        class="text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:font-medium py-2 text-sm"
       >
         {TAB_LABELS[tab]}
       </a>
     {/each}
-  </div>
-  <div role="tabpanel" aria-label={TAB_LABELS[settings.tab]} class="flex flex-col gap-6">
+  </nav>
+  <section aria-label={TAB_LABELS[settings.tab]} class="flex flex-col gap-6">
     <svelte:boundary>
       {#if settings.tab === "app"}
         <AppTab />
@@ -42,5 +41,5 @@
         <button type="button" onclick={reset}>Retry</button>
       {/snippet}
     </svelte:boundary>
-  </div>
+  </section>
 </main>

@@ -1,6 +1,6 @@
 import { form, getRequestEvent, query } from "$app/server";
 import { SkillLibraryToken } from "#lib/server/composition/tokens.ts";
-import { sourceFormSchema } from "../schemas/source.schema.ts";
+import { sourceFormSchema, sourceIdSchema } from "../schemas/source.schema.ts";
 import {
   importSkillSource as importSource,
   skillLibraryView,
@@ -21,15 +21,9 @@ export const importSkillSource = form(sourceFormSchema, async (spec) => {
 });
 
 /** One form per source row; the source id is the form id and travels as the `id` field. */
-export const updateSkillSource = form(
-  v.object({ id: v.pipe(v.number(), v.integer(), v.minValue(1)) }),
-  async ({ id }) => {
-    const updated = await updateSource(library(), id);
-    if (!updated.ok) {
-      getSkillLibrary().set(await skillLibraryView(library()));
-      invalidIssues(updated.error);
-    }
-    getSkillLibrary().set(await skillLibraryView(library()));
-    return updated.value;
-  },
-);
+export const updateSkillSource = form(v.object({ id: sourceIdSchema }), async ({ id }) => {
+  const updated = await updateSource(library(), id);
+  getSkillLibrary().set(await skillLibraryView(library()));
+  if (!updated.ok) invalidIssues(updated.error);
+  return updated.value;
+});

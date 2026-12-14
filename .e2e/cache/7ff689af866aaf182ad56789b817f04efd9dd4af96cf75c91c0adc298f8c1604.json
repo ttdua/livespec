@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T13:38:11.552Z",
+  "createdAt": "2026-12-14T14:23:00.395Z",
   "payload": {
     "actions": [
       {
@@ -27,7 +27,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened Add a server; the add-server form is visible, including the stored-as-plain-text hint.",
+    "summary": "The Add a server form is open on the MCP servers settings page, including the stored-as-plain-text hint.",
     "startPath": "/settings?tab=mcp",
     "endPath": "/settings?tab=mcp",
     "endAnchors": [
@@ -38,7 +38,9 @@
       {
         "role": "option",
         "name": "stdio",
-        "states": ["selected"]
+        "states": [
+          "selected"
+        ]
       },
       {
         "role": "option",
@@ -57,14 +59,14 @@
       },
       {
         "role": "textbox",
-        "name": "URL"
+        "name": "Variables"
       },
       {
-        "role": "textbox",
-        "name": "Headers"
+        "role": "button",
+        "name": "Add server"
       }
     ],
-    "endWaitMs": 12137,
+    "endWaitMs": 10103,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

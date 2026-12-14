@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T13:34:19.642Z",
+  "createdAt": "2026-12-14T14:22:36.109Z",
   "payload": {
     "actions": [
       {
@@ -28,7 +28,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Settings link; the app navigated to /settings and displays the App settings area.",
+    "summary": "Clicked the Settings link; the app is now on /settings and displays the App settings area with configuration and settings controls.",
     "startPath": "/",
     "endPath": "/settings",
     "endAnchors": [
@@ -37,16 +37,15 @@
         "name": "Settings"
       },
       {
-        "role": "tab",
-        "name": "App",
-        "states": ["selected"]
+        "role": "link",
+        "name": "App"
       },
       {
-        "role": "tab",
+        "role": "link",
         "name": "Skills"
       },
       {
-        "role": "tab",
+        "role": "link",
         "name": "MCP servers"
       },
       {
@@ -79,7 +78,7 @@
         "name": "Settings"
       }
     ],
-    "endWaitMs": 14460,
+    "endWaitMs": 10105,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

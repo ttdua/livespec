@@ -29,7 +29,13 @@ test("MCP library management / Stored-text hint", async ({ app, agent, screen })
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Open Add a server");
   const form = screen.getByRole("form", "Add a server");
-  await expect(form.getByText(HINT)).toHaveCount(2);
+  await expect(form.getByLabel("Arguments")).toBeVisible();
+  await expect(form.getByText(HINT)).toHaveCount(1);
+  await expect(form.getByLabel("Headers")).not.toBeVisible();
+  await agent.act("In the Add a server form, select the transport http");
+  await expect(form.getByLabel("Headers")).toBeVisible();
+  await expect(form.getByText(HINT)).toHaveCount(1);
+  await expect(form.getByLabel("Arguments")).not.toBeVisible();
 });
 
 test("MCP library management / Daemon variable warning", async ({ app, agent, screen }) => {

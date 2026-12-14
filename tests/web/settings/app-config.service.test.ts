@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, createConfigFileStore, createConfigSettings } from "@livespec/config";
 import { createTestConfigSettings } from "@livespec/config/testing";
 import {
   appConfigView,
@@ -86,4 +90,40 @@ test("a malformed file on save is a form-level issue", async () => {
   const { settings } = createTestConfigSettings({ file: "[log\n" });
   const refused = await saveAppConfig(settings, { level: "warn" });
   expect(refused.ok === false && refused.error[0]?.path).toEqual([]);
+});
+
+test("a ConfigError thrown by writeSettings is a form-level config.toml issue", async () => {
+  const { settings } = createTestConfigSettings();
+  const corrupted = {
+    ...settings,
+    writeSettings: async () => {
+      throw new ConfigError([{ source: "config.toml", path: "", message: "is not valid TOML" }]);
+    },
+  };
+  const refused = await saveAppConfig(corrupted, { level: "warn" });
+  expect(refused).toEqual({
+    ok: false,
+    error: [{ path: [], message: "config.toml: is not valid TOML" }],
+  });
+});
+
+test("a save with a new _dsn succeeds against a config.toml and never echoes it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "livespec-config-"));
+  try {
+    const path = join(dir, "config.toml");
+    await writeFile(path, "");
+    const settings = createConfigSettings({
+      input: { argv: [], env: { LIVESPEC_DATA_DIR: dir }, platform: "linux", home: dir },
+      store: createConfigFileStore(path),
+    });
+    const saved = await saveAppConfig(settings, { _dsn: DSN });
+    expect(saved.ok).toBe(true);
+    expect(JSON.stringify(saved)).not.toContain("key@errors");
+    expect(await readFile(path, "utf8")).toContain(DSN);
+    const view = await appConfigView(settings);
+    expect(view.status === "ok" && view.fields._dsn).toMatchObject({ secret: true, set: true });
+    expect(JSON.stringify(view)).not.toContain("key@errors");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

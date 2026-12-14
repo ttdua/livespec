@@ -39,4 +39,4 @@ export const serverFormSchema = v.object({
 export type ServerForm = v.InferOutput<typeof serverFormSchema>;
 
 export const serverNameSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
-export const removeServerFormSchema = v.object({ name: serverNameSchema });
+export const serverNameFormSchema = v.object({ name: serverNameSchema });

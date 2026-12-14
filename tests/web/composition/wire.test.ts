@@ -1083,6 +1083,22 @@ limits: {}
     await app.dispose();
   }, 3000);
 
+  test("Refused switch keeps the pack: the refusal names the holder and the pack is unchanged", async () => {
+    const { ts, app, holders, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    // The switch was prepared (version 1) before the holder appeared.
+    holders.add(id, { kind: "change", id: "c1", title: "Rate limit" });
+    const r = await projects.changeSettings(id, 1, { workflowPack: "other" });
+    expect(!r.ok && r.error.code).toBe("pack-switch-refused");
+    expect(!r.ok && r.error.message).toContain("Rate limit");
+    const listed = await app.resolve(PacksToken).list(id);
+    expect(listed.holders).toEqual([{ kind: "change", id: "c1", title: "Rate limit" }]);
+    const after = await projects.get(id);
+    expect(after.ok && after.value.settings.value.workflowPack).toBe("agent-skills");
+    expect(after.ok && after.value.settings.version).toBe(1);
+    await app.dispose();
+  }, 3000);
+
   test("a stale version conflicts before the guard", async () => {
     const { ts, app, holders, projects, id } = await setupSwitch();
     await using _ts = ts;
