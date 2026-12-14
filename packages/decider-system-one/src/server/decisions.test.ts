@@ -61,7 +61,19 @@ describe("request context", () => {
     expect(decodeDeciderContext(String(sent["context"]))).toEqual({
       targetMix: MODE_TARGETS["standard"],
       riskSignals: ["touches-auth"],
+      reviewerIndependence: false,
     });
+  });
+
+  test("reviewerIndependence reaches the request context", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", sessionAnswer);
+    await k.list.decideSession(sessionRequest(), context({ reviewerIndependence: true }), () =>
+      rulesSession(),
+    );
+    const sent = k.decider("A").requests[0];
+    if (!isRecord(sent)) throw new Error("no request recorded");
+    expect(decodeDeciderContext(String(sent["context"])).reviewerIndependence).toBe(true);
   });
 });
 

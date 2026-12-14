@@ -7,6 +7,7 @@ export type ModeTarget = (typeof MODE_TARGETS)[keyof typeof MODE_TARGETS];
 export type DeciderContext = {
   readonly targetMix: ModeTarget;
   readonly riskSignals: readonly string[];
+  readonly reviewerIndependence: boolean;
 };
 
 const MIX_KEYS = ["basic", "broad", "deep", "frontierCap"] as const;
@@ -16,11 +17,15 @@ const isFiniteNumber = (n: unknown): n is number => typeof n === "number" && Num
 const EMPTY_MIX: ModeTarget = { basic: 0, broad: 0, deep: 0, frontierCap: 0 };
 
 function emptyContext(): DeciderContext {
-  return { targetMix: { ...EMPTY_MIX }, riskSignals: [] };
+  return { targetMix: { ...EMPTY_MIX }, riskSignals: [], reviewerIndependence: false };
 }
 
 export function encodeDeciderContext(context: DeciderContext): string {
-  return JSON.stringify({ targetMix: context.targetMix, riskSignals: context.riskSignals });
+  return JSON.stringify({
+    targetMix: context.targetMix,
+    riskSignals: context.riskSignals,
+    reviewerIndependence: context.reviewerIndependence,
+  });
 }
 
 /** Never throws: a missing or malformed value gives an empty context. */
@@ -47,5 +52,9 @@ export function decodeDeciderContext(raw: string | undefined): DeciderContext {
   }
   const riskSignals = signals.filter((s): s is string => typeof s === "string");
   if (riskSignals.length !== signals.length) return emptyContext();
-  return { targetMix: { basic, broad, deep, frontierCap }, riskSignals };
+  return {
+    targetMix: { basic, broad, deep, frontierCap },
+    riskSignals,
+    reviewerIndependence: top?.["reviewerIndependence"] === true,
+  };
 }

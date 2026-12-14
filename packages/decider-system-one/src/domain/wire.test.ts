@@ -31,7 +31,11 @@ const session: SessionDecisionRequest = {
   ],
   offeredEfforts: ["low", "high"],
   offeredTiers: ["basic", "broad", "deep"],
-  context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: ["payments"] }),
+  context: encodeDeciderContext({
+    targetMix: MODE_TARGETS.standard,
+    riskSignals: ["payments"],
+    reviewerIndependence: false,
+  }),
 };
 
 const effort: EffortDecisionRequest = {
@@ -111,12 +115,33 @@ describe("toQuestions", () => {
   test("risk signals change only state", () => {
     const other = {
       ...session,
-      context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: [] }),
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        reviewerIndependence: false,
+      }),
     };
     const a = toQuestions("session", session);
     const b = toQuestions("session", other);
     expect(a.questions).toEqual(b.questions);
     expect(a.state).not.toEqual(b.state);
+  });
+
+  test("independence setting is sent as context", () => {
+    const withFlag = (reviewerIndependence: boolean) =>
+      toQuestions("session", {
+        ...session,
+        context: encodeDeciderContext({
+          targetMix: MODE_TARGETS.standard,
+          riskSignals: ["payments"],
+          reviewerIndependence,
+        }),
+      });
+    const on = withFlag(true);
+    const off = withFlag(false);
+    expect(on.state["reviewerIndependence"]).toBe(true);
+    expect(off.state["reviewerIndependence"]).toBe(false);
+    expect(on.questions).toEqual(off.questions);
   });
 
   test("effort: offered efforts exactly, never max", () => {
