@@ -67,9 +67,9 @@ Blocked by: 4, 5, 6
 
 Blocked by: 5, 6, 7
 
-- [ ] 8.1 Widen the journey checker to every living spec under `openspec/specs/` with pairs keyed per spec and a duplicate check (`tests/repo/journeys.test.ts`, `journeys-check.ts`); run `/opsx-sync ui-connections-projects` so the living spec exists
-- [ ] 8.2 One journey per scenario of the matrix below in `tests/journeys/connections-projects.journey.ts`, each starting with `resetFixture` and its seeds; record with `bun run test:journeys`; commit `.e2e/cache/`
-- [ ] 8.3 `bun run test:journeys:replay` and `bun run check` pass
+- [x] 8.1 Widen the journey checker to every living spec under `openspec/specs/` with pairs keyed per spec and a duplicate check (`tests/repo/journeys.test.ts`, `journeys-check.ts`); run `/opsx-sync ui-connections-projects` so the living spec exists
+- [x] 8.2 One journey per scenario of the matrix below in `tests/journeys/connections-projects.journey.ts`, each starting with `resetFixture` and its seeds; record with `bun run test:journeys`; commit `.e2e/cache/`
+- [x] 8.3 `bun run test:journeys:replay` and `bun run check` pass
 
 ### Scenario ↔ journey matrix
 
