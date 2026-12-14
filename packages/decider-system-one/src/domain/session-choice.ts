@@ -41,7 +41,7 @@ type Requested =
   | { readonly ok: false; readonly reason: string };
 
 /** Stored cut points as numbers: absent is never reached; frontier off disables its cut. */
-function cutPointsOf(p: TierParameters, frontierAllowed: boolean): CutPoints {
+export function tierCutPointsOf(p: TierParameters, frontierAllowed: boolean): CutPoints {
   return {
     basicMax: p.basicMax ?? -Infinity,
     broadMax: p.broadMax,
@@ -52,7 +52,7 @@ function cutPointsOf(p: TierParameters, frontierAllowed: boolean): CutPoints {
 function requestedTier(i: SessionChoiceInput, score: number | undefined): Requested {
   const { answer, request } = i;
   if (score !== undefined) {
-    const tier = tierOf(score, cutPointsOf(i.tierParams, request.frontierAllowed));
+    const tier = tierOf(score, tierCutPointsOf(i.tierParams, request.frontierAllowed));
     return { ok: true, tier, rule: "cut" };
   }
   if (answer.tier !== undefined) return { ok: true, tier: answer.tier, rule: "answered-tier" };
