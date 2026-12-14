@@ -16,9 +16,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add `mode`, `role` and `milestoneKind` to `DecisionRecord` (`packages/decider-system-one/src/domain/records.ts`) and fill them in `server/session-record.ts` and `server/effort-record.ts` (role from the session request, milestone kind from `DecisionContext.milestone`)
-- [ ] 3.2 Add migration `202612230000_deciders_tuning_columns` (`mode`, `role`, `milestone_kind` columns, indexes `decider_decisions_tuning (mode, occurred_at)` and `decider_decisions_session (session_id, occurred_at)`) in `store/migrations.ts`, `store/schema.ts`, rows and `parse-stored.ts`
-- [ ] 3.3 Add `listTuningDecisions(mode, limit)` to `DeciderStore`, the SQLite store and the in-memory store, and cover it in `testing/store-contract.ts` (fixed number of queries, latest session decisions plus their effort decisions, time order)
+- [x] 3.1 Add `mode`, `role` and `milestoneKind` to `DecisionRecord` (`packages/decider-system-one/src/domain/records.ts`) and fill them in `server/session-record.ts` and `server/effort-record.ts` (role from the session request, milestone kind from `DecisionContext.milestone`)
+- [x] 3.2 Add migration `202612230000_deciders_tuning_columns` (`mode`, `role`, `milestone_kind` columns, indexes `decider_decisions_tuning (mode, occurred_at)` and `decider_decisions_session (session_id, occurred_at)`) in `store/migrations.ts`, `store/schema.ts`, rows and `parse-stored.ts`
+- [x] 3.3 Add `listTuningDecisions(mode, limit)` to `DeciderStore`, the SQLite store and the in-memory store, and cover it in `testing/store-contract.ts` (fixed number of queries, latest session decisions plus their effort decisions, time order)
 
 ## 4. Tuning domain: samples, mixes and cut sets
 
