@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 `createSourceFetcher({ folderRoots })` resolves a folder path with `realpath` and refuses one outside every resolved root with `invalid-source` (design D6); tests for `/etc`, a link out of the roots and a folder inside
-- [ ] 1.2 `SkillLibrary.listAllVersions()` backed by one repository query grouping versions by skill name; query-count test
-- [ ] 1.3 Composition root passes `folderRoots: [home]` (plus dev roots, see group 5) to the fetcher
+- [x] 1.1 `createSourceFetcher({ folderRoots })` resolves a folder path with `realpath` and refuses one outside every resolved root with `invalid-source` (design D6); tests for `/etc`, a link out of the roots and a folder inside
+- [x] 1.2 `SkillLibrary.listAllVersions()` backed by one repository query grouping versions by skill name; query-count test
+- [x] 1.3 Composition root passes `folderRoots: [home]` (plus dev roots, see group 5) to the fetcher
 
 ## 2. MCP library: secret origin and variable resolutions
 
