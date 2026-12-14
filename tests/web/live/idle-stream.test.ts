@@ -1,4 +1,11 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createProjectService, sqliteRepositories, type ProjectsTables } from "@livespec/projects";
+import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
+import { InMemoryEventBus, noopLogger } from "@livespec/contracts/fakes";
+import { openStore, type OutboxTables } from "@livespec/store";
 import { bodyOf } from "../support/helpers.ts";
 import { IDLE_TIMEOUT_SECONDS } from "../../../apps/web/src/lib/server/daemon/serve-options.ts";
 import { HEARTBEAT_INTERVAL_MS } from "../../../apps/web/src/lib/server/daemon/stream-heartbeat.ts";
@@ -8,6 +15,7 @@ const IDLE_MS = IDLE_TIMEOUT_SECONDS * 1000 + 10_000;
 setDefaultTimeout(IDLE_MS + 120_000);
 
 const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
+const SPECS = "src/lib/features/specs/remote/specs.remote.ts";
 const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
 /** devalue for `[{ kind: "unknown", id: "a" }]`. */
 const REFS = [[1], { kind: 2, id: 3 }, "unknown", "a"];
@@ -64,5 +72,70 @@ test("live streams stay open and alive past the connection idle timeout", async 
     await items.cancel();
   } finally {
     await server.dispose();
+  }
+});
+
+/**
+ * The binary has no HTTP path that adds a project, and `watchSpecs` answers 404 for an unknown
+ * one. So the test starts the binary once on its own data dir (which creates and migrates the
+ * database), stops it, adds a project through the `@livespec/projects` service over the same
+ * file, closes that store, and starts the binary again.
+ */
+async function launchWithProject(data: string) {
+  const first = await launchServer({ LIVESPEC_DATA_DIR: data });
+  await first.stop();
+  await first.dispose();
+  const db = openStore<OutboxTables & ProjectsTables>(join(data, "livespec.db"));
+  try {
+    const projects = createProjectService({
+      db,
+      repos: sqliteRepositories,
+      clock: systemClock,
+      ids: systemIdGenerator,
+      bus: new InMemoryEventBus(),
+      logger: noopLogger,
+      tracer: noopTracer,
+    });
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "idle" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(`seeding the project failed: ${added.error.message}`);
+    const server = await launchServer({ LIVESPEC_DATA_DIR: data });
+    return { server, projectId: added.value.id };
+  } finally {
+    await db.destroy();
+  }
+}
+
+test("the specs live stream stays open and alive past the connection idle timeout", async () => {
+  const data = await mkdtemp(join(tmpdir(), "livespec-idle-specs-"));
+  const { server, projectId } = await launchWithProject(data);
+  try {
+    const arg = [projectId];
+    const known = await fetch(remoteUrl(server.base, SPECS, "getSpecs", arg));
+    expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
+    const abort = new AbortController();
+    const specs = watch(
+      await fetch(remoteUrl(server.base, SPECS, "watchSpecs", arg), {
+        headers: { accept: "text/event-stream" },
+        signal: abort.signal,
+      }),
+    );
+
+    await Bun.sleep(IDLE_MS);
+
+    expect(specs.seen.data).toBeGreaterThanOrEqual(1);
+    expect(specs.seen.closed).toBe(false);
+    expect(specs.seen.comments).toBeGreaterThanOrEqual(
+      Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
+    );
+    abort.abort();
+    await specs.cancel();
+  } finally {
+    await server.dispose();
+    await rm(data, { recursive: true, force: true });
   }
 });

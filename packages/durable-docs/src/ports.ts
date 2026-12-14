@@ -7,6 +7,8 @@ export interface DocsTx {
   living(p: ProjectId): Promise<readonly DocItem[]>;
   /** All versions in version order; `[]` for an unknown item or another project's item. */
   history(p: ProjectId, itemId: DocId): Promise<readonly ItemVersion[]>;
+  /** Versions of the given items, by item id (code point) then version; foreign and unknown ids are skipped. */
+  histories(p: ProjectId, itemIds: readonly DocId[]): Promise<readonly ItemVersion[]>;
   /** Ops of a change in `seq` order. */
   ops(c: ChangeId): Promise<readonly DeltaOp[]>;
   /** Every op of the project's open changes, by change id then `seq`. */

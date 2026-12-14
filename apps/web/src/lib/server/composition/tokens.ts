@@ -32,6 +32,7 @@ import type { McpTables } from "@livespec/mcp/server";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
@@ -139,3 +140,4 @@ export const TuningServiceToken = token<TuningService>("TuningService");
 export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void> }>(
   "TuningLifecycle",
 );
+export const SpecsServiceToken = token<SpecsService>("SpecsService");
