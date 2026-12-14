@@ -61,8 +61,8 @@ Blocked by: 6
 
 Blocked by: 3, 6
 
-- [ ] 8.1 `tests/journeys/usage-page.journey.ts`, `usage-filters.journey.ts`, `usage-prices.journey.ts`, `usage-retention.journey.ts`, `usage-cost-group.journey.ts`: one journey per user scenario in the scenario ↔ journey matrix of `plan.md`
-- [ ] 8.2 Record with `bun run test:journeys` (model from the shell), replay with `bun run test:journeys:replay`, review and commit the new `.e2e/cache/` entries
+- [x] 8.1 `tests/journeys/usage-page.journey.ts`, `usage-filters.journey.ts`, `usage-prices.journey.ts`, `usage-retention.journey.ts`, `usage-cost-group.journey.ts`: one journey per user scenario in the scenario ↔ journey matrix of `plan.md`
+- [x] 8.2 Record with `bun run test:journeys` (model from the shell), replay with `bun run test:journeys:replay`, review and commit the new `.e2e/cache/` entries
 
 ## 9. Design docs
 
