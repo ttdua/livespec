@@ -49,9 +49,9 @@ Blocked by: 4
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Remote functions `features/environment/remote/environment.remote.ts` (`getEnvironment`) and `features/connections/remote/connections.remote.ts` (`getConnections` with version, `getAccounts`, `connectAccount` form, `checkConnection` command with `.set`, `connectionsVersion` live); schemas in `schemas/`
-- [ ] 6.2 Hooks and components: connections list (report, missing scopes, fix command or token steps, "Not checked", Check again with inline failure), Connect dialog grouped by forge with discovery failures, `use-connections` refreshing only on a newer version
-- [ ] 6.3 Route `/connections`; Playwright `tests/e2e/connections.e2e.ts`: `Listing makes no forge call` (1 vs 5), `Another tab checks again`, `Check again sets the list`, and no response body containing the seeded token
+- [x] 6.1 Remote functions `features/environment/remote/environment.remote.ts` (`getEnvironment`) and `features/connections/remote/connections.remote.ts` (`getConnections` with version, `getAccounts`, `connectAccount` form, `checkConnection` command with `.set`, `connectionsVersion` live); schemas in `schemas/`
+- [x] 6.2 Hooks and components: connections list (report, missing scopes, fix command or token steps, "Not checked", Check again with inline failure), Connect dialog grouped by forge with discovery failures, `use-connections` refreshing only on a newer version
+- [x] 6.3 Route `/connections`; Playwright `tests/e2e/connections.e2e.ts`: `Listing makes no forge call` (1 vs 5), `Another tab checks again`, `Check again sets the list`, and no response body containing the seeded token
 
 ## 7. Project list, first run and Add project UI
 
