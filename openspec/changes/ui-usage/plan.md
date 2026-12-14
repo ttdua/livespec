@@ -227,7 +227,7 @@
 - Create: `tests/e2e/support/request-count.ts`, `tests/e2e/usage-request-count.e2e.ts`, `tests/e2e/usage.e2e.ts`
 - Modify: `tests/e2e/request-count.e2e.ts`, `tests/e2e/support/fixture.ts` (add `seedUsage`, `usageCalls` callers; `RemoteArg` gains `{ days: number }` and the costs argument shape), `tests/web/telemetry/remote-trace.test.ts`
 
-**Interfaces:** Produces `measureRequests(browser: Browser, opts: { path: string; ready: (page: Page) => Promise<void>; serviceCalls: (setup: Page) => Promise<number> }): Promise<{ requests: number; serviceCalls: number }>` (quiet = 3 samples of 1 s without new `/_app/remote/` requests, 30 s timeout).
+**Interfaces:** Produces (deviation, internal: the setup page is passed explicitly because `serviceCalls` reads it) `measureRequests(browser: Browser, setup: Page, opts: { path: string; ready: (page: Page) => Promise<void>; serviceCalls: (setup: Page) => Promise<number> }): Promise<{ requests: number; serviceCalls: number }>` (quiet = 3 samples of 1 s without new `/_app/remote/` requests, 30 s timeout).
 
 - [ ] **Step 1:** Move the counting loop from `request-count.e2e.ts` into `measureRequests`; the dialog test keeps passing (`bun run test:e2e tests/e2e/request-count.e2e.ts`).
 - [ ] **Step 2:** "List cost does not grow with rows": seed usage, `setRelatedRows(rc, 1)` vs `20` (all targets in P1), open `/?d=fixture:rc`, ready = the Costs list shows `count` cells; expect equal `requests` and equal `usageCalls` deltas (1 `costs` call each), both > 0.

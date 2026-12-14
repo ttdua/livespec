@@ -53,9 +53,9 @@ Blocked by: 4, 5
 
 Blocked by: 6
 
-- [ ] 7.1 Extract `tests/e2e/support/request-count.ts` (`measureRequests`) from `tests/e2e/request-count.e2e.ts` and use it there
-- [ ] 7.2 `tests/e2e/usage-request-count.e2e.ts`: "List cost does not grow with rows" (fixture dialog with 1 and 20 Work rows) and "One and twenty days of usage"
-- [ ] 7.3 `tests/e2e/usage.e2e.ts`: "Stale retention form" (two browser contexts), "Unknown time zone", "Malformed filter is ignored", "State survives a reload", "Every metric group is shown"; `tests/web/telemetry/remote-trace.test.ts`: "Usage calls are traced"
+- [x] 7.1 Extract `tests/e2e/support/request-count.ts` (`measureRequests`) from `tests/e2e/request-count.e2e.ts` and use it there
+- [x] 7.2 `tests/e2e/usage-request-count.e2e.ts`: "List cost does not grow with rows" (fixture dialog with 1 and 20 Work rows) and "One and twenty days of usage"
+- [x] 7.3 `tests/e2e/usage.e2e.ts`: "Stale retention form" (two browser contexts), "Unknown time zone", "Malformed filter is ignored", "State survives a reload", "Every metric group is shown"; `tests/web/telemetry/remote-trace.test.ts`: "Usage calls are traced"
 
 ## 8. User journeys
 
