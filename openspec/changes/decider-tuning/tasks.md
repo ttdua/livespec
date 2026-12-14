@@ -9,8 +9,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Extend `unitMetrics` in `packages/usage/src/domain/metrics/unit-rounds.ts` with `byBuilderEffort` and `byBuilderTier` groups (round-1 builder attribution), each with `units`, first-attempt green, rounds per unit, findings per unit review and mean cost per unit; `byBuilder` stays as it is; tests for the usage-metrics › Unit rounds scenarios
-- [ ] 2.2 Pass the `review.finished` facts and `costOf` needed by 2.1 from `computeWorkflowMetrics`; keep the existing workflow metric tests green
+- [x] 2.1 Extend `unitMetrics` in `packages/usage/src/domain/metrics/unit-rounds.ts` with `byBuilderEffort` and `byBuilderTier` groups (round-1 builder attribution), each with `units`, first-attempt green, rounds per unit, findings per unit review and mean cost per unit; `byBuilder` stays as it is; tests for the usage-metrics › Unit rounds scenarios
+- [x] 2.2 Pass the `review.finished` facts and `costOf` needed by 2.1 from `computeWorkflowMetrics`; keep the existing workflow metric tests green
 
 ## 3. Decision records keep mode, role and milestone kind
 
