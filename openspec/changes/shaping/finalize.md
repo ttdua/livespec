@@ -7,7 +7,7 @@
 
 **Change**: `shaping`
 **Finalized at**: `2026-12-14 07:45`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/shaping`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/167`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/167#issuecomment-7684260345)
 
 ---
 
@@ -49,7 +49,7 @@
 
 ## Next step
 
-The pre-push steps are done. Push `change/shaping` and decide whether to open a PR. Then wait for PR code review. After approval, run `/opsx-archive` on this feature branch so the archive commits land here, push them to update the PR, and merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into main.
+The pre-push steps are done. PR #167 is open (created at finalize, no spec pre-review PR existed). Wait for PR code review. After approval, run `/opsx-archive` on this feature branch so the archive commits land here, push them to update the PR, and merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into main.
 
 Known gaps from verify (state them in the PR description):
 - No project forge is wired yet, so forge effects stay `failed` and are retried at each start.
