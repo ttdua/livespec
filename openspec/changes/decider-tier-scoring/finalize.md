@@ -15,8 +15,8 @@
 
 - **Branch**: `change/decider-tier-scoring`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`. The worktree branch `decider-tier-scoring` was fast-forwarded into the feature branch at `b662f96`. No PR existed and the branch had no remote yet; the push below creates the remote tracking branch.
-- **PR URL**: N/A at the time of writing (see PR comment)
+- **Final state**: `pr-updated`. The worktree branch `decider-tier-scoring` was fast-forwarded into the feature branch at `b662f96`. No PR existed and the branch had no remote, so the push created the remote branch, and the owner chose to open the PR at the finalize prompt.
+- **PR URL**: https://github.com/ttdua/livespec/pull/168 ("feat(decider): choose the model tier and session effort from Jev's probabilities", closes #149)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: pending, set after the PR prompt (see the follow-up commit)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/168#issuecomment-7684270651)
 
 ---
 
