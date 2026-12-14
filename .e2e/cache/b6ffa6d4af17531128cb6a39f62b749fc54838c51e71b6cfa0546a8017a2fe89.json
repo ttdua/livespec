@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T05:14:38.741Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"github:github.com:bob\" in combobox \"Connection\"",
+        "target": {
+          "role": "combobox",
+          "name": "Connection"
+        },
+        "value": "github:github.com:bob"
+      },
+      {
+        "name": "type",
+        "summary": "type \"acme/api\" into searchbox \"Search repositories\" in \"Repository\"",
+        "target": {
+          "role": "searchbox",
+          "name": "Search repositories",
+          "placeholder": "Search owner/name",
+          "within": "Repository"
+        },
+        "value": "acme/api"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Clone%20progress%20and%20Cancel%20%2F%20Cancel%20a%20running%20clone",
+      "targetId": "web",
+      "instructionDigest": "cdca7630c9d85aaabcad6e31a38a72dd771c29861691f6a557b85bedf9025c7d",
+      "paramsDigest": "f47fc5adabe7c73c6cc19bffd7a070c284ff7034a2276c40ca49909f6a83d155",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected connection github:github.com:bob and entered acme/api in Search repositories.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "Choose a connection"
+      },
+      {
+        "role": "option",
+        "name": "github:github.com:bob",
+        "states": ["selected"]
+      },
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name",
+        "value": "acme/api"
+      },
+      {
+        "role": "radio",
+        "name": "acme/api"
+      },
+      {
+        "text": "acme/api"
+      },
+      {
+        "role": "combobox",
+        "name": "Connection",
+        "value": "github:github.com:bob"
+      },
+      {
+        "role": "list",
+        "name": "Repositories"
+      },
+      {
+        "role": "listitem",
+        "name": "acme/api"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "Choose a connection",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "github:github.com:bob"
+      },
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name"
+      },
+      {
+        "text": "Choose a connection to search its repositories."
+      },
+      {
+        "role": "combobox",
+        "name": "Connection"
+      }
+    ],
+    "endWaitMs": 12271,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

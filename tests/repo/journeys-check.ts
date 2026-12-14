@@ -28,6 +28,27 @@ export function parseScenarios(specText: string): Set<string> {
   return pairs;
 }
 
+/** Every `spec.md` under `specsDir`, keyed per spec; a pair shared by two specs is a problem. */
+export async function loadScenarios(
+  specsDir: string,
+): Promise<{ scenarios: Set<string>; problems: string[] }> {
+  const scenarios = new Set<string>();
+  const owner = new Map<string, string>();
+  const problems: string[] = [];
+  const paths = [...new Glob("*/spec.md").scanSync({ cwd: specsDir })].toSorted();
+  for (const path of paths) {
+    const spec = path.split("/")[0] ?? path;
+    const pairs = parseScenarios(await Bun.file(resolve(specsDir, path)).text());
+    for (const pair of pairs) {
+      const first = owner.get(pair);
+      if (first !== undefined) problems.push(`duplicate "${pair}" in specs ${first} and ${spec}`);
+      else owner.set(pair, spec);
+      scenarios.add(pair);
+    }
+  }
+  return { scenarios, problems };
+}
+
 /** Violations found in the journey files under `dir` against the living `scenarios`. */
 export async function checkJourneys(dir: string, scenarios: Set<string>): Promise<string[]> {
   const problems: string[] = [];

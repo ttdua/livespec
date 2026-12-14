@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T05:20:36.742Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"github:github.com:bob\" in combobox \"Connection\"",
+        "target": {
+          "role": "combobox",
+          "name": "Connection"
+        },
+        "value": "github:github.com:bob"
+      },
+      {
+        "name": "tap",
+        "summary": "tap radio \"acme/api\"",
+        "target": {
+          "role": "radio",
+          "name": "acme/api"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add project\"",
+        "target": {
+          "role": "button",
+          "name": "Add project"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Empty%20orchestrator%20pool%20%2F%20No%20orchestrator%20model",
+      "targetId": "web",
+      "instructionDigest": "2324e0d81276fc88feed7da953cc2b146bc1e28f2a807fd1cde90dc9490b0d42",
+      "paramsDigest": "d102591ebffa46bfd0ae63b1984253bbdfb71684b2c572054e9f90255179034a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected connection github:github.com:bob and repository acme/api, then pressed Add project. The app displayed the alert: “Choose an orchestrator model.”",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Choose an orchestrator model."
+      },
+      {
+        "role": "option",
+        "name": "Choose a connection"
+      },
+      {
+        "role": "option",
+        "name": "github:github.com:bob",
+        "states": ["selected"]
+      },
+      {
+        "role": "radio",
+        "name": "acme/api",
+        "states": ["checked"]
+      },
+      {
+        "text": "acme/api"
+      },
+      {
+        "role": "option",
+        "name": "Choose a model"
+      },
+      {
+        "role": "combobox",
+        "name": "Connection",
+        "value": "github:github.com:bob"
+      },
+      {
+        "role": "list",
+        "name": "Repositories"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "Choose a connection",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "github:github.com:bob"
+      },
+      {
+        "text": "Choose a connection to search its repositories."
+      },
+      {
+        "role": "option",
+        "name": "Choose a model",
+        "states": ["selected"]
+      },
+      {
+        "role": "combobox",
+        "name": "Connection"
+      }
+    ],
+    "endWaitMs": 12275,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

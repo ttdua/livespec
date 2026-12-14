@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:37.071Z",
+  "createdAt": "2026-12-14T05:27:17.354Z",
   "payload": {
     "actions": [
       {
         "name": "press",
-        "summary": "press \"Escape\" on heading \"Hello, livespec\"",
+        "summary": "press \"Escape\" on dialog \"Fixture l8\"",
         "target": {
-          "role": "heading",
-          "name": "Hello, livespec"
+          "role": "dialog",
+          "name": "Fixture l8"
         },
         "key": "Escape"
       }
@@ -29,7 +29,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Escape; the top dialog Fixture l8 closed and the underlying Fixture l7 dialog remains open at /?d=fixture%3Al7.",
+    "summary": "Pressed Escape; the top Fixture l8 dialog closed and the underlying Fixture l7 dialog remains open at /?d=fixture%3Al7.",
     "startPath": "/?d=fixture:l7&d=fixture:l8",
     "endPath": "/?d=fixture%3Al7",
     "endAnchors": [
@@ -90,7 +90,7 @@
         "name": "fixture Spec l8 open"
       }
     ],
-    "endWaitMs": 12913,
+    "endWaitMs": 12539,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
