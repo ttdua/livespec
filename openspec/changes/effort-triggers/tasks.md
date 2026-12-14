@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Replace `milestoneId` / `milestoneKind` by `triggers` on `DecisionRecord` (`domain/records.ts`) and update the mechanical readers and writers in the same task: `server/effort-record.ts` (milestone → one trigger), `server/effort-decision.ts` (dedupe lookup through the new store method), `domain/tuning/samples.ts`, `domain/tuning/creation.ts`, `domain/tuning/margin.ts`, `domain/tuning/margin-action.ts`, `testing/tuning-kit.ts`, `testing/tuning-records.ts` and the tests that build records
-- [ ] 2.2 Store contract: `insertDecision` writes the record and its trigger rows in one transaction and fails with `decision-exists` when a `(sessionId, triggerId)` is already recorded; `findDecisionsByTriggers(sessionId, ids)` returns the latest recorded decision of those ids and the decided ids; extend `testing/store-contract.ts` first; implement in `fakes/memory-store.ts`
-- [ ] 2.3 Migration `202612240000_deciders_decision_triggers`: create `decider_decision_triggers` with the unique index, copy milestone rows (NULL kind copied as `gate`), drop the old index and columns; migration tests (*Stored milestone becomes a trigger*, NULL kind)
-- [ ] 2.4 SQLite store: rows, parsing, `listDecisions` and `listTuningDecisions` load triggers in a fixed number of queries (*Decisions of a mode in one query*); `bun run typecheck` green
+- [x] 2.1 Replace `milestoneId` / `milestoneKind` by `triggers` on `DecisionRecord` (`domain/records.ts`) and update the mechanical readers and writers in the same task: `server/effort-record.ts` (milestone → one trigger), `server/effort-decision.ts` (dedupe lookup through the new store method), `domain/tuning/samples.ts`, `domain/tuning/creation.ts`, `domain/tuning/margin.ts`, `domain/tuning/margin-action.ts`, `testing/tuning-kit.ts`, `testing/tuning-records.ts` and the tests that build records
+- [x] 2.2 Store contract: `insertDecision` writes the record and its trigger rows in one transaction and fails with `decision-exists` when a `(sessionId, triggerId)` is already recorded; `findDecisionsByTriggers(sessionId, ids)` returns the latest recorded decision of those ids and the decided ids; extend `testing/store-contract.ts` first; implement in `fakes/memory-store.ts`
+- [x] 2.3 Migration `202612240000_deciders_decision_triggers`: create `decider_decision_triggers` with the unique index, copy milestone rows (NULL kind copied as `gate`), drop the old index and columns; migration tests (*Stored milestone becomes a trigger*, NULL kind)
+- [x] 2.4 SQLite store: rows, parsing, `listDecisions` and `listTuningDecisions` load triggers in a fixed number of queries (*Decisions of a mode in one query*); `bun run typecheck` green
 
 ## 3. Batch policy, decision and tuning (decider-system-one)
 
