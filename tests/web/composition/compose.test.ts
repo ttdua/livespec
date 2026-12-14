@@ -327,7 +327,8 @@ describe("composeApp", () => {
       join(src, "a", "SKILL.md"),
       "---\nname: a\ndescription: Does a thing\n---\n# a\n",
     );
-    app = await compose(config());
+    // Folder sources must sit inside the home folder, so home is the temp dir.
+    app = await compose(config(), { home: dir });
     const skills = app.resolve(SkillLibraryToken);
     const imported = await skills.importSource({ kind: "folder", path: src });
     expect(imported.ok).toBe(true);

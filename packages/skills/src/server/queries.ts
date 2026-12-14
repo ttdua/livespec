@@ -19,6 +19,10 @@ export async function listVersions(
   return ok(await repo.listVersions(name));
 }
 
+export const listAllVersions = (
+  deps: SkillLibraryDeps,
+): Promise<ReadonlyMap<string, readonly SkillVersion[]>> => readRepos(deps.db).allVersions();
+
 export async function deliveryFor(
   deps: SkillLibraryDeps,
   sessionId: SessionId,

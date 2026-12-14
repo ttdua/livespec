@@ -48,6 +48,7 @@ describe("traced library", () => {
     await library.listSources();
     await library.listSkills();
     await library.listVersions("a");
+    await library.listAllVersions();
     await library.projectSkills(request().projectId);
     await library.setProjectSkill(request().projectId, "a", { enabled: false });
     await library.prepareSession(request());
@@ -59,6 +60,7 @@ describe("traced library", () => {
         "skills.listSources",
         "skills.listSkills",
         "skills.listVersions",
+        "skills.listAllVersions",
         "skills.projectSkills",
         "skills.setProjectSkill",
         "skills.prepareSession",

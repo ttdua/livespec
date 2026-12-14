@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { verifyFakes } from "./verify-fakes.ts";
 import {
   ManualClock,
@@ -1385,5 +1388,43 @@ describe("wireApp usage reports decorator", () => {
     const app = wireApp(adapters(ts));
     expect(typeof app.resolve(UsageReportsToken).costs).toBe("function");
     await app.dispose();
+  });
+});
+
+describe("wireApp skill folder roots", () => {
+  test("a folder import outside the home folder is refused; the bundled pack still installs", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const dir = await mkdtemp(join(tmpdir(), "wire-roots-"));
+    try {
+      const home = join(dir, "home");
+      const outside = join(dir, "outside");
+      await mkdir(home);
+      await mkdir(outside);
+      await writeFile(join(outside, "SKILL.md"), "x");
+      const app = wireApp({
+        bus: new InMemoryEventBus(),
+        store: ts.db,
+        clock: new ManualClock(new Date(0)),
+        ids: new SequentialIdGenerator(),
+        logger: noopLogger,
+        tracer: noopTracer,
+        forge: fakeForgeAdapters(),
+        git: new InMemoryGit(),
+        ...verifyFakes(),
+        skills: { root: join(dir, "skills"), home },
+        agentProbe: new ScriptedAgentProbe({}),
+        modelRegistry: new StaticModelRegistry([]),
+      });
+      const imported = await app.resolve(SkillLibraryToken).importSource({
+        kind: "folder",
+        path: outside,
+      });
+      expect(!imported.ok && imported.error.code).toBe("invalid-source");
+      expect(!imported.ok && imported.error.details).toEqual({ reason: "outside-roots" });
+      await installBundledPacks(app.resolve(PacksToken));
+      await app.dispose();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

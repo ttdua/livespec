@@ -192,6 +192,8 @@ export interface AppAdapters extends ShapingAdapters {
   skills: {
     root: string;
     home: string;
+    /** Extra folders folder sources may read from, besides `home`. */
+    folderRoots?: readonly string[];
     fetcher?: SourceFetcher;
     pack?: PackSkills;
     scanner?: AgentSkillScanner;
@@ -554,7 +556,9 @@ export function wireApp(a: AppAdapters): Scope {
       singleton((r) =>
         createSkillLibrary({
           db: r.resolve(StoreToken),
-          fetcher: a.skills.fetcher ?? createSourceFetcher(),
+          fetcher:
+            a.skills.fetcher ??
+            createSourceFetcher({ folderRoots: [a.skills.home, ...(a.skills.folderRoots ?? [])] }),
           materialiser: createMaterialiser(a.skills.root),
           links: fsSkillLinks(a.skills.root),
           excludes: gitLinkExcludes(r.resolve(GitToken)),
