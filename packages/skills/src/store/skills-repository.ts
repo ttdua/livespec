@@ -72,6 +72,14 @@ const toSource = (r: SourceRow): SourceRecord => ({
   fetchedAt: toDate(r.fetched_at, `source ${r.id}`),
 });
 
+const toVersion = (r: Selectable<SkillsTables["skill_versions"]>): SkillVersion => ({
+  name: r.name,
+  version: r.version,
+  contentHash: r.content_hash,
+  revision: r.revision,
+  fetchedAt: toDate(r.fetched_at, `skill version ${r.name}@${r.version}`),
+});
+
 const toSkill = (r: SkillsTables["skills"]): SkillRecord => ({
   name: r.name,
   description: r.description,
@@ -199,13 +207,24 @@ export function skillsRepository(db: Kysely<SkillsDb>) {
         .where("name", "=", name)
         .orderBy("version")
         .execute();
-      return rows.map((r) => ({
-        name: r.name,
-        version: r.version,
-        contentHash: r.content_hash,
-        revision: r.revision,
-        fetchedAt: toDate(r.fetched_at, `skill version ${r.name}@${r.version}`),
-      }));
+      return rows.map(toVersion);
+    },
+
+    /** Every skill's versions in one query, keyed by name and ordered by version. */
+    async allVersions(): Promise<ReadonlyMap<string, readonly SkillVersion[]>> {
+      const rows = await db
+        .selectFrom("skill_versions")
+        .selectAll()
+        .orderBy("name")
+        .orderBy("version")
+        .execute();
+      const byName = new Map<string, SkillVersion[]>();
+      for (const r of rows) {
+        const list = byName.get(r.name) ?? [];
+        list.push(toVersion(r));
+        byName.set(r.name, list);
+      }
+      return byName;
     },
 
     async latestVersions(): Promise<
