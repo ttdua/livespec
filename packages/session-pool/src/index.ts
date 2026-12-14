@@ -16,6 +16,7 @@ export type {
   StatePatch,
   StoredMilestone,
 } from "./store/records.ts";
+export type { KnownRuntime } from "./domain/runtimes.ts";
 export type { SessionsTables } from "./store/schema.ts";
 export { sessionsMigrations } from "./store/migrations.ts";
 export { errorName } from "./error-name.ts";
