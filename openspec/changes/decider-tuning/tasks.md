@@ -49,12 +49,12 @@ Blocked by: 3, 4
 
 Blocked by: 2, 5, 6
 
-- [ ] 7.1 `server/quality-signals.ts`: `QualitySignals` port; `fakes/` `InMemoryQualitySignals`
-- [ ] 7.2 `server/tuning-queue.ts`, `tuning-step.ts`, `tuning-record.ts`: `step()` on its own coalescing queue with span `deciders.tune`, quality read per purpose only when needed, one `commitTuning` per step, then `decider.tuned` through `publishAfterCommit`, tied-cut warning logged once
-- [ ] 7.3 `server/tuning-edits.ts`: `undo`, `editEffortParameters`, `editTierParameters`, `setTargets`, `setPolicy`, `history` with their errors (› Undo, › Owner edits, › New target clears states, › Tuning policy, › Tuning history)
-- [ ] 7.4 `server/tuning-overview.ts` `overview()` with a fixed number of reads: parameters, targets, windows, mixes (tier per role), states with reasons, decider shares, creation-to-milestone gap, quality signals (› Tuning overview, › Shown quality metrics)
-- [ ] 7.5 `server/tuning.ts` `createTuningService` composing the above, with `attach(bus)`: subscribe to `decider.decided` (`session`, `effort`), enqueue and return, `idle()`; tests for the trigger scenarios, including a failing store read and a failing quality read
-- [ ] 7.6 Export the service, port, fake and types from `server/index.ts` and `fakes/index.ts`
+- [x] 7.1 `server/quality-signals.ts`: `QualitySignals` port; `fakes/` `InMemoryQualitySignals`
+- [x] 7.2 `server/tuning-queue.ts`, `tuning-step.ts`, `tuning-record.ts`: `step()` on its own coalescing queue with span `deciders.tune`, quality read per purpose only when needed, one `commitTuning` per step, then `decider.tuned` through `publishAfterCommit`, tied-cut warning logged once
+- [x] 7.3 `server/tuning-edits.ts`: `undo`, `editEffortParameters`, `editTierParameters`, `setTargets`, `setPolicy`, `history` with their errors (› Undo, › Owner edits, › New target clears states, › Tuning policy, › Tuning history)
+- [x] 7.4 `server/tuning-overview.ts` `overview()` with a fixed number of reads: parameters, targets, windows, mixes (tier per role), states with reasons, decider shares, creation-to-milestone gap, quality signals (› Tuning overview, › Shown quality metrics)
+- [x] 7.5 `server/tuning.ts` `createTuningService` composing the above, with `attach(bus)`: subscribe to `decider.decided` (`session`, `effort`), enqueue and return, `idle()`; tests for the trigger scenarios, including a failing store read and a failing quality read
+- [x] 7.6 Export the service, port, fake and types from `server/index.ts` and `fakes/index.ts`
 
 ## 8. Composition root
 
