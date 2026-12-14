@@ -13,6 +13,7 @@ import type {
   DeciderList,
   DeciderStore,
   DecidersTables,
+  TuningService,
 } from "@livespec/decider-system-one/server";
 import type { ChangesService, ChangesTables } from "@livespec/changes";
 import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
@@ -133,3 +134,8 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
+export const TuningServiceToken = token<TuningService>("TuningService");
+/** Decision-event subscription of the tuning service; disposal detaches, then drains the queue. */
+export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void> }>(
+  "TuningLifecycle",
+);
