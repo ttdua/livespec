@@ -15,3 +15,5 @@ export {
   type DeciderContext,
   type ModeTarget,
 } from "./domain/context.ts";
+export { TIER_SEED, validateTierParameters, type TierParameters } from "./domain/tier-params.ts";
+export type { SessionTierBlock, SessionTierRule } from "./domain/records.ts";

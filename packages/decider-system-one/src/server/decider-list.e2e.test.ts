@@ -7,8 +7,8 @@ import {
   buildKit,
   buildModeRequest,
   context,
-  ref,
   scoringRequest,
+  rulesSession,
   sessionAnswer,
   sessionRequest,
 } from "../testing/service-kit.ts";
@@ -19,7 +19,7 @@ import { idOf, type EffortDecisionRequest } from "@livespec/contracts";
 const ids = new SequentialIdGenerator();
 type Db = OutboxTables & DecidersTables;
 
-const rules = () => ({ model: ref("m2"), effort: "low" as const, reason: "rules" });
+const rules = () => rulesSession();
 const effortReq: EffortDecisionRequest = {
   requestId: "req-e",
   sessionId: idOf("session", "session-1"),

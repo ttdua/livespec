@@ -588,6 +588,14 @@ describe("composeApp", () => {
     expect(pin.ok && pin.value.packId).toBe("agent-skills");
   });
 
+  // The tier migration is newer than the changes tables, so an older directory lacks it.
+  const releasedDeciders = {
+    ...decidersMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(decidersMigrations.migrations).filter(([name]) => name < "202612190000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -598,7 +606,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
+      releasedDeciders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,

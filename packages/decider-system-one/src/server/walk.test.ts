@@ -34,6 +34,7 @@ const request: SessionDecisionRequest = {
   triedModels: [],
   candidates: [{ model: OFFERED, tier: "broad", scores: {} }],
   offeredEfforts: ["low", "high"],
+  offeredTiers: ["basic", "broad", "deep"],
 };
 
 const answer = {

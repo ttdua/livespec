@@ -4,7 +4,6 @@ import {
   ok,
   validateBuildModeDecision,
   validateModelScoring,
-  validateSessionDecision,
   type Async,
   type BuildModeDecision,
   type BuildModeRequest,
@@ -12,8 +11,6 @@ import {
   type ModelScoring,
   type ModelScoringRequest,
   type Result,
-  type SessionDecision,
-  type SessionDecisionRequest,
   type Tracer,
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
@@ -21,18 +18,12 @@ import { orRules } from "@livespec/decider";
 import type { DecisionKind } from "../domain/records.ts";
 import type { AskEntries } from "./ask-entries.ts";
 import type { DecisionDraft, DecisionRecorder } from "./decision-events.ts";
-import { sessionRequestFor } from "./requests.ts";
 import type { DecisionContext, DecisionOutcome, DecisionResult } from "./types.ts";
 import type { WalkResult } from "./walk.ts";
 
 type Deps = { ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
 
 export type Decisions = {
-  session: (
-    req: SessionDecisionRequest,
-    ctx: DecisionContext,
-    rules: () => SessionDecision,
-  ) => DecisionResult<SessionDecision>;
   buildMode: (
     req: BuildModeRequest,
     ctx: DecisionContext,
@@ -101,14 +92,6 @@ export function createDecisions(deps: Deps): Decisions {
   }
 
   return {
-    session: (req, ctx, rules) =>
-      traced(tracer, "deciders.session", {}, async (span) => {
-        const request = sessionRequestFor(req, ctx);
-        const w = await ask("session", (port) =>
-          checked(port.decideSession(request), (a) => validateSessionDecision(request, a)),
-        );
-        return finish("session", ctx, req.requestId, w, rules, span);
-      }),
     buildMode: (req, ctx, rules) =>
       traced(tracer, "deciders.build-mode", {}, async (span) => {
         const w = await ask("build-mode", (port) =>

@@ -1,6 +1,7 @@
 import { domainError, err, ok, type ChangeId, type ProjectMode } from "@livespec/contracts";
 import type { DeciderEntry, DeciderStrategy } from "../domain/entry.ts";
 import { EFFORT_SEED, validateParameters, type EffortParameters } from "../domain/effort-params.ts";
+import { TIER_SEED, validateTierParameters, type TierParameters } from "../domain/tier-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { DeciderStore } from "../server/ports.ts";
 
@@ -10,6 +11,7 @@ const copy = <T>(value: T): T => structuredClone(value);
 export function memoryDeciderStore(): DeciderStore {
   const entries = new Map<string, DeciderEntry>();
   const parameters = new Map<ProjectMode, EffortParameters>();
+  const tierParameters = new Map<ProjectMode, TierParameters>();
   const decisions: DecisionRecord[] = [];
   let strategy: DeciderStrategy = "ordered";
 
@@ -57,8 +59,21 @@ export function memoryDeciderStore(): DeciderStore {
       parameters.set(p.mode, copy(p));
       return ok(undefined);
     },
+    async getTierParameters(mode) {
+      const p = tierParameters.get(mode);
+      return p === undefined ? undefined : copy(p);
+    },
+    async saveTierParameters(p) {
+      const valid = validateTierParameters(p);
+      if (!valid.ok) return valid;
+      tierParameters.set(p.mode, copy(p));
+      return ok(undefined);
+    },
     async seed() {
       for (const p of EFFORT_SEED) if (!parameters.has(p.mode)) parameters.set(p.mode, copy(p));
+      for (const p of TIER_SEED) {
+        if (!tierParameters.has(p.mode)) tierParameters.set(p.mode, copy(p));
+      }
     },
     async insertDecision(r) {
       const key = milestoneKey(r);

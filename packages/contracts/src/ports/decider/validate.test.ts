@@ -26,6 +26,7 @@ const sessionReq: SessionDecisionRequest = {
     { model: modelB, tier: "deep", scores: {} },
   ],
   offeredEfforts: ["low", "medium", "high"],
+  offeredTiers: ["basic", "broad", "deep"],
 };
 const effortReq: EffortDecisionRequest = {
   requestId: "r2",
@@ -60,6 +61,40 @@ describe("validateSessionDecision", () => {
     const r = validateSessionDecision(sessionReq, good);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value).toEqual({ model: modelB, effort: "high", reason: "fits" });
+  });
+  const withProbs = {
+    ...good,
+    tier: "deep",
+    tierProbabilities: { basic: 0.2, broad: 0.5, deep: 0.3 },
+    modelProbabilities: [0.7, 0.3],
+    effortProbabilities: { low: 0.1, medium: 0.3, high: 0.6 },
+  };
+  test("session answer carries probabilities", () => {
+    const r = validateSessionDecision(sessionReq, withProbs);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.tier).toBe("deep");
+      expect(r.value.tierProbabilities).toEqual(withProbs.tierProbabilities);
+      expect(r.value.modelProbabilities).toEqual([0.7, 0.3]);
+      expect(r.value.effortProbabilities).toEqual(withProbs.effortProbabilities);
+    }
+    const plain = validateSessionDecision(sessionReq, good);
+    expect(plain.ok && plain.value.tier).toBeUndefined();
+    expect(plain.ok && plain.value.tierProbabilities).toBeUndefined();
+  });
+  test("invalid session probabilities are invalid", () => {
+    const bad = [
+      { ...withProbs, tier: "frontier" },
+      { ...withProbs, tierProbabilities: { basic: 0.2, broad: 0.5, frontier: 0.3 } },
+      { ...withProbs, tierProbabilities: { basic: 0.2, broad: 0.5, deep: 1.5 } },
+      { ...withProbs, modelProbabilities: [1] },
+      { ...withProbs, modelProbabilities: [0.5, Number.NaN] },
+      { ...withProbs, effortProbabilities: { low: 0.1, high: 0.9 } },
+      { ...withProbs, effort: undefined },
+    ];
+    for (const answer of bad) {
+      expect(code(validateSessionDecision(sessionReq, answer))).toBe("invalid-answer");
+    }
   });
   test("unoffered model", () => {
     const r = validateSessionDecision(sessionReq, {

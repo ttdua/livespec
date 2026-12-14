@@ -3,6 +3,7 @@ import { idOf, type SessionId } from "@livespec/contracts";
 import type { DeciderEntry } from "../domain/entry.ts";
 import { EFFORT_SEED, type EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import { TIER_SEED, type TierParameters } from "../domain/tier-params.ts";
 import type { DeciderStore } from "../server/ports.ts";
 import { defined } from "./defined.ts";
 
@@ -174,6 +175,110 @@ export function deciderStoreContract(setup: Setup): void {
         const result = await store.saveParameters(params("budget", { lowerMargin: 2 }));
         expect(result.ok).toBe(false);
         expect(await store.getParameters("budget")).toBeUndefined();
+      });
+    });
+
+    describe("tier parameters", () => {
+      const tierSeed = (mode: TierParameters["mode"]) =>
+        defined(TIER_SEED.find((p) => p.mode === mode));
+
+      test("nothing is stored before seeding", async () => {
+        expect(await store.getTierParameters("standard")).toBeUndefined();
+      });
+
+      test("seed writes the three mode rows, absent cuts staying absent", async () => {
+        await store.seed();
+        for (const mode of ["budget", "standard", "premium"] as const) {
+          expect(await store.getTierParameters(mode)).toEqual(tierSeed(mode));
+        }
+        expect(await store.getTierParameters("budget")).not.toHaveProperty("frontierMin");
+        expect(await store.getTierParameters("premium")).not.toHaveProperty("basicMax");
+      });
+
+      test("seeding twice keeps an edited broadMax", async () => {
+        await store.seed();
+        const edited = { ...tierSeed("standard"), broadMax: 1.7 };
+        expect(await store.saveTierParameters(edited)).toEqual({ ok: true, value: undefined });
+        await store.seed();
+        expect(await store.getTierParameters("standard")).toEqual(edited);
+        expect(await store.getTierParameters("budget")).toEqual(tierSeed("budget"));
+      });
+
+      test("seed leaves effort and tier rows independent", async () => {
+        await store.saveTierParameters({ mode: "budget", broadMax: 1.2 });
+        await store.seed();
+        expect(await store.getTierParameters("budget")).toEqual({ mode: "budget", broadMax: 1.2 });
+        expect(await store.getParameters("budget")).toEqual(params("budget"));
+      });
+
+      test("cuts out of order are refused and the stored values stay", async () => {
+        await store.seed();
+        const result = await store.saveTierParameters({
+          ...tierSeed("standard"),
+          basicMax: 1.9,
+        });
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe("invalid-parameters");
+        expect(await store.getTierParameters("standard")).toEqual(tierSeed("standard"));
+      });
+
+      test("saving replaces absent cuts with none", async () => {
+        await store.seed();
+        await store.saveTierParameters({ mode: "standard", broadMax: 1.5 });
+        expect(await store.getTierParameters("standard")).toEqual({
+          mode: "standard",
+          broadMax: 1.5,
+        });
+      });
+    });
+
+    describe("session tier records", () => {
+      test("a session record with a full tier block and answeredBy round trips", async () => {
+        const record = decisionOf("s1", {
+          sessionId: SESSION_1,
+          answeredBy: "one",
+          answer: { model: "m" },
+          tier: {
+            offeredTiers: ["basic", "broad", "deep", "frontier"],
+            tierProbabilities: { basic: 0.1, broad: 0.2, deep: 0.3, frontier: 0.4 },
+            tierScore: 2.1,
+            cutPoints: { mode: "standard", basicMax: 1, broadMax: 1.6, frontierMin: 2 },
+            requested: "frontier",
+            used: "deep",
+            rule: "tier-down",
+            modelProbabilities: [0.7, 0.3],
+          },
+          effort: {
+            probabilities: { low: 0.1, medium: 0.9 },
+            score: 1.2,
+            params: params("standard"),
+            level: "medium",
+            noop: false,
+          },
+        });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+        expect(await store.findDecisionByMilestone(SESSION_1, "x")).toBeUndefined();
+      });
+
+      test("a minimal tier block round trips", async () => {
+        const record = decisionOf("s2", {
+          tier: {
+            offeredTiers: ["basic", "broad", "deep"],
+            cutPoints: { mode: "premium", broadMax: 1.36 },
+            requested: "broad",
+            rule: "cut",
+          },
+        });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+      });
+
+      test("a record without tier or answeredBy reads without them", async () => {
+        await store.insertDecision(decisionOf("s3"));
+        const [read] = await store.listDecisions(CHANGE_A);
+        expect(read).not.toHaveProperty("tier");
+        expect(read).not.toHaveProperty("answeredBy");
       });
     });
 

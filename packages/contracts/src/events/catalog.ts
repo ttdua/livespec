@@ -12,7 +12,14 @@ import type {
 } from "../kernel/ids.ts";
 import type { ModelRef, RepoRef } from "../kernel/records.ts";
 import type { CloneProgress } from "../ports/git/port.ts";
-import type { Effort, PhaseKind, Priority, RequestKind, SessionRole } from "../kernel/values.ts";
+import type {
+  Effort,
+  ModelTier,
+  PhaseKind,
+  Priority,
+  RequestKind,
+  SessionRole,
+} from "../kernel/values.ts";
 
 type ChangeSubject = { readonly changeId: ChangeId };
 
@@ -123,6 +130,7 @@ export type EventPayloads = {
     readonly decision: "session" | "effort" | "build-mode" | "scoring";
     readonly entry: string;
     readonly failedEntries: readonly string[];
+    readonly tier?: { readonly requested: ModelTier; readonly used: ModelTier };
   };
   "specs.exported": { readonly changeId: ChangeId; readonly sha: string };
   "input.state-changed": {

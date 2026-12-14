@@ -18,7 +18,7 @@ afterEach(async () => {
 
 describe("updates", () => {
   test("Turn records usage", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "deep" });
     const id = await openIdle(bed, mainRequest());
     await enqueueOk(bed, id, "instruction", "go");
     await until(async () => (await stateOf(bed, id)) === "running");

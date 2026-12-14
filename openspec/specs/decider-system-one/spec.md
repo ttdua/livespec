@@ -93,7 +93,7 @@ For each request the service SHALL order the enabled entries by their position a
 - **THEN** C is asked next and `failedEntries` lists only A
 
 ### Requirement: Valid answer is final
-The service SHALL ask each entry once through `DeciderPort`. An entry that times out, fails, is unavailable or answers invalidly MUST be recorded as failed and the next entry asked. The first valid answer MUST be the decision: no rule runs before it to narrow, score or pre-pick, and none runs after it to raise, cap or replace it. For a session or build-mode decision the rules thunk given by the caller MUST be called only when every entry failed or none is enabled, once, and its result is the decision with entry `rules`. An effort re-decision and a scoring MUST NOT call rules: their failure is defined by their own requirements.
+The service SHALL ask each entry once through `DeciderPort`. An entry that times out, fails, is unavailable or answers invalidly MUST be recorded as failed and the next entry asked. The first valid answer MUST be the decision: no rule runs before it to narrow, score or pre-pick, and none runs after it to raise, cap or replace it. For a session decision the tier, the model inside the tier and the effort SHALL be derived from the valid answer as `decider-tier-scoring` defines, which is part of the decider's decision, not a rule; the rules thunk given by the caller MUST be called only when every entry failed, none is enabled, or the decided tier has no usable candidate as `decider-tier-scoring` defines, and then once. For a build-mode decision the rules thunk MUST be called only when every entry failed or none is enabled, once, and its result is the decision with entry `rules`. An effort re-decision and a scoring MUST NOT call rules: their failure is defined by their own requirements.
 
 #### Scenario: Timeout falls through to the next entry
 - **WHEN** entry A times out and entry B answers with an offered model and effort
@@ -116,7 +116,7 @@ The service SHALL ask each entry once through `DeciderPort`. An entry that times
 - **THEN** A is recorded as failed and the next entry is asked
 
 #### Scenario: No rule after a valid answer
-- **WHEN** entry A answers a session request with an offered model and effort that the rules would not choose
+- **WHEN** entry A answers a session request with an offered model and effort and no tier, and the rules would choose otherwise
 - **THEN** the decision holds exactly A's model and effort, and the rules thunk is never called
 
 ### Requirement: System One transport
@@ -151,7 +151,7 @@ The System One client SHALL send one POST per entry per decision, with the entry
 - **THEN** the error message, the recorded failure and the span attributes contain none of them
 
 ### Requirement: Request context
-A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, and the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
+A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers, `model` over the candidates, and `effort` over the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
 
 #### Scenario: Offered efforts end at xhigh
 - **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
@@ -160,6 +160,14 @@ A session decision request SHALL carry the work profile (role, phase and tag nee
 #### Scenario: Candidates pass through unchanged
 - **WHEN** three candidates are given to the service
 - **THEN** the request sent to each entry lists the same three candidates in the same order with their tier, scores and cost
+
+#### Scenario: Three questions are asked
+- **WHEN** a session request is sent to a System One entry for a project with frontier off
+- **THEN** it asks `tier` with options `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts
+
+#### Scenario: Probabilities are read from the answer
+- **WHEN** a System One entry answers the three questions with a choice and probabilities each
+- **THEN** the decision answer holds the tier, model and effort probabilities
 
 ### Requirement: Effort score
 The effort score of an answer SHALL be `Σ rank(level) × P̂(level)` rounded to 3 decimals, with ranks `low` 0, `medium` 1, `high` 2 and `xhigh` 3 and `P̂` the answer's probabilities restricted to the offered levels and renormalised to sum 1. An answer with no probabilities, or whose offered probabilities sum to 0, MUST have no score.
@@ -177,7 +185,7 @@ The effort score of an answer SHALL be `Σ rank(level) × P̂(level)` rounded to
 - **THEN** it has no score
 
 ### Requirement: Effort level from cut points
-The score mapping is part of the decider's decision, not a rule that overrides it. It SHALL apply to an effort decision (kind `effort`) only; a session decision keeps the effort of the valid answer unchanged. The level of an effort decision SHALL be taken from the score and the cut points `lowMax`, `mediumMax` and `highMax` of the project mode: `low` at or below `lowMax`, otherwise `medium` at or below `mediumMax`, otherwise `high` at or below `highMax`, otherwise `xhigh`. A current level of `max` or one the request did not offer SHALL be treated as `xhigh` for this comparison. When the mapped level is below the session's current level, the score MUST also be at most the upper cut of the target level minus `lowerMargin`, otherwise the current level is kept. A level that the request did not offer MUST be replaced by the nearest offered level, the lower one on a tie, before the lowering check. An answer without a score SHALL use its own level as is. The cut points and the margin MUST come from stored parameters, not from constants in the logic.
+The score mapping is part of the decider's decision, not a rule that overrides it. It SHALL apply to an effort decision (kind `effort`) and to the effort of a session decision. The level SHALL be taken from the score and the cut points `lowMax`, `mediumMax` and `highMax` of the project mode: `low` at or below `lowMax`, otherwise `medium` at or below `mediumMax`, otherwise `high` at or below `highMax`, otherwise `xhigh`. For an effort decision, a current level of `max` or one the request did not offer SHALL be treated as `xhigh` for this comparison, and when the mapped level is below the session's current level, the score MUST also be at most the upper cut of the target level minus `lowerMargin`, otherwise the current level is kept. A session decision has no current level, so no lowering check applies. A level that the request did not offer MUST be replaced by the nearest offered level, the lower one on a tie, before the lowering check. An answer without a score SHALL use its own level as is. The cut points and the margin MUST come from stored parameters, not from constants in the logic.
 
 #### Scenario: Seed cut points
 - **WHEN** no parameter was edited and scores 0.3, 0.7, 1.5 and 2.5 are mapped in mode `standard`
@@ -206,6 +214,10 @@ The score mapping is part of the decider's decision, not a rule that overrides i
 #### Scenario: Unoffered level is moved to the nearest
 - **WHEN** the score maps to `medium` and only `low`, `high` and `xhigh` are offered
 - **THEN** the level is `low`
+
+#### Scenario: Session decision has no margin
+- **WHEN** a session decision's effort score is 0.95 in mode `standard` with the seed parameters
+- **THEN** the effort is `medium`
 
 ### Requirement: Effort parameter seed
 The store SHALL seed, for each project mode `budget`, `standard` and `premium`, `lowMax` 0.38, `mediumMax` 0.98, `highMax` 1.83 and `lowerMargin` 0.1, and MUST NOT overwrite a stored value when it seeds again. A stored value MUST be refused with `invalid-parameters` unless the cuts are finite numbers from 0 to 3 in the order `lowMax` < `mediumMax` < `highMax` and the margin is a finite number from 0 to 1. The seed SHALL be documented as taken from a pi coding workload, not from livespec.
@@ -277,7 +289,7 @@ The service SHALL ask the list for a build mode per unit and for a model scoring
 - **THEN** the service returns the scoring and no pool value changes
 
 ### Requirement: Recorded decisions and events
-Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason, and for an effort decision the probabilities, score, cut points, margin and level used. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error.
+Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error.
 
 #### Scenario: Decision recorded and published
 - **WHEN** entry B answers a session request after A timed out
@@ -294,6 +306,10 @@ Each decision SHALL be stored with its change (when it has one), kind (`session`
 #### Scenario: Failing bus does not fail the decision
 - **WHEN** the bus rejects the publish
 - **THEN** the decision is still returned and recorded
+
+#### Scenario: Event without a tier move
+- **WHEN** a session decision uses the tier it requested
+- **THEN** its `decider.decided` event carries no tier
 
 ### Requirement: Decider list reads
 The service SHALL provide `listDeciders()`, returning every entry (id, URL, model, key variable name, timeout, enabled, position) and the strategy in one call and one store read per table, and `listDecisions(changeId)`, returning the recorded decisions of a change in time order, each with kind, answering entry or `rules`, failed entries, request id and instant, in one call and one read per table. Neither read MUST return a key value, and the number of reads MUST NOT depend on the number of rows.

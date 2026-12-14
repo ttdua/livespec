@@ -16,4 +16,11 @@ describe("orRules", () => {
     expect(outcome).toEqual({ source: "rules", value: "rule-value" });
     expect(rules).toHaveBeenCalledTimes(1);
   });
+
+  test("empty tier: calls rules once", () => {
+    const rules = mock(() => "rule-value");
+    const outcome = orRules(err(domainError("empty-tier", "no candidate in tier")), rules);
+    expect(outcome).toEqual({ source: "rules", value: "rule-value" });
+    expect(rules).toHaveBeenCalledTimes(1);
+  });
 });

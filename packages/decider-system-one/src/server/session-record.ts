@@ -1,0 +1,123 @@
+import type { Effort, ModelTier } from "@livespec/contracts";
+import type { RulesSessionDecision } from "@livespec/decider";
+import type { EffortParameters } from "../domain/effort-params.ts";
+import type { EffortChoiceData } from "../domain/session-choice.ts";
+import type { SessionTierBlock } from "../domain/records.ts";
+import type { TierParameters } from "../domain/tier-params.ts";
+import type { DecisionDraft } from "./decision-events.ts";
+import type { DecisionContext, SessionChoice } from "./types.ts";
+
+export type SessionBase = {
+  ctx: DecisionContext;
+  requestId: string;
+  offeredTiers: readonly ModelTier[];
+  tierParams: TierParameters;
+  effortParams: EffortParameters;
+};
+
+/** What a decider entry reached before the rules took over (an empty requested tier). */
+export type Reached = {
+  readonly entry: string;
+  readonly effort: EffortChoiceData;
+  readonly tier: SessionTierBlock;
+};
+
+function baseDraft({ ctx, requestId }: SessionBase) {
+  return {
+    projectId: ctx.projectId,
+    ...(ctx.changeId === undefined ? {} : { changeId: ctx.changeId }),
+    ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
+    kind: "session" as const,
+    requestId,
+  };
+}
+
+function effortBlock(base: SessionBase, data: EffortChoiceData, level: Effort) {
+  return {
+    ...(data.probabilities === undefined ? {} : { probabilities: data.probabilities }),
+    ...(data.score === undefined ? {} : { score: data.score }),
+    params: base.effortParams,
+    level,
+    noop: false,
+  };
+}
+
+/** The result a rules decision stands for. */
+export function choiceOfRules(
+  rules: RulesSessionDecision,
+  requestedTier: ModelTier,
+): SessionChoice {
+  return {
+    model: rules.model,
+    effort: rules.effort,
+    reason: rules.reason,
+    tier: rules.tier,
+    requestedTier,
+    rule: rules.rule,
+  };
+}
+
+/** Answered by an entry inside the requested (or a lower allowed) tier. */
+export function answeredDraft(
+  base: SessionBase,
+  entry: string,
+  failed: readonly string[],
+  choice: SessionChoice,
+  data: EffortChoiceData,
+  tier: SessionTierBlock,
+): DecisionDraft {
+  return {
+    ...baseDraft(base),
+    entry,
+    failedEntries: failed,
+    answer: choice,
+    reason: choice.reason,
+    tier,
+    effort: effortBlock(base, data, choice.effort),
+  };
+}
+
+/** Decided by the rules, after every entry failed or after an empty requested tier. */
+export function rulesDraft(
+  base: SessionBase,
+  failed: readonly string[],
+  choice: SessionChoice,
+  reached: Reached | undefined,
+): DecisionDraft {
+  const tier: SessionTierBlock = {
+    ...(reached?.tier ?? {
+      offeredTiers: base.offeredTiers,
+      cutPoints: base.tierParams,
+      requested: choice.requestedTier,
+    }),
+    used: choice.tier,
+    rule: choice.rule,
+  };
+  return {
+    ...baseDraft(base),
+    entry: "rules",
+    failedEntries: failed,
+    answer: choice,
+    reason: choice.reason,
+    tier,
+    ...(reached === undefined
+      ? {}
+      : { effort: effortBlock(base, reached.effort, choice.effort), answeredBy: reached.entry }),
+  };
+}
+
+/** The rules found no candidate: only what the entry reached is kept. */
+export function noCandidateDraft(
+  base: SessionBase,
+  failed: readonly string[],
+  reached: Reached | undefined,
+): DecisionDraft {
+  return {
+    ...baseDraft(base),
+    entry: "rules",
+    failedEntries: failed,
+    answer: null,
+    reason: "no candidate could be chosen",
+    ...(reached === undefined ? {} : { tier: reached.tier, answeredBy: reached.entry }),
+  };
+}

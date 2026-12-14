@@ -30,6 +30,7 @@ const session: SessionDecisionRequest = {
     { model: B, tier: "deep", scores: { backend: 0.9 } },
   ],
   offeredEfforts: ["low", "high"],
+  offeredTiers: ["basic", "broad", "deep"],
   context: encodeDeciderContext({ targetMix: MODE_TARGETS.standard, riskSignals: ["payments"] }),
 };
 
@@ -70,6 +71,20 @@ describe("toQuestions", () => {
       "agent-b/m-b",
     ]);
     expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual(["low", "high"]);
+  });
+
+  test("three questions are asked", () => {
+    const w = toQuestions("session", session);
+    expect(Object.keys(w.questions)).toEqual(["tier", "model", "effort"]);
+    expect(Object.keys(defined(w.questions["tier"]).criteria)).toEqual(["basic", "broad", "deep"]);
+    expect(Object.keys(defined(w.questions["model"]).criteria)).toHaveLength(2);
+    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual(["low", "high"]);
+    const frontier = toQuestions("session", {
+      ...session,
+      frontierAllowed: true,
+      offeredTiers: ["basic", "broad", "deep", "frontier"],
+    });
+    expect(Object.keys(defined(frontier.questions["tier"]).criteria)).toContain("frontier");
   });
 
   test("session state holds profile, mode, frontier, attempt, tried, implementer, candidates, context", () => {
@@ -132,6 +147,22 @@ describe("fromAnswers", () => {
     });
     expect(r.ok && r.value.model).toBe(defined(session.candidates[1]).model);
     expect(r.ok && r.value.effort).toBe("high");
+  });
+
+  test("probabilities are read from the answer", () => {
+    const ids = ["agent-a/m-a", "agent-b/m-b"];
+    const r = fromAnswers("session", session, {
+      tier: pick("broad", ["basic", "broad", "deep"]),
+      model: {
+        ...pick("agent-b/m-b", ids),
+        probabilities: { "agent-a/m-a": 0.2, "agent-b/m-b": 0.7 },
+      },
+      effort: pick("high", ["low", "high"]),
+    });
+    expect(r.ok && r.value.tier).toBe("broad");
+    expect(r.ok && r.value.tierProbabilities).toEqual(probs(["basic", "broad", "deep"]));
+    expect(r.ok && r.value.modelProbabilities).toEqual([0.2, 0.7]);
+    expect(r.ok && r.value.effortProbabilities).toEqual(probs(["low", "high"]));
   });
 
   test("effort choice carries probabilities", () => {

@@ -5,7 +5,6 @@ import {
   OPERATING_TRAITS,
   isRecord,
   type BuildModeDecision,
-  type SessionDecision,
 } from "@livespec/contracts";
 import { decodeDeciderContext } from "../domain/context.ts";
 import {
@@ -15,12 +14,12 @@ import {
   candidates,
   context,
   scoringRequest,
+  rulesSession,
   sessionAnswer,
   sessionRequest,
   ref,
 } from "../testing/service-kit.ts";
 
-const rulesSession: SessionDecision = { model: ref("m2"), effort: "low", reason: "rules" };
 const rulesBuild: BuildModeDecision = { buildMode: "inline", reason: "rules" };
 const scoringAnswer = {
   tier: "deep",
@@ -43,7 +42,7 @@ describe("request context", () => {
   test("candidates pass through unchanged and in order", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", sessionAnswer);
-    await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
     const sent = k.decider("A").requests[0];
     expect(isRecord(sent) ? sent["candidates"] : undefined).toEqual(candidates);
   });
@@ -52,10 +51,8 @@ describe("request context", () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", sessionAnswer);
     const ctx = context({ supportedEfforts: ["low", "high", "xhigh", "max"] });
-    await k.list.decideSession(
-      sessionRequest({ offeredEfforts: ["max"] }),
-      ctx,
-      () => rulesSession,
+    await k.list.decideSession(sessionRequest({ offeredEfforts: ["max"] }), ctx, () =>
+      rulesSession(),
     );
     const sent = k.decider("A").requests[0];
     if (!isRecord(sent)) throw new Error("no request recorded");
@@ -72,7 +69,7 @@ describe("session walk", () => {
     const k = await buildKit({ entryIds: ["A", "B"] });
     k.decider("A").stallNext("session");
     k.decider("B").answerNext("session", sessionAnswer);
-    const { calls, rules } = spyRules(rulesSession);
+    const { calls, rules } = spyRules(rulesSession());
     const r = await k.list.decideSession(sessionRequest(), context(), rules);
     expect(r.ok && [r.value.entry, r.value.failedEntries, r.value.source]).toEqual([
       "B",
@@ -85,28 +82,42 @@ describe("session walk", () => {
   test("a valid answer is returned unchanged (no rule after it)", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", { ...sessionAnswer, model: ref("m3"), effort: "xhigh" });
-    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
-    expect(r.ok && r.value.value).toEqual({ model: ref("m3"), effort: "xhigh", reason: "fits" });
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    expect(r.ok && r.value.value).toEqual({
+      model: ref("m3"),
+      effort: "xhigh",
+      reason: "fits",
+      tier: "broad",
+      requestedTier: "broad",
+      rule: "answered-model",
+    });
   });
 
   test("all failing calls the thunk once with entry rules", async () => {
     const k = await buildKit({ entryIds: ["A", "B"] });
     k.decider("A").stallNext("session");
     k.decider("B").stallNext("session");
-    const { calls, rules } = spyRules(rulesSession);
+    const { calls, rules } = spyRules(rulesSession());
     const r = await k.list.decideSession(sessionRequest(), context(), rules);
     expect(calls.n).toBe(1);
     expect(r.ok && [r.value.entry, r.value.failedEntries, r.value.source, r.value.value]).toEqual([
       "rules",
       ["A", "B"],
       "rules",
-      rulesSession,
+      {
+        model: ref("m2"),
+        effort: "low",
+        reason: "rules",
+        tier: "basic",
+        requestedTier: "basic",
+        rule: "cut",
+      },
     ]);
   });
 
   test("no enabled entry calls the thunk once with no failures", async () => {
     const k = await buildKit({ entryIds: [] });
-    const { calls, rules } = spyRules(rulesSession);
+    const { calls, rules } = spyRules(rulesSession());
     const r = await k.list.decideSession(sessionRequest(), context(), rules);
     expect(calls.n).toBe(1);
     expect(r.ok && r.value.failedEntries).toEqual([]);
@@ -116,7 +127,7 @@ describe("session walk", () => {
     const k = await buildKit({ entryIds: ["A", "B"] });
     k.decider("A").answerNext("session", { ...sessionAnswer, model: ref("zzz") });
     k.decider("B").answerNext("session", sessionAnswer);
-    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
     expect(r.ok && [r.value.entry, r.value.failedEntries]).toEqual(["B", ["A"]]);
     const recorded = await k.store.listDecisions(CHANGE);
     expect(JSON.stringify(recorded)).not.toContain("zzz");
@@ -126,7 +137,7 @@ describe("session walk", () => {
     const k = await buildKit({ entryIds: ["A", "B"] });
     k.decider("A").answerNext("session", { ...sessionAnswer, effort: "max" });
     k.decider("B").answerNext("session", sessionAnswer);
-    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
     expect(r.ok && [r.value.entry, r.value.failedEntries]).toEqual(["B", ["A"]]);
   });
 
@@ -137,7 +148,7 @@ describe("session walk", () => {
       value: { model: ref("zzz"), effort: "max", reason: "x" },
     });
     k.decider("B").answerNext("session", sessionAnswer);
-    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
     expect(r.ok && [r.value.entry, r.value.failedEntries, r.value.value.model]).toEqual([
       "B",
       ["A"],
@@ -149,7 +160,7 @@ describe("session walk", () => {
   test("an adapter that throws counts as a failed entry", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").decideSession = () => Promise.reject(new Error("boom"));
-    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession);
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
     expect(r.ok && r.value.entry).toBe("rules");
   });
 });

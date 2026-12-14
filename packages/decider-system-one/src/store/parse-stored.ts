@@ -1,10 +1,17 @@
-import { EFFORTS, PROJECT_MODES } from "@livespec/contracts";
+import type { ModelRule } from "@livespec/decider";
+import { EFFORTS, MODEL_TIERS, PROJECT_MODES } from "@livespec/contracts";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
-import type { DecisionKind, DecisionRecord } from "../domain/records.ts";
-import type { DeciderEntriesTable, DecisionsTable, EffortParamsTable } from "./schema.ts";
+import type { DecisionKind, DecisionRecord, SessionTierRule } from "../domain/records.ts";
+import type { TierParameters } from "../domain/tier-params.ts";
+import type {
+  DeciderEntriesTable,
+  DecisionsTable,
+  EffortParamsTable,
+  TierParamsTable,
+} from "./schema.ts";
 
 const KINDS = [
   "session",
@@ -43,6 +50,43 @@ const effortJson = v.object({
   noop: v.boolean(),
   probabilities: v.exactOptional(v.record(v.picklist(EFFORTS), finite)),
   score: v.exactOptional(finite),
+});
+
+const tierParamsRow = v.object({
+  mode: v.picklist(PROJECT_MODES, "not a project mode"),
+  basic_max: v.nullable(finite),
+  broad_max: finite,
+  frontier_min: v.nullable(finite),
+});
+
+/** `satisfies Record` fails typecheck when a rule is added or removed in `SessionTierRule` or `ModelRule`. */
+const TIER_RULES = {
+  cut: "cut",
+  "answered-tier": "answered-tier",
+  "answered-model": "answered-model",
+  "tier-down": "tier-down",
+  frontier: "frontier",
+  "below-threshold": "below-threshold",
+  "fix-round-four": "fix-round-four",
+} as const satisfies Record<SessionTierRule | ModelRule, SessionTierRule | ModelRule>;
+
+const tierSchema = v.picklist(MODEL_TIERS);
+const tierProbabilities = v.record(tierSchema, finite);
+
+const tierJson = v.strictObject({
+  offeredTiers: v.array(tierSchema),
+  tierProbabilities: v.exactOptional(tierProbabilities),
+  tierScore: v.exactOptional(finite),
+  cutPoints: v.strictObject({
+    mode: v.picklist(PROJECT_MODES),
+    basicMax: v.exactOptional(finite),
+    broadMax: finite,
+    frontierMin: v.exactOptional(finite),
+  }),
+  requested: tierSchema,
+  used: v.exactOptional(tierSchema),
+  rule: v.enum(TIER_RULES),
+  modelProbabilities: v.exactOptional(v.array(finite)),
 });
 
 const kindSchema = v.picklist(KINDS, `must be one of ${KINDS.join(", ")}`);
@@ -90,6 +134,21 @@ export function parseStoredParameters(row: EffortParamsTable): EffortParameters 
   };
 }
 
+/** Parses a stored tier parameter row; throws `corrupt tier parameters <mode>: …` on any defect. */
+export function parseStoredTierParameters(row: TierParamsTable): TierParameters {
+  const parsed = v.safeParse(tierParamsRow, row);
+  if (!parsed.success) {
+    throw corrupt(`tier parameters ${row.mode}`, describeIssues(parsed.issues, ""));
+  }
+  const p = parsed.output;
+  return {
+    mode: p.mode,
+    ...(p.basic_max === null ? {} : { basicMax: p.basic_max }),
+    broadMax: p.broad_max,
+    ...(p.frontier_min === null ? {} : { frontierMin: p.frontier_min }),
+  };
+}
+
 /** Parses a stored decision row; throws `corrupt decision <id>: …` on the first defect. */
 export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   const owner = `decision ${row.id}`;
@@ -99,6 +158,8 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   if (!kind.success) throw corrupt(owner, describeIssues(kind.issues, "kind: "));
   const effort =
     row.effort === null ? undefined : parseStoredJson(effortJson, row.effort, `${owner}: effort`);
+  const tier =
+    row.tier === null ? undefined : parseStoredJson(tierJson, row.tier, `${owner}: tier`);
   return {
     id: row.id,
     projectId: storedId("project", owner, row.project_id),
@@ -120,5 +181,7 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
         : parseStoredJson(v.unknown(), row.answer, `${owner}: answer`),
     reason: row.reason,
     ...(effort === undefined ? {} : { effort }),
+    ...(tier === undefined ? {} : { tier }),
+    ...(row.answered_by === null ? {} : { answeredBy: row.answered_by }),
   };
 }
