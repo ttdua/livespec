@@ -108,6 +108,13 @@ export function describeForgeContract(
     test("reachable repositories include the fixture", async () => {
       const s = await setup();
       const repos = must(await s.forge.listRepositories());
+      const found = repos.find(
+        (r) =>
+          r.repo.host === s.repo.host &&
+          r.repo.owner === s.repo.owner &&
+          r.repo.name === s.repo.name,
+      );
+      expect(found?.permissions).toEqual({ push: true, issues: true });
       expect(
         repos.some(
           (r) =>

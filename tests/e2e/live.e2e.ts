@@ -126,7 +126,8 @@ test("eight stacked dialogs keep the app responsive", async ({ page }) => {
   // Live streams are the remote requests whose response has not finished.
   const open = new Set<Request>();
   page.on("request", (r) => {
-    if (r.url().includes("/_app/remote/")) open.add(r);
+    // The first-run steps on `/` hold their own connections stream; only the dialog streams count.
+    if (r.url().includes("/_app/remote/") && !r.url().includes("connectionsVersion")) open.add(r);
   });
   page.on("requestfinished", (r) => open.delete(r));
   page.on("requestfailed", (r) => open.delete(r));

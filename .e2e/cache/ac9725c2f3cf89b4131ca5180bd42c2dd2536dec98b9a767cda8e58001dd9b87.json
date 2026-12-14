@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T05:59:16.428Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Refresh\" in \"Repository\"",
+        "target": {
+          "role": "button",
+          "name": "Refresh",
+          "within": "Repository"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Add%20project::a%20repository%20was%20created%20after%20the%20listing%20was%20cached::Repository%20search%20%2F%20Refresh%20lists%20again",
+      "targetId": "web",
+      "instructionDigest": "ef35c2598974d753f74eda2d57eddfee1857924a1ab0ff755e22ee5ae67c117c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Refresh next to the repository search box; the refreshed list now shows repository acme/new.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "acme/new"
+      },
+      {
+        "text": "acme/new"
+      },
+      {
+        "role": "list",
+        "name": "Repositories"
+      },
+      {
+        "role": "listitem",
+        "name": "acme/new"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "No repository matches."
+      }
+    ],
+    "endWaitMs": 12270,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

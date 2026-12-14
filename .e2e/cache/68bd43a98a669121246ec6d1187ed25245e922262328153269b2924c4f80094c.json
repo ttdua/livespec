@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:14.872Z",
+  "createdAt": "2026-12-14T06:09:42.037Z",
   "payload": {
     "actions": [
       {
@@ -29,7 +29,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the related item Spec s1; a new dialog for Fixture s1-spec opened on top of the existing Fixture s1 dialog.",
+    "summary": "Clicked the related Spec s1 item; a second dialog, Fixture s1-spec, is now stacked above the original Fixture s1 dialog, with a breadcrumb link back to it.",
     "startPath": "/?d=fixture:s1",
     "endPath": "/?d=fixture%3As1&d=fixture%3As1-spec",
     "endAnchors": [
@@ -90,7 +90,7 @@
         "name": "fixture Origin s1 open"
       }
     ],
-    "endWaitMs": 12646,
+    "endWaitMs": 12429,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

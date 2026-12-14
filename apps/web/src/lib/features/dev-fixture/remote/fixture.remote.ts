@@ -18,11 +18,27 @@ import {
 import { watchItems } from "#lib/features/dialogs/index.ts";
 import {
   ChangesToken,
+  ConnectionsViewToken,
   DurableDocsToken,
   EventBusToken,
   IdGeneratorToken,
+  ModelPoolsToken,
   ProjectsToken,
+  RepositorySearchToken,
 } from "#lib/server/composition/tokens.ts";
+import {
+  seedAccountsSchema,
+  seedCloneSchema,
+  seedConnectionSchema,
+  seedEnvironmentSchema,
+  seedOrchestratorModelSchema,
+  seedProjectsSchema,
+  seedRepositoriesSchema,
+} from "../schemas/seed.ts";
+import { seedProjectsOn } from "../server/seed-projects.ts";
+import { seedRepositoriesOn } from "../server/seed-repositories.ts";
+import { resetFixtureState } from "../server/fixture-reset.ts";
+import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
 import {
   addCapabilities as addCapabilitiesTo,
@@ -95,6 +111,10 @@ export const writeSpecDelta = command(writeSpecDeltaArgs, async (args) => {
   await writeSpecDeltaTo(specsDeps(), projectIdOf(args.projectId), args);
 });
 
+export const seedProjects = command(seedProjectsSchema, async (input) => {
+  await seedProjectsOn(getRequestEvent().locals.scope.resolve(ProjectsToken), input);
+});
+
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
   const id = parseId("project", projectId);
   if (!id.ok) error(400, "Bad project id");
@@ -118,6 +138,17 @@ export const bumpFixture = command(fixtureId, async (id) => {
 export const removeFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.remove(id);
 });
+
+/** The seed commands change adapters that exist only under `LIVESPEC_DEV_FIXTURE=1`. */
+function requireFixtures(): ReturnType<typeof fixtureHandles> {
+  if (!fixtureHandles().active) {
+    error(
+      500,
+      "Fixtures are off: start the dev server with LIVESPEC_DEV_FIXTURE=1 (a dev server already on this port was started without it)",
+    );
+  }
+  return fixtureHandles();
+}
 
 const seedUsageArgs = optional(object({ days: optional(union([literal(1), literal(20)])) }));
 
@@ -144,7 +175,62 @@ export const resetFixture = command(async () => {
   const projects = await scope.resolve(ProjectsToken).list();
   await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
   await restoreFixturePricing(ports);
+  if (!handles.active) return;
+  await resetFixtureState(scope, handles);
 });
+
+export const seedAccounts = command(seedAccountsSchema, async (accounts) => {
+  requireFixtures().forge.seedAccounts(accounts);
+});
+
+/**
+ * Sets what the account's token reports and connects it (the account must be seeded). A new
+ * connection is scope-checked once; changing the seed of an existing one leaves its stored report
+ * for the user's Check again.
+ */
+export const seedConnection = command(seedConnectionSchema, async (input) => {
+  const { forge } = requireFixtures();
+  forge.setScopes(input.ref, input.scopes);
+  forge.failCheck(input.ref, input.checkFails);
+  const view = getRequestEvent().locals.scope.resolve(ConnectionsViewToken);
+  if ((await view.list()).connections.some((c) => c.ref === input.ref)) return;
+  const connected = await view.connect(input.ref);
+  if (!connected.ok) throw new Error(`seedConnection: ${connected.error.message}`);
+});
+
+export const seedRepositories = command(seedRepositoriesSchema, async (input) => {
+  const search = getRequestEvent().locals.scope.resolve(RepositorySearchToken);
+  await seedRepositoriesOn(requireFixtures(), search, input);
+});
+
+export const seedClone = command(seedCloneSchema, async ({ behaviour, later }) => {
+  const { git } = requireFixtures();
+  git.setBehaviour(
+    parseBehaviour(behaviour),
+    later === undefined ? undefined : parseBehaviour(later),
+  );
+});
+
+export const releaseClone = command(async () => {
+  requireFixtures().git.release();
+});
+
+export const seedOrchestratorModel = command(seedOrchestratorModelSchema, async ({ modelId }) => {
+  const { models } = requireFixtures();
+  models.add(modelId);
+  const added = await getRequestEvent()
+    .locals.scope.resolve(ModelPoolsToken)
+    .addOrchestratorModel(modelId);
+  if (!added.ok && added.error.code !== "model-exists") {
+    throw new Error(`seedOrchestratorModel: ${added.error.message}`);
+  }
+});
+
+export const seedEnvironment = command(seedEnvironmentSchema, async ({ gitVersion }) => {
+  requireFixtures().environment.setGitOutput(gitVersion);
+});
+
+export const fixtureCounters = command(async () => requireFixtures().counters.snapshot());
 
 /** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */
 export const editFixture = command(fixtureId, async (id) => {

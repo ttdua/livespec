@@ -125,6 +125,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "input.state-changed":
     case "message.routed":
     case "project.added":
+    case "project.removed":
     case "project.clone-finished":
     case "project.clone-progress":
     case "project.settings-changed":

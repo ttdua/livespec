@@ -13,6 +13,14 @@ export const GtRepoSchema = v.object({
   name: v.string(),
   default_branch: v.string(),
   private: v.boolean(),
+  has_issues: v.optional(v.boolean()),
+  permissions: v.optional(
+    v.object({
+      push: v.boolean(),
+      admin: v.optional(v.boolean()),
+      pull: v.optional(v.boolean()),
+    }),
+  ),
 });
 export type GtRepo = v.InferOutput<typeof GtRepoSchema>;
 
@@ -61,6 +69,12 @@ export function toRepository(host: string, json: GtRepo): ForgeRepository {
     repo: { host, owner: json.owner.login, name: json.name },
     defaultBranch: json.default_branch,
     private: json.private,
+    permissions: {
+      push: json.permissions?.push ?? false,
+      issues:
+        json.has_issues === true &&
+        (json.permissions?.push === true || json.permissions?.admin === true),
+    },
   };
 }
 

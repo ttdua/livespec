@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:37.072Z",
+  "createdAt": "2026-12-14T06:10:54.297Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Went back in browser history; the deep-linked dialog stack closed and the app returned to /.",
+    "summary": "Went back in browser history from the Fixture l7 deep-linked dialog. The history returned to / and the dialog stack is closed.",
     "startPath": "/?d=fixture%3Al7",
     "endPath": "/",
     "goneAnchors": [
@@ -58,7 +58,7 @@
         "name": "Option B"
       }
     ],
-    "endWaitMs": 13169,
+    "endWaitMs": 12412,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

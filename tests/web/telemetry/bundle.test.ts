@@ -102,3 +102,14 @@ test("browser tracing uses the Svelte 5 variant: no client asset bundles the rem
     expect(await readFile(file, "utf8").catch(() => ""), file).not.toContain("app_stores_removed");
   }
 });
+
+test("Production build has no fixtures: no fixture command name in the build output", async () => {
+  const roots = [...CLIENT_DIRS, "apps/web/build", "apps/web/.svelte-kit/output/server"];
+  const files = (await Promise.all(roots.map((d) => filesUnder(resolve(ROOT, d))))).flat();
+  expect(files.length).toBeGreaterThan(0);
+  const names = ["seedAccounts", "seedConnection", "seedRepositories", "LIVESPEC_DEV_FIXTURE"];
+  for (const file of files) {
+    const text = await readFile(file, "latin1").catch(() => "");
+    for (const name of names) expect(text, `${file} contains ${name}`).not.toContain(name);
+  }
+});

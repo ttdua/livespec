@@ -10,6 +10,7 @@ const model = { agentId: idOf("agent", "agent-1"), modelId: "m" };
 
 const samples: { [T in EventType]: EventPayloads[T] } = {
   "project.added": { repo: { host: "h", owner: "o", name: "n" } },
+  "project.removed": { repo: { host: "h", owner: "o", name: "n" } },
   "shaping.opened": { shapingId },
   "shaping.approved": { shapingId, changeIds: [changeId] },
   "shaping.activated": { shapingId },
@@ -107,6 +108,7 @@ function assertNever(x: never): never {
 function describeType(e: DomainEvent): string {
   switch (e.type) {
     case "project.added":
+    case "project.removed":
     case "shaping.opened":
     case "shaping.approved":
     case "shaping.activated":
@@ -157,9 +159,10 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 44 types in catalog order without duplicates", () => {
+  test("lists the 45 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
+      "project.removed",
       "shaping.opened",
       "shaping.approved",
       "shaping.activated",
@@ -204,7 +207,7 @@ describe("event catalog", () => {
       "project.clone-finished",
       "session.activity",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(44);
+    expect(new Set(EVENT_TYPES).size).toBe(45);
   });
 
   test("Shaping lifecycle events", () => {

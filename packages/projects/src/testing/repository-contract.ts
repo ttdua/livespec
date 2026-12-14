@@ -153,6 +153,22 @@ export function describeRepositoryContract(label: string, setup: Setup): void {
       ]);
     });
 
+    test("remove deletes the project and its history", async () => {
+      const project = projectOf("p1", "api", 1000);
+      await repos.projects.insert(project, historyOf(1, SETTINGS));
+      const v2: ProjectSettings = { ...SETTINGS, frontier: false };
+      await repos.projects.saveSettings(
+        project.id,
+        1,
+        { version: 2, value: v2 },
+        historyOf(2, v2, ["settings.frontier"]),
+      );
+      expect(await repos.projects.remove(project.id)).toBe(true);
+      expect(await repos.projects.findById(project.id)).toBeUndefined();
+      expect(await repos.projects.history(project.id)).toEqual([]);
+      expect(await repos.projects.remove(project.id)).toBe(false);
+    });
+
     test("app insertInitial succeeds once and keeps the first value", async () => {
       const first: Versioned<AppSettings> = { version: 1, value: APP };
       const other: AppSettings = { ...APP, projectsRoot: "/other" };

@@ -1283,11 +1283,12 @@ Rules:
 
 ## Spec init as a change (decided)
 
-Initialising or regenerating the durable docs is a **change of kind
-`spec-init`**, created from a template:
+Initialising or regenerating the durable docs is a **spec-init change** (a
+change has no kind), created from a template:
 
-- **Where it comes from:** offered when a project is added; available any time
-  as "Init specs" on the project's change list.
+- **Where it comes from:** offered once when a project is added; available any
+  time as "Init specs" in the project settings, next to the project's
+  maintenance actions (not on the board).
 - **Template content (context package):** the goal (investigate the current
   codebase and write the durable docs: product, constraints, glossary, decisions,
   capability specs), the sources found in the repository (`openspec/specs/`,

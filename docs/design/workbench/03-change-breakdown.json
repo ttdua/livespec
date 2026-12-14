@@ -546,6 +546,19 @@
   ]
  ],
  [
+  "web-ui",
+  "project-delete",
+  "Delete a project from the project settings",
+  [
+   "project-settings",
+   "repo-workspace",
+   "change-lifecycle",
+   "ui-settings-library",
+   "ui-connections-projects",
+   "user-journeys"
+  ]
+ ],
+ [
   "remote-functions",
   "web-remote-platform",
   "Live stream idle timeout and heartbeat, guard tests, remote tracing, remote file structure test",

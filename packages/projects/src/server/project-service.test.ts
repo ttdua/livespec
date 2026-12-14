@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   domainError,
@@ -61,6 +64,65 @@ describe("add", () => {
   test("without app settings add throws", async () => {
     const s = await setup({ ensure: false });
     await expect(s.projects.add(apiRepo())).rejects.toThrow("app settings missing");
+  });
+});
+
+describe("remove", () => {
+  test("removed project is gone", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    const removed = must(await s.projects.remove(p.id));
+    expect(removed.id).toBe(p.id);
+    expect(await s.projects.list()).toEqual([]);
+    const got = await s.projects.get(p.id);
+    expect(!got.ok && got.error.code).toBe("project-not-found");
+    const history = await s.projects.history(p.id);
+    expect(!history.ok && history.error.code).toBe("project-not-found");
+    expect(s.bus.published.at(-1)).toMatchObject({
+      type: "project.removed",
+      projectId: p.id,
+      payload: { repo: { host: "github.com", owner: "acme", name: "api" } },
+    });
+    expect(s.bus.published.filter((e) => e.type === "project.removed")).toHaveLength(1);
+  });
+
+  test("repository can be added again after removal", async () => {
+    const s = await setup();
+    const first = must(await s.projects.add(apiRepo()));
+    must(await s.projects.remove(first.id));
+    const second = must(await s.projects.add(apiRepo()));
+    expect(second.id).not.toBe(first.id);
+  });
+
+  test("unknown project is not found and publishes nothing", async () => {
+    const s = await setup();
+    const r = await s.projects.remove(idOf("project", "nope"));
+    expect(!r.ok && r.error.code).toBe("project-not-found");
+    expect(s.bus.published).toHaveLength(0);
+  });
+
+  test("removal is traced", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    s.tracer.spans.length = 0;
+    must(await s.projects.remove(p.id));
+    expect(s.tracer.spans).toEqual([
+      { name: "projects.remove", attributes: { "project.id": p.id } },
+    ]);
+  });
+
+  test("removal leaves the clone folder alone", async () => {
+    const s = await setup();
+    const dir = await mkdtemp(join(tmpdir(), "livespec-remove-"));
+    try {
+      await writeFile(join(dir, "keep.txt"), "x");
+      await s.appSettings.change(1, { projectsRoot: dir });
+      const p = must(await s.projects.add(apiRepo()));
+      must(await s.projects.remove(p.id));
+      expect(await readFile(join(dir, "keep.txt"), "utf8")).toBe("x");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
