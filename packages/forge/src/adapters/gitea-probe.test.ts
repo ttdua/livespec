@@ -29,6 +29,7 @@ afterEach(async () => {
 function gitea(answers: Partial<Record<keyof typeof ROUTES, Answer>> = {}, prefix = "") {
   const seen: Seen[] = [];
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     async fetch(req) {
       const path = new URL(req.url).pathname;
@@ -45,7 +46,7 @@ function gitea(answers: Partial<Record<keyof typeof ROUTES, Answer>> = {}, prefi
     },
   });
   servers.push(server);
-  return { seen, url: `http://localhost:${server.port}${prefix}` };
+  return { seen, url: `http://127.0.0.1:${server.port}${prefix}` };
 }
 
 describe("gitea probe", () => {
@@ -133,10 +134,15 @@ describe("gitea probe", () => {
   });
 
   test("a 302 answer is unavailable and not followed", async () => {
-    const target = Bun.serve({ port: 0, fetch: () => new Response("{}") });
+    const target = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => new Response("{}"),
+    });
     servers.push(target);
     let hits = 0;
     const counting = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: () => {
         hits++;
@@ -145,15 +151,16 @@ describe("gitea probe", () => {
     });
     servers.push(counting);
     const redirector = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: () =>
         new Response("", {
           status: 302,
-          headers: { Location: `http://localhost:${counting.port}/x` },
+          headers: { Location: `http://127.0.0.1:${counting.port}/x` },
         }),
     });
     servers.push(redirector);
-    const r = await createGiteaProbe().run(`http://localhost:${redirector.port}`, TOKEN);
+    const r = await createGiteaProbe().run(`http://127.0.0.1:${redirector.port}`, TOKEN);
     expect(!r.ok && r.error.code).toBe("unavailable");
     expect(hits).toBe(0);
   });

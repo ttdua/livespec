@@ -112,6 +112,7 @@ describe("sdkMcpProbe stdio", () => {
 describe("sdkMcpProbe http", () => {
   test("lists tools over streamable HTTP with headers", async () => {
     const http = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       async fetch(req) {
         if (req.headers.get("authorization") !== "Bearer abc") {
@@ -143,7 +144,11 @@ describe("sdkMcpProbe http", () => {
   });
 
   test("HTTP 401 is start-failed", async () => {
-    const http = Bun.serve({ port: 0, fetch: () => new Response("denied", { status: 401 }) });
+    const http = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: () => new Response("denied", { status: 401 }),
+    });
     try {
       const r = await sdkMcpProbe().listTools(
         { transport: "http", name: "h", url: `http://127.0.0.1:${http.port}/mcp`, headers: {} },

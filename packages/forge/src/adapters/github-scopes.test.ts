@@ -14,6 +14,7 @@ afterEach(async () => {
 function serve(handler: (req: Request) => Response) {
   const requests: { path: string; authorization: string | null }[] = [];
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     fetch(req) {
       requests.push({
@@ -24,7 +25,7 @@ function serve(handler: (req: Request) => Response) {
     },
   });
   servers.push(server);
-  const base = `http://localhost:${server.port}`;
+  const base = `http://127.0.0.1:${server.port}`;
   return { requests, scopes: createGithubScopes({ apiBase: () => base }) };
 }
 
@@ -90,7 +91,7 @@ describe("github scopes", () => {
 
   test("a redirect is not followed", async () => {
     const target = serve(() => new Response("{}"));
-    const targetUrl = `http://localhost:${nth(servers, 0).port}/stolen`;
+    const targetUrl = `http://127.0.0.1:${nth(servers, 0).port}/stolen`;
     const { scopes } = serve(
       () => new Response("", { status: 302, headers: { Location: targetUrl } }),
     );
