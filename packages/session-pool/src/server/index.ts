@@ -13,4 +13,5 @@ export type {
   SessionPoolErrorCode,
   SessionView,
 } from "./deps.ts";
-export type { ActivityRow, TriggerRef } from "../domain/values.ts";
+export type { ActivityRow } from "../domain/values.ts";
+export type { TriggerRef } from "../trigger-ref.ts";

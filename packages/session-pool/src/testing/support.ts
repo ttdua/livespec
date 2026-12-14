@@ -1,5 +1,6 @@
 import { idOf, type SessionId } from "@livespec/contracts";
-import type { OpenSessionRequest, TriggerRef } from "../server/deps.ts";
+import type { TriggerRef } from "../trigger-ref.ts";
+import type { OpenSessionRequest } from "../server/deps.ts";
 import { PROJECT, type Bed } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");

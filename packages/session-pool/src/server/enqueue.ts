@@ -1,6 +1,6 @@
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
 import type { Input, NewInput } from "@livespec/inputs";
-import type { TriggerRef } from "../domain/values.ts";
+import type { TriggerRef } from "../trigger-ref.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
 

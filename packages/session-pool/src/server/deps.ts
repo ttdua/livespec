@@ -36,12 +36,8 @@ import type { SkillLibrary } from "@livespec/skills/server";
 import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { AgentProfile } from "../domain/profiles.ts";
-import type {
-  ActivityRow,
-  PoolSessionState,
-  SessionSubject,
-  TriggerRef,
-} from "../domain/values.ts";
+import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
+import type { TriggerRef } from "../trigger-ref.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 
 export type SessionPoolErrorCode =

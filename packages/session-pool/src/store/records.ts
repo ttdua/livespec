@@ -10,12 +10,8 @@ import type {
   InputId,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
-import type {
-  ActivityRow,
-  PoolSessionState,
-  SessionSubject,
-  TriggerRef,
-} from "../domain/values.ts";
+import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
+import type { TriggerRef } from "../trigger-ref.ts";
 
 export type SessionPack = { readonly versionId: string; readonly phaseId: string };
 
