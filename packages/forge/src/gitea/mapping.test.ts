@@ -59,6 +59,7 @@ describe("toRepository", () => {
       repo: { host: "git.example:3000", owner: "acme", name: "app" },
       defaultBranch: "main",
       private: true,
+      permissions: { push: true, issues: true },
     });
   });
 });

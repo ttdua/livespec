@@ -58,6 +58,7 @@ describe("github mapping", () => {
       repo: { host: "github.com", owner: "acme", name: "app" },
       defaultBranch: "main",
       private: true,
+      permissions: { push: true, issues: true },
     });
   });
 

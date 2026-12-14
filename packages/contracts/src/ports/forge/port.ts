@@ -13,6 +13,7 @@ export type ForgeRepository = {
   readonly repo: RepoRef;
   readonly defaultBranch: string;
   readonly private: boolean;
+  readonly permissions: { readonly push: boolean; readonly issues: boolean };
 };
 
 export type ForgeComment = {

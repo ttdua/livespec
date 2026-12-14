@@ -22,6 +22,7 @@ export type RoutedDecision = "reply" | "command" | "attach" | "shape";
 
 export type EventPayloads = {
   "project.added": { readonly repo: RepoRef };
+  "project.removed": { readonly repo: RepoRef };
   "shaping.opened": { readonly shapingId: ShapingId };
   "shaping.approved": { readonly shapingId: ShapingId; readonly changeIds: readonly ChangeId[] };
   "change.created": {
@@ -163,6 +164,7 @@ export type DomainEvent = { [T in EventType]: EventOf<T> }[EventType];
 
 const EVENT_TYPE_KEYS = {
   "project.added": true,
+  "project.removed": true,
   "shaping.opened": true,
   "shaping.approved": true,
   "change.created": true,
