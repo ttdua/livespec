@@ -35,3 +35,11 @@ test("non-positive and non-finite values are refused", () => {
 test("Policy set: band 3 is accepted", () => {
   expect(validatePolicy({ ...POLICY_SEED, band: 3 }).ok).toBe(true);
 });
+
+test("a missing or NaN field is refused", () => {
+  const { cooldown: _cooldown, ...rest } = POLICY_SEED;
+  const missing = validatePolicy(rest as unknown as typeof POLICY_SEED);
+  expect(!missing.ok && missing.error.code).toBe("invalid-policy");
+  const nan = validatePolicy({ ...POLICY_SEED, band: Number.NaN });
+  expect(!nan.ok && nan.error.code).toBe("invalid-policy");
+});

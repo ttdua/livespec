@@ -20,9 +20,13 @@ export const POLICY_SEED: TuningPolicy = {
 export function validatePolicy(
   p: TuningPolicy,
 ): Result<TuningPolicy, DomainError<"invalid-policy">> {
-  const issues = Object.entries(p)
-    .filter(([, v]) => !Number.isFinite(v) || v <= 0)
-    .map(([path]) => ({ path, message: "must be a positive finite number" }));
+  const given = new Map<string, unknown>(Object.entries(p));
+  const issues = Object.keys(POLICY_SEED)
+    .filter((key) => {
+      const v = given.get(key);
+      return typeof v !== "number" || !Number.isFinite(v) || v <= 0;
+    })
+    .map((path) => ({ path, message: "must be a positive finite number" }));
   if (issues.length === 0 && p.minWindow > p.window) {
     issues.push({ path: "minWindow", message: "must not exceed window" });
   }

@@ -86,3 +86,16 @@ describe("decider-system-one purity guard: randomness", () => {
     expect(findSystemOneViolations([f]).some((m) => m.includes("Math.random()"))).toBe(true);
   });
 });
+
+describe("decider-system-one purity guard: tuning", () => {
+  test("Tuning logic is pure", async () => {
+    const files: SourceFile[] = [];
+    for await (const path of new Glob(`${SRC}tuning/**/*.ts`).scan({ cwd: ROOT })) {
+      files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
+    }
+    expect(files.some((f) => f.path.endsWith("tuning/step.ts"))).toBe(true);
+    expect(findSystemOneViolations(files)).toEqual([]);
+    const impure = { path: `${SRC}tuning/x.ts`, text: "export const t = Date.now();" };
+    expect(findSystemOneViolations([impure])).toHaveLength(1);
+  });
+});

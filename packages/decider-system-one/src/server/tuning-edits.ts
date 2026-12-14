@@ -74,7 +74,10 @@ export async function undo(
     revertsId: target.id,
   });
   const book = new StateBook(states);
-  book.update(target.parameter, target.mode, (s) => ({ ...s, lastChangeAt: entry.at }));
+  book.update(target.parameter, target.mode, (s) => ({
+    ...without(s, ["awaitingCheck"]),
+    lastChangeAt: entry.at,
+  }));
   const committed = await commit(
     deps,
     writeOf(target.parameter, stored, target.from),

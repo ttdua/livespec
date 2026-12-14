@@ -5,6 +5,7 @@ import {
   loweredShare,
   raisedShare,
 } from "../domain/tuning/creation.ts";
+import { cooldownLeft } from "../domain/tuning/eligibility.ts";
 import { flipFlopShare } from "../domain/tuning/margin.ts";
 import { effortMix, noopShare, rulesFallbackShare, tierMix } from "../domain/tuning/mix.ts";
 import { effortSamples, tierSamples, type TierSample } from "../domain/tuning/samples.ts";
@@ -21,6 +22,9 @@ import { loadTuningData } from "./tuning-step.ts";
 import type { TuningServiceDeps } from "./tuning-types.ts";
 
 type Mix = Readonly<Record<string, number>>;
+/** A stored state with the reason it is blocked now, when its cooldown has not run out. */
+export type StateView = TuningState & { readonly blocked?: { readonly reason: string } };
+
 type Data = Omit<StepInput, "awaiting">;
 
 export type ModeOverview = {
@@ -38,7 +42,7 @@ export type ModeOverview = {
     readonly tier: Mix;
     readonly tierByRole: Readonly<Partial<Record<SessionRole, Mix>>>;
   };
-  readonly states: readonly TuningState[];
+  readonly states: readonly StateView[];
   readonly shares: {
     readonly rulesFallback: number;
     readonly noop: number;
@@ -79,6 +83,32 @@ function sharesOf(m: ModeInput, input: Data): ModeOverview["shares"] {
   };
 }
 
+/** The state views of one mode: each state with its cooldown block, counted as the planner does. */
+function stateViews(
+  m: ModeInput,
+  input: Data,
+  efforts: readonly { at: Date }[],
+  tiers: readonly { at: Date }[],
+): StateView[] {
+  const times = (parameter: string): readonly Date[] => {
+    if (parameter === "effort-cuts") return efforts.map((s) => s.at);
+    if (parameter === "tier-cuts") return tiers.map((s) => s.at);
+    return m.decisions.filter((r) => r.kind === "effort").map((r) => r.occurredAt);
+  };
+  return input.states
+    .filter((s) => s.mode === m.mode)
+    .map((s) => {
+      const target =
+        s.parameter === "effort-cuts"
+          ? m.targets.effort
+          : s.parameter === "tier-cuts"
+            ? m.targets.tier
+            : undefined;
+      const left = cooldownLeft(s, target, times(s.parameter), input.policy);
+      return left > 0 ? { ...s, blocked: { reason: `cooldown: ${left} samples left` } } : s;
+    });
+}
+
 /** The overview of one mode, computed from the step input. */
 export function modeOverview(m: ModeInput, input: Data): ModeOverview {
   const efforts = effortSamples(m.decisions, input.policy.window);
@@ -95,7 +125,7 @@ export function modeOverview(m: ModeInput, input: Data): ModeOverview {
       tier: tier.shares,
       tierByRole: tierByRole(tiers, m.tier),
     },
-    states: input.states.filter((s) => s.mode === m.mode),
+    states: stateViews(m, input, efforts, tiers),
     shares: sharesOf(m, input),
     creationGapByRole: creationGapByRole(creationPairs(m.decisions)),
   };

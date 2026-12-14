@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { defined } from "../testing/defined.ts";
-import { LOW_HEAVY, ramp } from "../testing/tuning-windows.ts";
-import { tuningKit } from "../testing/tuning-kit.ts";
+import { HIGH_HEAVY, LOW_HEAVY, ramp } from "../testing/tuning-windows.ts";
+import { quality, tuningKit } from "../testing/tuning-kit.ts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import type { DeciderStore, TuningWrite } from "./ports.ts";
 
@@ -168,5 +168,25 @@ describe("tuning edits", () => {
     const { k, change } = await tunedKit();
     expect(await k.service.history({ mode: "standard", limit: 10 })).toEqual([change]);
     expect(await k.service.history({ mode: "budget", limit: 10 })).toEqual([]);
+  });
+});
+
+describe("undo of a lowering", () => {
+  test("makes no wasted quality read", async () => {
+    const k = await tuningKit();
+    k.quality.set(quality(0.8));
+    await k.add("budget", { effort: HIGH_HEAVY });
+    await k.service.step();
+    await k.add("budget", { effort: HIGH_HEAVY });
+    await k.service.step();
+    const [lowering] = await k.store.listHistory({ limit: 1 });
+    expect(lowering?.cause).toBe("tune");
+    k.clock.advance(1000);
+    expect((await k.service.undo(defined(lowering).id)).ok).toBe(true);
+    const state = (await k.store.getTuningStates()).find((s) => s.parameter === "effort-cuts");
+    expect(state?.awaitingCheck).toBeUndefined();
+    const before = k.quality.calls.length;
+    await k.service.step();
+    expect(k.quality.calls.length).toBe(before);
   });
 });

@@ -76,8 +76,8 @@ export function tierMix(
 export function distance(mix: Mix, target: Mix, policy: TuningPolicy, kind: Kind): number {
   const gaps = LEVELS[kind].map((level) => {
     const gap = (mix[level] ?? 0) - (target[level] ?? 0);
-    if (kind === "tier" && level === "frontier") return gap > policy.frontierBand ? gap : 0;
-    return Math.abs(gap) > policy.band ? Math.abs(gap) : 0;
+    if (kind === "tier" && level === "frontier") return gap > policy.frontierBand + EPS ? gap : 0;
+    return Math.abs(gap) > policy.band + EPS ? Math.abs(gap) : 0;
   });
   return Math.max(0, ...gaps);
 }

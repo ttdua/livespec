@@ -82,3 +82,10 @@ test("rules fallback and no-op shares", () => {
   expect(rulesFallbackShare(records)).toBe(25);
   expect(noopShare(records)).toBe(50);
 });
+
+test("a gap of exactly the band is in band", () => {
+  const noisy = { low: 15 + 1e-12, medium: 25, high: 40, xhigh: 20 };
+  expect(distance(noisy, TARGET, POLICY_SEED, "effort")).toBe(0);
+  const target = { basic: 20, broad: 53, deep: 26, frontier: 1 };
+  expect(distance({ ...target, frontier: 2 + 1e-12 }, target, POLICY_SEED, "tier")).toBe(0);
+});

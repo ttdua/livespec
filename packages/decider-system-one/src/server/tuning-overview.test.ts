@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import { defined } from "../testing/defined.ts";
 import { milestoneRecord, sessionRecord } from "../testing/tuning-records.ts";
-import { HIGH_HEAVY, ramp } from "../testing/tuning-windows.ts";
+import { HIGH_HEAVY, LOW_HEAVY, ramp } from "../testing/tuning-windows.ts";
 import { quality, tuningKit } from "../testing/tuning-kit.ts";
 import type { DeciderStore } from "./ports.ts";
 
@@ -105,5 +105,18 @@ describe("tuning overview", () => {
       return c.reads() - before;
     };
     expect(await readsFor(10)).toBe(await readsFor(1000));
+  });
+});
+
+describe("tuning overview blocked state", () => {
+  test("a cut set inside its cooldown shows blocked", async () => {
+    const k = await tuningKit();
+    await k.add("standard", { effort: LOW_HEAVY });
+    await k.service.step();
+    await k.add("standard", { effort: ramp(0, 0.001, 40) });
+    const view = await k.service.overview();
+    const standard = defined(view.modes.find((m) => m.mode === "standard"));
+    const cuts = standard.states.find((s) => s.parameter === "effort-cuts");
+    expect(cuts?.blocked).toEqual({ reason: "cooldown: 60 samples left" });
   });
 });

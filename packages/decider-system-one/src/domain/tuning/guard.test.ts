@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { InMemoryQualitySignals } from "../../fakes/quality-signals.ts";
 import { guard } from "./guard.ts";
 import { POLICY_SEED } from "./policy.ts";
 import type { QualityGroup } from "./types.ts";
@@ -95,4 +96,22 @@ test("a missing rounds figure fails", () => {
 
 test("the raised share applies only when a pair moves share down", () => {
   expect(guard([], [], 50, POLICY_SEED, "effort").holds).toBe(true);
+});
+
+test("Fake signals drive the guard", async () => {
+  const signals = new InMemoryQualitySignals();
+  signals.set({
+    byEffort: [
+      { key: "medium", units: 30, firstAttemptGreenRate: 0.8, roundsPerUnit: 1.2 },
+      { key: "high", units: 30, firstAttemptGreenRate: 0.84, roundsPerUnit: 1.2 },
+    ],
+    byTier: [],
+    stuckCount: 0,
+    cacheLossesByModel: [],
+  });
+  const read = await signals.builderQuality({ from: new Date(0), to: new Date(1) });
+  expect(read.ok).toBe(true);
+  if (!read.ok) return;
+  const r = guard(pair, read.value.byEffort, undefined, POLICY_SEED, "effort");
+  expect(r.holds).toBe(true);
 });
