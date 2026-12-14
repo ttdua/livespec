@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the app event `decider.tuned` (`parameter`, `mode`, `cause`, `line`) to `packages/contracts/src/events/app-catalog.ts` and `APP_EVENT_TYPES`; update the app catalog tests (domain-contracts › App event catalog)
-- [ ] 1.2 Export `quantileAt` and `frontierCut` from `packages/decider/src/rules/cutpoints.ts` through `packages/decider/src/index.ts`, unchanged, with a test pinning their current results
+- [x] 1.1 Add the app event `decider.tuned` (`parameter`, `mode`, `cause`, `line`) to `packages/contracts/src/events/app-catalog.ts` and `APP_EVENT_TYPES`; update the app catalog tests (domain-contracts › App event catalog)
+- [x] 1.2 Export `quantileAt` and `frontierCut` from `packages/decider/src/rules/cutpoints.ts` through `packages/decider/src/index.ts`, unchanged, with a test pinning their current results
 
 ## 2. Usage metrics per builder effort and tier
 
