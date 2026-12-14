@@ -1022,10 +1022,12 @@ export const briefs: Record<string, Brief> = {
       "Live session activity (messages, tool calls, diffs) for the main session and subagents.",
       "Pause, Interrupt, stop a subagent, open a new session; mount `ui-usage`'s Cost group component in the change dialog's related panel.",
       "Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-remote-ready`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
     ],
     accept: [
       "A loop shows as new rows, never overwriting history.",
       "Interrupt stops the current turn at once.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
     ],
     refs: [
       ["U", "Change page: the timeline"],
@@ -1091,9 +1093,14 @@ export const briefs: Record<string, Brief> = {
       'Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.',
       "Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.",
       "Builds the request-count test helper (render a list with 1 and 20 rows, count remote requests and service calls) and the mapping from domain errors to `error()` / `invalid(issue...)` that later `ui-*` changes reuse; usage settings forms use the field issues of `usage-remote-ready`.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
     ],
     out: ["The `change` dialog kind and mounting the Cost group in it: `ui-timelines` #56."],
-    accept: ["Totals equal the sum of the chart.", "Unpriced models are labelled."],
+    accept: [
+      "Totals equal the sum of the chart.",
+      "Unpriced models are labelled.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
+    ],
     refs: [["U", "Usage and metrics (proposal, modelled on t3code's Usage page)"]],
   },
   notifications: {
