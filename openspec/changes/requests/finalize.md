@@ -16,7 +16,7 @@
 - **Branch**: `change/requests`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed at push time; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/166` (opened at finalize step 11; no PR existed before the push)
 
 ---
 
@@ -31,7 +31,7 @@ Deviation (project `AGENTS.md`): worktrees are managed with Worktrunk (`wt`), so
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/166#issuecomment-7683790932)
 
 ---
 
