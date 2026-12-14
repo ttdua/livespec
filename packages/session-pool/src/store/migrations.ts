@@ -65,5 +65,10 @@ export const sessionsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612240000_sessions_brief": {
+      up: async (trx) => {
+        await sql`alter table sessions add column brief text`.execute(trx);
+      },
+    },
   },
 };

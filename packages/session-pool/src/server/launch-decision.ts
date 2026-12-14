@@ -8,7 +8,12 @@ import {
   type ProjectMode,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
-import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec/decider";
+import {
+  decideSessionByRules,
+  workFactsOf,
+  workProfile,
+  type RuleCandidate,
+} from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
@@ -63,6 +68,8 @@ function request(
     candidates: candidates.map(({ efforts: _efforts, ...c }) => c),
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
     offeredTiers: offeredTiersFor(settings.frontier),
+    ...(r.brief === undefined ? {} : { brief: r.brief }),
+    facts: workFactsOf(r.work, r.priority),
   };
 }
 

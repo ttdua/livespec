@@ -27,6 +27,38 @@ describe("launch", () => {
     expect(bed.decider.requests).toHaveLength(1);
   });
 
+  test("Launch request carries the brief and facts", async () => {
+    bed = await createBed({ agent: { command: "goose" }, tier: "broad" });
+    const brief = { kind: "implementer", title: "Do it" } as const;
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        brief,
+        priority: "high",
+        work: {
+          kind: "implementer",
+          difficulty: "medium",
+          tags: [],
+          files: ["a.ts", "b.ts"],
+          fixRound: 1,
+        },
+      }),
+    );
+    await until(idle(id));
+    expect(bed.decider.requests[0]).toMatchObject({
+      brief,
+      facts: { difficulty: "medium", files: ["a.ts", "b.ts"], fixRound: 1, priority: "high" },
+    });
+  });
+
+  test("Launch without a brief", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }] });
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(bed.decider.requests[0]).not.toHaveProperty("brief");
+  });
+
   test("Decision is linked to the session", async () => {
     bed = await createBed({
       models: [

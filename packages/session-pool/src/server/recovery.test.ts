@@ -136,6 +136,21 @@ describe("recovery", () => {
     expect(views.length).toBeGreaterThanOrEqual(1);
   });
 
+  test("Successor of a failed session keeps the brief", async () => {
+    const bed = await createBed({ tier: "deep" });
+    beds.push(bed);
+    const brief = { kind: "change-main", name: "Billing" } as const;
+    const id = await openIdle(bed, mainRequest({ brief }));
+    await bed.repo.setState(id, "starting");
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(
+      async () => (await next.repo.listBySubject({ kind: "change", id: CHANGE })).length === 2,
+    );
+    const all = await next.repo.listBySubject({ kind: "change", id: CHANGE });
+    expect(all.find((s) => s.id !== id)?.brief).toEqual(brief);
+  });
+
   test("dispose during start", async () => {
     const bed = await createBed({ tier: "deep" });
     beds.push(bed);

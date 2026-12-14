@@ -1,4 +1,5 @@
 import { EFFORTS, PHASE_KINDS, PRIORITIES, SESSION_ROLES, isOneOf } from "@livespec/contracts";
+import type { WorkBrief } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
@@ -21,6 +22,59 @@ const workSchema = v.custom<Work>(
 );
 
 const packSchema = v.object({ versionId: v.string(), phaseId: v.string() });
+
+const textList = v.array(v.string());
+const optionalText = v.exactOptional(v.string());
+const optionalList = v.exactOptional(textList);
+const size = v.picklist(["small", "medium", "large"]);
+const persona = v.picklist(["security", "ui"]);
+
+/** Strict objects: an unknown key is a corrupt row, like an unknown kind. */
+const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
+  v.strictObject({
+    kind: v.literal("change-main"),
+    name: optionalText,
+    summary: optionalText,
+    references: optionalList,
+    notes: optionalList,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+  v.strictObject({
+    kind: v.literal("shaping"),
+    title: optionalText,
+    sources: v.exactOptional(v.array(v.strictObject({ title: v.string(), body: v.string() }))),
+    related: optionalList,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+  v.strictObject({
+    kind: v.literal("implementer"),
+    title: optionalText,
+    description: optionalText,
+    acceptance: optionalList,
+    files: optionalList,
+    lastFailure: optionalText,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+  v.strictObject({
+    kind: v.literal("reviewer"),
+    persona: v.exactOptional(persona),
+    diff: v.exactOptional(v.strictObject({ files: size, lines: size })),
+    summary: optionalText,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+  v.strictObject({
+    kind: v.literal("verifier"),
+    target: optionalText,
+    scope: optionalText,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+  v.strictObject({
+    kind: v.literal("scout"),
+    question: optionalText,
+    scope: optionalText,
+    truncated: v.exactOptional(v.literal(true)),
+  }),
+]);
 
 const iso = (d: Date): string => d.toISOString();
 const date = (owner: string, text: string): Date => {
@@ -63,6 +117,9 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     work: parseStoredJson(workSchema, r.work, `${owner} work`),
     phaseKind: r.phase_kind === null ? null : pick(PHASE_KINDS, owner, "phase kind", r.phase_kind),
     pack: r.pack === null ? null : parseStoredJson(packSchema, r.pack, `${owner} pack`),
+    ...(r.brief === null
+      ? {}
+      : { brief: parseStoredJson(workBriefSchema, r.brief, `${owner} brief`) }),
     decisionId: r.decision_id,
     priority: pick(PRIORITIES, owner, "priority", r.priority),
     paused: r.paused !== 0,
