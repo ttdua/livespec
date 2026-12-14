@@ -265,6 +265,34 @@ describe("effort decision", () => {
     expect(first.ok && second.ok && first.value.recordId === second.value.recordId).toBe(true);
   });
 
+  test("a duplicate trigger id inside one batch decides once and commits", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const r = await k.list.decideEffort(req, context({ triggers: [trig("d"), trig("d")] }));
+    expect(r.ok && r.value.source).toBe("decider");
+    expect(await k.store.listDecisions(CHANGE)).toHaveLength(1);
+  });
+
+  test("without session and triggers concurrent calls do not share an outcome", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const { sessionId: _omitted, ...ctx } = context({ fixRound: 5, triggers: [] });
+    const [a, b] = await Promise.all([
+      k.list.decideEffort({ ...req, requestId: "x1" }, ctx),
+      k.list.decideEffort({ ...req, requestId: "x2" }, ctx),
+    ]);
+    expect(a.ok && b.ok && a.value.recordId !== b.value.recordId).toBe(true);
+  });
+
+  test("an already decided batch is flagged as replayed", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answerEffort(k);
+    const ctx = context({ triggers: [trig("c1")] });
+    const first = await k.list.decideEffort(req, ctx);
+    const second = await k.list.decideEffort(req, ctx);
+    expect(first.ok && first.value.replayed).toBeUndefined();
+    expect(second.ok && second.value.replayed).toBe(true);
+  });
+
   test("partial overlap: {a,b} then {b,c} concurrently asks c once and records b once", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     answerEffort(k);

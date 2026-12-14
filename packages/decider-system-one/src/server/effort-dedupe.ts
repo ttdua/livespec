@@ -1,12 +1,17 @@
 import type { EffortTrigger } from "../domain/triggers.ts";
 import type { DecisionContext } from "./types.ts";
 
-/** The triggers whose id is not decided yet, in batch order. */
+/** The triggers whose id is not decided yet, in batch order; a repeated id keeps its first. */
 export function pendingTriggers(
   decided: ReadonlySet<string>,
   triggers: readonly EffortTrigger[],
 ): readonly EffortTrigger[] {
-  return triggers.filter((t) => !decided.has(t.id));
+  const seen = new Set<string>();
+  return triggers.filter((t) => {
+    if (decided.has(t.id) || seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
 }
 
 /**

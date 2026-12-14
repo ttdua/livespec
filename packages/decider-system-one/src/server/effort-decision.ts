@@ -55,6 +55,7 @@ export function createEffortDecision(deps: Deps) {
    * running decision.
    */
   async function exclusive(ctx: DecisionContext, run: () => Promise<Outcome>): Promise<Outcome> {
+    if (ctx.sessionId === undefined && ctx.triggers.length === 0) return run();
     const key = inFlightKey(ctx);
     const previous = running.get(key);
     if (ctx.sessionId === undefined && previous !== undefined) return previous;
@@ -181,7 +182,8 @@ export function createEffortDecision(deps: Deps) {
     const policy = decideRedecision(ctx);
     if (policy.action === "keep") return keptOutcome(ctx.current, policy.reason);
     const { latest, pending } = await recordedOutcome(ctx);
-    if (pending.length === 0 && latest !== undefined) return ok(outcomeOfRecord(latest));
+    if (pending.length === 0 && latest !== undefined)
+      return ok({ ...outcomeOfRecord(latest), replayed: true });
     if (attempt >= MAX_REFILTERS) return err(storeFailed());
     const params = await parametersOf(ctx);
     if (params === undefined) return err(storeFailed());

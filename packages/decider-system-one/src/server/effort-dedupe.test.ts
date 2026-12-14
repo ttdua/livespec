@@ -19,3 +19,8 @@ test("inFlightKey is the session id, or the sorted ids without one", () => {
   expect(inFlightKey(bare)).toBe("a,b");
   expect(inFlightKey({ ...bare, sessionId: idOf("session", "x") })).toBe("x");
 });
+
+test("pendingTriggers keeps the first of a duplicate id", () => {
+  const dup = [t("a"), { ...t("b"), text: "first" }, { ...t("b"), text: "second" }];
+  expect(pendingTriggers(new Set(), dup).map((x) => x.text)).toEqual(["a", "first"]);
+});

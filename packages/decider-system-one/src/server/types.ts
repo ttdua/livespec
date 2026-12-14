@@ -50,6 +50,8 @@ export type DecisionOutcome<T> = {
   readonly failedEntries: readonly string[];
   /** Empty when a policy `keep` made no decision to record. */
   readonly recordId: string;
+  /** Set when every trigger of the batch was already decided: the recorded decision is returned. */
+  readonly replayed?: true;
 };
 
 export type EffortChoice = {
