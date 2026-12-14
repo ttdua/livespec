@@ -5,3 +5,4 @@
 
 <h1>{await getGreeting()}</h1>
 <a href={resolve("/usage")}>Usage</a>
+<a href={resolve("/settings")}>Settings</a>
