@@ -47,6 +47,9 @@
 | `changeCostRefSchema` | new | `{ projectId: string(1..64); changeId: string(1..64) }`; `ChangeCostRef = InferOutput<typeof changeCostRefSchema>` | no |
 | `ChangeCost` | new | `{ status: "ok"; changeId: string; cost: CostSummary; tokens: TokenUsage; records: number; cacheHitRate?: number } \| { status: "invalid" }` | yes (consumed by `ui-timelines`) |
 | `ChangeCostBreakdown` | new | `{ perPhase: WorkflowMetrics["costPerPhase"]; perUnit: WorkflowMetrics["units"]["costPerUnit"] }` | yes |
+| `costsQuery`, `filterIds` | new (deviation, internal) | `costsQuery(arg: CostsArg, now: Date): Result<CostsQuery, DomainError<"invalid-query">>`; `filterIds({ projectId?, changeId? }): Result<QueryFilters, …>` refuses malformed ids. Reason: shared arg → query mapping; malformed ids in query args fail with 400 (task review ruling) instead of being dropped | no |
+| `workflowQuery`, `changeCosts`, `changeCostBreakdown` | modified (deviation, internal) | return `Result<…, DomainError>`; `workflowQuery` takes `ProjectModes` (`get(id)` → mode) instead of `Pick<ProjectService,"get">`. Reason: testable without a full Project; failed reads propagate instead of showing $0.00 | no |
+| `scopesArgSchema` | new (deviation, internal) | `{ projectId?: id }` for `getUsageScopes`. Reason: every remote argument needs a schema | no |
 | `UsageScopes` | new | `{ projects: { id: string; name: string }[]; changes: { id: string; name: string }[] }` (`changes` empty without project) | no |
 | `priceOverrideFormSchema` | new | `{ modelId: string(1..200); rates: { input, output, cacheRead, cacheWrite: number } }` — only type checks; range and finiteness are refused by `UsagePrices.setOverride` so its issue paths (`rates.input`, …) and messages reach the fields | no |
 | `modelAliasFormSchema` | new | `{ from: string(1..200); to: string(1..200) }` | no |
