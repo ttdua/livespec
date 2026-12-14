@@ -32,8 +32,8 @@ Blocked by: 1, 2
 
 Blocked by: 2
 
-- [ ] 4.1 Add typed fake-agent fixtures `packages/session-pool/src/testing/fixtures/opencode.ts` and `claude.ts` from the 2026-12-14 probes (`initialize`, `session/new` with trimmed model lists, `modes`, one permission request, one prompt answer with usage).
-- [ ] 4.2 Fixture tests in `acp/fixtures.test.ts`: *Recorded opencode answers*, *Recorded claude modes*, *Recorded claude usage*.
+- [x] 4.1 Add typed fake-agent fixtures `packages/session-pool/src/testing/fixtures/opencode.ts` and `claude.ts` from the 2026-12-14 probes (`initialize`, `session/new` with trimmed model lists, `modes`, one permission request, one prompt answer with usage).
+- [x] 4.2 Fixture tests in `acp/fixtures.test.ts`: *Recorded opencode answers*, *Recorded claude modes*, *Recorded claude usage*.
 
 ## 5. Opt-in smoke tests against real agents
 
