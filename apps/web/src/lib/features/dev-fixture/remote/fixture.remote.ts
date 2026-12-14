@@ -14,6 +14,7 @@ import {
   string,
   minLength,
   maxValue,
+  picklist,
 } from "valibot";
 import { watchItems } from "#lib/features/dialogs/index.ts";
 import {
@@ -51,6 +52,9 @@ import {
 } from "../server/specs-seed.ts";
 import { restoreFixturePricing, seedUsageScenario } from "../server/usage-seed.ts";
 import { usageSeedPorts } from "../server/usage-seed-ports.ts";
+import { resetSettingsScenario } from "../server/settings-reset.ts";
+import { seedSettingsScenario } from "../server/settings-seed.ts";
+import { settingsResetPorts, settingsSeedPorts } from "../server/settings-ports.ts";
 
 // Commands for the e2e tests; the module is only part of the dev server build (`#dev-extensions`).
 const LIVE_RECONNECT_LIMIT = 16;
@@ -164,6 +168,27 @@ export const seedUsage = command(seedUsageArgs, async (arg) => {
   return JSON.stringify({ projects: seeded.projects, changes: seeded.changes });
 });
 
+const seedSettingsArgs = optional(
+  object({
+    rows: optional(union([literal(1), literal(20)])),
+    variant: optional(
+      picklist(["skills-imported", "skill-changed", "spec-init-available", "dsn-stored"]),
+    ),
+  }),
+);
+
+/** Seeds the settings scenario (design D10); returns `SeededSettings` as JSON. */
+export const seedSettings = command(seedSettingsArgs, async (arg) => {
+  requireFixtures();
+  const seeded = await seedSettingsScenario(settingsSeedPorts(getRequestEvent().locals.scope), {
+    ...(arg?.rows === undefined ? {} : { rows: arg.rows }),
+    ...(arg?.variant === undefined ? {} : { variant: arg.variant }),
+  });
+  return JSON.stringify(seeded);
+});
+
+export const settingsCalls = command(async () => fixtureHandles().settingsCounter.calls());
+
 export const usageCalls = command(async () => fixtureHandles().counter.current?.calls() ?? 0);
 
 export const resetFixture = command(async () => {
@@ -176,7 +201,9 @@ export const resetFixture = command(async () => {
   await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
   await restoreFixturePricing(ports);
   if (!handles.active) return;
+  await resetSettingsScenario(settingsResetPorts(scope));
   await resetFixtureState(scope, handles);
+  handles.settingsCounter.reset();
 });
 
 export const seedAccounts = command(seedAccountsSchema, async (accounts) => {

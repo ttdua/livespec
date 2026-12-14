@@ -12,6 +12,7 @@
       <a class="underline-offset-4 hover:underline" href={resolve("/projects/new")}>Add project</a>
       <a class="underline-offset-4 hover:underline" href={resolve("/connections")}>Connections</a>
       <a class="underline-offset-4 hover:underline" href={resolve("/usage")}>Usage</a>
+      <a class="underline-offset-4 hover:underline" href={resolve("/settings")}>Settings</a>
     </nav>
   </header>
   <svelte:boundary>

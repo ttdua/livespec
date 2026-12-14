@@ -7,6 +7,7 @@ const SEED_ALLOWED = new Set([
   "seedProjects",
   "seedSpecs",
   "seedUsage",
+  "seedSettings",
   "resetFixture",
   "seedAccounts",
   "seedConnection",

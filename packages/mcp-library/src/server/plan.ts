@@ -3,7 +3,7 @@ import { buildPlan, serversToResolve } from "../domain/plan.ts";
 import type { PlanRequest, SessionPlan } from "../domain/values.ts";
 import { readRepos, type McpLibraryDeps } from "./deps.ts";
 import { projectNotFound } from "./errors.ts";
-import { resolveVariables } from "./variables.ts";
+import { resolveVariables, valuesOf } from "./variables.ts";
 
 /** Reads only; variables are resolved for admitted, non-denied servers alone. */
 export async function planSession(
@@ -26,7 +26,7 @@ export async function planSession(
     role: r.role,
     ...(r.phaseKind === undefined ? {} : { phaseKind: r.phaseKind }),
   }).flatMap((d) => d.variables);
-  const values = await resolveVariables(deps, toResolve);
+  const values = valuesOf(await resolveVariables(deps, toResolve));
   return ok(
     buildPlan({
       servers,

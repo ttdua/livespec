@@ -21,6 +21,7 @@ export function traced(tracer: Tracer, inner: SkillLibrary): SkillLibrary {
     listSources: () => inSpan(tracer, "listSources", () => inner.listSources()),
     listSkills: () => inSpan(tracer, "listSkills", () => inner.listSkills()),
     listVersions: (name) => inSpan(tracer, "listVersions", () => inner.listVersions(name)),
+    listAllVersions: () => inSpan(tracer, "listAllVersions", () => inner.listAllVersions()),
     projectSkills: (projectId) =>
       inSpan(tracer, "projectSkills", () => inner.projectSkills(projectId)),
     setProjectSkill: (projectId, name, input) =>

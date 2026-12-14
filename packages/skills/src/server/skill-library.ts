@@ -16,7 +16,7 @@ import type { SkillLibraryDeps } from "./deps.ts";
 import { importSource } from "./import-source.ts";
 import { createPrepareSession } from "./prepare-session.ts";
 import { projectSkills, setProjectSkill } from "./project-settings.ts";
-import { deliveryFor, listSkills, listSources, listVersions } from "./queries.ts";
+import { deliveryFor, listAllVersions, listSkills, listSources, listVersions } from "./queries.ts";
 import { createSerial } from "./serial.ts";
 import { traced } from "./traced.ts";
 import { updateSource } from "./update-source.ts";
@@ -46,6 +46,7 @@ export type SkillLibrary = {
   listSources(): Promise<readonly SourceRecord[]>;
   listSkills(): Promise<readonly SkillRecord[]>;
   listVersions(name: string): Async<readonly SkillVersion[], "skill-not-found">;
+  listAllVersions(): Promise<ReadonlyMap<string, readonly SkillVersion[]>>;
   projectSkills(projectId: ProjectId): Promise<readonly ProjectSkillSetting[]>;
   setProjectSkill(
     projectId: ProjectId,
@@ -71,6 +72,7 @@ export function createSkillLibrary(deps: SkillLibraryDeps): SkillLibrary {
     listSources: () => listSources(deps),
     listSkills: () => listSkills(deps),
     listVersions: (name) => listVersions(deps, name),
+    listAllVersions: () => listAllVersions(deps),
     projectSkills: (projectId) => projectSkills(deps, projectId),
     setProjectSkill: (projectId, name, setting) =>
       setProjectSkill(deps, { projectId, name, setting }),

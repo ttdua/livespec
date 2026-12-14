@@ -29,7 +29,7 @@ The change SHALL provide one journey for each of these `ui-shell-dialogs` scenar
 - **THEN** all 13 journeys pass and write entries under `.e2e/cache/`
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `resetFixture`); the hook MUST run identically in record and replay.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `seedSettings`, `resetFixture`); the hook MUST run identically in record and replay.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
@@ -37,7 +37,11 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
-- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage` and `resetFixture`
+- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage`, `seedSettings` and `resetFixture`
+
+#### Scenario: Settings data is seeded through the fixture
+- **WHEN** a journey needs a second workflow pack, a pack holder, a skill source folder, an MCP server or a runtime report
+- **THEN** the hook creates them through `seedSettings`, which returns the seeded project ids and fixture paths
 
 ### Requirement: Journey runner configuration
 `e2e.config.ts` SHALL declare one target named `web` with a Chrome headless shell engine (Chrome for Testing, started from `CHROME_HEADLESS_SHELL_PATH`), a fixed loopback `app.url` and `app.command` running the existing dev server with `--strictPort`, passing the app's variables by name in `inheritEnv`. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e`, `@e2e-dev/web`, `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.

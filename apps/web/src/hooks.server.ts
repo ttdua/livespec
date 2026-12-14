@@ -15,18 +15,29 @@ async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
-  const { dialogItemSources, attention, decorateUsageReports, ...overrides } = devAdapters.adapters(
-    input.env,
-  );
-  return composeApp(await loadAppConfig({ ...input, argv: [] }), {
+  const devInput = { ...input, argv: [] };
+  const {
+    forge,
+    forgeFactories,
+    git,
+    environment,
+    modelRegistry,
+    wrapProjects,
+    holderSources,
+    ...ui
+  } = devAdapters.adapters(input.env);
+  return composeApp(await loadAppConfig(devInput), {
+    input: devInput,
     home: input.home,
     env: input.env,
-    ui: {
-      ...(dialogItemSources === undefined ? {} : { dialogItemSources }),
-      ...(attention === undefined ? {} : { attention }),
-      ...(decorateUsageReports === undefined ? {} : { decorateUsageReports }),
-    },
-    ...overrides,
+    ui,
+    ...(holderSources === undefined ? {} : { holderSources }),
+    ...(forge === undefined ? {} : { forge }),
+    ...(forgeFactories === undefined ? {} : { forgeFactories }),
+    ...(git === undefined ? {} : { git }),
+    ...(environment === undefined ? {} : { environment }),
+    ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
 }
 

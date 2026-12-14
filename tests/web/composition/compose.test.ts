@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AppConfig } from "@livespec/config";
+import { loadAppConfig, ConfigError, type AppConfig, type ProcessInput } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { idOf, isRecord } from "@livespec/contracts";
 import { noopTracer } from "@livespec/contracts/system";
@@ -53,6 +53,8 @@ import {
   DeciderStoreToken,
   DialogItemSourcesToken,
   ClockToken,
+  ConfigSettingsToken,
+  SpecInitToken,
   DurableDocsToken,
   EventBusToken,
   ForgeConnectionsToken,
@@ -133,10 +135,17 @@ const forgeBeforeScopeReport = {
     Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
   ),
 };
+const processInput = (argv: string[] = []): ProcessInput => ({
+  argv,
+  env: { LIVESPEC_DATA_DIR: dir },
+  platform: "linux",
+  home: "/home/u",
+});
 const compose = (c: AppConfig, deps: Partial<Parameters<typeof composeApp>[1]> = {}) =>
   composeApp(c, {
     home: "/home/u",
     env: {},
+    input: processInput(),
     keychain: new InMemoryKeychain(),
     forge: forgeDeps,
     ...deps,
@@ -157,6 +166,33 @@ describe("knownSecretsOf", () => {
     tokens.add("ghp_secret");
     expect(secrets()).toEqual(["ghp_secret", "https://key@sentry.example/1"]);
     expect(knownSecretsOf(tokens, config())).toEqual(["ghp_secret"]);
+  });
+});
+
+describe("composeApp settings bindings", () => {
+  test("ConfigSettingsToken reads and writes config.toml of the data dir; SpecInitToken is unavailable", async () => {
+    app = await compose(config());
+    const settings = app.resolve(ConfigSettingsToken);
+    expect((await settings.readSettingsView()).level).toMatchObject({ value: "info" });
+    const written = await settings.writeSettings({ level: "warn" });
+    expect(written.ok).toBe(true);
+    expect(await Bun.file(join(dir, "config.toml")).text()).toContain('level = "warn"');
+    expect(await app.resolve(SpecInitToken).state(idOf("project", "p"))).toEqual({
+      available: false,
+      reason: "Spec init is not available yet.",
+    });
+  });
+
+  test("the dev server's argv fails at loadAppConfig; without argv it composes and settings resolve", async () => {
+    const input = processInput(["dev"]);
+    await expect(loadAppConfig(input)).rejects.toBeInstanceOf(ConfigError);
+    // As `hooks.server.ts`: the same input without argv feeds both load and compose.
+    const devInput = { ...input, argv: [] };
+    const devConfig = await loadAppConfig(devInput);
+    app = await compose(devConfig, { input: devInput });
+    expect((await app.resolve(ConfigSettingsToken).readSettingsView()).level).toMatchObject({
+      value: "info",
+    });
   });
 });
 
@@ -327,7 +363,8 @@ describe("composeApp", () => {
       join(src, "a", "SKILL.md"),
       "---\nname: a\ndescription: Does a thing\n---\n# a\n",
     );
-    app = await compose(config());
+    // Folder sources must sit inside the home folder, so home is the temp dir.
+    app = await compose(config(), { home: dir });
     const skills = app.resolve(SkillLibraryToken);
     const imported = await skills.importSource({ kind: "folder", path: src });
     expect(imported.ok).toBe(true);

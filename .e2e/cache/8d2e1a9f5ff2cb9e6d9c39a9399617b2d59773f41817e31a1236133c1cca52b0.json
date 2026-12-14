@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T13:40:30.994Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "check checkbox \"On\" in \"docs\"",
+        "target": {
+          "role": "checkbox",
+          "name": "On",
+          "within": "docs"
+        },
+        "checked": true
+      },
+      {
+        "name": "check",
+        "summary": "check checkbox \"main\" in \"Roles\" (3 of 4)",
+        "target": {
+          "role": "checkbox",
+          "name": "main",
+          "within": "Roles",
+          "position": {
+            "index": 2,
+            "of": 4
+          }
+        },
+        "checked": true
+      },
+      {
+        "name": "check",
+        "summary": "check checkbox \"reviewer\" in \"Roles\" (3 of 4)",
+        "target": {
+          "role": "checkbox",
+          "name": "reviewer",
+          "within": "Roles",
+          "position": {
+            "index": 2,
+            "of": 4
+          }
+        },
+        "checked": true
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save docs\" in \"docs\"",
+        "target": {
+          "role": "button",
+          "name": "Save docs",
+          "text": "Save",
+          "within": "docs"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-project.journey.ts::default%20fixture::Project%20MCP%20opt-in%20%2F%20Opt%20in%20with%20a%20role%20limit",
+      "targetId": "web",
+      "instructionDigest": "b8d22a6bf113c5c640105fb8f33c76b69e8fc4fefe5632ee67e7ceef71a6c5ab",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Turned on the docs MCP server, selected the main and reviewer roles, and clicked Save docs. The settings now show docs as On with roles main, reviewer.",
+    "startPath": "/projects/231782ef-ccdd-4600-98c6-eaa0f00c9a7a/settings",
+    "endPath": "/projects/231782ef-ccdd-4600-98c6-eaa0f00c9a7a/settings",
+    "endAnchors": [
+      {
+        "text": "main, reviewer"
+      },
+      {
+        "role": "checkbox",
+        "name": "On",
+        "states": ["checked"]
+      },
+      {
+        "role": "checkbox",
+        "name": "main",
+        "states": ["checked"]
+      },
+      {
+        "role": "checkbox",
+        "name": "reviewer",
+        "states": ["checked"]
+      }
+    ],
+    "endWaitMs": 12775,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

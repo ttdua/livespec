@@ -13,10 +13,10 @@ export function envThenKeychain(o: {
   return {
     async get(name) {
       const fromEnv = o.env[name];
-      if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+      if (fromEnv !== undefined && fromEnv !== "") return { value: fromEnv, origin: "environment" };
       try {
         const stored = await o.keychain.get({ service: KEYCHAIN_SERVICE, name });
-        return stored === null || stored === "" ? undefined : stored;
+        return stored === null || stored === "" ? undefined : { value: stored, origin: "keychain" };
       } catch {
         if (!warned.has(name)) {
           warned.add(name);

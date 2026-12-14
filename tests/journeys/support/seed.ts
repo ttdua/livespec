@@ -132,3 +132,29 @@ export async function seedUsage(browser: Browser): Promise<SeededUsage> {
   const json = v.parse(v.string(), await callFixture(browser, "seedUsage"));
   return v.parse(seededUsageSchema, JSON.parse(json));
 }
+
+const seededSettingsSchema = v.object({
+  projectId: v.string(),
+  heldProjectId: v.string(),
+  skillFolders: v.object({ pair: v.string(), empty: v.string(), outside: v.string() }),
+  servers: v.array(v.string()),
+});
+
+export type SeededSettings = v.InferOutput<typeof seededSettingsSchema>;
+export type SettingsVariant =
+  | "skills-imported"
+  | "skill-changed"
+  | "spec-init-available"
+  | "dsn-stored";
+
+/** Seeds the settings scenario (design D10) through the dev fixture; `variant` adds one precondition. */
+export async function seedSettings(
+  browser: Browser,
+  variant?: SettingsVariant,
+): Promise<SeededSettings> {
+  const json = v.parse(
+    v.string(),
+    await callFixture(browser, "seedSettings", variant === undefined ? null : { variant }),
+  );
+  return v.parse(seededSettingsSchema, JSON.parse(json));
+}
