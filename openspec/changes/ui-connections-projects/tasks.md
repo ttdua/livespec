@@ -11,16 +11,16 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 GitHub: map `permissions.push` and `push || triage` into `permissions` (`packages/forge/src/github/mapping.ts`), absent object → both false; new tests and updated `repoJson` expectations in `github/forge.test.ts`
-- [ ] 2.2 Gitea: map `permissions.push` and `has_issues && (push || admin)` (`packages/forge/src/gitea/mapping.ts`), absent object → both false; tests in `gitea/forge-issues.test.ts`
-- [ ] 2.3 Contract suite replays still pass for both adapters on the existing cassettes (`bun test packages/forge`)
+- [x] 2.1 GitHub: map `permissions.push` and `push || triage` into `permissions` (`packages/forge/src/github/mapping.ts`), absent object → both false; new tests and updated `repoJson` expectations in `github/forge.test.ts`
+- [x] 2.2 Gitea: map `permissions.push` and `has_issues && (push || admin)` (`packages/forge/src/gitea/mapping.ts`), absent object → both false; tests in `gitea/forge-issues.test.ts`
+- [x] 2.3 Contract suite replays still pass for both adapters on the existing cassettes (`bun test packages/forge`)
 
 ## 3. ProjectService.remove
 
 Blocked by: 1
 
-- [ ] 3.1 Add `remove(id)` to `ProjectRepository` (`packages/projects/src/server/ports.ts`), the SQLite repository (`store/project-repository.ts`, history rows before the project row) and the in-memory repository (`fakes/`), with a case in the shared contract `src/testing/repository-contract.ts`
-- [ ] 3.2 Add `ProjectService.remove(id)` (`server/project-service.ts`): one transaction, `project.removed` recorded and published after commit, `project-not-found` for unknown ids, span `projects.remove`; tests for every `Removing a project` and `Traced commands` scenario
+- [x] 3.1 Add `remove(id)` to `ProjectRepository` (`packages/projects/src/server/ports.ts`), the SQLite repository (`store/project-repository.ts`, history rows before the project row) and the in-memory repository (`fakes/`), with a case in the shared contract `src/testing/repository-contract.ts`
+- [x] 3.2 Add `ProjectService.remove(id)` (`server/project-service.ts`): one transaction, `project.removed` recorded and published after commit, `project-not-found` for unknown ids, span `projects.remove`; tests for every `Removing a project` and `Traced commands` scenario
 
 ## 4. Server services and composition
 
