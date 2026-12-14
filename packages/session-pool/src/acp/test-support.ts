@@ -11,6 +11,7 @@ import {
 } from "@livespec/contracts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
+import { profileFor, type AgentProfile } from "../domain/profiles.ts";
 import * as v from "valibot";
 import { fakeAcpAgentCommand, type FakeAcpScenario } from "../testing/fake-agent.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "./adapter.ts";
@@ -63,6 +64,8 @@ export type RigOptions = {
   readonly telemetryEnv?: Record<string, string>;
   readonly propagator?: TracePropagator;
   readonly spawner?: AgentSpawner;
+  /** Profile chosen for the agent row; defaults to `profileFor`. */
+  readonly forAgent?: (a: WorkerAgent) => AgentProfile;
 };
 
 /** Polls until `predicate` holds or about `ms` pass; never reads a clock. */
@@ -114,6 +117,7 @@ export async function rig(
     propagator: o.propagator ?? { inject: () => ({}) },
     paths: nodePathResolver,
     logger: recordingLogger(logs),
+    profiles: { forAgent: o.forAgent ?? ((a) => profileFor(a)) },
   });
   const received = (method?: string): Received[] => {
     if (!existsSync(record)) return [];

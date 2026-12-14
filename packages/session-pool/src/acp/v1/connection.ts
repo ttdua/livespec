@@ -21,6 +21,7 @@ import {
   agentUpdateOf,
   configOptionsOf,
   mcpServerOf,
+  modesOf,
   permissionAskOf,
   steeringOutcome,
 } from "./decode.ts";
@@ -89,7 +90,11 @@ export function connectV1(
           mcpServers: servers([...p.mcpServers]),
           ...metaOf(p.meta),
         });
-        return { sessionId: r.sessionId, configOptions: configOptionsOf(r.configOptions) };
+        return {
+          sessionId: r.sessionId,
+          configOptions: configOptionsOf(r.configOptions),
+          mode: modesOf(r.modes),
+        };
       }),
     resumeSession: (p) =>
       call(`session/${p.via}`, async () => {
@@ -99,11 +104,15 @@ export function connectV1(
           mcpServers: servers([...p.mcpServers]),
           ...metaOf(p.meta),
         };
-        const options =
+        const r =
           p.via === "resume"
-            ? (await agent.request("session/resume", params)).configOptions
-            : await loadOptions(agent, params);
-        return { sessionId: p.sessionId, configOptions: configOptionsOf(options) };
+            ? await agent.request("session/resume", params)
+            : await agent.request("session/load", params);
+        return {
+          sessionId: p.sessionId,
+          configOptions: configOptionsOf(r.configOptions),
+          mode: modesOf(r.modes),
+        };
       }),
     prompt: (sessionId, blocks, meta) =>
       call("session/prompt", async () => {
@@ -130,6 +139,10 @@ export function connectV1(
         const r = await agent.request("session/set_config_option", { sessionId, configId, value });
         return configOptionsOf(r.configOptions);
       }),
+    setMode: (sessionId, modeId) =>
+      call("session/set_mode", async () => {
+        await agent.request("session/set_mode", { sessionId, modeId });
+      }),
     cancel: (sessionId) =>
       call("session/cancel", () => agent.notify("session/cancel", { sessionId })),
     close: (sessionId) =>
@@ -144,9 +157,4 @@ export function connectV1(
     },
     dispose: () => connection.close(),
   };
-}
-
-async function loadOptions(agent: ClientContext, params: LoadSessionRequest) {
-  const r = await agent.request("session/load", params);
-  return r.configOptions;
 }

@@ -1,5 +1,6 @@
 import {
   EFFORTS,
+  type AgentId,
   offeredTiersFor,
   type Effort,
   type ModelCandidate,
@@ -9,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import { decideSessionByRules, workProfile, type RuleCandidate } from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
+import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
@@ -64,11 +66,46 @@ function request(
   };
 }
 
-/** `undefined`: no eligible candidate, the session stays pending. */
-export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Decided | undefined> {
+export type Launch = {
+  /** `undefined`: no eligible candidate, the session stays pending. */
+  readonly decided: Decided | undefined;
+  /** Agents dropped because their profile cannot enforce read-only roles. */
+  readonly leftOut: readonly AgentId[];
+};
+
+/** Read-only roles only run on agents whose profile enforces it. */
+async function eligible(
+  core: PoolCore,
+  role: SessionRecord["role"],
+  raw: readonly ModelCandidate[],
+): Promise<{ kept: readonly ModelCandidate[]; leftOut: readonly AgentId[] }> {
+  if (!READ_ONLY_ROLES.includes(role)) return { kept: raw, leftOut: [] };
+  const agents = new Map((await core.deps.pools.listAgents()).map((a) => [a.id, a]));
+  const unfit = (c: ModelCandidate): boolean => {
+    const agent = agents.get(c.model.agentId);
+    return agent !== undefined && core.deps.profiles.forAgent(agent).readOnly === "none";
+  };
+  const kept = raw.filter((c) => !unfit(c));
+  const leftOut = [...new Set(raw.filter(unfit).map((c) => c.model.agentId))];
+  return { kept, leftOut };
+}
+
+export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
   const settings = await deps.projects.settings(r.projectId);
-  const raw = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
+  const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
+  const { kept: raw, leftOut } = await eligible(core, r.role, all);
+  const decided = await decideAmong(core, r, settings, raw);
+  return { decided, leftOut };
+}
+
+async function decideAmong(
+  core: PoolCore,
+  r: SessionRecord,
+  settings: { mode: ProjectMode; frontier: boolean; allowTierDown: boolean },
+  raw: readonly ModelCandidate[],
+): Promise<Decided | undefined> {
+  const { deps } = core;
   if (raw.length === 0) return undefined;
   const candidates = await withEfforts(core, raw);
   const { allowTierDown } = settings;

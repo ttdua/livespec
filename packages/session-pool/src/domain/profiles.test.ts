@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
-import { profileFor } from "./profiles.ts";
+import { SESSION_ROLES, idOf } from "@livespec/contracts";
+import { accepts, profileFor } from "./profiles.ts";
 
 const req = (over: { excludeTools?: readonly string[]; skillPaths?: readonly string[] }) => ({
   sessionId: idOf("session", "s"),
@@ -15,29 +15,102 @@ const req = (over: { excludeTools?: readonly string[]; skillPaths?: readonly str
   ...(over.excludeTools === undefined ? {} : { excludeTools: over.excludeTools }),
 });
 
+const agent = (command: string, ...args: string[]) => ({ command, args });
+const pi = profileFor(agent("pi-acp"));
+const opencode = profileFor(agent("opencode", "acp"));
+const claude = profileFor(agent("claude-agent-acp"));
+const other = profileFor(agent("goose", "acp"));
+
 describe("profileFor", () => {
-  test("pi-acp by basename gives the pi profile", () => {
-    for (const c of ["pi-acp", "/usr/local/bin/pi-acp"]) {
-      const p = profileFor(c);
-      expect(p.name).toBe("pi");
-      expect(p.steering).toBe("hold");
-      expect(p.usageSource).toBe("pi-meta");
+  test("Profiles by command", () => {
+    expect(profileFor(agent("/opt/bin/pi-acp")).name).toBe("pi");
+    expect(opencode.name).toBe("opencode");
+    expect(profileFor(agent("/usr/local/bin/ocd", "acp")).name).toBe("opencode");
+    const pinned = agent("npx", "-y", "@agentclientprotocol/claude-agent-acp@0.117.1");
+    expect(profileFor(pinned).name).toBe("claude");
+    expect(profileFor(agent("bunx", "claude-agent-acp")).name).toBe("claude");
+    expect(profileFor(agent("pnpx", "claude-agent-acp@1.0.0")).name).toBe("claude");
+    expect(other.name).toBe("default");
+  });
+
+  test("pi profile values", () => {
+    expect(pi.reportedNames).toEqual(["pi-acp"]);
+    expect(pi.steering).toBe("hold");
+    expect(pi.usageSource).toBe("pi-meta");
+    expect(pi.skillDelivery).toBe("flag");
+    expect(pi.readOnly).toBe("exclude");
+    for (const r of SESSION_ROLES) {
+      expect(pi.mode(r)).toBeUndefined();
+      expect(pi.env(r)).toEqual({});
     }
   });
+
+  test("opencode profile values", () => {
+    expect(opencode.reportedNames).toEqual(["OpenCode"]);
+    expect(opencode.steering).toBe("ext");
+    expect(opencode.usageSource).toBe("usage");
+    expect(opencode.skillDelivery).toBe("project-dir");
+    expect(opencode.readOnly).toBe("permission");
+    for (const r of SESSION_ROLES) expect(opencode.mode(r)).toBeUndefined();
+  });
+
+  test("Claude profile values", () => {
+    expect(claude.reportedNames).toEqual(["@agentclientprotocol/claude-agent-acp"]);
+    expect(claude.steering).toBe("ext");
+    expect(claude.usageSource).toBe("usage");
+    expect(claude.skillDelivery).toBe("project-dir");
+    expect(claude.readOnly).toBe("deny-list");
+    for (const r of SESSION_ROLES) {
+      expect(claude.mode(r)).toBe("bypassPermissions");
+      expect(claude.env(r)).toEqual({});
+    }
+  });
+
+  test("default profile values", () => {
+    expect(other.reportedNames).toBe("any");
+    expect(other.steering).toBe("ext");
+    expect(other.usageSource).toBe("usage");
+    expect(other.skillDelivery).toBeUndefined();
+    expect(other.readOnly).toBe("none");
+    expect(other.mode("reviewer")).toBeUndefined();
+    expect(other.env("reviewer")).toEqual({});
+    expect(other.sessionMeta(req({}))).toBeUndefined();
+  });
+
+  test("opencode env only for read-only roles", () => {
+    expect(opencode.env("reviewer")).toEqual({
+      OPENCODE_CONFIG_CONTENT: '{"permission":{"edit":"ask"}}',
+    });
+    expect(opencode.env("implementer")).toEqual({});
+  });
+
   test("pi session metadata names excluded tools and skills", () => {
-    const meta = profileFor("pi-acp").sessionMeta(
-      req({ excludeTools: ["write"], skillPaths: ["/s/a"] }),
-    );
+    const meta = pi.sessionMeta(req({ excludeTools: ["write"], skillPaths: ["/s/a"] }));
     expect(meta).toEqual({ piAcp: { excludeTools: ["write"], skills: ["/s/a"] } });
   });
+
   test("pi metadata omits empty keys", () => {
-    expect(profileFor("pi-acp").sessionMeta(req({ excludeTools: [] }))).toEqual({ piAcp: {} });
+    expect(pi.sessionMeta(req({ excludeTools: [] }))).toEqual({ piAcp: {} });
   });
-  test("anything else is the default profile", () => {
-    const p = profileFor("claude-agent-acp");
-    expect(p.name).toBe("default");
-    expect(p.steering).toBe("ext");
-    expect(p.usageSource).toBe("usage");
-    expect(p.sessionMeta(req({}))).toBeUndefined();
+
+  test("Claude reviewer has no edit tools", () => {
+    expect(claude.sessionMeta(req({ excludeTools: ["web_search", "edit", "write"] }))).toEqual({
+      claudeCode: {
+        options: { disallowedTools: ["web_search", "Edit", "MultiEdit", "NotebookEdit", "Write"] },
+      },
+    });
+  });
+
+  test("Claude implementer has every tool", () => {
+    expect(claude.sessionMeta(req({}))).toBeUndefined();
+    expect(claude.sessionMeta(req({ excludeTools: [] }))).toBeUndefined();
+  });
+});
+
+describe("accepts", () => {
+  test("accepts", () => {
+    expect(accepts(pi, "pi-acp")).toBe(true);
+    expect(accepts(pi, "OpenCode")).toBe(false);
+    expect(accepts(other, "anything")).toBe(true);
   });
 });

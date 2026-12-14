@@ -14,14 +14,22 @@ export type Decided = {
 export type LaunchDecisions = {
   decision(s: SessionId): Decided | undefined;
   keepDecision(s: SessionId, decided: Decided): void;
+  warnedReadOnly(s: SessionId): boolean;
+  markWarnedReadOnly(s: SessionId): void;
   forget(s: SessionId): void;
 };
 
 export function createLaunchDecisions(): LaunchDecisions {
   const decisions = new Map<SessionId, Decided>();
+  const warned = new Set<SessionId>();
   return {
     decision: (s) => decisions.get(s),
     keepDecision: (s, decided) => void decisions.set(s, decided),
-    forget: (s) => void decisions.delete(s),
+    warnedReadOnly: (s) => warned.has(s),
+    markWarnedReadOnly: (s) => void warned.add(s),
+    forget: (s) => {
+      decisions.delete(s);
+      warned.delete(s);
+    },
   };
 }
