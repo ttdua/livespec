@@ -1,4 +1,5 @@
 import type { ChangeId, DocId, ProjectId, Result } from "@livespec/contracts";
+import type { ChangesService } from "@livespec/changes";
 import * as v from "valibot";
 import type { DeltaWrite, DocItem, DocKind, DurableDocs } from "@livespec/durable-docs";
 
@@ -7,7 +8,7 @@ export type SpecsSeedDeps = {
   /** `ChangesService.create`, reduced to what the seeds read from its result. */
   readonly changes: {
     create(
-      input: unknown,
+      input: Parameters<ChangesService["create"]>[0],
       actor: "user",
     ): Promise<Result<{ readonly id: ChangeId }, { readonly message: string }>>;
   };

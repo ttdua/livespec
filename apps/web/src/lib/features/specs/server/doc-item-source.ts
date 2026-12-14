@@ -4,7 +4,7 @@ import type {
   DialogItemSources,
 } from "#lib/features/dialogs/server/item-source.ts";
 import { watchEvents } from "#lib/server/live/watch-events.ts";
-import { docKindOf, parseSpecDialogId, type SpecKind } from "../domain.ts";
+import { SPEC_KINDS, parseSpecDialogId, type SpecKind } from "../domain.ts";
 import type { SpecsService } from "./specs.service.ts";
 import { DOC_EVENTS } from "./specs-versions.ts";
 
@@ -25,6 +25,5 @@ function sourceOf(kind: SpecKind, service: SpecsService, bus: EventBus): DialogI
 
 /** One dialog item source per spec kind. */
 export function createSpecDialogSources(service: SpecsService, bus: EventBus): DialogItemSources {
-  const kinds = Object.keys(docKindOf).filter((k): k is SpecKind => k in docKindOf);
-  return new Map(kinds.map((kind) => [kind, sourceOf(kind, service, bus)]));
+  return new Map(SPEC_KINDS.map((kind) => [kind, sourceOf(kind, service, bus)]));
 }

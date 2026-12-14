@@ -7,6 +7,8 @@ import {
 } from "@livespec/durable-docs";
 import type { ItemView, RelatedRow } from "#lib/features/dialogs/domain.ts";
 import {
+  SPEC_KINDS,
+  docKindOf,
   formatSpecDialogId,
   historyEntries,
   type Badge,
@@ -23,14 +25,18 @@ export type ItemContext = Readonly<{
   names: ReadonlyMap<ChangeId, string>;
 }>;
 
-const specKindOf: Record<DocKind, SpecKind> = {
-  capability: "spec-capability",
-  requirement: "spec-requirement",
-  product: "spec-product",
-  constraints: "spec-constraints",
-  "glossary-term": "spec-term",
-  decision: "spec-decision",
-};
+const specKinds = new Map<DocKind, SpecKind>(SPEC_KINDS.map((k) => [docKindOf[k], k]));
+
+function specKindOf(kind: DocKind): SpecKind {
+  const found = specKinds.get(kind);
+  if (found === undefined) throw new Error(`no spec kind for ${kind}`);
+  return found;
+}
+
+/** Compile-time exhaustiveness check for `DocItem` switches. */
+function unreachable(item: never): never {
+  throw new Error(`unhandled doc item: ${JSON.stringify(item)}`);
+}
 
 export function itemTitle(item: DocItem): string {
   switch (item.kind) {
@@ -45,8 +51,9 @@ export function itemTitle(item: DocItem): string {
     case "glossary-term":
       return item.content.term;
     case "decision":
-    default:
       return `${item.content.number}. ${item.content.title}`;
+    default:
+      return unreachable(item);
   }
 }
 
@@ -92,7 +99,7 @@ function relatedRows(
     Object.entries(groups).map(([group, items]) => [
       group,
       items.map((i) => ({
-        ref: { kind: specKindOf[i.kind], id: formatSpecDialogId(ctx.projectId, i.id) },
+        ref: { kind: specKindOf(i.kind), id: formatSpecDialogId(ctx.projectId, i.id) },
         kind: i.kind,
         title: itemTitle(i),
         state: stateOf(ctx.badges.get(i.id) ?? []),
@@ -149,7 +156,6 @@ function bodyOf(
     case "glossary-term":
       return { kind: "glossary-term", definition: item.content.definition, ...extras };
     case "decision":
-    default:
       return {
         kind: "decision",
         number: item.content.number,
@@ -158,6 +164,8 @@ function bodyOf(
         status: item.content.status,
         ...extras,
       };
+    default:
+      return unreachable(item);
   }
 }
 
@@ -170,7 +178,7 @@ export function assembleItem(
   const related = relatedItems(item, ctx.living);
   const titles = new Map(ctx.living.map((i) => [i.id, itemTitle(i)]));
   return {
-    ref: { kind: specKindOf[item.kind], id: formatSpecDialogId(ctx.projectId, item.id) },
+    ref: { kind: specKindOf(item.kind), id: formatSpecDialogId(ctx.projectId, item.id) },
     title: itemTitle(item),
     version: itemVersion(item, related, ctx.badges),
     related: relatedRows(ctx, related),
