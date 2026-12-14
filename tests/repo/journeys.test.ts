@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { ROOT, readJson, packageJson } from "./helpers";
-import { checkJourneys, parseScenarios } from "./journeys-check";
+import { checkJourneys, collectScenarios } from "./journeys-check";
 
 const PINNED = {
   e2e: "0.26.1",
@@ -35,9 +35,7 @@ test("journey scripts create the data dir before running e2e", async () => {
 
 const JOURNEYS = resolve(ROOT, "tests/journeys");
 const FIXTURES = resolve(ROOT, "tests/repo/fixtures/journeys");
-const scenarios = parseScenarios(
-  await Bun.file(resolve(ROOT, "openspec/specs/ui-shell-dialogs/spec.md")).text(),
-);
+const scenarios = await collectScenarios(ROOT);
 
 test("living spec yields requirement / scenario pairs", () => {
   expect(scenarios.has("Project navigation / Switching views")).toBe(true);
@@ -64,6 +62,19 @@ test("checker rejects a scenario covered twice", async () => {
 test("checker rejects agent.assert/waitFor/extract", async () => {
   const found = await checkJourneys(resolve(FIXTURES, "bad-agent"), scenarios);
   expect(found.some((p) => p.includes("agent.assert"))).toBe(true);
+});
+
+test("collectScenarios reads living specs and active change deltas, not the archive", async () => {
+  const found = await collectScenarios(resolve(ROOT, "tests/repo/fixtures/spec-sources"));
+  expect([...found].toSorted()).toEqual([
+    "Alpha / Living scenario",
+    "Beta / Added scenario",
+    "Gamma / Modified scenario",
+  ]);
+});
+
+test("checker accepts a seed helper calling seedUsage", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-usage"), scenarios)).toEqual([]);
 });
 
 test("checker rejects seed helpers calling other fixture functions", async () => {
