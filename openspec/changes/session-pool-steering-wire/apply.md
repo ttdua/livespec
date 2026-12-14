@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `session-pool-steering-wire`
-**Iteration**: `1`
-**Applied at**: `2026-12-14 13:45` (UTC)
+**Iteration**: `2`
+**Applied at**: `2026-12-14 14:30` (UTC; iteration 1 at 13:45)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer and final whole-branch reviewer `superspec.task-reviewer`; Task 5 gate commands run by the controller)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `247915f6..208c598a` (this receipt's commit follows it)
-- **Count**: `10`
+- **Range**: `247915f6..ad52fa58` (iteration 1: `247915f6..208c598a`; receipts and the iteration-2 doc fix follow)
+- **Count**: `13`
 
 ---
 
@@ -55,8 +55,9 @@
 
 Final whole-branch review (`247915f6..208c598a`): **Ready to merge**. No Critical or Important findings.
 
+Iteration 2 (finalize code review gate: approved with notes, the note was doc-only): `ad52fa58` updated `docs/design/workbench/20-agents.md`. The agent matrix no longer says pi-acp steers "after #157", codex-acp is shown on the `default` `hold` profile, and roadmap item 1 marks #162 done.
+
 Open minors, none blocking:
-- `docs/design/workbench/20-agents.md`: the agent matrix (pi-acp "after #157") and roadmap item 1 (#162) are stale. Update them at archive or in finalize.
 - `crates/pi-acp/tests/steering.rs` `exchange(state)` takes the first match and has no count assertion.
 - The `turns.test.ts` "steering stays on" loop uses `Bun.sleep(0)`, and `i4` is inlined.
 - The spec scenario "Idle answer starts a turn with the Input" mentions the fake. The test uses scripted IO, because the race is not deterministic on the fake.
@@ -65,4 +66,4 @@ Open minors, none blocking:
 
 ## Next step
 
-Run `/opsx-verify`.
+Run `/opsx-verify`, then re-enter finalize at step 3 (checkout the feature branch). The gate note was wording-only, so the code review gate does not reopen.
