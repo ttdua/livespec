@@ -1,14 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:46:08.640Z",
+  "createdAt": "2026-12-14T05:23:17.749Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap tab \"Breakdown\"",
+        "summary": "tap button \"Breakdown\" in \"Cost\"",
         "target": {
-          "role": "tab",
-          "name": "Breakdown"
+          "role": "button",
+          "name": "Breakdown",
+          "within": "Cost"
         }
       }
     ],
@@ -28,18 +29,18 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Breakdown tab; it is selected and the provider breakdown table shows the unpriced entry labeled “Unpriced 1 record” and total “+ 1 unpriced.”",
+    "summary": "Clicked Breakdown. Breakdown view is active and the provider table labels the unpriced usage as “Unpriced 1 record” for fixture-c.",
     "startPath": "/usage",
     "endPath": "/usage?view=breakdown",
     "endAnchors": [
       {
-        "role": "tab",
+        "role": "button",
         "name": "Cost"
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Breakdown",
-        "states": ["selected"]
+        "states": ["pressed"]
       },
       {
         "text": "Break down by"
@@ -68,12 +69,12 @@
     ],
     "goneAnchors": [
       {
-        "role": "tab",
+        "role": "button",
         "name": "Cost",
-        "states": ["selected"]
+        "states": ["pressed"]
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Breakdown"
       },
       {
@@ -100,7 +101,7 @@
         "name": "fixture-d"
       }
     ],
-    "endWaitMs": 12943,
+    "endWaitMs": 12123,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

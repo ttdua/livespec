@@ -15,12 +15,11 @@
 </script>
 
 <div class="flex flex-col gap-3">
-  <div role="tablist" aria-label="Usage view" class="flex gap-1">
+  <div role="group" aria-label="Usage view" class="flex gap-1">
     {#each USAGE_VIEWS as view (view)}
       <Button
-        role="tab"
         variant={page.state.view === view ? "default" : "outline"}
-        aria-selected={page.state.view === view}
+        aria-pressed={page.state.view === view}
         onclick={() => page.select({ view })}>{viewLabel(view)}</Button
       >
     {/each}

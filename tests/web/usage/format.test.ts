@@ -27,6 +27,10 @@ test("formatCost: four decimals below one cent", () => {
   expect(formatCost({ status: "priced", nanoUsd: 8_300_000 })).toEqual({ amount: "$0.0083" });
 });
 
+test("formatCost: a positive cost below $0.0001 reads <$0.0001", () => {
+  expect(formatCost({ status: "priced", nanoUsd: 50_000 })).toEqual({ amount: "<$0.0001" });
+});
+
 test("formatCost: priced zero is $0.00", () => {
   expect(formatCost({ status: "priced", nanoUsd: 0 })).toEqual({ amount: "$0.00" });
 });

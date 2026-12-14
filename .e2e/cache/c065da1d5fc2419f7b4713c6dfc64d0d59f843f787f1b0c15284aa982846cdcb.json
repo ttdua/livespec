@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:50:04.262Z",
+  "createdAt": "2026-12-14T05:24:00.034Z",
   "payload": {
     "actions": [
       {
@@ -49,7 +49,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set From and To to a/x and clicked Set alias; the form refused the self-alias with “an alias must not map a model onto itself.”",
+    "summary": "The recorded alias submission was already performed. The form still contains From and To set to a/x, and the alert confirms refusal: “an alias must not map a model onto itself.”",
     "startPath": "/usage",
     "endPath": "/usage",
     "endAnchors": [
@@ -64,7 +64,7 @@
       },
       {
         "role": "textbox",
-        "name": "To an alias must not map a model onto itself",
+        "name": "To",
         "value": "a/x"
       }
     ],
@@ -78,7 +78,7 @@
         "name": "To"
       }
     ],
-    "endWaitMs": 12347,
+    "endWaitMs": 10114,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

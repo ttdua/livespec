@@ -14,10 +14,12 @@ const usd = (digits: number) =>
   });
 const cents = usd(2);
 const subCent = usd(4);
+const MIN_SHOWN_USD = 0.0001;
 
 /** Integer nano-USD as dollars: 2 decimals, 4 below one cent. */
 function formatNano(nanoUsd: number): string {
   const dollars = nanoUsd / NANO_PER_USD;
+  if (dollars > 0 && dollars < MIN_SHOWN_USD) return `<${subCent.format(MIN_SHOWN_USD)}`;
   return dollars > 0 && dollars < CENT ? subCent.format(dollars) : cents.format(dollars);
 }
 

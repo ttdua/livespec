@@ -59,7 +59,8 @@ test("Price settings / Refused rate is shown on its field", async ({ app, agent,
   );
   const input = screen.getByRole("spinbutton", /^Input/);
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  await expect(input).toHaveAccessibleName(/must be a finite number of at least 0/);
+  await expect(input).toHaveAttribute("aria-describedby", /-input-0$/);
+  await expect(screen.getByRole("alert")).toContainText("must be a finite number of at least 0");
   await expect(screen.getByText(/fixture-z\/refused: input/)).toHaveCount(0);
 });
 

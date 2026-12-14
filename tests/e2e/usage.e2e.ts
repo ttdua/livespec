@@ -65,8 +65,8 @@ test("Malformed filter is ignored", async ({ page }) => {
 test("State survives a reload", async ({ page }) => {
   await page.goto("/usage?view=breakdown&window=30d&by=model");
   const expectState = async () => {
-    await expect(page.getByRole("tab", { name: "Breakdown" })).toHaveAttribute(
-      "aria-selected",
+    await expect(page.getByRole("button", { name: "Breakdown" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     await expect(page.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");

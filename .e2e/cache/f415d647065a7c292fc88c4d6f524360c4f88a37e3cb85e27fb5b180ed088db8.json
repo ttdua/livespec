@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:45:47.303Z",
+  "createdAt": "2026-12-14T05:22:38.751Z",
   "payload": {
     "actions": [
       {
@@ -28,7 +28,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Usage link; the Usage page opened at /usage with the Cost view displayed.",
+    "summary": "Usage page is open at /usage, showing the Usage heading and usage controls.",
     "startPath": "/",
     "endPath": "/usage",
     "endAnchors": [
@@ -37,16 +37,16 @@
         "name": "Usage"
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Cost",
-        "states": ["selected"]
+        "states": ["pressed"]
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Tokens"
       },
       {
-        "role": "tab",
+        "role": "button",
         "name": "Breakdown"
       },
       {
@@ -76,7 +76,7 @@
         "name": "Usage"
       }
     ],
-    "endWaitMs": 12534,
+    "endWaitMs": 10121,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
