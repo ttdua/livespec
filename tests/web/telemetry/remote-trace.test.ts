@@ -253,3 +253,54 @@ test("usage calls are traced under their function name", async () => {
     await ingest.stop();
   }
 });
+
+const APP_CONFIG = "src/lib/features/settings/remote/app-config.remote.ts";
+const SUBMITTED_DSN = "https://dsn-secret-5d2f@errors.example/9";
+
+test("saving the app config traces the call but records no DSN", async () => {
+  const ingest = await startFakeIngest();
+  const server = await launchServer({
+    LIVESPEC_TELEMETRY_DSN: ingest.dsn,
+    LIVESPEC_LOG_LEVEL: "debug",
+  });
+  try {
+    const url = remoteUrl(server.base, APP_CONFIG, "saveAppConfig");
+    // A `form` is posted as form data whose field names end with `/<form id>` (`<hash>/<name>`).
+    const formId = url.pathname.replace("/_app/remote/", "");
+    const body = new FormData();
+    body.set(`_dsn/${formId}`, SUBMITTED_DSN);
+    const saved = await fetch(url, {
+      method: "POST",
+      headers: { origin: new URL(server.base).origin },
+      body,
+    });
+    // The ingest DSN makes `_dsn` read-only (set by environment), so the save is refused on that
+    // field: the submitted value still reaches the handler, which is what the checks below need.
+    const answer = await saved.text();
+    expect(answer).toContain('"type":"result"');
+    expect(answer).not.toContain("dsn-secret-5d2f");
+    await server.stop();
+
+    const items = itemsOf(ingest.envelopes());
+    const names = transactions(items).map((i) => i.payload.transaction);
+    const root = requestTransaction(items, `POST ${url.pathname}`);
+    expect(root, names.join(", ")).toBeDefined();
+    const span = spansOf(root?.payload ?? {}).find(
+      (s) => s.description === `remote:${APP_CONFIG}/saveAppConfig`,
+    );
+    expect(span).toMatchObject({ op: "http.server.remote", status: "ok" });
+
+    // No span, event or log line may hold the submitted value.
+    const raw = ingest
+      .envelopes()
+      .map((e) => e.raw)
+      .join("\n");
+    expect(raw).not.toContain(SUBMITTED_DSN);
+    expect(raw).not.toContain("dsn-secret-5d2f");
+    const log = await readFile(join(server.data, "logs", "livespec.log"), "utf8");
+    expect(log).not.toContain("dsn-secret-5d2f");
+  } finally {
+    await server.dispose();
+    await ingest.stop();
+  }
+});
