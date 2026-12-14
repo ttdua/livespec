@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Glob } from "bun";
 import { resolve } from "node:path";
 import { ROOT, readJson, packageJson } from "./helpers";
 import { checkJourneys, parseScenarios } from "./journeys-check";
@@ -35,9 +36,14 @@ test("journey scripts create the data dir before running e2e", async () => {
 
 const JOURNEYS = resolve(ROOT, "tests/journeys");
 const FIXTURES = resolve(ROOT, "tests/repo/fixtures/journeys");
-const scenarios = parseScenarios(
-  await Bun.file(resolve(ROOT, "openspec/specs/ui-shell-dialogs/spec.md")).text(),
-);
+const scenarios = new Set<string>();
+for (const pattern of ["openspec/specs/*/spec.md", "openspec/changes/*/specs/*/spec.md"]) {
+  for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
+    for (const pair of parseScenarios(await Bun.file(resolve(ROOT, path)).text())) {
+      scenarios.add(pair);
+    }
+  }
+}
 
 test("living spec yields requirement / scenario pairs", () => {
   expect(scenarios.has("Project navigation / Switching views")).toBe(true);

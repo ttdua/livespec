@@ -2,7 +2,7 @@ import { Glob } from "bun";
 import { resolve } from "node:path";
 
 const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
-const SEED_ALLOWED = new Set(["seedProject", "resetFixture"]);
+const SEED_ALLOWED = new Set(["seedProject", "seedSpecs", "resetFixture"]);
 const TITLE = /\btest\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g;
 
 /** `Requirement / Scenario` pairs of a living spec. */

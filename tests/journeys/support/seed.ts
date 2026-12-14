@@ -4,13 +4,17 @@ import type { Browser } from "@e2e-dev/web";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 
-type FixtureFn = "seedProject" | "resetFixture";
+type FixtureFn = "seedProject" | "seedSpecs" | "resetFixture";
 
 /** Call `app.open('/')` first: the dynamic import resolves against the dev server of the open page. */
-async function callFixture(browser: Browser, fn: FixtureFn): Promise<string | null> {
+async function callFixture(
+  browser: Browser,
+  fn: FixtureFn,
+  args: { repo: string }[] = [],
+): Promise<string | null> {
   await browser.locator("html[data-hydrated]").waitFor({ state: "attached" });
   return browser.evaluate(
-    async (arg: { module: string; fn: string }) => {
+    async (arg: { module: string; fn: string; args: { repo: string }[] }) => {
       // the page function is serialised, so it cannot call helpers from this module
       let loaded: unknown;
       try {
@@ -23,19 +27,26 @@ async function callFixture(browser: Browser, fn: FixtureFn): Promise<string | nu
           ? Object.getOwnPropertyDescriptor(loaded, arg.fn)?.value
           : undefined;
       if (typeof call !== "function") throw new Error(`dev fixture function missing: ${arg.fn}`);
-      const result: unknown = await Reflect.apply(call, undefined, []);
+      const result: unknown = await Reflect.apply(call, undefined, arg.args);
       if (result === undefined || result === null) return null;
       if (typeof result !== "string")
         throw new Error(`dev fixture ${arg.fn} returned a non-string`);
       return result;
     },
-    { module: REMOTE, fn },
+    { module: REMOTE, fn, args },
   );
 }
 
 export async function seedProject(browser: Browser): Promise<string> {
   const id = await callFixture(browser, "seedProject");
   if (id === null) throw new Error("seedProject returned no project id");
+  return id;
+}
+
+export async function seedSpecs(browser: Browser): Promise<string> {
+  // own repo: seeded docs must not leak into the empty `acme/demo` project of other journeys
+  const id = await callFixture(browser, "seedSpecs", [{ repo: "specs-demo" }]);
+  if (id === null) throw new Error("seedSpecs returned no project id");
   return id;
 }
 

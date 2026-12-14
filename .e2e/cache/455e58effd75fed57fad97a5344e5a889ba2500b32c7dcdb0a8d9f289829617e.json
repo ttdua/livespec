@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T04:01:42.797Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Bun only.\"",
+        "target": {
+          "role": "button",
+          "name": "Bun only."
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/specs-view.journey.ts::Item%20dialog%20content%20%2F%20Constraints%20opens%20its%20dialog",
+      "targetId": "web",
+      "instructionDigest": "2a115f556b86d67fb61b7dfe42bc4ee395a6e3d9c8bb0c83d6d77a9d19fe6d6a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Constraints row; the Constraints dialog opened and displays “Bun only. No ranges.” with History.",
+    "startPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs",
+    "endPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs?d=spec-constraints%3Aae2f8d0e-4517-43ec-8328-60065cee37f0%7Eac81b718-2eda-450d-9fb6-41d4af0175a9",
+    "endAnchors": [
+      {
+        "role": "link",
+        "name": "Constraints"
+      },
+      {
+        "text": "Bun only. No ranges."
+      },
+      {
+        "role": "heading",
+        "name": "History"
+      },
+      {
+        "text": "Constraints"
+      },
+      {
+        "text": "version 1 by seed-docs"
+      },
+      {
+        "text": "Close"
+      },
+      {
+        "role": "dialog",
+        "name": "Constraints"
+      },
+      {
+        "role": "navigation",
+        "name": "breadcrumb"
+      }
+    ],
+    "endWaitMs": 12936,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
