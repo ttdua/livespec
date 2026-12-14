@@ -17,11 +17,11 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 Failing tests in `packages/decider-system-one/src/domain/rubric.test.ts`: version 1, structured instructions for `tier` and `effort`, one level object (`what`, `not_for`, `examples`) per tier and effort with the `what` of decider-system-one › "Session rubric levels", fingerprint test pinning a SHA-256 of instructions and levels per version
-- [ ] 3.2 Implement `domain/rubric.ts` (`RUBRIC_VERSION`, instructions, levels)
-- [ ] 3.3 Failing tests in `domain/wire.test.ts`: session state holds `work` (or `null`), `facts` (files capped at 50 in the wire, fix round in words) and `workProfile`; no `targetMix`, `riskSignals` still sent; `tier` and `effort` are `score` questions whose levels are the offered options in rank order with their objects; `model` stays `choice`; effort wire unchanged
-- [ ] 3.4 Failing tests in `domain/wire.test.ts` for decider-system-one › "Score answers": level indices map back to the sent tiers and efforts, highest probability is the answered level (first on a tie), the API `score` is ignored, a missing index or out-of-range value is invalid, a Score answer without probabilities is invalid, an absent `tier` answer is accepted, a single offered level is not asked and is filled with probability 1
-- [ ] 3.5 Update `sessionWire` and `sessionFrom` in `domain/wire.ts` (Score questions, `readScore`, state blocks), drop `targetMix` from the session state only; `server/requests.ts` passes brief and facts through untouched
+- [x] 3.1 Failing tests in `packages/decider-system-one/src/domain/rubric.test.ts`: version 1, structured instructions for `tier` and `effort`, one level object (`what`, `not_for`, `examples`) per tier and effort with the `what` of decider-system-one › "Session rubric levels", fingerprint test pinning a SHA-256 of instructions and levels per version
+- [x] 3.2 Implement `domain/rubric.ts` (`RUBRIC_VERSION`, instructions, levels)
+- [x] 3.3 Failing tests in `domain/wire.test.ts`: session state holds `work` (or `null`), `facts` (files capped at 50 in the wire, fix round in words) and `workProfile`; no `targetMix`, `riskSignals` still sent; `tier` and `effort` are `score` questions whose levels are the offered options in rank order with their objects; `model` stays `choice`; effort wire unchanged
+- [x] 3.4 Failing tests in `domain/wire.test.ts` for decider-system-one › "Score answers": level indices map back to the sent tiers and efforts, highest probability is the answered level (first on a tie), the API `score` is ignored, a missing index or out-of-range value is invalid, a Score answer without probabilities is invalid, an absent `tier` answer is accepted, a single offered level is not asked and is filled with probability 1
+- [x] 3.5 Update `sessionWire` and `sessionFrom` in `domain/wire.ts` (Score questions, `readScore`, state blocks), drop `targetMix` from the session state only; `server/requests.ts` passes brief and facts through untouched
 
 ## 4. Decision records: rubric version and brief length
 
