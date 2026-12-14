@@ -60,4 +60,44 @@ export interface DecidersTables {
   decider_effort_params: EffortParamsTable;
   decider_tier_params: TierParamsTable;
   decider_decisions: DecisionsTable;
+  decider_tuning_targets: TuningTargetsTable;
+  decider_tuning_policy: TuningPolicyTable;
+  decider_tuning_state: TuningStateTable;
+  decider_tuning_history: TuningHistoryTable;
+}
+
+/** Row of `decider_tuning_targets`; `shares` is JSON text, `set_at` ISO text. */
+export interface TuningTargetsTable {
+  mode: string;
+  kind: string;
+  shares: string;
+  set_at: string;
+}
+
+/** Row of `decider_tuning_policy`; `id` is always 1, `policy` is JSON text. */
+export interface TuningPolicyTable {
+  id: number;
+  policy: string;
+}
+
+/** Row of `decider_tuning_state`; `state` is JSON text (dates as ISO text). */
+export interface TuningStateTable {
+  parameter: string;
+  mode: string;
+  state: string;
+}
+
+/** Row of `decider_tuning_history`; `applied` is 0 or 1, the JSON columns are text, `at` is ISO text. */
+export interface TuningHistoryTable {
+  id: string;
+  parameter: string;
+  mode: string;
+  cause: string;
+  applied: number;
+  from_value: string;
+  to_value: string;
+  at: string;
+  metrics: string;
+  reverts_id: string | null;
+  line: string;
 }

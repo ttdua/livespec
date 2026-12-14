@@ -3,6 +3,14 @@ import type { DeciderEntry, DeciderStrategy } from "../domain/entry.ts";
 import { EFFORT_SEED, validateParameters, type EffortParameters } from "../domain/effort-params.ts";
 import { TIER_SEED, validateTierParameters, type TierParameters } from "../domain/tier-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import { POLICY_SEED, validatePolicy } from "../domain/tuning/policy.ts";
+import { TARGET_SEED, validateTargets } from "../domain/tuning/targets.ts";
+import type {
+  TargetMix,
+  TuningHistoryEntry,
+  TuningPolicy,
+  TuningState,
+} from "../domain/tuning/types.ts";
 import type { DeciderStore } from "../server/ports.ts";
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -13,7 +21,14 @@ export function memoryDeciderStore(): DeciderStore {
   const parameters = new Map<ProjectMode, EffortParameters>();
   const tierParameters = new Map<ProjectMode, TierParameters>();
   const decisions: DecisionRecord[] = [];
+  const targets = new Map<string, TargetMix>();
+  const states = new Map<string, TuningState>();
+  const history: TuningHistoryEntry[] = [];
+  let policy: TuningPolicy | undefined;
   let strategy: DeciderStrategy = "ordered";
+  const targetKey = (t: Pick<TargetMix, "mode" | "kind">) => JSON.stringify([t.mode, t.kind]);
+  const stateKey = (t: Pick<TuningState, "parameter" | "mode">) =>
+    JSON.stringify([t.parameter, t.mode]);
 
   const milestoneKey = (r: Pick<DecisionRecord, "sessionId" | "milestoneId">) =>
     r.sessionId === undefined || r.milestoneId === undefined
@@ -74,6 +89,11 @@ export function memoryDeciderStore(): DeciderStore {
       for (const p of TIER_SEED) {
         if (!tierParameters.has(p.mode)) tierParameters.set(p.mode, copy(p));
       }
+      for (const t of TARGET_SEED) {
+        if (!targets.has(targetKey(t)))
+          targets.set(targetKey(t), copy({ ...t, setAt: new Date(0) }));
+      }
+      policy ??= copy(POLICY_SEED);
     },
     async insertDecision(r) {
       const key = milestoneKey(r);
@@ -112,6 +132,60 @@ export function memoryDeciderStore(): DeciderStore {
       );
       // Array.prototype.toSorted is stable, so ties keep insertion order.
       return copy(wanted.toSorted(byTime));
+    },
+    async getTargets() {
+      return copy(
+        [...targets.values()].toSorted((a, b) =>
+          targetKey(a) < targetKey(b) ? -1 : targetKey(a) > targetKey(b) ? 1 : 0,
+        ),
+      );
+    },
+    async saveTargets(t) {
+      const valid = validateTargets(t);
+      if (!valid.ok) return valid;
+      targets.set(targetKey(t), copy(t));
+      return ok(undefined);
+    },
+    async getPolicy() {
+      return copy(policy ?? POLICY_SEED);
+    },
+    async savePolicy(p) {
+      const valid = validatePolicy(p);
+      if (!valid.ok) return valid;
+      policy = copy(p);
+      return ok(undefined);
+    },
+    async getTuningStates() {
+      return copy([...states.values()]);
+    },
+    async listHistory(q) {
+      const wanted = history.filter(
+        (e) =>
+          (q.mode === undefined || e.mode === q.mode) &&
+          (q.parameter === undefined || e.parameter === q.parameter),
+      );
+      // Newest first; ties newest-inserted first (reverse before the stable sort).
+      const newest = wanted.toReversed().toSorted((a, b) => b.at.getTime() - a.at.getTime());
+      return copy(newest.slice(0, Math.max(0, q.limit)));
+    },
+    async findHistory(id) {
+      const found = history.find((e) => e.id === id);
+      return found === undefined ? undefined : copy(found);
+    },
+    async commitTuning(w) {
+      if (w.effort !== undefined) {
+        const valid = validateParameters(w.effort);
+        if (!valid.ok) return valid;
+      }
+      if (w.tier !== undefined) {
+        const valid = validateTierParameters(w.tier);
+        if (!valid.ok) return valid;
+      }
+      if (w.effort !== undefined) parameters.set(w.effort.mode, copy(w.effort));
+      if (w.tier !== undefined) tierParameters.set(w.tier.mode, copy(w.tier));
+      history.push(...copy(w.entries));
+      for (const state of w.states) states.set(stateKey(state), copy(state));
+      return ok(undefined);
     },
   };
 }
