@@ -34,10 +34,10 @@ Blocked by: 1, 2
 
 Blocked by: 4
 
-- [ ] 5.1 Pure domain modules in `features/usage/domain/`: `format.ts` (nano-USD and cost status → text, token counts, percentages, "No data"), `chart-layout.ts` (bars and segments from stacked rows), `page-state.ts` (URL params ↔ state with defaults and malformed ids ignored); `bun test` for each, including "Totals equal the sum of the chart" on the layout
-- [ ] 5.2 Hooks: `use-usage-page.svelte.ts` (URL state, query instances), `use-price-forms.svelte.ts`, `use-retention-form.svelte.ts`, `use-change-cost.svelte.ts`
-- [ ] 5.3 Components: `UsageToolbar`, `StackedDailyChart`, `UsageTotals`, `BreakdownTable`, `WorkflowMetricsPanel`, `PriceSettings`, `RetentionSetting`, `CostAmount` (status-aware), `ChangeCostCell`, `CostGroup`; export `CostGroup` and `ChangeCostCell` from `features/usage/index.ts`
-- [ ] 5.4 Route `apps/web/src/routes/usage/+page.svelte` composing the feature, and a "Usage" link on `apps/web/src/routes/+page.svelte`
+- [x] 5.1 Pure domain modules in `features/usage/domain/`: `format.ts` (nano-USD and cost status → text, token counts, percentages, "No data"), `chart-layout.ts` (bars and segments from stacked rows), `page-state.ts` (URL params ↔ state with defaults and malformed ids ignored); `bun test` for each, including "Totals equal the sum of the chart" on the layout
+- [x] 5.2 Hooks: `use-usage-page.svelte.ts` (URL state, query instances), `use-price-forms.svelte.ts`, `use-retention-form.svelte.ts`, `use-change-cost.svelte.ts`
+- [x] 5.3 Components: `UsageToolbar`, `StackedDailyChart`, `UsageTotals`, `BreakdownTable`, `WorkflowMetricsPanel`, `PriceSettings`, `RetentionSetting`, `CostAmount` (status-aware), `ChangeCostCell`, `CostGroup`; export `CostGroup` and `ChangeCostCell` from `features/usage/index.ts`
+- [x] 5.4 Route `apps/web/src/routes/usage/+page.svelte` composing the feature, and a "Usage" link on `apps/web/src/routes/+page.svelte`
 
 ## 6. Dev fixture: usage seeding, Cost group and service-call counter
 

@@ -59,6 +59,8 @@
 | Remote `prices.remote.ts` | new | `getUsagePrices(): { overrides; aliases }`; forms `setPriceOverride`, `removePriceOverride`, `setModelAlias`, `removeModelAlias` | no |
 | Remote `usage-settings.remote.ts` | new | `getUsageSettings(): Versioned<UsageSettings>`; form `updateRetention` | no |
 | `UsagePageState` | new | `{ view: "cost" \| "tokens" \| "breakdown"; window: UsageWindow; by: BreakdownDimension; projectId?: string; changeId?: string }`; `BREAKDOWN_DIMENSIONS` = the 8 groupings without `day`; `parsePageState(params: URLSearchParams): UsagePageState` (unknown values and `by=day` → defaults), `toSearch(state): string` (defaults omitted) | no |
+| `parsePageState` | modified (deviation, internal) | takes `Pick<URLSearchParams, "get">` (Kit's `page.url.searchParams` is read-only); accepts only UUID-shaped ids (system ids are `crypto.randomUUID()`, `parseId` accepts `not-an-id`); `parseDimension(raw)` added. `goto` uses `{ reset: false }` (Kit 3 has no `keepFocus`/`noScroll`) | no |
+| `UsagePriceForms` row forms | modified (deviation, internal) | `removeOverride(id)` / `removeAlias(id)` return `form.for(id)` instances (remote-functions rule for forms repeated in a list) | no |
 | `CostGroup` / `ChangeCostCell` | new | Svelte components, props `{ projectId: string; changeId: string }`, exported from `features/usage/index.ts` | yes |
 | Wire/compose deps `decorateUsageReports` | new | optional `(reports: UsageReports) => UsageReports` on `wireApp` adapters and `composeApp` `deps.ui`; absent in the binary | no |
 | Fixture commands | new / modified | `seedUsage(arg?: { days?: 1 \| 20 }): string` (JSON `SeededUsage`), `usageCalls(): number`, `resetFixture` also clears seeded usage, retention, fixture prices, counter and targets | no (dev only) |
