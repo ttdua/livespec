@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { useUsagePage } from "#lib/features/usage/hooks/use-usage-page.svelte.ts";
-
-  const page = useUsagePage();
+  import { page } from "$app/state";
+  import UsagePage from "#lib/features/usage/components/UsagePage.svelte";
 </script>
 
-<h1>{page.title}</h1>
+<svelte:head><title>Usage</title></svelte:head>
+<UsagePage params={() => page.url.searchParams} />
