@@ -82,6 +82,7 @@ describe("profileFor", () => {
     expect(codex.name).toBe("default");
     expect(codex.steering).toBe("hold");
   });
+
   test("default profile values", () => {
     expect(other.reportedNames).toBe("any");
     expect(other.steering).toBe("hold");

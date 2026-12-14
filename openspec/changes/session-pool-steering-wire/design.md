@@ -73,10 +73,9 @@ The real wire, verified 2026-12-14 against adapter sources:
 
 **D6. Fake ACP agent.**
 - `steeringAnswer` answers `{outcome: "injected"}` during a turn and `{outcome: "promptRequired", reason: "noRunningTurn"}` when idle.
-- A new scenario field `steeringIdle: "startedNewTurn"` makes it answer `startedNewTurn` instead, for the D3 tests.
 - The fake rejects a steering request whose `_meta.steering.idleBehavior` is not `"promptRequired"` with `-32602`, as pi-acp does. A missing opt-in therefore turns steering off and the tests see it.
 - A scenario field `steeringReply` (any JSON value) lets a test return a raw answer during a turn, for decode errors and `startedNewTurn`.
-- The fake runs as `bun`, which selects `default` and now holds. Tests that expect steering launch through a symlink named `pi-acp` (`rig({ command: "pi-acp" })`, `linkBun`). The `tests/web` acceptance test seeds its agent the same way.
+- The fake runs as `bun`, which selects `default` and now holds. Tests that expect steering launch through a symlink named `pi-acp` (`rig({ command: "pi-acp" })`, `linkFakeAgent`). The `tests/web` acceptance test seeds its agent the same way.
 
 **D7. Recorded pi-acp exchange.**
 - `packages/session-pool/src/testing/fixtures/pi-acp-steering.json` holds:

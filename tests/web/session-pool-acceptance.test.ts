@@ -4,7 +4,11 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isRecord, type InputId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
-import { fakeAcpAgentCommand, type FakeAcpScenario } from "@livespec/session-pool/testing";
+import {
+  fakeAcpAgentCommand,
+  linkFakeAgent,
+  type FakeAcpScenario,
+} from "@livespec/session-pool/testing";
 import {
   InputQueueToken,
   McpOriginToken,
@@ -14,7 +18,6 @@ import {
 } from "../../apps/web/src/lib/server/composition/tokens.ts";
 import {
   createWorld,
-  linkAgent,
   mainSessionOf,
   MODEL_ID,
   seedProject,
@@ -125,7 +128,7 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       turns: [{ hold: "steer" }],
     });
     const { app, session, projectId } = await startOnFake(world, scenario, {
-      command: await linkAgent(world, "pi-acp"),
+      command: await linkFakeAgent(world.dir, "pi-acp"),
     });
     await until(() => received(record, "session/prompt").length === 1, "first prompt", 2000);
 

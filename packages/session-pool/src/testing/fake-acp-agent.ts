@@ -85,8 +85,6 @@ const scenarioSchema = v.object({
   replay: v.optional(v.array(v.string())),
   exitDuring: v.optional(v.string()),
   steeringError: v.optional(v.number()),
-  /** The idle answer: `startedNewTurn`, or `promptRequired` by default. */
-  steeringIdle: v.optional(v.literal("startedNewTurn")),
   /** Raw answer returned during a turn instead of `injected`. */
   steeringReply: v.optional(v.unknown()),
   resumeError: v.optional(v.boolean()),
@@ -288,16 +286,14 @@ function idleBehaviorOf(params: unknown): unknown {
 }
 
 function steeringAnswer(state: FakeAgentState, params: unknown) {
-  const { steeringError, steeringIdle, steeringReply } = state.scenario;
+  const { steeringError, steeringReply } = state.scenario;
   if (steeringError !== undefined) throw new RequestError(steeringError, "steering refused");
   if (idleBehaviorOf(params) !== "promptRequired") {
     throw RequestError.invalidParams(undefined, "only promptRequired is supported");
   }
   const current = state.inflight;
   if (current === undefined) {
-    return steeringIdle === "startedNewTurn"
-      ? { outcome: "startedNewTurn" }
-      : { outcome: "promptRequired", reason: "noRunningTurn" };
+    return { outcome: "promptRequired", reason: "noRunningTurn" };
   }
   if (current.turn.hold === "steer") setTimeout(() => current.finish({}), 10);
   return steeringReply ?? { outcome: "injected" };

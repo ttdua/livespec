@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changesMigrations } from "@livespec/changes";
@@ -87,13 +87,6 @@ export class ScriptedAcpSessions extends ScriptedAgentSession implements AcpAgen
 }
 
 /** Shared across restarts: the database file, git, skills root and ids. */
-/** A symlink `name` to the bun binary in the world dir, so the command's file name picks an agent profile. */
-export async function linkAgent(world: SessionWorld, name: string): Promise<string> {
-  const path = join(world.dir, name);
-  await symlink(process.execPath, path);
-  return path;
-}
-
 export type SessionWorld = {
   readonly dir: string;
   readonly databasePath: string;

@@ -41,7 +41,7 @@
 | `steeringOutcome` (`acp/v1/decode.ts`) | modified | `steeringOutcome(answer: unknown): SteeringOutcome \| undefined`. Accepts `{outcome:"injected"}`, `{outcome:"promptRequired", reason?: string}`, `{outcome:"startedNewTurn"}`; extra keys are ignored | no |
 | `STEERING_IDLE_META` (`acp/v1/connection.ts`) | new | `const STEERING_IDLE_META = { steering: { idleBehavior: "promptRequired" } } as const` | no |
 | Profile values (`domain/profiles.ts`) | modified | `PI.steering = "ext"`; `DEFAULT.steering = "hold"` | yes (spec *Agent profile contents*) |
-| Fake scenario fields (`testing/fake-acp-agent.ts` `scenarioSchema`) | new | `steeringIdle?: "startedNewTurn"` (the idle answer; default `promptRequired`); `steeringReply?: unknown` (raw answer returned during a turn instead of `injected`) | no (test support) |
+| Fake scenario fields (`testing/fake-acp-agent.ts` `scenarioSchema`) | new | `steeringReply?: unknown` (raw answer returned during a turn instead of `injected`) (steeringIdle dropped in apply: no test needs it; idle startedNewTurn is covered by scripted SessionTurns tests) | no (test support) |
 | `pi-acp-steering.json` (`packages/session-pool/src/testing/fixtures/`) | new | `{ "source": string, "initializeMeta": object, "exchanges": [{ "state": "running" \| "idle", "request": { "prompt": ContentBlock[], "_meta": object }, "answer": object }] }` | no (shared test fixture, read by TS and Rust) |
 
 ---
