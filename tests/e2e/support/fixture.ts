@@ -1,3 +1,4 @@
+import type { ForgeErrorCode } from "@livespec/contracts";
 import type { Page } from "@playwright/test";
 import * as v from "valibot";
 
@@ -17,8 +18,8 @@ type RemoteArg =
 
 /** Arguments of the connections and projects seed commands. */
 type SeedArg =
-  | { github: string[]; gitea: string[]; ghFails?: string }
-  | { ref: string; scopes: string[]; checkFails?: string }
+  | { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode }
+  | { ref: string; scopes: string[]; checkFails?: ForgeErrorCode }
   | { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] }
   | { behaviour: string }
   | { modelId: string }
@@ -182,14 +183,14 @@ async function seed(page: Page, name: string, ...args: RemoteArg[]): Promise<unk
 
 export async function seedAccounts(
   page: Page,
-  accounts: { github: string[]; gitea: string[]; ghFails?: string },
+  accounts: { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode },
 ): Promise<void> {
   await seed(page, "seedAccounts", accounts);
 }
 
 export async function seedConnection(
   page: Page,
-  connection: { ref: string; scopes: string[]; checkFails?: string },
+  connection: { ref: string; scopes: string[]; checkFails?: ForgeErrorCode },
 ): Promise<void> {
   await seed(page, "seedConnection", connection);
 }

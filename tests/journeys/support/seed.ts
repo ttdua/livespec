@@ -1,3 +1,4 @@
+import type { ForgeErrorCode } from "@livespec/contracts";
 // Owner-approved `browser.evaluate` use: seeding and reset only, never UI operations.
 // Journeys operate the UI through `agent.act` and assert through `expect`.
 import type { Browser } from "@e2e-dev/web";
@@ -51,14 +52,14 @@ export async function resetFixture(browser: Browser): Promise<void> {
 
 export async function seedAccounts(
   browser: Browser,
-  accounts: { github: string[]; gitea: string[]; ghFails?: string },
+  accounts: { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode },
 ): Promise<void> {
   await callFixture(browser, "seedAccounts", accounts);
 }
 
 export async function seedConnection(
   browser: Browser,
-  connection: { ref: string; scopes: string[]; checkFails?: string },
+  connection: { ref: string; scopes: string[]; checkFails?: ForgeErrorCode },
 ): Promise<void> {
   await callFixture(browser, "seedConnection", connection);
 }

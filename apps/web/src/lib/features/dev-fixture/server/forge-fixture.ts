@@ -165,6 +165,9 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
     // Replace, not accumulate: a second seed starts from nothing.
     s.accounts.clear();
     s.refByToken.clear();
+    s.forges.clear();
+    s.scopes.clear();
+    s.checkFailures.clear();
     s.gh = new FakeGhCli();
     s.gh.setAccounts(a.github.map((user) => ({ host: GITHUB_HOST, user })));
     s.ghFailure = a.ghFails;

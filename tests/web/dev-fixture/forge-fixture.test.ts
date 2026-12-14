@@ -49,6 +49,21 @@ describe("forge fixture", () => {
     expect((await forge.adapters.gh.readToken("github.com", "bob")).ok).toBe(false);
   });
 
+  test("a second seedAccounts with the same user drops repositories and scope state", async () => {
+    const { forge } = setup();
+    forge.seedAccounts({ github: ["bob"], gitea: [] });
+    forge.addRepositories(bob.ref, [{ name: "acme/api" }]);
+    forge.setScopes(bob.ref, []);
+    forge.failCheck(bob.ref, "unavailable");
+    forge.seedAccounts({ github: ["bob"], gitea: [] });
+    const made = forge.factories.github.forConnection(bob);
+    if (!made.ok) throw new Error("factory refused");
+    const listed = await made.value.listRepositories();
+    expect(listed.ok && listed.value).toEqual([]);
+    const read = await forge.adapters.githubScopes.read("github.com", "tok-bob");
+    expect(read.ok && read.value).toEqual(["repo", "read:org"]);
+  });
+
   test("a token read is counted and returns tok-<user>", async () => {
     const { forge, counters } = setup();
     forge.seedAccounts({ github: ["bob"], gitea: [] });
