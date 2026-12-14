@@ -425,11 +425,11 @@ contract between livespec and the adapters.
 
 | Agent | Steering | Notes | Handling |
 |---|---|---|---|
-| pi-acp | yes (v1), after #157 | keeps the `injected` meaning: a late steer stays in pi's queue for the next run | native |
+| pi-acp | yes (v1) | keeps the `injected` meaning: a late steer stays in pi's queue for the next run; wire checked by a recorded exchange in CI (#162) | native |
 | opencode v2.5.1 | yes | a late steer stays in its inbox; `resume: false` | native |
 | claude-agent-acp v0.117.1 | yes | holds the turn until the steered work ran (`Turn.steeredEchoes`); the default idle answer is `startedNewTurn`, so livespec sends the opt-in | native |
-| codex-acp | yes (v1, lossy) | drops a steer silently if the turn completes before Codex records it (`trackSteerLanding`), which breaks `injected` | profile `hold` on v1; steer via ACP v2 (#159) |
-| pig-acp, Gemini CLI, agy | none or unverified | | `hold` |
+| codex-acp | yes (v1, lossy) | drops a steer silently if the turn completes before Codex records it (`trackSteerLanding`), which breaks `injected` | `hold` on v1 (the `default` profile until #176); steer via ACP v2 (#159) |
+| pig-acp, Gemini CLI, agy | none or unverified | | `hold` (the `default` profile holds) |
 
 A profile expresses a deviation as one semantic flag
 (`steering: "ext" | "hold"`), never as agent-specific code.
@@ -449,13 +449,13 @@ A profile expresses a deviation as one semantic flag
 
 ### Roadmap
 
-1. #162 `session-pool-steering-wire`. The merged session-pool decodes
-   `steered` / `prompt-required`, which no real adapter sends, and sends no
-   `idleBehavior`. It must decode `injected` / `promptRequired` and send the
-   opt-in.
-   - The pi profile stays `hold` until then, then moves to `ext`.
-   - codex-acp v1 stays `hold`.
-   - #42 is closed; #162 is its follow-up.
+1. #162 `session-pool-steering-wire` (done). The session pool decodes
+   `injected` / `promptRequired` / `startedNewTurn` and sends the
+   `idleBehavior` opt-in on every steering request.
+   - The pi profile is `ext`.
+   - The `default` profile is `hold`, so unverified agents (codex-acp v1
+     included) hold Inputs to the turn boundary.
+   - #42 is closed; #162 was its follow-up.
 2. #158 agent-profiles.
 3. #159 acp-v2: exact read via `messageId`; codex and claude steering via v2.
 4. Follow ACP PR #1261; when merged, switch to the standard method and keep the
