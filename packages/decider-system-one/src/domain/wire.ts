@@ -22,12 +22,12 @@ import {
   type SessionDecisionRequest,
   type WorkFacts,
 } from "@livespec/contracts";
+import { inUnit, invalid, type Answers, type Invalid } from "./answers.ts";
 import { decodeDeciderContext } from "./context.ts";
 import { offerableEfforts } from "./offered.ts";
 import { recordOrNull } from "./record-or-null.ts";
-import { inUnit, invalid, type Answers, type Invalid } from "./answers.ts";
-import { readLevels } from "./score-answer.ts";
 import { SESSION_RUBRIC, type Instruction, type Level } from "./rubric.ts";
+import { readLevels } from "./score-answer.ts";
 
 export type WireKind = "session" | "effort" | "build-mode" | "scoring";
 
@@ -89,14 +89,12 @@ function candidateState(c: ModelCandidate) {
   };
 }
 
-const TIER_ORDER: readonly ModelTier[] = MODEL_TIERS;
-
 const inOrder = <T extends string>(offered: readonly T[], order: readonly T[]): readonly T[] =>
   order.filter((level) => offered.includes(level));
 
 /** The levels a Score question asks, in rank order; the answer maps indices back to these. */
 function tierLevels(r: SessionDecisionRequest): readonly ModelTier[] {
-  return inOrder(r.offeredTiers, TIER_ORDER);
+  return inOrder(r.offeredTiers, MODEL_TIERS);
 }
 
 const EFFORT_RANK = ["low", "medium", "high", "xhigh"] as const;
@@ -278,7 +276,7 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   if (!effort.ok) return effort;
   const tiers = tierLevels(r);
   const tier =
-    answers["tier"] === undefined && tiers.length > 1
+    answers["tier"] === undefined && tiers.length !== 1
       ? undefined
       : readLevels(answers, "tier", tiers);
   if (tier !== undefined && !tier.ok) return tier;

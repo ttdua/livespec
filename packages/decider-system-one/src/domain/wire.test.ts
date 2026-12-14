@@ -337,6 +337,18 @@ describe("fromAnswers", () => {
       expect(r.ok && r.value.tier).toBeUndefined();
     });
 
+    test("absent tier answer is accepted when no tier is offered", () => {
+      const none = { ...three, offeredTiers: [] };
+      const r = run(score(["a", "b", "c"], [0.1, 0.6, 0.3]), {}, none);
+      expect(r.ok && r.value.tier).toBeUndefined();
+    });
+
+    test("no offered effort stays invalid", () => {
+      const none = { ...session, offeredEfforts: [] };
+      const r = fromAnswers("session", none, { model });
+      expect(!r.ok && r.error.code).toBe("invalid-answer");
+    });
+
     test("single offered effort is not asked and answers itself", () => {
       const one = { ...session, offeredEfforts: ["high" as const] };
       const r = fromAnswers("session", one, { model });
