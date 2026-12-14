@@ -29,10 +29,10 @@ test("Usage page / Switch to the Tokens view", async ({ app, agent, screen, brow
 
 test("Usage page / Choose a window", async ({ app, agent, screen, browser }) => {
   await app.open("/usage");
-  await expect(screen.getByRole("definition").filter({ hasText: "$10.00" }).first()).toBeVisible();
+  await expect(screen.getByRole("main")).toContainText(/Total cost\s*\$10.00/);
   await agent.act("Click the button 30d");
   await expect(browser).toHaveURL(/window=30d/);
-  await expect(screen.getByRole("definition").filter({ hasText: "$11.00" }).first()).toBeVisible();
+  await expect(screen.getByRole("main")).toContainText(/Total cost\s*\$11.00/);
 });
 
 test("Stacked daily chart / Totals equal the sum of the chart", async ({ app, screen }) => {
@@ -44,7 +44,7 @@ test("Stacked daily chart / Totals equal the sum of the chart", async ({ app, sc
   await expect(chart.getByRole("img", /: \$7\.00/)).toHaveCount(1);
   await expect(chart.getByRole("img", /: \$2\.00/)).toHaveCount(1);
   await expect(chart.getByRole("img", /: \$1\.00/)).toHaveCount(1);
-  await expect(screen.getByRole("definition").filter({ hasText: "$10.00" }).first()).toBeVisible();
+  await expect(screen.getByRole("main")).toContainText(/Total cost\s*\$10.00/);
 });
 
 test("Unpriced usage is labelled / Unpriced model is labelled", async ({
