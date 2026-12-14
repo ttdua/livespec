@@ -13,6 +13,13 @@ export const GhRepoSchema = v.object({
   name: v.string(),
   default_branch: v.string(),
   private: v.boolean(),
+  permissions: v.optional(
+    v.object({
+      push: v.boolean(),
+      triage: v.optional(v.boolean()),
+      pull: v.optional(v.boolean()),
+    }),
+  ),
 });
 export type GhRepo = v.InferOutput<typeof GhRepoSchema>;
 
@@ -67,8 +74,10 @@ export function toRepository(host: string, json: GhRepo): ForgeRepository {
     repo: { host, owner: json.owner.login, name: json.name },
     defaultBranch: json.default_branch,
     private: json.private,
-    // Task 2 maps the real permissions; until then the adapter reports full access.
-    permissions: { push: true, issues: true },
+    permissions: {
+      push: json.permissions?.push ?? false,
+      issues: json.permissions?.push === true || json.permissions?.triage === true,
+    },
   };
 }
 

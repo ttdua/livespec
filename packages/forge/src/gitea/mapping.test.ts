@@ -9,6 +9,7 @@ import {
   type GtComment,
   type GtIssue,
   type GtPull,
+  type GtRepo,
   type GtStatus,
 } from "./mapping.ts";
 
@@ -54,6 +55,8 @@ describe("toRepository", () => {
         name: "app",
         default_branch: "main",
         private: true,
+        has_issues: true,
+        permissions: { push: true, admin: false },
       }),
     ).toEqual({
       repo: { host: "git.example:3000", owner: "acme", name: "app" },
@@ -61,6 +64,36 @@ describe("toRepository", () => {
       private: true,
       permissions: { push: true, issues: true },
     });
+  });
+
+  test("Permissions are mapped", () => {
+    const repo = (name: string, has_issues: boolean, permissions: GtRepo["permissions"]) =>
+      toRepository("git.example:3000", {
+        owner: { login: "acme" },
+        name,
+        default_branch: "main",
+        private: false,
+        has_issues,
+        permissions,
+      }).permissions;
+    expect(repo("api", true, { push: true })).toEqual({ push: true, issues: true });
+    expect(repo("wiki", false, { push: true })).toEqual({ push: true, issues: false });
+    expect(repo("site", true, { push: false, admin: false, pull: true })).toEqual({
+      push: false,
+      issues: false,
+    });
+  });
+
+  test("Missing permissions object", () => {
+    expect(
+      toRepository("git.example:3000", {
+        owner: { login: "acme" },
+        name: "app",
+        default_branch: "main",
+        private: false,
+        has_issues: true,
+      }).permissions,
+    ).toEqual({ push: false, issues: false });
   });
 });
 
