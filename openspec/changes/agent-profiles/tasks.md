@@ -39,9 +39,9 @@ Blocked by: 2
 
 Blocked by: 2, 3
 
-- [ ] 5.1 Add `packages/session-pool/src/acp/smoke/support.ts` (pure `smokeAgent(env, name)`, temp worktree helper) with `support.test.ts` (*Smoke test without the agent*), and `agents.smoke.test.ts`: per profile `pi`, `opencode`, `claude`, `test.skipIf` unless `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves.
-- [ ] 5.2 Each smoke test: temp git worktree, create, one turn, dispose the adapter, resume on a new adapter, one turn, usage input > 0, reviewer asked to create a file with its edit tool leaves none (for opencode also a `denied` / `role-read-only` permission update).
-- [ ] 5.3 Add the `test:smoke` script to the root `package.json` and run the smoke tests locally for `opencode` (or `ocd`) and `claude` where installed; record results in the apply receipt.
+- [x] 5.1 Add `packages/session-pool/src/acp/smoke/support.ts` (pure `smokeAgent(env, name)`, temp worktree helper) with `support.test.ts` (*Smoke test without the agent*), and `agents.smoke.test.ts`: per profile `pi`, `opencode`, `claude`, `test.skipIf` unless `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves.
+- [x] 5.2 Each smoke test: temp git worktree, create, one turn, dispose the adapter, resume on a new adapter, one turn, usage input > 0, reviewer asked to create a file with its edit tool leaves none (for opencode also a `denied` / `role-read-only` permission update).
+- [x] 5.3 Add the `test:smoke` script to the root `package.json` and run the smoke tests locally for `opencode` (or `ocd`) and `claude` where installed; record results in the apply receipt.
 
 ## 6. Docs
 
