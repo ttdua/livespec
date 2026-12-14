@@ -4,10 +4,10 @@ import type { SessionId, UnitId } from "../../kernel/ids.ts";
 import type {
   BuildMode,
   Difficulty,
-  Priority,
   Effort,
   ModelTier,
   PhaseKind,
+  Priority,
   ProjectMode,
   Scored,
   SessionRole,
