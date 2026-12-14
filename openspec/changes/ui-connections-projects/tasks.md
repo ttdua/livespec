@@ -39,11 +39,11 @@ Blocked by: 1, 3
 
 Blocked by: 4
 
-- [ ] 5.1 Fixture adapters under `features/dev-fixture/server/`: delegating wrappers for `GhCli`, `TeaLogins`, `GithubScopes`, `GiteaProbe`, the forge factories (`InMemoryForge` per connection), `GitPort` (behaviours `succeed`, `fail:<code>`, `pause-at:<n>` with release or abort, `existing`), `EnvironmentProbe` and `ModelRegistry`; unit tests in `tests/web/dev-fixture/`
-- [ ] 5.2 `#dev-adapters` returns them only when `LIVESPEC_DEV_FIXTURE=1`, else nothing (real adapters); `hooks.server.ts` passes them to `composeApp`; set the flag in `e2e.config.ts` (app env) and the Playwright `webServer.env`; test both modes
-- [ ] 5.3 Fixture commands in `features/dev-fixture/remote/fixture.remote.ts`: `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `seedOrchestratorModel`, `seedEnvironment`, `releaseClone`, call counters for `gh`, scope checks, token reads and project lists; `resetFixture` first releases paused clones, aborts and awaits clone jobs and drops cached repository listings, then swaps the inner fakes, removes projects, connections and orchestrator models, and sets the projects root to `/home/u/ls_projects`; `seedConnection` can make the scope check fail; the `wrapProjects` override counts `ProjectService.list` calls for `projectLists`
-- [ ] 5.4 Playwright support helpers for the new commands (`tests/e2e/support/fixture.ts`); journey seed helpers with one argument in `tests/journeys/support/seed.ts`, allowed in `tests/repo/journeys-check.ts` (`SEED_ALLOWED`)
-- [ ] 5.5 Production build check `Production build has no fixtures`: no fixture command name in the build output and the real adapters bound
+- [x] 5.1 Fixture adapters under `features/dev-fixture/server/`: delegating wrappers for `GhCli`, `TeaLogins`, `GithubScopes`, `GiteaProbe`, the forge factories (`InMemoryForge` per connection), `GitPort` (behaviours `succeed`, `fail:<code>`, `pause-at:<n>` with release or abort, `existing`), `EnvironmentProbe` and `ModelRegistry`; unit tests in `tests/web/dev-fixture/`
+- [x] 5.2 `#dev-adapters` returns them only when `LIVESPEC_DEV_FIXTURE=1`, else nothing (real adapters); `hooks.server.ts` passes them to `composeApp`; set the flag in `e2e.config.ts` (app env) and the Playwright `webServer.env`; test both modes
+- [x] 5.3 Fixture commands in `features/dev-fixture/remote/fixture.remote.ts`: `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `seedOrchestratorModel`, `seedEnvironment`, `releaseClone`, call counters for `gh`, scope checks, token reads and project lists; `resetFixture` first releases paused clones, aborts and awaits clone jobs and drops cached repository listings, then swaps the inner fakes, removes projects, connections and orchestrator models, and sets the projects root to `/home/u/ls_projects`; `seedConnection` can make the scope check fail; the `wrapProjects` override counts `ProjectService.list` calls for `projectLists`
+- [x] 5.4 Playwright support helpers for the new commands (`tests/e2e/support/fixture.ts`); journey seed helpers with one argument in `tests/journeys/support/seed.ts`, allowed in `tests/repo/journeys-check.ts` (`SEED_ALLOWED`)
+- [x] 5.5 Production build check `Production build has no fixtures`: no fixture command name in the build output and the real adapters bound
 
 ## 6. Connections and environment UI
 
