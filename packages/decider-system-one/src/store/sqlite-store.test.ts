@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { idOf } from "@livespec/contracts";
 import { EFFORT_SEED } from "../domain/effort-params.ts";
 import {
   CHANGE_A,
@@ -9,6 +10,7 @@ import {
   deciderStoreContract,
   entryOf,
 } from "../testing/store-contract.ts";
+import { decisionToRow } from "./rows.ts";
 import { decidersMigrations } from "./migrations.ts";
 import { sqliteDeciderStore } from "./sqlite-store.ts";
 import type { DecidersTables } from "./schema.ts";
@@ -28,6 +30,51 @@ describe("sqlite decider store specifics", () => {
     store = await createTestStore<Db>({ modules: [decidersMigrations] });
   });
   afterEach(() => store.dispose());
+
+  test("two queries regardless of rows", async () => {
+    const countFor = async (sessions: number) => {
+      const queries: string[] = [];
+      const t = await createTestStore<Db>({ modules: [decidersMigrations] });
+      try {
+        const rows = Array.from({ length: sessions }, (_, i) => i).flatMap((i) => {
+          const sessionId = idOf("session", `s-${i}`);
+          const at = new Date(Date.UTC(2026, 11, 1) + i * 1000);
+          return [
+            decisionOf(`s${i}`, { kind: "session", mode: "standard", sessionId }, at.toISOString()),
+            ...Array.from({ length: 10 }, (_, j) =>
+              decisionOf(
+                `e${i}-${j}`,
+                { kind: "effort", mode: "standard", sessionId, milestoneId: `m${j}` },
+                at.toISOString(),
+              ),
+            ),
+          ].map(decisionToRow);
+        });
+        await t.db.transaction().execute(async (trx) => {
+          for (let i = 0; i < rows.length; i += 50) {
+            await trx
+              .insertInto("decider_decisions")
+              .values(rows.slice(i, i + 50))
+              .execute();
+          }
+        });
+        queries.length = 0;
+        const counted = t.db.withPlugin({
+          transformQuery: (args) => args.node,
+          transformResult: async (args) => {
+            queries.push(String(args.queryId.queryId));
+            return args.result;
+          },
+        });
+        await sqliteDeciderStore(counted).listTuningDecisions("standard", 500);
+        return queries.length;
+      } finally {
+        await t.dispose();
+      }
+    };
+    expect(await countFor(10)).toBe(2);
+    expect(await countFor(2000)).toBe(2);
+  });
 
   test("a milestone row written outside the store maps to decision-exists", async () => {
     const sqlite = sqliteDeciderStore(store.db);
@@ -66,6 +113,17 @@ describe("sqlite decider store specifics", () => {
       .where("id", "=", "bad")
       .execute();
     await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/decision bad/);
+  });
+
+  test("a decision with an unknown stored mode makes the read throw naming the decision", async () => {
+    const sqlite = sqliteDeciderStore(store.db);
+    await sqlite.insertDecision(decisionOf("odd-mode"));
+    await store.db
+      .updateTable("decider_decisions")
+      .set({ mode: "bogus" })
+      .where("id", "=", "odd-mode")
+      .execute();
+    await expect(sqlite.listDecisions(CHANGE_A)).rejects.toThrow(/corrupt decision odd-mode/);
   });
 
   test("a decision with an unknown stored kind makes the read throw naming the decision", async () => {

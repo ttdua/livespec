@@ -1,4 +1,4 @@
-import type { Effort, ModelTier } from "@livespec/contracts";
+import type { Effort, ModelTier, SessionRole } from "@livespec/contracts";
 import type { RulesSessionDecision } from "@livespec/decider";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { EffortChoiceData } from "../domain/session-choice.ts";
@@ -10,6 +10,7 @@ import type { DecisionContext, SessionChoice } from "./types.ts";
 export type SessionBase = {
   ctx: DecisionContext;
   requestId: string;
+  role: SessionRole;
   offeredTiers: readonly ModelTier[];
   tierParams: TierParameters;
   effortParams: EffortParameters;
@@ -22,12 +23,14 @@ export type Reached = {
   readonly tier: SessionTierBlock;
 };
 
-function baseDraft({ ctx, requestId }: SessionBase) {
+function baseDraft({ ctx, requestId, role }: SessionBase) {
   return {
     projectId: ctx.projectId,
     ...(ctx.changeId === undefined ? {} : { changeId: ctx.changeId }),
     ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
     kind: "session" as const,
+    mode: ctx.mode,
+    role,
     requestId,
   };
 }

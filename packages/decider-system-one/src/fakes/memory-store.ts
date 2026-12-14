@@ -95,5 +95,23 @@ export function memoryDeciderStore(): DeciderStore {
       // Array.prototype.toSorted is stable, so ties keep insertion order.
       return copy(rows.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()));
     },
+    async listTuningDecisions(mode, limit) {
+      if (limit <= 0) return [];
+      const byTime = (a: DecisionRecord, b: DecisionRecord) =>
+        a.occurredAt.getTime() - b.occurredAt.getTime();
+      const latest = decisions
+        .filter((d) => d.kind === "session" && d.mode === mode)
+        .toSorted(byTime)
+        .slice(-limit);
+      const sessions = new Set(latest.map((d) => d.sessionId));
+      const kept = new Set(latest);
+      const wanted = decisions.filter(
+        (d) =>
+          kept.has(d) ||
+          (d.kind === "effort" && d.sessionId !== undefined && sessions.has(d.sessionId)),
+      );
+      // Array.prototype.toSorted is stable, so ties keep insertion order.
+      return copy(wanted.toSorted(byTime));
+    },
   };
 }

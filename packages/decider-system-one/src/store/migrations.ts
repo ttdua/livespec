@@ -4,6 +4,21 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
+    "202612230000_deciders_tuning_columns": {
+      up: async (trx) => {
+        await sql`alter table decider_decisions add column mode text`.execute(trx);
+        await sql`alter table decider_decisions add column role text`.execute(trx);
+        await sql`alter table decider_decisions add column milestone_kind text`.execute(trx);
+        await sql`
+          create index decider_decisions_tuning
+          on decider_decisions (mode, occurred_at)
+        `.execute(trx);
+        await sql`
+          create index decider_decisions_session
+          on decider_decisions (session_id, occurred_at)
+        `.execute(trx);
+      },
+    },
     "202612200000_deciders_tier_params": {
       up: async (trx) => {
         await sql`

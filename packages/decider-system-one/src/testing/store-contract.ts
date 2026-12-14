@@ -53,6 +53,39 @@ const params = (mode: EffortParameters["mode"], over: Partial<EffortParameters> 
   ...over,
 });
 
+/** Session decisions of two modes (each with its own session), effort decisions for the latest standard ones. */
+async function seedTuning(
+  store: DeciderStore,
+  n: { standard: number; budget: number; effortsForLatest: number },
+): Promise<void> {
+  const base = Date.parse("2026-12-01T00:00:00.000Z");
+  let tick = 0;
+  const at = () => new Date(base + tick++ * 1000).toISOString();
+  const add = async (id: string, over: Partial<DecisionRecord>) => {
+    const r = await store.insertDecision(decisionOf(id, over, at()));
+    if (!r.ok) throw new Error(r.error.message);
+  };
+  for (let i = 0; i < n.standard; i++) {
+    const sessionId = idOf("session", `s-${i}`);
+    await add(`std-${i}`, { kind: "session", mode: "standard", role: "implementer", sessionId });
+    if (i < n.standard - n.effortsForLatest) continue;
+    for (let j = 0; j < 3; j++) {
+      await add(`eff-${i}-${j}`, {
+        kind: "effort",
+        mode: "standard",
+        milestoneKind: "phase",
+        sessionId,
+        milestoneId: `m-${j}`,
+      });
+    }
+  }
+  for (let i = 0; i < n.budget; i++) {
+    const sessionId = idOf("session", `b-${i}`);
+    await add(`bud-${i}`, { kind: "session", mode: "budget", role: "implementer", sessionId });
+    await add(`bud-eff-${i}`, { kind: "effort", mode: "budget", sessionId, milestoneId: "m" });
+  }
+}
+
 export function deciderStoreContract(setup: Setup): void {
   describe("decider store contract", () => {
     let store: DeciderStore;
@@ -380,6 +413,31 @@ export function deciderStoreContract(setup: Setup): void {
         expect(ids).toEqual(["early", "tie-b", "tie-a", "late"]);
         expect((await store.listDecisions(CHANGE_B)).map((r) => r.id)).toEqual(["other"]);
         expect(await store.listDecisions(idOf("change", "change-none"))).toEqual([]);
+      });
+
+      test("tuning decisions with a limit of zero or less are empty", async () => {
+        await store.insertDecision(
+          decisionOf("d1", { kind: "session", mode: "standard", sessionId: SESSION_1 }),
+        );
+        expect(await store.listTuningDecisions("standard", 0)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", -1)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", 1)).toHaveLength(1);
+      });
+
+      test("tuning decisions of a mode", async () => {
+        await seedTuning(store, { standard: 2000, budget: 10, effortsForLatest: 600 });
+        const rows = await store.listTuningDecisions("standard", 500);
+        const sessions = rows.filter((r) => r.kind === "session");
+        const efforts = rows.filter((r) => r.kind === "effort");
+        expect(sessions.map((r) => r.id)).toEqual(
+          Array.from({ length: 500 }, (_, i) => `std-${1500 + i}`),
+        );
+        expect(efforts).toHaveLength(1500);
+        expect(efforts.every((r) => r.mode === "standard")).toBe(true);
+        expect(rows.every((r) => r.mode !== "budget")).toBe(true);
+        const times = rows.map((r) => r.occurredAt.getTime());
+        expect(times).toEqual(times.toSorted((a, b) => a - b));
+        expect(await store.listTuningDecisions("premium", 500)).toEqual([]);
       });
     });
   });
