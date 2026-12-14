@@ -11,12 +11,19 @@ import {
 import { InMemoryGit } from "@livespec/contracts/fakes";
 import { GIT_ERROR_CODES } from "../schemas/codes.ts";
 
-export type CloneBehaviour = "succeed" | "existing" | `fail:${GitErrorCode}` | `pause-at:${number}`;
+export type CloneBehaviour =
+  | "succeed"
+  | "existing"
+  | `fail:${GitErrorCode}`
+  | `pause-at:${number}`
+  | `hold-at:${number}:${number}`;
 
 /** Narrows a behaviour the seed schema accepted; anything else is a programming error. */
 export function parseBehaviour(text: string): CloneBehaviour {
   if (text === "succeed" || text === "existing") return text;
   if (text.startsWith("pause-at:")) return `pause-at:${Number(text.slice("pause-at:".length))}`;
+  const hold = /^hold-at:(\d+):(\d+)$/.exec(text);
+  if (hold) return `hold-at:${Number(hold[1])}:${Number(hold[2])}`;
   const code = GIT_ERROR_CODES.find((c) => `fail:${c}` === text);
   if (code === undefined) throw new Error(`unknown clone behaviour ${text}`);
   return `fail:${code}`;
@@ -25,7 +32,8 @@ export function parseBehaviour(text: string): CloneBehaviour {
 export interface GitFixture {
   /** Delegates to the current inner fake, which `reset` swaps; the composed app keeps this instance. */
   readonly git: GitPort;
-  setBehaviour(behaviour: CloneBehaviour): void;
+  /** `then` applies to every clone after the first one. */
+  setBehaviour(behaviour: CloneBehaviour, then?: CloneBehaviour): void;
   /** Registers a remote for `url`, so `existing` can find its clone URL and clones find a remote. */
   know(url: string): void;
   /** Lets every paused clone run to completion. */
@@ -56,15 +64,21 @@ const failCodeOf = (behaviour: string): GitErrorCode => {
 
 type Behaviours = {
   behaviour: CloneBehaviour;
+  /** What clones after the first one do. */
+  later: CloneBehaviour | undefined;
   inner: InMemoryGit;
   readonly urls: Set<string>;
   readonly paused: Set<() => void>;
 };
 
-function pauseAt(percent: string, opts: CloneOptions | undefined, s: Behaviours): Promise<void> {
+/** `pause-at:<n>` waits for a release; `hold-at:<n>:<ms>` also lets go by itself after `<ms>`. */
+function pauseAt(spec: string, opts: CloneOptions | undefined, s: Behaviours): Promise<void> {
+  const [percent = "0", holdMs] = spec.split(":");
   opts?.onProgress?.({ phase: "receiving", percent: Number(percent) });
   return new Promise((resolve) => {
+    const timer = holdMs === undefined ? undefined : setTimeout(() => proceed(), Number(holdMs));
     const proceed = () => {
+      clearTimeout(timer);
       s.paused.delete(proceed);
       opts?.signal?.removeEventListener("abort", proceed);
       resolve();
@@ -83,14 +97,18 @@ class FixtureGit implements GitPort {
   async clone(url: string, dir: string, auth?: GitAuth, opts?: CloneOptions) {
     const s = this.#s;
     const { behaviour, inner } = s;
+    if (s.later !== undefined) {
+      s.behaviour = s.later;
+      s.later = undefined;
+    }
     if (behaviour.startsWith("fail:")) {
       const code = failCodeOf(behaviour);
       return err(domainError(code, `fixture clone failed: ${code}`));
     }
     this.know(url);
-    if (behaviour.startsWith("pause-at:")) {
+    if (behaviour.startsWith("pause-at:") || behaviour.startsWith("hold-at:")) {
       if (isAborted(opts)) return cancelled();
-      await pauseAt(behaviour.slice("pause-at:".length), opts, s);
+      await pauseAt(behaviour.slice(behaviour.indexOf(":") + 1), opts, s);
       if (isAborted(opts)) return cancelled();
     }
     // `inner` was read before any pause: a clone released by a reset lands in the discarded git.
@@ -155,6 +173,7 @@ class FixtureGit implements GitPort {
 export function createGitFixture(): GitFixture {
   const s: Behaviours = {
     behaviour: "succeed",
+    later: undefined,
     inner: new InMemoryGit(),
     urls: new Set(),
     paused: new Set(),
@@ -166,14 +185,16 @@ export function createGitFixture(): GitFixture {
   };
   return {
     git,
-    setBehaviour(behaviour) {
+    setBehaviour(behaviour, then) {
       s.behaviour = behaviour;
+      s.later = then;
     },
     know: (url) => git.know(url),
     release,
     reset() {
       release();
       s.behaviour = "succeed";
+      s.later = undefined;
       s.inner = new InMemoryGit();
       s.urls.clear();
     },

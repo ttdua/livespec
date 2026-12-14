@@ -36,6 +36,8 @@ export interface ForgeFixture {
     github: readonly string[];
     gitea: readonly string[];
     ghFails?: ForgeErrorCode | undefined;
+    /** `gh` lists the accounts this many times, then none (the account vanished). */
+    dropAfterListings?: number | undefined;
   }): void;
   /** The scopes the account's token reports; unset → everything required. */
   setScopes(ref: AccountRef, scopes: readonly string[]): void;
@@ -54,6 +56,8 @@ type State = {
   gh: FakeGhCli;
   tea: FakeTeaLogins;
   ghFailure: ForgeErrorCode | undefined;
+  ghListings: number;
+  dropAfterListings: number | undefined;
   accounts: Map<AccountRef, Account>;
   refByToken: Map<string, AccountRef>;
   scopes: Map<AccountRef, readonly string[]>;
@@ -66,6 +70,8 @@ function freshState(): State {
     gh: new FakeGhCli(),
     tea: new FakeTeaLogins(),
     ghFailure: undefined,
+    ghListings: 0,
+    dropAfterListings: undefined,
     accounts: new Map(),
     refByToken: new Map(),
     scopes: new Map(),
@@ -81,7 +87,10 @@ function ghWrapper(get: () => State, counters: FixtureCounters): GhCli {
   return {
     async listAccounts() {
       counters.count("ghCalls");
-      return get().gh.listAccounts();
+      const s = get();
+      s.ghListings += 1;
+      if (s.dropAfterListings !== undefined && s.ghListings > s.dropAfterListings) return ok([]);
+      return s.gh.listAccounts();
     },
     async readToken(host, user) {
       counters.count("ghCalls");
@@ -171,6 +180,7 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
     s.gh = new FakeGhCli();
     s.gh.setAccounts(a.github.map((user) => ({ host: GITHUB_HOST, user })));
     s.ghFailure = a.ghFails;
+    s.dropAfterListings = a.dropAfterListings;
     if (s.ghFailure !== undefined) s.gh.failList(s.ghFailure);
     s.tea.set(logins);
     for (const user of a.github) {

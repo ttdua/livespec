@@ -86,4 +86,22 @@ describe("git fixture", () => {
     const again = await fx.git.clone(URL_, DIR, AUTH);
     expect(again.ok).toBe(true);
   });
+
+  test("later applies to every clone after the first", async () => {
+    const fx = createGitFixture();
+    fx.setBehaviour("fail:unauthorized", "succeed");
+    const first = await fx.git.clone(URL_, DIR, AUTH);
+    expect(first.ok).toBe(false);
+    const second = await fx.git.clone(URL_, DIR, AUTH);
+    expect(second.ok).toBe(true);
+  });
+
+  test("hold-at:40:50 reports 40 and lets go by itself", async () => {
+    const fx = createGitFixture();
+    fx.setBehaviour("hold-at:40:50");
+    const seen: number[] = [];
+    const result = await fx.git.clone(URL_, DIR, AUTH, { onProgress: (p) => seen.push(p.percent) });
+    expect(result.ok).toBe(true);
+    expect(seen[0]).toBe(40);
+  });
 });

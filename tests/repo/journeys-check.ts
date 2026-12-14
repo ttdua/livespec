@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
 const SEED_ALLOWED = new Set([
   "seedProject",
+  "seedProjects",
   "resetFixture",
   "seedAccounts",
   "seedConnection",

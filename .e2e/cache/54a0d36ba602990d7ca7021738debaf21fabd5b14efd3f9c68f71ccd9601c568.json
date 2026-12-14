@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:40.683Z",
+  "createdAt": "2026-12-14T06:10:28.824Z",
   "payload": {
     "actions": [
       {
@@ -29,7 +29,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the related item Spec l1. The dialog opened Fixture l1-spec and the deep-link path now includes fixture:l1-spec.",
+    "summary": "Clicked the related item Spec l1 in the open dialog. A nested dialog for Fixture l1-spec opened, with the parent Fixture l1 retained in the breadcrumb and the deep-link path updated.",
     "startPath": "/?d=fixture:l1",
     "endPath": "/?d=fixture%3Al1&d=fixture%3Al1-spec",
     "endAnchors": [
@@ -90,7 +90,7 @@
         "name": "fixture Origin l1 open"
       }
     ],
-    "endWaitMs": 12480,
+    "endWaitMs": 13095,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

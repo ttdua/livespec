@@ -90,6 +90,10 @@ describe("fixture modes", () => {
   test("a seed naming an unknown failure code is refused by the schema", () => {
     expect(safeParse(seedCloneSchema, { behaviour: "fail:bogus" }).success).toBe(false);
     expect(safeParse(seedCloneSchema, { behaviour: "fail:unauthorized" }).success).toBe(true);
+    expect(
+      safeParse(seedCloneSchema, { behaviour: "fail:unauthorized", later: "succeed" }).success,
+    ).toBe(true);
+    expect(safeParse(seedCloneSchema, { behaviour: "hold-at:40:2000" }).success).toBe(true);
     expect(safeParse(seedAccountsSchema, { github: [], gitea: [], ghFails: "bogus" }).success).toBe(
       false,
     );

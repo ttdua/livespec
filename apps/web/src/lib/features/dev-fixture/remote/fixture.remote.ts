@@ -64,14 +64,28 @@ export const seedProject = command(async () => {
   return existing.id;
 });
 
-/** Stores `count` projects (`acme/bulk-<n>`) without cloning them, for list-size checks. */
-export const seedProjects = command(seedProjectsSchema, async ({ count }) => {
+/**
+ * Stores projects without cloning them: `count` projects `acme/bulk-<n>` (for list-size checks)
+ * and the named `repositories` on github.com with their connection reference.
+ */
+export const seedProjects = command(seedProjectsSchema, async ({ count, repositories }) => {
   const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
-  for (let n = 1; n <= count; n += 1) {
-    const added = await projects.add({
-      repo: { forge: "github", host: "github.com", owner: "acme", name: `bulk-${n}` },
-      integrationBranch: "main",
+  const wanted = [
+    ...Array.from({ length: count ?? 0 }, (_, n) => ({
+      owner: "acme",
+      name: `bulk-${n + 1}`,
       connection: "conn-1",
+    })),
+    ...(repositories ?? []).map((r) => {
+      const [owner = "", name = ""] = r.name.split("/");
+      return { owner, name, connection: r.connection };
+    }),
+  ];
+  for (const { owner, name, connection } of wanted) {
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner, name },
+      integrationBranch: "main",
+      connection,
       orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
     });
     if (!added.ok && added.error.code !== "project-exists") throw new Error(added.error.message);
@@ -141,13 +155,21 @@ export const seedConnection = command(seedConnectionSchema, async (input) => {
 
 export const seedRepositories = command(seedRepositoriesSchema, async (input) => {
   const { forge, git } = requireFixtures();
+  const search = getRequestEvent().locals.scope.resolve(RepositorySearchToken);
   for (const url of forge.addRepositories(input.connection, input.repos)) git.know(url);
-  getRequestEvent().locals.scope.resolve(RepositorySearchToken).invalidate(input.connection);
+  search.invalidate(input.connection);
+  if (input.afterListing === undefined) return;
+  // Cache the listing as it is now, then create the rest on the forge behind the cache.
+  await search.search({ connection: input.connection, text: "" });
+  for (const url of forge.addRepositories(input.connection, input.afterListing)) git.know(url);
 });
 
-export const seedClone = command(seedCloneSchema, async ({ behaviour }) => {
+export const seedClone = command(seedCloneSchema, async ({ behaviour, later }) => {
   const { git } = requireFixtures();
-  git.setBehaviour(parseBehaviour(behaviour));
+  git.setBehaviour(
+    parseBehaviour(behaviour),
+    later === undefined ? undefined : parseBehaviour(later),
+  );
 });
 
 export const releaseClone = command(async () => {

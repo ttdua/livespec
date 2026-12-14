@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T05:57:40.811Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"github.com/acme/api\"",
+        "target": {
+          "role": "link",
+          "name": "github.com/acme/api"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Project%20list::Project%20list%20%2F%20Opening%20a%20project",
+      "targetId": "web",
+      "instructionDigest": "552542f3bfece9bff8d53573d2adf6ce03c7f4e6d5af2ce44e7140a93a3abd38",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked github.com/acme/api in the project list. The project opened at /projects/6682dc27-2b31-40c9-84e5-2484ef78617d and shows the acme/api project views.",
+    "startPath": "/",
+    "endPath": "/projects/6682dc27-2b31-40c9-84e5-2484ef78617d",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "acme/api"
+      },
+      {
+        "role": "link",
+        "name": "Shapings"
+      },
+      {
+        "role": "link",
+        "name": "Changes"
+      },
+      {
+        "role": "link",
+        "name": "Specs"
+      },
+      {
+        "text": "Changes is not available yet."
+      },
+      {
+        "role": "navigation",
+        "name": "Project views"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Projects"
+      },
+      {
+        "role": "link",
+        "name": "Add project"
+      },
+      {
+        "role": "link",
+        "name": "Connections"
+      },
+      {
+        "role": "link",
+        "name": "github.com/acme/api"
+      },
+      {
+        "text": "Connection: github:github.com:bob"
+      },
+      {
+        "text": "/home/u/ls_projects/acme/api"
+      },
+      {
+        "role": "link",
+        "name": "github.com/acme/web"
+      },
+      {
+        "text": "/home/u/ls_projects/acme/web"
+      }
+    ],
+    "endWaitMs": 15777,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T05:22:14.825Z",
+  "createdAt": "2026-12-14T06:10:33.733Z",
   "payload": {
     "actions": [
       {
@@ -29,7 +29,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Escape; the top dialog Fixture e3 closed, leaving Fixture e2 open at the previous nested route.",
+    "summary": "Pressed Escape; the top dialog Fixture e3 closed, revealing the underlying Fixture e2 dialog.",
     "startPath": "/?d=fixture:e1&d=fixture:e2&d=fixture:e3",
     "endPath": "/?d=fixture%3Ae1&d=fixture%3Ae2",
     "endAnchors": [
@@ -90,7 +90,7 @@
         "name": "fixture Spec e3 open"
       }
     ],
-    "endWaitMs": 13403,
+    "endWaitMs": 12572,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

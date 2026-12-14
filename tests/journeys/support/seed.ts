@@ -52,7 +52,12 @@ export async function resetFixture(browser: Browser): Promise<void> {
 
 export async function seedAccounts(
   browser: Browser,
-  accounts: { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode },
+  accounts: {
+    github: string[];
+    gitea: string[];
+    ghFails?: ForgeErrorCode;
+    dropAfterListings?: number;
+  },
 ): Promise<void> {
   await callFixture(browser, "seedAccounts", accounts);
 }
@@ -69,13 +74,30 @@ export async function seedRepositories(
   input: {
     connection: string;
     repos: { name: string; push?: boolean; issues?: boolean }[];
+    afterListing?: { name: string; push?: boolean; issues?: boolean }[];
   },
 ): Promise<void> {
   await callFixture(browser, "seedRepositories", input);
 }
 
-export async function seedClone(browser: Browser, behaviour: string): Promise<void> {
-  await callFixture(browser, "seedClone", { behaviour });
+export async function seedClone(
+  browser: Browser,
+  behaviour: string,
+  later?: string,
+): Promise<void> {
+  await callFixture(
+    browser,
+    "seedClone",
+    later === undefined ? { behaviour } : { behaviour, later },
+  );
+}
+
+/** Stores projects on github.com without cloning them, each with its connection reference. */
+export async function seedProjects(
+  browser: Browser,
+  repositories: { name: string; connection: string }[],
+): Promise<void> {
+  await callFixture(browser, "seedProjects", { repositories });
 }
 
 export async function releaseClone(browser: Browser): Promise<void> {

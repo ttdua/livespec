@@ -142,4 +142,12 @@ describe("forge fixture", () => {
       "no seeded account",
     );
   });
+
+  test("dropAfterListings makes gh list no account after that many listings", async () => {
+    const { forge } = setup();
+    forge.seedAccounts({ github: ["bob"], gitea: [], dropAfterListings: 1 });
+    const directory = createAccountDirectory({ gh: forge.adapters.gh, tea: forge.adapters.tea });
+    expect((await directory.list()).accounts.map((a) => a.ref)).toEqual([bob.ref]);
+    expect((await directory.list()).accounts).toEqual([]);
+  });
 });
