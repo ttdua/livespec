@@ -42,10 +42,10 @@ Blocked by: 4
 
 Blocked by: 2
 
-- [ ] 6.1 Failing tests in `server/open.test.ts`: a brief with a 6000-character summary is stored bounded with `truncated: true`; no brief stays absent
-- [ ] 6.2 Add `brief?: WorkBrief` to `OpenSessionRequest` (`server/deps.ts`), `SessionRecord`, migration `sessions` `202612240000_sessions_brief` (nullable JSON `brief`), schema, `rows.ts` (parsed with a valibot schema of `WorkBrief`), `session-repository.ts`; bound with `boundWorkBrief` in `openSession`
-- [ ] 6.3 Failing tests in `server/lifecycle.test.ts` / `recovery.test.ts`: replace and the successor of a failed session keep the brief; then copy `brief` in `server/reopen.ts`
-- [ ] 6.4 Failing tests in `server/launch.test.ts`: the request given to the decider list holds the session's brief and `workFactsOf(work, priority)`; a session without a brief launches as before; then set them in `request()` in `server/launch-decision.ts`
+- [x] 6.1 Failing tests in `server/open.test.ts`: a brief with a 6000-character summary is stored bounded with `truncated: true`; no brief stays absent
+- [x] 6.2 Add `brief?: WorkBrief` to `OpenSessionRequest` (`server/deps.ts`), `SessionRecord`, migration `sessions` `202612240000_sessions_brief` (nullable JSON `brief`), schema, `rows.ts` (parsed with a valibot schema of `WorkBrief`), `session-repository.ts`; bound with `boundWorkBrief` in `openSession`
+- [x] 6.3 Failing tests in `server/lifecycle.test.ts` / `recovery.test.ts`: replace and the successor of a failed session keep the brief; then copy `brief` in `server/reopen.ts`
+- [x] 6.4 Failing tests in `server/launch.test.ts`: the request given to the decider list holds the session's brief and `workFactsOf(work, priority)`; a session without a brief launches as before; then set them in `request()` in `server/launch-decision.ts`
 
 ## 7. Change main session opened with its brief
 
