@@ -16,7 +16,7 @@
 - **Branch**: `change/ui-connections-projects`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed; the push creates the remote branch, and a PR can be opened next)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/178` (opened at finalize step 11; no PR existed before)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/178#issuecomment-7696424003)
 
 ---
 
