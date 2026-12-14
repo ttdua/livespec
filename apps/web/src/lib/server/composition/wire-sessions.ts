@@ -1,7 +1,7 @@
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
 import type { Logger, SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
-import type { ProjectService } from "@livespec/projects";
+import type { AppSettingsService, ProjectService } from "@livespec/projects";
 import { createInputDelivery, type InputsDeps } from "@livespec/inputs";
 import { CORE_SKILLS, coreSkillName } from "@livespec/prompts";
 import { errorName, profileFor } from "@livespec/session-pool";
@@ -26,6 +26,7 @@ import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
 import { mainSessionRequest } from "./main-session-request.ts";
 import {
   AgentSessionsToken,
+  AppSettingsToken,
   ClockToken,
   DeciderListToken,
   EventBusToken,
@@ -80,6 +81,13 @@ export function projectSettingsOf(
   };
 }
 
+/** The pool's view of the app setting: the stored value at each read. */
+export function appIndependenceOf(
+  settings: Pick<AppSettingsService, "get">,
+): SessionPoolDeps["appSettings"] {
+  return { reviewerIndependence: async () => (await settings.get()).value.reviewerIndependence };
+}
+
 function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
@@ -90,6 +98,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     pools: r.resolve(ModelPoolsToken),
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },
+    appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
