@@ -34,7 +34,7 @@ const OWNER = "acme";
 const AGENT = idOf("agent", "pi");
 
 /** What the seed created that did not exist before, so the reset removes only that. */
-export type SeedLedger = { agent: boolean; dsn: boolean };
+export type SeedLedger = { agent: boolean };
 
 /** The services the seed writes through. */
 export interface SettingsSeedPorts {
@@ -139,7 +139,6 @@ export async function seedSettingsScenario(
   if (opts.variant === "dsn-stored") {
     const written = await ports.config.writeSettings({ _dsn: FIXTURE_DSN });
     if (!written.ok) throw new Error(`dsn-stored: ${written.error.map(message).join("; ")}`);
-    ports.ledger.dsn = true;
   }
   const { pair, empty, outside } = ports.paths;
   return {

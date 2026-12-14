@@ -1,5 +1,5 @@
-import type { ConfigSettings } from "@livespec/config";
-import type { ProjectService } from "@livespec/projects";
+import type { ConfigSettings, SettingField } from "@livespec/config";
+import type { AppSettingsService, ProjectService } from "@livespec/projects";
 import type { Store } from "#lib/server/composition/tokens.ts";
 import { MAX_FIXTURE_ROWS, rowServerName } from "./fixture-mcp.ts";
 import type { FixtureHolders } from "./fixture-holders.ts";
@@ -16,7 +16,8 @@ export interface SettingsResetPorts {
   projects: Pick<ProjectService, "list" | "changeSettings">;
   holders: Pick<FixtureHolders, "clear">;
   specInit: Pick<FixtureSpecInit, "reset">;
-  config: Pick<ConfigSettings, "writeSettings">;
+  config: Pick<ConfigSettings, "readSettingsView" | "writeSettings">;
+  appSettings: Pick<AppSettingsService, "get" | "change" | "history">;
   paths: FixturePaths;
   ledger: SeedLedger;
 }
@@ -76,6 +77,7 @@ async function deleteOrphanFiles(db: Store, hashes: string[]): Promise<void> {
 const SEEDED_SERVERS: readonly string[] = [
   "docs",
   "wiki",
+  "notes",
   ...Array.from({ length: MAX_FIXTURE_ROWS }, (_, i) => rowServerName(i + 1)),
 ];
 
@@ -119,13 +121,40 @@ async function restorePacks(ports: SettingsResetPorts): Promise<void> {
   }
 }
 
-/** Removes the DSN the seed wrote; other config keys are left alone. */
-async function clearSeededConfig(ports: SettingsResetPorts): Promise<void> {
-  if (!ports.ledger.dsn) return;
-  const written = await ports.config.writeSettings({ _dsn: null });
+const PAGE_FIELDS: readonly SettingField[] = [
+  "_dsn",
+  "environment",
+  "tracesSampleRate",
+  "logs",
+  "level",
+];
+
+/** Unsets the config-page fields the journeys write; keys outside the page are left alone. */
+async function clearPageConfig(config: SettingsResetPorts["config"]): Promise<void> {
+  const view = await config.readSettingsView();
+  const patch: Partial<Record<SettingField, null>> = {};
+  for (const field of PAGE_FIELDS) {
+    if (view[field].editable && view[field].source === "file") patch[field] = null;
+  }
+  if (Object.keys(patch).length === 0) return;
+  const written = await config.writeSettings(patch);
   if (!written.ok)
     throw new Error(`clearing config.toml: ${written.error.map((i) => i.message).join("; ")}`);
-  ports.ledger.dsn = false;
+}
+
+/** Puts the app settings back to the first stored version (the defaults), as a user change. */
+async function restoreAppSettings(service: SettingsResetPorts["appSettings"]): Promise<void> {
+  const initial = (await service.history()).find((h) => h.version === 1);
+  const current = await service.get();
+  if (initial === undefined) return;
+  const { projectsRoot, limits } = initial.settings;
+  const same =
+    current.value.projectsRoot === projectsRoot &&
+    current.value.limits.totalSessions === limits.totalSessions &&
+    current.value.limits.shapingSessions === limits.shapingSessions;
+  if (same) return;
+  const result = await service.change(current.version, { projectsRoot, limits });
+  if (!result.ok) throw new Error(`restoring app settings: ${result.error.message}`);
 }
 
 /**
@@ -139,5 +168,6 @@ export async function resetSettingsScenario(ports: SettingsResetPorts): Promise<
   await restorePacks(ports);
   await removeFixtureFolders(ports.paths);
   await writePairFolders(ports.paths);
-  await clearSeededConfig(ports);
+  await clearPageConfig(ports.config);
+  await restoreAppSettings(ports.appSettings);
 }

@@ -45,7 +45,7 @@ export function fixtureHandles(): Handles {
     mcp: createFixtureMcp(),
     specInit: createFixtureSpecInit(),
     settingsCounter: settingsCounters(),
-    settingsLedger: { agent: false, dsn: false },
+    settingsLedger: { agent: false },
   };
   return globalThis.__livespecDevFixture;
 }

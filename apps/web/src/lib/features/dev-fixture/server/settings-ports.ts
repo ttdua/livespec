@@ -1,5 +1,6 @@
 import type { Resolver } from "@livespec/di";
 import {
+  AppSettingsToken,
   ConfigSettingsToken,
   McpLibraryToken,
   ModelPoolsToken,
@@ -38,6 +39,7 @@ export function settingsResetPorts(scope: Resolver): SettingsResetPorts {
     holders: handles.holders,
     specInit: handles.specInit,
     config: scope.resolve(ConfigSettingsToken),
+    appSettings: scope.resolve(AppSettingsToken),
     paths: fixtureFolders(),
     ledger: handles.settingsLedger,
   };

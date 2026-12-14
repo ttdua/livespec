@@ -75,7 +75,7 @@ async function setup() {
   });
   await app.resolve(AppSettingsToken).ensure(join(dir, "home"));
   await installBundledPacks(app.resolve(PacksToken));
-  const ledger = { agent: false, dsn: false };
+  const ledger = { agent: false };
   const seedPorts = {
     projects: app.resolve(ProjectsToken),
     packs: app.resolve(PacksToken),
@@ -96,6 +96,7 @@ async function setup() {
       holders,
       specInit,
       config: config.settings,
+      appSettings: app.resolve(AppSettingsToken),
       paths,
       ledger,
     });
@@ -277,7 +278,7 @@ describe("resetSettingsScenario", () => {
     await t.dispose();
   });
 
-  test("leaves a skill source, MCP server and config key that are not fixture data", async () => {
+  test("resets the journey state and leaves non-fixture skill sources, servers and config keys", async () => {
     const t = await setup();
     await t.seed({ variant: "dsn-stored" });
     const own = join(dirname(t.paths.skillsRoot), "home", "own-skills");
@@ -286,7 +287,7 @@ describe("resetSettingsScenario", () => {
     const skills = t.app.resolve(SkillLibraryToken);
     const home = await skills.importSource({ kind: "folder", path: own });
     expect(home.ok).toBe(true);
-    await t.config.settings.writeSettings({ level: "debug" });
+    await t.config.settings.writeSettings({ level: "debug", busyTimeoutMs: 6000 });
     const mcp = t.app.resolve(McpLibraryToken);
     const added = await mcp.addServer({
       name: "mine",
@@ -294,12 +295,28 @@ describe("resetSettingsScenario", () => {
       variables: [],
     });
     expect(added.ok).toBe(true);
+    const notes = await mcp.addServer({
+      name: "notes",
+      transport: { kind: "stdio", command: "/usr/local/bin/notes-mcp", args: [] },
+      variables: [],
+    });
+    expect(notes.ok).toBe(true);
+    const appSettings = t.app.resolve(AppSettingsToken);
+    const before = await appSettings.get();
+    const changed = await appSettings.change(before.version, {
+      limits: { totalSessions: 5, shapingSessions: 1 },
+    });
+    expect(changed.ok).toBe(true);
 
     await t.reset();
 
+    const after = await appSettings.get();
+    expect(after.value).toEqual(before.value);
+    expect(after.version).toBe(before.version + 2);
     expect((await skills.listSkills()).map((s) => s.name)).toEqual(["mine"]);
     expect((await mcp.listServers()).map((s) => s.name)).toEqual(["mine"]);
-    expect(t.config.store.text()).toContain("debug");
+    expect(t.config.store.text()).not.toContain("debug");
+    expect(t.config.store.text()).toContain("busy_timeout_ms");
     expect(t.config.store.text()).not.toContain(FIXTURE_DSN);
     await t.dispose();
   });
