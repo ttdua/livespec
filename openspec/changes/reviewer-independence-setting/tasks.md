@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `reviewerIndependence: boolean` to `AppSettings` and `AppSettingsPatch` (`packages/projects/src/domain/values.ts`); default `false` in `defaultAppSettings`; merge it in `changeAppSettings` (`domain/app-settings.ts`)
-- [ ] 1.2 Accept it in `validateAppSettingsPatch` with the boolean check (issue at `settings.reviewerIndependence`), and in `validateAppSettings` as an optional key that reads as `false` when absent and is type-checked when present (`domain/validate-settings.ts`)
-- [ ] 1.3 Tests first for the delta scenarios: defaults, ensure-again keeps `true`, stored value without the key, stored non-boolean throws `corrupt app settings`, non-boolean patch refused, change versioned with history and `app.settings-changed` naming `reviewerIndependence` (`domain/*.test.ts`, `server/app-settings-service.test.ts`, `store/repositories.test.ts`)
+- [x] 1.1 Add `reviewerIndependence: boolean` to `AppSettings` and `AppSettingsPatch` (`packages/projects/src/domain/values.ts`); default `false` in `defaultAppSettings`; merge it in `changeAppSettings` (`domain/app-settings.ts`)
+- [x] 1.2 Accept it in `validateAppSettingsPatch` with the boolean check (issue at `settings.reviewerIndependence`), and in `validateAppSettings` as an optional key that reads as `false` when absent and is type-checked when present (`domain/validate-settings.ts`)
+- [x] 1.3 Tests first for the delta scenarios: defaults, ensure-again keeps `true`, stored value without the key, stored non-boolean throws `corrupt app settings`, non-boolean patch refused, change versioned with history and `app.settings-changed` naming `reviewerIndependence` (`domain/*.test.ts`, `server/app-settings-service.test.ts`, `store/repositories.test.ts`)
 
 ## 2. Conditional avoid step in the rules (decider-rules)
 
