@@ -12,8 +12,12 @@ final design.** Only the listed decisions are binding once approved.
   If the app is already running, the command opens a new tab on that instance.
 - Several tabs are kept live over SSE. Closing every tab does not stop the app or
   its workers.
-- First run: environment check (`git`, `pi`, `pi-acp`), then **Connections**,
-  then **Add project**.
+- First run: environment check (`git`), then **Connections**, then **Add
+  project**. `pi` and `pi-acp` are checked in the agents settings, where the
+  worker agents are registered; adding a project does not need them.
+- After the first clone of a project, **Initialise specs** is offered once;
+  later "Init specs" lives in the project settings next to the project's
+  maintenance actions (Delete project), not on the board.
 - The first screen is the **project list**.
 
 ## Connections (forge accounts)

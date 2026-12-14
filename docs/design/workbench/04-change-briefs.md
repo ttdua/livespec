@@ -2487,8 +2487,9 @@ Initialise or regenerate the durable docs from the codebase as a change.
 ### In scope (approved)
 
 - Builds on a change created by `change-lifecycle` with a base name and a context package; there is no change kind.
-- Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).
+- A template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).
 - Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project ("Init specs" opens it).
+- Entry points: offered once when a project is added (`ui-connections-projects`); afterwards "Init specs" sits in the project settings next to the project's maintenance actions (`ui-settings-library`), not on the board.
 - Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.
 - On merge every durable doc gets a new version and `specs/` is exported.
 
@@ -2499,7 +2500,7 @@ Initialise or regenerate the durable docs from the codebase as a change.
 
 ### Open questions for the brainstorm
 
-- None. The design is settled; confirm it and move on.
+- A change has no kind (`change-lifecycle`): which recorded fact identifies the open spec-init change of a project (for example the base name stored at creation), so a second "Init specs" finds it.
 
 ### Dependencies
 
@@ -2614,9 +2615,9 @@ First run, connections and projects.
 
 ### In scope (approved)
 
-- Environment check (`git`, `pi`, `pi-acp`) with fix commands.
+- Environment check (`git`) with fix commands; checking `pi` and `pi-acp` belongs to the agents settings (`ui-settings-pools`).
 - Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".
-- Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.
+- Project list; add a project (connection, repository search with the user's push and issue permission per repository, orchestrator model, clone); offer spec init right after the first clone (enabled once `spec-init` ships). A failed or cancelled clone removes the project it added.
 - Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-remote-ready`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.
 - Add project shows clone progress from `project.clone-progress` through one `query.live` and offers Cancel (`repo-workspace-remote-ready`); connections follow `forge.connection-changed`.
 
@@ -2683,8 +2684,8 @@ The project board: Shapings and Changes lists.
 
 - Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.
 - Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.
-- Start and Pause actions; "Init specs".
-- Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start, Pause and Init specs are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.
+- Start and Pause actions ("Init specs" lives in the project settings, `ui-settings-library`).
+- Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start and Pause are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.
 
 ### Acceptance criteria
 
@@ -3123,6 +3124,7 @@ Settings for pools, models and deciders.
 
 - Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).
 - Decider list and strategy; per-project mode and frontier switch.
+- Agent prerequisites: check that `pi` (>= 1.0.4) and `pi-acp` are installed, with the install command when one is missing or too old (moved here from the first-run environment check).
 - Remote functions (`30-platform.md` §1b): `getPools()` is one `query` returning both pools with every model, tier, scores, traits and offered efforts (computed with `offeredEfforts` from the listed models, never one call per model); score, tier and concurrency edits are `form.for(modelId)` with preflight schemas that `.set` the pools query; the agent start check is a `command`; the decider list and strategy are one `query` and one `form`.
 - Live: one `query.live` on the app event `pools.changed` (`model-pools-remote-ready`) refreshes the pools query when the decider rescores a model.
 
@@ -3515,6 +3517,7 @@ Settings for workflow packs, skills and MCP servers.
 ### In scope (approved)
 
 - Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.
+- Project maintenance section in the project settings with "Init specs" (the action itself comes from `spec-init`); "Delete project" joins it in its own change.
 - Skill library: import, update, versions, per-project disable.
 - MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.
 - App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.
@@ -3554,6 +3557,72 @@ Unblocks: nothing.
 ### Conventions
 
 - Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `project-delete` (#169)
+
+**Change name:** `project-delete` · **Module:** `web-ui` · **Wave:** 9
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/project-delete --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff project-delete
+
+Context: change `project-delete` of the livespec workbench, GitHub issue ttdua/livespec#169.
+Goal: Delete a project from the project settings.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there.
+Merged dependencies to build on: project-settings (#19), repo-workspace (#28), change-lifecycle (#21), ui-settings-library (#64), ui-connections-projects (#50), user-journeys (#120).
+Capability (new spec): project-delete.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+Delete a project from the project settings.
+
+### In scope (approved)
+
+- "Delete project" in the project maintenance section of the project settings (`ui-settings-library`), next to "Init specs", with a confirmation that names the repository.
+- Removes the project, its settings and history through `ProjectService.remove` (added by `ui-connections-projects`) and publishes the change so the project list updates.
+- Remote functions (`30-platform.md` §1b): delete is a `form` that refreshes `getProjects()` in the same request and redirects to the project list.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Acceptance criteria
+
+- A deleted project disappears from the project list.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
+
+### Open questions for the brainstorm
+
+- The clone folder and change worktrees on disk: remove them, keep them, or ask.
+- Changes, Shapings and sessions in progress: refuse the delete (listing the holders), or stop them first.
+- Data owned by the project in other modules (changes, requests, durable docs, usage): delete, or keep for usage reports.
+
+### Dependencies
+
+- `project-settings` #19 (must be merged first)
+- `repo-workspace` #28 (must be merged first)
+- `change-lifecycle` #21 (must be merged first)
+- `ui-settings-library` #64 (must be merged first)
+- `ui-connections-projects` #50 (must be merged first)
+- `user-journeys` #120 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Opening the app](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#opening-the-app)
+- [10-user-and-web-ui.md › Project settings (so far)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#project-settings-so-far)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).

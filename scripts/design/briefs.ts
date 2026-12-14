@@ -883,14 +883,18 @@ export const briefs: Record<string, Brief> = {
     goal: "Initialise or regenerate the durable docs from the codebase as a change.",
     scope: [
       "Builds on a change created by `change-lifecycle` with a base name and a context package; there is no change kind.",
-      "Change kind `spec-init` with a template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).",
+      "A template context package (existing specs are evidence, not authority; the code decides; disagreements are drift findings).",
       'Repeatable: name `spec-init-<YYYYMMDD>` with suffixes; at most one open per project ("Init specs" opens it).',
+      'Entry points: offered once when a project is added (`ui-connections-projects`); afterwards "Init specs" sits in the project settings next to the project\'s maintenance actions (`ui-settings-library`), not on the board.',
       "Define = capability map approved by the user; docs per capability with scouts; documentation units verified by the validator; review; ship.",
       "On merge every durable doc gets a new version and `specs/` is exported.",
     ],
     accept: [
       'A second "Init specs" while one is open opens the existing change.',
       "Names never collide across runs.",
+    ],
+    open: [
+      'A change has no kind (`change-lifecycle`): which recorded fact identifies the open spec-init change of a project (for example the base name stored at creation), so a second "Init specs" finds it.',
     ],
     refs: [
       ["W", "7. Spec init"],
@@ -920,9 +924,9 @@ export const briefs: Record<string, Brief> = {
   "ui-connections-projects": {
     goal: "First run, connections and projects.",
     scope: [
-      "Environment check (`git`, `pi`, `pi-acp`) with fix commands.",
+      "Environment check (`git`) with fix commands; checking `pi` and `pi-acp` belongs to the agents settings (`ui-settings-pools`).",
       'Connections: connect a GitHub or Gitea account from `gh` / `tea`, scope check with fix commands, "Check again".',
-      "Project list; add a project (connection, repository search, orchestrator model, clone); offer spec init.",
+      "Project list; add a project (connection, repository search with the user's push and issue permission per repository, orchestrator model, clone); offer spec init right after the first clone (enabled once `spec-init` ships). A failed or cancelled clone removes the project it added.",
       "Remote functions (`30-platform.md` §1b): `getConnections()` is one `query` returning every connection with its stored scope report (`forge-accounts-remote-ready`), so the list makes no forge call; Check again is a `command` that `.set`s that connection; `getProjects()` is one `query`; Add project is a `form` with a preflight schema; repository search is a `query` per search text; the environment check is one `query`.",
       "Add project shows clone progress from `project.clone-progress` through one `query.live` and offers Cancel (`repo-workspace-remote-ready`); connections follow `forge.connection-changed`.",
     ],
@@ -941,8 +945,8 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Shapings grouped by status; Changes grouped by phase of each change's pack; Fixes and Closed folded.",
       "Row: waiting-for-you dot, name, issues, one status line with every reason, time since the last change.",
-      'Start and Pause actions; "Init specs".',
-      "Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start, Pause and Init specs are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.",
+      'Start and Pause actions ("Init specs" lives in the project settings, `ui-settings-library`).',
+      "Remote functions (`30-platform.md` §1b): `getBoard(projectId)` is one `query` returning every Shaping and change row with its status reasons, issues and times; one `query.live` per project yields a board version and the hook calls `getBoard(...).refresh()` when it changes; Start and Pause are `command`s that refresh the board in the same request, with `withOverride` on the clicked row; a request-count test renders 1 and 20 rows with the same number of requests.",
     ],
     accept: ["Rows update live.", "Rows waiting for the user come first in their group."],
     refs: [
@@ -1049,6 +1053,7 @@ export const briefs: Record<string, Brief> = {
     scope: [
       "Orchestrator pool; worker pool (agents, discovered models, tier, scores and traits editable, concurrency).",
       "Decider list and strategy; per-project mode and frontier switch.",
+      "Agent prerequisites: check that `pi` (>= 1.0.4) and `pi-acp` are installed, with the install command when one is missing or too old (moved here from the first-run environment check).",
       "Remote functions (`30-platform.md` §1b): `getPools()` is one `query` returning both pools with every model, tier, scores, traits and offered efforts (computed with `offeredEfforts` from the listed models, never one call per model); score, tier and concurrency edits are `form.for(modelId)` with preflight schemas that `.set` the pools query; the agent start check is a `command`; the decider list and strategy are one `query` and one `form`.",
       "Live: one `query.live` on the app event `pools.changed` (`model-pools-remote-ready`) refreshes the pools query when the decider rescores a model.",
     ],
@@ -1065,6 +1070,7 @@ export const briefs: Record<string, Brief> = {
     goal: "Settings for workflow packs, skills and MCP servers.",
     scope: [
       "Workflow pack per project, disabled while changes or Shapings are in progress, holders listed.",
+      'Project maintenance section in the project settings with "Init specs" (the action itself comes from `spec-init`); "Delete project" joins it in its own change.',
       "Skill library: import, update, versions, per-project disable.",
       "MCP library: add, check, per-project opt-in with roles and phases, runtime deny list.",
       'App settings page for `config.toml`: telemetry (DSN as a secret field, environment, traces sample rate, logs on/off) and log level, validated, with a "restart to apply" notice after save.',
@@ -1144,6 +1150,24 @@ export const briefs: Record<string, Brief> = {
     refs: [
       ["P", "1b. Remote functions (decided)"],
       ["P", "Composition root and DI container"],
+    ],
+  },
+  "project-delete": {
+    goal: "Delete a project from the project settings.",
+    scope: [
+      '"Delete project" in the project maintenance section of the project settings (`ui-settings-library`), next to "Init specs", with a confirmation that names the repository.',
+      "Removes the project, its settings and history through `ProjectService.remove` (added by `ui-connections-projects`) and publishes the change so the project list updates.",
+      "Remote functions (`30-platform.md` §1b): delete is a `form` that refreshes `getProjects()` in the same request and redirects to the project list.",
+    ],
+    accept: ["A deleted project disappears from the project list."],
+    open: [
+      "The clone folder and change worktrees on disk: remove them, keep them, or ask.",
+      "Changes, Shapings and sessions in progress: refuse the delete (listing the holders), or stop them first.",
+      "Data owned by the project in other modules (changes, requests, durable docs, usage): delete, or keep for usage reports.",
+    ],
+    refs: [
+      ["U", "Opening the app"],
+      ["U", "Project settings (so far)"],
     ],
   },
   "web-remote-platform": {

@@ -206,9 +206,9 @@ If the work turns out to need a spec change, it becomes a change.
 
 ## 7. Spec init
 
-Initialising or regenerating the durable docs is a **change of kind
-`spec-init`**, offered when a project is added and available any time as "Init
-specs".
+Initialising or regenerating the durable docs is a **spec-init change** (a
+change has no kind; see `change-lifecycle`), offered once when a project is
+added and available any time as "Init specs" in the project settings.
 
 - Template context: investigate the current codebase and write product,
   constraints, glossary, decisions and capability specs; existing specs
