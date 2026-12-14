@@ -24,11 +24,11 @@ Blocked by: none
 
 Blocked by: 1, 3
 
-- [ ] 4.1 `domain/tuning/types.ts` (every tuning domain type), `targets.ts` and `policy.ts` (seeds, validation `invalid-targets` / `invalid-policy` with field issues); export `effortBand` and `tierCutPointsOf`
-- [ ] 4.2 `domain/tuning/samples.ts` and `creation.ts`: tier samples, effort samples per (session, phase segment), creation-to-first-milestone pairs, raised and lowered shares and gap per role (decider-tuning › Tier window, Effort window per phase segment)
-- [ ] 4.3 `domain/tuning/mix.ts`: realised mix, frontier share over frontier-offered samples, band check, distance, mean rank, shifted pairs, rules-fallback and no-op shares (› Realised mix and band)
-- [ ] 4.4 `domain/tuning/position.ts`: new effort and tier cut sets from the position rule, `frontierMin` kept below `minWindow` frontier-offered samples, anchor bounds (› New cut points by the position rule, › Anchor and drift stop)
-- [ ] 4.5 `domain/tuning/margin.ts`: flip-flop share, rise with rounding, revert check over post-rise decisions (› Lowering margin tuned on flip-flops)
+- [x] 4.1 `domain/tuning/types.ts` (every tuning domain type), `targets.ts` and `policy.ts` (seeds, validation `invalid-targets` / `invalid-policy` with field issues); export `effortBand` and `tierCutPointsOf`
+- [x] 4.2 `domain/tuning/samples.ts` and `creation.ts`: tier samples, effort samples per (session, phase segment), creation-to-first-milestone pairs, raised and lowered shares and gap per role (decider-tuning › Tier window, Effort window per phase segment)
+- [x] 4.3 `domain/tuning/mix.ts`: realised mix, frontier share over frontier-offered samples, band check, distance, mean rank, shifted pairs, rules-fallback and no-op shares (› Realised mix and band)
+- [x] 4.4 `domain/tuning/position.ts`: new effort and tier cut sets from the position rule, `frontierMin` kept below `minWindow` frontier-offered samples, anchor bounds (› New cut points by the position rule, › Anchor and drift stop)
+- [x] 4.5 `domain/tuning/margin.ts`: flip-flop share, rise with rounding, revert check over post-rise decisions (› Lowering margin tuned on flip-flops)
 
 ## 5. Tuning domain: guard and step plan
 
