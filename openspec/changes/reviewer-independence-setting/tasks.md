@@ -25,10 +25,10 @@ Blocked by: none
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 Add `appSettings: { reviewerIndependence(): Promise<boolean> }` to `SessionPoolDeps` (`packages/session-pool/src/server/deps.ts`) and a settable fake in the testbed (`src/testing/testbed.ts`)
-- [ ] 4.2 In `decideLaunch`/`decideAmong` read it once per decision (a rejected read → `false` and a `logger.warn`), pass it to the rules closure and to `DecisionContext` (`server/launch-decision.ts`)
-- [ ] 4.3 Tests first in `server/launch.test.ts`: the next decision uses the changed setting and the first session keeps its model; a failed read counts as off with a warning; the rules fallback honours the setting
-- [ ] 4.4 Bind `appSettings.reviewerIndependence` to `AppSettingsService.get()` in `apps/web/src/lib/server/composition/wire-sessions.ts`, with a composition test that a changed app setting reaches the next decision (`tests/web/composition/`)
+- [x] 4.1 Add `appSettings: { reviewerIndependence(): Promise<boolean> }` to `SessionPoolDeps` (`packages/session-pool/src/server/deps.ts`) and a settable fake in the testbed (`src/testing/testbed.ts`)
+- [x] 4.2 In `decideLaunch`/`decideAmong` read it once per decision (a rejected read → `false` and a `logger.warn`), pass it to the rules closure and to `DecisionContext` (`server/launch-decision.ts`)
+- [x] 4.3 Tests first in `server/launch.test.ts`: the next decision uses the changed setting and the first session keeps its model; a failed read counts as off with a warning; the rules fallback honours the setting
+- [x] 4.4 Bind `appSettings.reviewerIndependence` to `AppSettingsService.get()` in `apps/web/src/lib/server/composition/wire-sessions.ts`, with a composition test that a changed app setting reaches the next decision (`tests/web/composition/`)
 
 ## 5. Design docs
 
