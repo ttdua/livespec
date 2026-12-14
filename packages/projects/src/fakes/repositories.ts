@@ -52,6 +52,10 @@ export class InMemoryRepositories {
         this.projectHistory.get(id)?.push(copy(history));
         return ok(undefined);
       },
+      remove: async (id) => {
+        this.projectHistory.delete(id);
+        return this.projects.delete(id);
+      },
       history: async (id: ProjectId) =>
         copy([...(this.projectHistory.get(id) ?? [])].toSorted((a, b) => b.version - a.version)),
       list: async () =>
