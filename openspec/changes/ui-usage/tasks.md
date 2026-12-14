@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the `agent` grouping to `USAGE_GROUPINGS` and `groupKey` (`packages/usage/src/domain/group-key.ts`) with a test for "Group by agent"
-- [ ] 1.2 Add optional `stackBy` to `aggregate` (`packages/usage/src/domain/aggregate.ts`): sub-rows in `stack`, built in the same pass; tests for "Days stacked by provider", "No stack without stackBy" and a property test "Rows equal the sum of their sub-rows" next to `aggregate-sum.test.ts`
-- [ ] 1.3 Accept `stackBy` in `CostsQuery` and `UsageReports.costs` (`packages/usage/src/server/usage-reports.ts`) with a test "Costs report stacks by a second grouping"; export the new types from `packages/usage/src/index.ts`
+- [x] 1.1 Add the `agent` grouping to `USAGE_GROUPINGS` and `groupKey` (`packages/usage/src/domain/group-key.ts`) with a test for "Group by agent"
+- [x] 1.2 Add optional `stackBy` to `aggregate` (`packages/usage/src/domain/aggregate.ts`): sub-rows in `stack`, built in the same pass; tests for "Days stacked by provider", "No stack without stackBy" and a property test "Rows equal the sum of their sub-rows" next to `aggregate-sum.test.ts`
+- [x] 1.3 Accept `stackBy` in `CostsQuery` and `UsageReports.costs` (`packages/usage/src/server/usage-reports.ts`) with a test "Costs report stacks by a second grouping"; export the new types from `packages/usage/src/index.ts`
 
 ## 2. Shared remote error mapping
 
