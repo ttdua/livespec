@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `EFFORT_TRIGGER_KINDS`, `MILESTONE_KINDS`, `EffortTriggerKind`, `EffortTrigger` (`kind`, `id`, `text`) and `isMilestoneKind` in `packages/decider-system-one/src/domain/triggers.ts`, exported from the package root
-- [ ] 1.2 Extend `encodeDeciderContext` / `decodeDeciderContext` (`domain/context.ts`) with `triggers` (`kind`, `text`), cutting texts to 2000 characters and keeping the latest 20; a malformed or missing `triggers` decodes to none; `server/requests.ts` passes `triggers: []` for now
-- [ ] 1.3 Send `triggers` in the effort wire state (`domain/wire.ts`), none in the session wire; tests for *Effort request carries the batch* (wire part) and *Trigger text and count are bounded* (context part)
+- [x] 1.1 Add `EFFORT_TRIGGER_KINDS`, `MILESTONE_KINDS`, `EffortTriggerKind`, `EffortTrigger` (`kind`, `id`, `text`) and `isMilestoneKind` in `packages/decider-system-one/src/domain/triggers.ts`, exported from the package root
+- [x] 1.2 Extend `encodeDeciderContext` / `decodeDeciderContext` (`domain/context.ts`) with `triggers` (`kind`, `text`), cutting texts to 2000 characters and keeping the latest 20; a malformed or missing `triggers` decodes to none; `server/requests.ts` passes `triggers: []` for now
+- [x] 1.3 Send `triggers` in the effort wire state (`domain/wire.ts`), none in the session wire; tests for *Effort request carries the batch* (wire part) and *Trigger text and count are bounded* (context part)
 
 ## 2. Decision trigger records and storage (decider-system-one)
 
