@@ -304,3 +304,25 @@ test("saving the app config traces the call but records no DSN", async () => {
     await ingest.stop();
   }
 });
+
+const SKILLS = "src/lib/features/settings/remote/skills.remote.ts";
+
+test("the skill library query is traced under its function name", async () => {
+  const ingest = await startFakeIngest();
+  const server = await launchServer({ LIVESPEC_TELEMETRY_DSN: ingest.dsn });
+  try {
+    const url = remoteUrl(server.base, SKILLS, "getSkillLibrary");
+    expect((await jsonRecord(await fetch(url))).type).toBe("result");
+    await server.stop();
+
+    const items = itemsOf(ingest.envelopes());
+    const names = transactions(items).map((i) => i.payload.transaction);
+    expect(
+      remoteSpan(items, url, `remote:${SKILLS}/getSkillLibrary`),
+      names.join(", "),
+    ).toMatchObject({ op: "http.server.remote", status: "ok" });
+  } finally {
+    await server.dispose();
+    await ingest.stop();
+  }
+});
