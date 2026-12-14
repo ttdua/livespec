@@ -145,7 +145,7 @@ The adapter SHALL map Gitea answers to `ForgeErrorCode`s: no answer, a timeout o
 - **THEN** the failure message shows `***` in place of the token
 
 ### Requirement: Gitea repository list
-The adapter SHALL list the repositories the account can reach from `/user/repos`, with the connection's host as the `RepoRef` host and the default branch and visibility of each repository.
+The adapter SHALL list the repositories the account can reach from `/user/repos`, with the connection's host as the `RepoRef` host and the default branch, visibility and permissions of each repository. `permissions.push` SHALL be the repository's `permissions.push`; `permissions.issues` SHALL be `true` when the repository has `has_issues` `true` and its `permissions.push` or `permissions.admin` is `true`. A repository answer without `permissions` SHALL be listed with both permissions `false`.
 
 #### Scenario: Repositories span pages
 - **WHEN** the repositories are answered in two pages, the first with a `rel="next"` link
@@ -154,6 +154,14 @@ The adapter SHALL list the repositories the account can reach from `/user/repos`
 #### Scenario: Repository list is capped
 - **WHEN** the repositories are answered in eleven pages, each with a `rel="next"` link
 - **THEN** ten pages are requested and the list holds their repositories
+
+#### Scenario: Permissions are mapped
+- **WHEN** `/user/repos` answers `acme/api` with `has_issues` `true` and `permissions` `{ push: true }`, `acme/wiki` with `has_issues` `false` and `{ push: true }`, and `acme/site` with `has_issues` `true` and `{ push: false, admin: false, pull: true }`
+- **THEN** `acme/api` has push and issues `true`, `acme/wiki` has push `true` and issues `false`, and `acme/site` has both `false`
+
+#### Scenario: Missing permissions object
+- **WHEN** a repository in the answer has no `permissions` field
+- **THEN** it is listed with push and issues `false`
 
 ### Requirement: Gitea issue reads
 The adapter SHALL list a repository's open issues, search open and closed issues with exactly one request per call (at most 50 hits, issues of that repository only), and read an issue with all its comments. Pull requests MUST NOT appear in lists or searches, and reading a pull request's number as an issue SHALL fail with `not-found`.
