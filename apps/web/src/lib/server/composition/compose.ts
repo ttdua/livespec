@@ -36,6 +36,7 @@ import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mc
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
+import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -53,11 +54,12 @@ import {
   DeciderStoreToken,
   PacksToken,
   RetentionSweepToken,
+  ShapingsToken,
   VerifyRunnerToken,
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
-import { wireApp } from "./wire.ts";
+import { startEffects, wireApp } from "./wire.ts";
 import { startRequests } from "./wire-requests.ts";
 import { startSessions } from "./wire-sessions.ts";
 
@@ -139,6 +141,7 @@ export async function composeApp(
       verifyMigrations,
       changesMigrations,
       sessionsMigrations,
+      shapingsMigrations,
       requestsMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -194,6 +197,8 @@ export async function composeApp(
       await installBundledPacks(scope.resolve(PacksToken));
       await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
+      await startEffects(scope);
+      await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
       startRequests(scope);

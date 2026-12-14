@@ -1,0 +1,90 @@
+import type { ModuleMigrations } from "@livespec/store";
+import { sql } from "kysely";
+
+export const shapingsMigrations: ModuleMigrations = {
+  module: "shapings",
+  migrations: {
+    "202612210000_shapings_create_tables": {
+      up: async (trx) => {
+        await sql`
+          create table shaping (
+            id text primary key,
+            project_id text not null,
+            title text not null,
+            stage text not null,
+            round integer not null,
+            review_request_id text,
+            pack_id text not null,
+            workflow_pack_version_id text not null,
+            pack_number integer not null,
+            brief text,
+            outcome text,
+            decline_reason text,
+            opened_at integer not null,
+            activated_at integer,
+            closed_at integer,
+            updated_at integer not null,
+            version integer not null,
+            idempotency_key text
+          )
+        `.execute(trx);
+        await sql`
+          create unique index shaping_key_unique on shaping (project_id, idempotency_key)
+        `.execute(trx);
+        await sql`create index shaping_stage on shaping (stage, opened_at, id)`.execute(trx);
+        await sql`
+          create table shaping_source (
+            shaping_id text not null references shaping (id),
+            seq integer not null,
+            kind text not null,
+            ref text not null,
+            version text not null,
+            title text,
+            added_at integer not null,
+            primary key (shaping_id, seq)
+          )
+        `.execute(trx);
+        await sql`
+          create table shaping_related_issue (
+            shaping_id text not null references shaping (id),
+            number integer not null,
+            title text not null,
+            state text not null,
+            reason text not null,
+            primary key (shaping_id, number)
+          )
+        `.execute(trx);
+        await sql`
+          create table shaping_finding (
+            shaping_id text not null references shaping (id),
+            seq integer not null,
+            claim text not null,
+            status text not null,
+            evidence text not null,
+            round integer not null,
+            recorded_at integer not null,
+            primary key (shaping_id, seq)
+          )
+        `.execute(trx);
+        await sql`
+          create table shaping_step (
+            shaping_id text not null references shaping (id),
+            seq integer not null,
+            kind text not null,
+            at integer not null,
+            actor text not null,
+            round integer not null,
+            detail text,
+            primary key (shaping_id, seq)
+          )
+        `.execute(trx);
+        await sql`
+          create table shaping_board (
+            project_id text primary key,
+            version integer not null
+          )
+        `.execute(trx);
+      },
+    },
+  },
+};

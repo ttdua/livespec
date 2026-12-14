@@ -15,6 +15,7 @@ import type {
   DecidersTables,
 } from "@livespec/decider-system-one/server";
 import type { ChangesService, ChangesTables } from "@livespec/changes";
+import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
@@ -44,7 +45,7 @@ import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import type { McpOrigin, SessionPool } from "@livespec/session-pool/server";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
-import type { openStore, OutboxTables } from "@livespec/store";
+import type { EffectDispatcher, openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 import type {
   RetentionSweep,
@@ -72,6 +73,7 @@ export type AppDatabase = OutboxTables &
   VerifyTables &
   ChangesTables &
   SessionsTables &
+  ShapingsTables &
   RequestsTables;
 
 /** The app database handle, as returned by `openStore`. */
@@ -114,6 +116,8 @@ export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
 export const ChangesToken = token<ChangesService>("Changes");
+export const ShapingsToken = token<ShapingsService>("Shapings");
+export const EffectDispatcherToken = token<EffectDispatcher>("EffectDispatcher");
 export const PacksToken = token<PacksService>("Packs");
 export const McpLibraryToken = token<McpLibrary>("McpLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");

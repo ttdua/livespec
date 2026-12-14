@@ -25,6 +25,7 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
+import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { file, skillMd } from "@livespec/skills/testing";
 import { createTestStore } from "@livespec/store/testing";
@@ -62,6 +63,7 @@ const MODULES = [
   dialogsMigrations,
   changesMigrations,
   requestsMigrations,
+  shapingsMigrations,
 ];
 
 const S1 = idOf("session", "s-1");
