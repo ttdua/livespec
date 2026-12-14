@@ -7,7 +7,7 @@
 
 **Change**: `agent-runtime-catalog`
 **Finalized at**: `2026-12-14 11:41` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/agent-runtime-catalog`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/179`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/179#issuecomment-7697678665)
 
 ---
 
@@ -49,4 +49,4 @@
 
 ## Next step
 
-Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI). That single merge lands implementation and archive into main. Then run `wt remove agent-runtime-catalog` from the main worktree.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI). That single merge lands the implementation and the archive into main. Then run `wt remove agent-runtime-catalog` from the main worktree.
