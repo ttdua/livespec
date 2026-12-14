@@ -16,7 +16,7 @@
 - **Branch**: `change/agent-profiles`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR at push time; see PR comment below)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/172`
 
 ---
 
@@ -31,7 +31,7 @@ Deviation from the schema's step 6: the worktree lives outside the paths the gen
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -58,4 +58,4 @@ Deviation from the schema's step 6: the worktree lives outside the paths the gen
 
 ## Next step
 
-Open the PR (or wait for code review if one is opened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
