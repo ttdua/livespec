@@ -1,7 +1,6 @@
 import type { DialogKind } from "#lib/features/dialogs/index.ts";
-import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
-import type { UsageReports } from "@livespec/usage";
-import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { UiAdapters } from "#lib/server/composition/compose.ts";
+import type { HolderSource } from "@livespec/packs";
 
 /** Development dialog kinds; client-safe, chosen at build time through `#dev-extensions`. */
 export interface DevExtensions {
@@ -10,9 +9,8 @@ export interface DevExtensions {
 
 /** Development adapters for the dev composer; server-only, chosen through `#dev-adapters`. */
 export interface DevAdapters {
-  adapters(): {
-    dialogItemSources?: DialogItemSources;
-    attention?: AttentionSource;
-    decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  adapters(): UiAdapters & {
+    /** Work that holds a project's workflow pack; goes to `composeApp`'s `holderSources`. */
+    holderSources?: readonly HolderSource[];
   };
 }

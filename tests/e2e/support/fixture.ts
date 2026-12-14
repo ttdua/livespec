@@ -7,6 +7,12 @@ const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
 const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
+export type SettingsVariant =
+  | "skills-imported"
+  | "skill-changed"
+  | "spec-init-available"
+  | "dsn-stored";
+
 /** The argument shapes the remote functions take; all survive Playwright's evaluate serialisation. */
 type DraftValue = Record<string, string | number>;
 type RemoteArg =
@@ -15,6 +21,7 @@ type RemoteArg =
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
   | { days: number }
+  | { rows?: 1 | 20; variant?: SettingsVariant }
   | { window: string; timeZone: string; groupBy: string };
 
 interface RemoteCall {
@@ -211,4 +218,27 @@ export async function getUsageCostsStatus(
     },
     { module: USAGE, arg },
   );
+}
+
+const seededSettingsSchema = v.object({
+  projectId: v.string(),
+  heldProjectId: v.string(),
+  skillFolders: v.object({ pair: v.string(), empty: v.string(), outside: v.string() }),
+  servers: v.array(v.string()),
+});
+
+export type SeededSettings = v.InferOutput<typeof seededSettingsSchema>;
+
+export async function seedSettings(
+  page: Page,
+  options: { rows?: 1 | 20; variant?: SettingsVariant } = {},
+): Promise<SeededSettings> {
+  await ensureApp(page);
+  const json = await callRemote(page, REMOTE, "seedSettings", options);
+  return v.parse(seededSettingsSchema, JSON.parse(v.parse(v.string(), json)));
+}
+
+/** Total read calls the settings services served since the last reset. */
+export async function settingsCalls(page: Page): Promise<number> {
+  return v.parse(v.number(), await callRemote(page, REMOTE, "settingsCalls"));
 }

@@ -34,6 +34,8 @@ import { usageMigrations, type UsageReports } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
+import type { McpProbe, SecretSource } from "@livespec/mcp-library";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations } from "@livespec/shapings";
@@ -62,7 +64,21 @@ import {
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startRequests } from "./wire-requests.ts";
+import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+
+/** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
+export type UiAdapters = {
+  dialogItemSources?: DialogItemSources;
+  attention?: AttentionSource;
+  decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  /** Replaces the MCP secret source and/or probe. */
+  mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
+  /** Extra folders skill folder sources may read from, besides home. */
+  skillFolderRoots?: readonly string[];
+  specInit?: SpecInit;
+  decorateSettingsServices?: SettingsDecorators;
+};
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
 const APP_GIT_IDENTITY = {
@@ -102,11 +118,7 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
-    ui?: {
-      dialogItemSources?: DialogItemSources;
-      attention?: AttentionSource;
-      decorateUsageReports?: (reports: UsageReports) => UsageReports;
-    };
+    ui?: UiAdapters;
   },
 ): Promise<Scope> {
   const err = deps.err ?? processOutput.err;
@@ -180,22 +192,31 @@ export async function composeApp(
       linker: fsDependencyLinker,
       knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
       mcpLibrary: {
-        secrets: envThenKeychain({
-          env: deps.env,
-          keychain: deps.keychain ?? bunKeychain,
-          logger,
-        }),
+        secrets:
+          deps.ui?.mcpLibrary?.secrets ??
+          envThenKeychain({ env: deps.env, keychain: deps.keychain ?? bunKeychain, logger }),
+        ...(deps.ui?.mcpLibrary?.probe === undefined ? {} : { probe: deps.ui.mcpLibrary.probe }),
       },
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
       agentTelemetryEnv: piAcpEnv(settings),
-      skills: { root: join(config.dataDir, "skills"), home: deps.home },
+      skills: {
+        root: join(config.dataDir, "skills"),
+        home: deps.home,
+        ...(deps.ui?.skillFolderRoots === undefined
+          ? {}
+          : { folderRoots: deps.ui.skillFolderRoots }),
+      },
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
+      ...(deps.ui?.decorateSettingsServices === undefined
+        ? {}
+        : { decorateSettingsServices: deps.ui.decorateSettingsServices }),
       ...(deps.ui?.decorateUsageReports === undefined
         ? {}
         : { decorateUsageReports: deps.ui.decorateUsageReports }),
