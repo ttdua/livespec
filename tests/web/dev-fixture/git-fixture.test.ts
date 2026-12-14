@@ -32,7 +32,8 @@ describe("git fixture", () => {
     fx.release();
     const result = await pending;
     expect(result.ok).toBe(true);
-    expect(seen.at(-2)).toBe(100);
+    expect(seen[0]).toBe(40);
+    expect(seen).toContain(100);
   });
 
   test("abort while paused ends failed with details.cancelled", async () => {

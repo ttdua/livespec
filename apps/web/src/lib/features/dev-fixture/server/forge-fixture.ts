@@ -35,7 +35,7 @@ export interface ForgeFixture {
   seedAccounts(a: {
     github: readonly string[];
     gitea: readonly string[];
-    ghFails?: string | undefined;
+    ghFails?: ForgeErrorCode | undefined;
   }): void;
   /** The scopes the account's token reports; unset → everything required. */
   setScopes(ref: AccountRef, scopes: readonly string[]): void;
@@ -47,19 +47,6 @@ export interface ForgeFixture {
   /** Swaps the inner fakes for fresh ones and forgets every seed. */
   reset(): void;
 }
-
-const FORGE_ERROR_CODES: readonly ForgeErrorCode[] = [
-  "not-found",
-  "unauthorized",
-  "conflict",
-  "invalid",
-  "rate-limited",
-  "unavailable",
-];
-
-/** Unknown codes read as `unavailable`: a seeded failure must still be a failure. */
-export const forgeErrorCode = (code: string): ForgeErrorCode =>
-  FORGE_ERROR_CODES.find((c) => c === code) ?? "unavailable";
 
 type Account = { host: string; user: string; token: string };
 
@@ -175,8 +162,12 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
       user: name,
       token: `tok-${name}`,
     }));
+    // Replace, not accumulate: a second seed starts from nothing.
+    s.accounts.clear();
+    s.refByToken.clear();
+    s.gh = new FakeGhCli();
     s.gh.setAccounts(a.github.map((user) => ({ host: GITHUB_HOST, user })));
-    s.ghFailure = a.ghFails === undefined ? undefined : forgeErrorCode(a.ghFails);
+    s.ghFailure = a.ghFails;
     if (s.ghFailure !== undefined) s.gh.failList(s.ghFailure);
     s.tea.set(logins);
     for (const user of a.github) {

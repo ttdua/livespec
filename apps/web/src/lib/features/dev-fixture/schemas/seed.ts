@@ -1,5 +1,6 @@
 import {
   array,
+  literal,
   boolean,
   maxLength,
   minLength,
@@ -9,17 +10,10 @@ import {
   picklist,
   pipe,
   regex,
+  union,
   string,
 } from "valibot";
-
-const FORGE_ERROR_CODES = [
-  "not-found",
-  "unauthorized",
-  "conflict",
-  "invalid",
-  "rate-limited",
-  "unavailable",
-] as const;
+import { FORGE_ERROR_CODES, GIT_ERROR_CODES } from "./codes.ts";
 
 const name = pipe(string(), regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/), maxLength(60));
 const text = pipe(string(), minLength(1), maxLength(200));
@@ -51,7 +45,12 @@ export const seedRepositoriesSchema = object({
 });
 
 export const seedCloneSchema = object({
-  behaviour: pipe(string(), regex(/^(succeed|existing|fail:[a-z-]+|pause-at:\d{1,3})$/)),
+  behaviour: union([
+    literal("succeed"),
+    literal("existing"),
+    picklist(GIT_ERROR_CODES.map((code) => `fail:${code}` as const)),
+    pipe(string(), regex(/^pause-at:\d{1,3}$/)),
+  ]),
 });
 
 export const seedOrchestratorModelSchema = object({ modelId: text });

@@ -9,14 +9,17 @@ import {
   type WorkingFile,
 } from "@livespec/contracts";
 import { InMemoryGit } from "@livespec/contracts/fakes";
+import { GIT_ERROR_CODES } from "../schemas/codes.ts";
 
 export type CloneBehaviour = "succeed" | "existing" | `fail:${GitErrorCode}` | `pause-at:${number}`;
 
-/** Narrows a validated behaviour string; `fail:` codes outside `GitErrorCode` read as `failed`. */
+/** Narrows a behaviour the seed schema accepted; anything else is a programming error. */
 export function parseBehaviour(text: string): CloneBehaviour {
   if (text === "succeed" || text === "existing") return text;
   if (text.startsWith("pause-at:")) return `pause-at:${Number(text.slice("pause-at:".length))}`;
-  return `fail:${failCode(text.slice("fail:".length))}`;
+  const code = GIT_ERROR_CODES.find((c) => `fail:${c}` === text);
+  if (code === undefined) throw new Error(`unknown clone behaviour ${text}`);
+  return `fail:${code}`;
 }
 
 export interface GitFixture {
@@ -45,19 +48,11 @@ function suffixOf(dir: string): string | undefined {
   return /\/([^/]+\/[^/]+)\/?$/.exec(dir)?.[1];
 }
 
-const GIT_CODES: readonly GitErrorCode[] = [
-  "not-found",
-  "exists",
-  "dirty",
-  "conflict",
-  "not-fast-forward",
-  "rejected",
-  "nothing-to-commit",
-  "unauthorized",
-  "failed",
-];
-
-const failCode = (code: string): GitErrorCode => GIT_CODES.find((c) => c === code) ?? "failed";
+const failCodeOf = (behaviour: string): GitErrorCode => {
+  const code = GIT_ERROR_CODES.find((c) => `fail:${c}` === behaviour);
+  if (code === undefined) throw new Error(`unknown clone behaviour ${behaviour}`);
+  return code;
+};
 
 type Behaviours = {
   behaviour: CloneBehaviour;
@@ -89,7 +84,7 @@ class FixtureGit implements GitPort {
     const s = this.#s;
     const { behaviour, inner } = s;
     if (behaviour.startsWith("fail:")) {
-      const code = failCode(behaviour.slice("fail:".length));
+      const code = failCodeOf(behaviour);
       return err(domainError(code, `fixture clone failed: ${code}`));
     }
     this.know(url);

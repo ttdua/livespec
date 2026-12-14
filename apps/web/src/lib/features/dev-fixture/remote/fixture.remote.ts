@@ -30,7 +30,6 @@ import {
   seedRepositoriesSchema,
 } from "../schemas/seed.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
-import { forgeErrorCode } from "../server/forge-fixture.ts";
 import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
 
@@ -118,10 +117,7 @@ export const seedAccounts = command(seedAccountsSchema, async (accounts) => {
 export const seedConnection = command(seedConnectionSchema, async (input) => {
   const { forge } = requireFixtures();
   forge.setScopes(input.ref, input.scopes);
-  forge.failCheck(
-    input.ref,
-    input.checkFails === undefined ? undefined : forgeErrorCode(input.checkFails),
-  );
+  forge.failCheck(input.ref, input.checkFails);
   const view = getRequestEvent().locals.scope.resolve(ConnectionsViewToken);
   if ((await view.list()).connections.some((c) => c.ref === input.ref)) return;
   const connected = await view.connect(input.ref);

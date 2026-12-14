@@ -37,6 +37,18 @@ describe("forge fixture", () => {
     expect(listed.ok).toBe(false);
   });
 
+  test("a second seedAccounts replaces the first", async () => {
+    const { forge } = setup();
+    forge.seedAccounts({ github: ["bob"], gitea: ["work"], ghFails: "unavailable" });
+    forge.seedAccounts({ github: ["amy"], gitea: [] });
+    const listed = await forge.adapters.gh.listAccounts();
+    expect(listed.ok && listed.value.map((a) => a.user)).toEqual(["amy"]);
+    expect(forge.accountOf("github:github.com:bob")).toBeUndefined();
+    expect(forge.accountOf("gitea:gitea.example.com:work")).toBeUndefined();
+    expect((await forge.adapters.tea.list()).length).toBe(0);
+    expect((await forge.adapters.gh.readToken("github.com", "bob")).ok).toBe(false);
+  });
+
   test("a token read is counted and returns tok-<user>", async () => {
     const { forge, counters } = setup();
     forge.seedAccounts({ github: ["bob"], gitea: [] });

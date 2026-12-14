@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { safeParse } from "valibot";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -12,7 +13,15 @@ import {
 } from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
 import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
 import {
+  seedAccountsSchema,
+  seedCloneSchema,
+  seedConnectionSchema,
+} from "../../../apps/web/src/lib/features/dev-fixture/schemas/seed.ts";
+import {
   AppSettingsToken,
+  GitToken,
+  GiteaForgeFactoryToken,
+  GithubForgeFactoryToken,
   CloneJobsToken,
   ConnectionsViewToken,
   EnvironmentProbeToken,
@@ -60,6 +69,33 @@ describe("fixture modes", () => {
     const adapters = devFixtureAdapters({});
     expect(Object.keys(adapters).toSorted()).toEqual(["attention", "dialogItemSources"]);
     expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(2);
+  });
+
+  test("flag off: the composed app binds the real forge factories and git", async () => {
+    const scope = await composeWith({});
+    const handles = fixtureHandles();
+    expect(scope.resolve(GithubForgeFactoryToken)).not.toBe(handles.forge.factories.github);
+    expect(scope.resolve(GiteaForgeFactoryToken)).not.toBe(handles.forge.factories.gitea);
+    expect(scope.resolve(GitToken)).not.toBe(handles.git.git);
+  });
+
+  test("flag on: the composed app binds the fixture factories and git", async () => {
+    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+    const handles = fixtureHandles();
+    expect(scope.resolve(GithubForgeFactoryToken)).toBe(handles.forge.factories.github);
+    expect(scope.resolve(GiteaForgeFactoryToken)).toBe(handles.forge.factories.gitea);
+    expect(scope.resolve(GitToken)).toBe(handles.git.git);
+  });
+
+  test("a seed naming an unknown failure code is refused by the schema", () => {
+    expect(safeParse(seedCloneSchema, { behaviour: "fail:bogus" }).success).toBe(false);
+    expect(safeParse(seedCloneSchema, { behaviour: "fail:unauthorized" }).success).toBe(true);
+    expect(safeParse(seedAccountsSchema, { github: [], gitea: [], ghFails: "bogus" }).success).toBe(
+      false,
+    );
+    expect(safeParse(seedConnectionSchema, { ref: "r", scopes: [], checkFails: "x" }).success).toBe(
+      false,
+    );
   });
 
   test("flag on: every override is present", () => {
