@@ -67,7 +67,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       tracedCommand(
         deps.tracer,
         "enqueue",
-        { "session.id": s, "input.class": input.class, "milestone.set": trigger !== undefined },
+        { "session.id": s, "input.class": input.class, "trigger.set": trigger !== undefined },
         () => enqueueInput(core, s, input, trigger),
       ),
     interrupt: (s) =>

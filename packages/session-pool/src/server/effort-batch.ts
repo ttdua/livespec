@@ -6,6 +6,7 @@ import { applyAsked, settleTriggers } from "./effort-apply.ts";
 import { askEffort, canChangeEffort, type Asked } from "./effort-ask.ts";
 import type { EffortBatch, LiveSession } from "./live-sessions.ts";
 import { ok } from "@livespec/contracts";
+import { firstOpenMilestone } from "./milestones.ts";
 import { tracedCommand } from "./traced.ts";
 
 /** The decider call of a batch; it never rejects, a failure keeps the level. */
@@ -75,6 +76,12 @@ function claimBatch(
     });
 }
 
+/** Whether a milestone is still open among the Inputs queued for the session. */
+async function hasOpenMilestone(core: PoolCore, rec: SessionRecord): Promise<boolean> {
+  const queued = await core.deps.queue.list({ sessionId: rec.id }, { states: ["queued"] });
+  return (await firstOpenMilestone(core, rec, queued)) !== undefined;
+}
+
 /**
  * Decides the triggers recorded so far at a step boundary (a finished tool call or a turn end).
  * Call under the session's chain; a running batch of the session is left alone.
@@ -95,6 +102,6 @@ export async function onStepBoundary(
     return;
   }
   // At a turn end an open milestone is decided next and absorbs the pending triggers.
-  if (turnEnded && (await core.deps.repo.pendingMilestone(id)) !== undefined) return;
+  if (turnEnded && (await hasOpenMilestone(core, rec))) return;
   claimBatch(core, rec, live, triggers);
 }

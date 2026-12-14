@@ -77,7 +77,8 @@ export async function askEffort(
   if (!decided.ok) return { decisionId: null };
   const choice = decided.value.value;
   const decisionId = decisionIdOf(decided.value.recordId);
-  return choice.noop || choice.level === current
+  // A replayed decision covered no new trigger: it must not move the level again.
+  return decided.value.replayed === true || choice.noop || choice.level === current
     ? { decisionId }
     : { level: choice.level, decisionId };
 }

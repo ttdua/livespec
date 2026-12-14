@@ -1,4 +1,4 @@
-import { ok } from "@livespec/contracts";
+import { ok, type Span } from "@livespec/contracts";
 import { isMilestoneKind } from "@livespec/decider-system-one";
 import type { Input } from "@livespec/inputs";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
@@ -53,7 +53,7 @@ async function decideMilestone(
   core: PoolCore,
   rec: SessionRecord,
   m: StoredTrigger,
-  span: Parameters<Parameters<typeof tracedCommand>[3]>[0],
+  span: Span,
 ): Promise<void> {
   const batch = [m, ...(await core.deps.repo.undecidedTriggers(rec.id))];
   if (rec.effort === null || rec.model === null) {
@@ -77,7 +77,7 @@ export async function applyMilestone(
   await tracedCommand(
     deps.tracer,
     "effort",
-    { "session.id": rec.id, "milestone.kind": m.trigger.kind },
+    { "session.id": rec.id, "trigger.kind": m.trigger.kind },
     async (span) => {
       await decideMilestone(core, settled, m, span);
       return ok(undefined);

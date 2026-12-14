@@ -182,7 +182,7 @@ describe("effort batch", () => {
     const input = await chat(id, "x", "chat:a");
     boundary(id);
     await until(async () => (await bed.repo.triggerOf(input.id))?.outcome === "kept");
-    expect(asked()).toBeLessThanOrEqual(0);
+    expect(asked()).toBe(0);
   });
 
   test("Flagged model triggers are settled as kept", async () => {
@@ -209,6 +209,56 @@ describe("effort batch", () => {
     expect((await bed.repo.triggerOf(second.id))?.decisionId).toBe(
       (await bed.repo.triggerOf(first.id))?.decisionId ?? "missing",
     );
+  });
+
+  test("A turn end decides triggers although an unreachable milestone row is open", async () => {
+    const id = await running();
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-gone" });
+    const input = await chat(id, "x", "chat:a");
+    const list = bed.deps.queue.list;
+    bed.deps.queue.list = async (scope, opts) =>
+      (await list(scope, opts)).filter((i) => i.id === input.id);
+    bed.port.finishTurn(id, USAGE);
+    await until(async () => (await bed.repo.triggerOf(input.id))?.outcome === "changed");
+    expect((await bed.repo.find(id))?.effort).toBe("high");
+  });
+
+  test("A repeated trigger id never re-applies the recorded level", async () => {
+    const id = await running();
+    answer("high");
+    const first = await enqueueOk(bed, id, "signal", "r1", { kind: "review-comment", id: "rc-1" });
+    boundary(id);
+    await until(async () => (await bed.repo.triggerOf(first.id))?.outcome === "changed");
+    await bed.repo.setEffort(id, "low");
+    let sets = 0;
+    const setEffort = bed.port.setEffort.bind(bed.port);
+    bed.port.setEffort = async (sid, effort) => {
+      sets += 1;
+      return setEffort(sid, effort);
+    };
+    const second = await enqueueOk(bed, id, "signal", "again", {
+      kind: "review-comment",
+      id: "rc-1",
+    });
+    boundary(id);
+    await until(async () => (await bed.repo.triggerOf(second.id))?.outcome !== null);
+    expect((await bed.repo.triggerOf(second.id))?.outcome).toBe("kept");
+    expect((await bed.repo.find(id))?.effort).toBe("low");
+    expect(sets).toBe(0);
+  });
+
+  test("Duplicate trigger ids in one step settle with one decision", async () => {
+    const id = await running();
+    answer("high");
+    const a = await enqueueOk(bed, id, "signal", "r", { kind: "review-comment", id: "rc-d" });
+    const b = await enqueueOk(bed, id, "signal", "r again", { kind: "review-comment", id: "rc-d" });
+    boundary(id);
+    await until(async () => (await bed.repo.triggerOf(b.id))?.outcome !== null);
+    const [ta, tb] = [await bed.repo.triggerOf(a.id), await bed.repo.triggerOf(b.id)];
+    expect(ta?.outcome).toBe("changed");
+    expect(tb?.decisionId).toBe(ta?.decisionId ?? "missing");
+    expect(asked()).toBe(1);
   });
 
   test("Same effort sends nothing", async () => {
