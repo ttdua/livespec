@@ -123,6 +123,15 @@ function createTx(trx: Trx): DocsTx {
         .execute();
       return rows.map(toVersion);
     },
+    async histories(p, itemIds) {
+      if (itemIds.length === 0) return [];
+      const rows = await versionRows(trx, p)
+        .where("docs_versions.item_id", "in", itemIds)
+        .orderBy("docs_versions.item_id")
+        .orderBy("docs_versions.version")
+        .execute();
+      return rows.map(toVersion);
+    },
     async ops(c) {
       const rows = await trx
         .selectFrom("docs_delta_ops")
