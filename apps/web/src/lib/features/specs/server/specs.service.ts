@@ -36,7 +36,8 @@ export function createSpecsService(deps: SpecsServiceDeps): SpecsService {
   return {
     async view(p) {
       const read = await readAll(deps, p);
-      return buildSpecsView(p, read.living, badgesFor(read));
+      const version = specsVersion(read.living, read.locks, read.open);
+      return buildSpecsView(p, read.living, badgesFor(read), version);
     },
     async version(p) {
       const [living, locks, open] = await Promise.all([

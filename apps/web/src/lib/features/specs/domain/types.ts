@@ -8,6 +8,15 @@ export type SpecKind =
   | "spec-term"
   | "spec-decision";
 
+export const SPEC_KINDS: readonly SpecKind[] = [
+  "spec-capability",
+  "spec-requirement",
+  "spec-product",
+  "spec-constraints",
+  "spec-term",
+  "spec-decision",
+];
+
 export const docKindOf: Record<SpecKind, DocKind> = {
   "spec-capability": "capability",
   "spec-requirement": "requirement",
@@ -49,6 +58,8 @@ export type DecisionRow = Readonly<{
 
 export type SpecsView = Readonly<{
   projectId: string;
+  /** `specsVersion` of the reads this view was built from. */
+  version: string;
   capabilities: readonly CapabilityRow[];
   product: TextRow | null;
   constraints: TextRow | null;

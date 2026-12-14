@@ -1,4 +1,5 @@
 import { getSpecs, watchSpecs } from "../remote/specs.remote.ts";
+import { viewIsStale } from "../domain/refresh.ts";
 import type { SpecsView } from "../domain.ts";
 
 export interface SpecsHook {
@@ -6,20 +7,27 @@ export interface SpecsHook {
   loaded(): Promise<SpecsView>;
 }
 
+/** Refreshes the query when its view was read at a different docs version than `live`. */
+async function refreshIfStale(query: ReturnType<typeof getSpecs>, live: string): Promise<void> {
+  try {
+    const view = await query;
+    if (viewIsStale(view.version, live)) await query.refresh();
+  } catch {
+    // An unknown project rejects `loaded()` already; nothing to refresh.
+  }
+}
+
 class SpecsState implements SpecsHook {
   readonly #view: ReturnType<typeof getSpecs>;
   readonly #live: ReturnType<typeof watchSpecs>;
-  #seen: string | undefined;
 
   constructor(id: () => string) {
     this.#view = $derived(getSpecs(id()));
     this.#live = $derived(watchSpecs(id()));
     $effect(() => {
-      const version = this.#live.current;
-      if (version === undefined) return;
-      const previous = this.#seen;
-      this.#seen = version;
-      if (previous !== undefined && previous !== version) void getSpecs(id()).refresh();
+      const live = this.#live.current;
+      if (live === undefined) return;
+      void refreshIfStale(getSpecs(id()), live);
     });
   }
 

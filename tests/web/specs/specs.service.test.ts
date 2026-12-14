@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { formatSpecDialogId } from "../../../apps/web/src/lib/features/specs/domain.ts";
-import { P, SEED, TIGHTEN, seedCapability, setup } from "./support.ts";
+import { P, SEED, TIGHTEN, scenario, seedCapability, setup } from "./support.ts";
 
 describe("SpecsService.view", () => {
   for (const n of [1, 20]) {
@@ -81,6 +81,27 @@ describe("SpecsService.item", () => {
     expect(req?.body.history.map((h) => [h.version, h.changeName])).toEqual([[1, "seed-docs"]]);
   });
 
+  test("a changed requirement lists newest first, named by requirement", async () => {
+    const s = setup();
+    const { cap, reqs } = await seedCapability(s, 1);
+    await s.write({
+      projectId: P,
+      changeId: TIGHTEN,
+      op: "change",
+      itemId: reqs[0]!,
+      content: { capabilityId: cap, name: "Req 1", text: "It SHALL more.", scenarios: [scenario] },
+    });
+    s.clock.set(new Date("2026-12-08T00:00:00Z"));
+    s.must(await s.docs.applyOnMerge(P, TIGHTEN));
+    const item = await s.service.item("spec-capability", P, cap);
+    const history = item?.body.history ?? [];
+    expect(history.map((h) => [h.itemTitle, h.version, h.changeName])).toEqual([
+      ["Req 1", 2, "tighten-limits"],
+      ["rate-limit", 1, "seed-docs"],
+      ["Req 1", 1, "seed-docs"],
+    ]);
+  });
+
   test("null for a missing doc, another project and a kind mismatch", async () => {
     const s = setup();
     const { cap } = await seedCapability(s, 1);
@@ -112,6 +133,14 @@ describe("SpecsService.item", () => {
     expect(Object.keys(a?.related ?? {})).toEqual(["Superseded by"]);
     expect(successor).toHaveLength(1);
     expect(Object.keys(b?.related ?? {})).toEqual(["Supersedes"]);
+  });
+});
+
+describe("SpecsService.view version", () => {
+  test("equals version() for the same reads", async () => {
+    const s = setup();
+    await seedCapability(s, 2);
+    expect((await s.service.view(P)).version).toBe(await s.service.version(P));
   });
 });
 

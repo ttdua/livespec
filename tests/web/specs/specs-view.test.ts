@@ -12,8 +12,9 @@ const rid = (id: string) => formatSpecDialogId(projectId, idOf("doc", id));
 
 describe("buildSpecsView", () => {
   test("an empty project has empty lists and null texts", () => {
-    expect(buildSpecsView(projectId, [], new Map())).toEqual({
+    expect(buildSpecsView(projectId, [], new Map(), "v")).toEqual({
       projectId: "p1",
+      version: "v",
       capabilities: [],
       product: null,
       constraints: null,
@@ -32,7 +33,7 @@ describe("buildSpecsView", () => {
       requirement({ id: idOf("doc", "r2"), capabilityId: rl.id, name: "Burst" }),
       requirement({ id: idOf("doc", "r3"), capabilityId: z.id }),
     ];
-    const view = buildSpecsView(projectId, items, new Map());
+    const view = buildSpecsView(projectId, items, new Map(), "v");
     expect(view.capabilities.map((c) => c.name)).toEqual(["rate-limit", "zeta"]);
     expect(view.capabilities[0]).toEqual({
       id: rid("rl"),
@@ -50,7 +51,7 @@ describe("buildSpecsView", () => {
       { id: idOf("doc", "pr"), kind: "product", version: 1, content: { text: "First\nSecond" } },
       { id: idOf("doc", "co"), kind: "constraints", version: 1, content: { text: "Only" } },
     ];
-    const view = buildSpecsView(projectId, items, new Map());
+    const view = buildSpecsView(projectId, items, new Map(), "v");
     expect(view.product).toEqual({ id: rid("pr"), firstLine: "First", badges: [] });
     expect(view.constraints?.firstLine).toBe("Only");
   });
@@ -60,7 +61,7 @@ describe("buildSpecsView", () => {
       term({ id: idOf("doc", "u"), term: "Unit", definition: "u" }),
       term({ id: idOf("doc", "c"), term: "Cap", definition: "c" }),
     ];
-    const view = buildSpecsView(projectId, items, new Map());
+    const view = buildSpecsView(projectId, items, new Map(), "v");
     expect(view.glossary.map((t) => t.term)).toEqual(["Cap", "Unit"]);
     expect(view.glossary[0]).toEqual({ id: rid("c"), term: "Cap", definition: "c", badges: [] });
   });
@@ -73,7 +74,7 @@ describe("buildSpecsView", () => {
       status: "superseded",
       supersededBy: d2.id,
     });
-    const view = buildSpecsView(projectId, [d2, d1], new Map());
+    const view = buildSpecsView(projectId, [d2, d1], new Map(), "v");
     expect(view.decisions.map((d) => [d.number, d.status, d.successorNumber])).toEqual([
       [1, "superseded", 2],
       [2, "accepted", null],
@@ -83,7 +84,7 @@ describe("buildSpecsView", () => {
   test("badges are attached to rows", () => {
     const t = term({ id: idOf("doc", "t") });
     const badge = { changeId: "c1", name: "a-change" };
-    const view = buildSpecsView(projectId, [t], new Map([[t.id, [badge]]]));
+    const view = buildSpecsView(projectId, [t], new Map([[t.id, [badge]]]), "v");
     expect(view.glossary[0]?.badges).toEqual([badge]);
   });
 });

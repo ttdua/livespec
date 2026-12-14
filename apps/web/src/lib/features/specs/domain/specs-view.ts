@@ -93,9 +93,11 @@ export function buildSpecsView(
   projectId: ProjectId,
   living: readonly DocItem[],
   badges: Badges,
+  version: string,
 ): SpecsView {
   return {
     projectId,
+    version,
     capabilities: capabilityRows(projectId, living, badges),
     product: textRow(
       projectId,
