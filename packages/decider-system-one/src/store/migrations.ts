@@ -4,6 +4,67 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
+    "202612230001_deciders_tuning_tables": {
+      up: async (trx) => {
+        await sql`
+          create table decider_tuning_targets (
+            mode text not null,
+            kind text not null,
+            shares text not null,
+            set_at text not null,
+            primary key (mode, kind)
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_tuning_policy (
+            id integer primary key check (id = 1),
+            policy text not null
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_tuning_state (
+            parameter text not null,
+            mode text not null,
+            state text not null,
+            primary key (parameter, mode)
+          )
+        `.execute(trx);
+        await sql`
+          create table decider_tuning_history (
+            id text primary key,
+            parameter text not null,
+            mode text not null,
+            cause text not null,
+            applied integer not null,
+            from_value text not null,
+            to_value text not null,
+            at text not null,
+            metrics text not null,
+            reverts_id text,
+            line text not null
+          )
+        `.execute(trx);
+        await sql`
+          create index decider_tuning_history_lookup
+          on decider_tuning_history (parameter, mode, at)
+        `.execute(trx);
+      },
+    },
+    "202612230000_deciders_tuning_columns": {
+      up: async (trx) => {
+        await sql`alter table decider_decisions add column mode text`.execute(trx);
+        await sql`alter table decider_decisions add column role text`.execute(trx);
+        await sql`alter table decider_decisions add column milestone_kind text`.execute(trx);
+        await sql`
+          create index decider_decisions_tuning
+          on decider_decisions (mode, occurred_at)
+        `.execute(trx);
+        await sql`
+          create index decider_decisions_session
+          on decider_decisions (session_id, occurred_at)
+        `.execute(trx);
+      },
+    },
     "202612200000_deciders_tier_params": {
       up: async (trx) => {
         await sql`

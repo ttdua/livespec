@@ -3,8 +3,17 @@ import { sql, type Kysely } from "kysely";
 import { EFFORT_SEED, validateParameters } from "../domain/effort-params.ts";
 import { TIER_SEED, validateTierParameters } from "../domain/tier-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
+import { POLICY_SEED, validatePolicy } from "../domain/tuning/policy.ts";
+import { TARGET_SEED, validateTargets } from "../domain/tuning/targets.ts";
 import type { DeciderStore } from "../server/ports.ts";
 import { decisionToRow, entryToRow, parametersToRow, tierParametersToRow } from "./rows.ts";
+import {
+  parseStoredHistory,
+  parseStoredPolicy,
+  parseStoredState,
+  parseStoredTarget,
+} from "./parse-tuning.ts";
+import { historyToRow, policyToRow, stateToRow, targetToRow } from "./tuning-rows.ts";
 import {
   parseStoredDecision,
   parseStoredEntry,
@@ -150,6 +159,16 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .values(TIER_SEED.map(tierParametersToRow))
         .onConflict((oc) => oc.column("mode").doNothing())
         .execute();
+      await db
+        .insertInto("decider_tuning_targets")
+        .values(TARGET_SEED.map((t) => targetToRow({ ...t, setAt: new Date(0) })))
+        .onConflict((oc) => oc.columns(["mode", "kind"]).doNothing())
+        .execute();
+      await db
+        .insertInto("decider_tuning_policy")
+        .values(policyToRow(POLICY_SEED))
+        .onConflict((oc) => oc.column("id").doNothing())
+        .execute();
     },
 
     async insertDecision(r) {
@@ -184,6 +203,153 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
         .orderBy(sql`rowid`)
         .execute();
       return rows.map(parseStoredDecision);
+    },
+
+    async listTuningDecisions(mode, limit) {
+      if (limit <= 0) return [];
+      // One snapshot, so the effort set matches the session window; join the caller's transaction.
+      const read = async (trx: Kysely<DecidersTables>) => {
+        const latestSessions = () =>
+          trx
+            .selectFrom("decider_decisions")
+            .selectAll()
+            .select(sql<number>`rowid`.as("row_id"))
+            .where("kind", "=", "session")
+            .where("mode", "=", mode)
+            .orderBy("occurred_at", "desc")
+            .orderBy(sql`rowid`, "desc")
+            .limit(limit);
+        const sessions = await latestSessions().execute();
+        const efforts = await trx
+          .selectFrom("decider_decisions")
+          .selectAll()
+          .select(sql<number>`rowid`.as("row_id"))
+          .where("kind", "=", "effort")
+          .where(
+            "session_id",
+            "in",
+            trx
+              .selectFrom(latestSessions().as("latest"))
+              .select("latest.session_id")
+              .where("latest.session_id", "is not", null),
+          )
+          .execute();
+        return [...sessions, ...efforts]
+          .toSorted((a, b) =>
+            a.occurred_at === b.occurred_at
+              ? a.row_id - b.row_id
+              : a.occurred_at < b.occurred_at
+                ? -1
+                : 1,
+          )
+          .map(parseStoredDecision);
+      };
+      return db.isTransaction ? read(db) : db.transaction().execute(read);
+    },
+
+    async getTargets() {
+      const rows = await db
+        .selectFrom("decider_tuning_targets")
+        .selectAll()
+        .orderBy("mode")
+        .orderBy("kind")
+        .execute();
+      return rows.map(parseStoredTarget);
+    },
+
+    async saveTargets(t) {
+      const valid = validateTargets(t);
+      if (!valid.ok) return valid;
+      const { mode, kind, ...fields } = targetToRow(t);
+      await db
+        .insertInto("decider_tuning_targets")
+        .values({ mode, kind, ...fields })
+        .onConflict((oc) => oc.columns(["mode", "kind"]).doUpdateSet(fields))
+        .execute();
+      return ok(undefined);
+    },
+
+    async getPolicy() {
+      const row = await db.selectFrom("decider_tuning_policy").selectAll().executeTakeFirst();
+      return row === undefined ? POLICY_SEED : parseStoredPolicy(row);
+    },
+
+    async savePolicy(p) {
+      const valid = validatePolicy(p);
+      if (!valid.ok) return valid;
+      const { id, ...fields } = policyToRow(p);
+      await db
+        .insertInto("decider_tuning_policy")
+        .values({ id, ...fields })
+        .onConflict((oc) => oc.column("id").doUpdateSet(fields))
+        .execute();
+      return ok(undefined);
+    },
+
+    async getTuningStates() {
+      const rows = await db
+        .selectFrom("decider_tuning_state")
+        .selectAll()
+        .orderBy("parameter")
+        .orderBy("mode")
+        .execute();
+      return rows.map(parseStoredState);
+    },
+
+    async listHistory(q) {
+      let query = db.selectFrom("decider_tuning_history").selectAll();
+      if (q.mode !== undefined) query = query.where("mode", "=", q.mode);
+      if (q.parameter !== undefined) query = query.where("parameter", "=", q.parameter);
+      const rows = await query
+        .orderBy("at", "desc")
+        // Kysely does not type SQLite's implicit rowid, hence the raw reference.
+        .orderBy(sql`rowid`, "desc")
+        .limit(Math.max(0, q.limit))
+        .execute();
+      return rows.map(parseStoredHistory);
+    },
+
+    async findHistory(id) {
+      const row = await db
+        .selectFrom("decider_tuning_history")
+        .selectAll()
+        .where("id", "=", id)
+        .executeTakeFirst();
+      return row === undefined ? undefined : parseStoredHistory(row);
+    },
+
+    async commitTuning(w) {
+      if (w.effort !== undefined) {
+        const valid = validateParameters(w.effort);
+        if (!valid.ok) return valid;
+      }
+      if (w.tier !== undefined) {
+        const valid = validateTierParameters(w.tier);
+        if (!valid.ok) return valid;
+      }
+      const write = async (trx: Kysely<DecidersTables>) => {
+        const inner = sqliteDeciderStore(trx);
+        if (w.effort !== undefined) await inner.saveParameters(w.effort);
+        if (w.tier !== undefined) await inner.saveTierParameters(w.tier);
+        if (w.entries.length > 0) {
+          await trx
+            .insertInto("decider_tuning_history")
+            .values(w.entries.map(historyToRow))
+            .execute();
+        }
+        for (const state of w.states) {
+          const { parameter, mode, ...fields } = stateToRow(state);
+          await trx
+            .insertInto("decider_tuning_state")
+            .values({ parameter, mode, ...fields })
+            .onConflict((oc) => oc.columns(["parameter", "mode"]).doUpdateSet(fields))
+            .execute();
+        }
+      };
+      // Join the caller's transaction when there is one.
+      if (db.isTransaction) await write(db);
+      else await db.transaction().execute(write);
+      return ok(undefined);
     },
   };
 }

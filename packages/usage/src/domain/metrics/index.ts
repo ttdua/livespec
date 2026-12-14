@@ -64,6 +64,7 @@ export function computeWorkflowMetrics(input: WorkflowMetricsInput): WorkflowMet
       records,
       attempts: facts.attempts,
       unitAttempts: input.unitAttempts,
+      reviews: facts.reviews,
       costOf,
     }),
     stuckCount: review.stuckCount,

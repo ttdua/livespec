@@ -18,6 +18,7 @@ import {
   sessionAnswer,
   sessionRequest,
   ref,
+  SESSION,
 } from "../testing/service-kit.ts";
 
 const rulesBuild: BuildModeDecision = { buildMode: "inline", reason: "rules" };
@@ -200,5 +201,37 @@ describe("build-mode and scoring", () => {
     k.decider("A").answerNext("scoring", scoringAnswer);
     const r = await k.list.scoreModel(scoringRequest, context());
     expect(r.ok && [r.value.value.tier, r.value.entry]).toEqual(["deep", "A"]);
+  });
+});
+
+describe("tuning fields", () => {
+  test("records keep mode, role and milestone kind", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", sessionAnswer);
+    await k.list.decideSession(
+      sessionRequest({ role: "implementer" }),
+      context({ mode: "budget" }),
+      () => rulesSession(),
+    );
+    k.decider("A").answerNext("effort", {
+      effort: "high",
+      reason: "r",
+      probabilities: { low: 0.1, medium: 0.2, high: 0.5, xhigh: 0.2 },
+    });
+    await k.list.decideEffort(
+      {
+        requestId: "req-e",
+        sessionId: SESSION,
+        currentEffort: "medium",
+        offeredEfforts: ["low"],
+        context: "",
+      },
+      context({ mode: "standard", milestone: { kind: "phase", id: "m-1" } }),
+    );
+    const [session, effort] = await k.store.listDecisions(CHANGE);
+    expect(session).toMatchObject({ kind: "session", mode: "budget", role: "implementer" });
+    expect(session?.milestoneKind).toBeUndefined();
+    expect(effort).toMatchObject({ kind: "effort", mode: "standard", milestoneKind: "phase" });
+    expect(effort?.role).toBeUndefined();
   });
 });

@@ -740,7 +740,7 @@ The root entry SHALL define every app event (app-level data, no project) as `{ i
 
 #### Scenario: App payloads
 - **WHEN** the app payload types are read
-- **THEN** `app.settings-changed` has `version` (the new app settings version) and `changed` (the names of the changed app settings); `pools.changed` has `scope` (`orchestrator` or `worker`) and optional `agentId` and `modelId` (the pool entry concerned); `forge.connection-changed` has `connectionKey` (the opaque forge connection key); `usage.settings-changed` has `changed` (the names of the changed usage settings: `priceOverride`, `modelAlias` or `retentionDays`)
+- **THEN** `app.settings-changed` has `version` (the new app settings version) and `changed` (the names of the changed app settings); `pools.changed` has `scope` (`orchestrator` or `worker`) and optional `agentId` and `modelId` (the pool entry concerned); `forge.connection-changed` has `connectionKey` (the opaque forge connection key); `usage.settings-changed` has `changed` (the names of the changed usage settings: `priceOverride`, `modelAlias` or `retentionDays`); `decider.tuned` has `parameter` (`effort-cuts`, `tier-cuts` or `lower-margin`), `mode` (`budget`, `standard` or `premium`), `cause` (`tune`, `revert`, `undo`, `user` or `drift`) and `line` (the display line of the change)
 
 #### Scenario: App events carry no project
 - **WHEN** an `app.settings-changed` sample is built with `id`, `type`, `occurredAt` and `payload`, and code reads `projectId` from an `AppEvent`
@@ -752,7 +752,7 @@ The root entry SHALL define every app event (app-level data, no project) as `{ i
 
 #### Scenario: App catalog is closed and complete
 - **WHEN** `APP_EVENT_TYPES` is read
-- **THEN** it lists exactly `app.settings-changed`, `pools.changed`, `forge.connection-changed` and `usage.settings-changed`, with no duplicates and none of them in `EVENT_TYPES`
+- **THEN** it lists exactly `app.settings-changed`, `pools.changed`, `forge.connection-changed`, `usage.settings-changed` and `decider.tuned`, with no duplicates and none of them in `EVENT_TYPES`
 
 #### Scenario: App handlers switch exhaustively
 - **WHEN** a function switches over `AppEvent["type"]` with an exhaustiveness check and one app event type is not handled
