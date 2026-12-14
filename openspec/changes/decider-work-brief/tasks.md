@@ -35,8 +35,8 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Failing tests in `domain/tuning/samples.test.ts`: older-rubric session decisions give no tier sample; a session whose decision has no rubric version gives no effort sample, its milestones included (decider-tuning scenarios)
-- [ ] 5.2 Filter by `rubricVersion === RUBRIC_VERSION` (absent = 0) in `tierSamples` and the effort window in `domain/tuning/samples.ts`
+- [x] 5.1 Failing tests in `domain/tuning/samples.test.ts`: older-rubric session decisions give no tier sample; a session whose decision has no rubric version gives no effort sample, its milestones included (decider-tuning scenarios)
+- [x] 5.2 Filter by `rubricVersion === RUBRIC_VERSION` (absent = 0) in `tierSamples` and the effort window in `domain/tuning/samples.ts`
 
 ## 6. Session pool: store, keep and send the brief
 
