@@ -7,7 +7,7 @@ import { answerPermission, nodePathResolver } from "./permissions.ts";
 import type { PermissionAsk } from "./protocol.ts";
 import { rig, until, type Rig } from "./test-support.ts";
 
-const ALL_OPTIONS = [
+const ALL_OPTIONS: { id: string; kind: "allow_always" | "allow_once" | "reject_once" }[] = [
   { id: "always", kind: "allow_always" },
   { id: "once", kind: "allow_once" },
   { id: "no", kind: "reject_once" },
@@ -230,5 +230,44 @@ describe("physical resolution of relative links and dot segments", () => {
     const { answer, update } = await decide(ask({ locations: [`${cwd}/missing/../x`] }));
     expect(answer).toEqual({ outcome: "selected", optionId: "no" });
     expect(update).toMatchObject({ decision: "denied", reason: "outside-worktree" });
+  });
+});
+
+describe("opencode reviewer over the adapter", () => {
+  const scripted = (dir: string, meta?: Record<string, unknown>) => ({
+    permissions: [
+      {
+        title: "Edit a",
+        kind: "edit" as const,
+        locations: [join(dir, "src", "a.ts")],
+        ...(meta === undefined ? {} : { meta }),
+        options: ALL_OPTIONS,
+      },
+    ],
+  });
+
+  async function run(meta?: Record<string, unknown>) {
+    const r = await rig((dir) => ({ defaultTurn: scripted(dir, meta) }), { command: "opencode" });
+    const id = idOf("session", "s1");
+    await r.sessions.create(r.request("s1", { role: "reviewer" }));
+    const updates = r.watch(id);
+    await r.sessions.deliver(id, { inputId: idOf("input", "i1"), text: "go" });
+    expect(await until(() => updates.some((u) => u.kind === "turn-ended"))).toBe(true);
+    const answers = r.received("permission-answer").map((a) => a.params);
+    const denied = updates.filter((u) => u.kind === "permission");
+    await r.dispose();
+    return { answers, denied };
+  }
+
+  test("opencode reviewer edit is denied and recorded", async () => {
+    const { answers, denied } = await run();
+    expect(answers).toEqual([{ outcome: "selected", optionId: "no" }]);
+    expect(denied).toMatchObject([{ decision: "denied", reason: "role-read-only" }]);
+  });
+
+  test("Agent's own subagent asks on the session", async () => {
+    const { answers, denied } = await run({ "opencode/child-session": { id: "c1" } });
+    expect(answers).toEqual([{ outcome: "selected", optionId: "no" }]);
+    expect(denied).toMatchObject([{ decision: "denied", reason: "role-read-only" }]);
   });
 });

@@ -9,8 +9,8 @@ import type {
   SessionUpdate,
 } from "@livespec/contracts";
 import type { TracePropagator } from "@livespec/telemetry";
-import { profileFor, type AgentProfile } from "../domain/profiles.ts";
-import { effortStep, modelStep, type OptionStep } from "./config.ts";
+import { accepts, type AgentProfile } from "../domain/profiles.ts";
+import { effortStep, modeStep, modelStep, type OptionStep } from "./config.ts";
 import { answerPermission } from "./permissions.ts";
 import {
   AcpRequestError,
@@ -20,6 +20,7 @@ import {
   type ConfigOption,
   type PathResolver,
   type RequestMeta,
+  type SessionModes,
 } from "./protocol.ts";
 import { SessionTurns } from "./turns.ts";
 import { ToolTitles, UpdateHub } from "./updates.ts";
@@ -79,6 +80,7 @@ export class LiveSession {
   #info: AgentInfo | undefined;
   #agentSessionId = "";
   #options: readonly ConfigOption[] = [];
+  #modes: SessionModes | undefined;
   #turns: SessionTurns | undefined;
   #replaying = false;
   #closed = false;
@@ -103,6 +105,7 @@ export class LiveSession {
       this.#info = info;
       this.#checkName(plan.profile, info);
       await this.#attach(plan, info, cwd);
+      await this.#applyMode(plan);
       await this.#select(plan.req);
       this.#turns = this.#newTurns(plan, info);
     } catch (error) {
@@ -174,8 +177,7 @@ export class LiveSession {
 
   #checkName(profile: AgentProfile, info: AgentInfo): void {
     if (info.name === undefined) return;
-    const reported = profileFor(info.name).name;
-    if (reported !== profile.name) {
+    if (!accepts(profile, info.name)) {
       this.#warn(`agent profile ${profile.name} chosen, but the agent reports ${info.name}`);
     }
   }
@@ -199,6 +201,7 @@ export class LiveSession {
       const opened = await beforeExit(this.#proc, this.#acp.newSession(params));
       this.#agentSessionId = opened.sessionId;
       this.#options = opened.configOptions;
+      this.#modes = opened.mode;
       return;
     }
     const via = info.resume ? "resume" : info.loadSession ? "load" : undefined;
@@ -214,8 +217,26 @@ export class LiveSession {
         this.#acp.resumeSession({ ...params, sessionId: plan.resumeId, via }),
       );
       this.#options = opened.configOptions;
+      this.#modes = opened.mode;
     } finally {
       this.#replaying = false;
+    }
+  }
+
+  /** Sets the profile's session mode for the role; the session opens without it with a warning. */
+  async #applyMode(plan: SessionPlan): Promise<void> {
+    const wanted = plan.profile.mode(plan.req.role);
+    const step = modeStep(this.#modes, wanted);
+    if (step.kind === "keep") return;
+    if (step.kind === "warn") return this.#warn(step.message);
+    try {
+      await beforeExit(this.#proc, this.#acp.setMode(this.#agentSessionId, step.modeId));
+    } catch (error) {
+      // A refusal leaves the session usable; only an exit fails setup.
+      if (!(error instanceof AcpRequestError) || error.code === undefined) throw error;
+      this.#warn(
+        `agent refused mode ${step.modeId}; keeping ${this.#modes?.current ?? "its mode"}`,
+      );
     }
   }
 

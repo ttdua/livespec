@@ -2,6 +2,7 @@ import {
   createChangeHolderSource,
   createChangesService,
   sqliteChangeRepositories,
+  type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
   type PhaseExitCheck,
@@ -92,6 +93,7 @@ import {
   fsSkillLinks,
   gitLinkExcludes,
 } from "@livespec/skills/server";
+import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
@@ -112,6 +114,7 @@ import {
   SqliteUsage,
   type PriceCatalog,
   type UsageDeps,
+  type UsageReports,
 } from "@livespec/usage";
 import {
   AccountDirectoryToken,
@@ -122,6 +125,7 @@ import {
   DialogDraftsToken,
   DialogItemSourcesToken,
   DurableDocsToken,
+  EffectDispatcherToken,
   EventBusToken,
   ForgeConnectionsToken,
   GitToken,
@@ -161,8 +165,9 @@ import { bindDeciders } from "./wire-deciders.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
+import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 
-export interface AppAdapters {
+export interface AppAdapters extends ShapingAdapters {
   store: Store;
   clock: Clock;
   ids: IdGenerator;
@@ -181,7 +186,7 @@ export interface AppAdapters {
   referenceSources?: readonly ItemSource<AppDatabase>[];
   /** Absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
-  /** Absent → `unavailable` answers from `read_forge`. */
+  /** Absent → `unavailable` answers from `read_forge` and the Shaping forge effects. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
   agentProbe?: AgentProbe;
@@ -201,7 +206,7 @@ export interface AppAdapters {
   telemetry?: DaemonTelemetry;
   /** Absent → pi's model catalog. */
   priceCatalog?: PriceCatalog;
-  /** Absent → the default timer-based scheduler. */
+  /** Absent → the default timer-based scheduler (retention sweep and effects dispatcher). */
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
@@ -225,6 +230,8 @@ export interface AppAdapters {
   reviewFindings?: ReviewFindings;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
+  /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
+  decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -242,6 +249,7 @@ export function wireApp(a: AppAdapters): Scope {
   const packsRepo = sqlitePacksRepository(a.store);
   const holderSources = [
     createChangeHolderSource(sqliteChangeRepositories(a.store)),
+    createShapingHolderSource(sqliteShapingRepositories(a.store)),
     ...(a.holderSources ?? []),
   ];
   attachProjectors(a.store, [
@@ -266,6 +274,22 @@ export function wireApp(a: AppAdapters): Scope {
     clock: r.resolve(ClockToken),
     bus: r.resolve(EventBusToken),
     ids: r.resolve(IdGeneratorToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  });
+  const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
+    db: r.resolve(StoreToken),
+    repos: sqliteChangeRepositories,
+    flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
+    projects: projectRulesOf(r.resolve(ProjectsToken)),
+    deltas: specDeltasOf(r.resolve(DurableDocsToken)),
+    ...requestAdaptersOf(r, a),
+    exitChecks: a.phaseExitChecks ?? [],
+    sessions: a.mainSessions ?? poolMainSessionsOf(r),
+    inputs: inputSinkOf(r.resolve(InputQueueToken)),
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
@@ -318,24 +342,7 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       ChangesToken,
-      singleton((r) =>
-        createChangesService({
-          db: r.resolve(StoreToken),
-          repos: sqliteChangeRepositories,
-          flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
-          projects: projectRulesOf(r.resolve(ProjectsToken)),
-          deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-          ...requestAdaptersOf(r, a),
-          exitChecks: a.phaseExitChecks ?? [],
-          sessions: a.mainSessions ?? poolMainSessionsOf(r),
-          inputs: inputSinkOf(r.resolve(InputQueueToken)),
-          clock: r.resolve(ClockToken),
-          ids: r.resolve(IdGeneratorToken),
-          bus: r.resolve(EventBusToken),
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
-      ),
+      singleton((r) => createChangesService(changesDepsOf(r))),
     )
     .bind(
       AppSettingsToken,
@@ -520,7 +527,10 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       UsageReportsToken,
-      singleton((r) => createUsageReports(usageDeps(r))),
+      singleton((r) => {
+        const reports = createUsageReports(usageDeps(r));
+        return a.decorateUsageReports === undefined ? reports : a.decorateUsageReports(reports);
+      }),
     )
     .bind(
       UsagePricesToken,
@@ -605,5 +615,25 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindRequests(bindSessions(registry, a, inputsDeps), a).build();
+  return bindShapings(
+    bindRequests(bindSessions(registry, a, inputsDeps), a),
+    a,
+    changesDepsOf,
+  ).build();
+}
+
+/**
+ * Retries every effect left `failed` by an earlier run (the forge may have been unreachable),
+ * then starts the effects dispatcher; an app-start step.
+ */
+export async function startEffects(scope: Resolver): Promise<void> {
+  const dispatcher = scope.resolve(EffectDispatcherToken);
+  const failed = await scope
+    .resolve(StoreToken)
+    .selectFrom("store_effects")
+    .select("id")
+    .where("state", "=", "failed")
+    .execute();
+  for (const { id } of failed) await dispatcher.retryFailed(id);
+  await dispatcher.start();
 }

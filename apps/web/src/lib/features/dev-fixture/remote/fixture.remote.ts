@@ -3,7 +3,10 @@ import { command, getRequestEvent, requested } from "$app/server";
 import { parseId, type ProjectId } from "@livespec/contracts";
 import {
   integer,
+  literal,
   minValue,
+  optional,
+  union,
   number,
   object,
   pipe,
@@ -30,6 +33,8 @@ import {
   writeSpecDeltaArgs,
   type SpecsSeedDeps,
 } from "../server/specs-seed.ts";
+import { restoreFixturePricing, seedUsageScenario } from "../server/usage-seed.ts";
+import { usageSeedPorts } from "../server/usage-seed-ports.ts";
 
 // Commands for the e2e tests; the module is only part of the dev server build (`#dev-extensions`).
 const LIVE_RECONNECT_LIMIT = 16;
@@ -114,8 +119,31 @@ export const removeFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.remove(id);
 });
 
+const seedUsageArgs = optional(object({ days: optional(union([literal(1), literal(20)])) }));
+
+/** Seeds the usage scenario (design D11); returns `SeededUsage` as JSON. */
+export const seedUsage = command(seedUsageArgs, async (arg) => {
+  const handles = fixtureHandles();
+  const days = arg?.days;
+  const seeded = await seedUsageScenario(
+    usageSeedPorts(getRequestEvent().locals.scope),
+    days === undefined ? {} : { days },
+  );
+  for (const [id, target] of seeded.targets) handles.source.setCostTarget(id, target);
+  return JSON.stringify({ projects: seeded.projects, changes: seeded.changes });
+});
+
+export const usageCalls = command(async () => fixtureHandles().counter.current?.calls() ?? 0);
+
 export const resetFixture = command(async () => {
-  fixtureHandles().source.reset();
+  const handles = fixtureHandles();
+  handles.source.reset();
+  handles.counter.current?.reset();
+  const scope = getRequestEvent().locals.scope;
+  const ports = usageSeedPorts(scope);
+  const projects = await scope.resolve(ProjectsToken).list();
+  await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
+  await restoreFixturePricing(ports);
 });
 
 /** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */

@@ -6,6 +6,7 @@ const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
+const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
 /** The argument shapes the remote functions take; all survive Playwright's evaluate serialisation. */
 type DraftValue = Record<string, string | number>;
@@ -16,7 +17,9 @@ type RemoteArg =
   | { key: string; value: DraftValue }
   | { repo: string }
   | { projectId: string; count: number; requirements: number }
-  | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean };
+  | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
+  | { days: number }
+  | { window: string; timeZone: string; groupBy: string };
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 
@@ -230,4 +233,56 @@ export async function navigateInApp(page: Page, href: string): Promise<void> {
     anchor.click();
     anchor.remove();
   }, href);
+}
+
+const seededUsageSchema = v.object({
+  projects: v.array(v.object({ id: v.string(), name: v.string() })),
+  changes: v.array(v.object({ id: v.string(), name: v.string(), projectId: v.string() })),
+});
+
+export type SeededUsage = v.InferOutput<typeof seededUsageSchema>;
+
+export async function seedUsage(page: Page, days?: 1 | 20): Promise<SeededUsage> {
+  await ensureApp(page);
+  const json = await callRemote(
+    page,
+    REMOTE,
+    "seedUsage",
+    ...(days === undefined ? [] : [{ days }]),
+  );
+  return v.parse(seededUsageSchema, JSON.parse(v.parse(v.string(), json)));
+}
+
+export async function usageCalls(page: Page): Promise<number> {
+  return v.parse(v.number(), await callRemote(page, REMOTE, "usageCalls"));
+}
+
+/** The HTTP status of the error `getUsageCosts` rejects with, or 0 when it resolves. */
+export async function getUsageCostsStatus(
+  page: Page,
+  arg: { window: string; timeZone: string; groupBy: string },
+): Promise<number> {
+  await ensureApp(page);
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; arg: typeof arg }): Promise<number> => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, "getUsageCosts")?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error("getUsageCosts is not exported");
+      try {
+        await Reflect.apply(fn, undefined, [call.arg]);
+        return 0;
+      } catch (cause) {
+        const status: unknown =
+          typeof cause === "object" && cause !== null
+            ? Object.getOwnPropertyDescriptor(cause, "status")?.value
+            : undefined;
+        return typeof status === "number" ? status : -1;
+      }
+    },
+    { module: USAGE, arg },
+  );
 }

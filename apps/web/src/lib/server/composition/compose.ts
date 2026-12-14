@@ -30,12 +30,13 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
-import { usageMigrations } from "@livespec/usage";
+import { usageMigrations, type UsageReports } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
+import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -53,11 +54,12 @@ import {
   DeciderStoreToken,
   PacksToken,
   RetentionSweepToken,
+  ShapingsToken,
   VerifyRunnerToken,
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
-import { wireApp } from "./wire.ts";
+import { startEffects, wireApp } from "./wire.ts";
 import { startRequests } from "./wire-requests.ts";
 import { startSessions } from "./wire-sessions.ts";
 
@@ -97,7 +99,11 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
-    ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
+    ui?: {
+      dialogItemSources?: DialogItemSources;
+      attention?: AttentionSource;
+      decorateUsageReports?: (reports: UsageReports) => UsageReports;
+    };
   },
 ): Promise<Scope> {
   const err = deps.err ?? processOutput.err;
@@ -139,6 +145,7 @@ export async function composeApp(
       verifyMigrations,
       changesMigrations,
       sessionsMigrations,
+      shapingsMigrations,
       requestsMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -185,6 +192,9 @@ export async function composeApp(
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.decorateUsageReports === undefined
+        ? {}
+        : { decorateUsageReports: deps.ui.decorateUsageReports }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;
@@ -194,6 +204,8 @@ export async function composeApp(
       await installBundledPacks(scope.resolve(PacksToken));
       await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
+      await startEffects(scope);
+      await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
       startRequests(scope);

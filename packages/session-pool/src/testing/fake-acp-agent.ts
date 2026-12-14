@@ -37,6 +37,8 @@ const turnSchema = v.object({
         title: v.string(),
         kind: v.picklist(TOOL_KINDS),
         locations: v.array(v.string()),
+        /** Sent as the request's `_meta`. */
+        meta: v.optional(v.record(v.string(), v.unknown())),
         options: v.array(v.object({ id: v.string(), kind: v.picklist(OPTION_KINDS) })),
       }),
     ),
@@ -74,6 +76,9 @@ const scenarioSchema = v.object({
       }),
     ),
   ),
+  /** Session modes the agent answers with; `session/set_mode` changes the current one. */
+  modes: v.optional(v.object({ current: v.string(), available: v.array(v.string()) })),
+  setModeError: v.optional(v.boolean()),
   sessionId: v.optional(v.string()),
   turns: v.optional(v.array(turnSchema)),
   defaultTurn: v.optional(turnSchema),
@@ -97,9 +102,11 @@ class FakeAgentState {
   readonly #options: { id: string; category: string; current: string; values: string[] }[];
   inflight: Inflight | undefined;
   #prompts = 0;
+  #mode: string | undefined;
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
+    this.#mode = scenario.modes?.current;
     this.#options = (scenario.configOptions ?? []).map((o) => ({ ...o, values: [...o.values] }));
   }
 
@@ -122,6 +129,22 @@ class FakeAgentState {
     if (option === undefined || !option.values.includes(value)) return false;
     option.current = value;
     return true;
+  }
+
+  setMode(modeId: string): void {
+    this.#mode = modeId;
+  }
+
+  /** The `modes` field of a session answer; empty when the scenario has none. */
+  modes() {
+    const modes = this.scenario.modes;
+    if (modes === undefined || this.#mode === undefined) return {};
+    return {
+      modes: {
+        currentModeId: this.#mode,
+        availableModes: modes.available.map((id) => ({ id, name: id })),
+      },
+    };
   }
 
   configOptions(): SessionConfigOption[] {
@@ -193,6 +216,7 @@ async function playPermissions(
   for (const p of turn.permissions ?? []) {
     const request: RequestPermissionRequest = {
       sessionId,
+      ...(p.meta === undefined ? {} : { _meta: p.meta }),
       toolCall: {
         toolCallId: `perm-${p.title}`,
         title: p.title,
@@ -282,12 +306,13 @@ function sessionHandlers(state: FakeAgentState): AgentApp {
       return {
         sessionId: scenario.sessionId ?? "agent-session-1",
         configOptions: state.configOptions(),
+        ...state.modes(),
       };
     })
     .onRequest("session/resume", ({ params }) => {
       state.record({ method: "session/resume", params });
       refuse();
-      return { configOptions: state.configOptions() };
+      return { configOptions: state.configOptions(), ...state.modes() };
     })
     .onRequest("session/load", async ({ client, params }) => {
       state.record({ method: "session/load", params });
@@ -295,7 +320,14 @@ function sessionHandlers(state: FakeAgentState): AgentApp {
       for (const t of scenario.replay ?? []) {
         await client.notify("session/update", text(params.sessionId, t));
       }
-      return { configOptions: state.configOptions() };
+      return { configOptions: state.configOptions(), ...state.modes() };
+    })
+    .onRequest("session/set_mode", ({ params }) => {
+      state.record({ method: "session/set_mode", params });
+      state.exitIf("session/set_mode");
+      if (scenario.setModeError === true) throw RequestError.internalError(undefined, "no mode");
+      state.setMode(params.modeId);
+      return {};
     })
     .onRequest("session/set_config_option", ({ params }) => {
       state.record({ method: "session/set_config_option", params });

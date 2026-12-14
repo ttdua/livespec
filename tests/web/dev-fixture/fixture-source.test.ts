@@ -66,3 +66,17 @@ test("loads counts load calls and resets", async () => {
   source.reset();
   expect(source.loads()).toBe(0);
 });
+
+test("a cost target appears in the body and on the work rows; reset clears it", async () => {
+  const source = createFixtureSource();
+  const target = { projectId: "p", changeId: "c" };
+  source.setCostTarget("cost-c", target);
+  source.setCostTarget("rc-rel2", target);
+  source.setRelated("rc", 3);
+  expect((await source.load("cost-c"))?.body).toMatchObject({ cost: target });
+  expect((await source.load("rc"))?.body).toMatchObject({
+    workCosts: [{ id: "rc-rel2", ...target }],
+  });
+  source.reset();
+  expect((await source.load("cost-c"))?.body).toEqual({ paragraphs: 60 });
+});

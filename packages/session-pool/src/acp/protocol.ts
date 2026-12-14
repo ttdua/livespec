@@ -19,9 +19,16 @@ export type ConfigOption = {
   readonly values: readonly string[];
 };
 
+/** The ACP session modes an agent answered with; `undefined` when it has none. */
+export type SessionModes = {
+  readonly current: string;
+  readonly available: readonly string[];
+};
+
 export type OpenedSession = {
   readonly sessionId: string;
   readonly configOptions: readonly ConfigOption[];
+  readonly mode: SessionModes | undefined;
 };
 
 export type SessionParams = {
@@ -91,6 +98,7 @@ export interface AcpSessionProtocol {
   ): Promise<"steered" | "prompt-required">;
   /** Returns the session's options after the change. */
   setOption(sessionId: string, configId: string, value: string): Promise<readonly ConfigOption[]>;
+  setMode(sessionId: string, modeId: string): Promise<void>;
   cancel(sessionId: string): Promise<void>;
   close(sessionId: string): Promise<void>;
   onUpdate(f: (sessionId: string, u: AgentUpdate) => void): void;

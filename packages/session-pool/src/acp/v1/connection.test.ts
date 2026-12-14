@@ -139,6 +139,30 @@ describe("ACP v1 connection", () => {
     ]);
   });
 
+  test("modes are decoded from session/new and set_mode is sent", async () => {
+    const sent: unknown[] = [];
+    const app = base()
+      .onRequest("session/new", () => ({
+        sessionId: "s1",
+        modes: { currentModeId: "auto", availableModes: [{ id: "auto", name: "Auto" }] },
+      }))
+      .onRequest("session/set_mode", ({ params }) => {
+        sent.push(params);
+        return {};
+      });
+    const c = connect(app);
+    await c.initialize();
+    const opened = await c.newSession({ cwd: "/w", mcpServers: [], meta: undefined });
+    expect(opened.mode).toEqual({ current: "auto", available: ["auto"] });
+    await c.setMode("s1", "auto");
+    expect(sent).toEqual([{ sessionId: "s1", modeId: "auto" }]);
+    const plain = connect(base().onRequest("session/new", () => ({ sessionId: "s2" })));
+    await plain.initialize();
+    expect((await plain.newSession({ cwd: "/w", mcpServers: [], meta: undefined })).mode).toBe(
+      undefined,
+    );
+  });
+
   test("MCP servers are mapped to ACP server types", async () => {
     let received: unknown;
     const app = base().onRequest("session/new", ({ params }) => {

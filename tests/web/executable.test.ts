@@ -576,7 +576,18 @@ test("a quiet live query stays open, gets a heartbeat, and closing it leaves the
 
 test("the built server contains no development fixture code", async () => {
   const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
-  for (const needle of ["bumpFixture", "createFixtureSource", "dev-fixture", "r pressed"]) {
+  for (const needle of [
+    "bumpFixture",
+    "createFixtureSource",
+    "dev-fixture",
+    "r pressed",
+    "seedUsageScenario",
+    "countingReports",
+    "restoreFixturePricing",
+    "clearProjectUsage",
+    "usageCalls",
+    "setCostTarget",
+  ]) {
     expect(bytes.includes(needle), needle).toBe(false);
   }
 });

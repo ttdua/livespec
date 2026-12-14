@@ -1,10 +1,11 @@
 // Owner-approved `browser.evaluate` use: seeding and reset only, never UI operations.
 // Journeys operate the UI through `agent.act` and assert through `expect`.
 import type { Browser } from "@e2e-dev/web";
+import * as v from "valibot";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 
-type FixtureFn = "seedProject" | "seedSpecs" | "resetFixture";
+type FixtureFn = "seedProject" | "seedSpecs" | "seedUsage" | "resetFixture";
 
 /** Call `app.open('/')` first: the dynamic import resolves against the dev server of the open page. */
 async function callFixture(
@@ -52,4 +53,18 @@ export async function seedSpecs(browser: Browser): Promise<string> {
 
 export async function resetFixture(browser: Browser): Promise<void> {
   await callFixture(browser, "resetFixture");
+}
+
+const seededUsageSchema = v.object({
+  projects: v.array(v.object({ id: v.string(), name: v.string() })),
+  changes: v.array(v.object({ id: v.string(), name: v.string(), projectId: v.string() })),
+});
+
+export type SeededUsage = v.InferOutput<typeof seededUsageSchema>;
+
+/** Seeds the fixed usage scenario (design D11) through the dev fixture. */
+export async function seedUsage(browser: Browser): Promise<SeededUsage> {
+  const json = await callFixture(browser, "seedUsage");
+  if (json === null) throw new Error("seedUsage returned nothing");
+  return v.parse(seededUsageSchema, JSON.parse(json));
 }
