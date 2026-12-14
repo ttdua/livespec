@@ -25,6 +25,7 @@ export function settingsSeedPorts(scope: Resolver): SettingsSeedPorts {
     specInit: handles.specInit,
     config: scope.resolve(ConfigSettingsToken),
     paths: fixtureFolders(),
+    ledger: handles.settingsLedger,
   };
 }
 
@@ -38,5 +39,6 @@ export function settingsResetPorts(scope: Resolver): SettingsResetPorts {
     specInit: handles.specInit,
     config: scope.resolve(ConfigSettingsToken),
     paths: fixtureFolders(),
+    ledger: handles.settingsLedger,
   };
 }

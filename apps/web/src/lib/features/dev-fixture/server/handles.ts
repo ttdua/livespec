@@ -12,6 +12,7 @@ import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
 import { createFixtureSource, type FixtureSource } from "./fixture-source.ts";
 import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init.ts";
+import type { SeedLedger } from "./settings-seed.ts";
 import { settingsCounters, type SettingsCounter } from "./settings-counters.ts";
 
 type Attention = ReturnType<typeof createFixtureAttention>;
@@ -24,6 +25,7 @@ type Handles = {
   mcp: FixtureMcp;
   specInit: FixtureSpecInit;
   settingsCounter: SettingsCounter;
+  settingsLedger: SeedLedger;
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -43,6 +45,7 @@ export function fixtureHandles(): Handles {
     mcp: createFixtureMcp(),
     specInit: createFixtureSpecInit(),
     settingsCounter: settingsCounters(),
+    settingsLedger: { agent: false, dsn: false },
   };
   return globalThis.__livespecDevFixture;
 }

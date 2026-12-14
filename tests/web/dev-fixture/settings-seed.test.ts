@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { idOf } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -75,6 +75,7 @@ async function setup() {
   });
   await app.resolve(AppSettingsToken).ensure(join(dir, "home"));
   await installBundledPacks(app.resolve(PacksToken));
+  const ledger = { agent: false, dsn: false };
   const seedPorts = {
     projects: app.resolve(ProjectsToken),
     packs: app.resolve(PacksToken),
@@ -85,6 +86,7 @@ async function setup() {
     specInit,
     config: config.settings,
     paths,
+    ledger,
   };
   const seed = (opts?: SettingsSeedOptions) => seedSettingsScenario(seedPorts, opts);
   const reset = () =>
@@ -95,6 +97,7 @@ async function setup() {
       specInit,
       config: config.settings,
       paths,
+      ledger,
     });
   return {
     app,
@@ -271,6 +274,33 @@ describe("resetSettingsScenario", () => {
     const project = await t.seedPorts.projects.list();
     expect(project.every((p) => p.settings.value.workflowPack === "agent-skills")).toBe(true);
     expect((await t.seedPorts.packs.list()).packs.map((p) => p.pack.id)).toContain("fixture-pack");
+    await t.dispose();
+  });
+
+  test("leaves a skill source, MCP server and config key that are not fixture data", async () => {
+    const t = await setup();
+    await t.seed({ variant: "dsn-stored" });
+    const own = join(dirname(t.paths.skillsRoot), "home", "own-skills");
+    await mkdir(join(own, "mine"), { recursive: true });
+    await writeFile(join(own, "mine", "SKILL.md"), "---\nname: mine\ndescription: Mine\n---\n");
+    const skills = t.app.resolve(SkillLibraryToken);
+    const home = await skills.importSource({ kind: "folder", path: own });
+    expect(home.ok).toBe(true);
+    await t.config.settings.writeSettings({ level: "debug" });
+    const mcp = t.app.resolve(McpLibraryToken);
+    const added = await mcp.addServer({
+      name: "mine",
+      transport: { kind: "stdio", command: "/usr/local/bin/mine-mcp", args: [] },
+      variables: [],
+    });
+    expect(added.ok).toBe(true);
+
+    await t.reset();
+
+    expect((await skills.listSkills()).map((s) => s.name)).toEqual(["mine"]);
+    expect((await mcp.listServers()).map((s) => s.name)).toEqual(["mine"]);
+    expect(t.config.store.text()).toContain("debug");
+    expect(t.config.store.text()).not.toContain(FIXTURE_DSN);
     await t.dispose();
   });
 

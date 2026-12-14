@@ -119,13 +119,13 @@ export const resetFixture = command(async () => {
   const handles = fixtureHandles();
   handles.source.reset();
   handles.counter.current?.reset();
-  handles.settingsCounter.reset();
   const scope = getRequestEvent().locals.scope;
   const ports = usageSeedPorts(scope);
   const projects = await scope.resolve(ProjectsToken).list();
   await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
   await restoreFixturePricing(ports);
   await resetSettingsScenario(settingsResetPorts(scope));
+  handles.settingsCounter.reset();
 });
 
 /** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */

@@ -33,6 +33,9 @@ export const SEEDED_REPOS = { plain: "settings-a", held: "settings-held" } as co
 const OWNER = "acme";
 const AGENT = idOf("agent", "pi");
 
+/** What the seed created that did not exist before, so the reset removes only that. */
+export type SeedLedger = { agent: boolean; dsn: boolean };
+
 /** The services the seed writes through. */
 export interface SettingsSeedPorts {
   projects: Pick<ProjectService, "add" | "list">;
@@ -44,6 +47,7 @@ export interface SettingsSeedPorts {
   specInit: Pick<FixtureSpecInit, "setAvailable">;
   config: Pick<ConfigSettings, "writeSettings">;
   paths: FixturePaths;
+  ledger: SeedLedger;
 }
 
 const message = (error: { message: string }): string => error.message;
@@ -95,6 +99,7 @@ async function seedMcp(ports: SettingsSeedPorts, rows: number): Promise<string[]
     sessionLimit: 4,
   });
   expectOk("agent pi", added, "agent-exists");
+  if (added.ok) ports.ledger.agent = true;
   await ports.mcp.reportRuntimeTools(AGENT, {
     servers: [{ name: "github", tools: [] }],
     tools: ["web_search", ...Array.from({ length: rows }, (_, i) => rowToolName(i + 1))],
@@ -123,7 +128,8 @@ export async function seedSettingsScenario(
   ports: SettingsSeedPorts,
   opts: SettingsSeedOptions = {},
 ): Promise<SeededSettings> {
-  expectOk("fixture pack", await ports.packs.install(fixturePackSource), "never");
+  const pack = await ports.packs.install(fixturePackSource);
+  if (!pack.ok) throw new Error(`fixture pack: ${message(pack.error)}`);
   const projectId = await seedProject(ports, SEEDED_REPOS.plain);
   const heldProjectId = await seedProject(ports, SEEDED_REPOS.held);
   ports.holders.set(heldProjectId, [{ kind: "change", id: "change-fixture", title: "Rate limit" }]);
@@ -133,6 +139,7 @@ export async function seedSettingsScenario(
   if (opts.variant === "dsn-stored") {
     const written = await ports.config.writeSettings({ _dsn: FIXTURE_DSN });
     if (!written.ok) throw new Error(`dsn-stored: ${written.error.map(message).join("; ")}`);
+    ports.ledger.dsn = true;
   }
   const { pair, empty, outside } = ports.paths;
   return {
