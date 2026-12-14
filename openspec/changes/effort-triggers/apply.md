@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `86bfedf2..195f3269` (receipt commit follows)
-- **Count**: `16`
+- **Range**: `86bfedf2..cc9d5811` (receipt commit follows)
+- **Count**: `18`
 
 ---
 
@@ -59,8 +59,9 @@
 | 5 | sequential | d5b3e2f9..1a67ea7c | approved | n/a |
 | 6 | sequential | d5a44917..8e38afd1 | gate green (controller check) | n/a |
 | final | sequential | 983a3ad2..195f3269 | whole-branch review: with fixes → fix wave approved | n/a |
+| minors | sequential | 4d1b1e03..cc9d5811 | five deferred minors fixed; gate green; others tracked in #184, #43, #190 | n/a |
 
-Validation: `bun run check` exit 0 at 195f3269 (5506 pass, 0 fail, build ok).
+Validation: `bun run check` exit 0 at cc9d5811 (5507 pass, 0 fail, build ok).
 
 ---
 
