@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `permissions: { push: boolean; issues: boolean }` to `ForgeRepository` (`packages/contracts/src/ports/forge/port.ts`); `InMemoryForge.addRepository` accepts optional permissions defaulting to both `true` (`ports/forge/fake.ts`), with tests
-- [ ] 1.2 Extend `describeForgeContract` (`packages/contracts/src/testing/forge.ts`) so the fixture repository lists both permissions `true`
-- [ ] 1.3 Update every literal `ForgeRepository` the typecheck names with `permissions`
-- [ ] 1.4 Add the domain event `project.removed { repo }` to the event catalog (`packages/contracts/src/events/catalog.ts`, not the app catalog) and its tests (42 types, payload, sample); handle it in every exhaustive switch (`packages/usage/src/store/facts-projector.ts` and any other the typecheck names)
+- [x] 1.1 Add `permissions: { push: boolean; issues: boolean }` to `ForgeRepository` (`packages/contracts/src/ports/forge/port.ts`); `InMemoryForge.addRepository` accepts optional permissions defaulting to both `true` (`ports/forge/fake.ts`), with tests
+- [x] 1.2 Extend `describeForgeContract` (`packages/contracts/src/testing/forge.ts`) so the fixture repository lists both permissions `true`
+- [x] 1.3 Update every literal `ForgeRepository` the typecheck names with `permissions`
+- [x] 1.4 Add the domain event `project.removed { repo }` to the event catalog (`packages/contracts/src/events/catalog.ts`, not the app catalog) and its tests (42 types, payload, sample); handle it in every exhaustive switch (`packages/usage/src/store/facts-projector.ts` and any other the typecheck names)
 
 ## 2. Forge adapters: permissions from /user/repos
 
