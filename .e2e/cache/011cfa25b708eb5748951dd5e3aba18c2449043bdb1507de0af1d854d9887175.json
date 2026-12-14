@@ -41,9 +41,7 @@
       {
         "role": "option",
         "name": "http",
-        "states": [
-          "selected"
-        ]
+        "states": ["selected"]
       },
       {
         "role": "textbox",
@@ -69,9 +67,7 @@
       {
         "role": "option",
         "name": "stdio",
-        "states": [
-          "selected"
-        ]
+        "states": ["selected"]
       },
       {
         "role": "option",

@@ -48,9 +48,7 @@
       {
         "role": "option",
         "name": "stdio",
-        "states": [
-          "selected"
-        ]
+        "states": ["selected"]
       },
       {
         "role": "option",
