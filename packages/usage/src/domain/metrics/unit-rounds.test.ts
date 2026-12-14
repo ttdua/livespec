@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { at, attemptFact, costByInput, rec, unit } from "../../test-support/metrics-fixtures.ts";
+import {
+  at,
+  attemptFact,
+  costByInput,
+  rec,
+  reviewFact,
+  unit,
+  unpricedCost,
+} from "../../test-support/metrics-fixtures.ts";
 import { unitMetrics } from "./unit-rounds.ts";
 
 const U1 = unit("u1");
@@ -9,7 +17,9 @@ const run = (
   records: Parameters<typeof unitMetrics>[0]["records"],
   attempts: Parameters<typeof unitMetrics>[0]["attempts"],
   unitAttempts = attempts,
-) => unitMetrics({ records, attempts, unitAttempts, costOf: costByInput });
+  reviews: Parameters<typeof unitMetrics>[0]["reviews"] = [],
+  costOf: Parameters<typeof unitMetrics>[0]["costOf"] = costByInput,
+) => unitMetrics({ records, attempts, unitAttempts, reviews, costOf });
 
 describe("first attempt green rate and rounds", () => {
   const attempts = [
@@ -78,6 +88,117 @@ describe("first attempt green rate and rounds", () => {
     const b = rec({ id: id("ur-b"), unitId: U1, role: "implementer", modelId: "m/b", at: at(2) });
     const byBuilder = run([b, a], attempts.slice(0, 1)).byBuilder;
     expect(byBuilder.map((x) => x.modelId)).toEqual(["m/a"]);
+  });
+});
+
+describe("per builder effort and tier", () => {
+  const attempts = [
+    attemptFact({ unitId: U1, round: 1, outcome: "green", at: at(10) }),
+    attemptFact({ unitId: U2, round: 1, outcome: "red", at: at(10) }),
+  ];
+
+  test("rates per builder effort and tier", () => {
+    const records = [
+      rec({
+        unitId: U1,
+        role: "implementer",
+        modelId: "m/M1",
+        tier: "broad",
+        effort: "medium",
+        at: at(1),
+        cost: 1,
+      }),
+      rec({
+        unitId: U2,
+        role: "implementer",
+        modelId: "m/M2",
+        tier: "deep",
+        effort: "high",
+        at: at(1),
+        cost: 1,
+      }),
+    ];
+    const m = run(records, attempts);
+    expect(m.byBuilderEffort).toEqual([
+      {
+        key: "high",
+        units: 1,
+        firstAttemptGreenRate: 0,
+        roundsPerUnit: 1,
+        meanCostPerUnit: { status: "priced", nanoUsd: 1 },
+      },
+      {
+        key: "medium",
+        units: 1,
+        firstAttemptGreenRate: 1,
+        roundsPerUnit: 1,
+        meanCostPerUnit: { status: "priced", nanoUsd: 1 },
+      },
+    ]);
+    expect(m.byBuilderTier).toEqual([
+      {
+        key: "broad",
+        units: 1,
+        firstAttemptGreenRate: 1,
+        roundsPerUnit: 1,
+        meanCostPerUnit: { status: "priced", nanoUsd: 1 },
+      },
+      {
+        key: "deep",
+        units: 1,
+        firstAttemptGreenRate: 0,
+        roundsPerUnit: 1,
+        meanCostPerUnit: { status: "priced", nanoUsd: 1 },
+      },
+    ]);
+  });
+
+  test("findings and cost per builder group", () => {
+    const reviews = [
+      reviewFact({ unitId: U1, findings: 2 }),
+      reviewFact({ unitId: U2, findings: 0 }),
+    ];
+    const records = [
+      rec({
+        unitId: U1,
+        role: "implementer",
+        effort: "medium",
+        tier: "broad",
+        at: at(1),
+        cost: 3_000_000_000,
+      }),
+      rec({
+        unitId: U2,
+        role: "implementer",
+        effort: "medium",
+        tier: "broad",
+        at: at(1),
+        cost: 1_000_000_000,
+      }),
+    ];
+    const group = {
+      key: "medium" as const,
+      units: 2,
+      firstAttemptGreenRate: 0.5,
+      roundsPerUnit: 1,
+      findingsPerUnitReview: 1,
+    };
+    expect(run(records, attempts, attempts, reviews).byBuilderEffort).toEqual([
+      { ...group, meanCostPerUnit: { status: "priced", nanoUsd: 2_000_000_000 } },
+    ]);
+
+    const costOf = (r: (typeof records)[number]) =>
+      r.modelId === "m/unpriced" ? unpricedCost() : costByInput(r);
+    const withUnpriced = [
+      ...records,
+      rec({ unitId: U1, role: "reviewer", modelId: "m/unpriced", at: at(2), cost: 5 }),
+    ];
+    expect(run(withUnpriced, attempts, attempts, reviews, costOf).byBuilderEffort).toEqual([
+      {
+        ...group,
+        meanCostPerUnit: { status: "partial", nanoUsd: 2_000_000_000, unpricedRecords: 1 },
+      },
+    ]);
   });
 });
 

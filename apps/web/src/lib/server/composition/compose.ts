@@ -1,4 +1,6 @@
 import { join } from "node:path";
+import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.ts";
+import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -21,13 +23,17 @@ import {
   createTeaLogins,
   forgeMigrations,
   type ForgeAdapters,
+  type GiteaForgeFactory,
+  type GithubForgeFactory,
   type KnownTokens,
 } from "@livespec/forge";
+import type { GitPort } from "@livespec/contracts";
+import type { ModelRegistry } from "@livespec/model-pools";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
-import { projectsMigrations } from "@livespec/projects";
+import { projectsMigrations, type ProjectService } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
 import { usageMigrations, type UsageReports } from "@livespec/usage";
@@ -63,6 +69,7 @@ import {
 } from "./tokens.ts";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
+import { startTuning } from "./wire-deciders.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
@@ -115,6 +122,16 @@ export async function composeApp(
     keychain?: Keychain;
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
+    /** Absent → the real GitHub and Gitea forge factories. */
+    forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+    /** Absent → `GitCli`. */
+    git?: GitPort;
+    /** Absent → the Bun `git --version` probe. */
+    environment?: EnvironmentProbe;
+    /** Absent → pi's model catalog. */
+    modelRegistry?: ModelRegistry;
+    /** Applied where the project service is bound; absent → unchanged. */
+    wrapProjects?: (s: ProjectService) => ProjectService;
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
@@ -187,7 +204,8 @@ export async function composeApp(
       logger,
       tracer: noopTracer,
       forge,
-      git: new GitCli({ env: APP_GIT_IDENTITY }),
+      git: deps.git ?? new GitCli({ env: APP_GIT_IDENTITY }),
+      environment: deps.environment ?? bunEnvironmentProbe,
       verify: new BunVerify(),
       linker: fsDependencyLinker,
       knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
@@ -207,6 +225,9 @@ export async function composeApp(
           ? {}
           : { folderRoots: deps.ui.skillFolderRoots }),
       },
+      ...(deps.forgeFactories === undefined ? {} : { forgeFactories: deps.forgeFactories }),
+      ...(deps.modelRegistry === undefined ? {} : { modelRegistry: deps.modelRegistry }),
+      ...(deps.wrapProjects === undefined ? {} : { wrapProjects: deps.wrapProjects }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
       ...(deps.ui?.dialogItemSources === undefined
@@ -234,6 +255,7 @@ export async function composeApp(
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
       startRequests(scope);
+      startTuning(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);
       throw error;

@@ -25,6 +25,7 @@ export default {
             "--strictPort",
           ],
           inheritEnv: ["LIVESPEC_DATA_DIR"],
+          env: { LIVESPEC_DEV_FIXTURE: "1" },
           log: ".e2e/logs/app.log",
           reuseExisting: true,
         },
@@ -33,5 +34,7 @@ export default {
   ],
   agents: { default: { model: createModel(), maxModelCalls: 15 } },
   retries: 0,
+  // Journeys share one dev server and its fixture state, so they run one at a time.
+  workers: 1,
   cache: isCI() ? { mode: "read-only", strict: true } : { mode: "read-write" },
 } satisfies E2EConfig;

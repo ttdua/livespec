@@ -37,6 +37,8 @@ export type DecisionContext = RedecisionInput & {
   readonly supportedEfforts: readonly Effort[];
   /** Absent means `false`: a session never moves below its requested tier. */
   readonly allowTierDown?: boolean;
+  /** Absent means `false`: the reviewer is not asked to avoid the implementer's model. */
+  readonly reviewerIndependence?: boolean;
 };
 
 export type DecisionError = DomainError<"unavailable" | "store-failed" | "no-candidate">;

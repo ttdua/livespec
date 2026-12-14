@@ -4,7 +4,6 @@ import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { kitHash } from "../../apps/web/remote-files-plugin.ts";
-import { greeting } from "../../apps/web/src/lib/greeting.ts";
 import { ROOT } from "../repo/helpers";
 
 setDefaultTimeout(30_000);
@@ -218,7 +217,7 @@ test("serves on the requested port", async () => {
 
   const response = await fetch(`http://127.0.0.1:${port}/`);
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain(greeting("livespec"));
+  expect(await response.text()).toContain("Add project");
 });
 
 test("serves embedded immutable assets", async () => {

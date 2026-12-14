@@ -151,7 +151,7 @@ The System One client SHALL send one POST per entry per decision, with the entry
 - **THEN** the error message, the recorded failure and the span attributes contain none of them
 
 ### Requirement: Request context
-A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers, `model` over the candidates, and `effort` over the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
+A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers, `model` over the candidates, and `effort` over the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals and `reviewerIndependence` SHALL only be sent as context: a valid answer naming the implementer's model stays final whatever the setting.
 
 #### Scenario: Offered efforts end at xhigh
 - **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
@@ -164,6 +164,18 @@ A session decision request SHALL carry the work profile (role, phase and tag nee
 #### Scenario: Three questions are asked
 - **WHEN** a session request is sent to a System One entry for a project with frontier off
 - **THEN** it asks `tier` with options `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts
+
+#### Scenario: Independence setting is sent as context
+- **WHEN** a reviewer session request is sent to a System One entry with `reviewerIndependence` on, and another with it off
+- **THEN** the first request's context holds `reviewerIndependence` `true` and the second `false`, each beside the implementer's model
+
+#### Scenario: Context without the setting reads as off
+- **WHEN** a stored request context holds a target mix and risk signals but no `reviewerIndependence`
+- **THEN** decoding it gives `reviewerIndependence` `false` with the same target mix and risk signals
+
+#### Scenario: Answer naming the implementer's model stays final
+- **WHEN** `reviewerIndependence` is on and a System One entry gives a valid reviewer answer whose highest model probability in the tier is the implementer's model while another candidate of that tier exists
+- **THEN** the implementer's model is chosen and the rules are not asked
 
 #### Scenario: Probabilities are read from the answer
 - **WHEN** a System One entry answers the three questions with a choice and probabilities each
@@ -289,7 +301,7 @@ The service SHALL ask the list for a build mode per unit and for a model scoring
 - **THEN** the service returns the scoring and no pool value changes
 
 ### Requirement: Recorded decisions and events
-Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error.
+Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for a session or effort decision the project mode of its context; for a session decision the session role of its request; for an effort decision of a milestone the milestone kind (`phase`, `gate` or `answer`); for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error. The store SHALL read, for one mode, the latest session decisions up to a limit and the effort decisions of those sessions, in a fixed number of queries, in time order.
 
 #### Scenario: Decision recorded and published
 - **WHEN** entry B answers a session request after A timed out
@@ -302,6 +314,14 @@ Each decision SHALL be stored with its change (when it has one), kind (`session`
 #### Scenario: Effort record keeps the data for tuning
 - **WHEN** an effort decision is recorded from an answer with probabilities
 - **THEN** the record holds the probabilities, the score, the cut points and margin used, and the level
+
+#### Scenario: Records keep mode, role and milestone kind
+- **WHEN** an implementer session decision in mode `budget` and an effort decision of a `phase` milestone in mode `standard` are recorded
+- **THEN** the first record holds mode `budget` and role `implementer`, and the second mode `standard` and milestone kind `phase`
+
+#### Scenario: Decisions of a mode in one query
+- **WHEN** the decisions of mode `standard` are read with limit 500 against 10 and against 2000 stored session decisions, each session with 10 effort decisions, with a counting store
+- **THEN** both reads use the same number of queries, and the second returns the latest 500 session decisions of `standard` with all their effort decisions, in time order
 
 #### Scenario: Failing bus does not fail the decision
 - **WHEN** the bus rejects the publish

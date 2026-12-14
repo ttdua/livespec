@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-14T05:58:25.940Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Connect\" in \"Connect an account\"",
+        "target": {
+          "role": "button",
+          "name": "Connect",
+          "within": "Connect an account"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Connect%20an%20account::the%20account%20vanishes%20after%20it%20was%20offered::Connect%20an%20account%20%2F%20Connect%20fails",
+      "targetId": "web",
+      "instructionDigest": "09c37ddbd55baf4279fa524def9727f52df918d7f9c8352231e4a16d2bca5a72",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Connect in the dialog; the dialog displayed a not-found alert, and the connections list still shows no connections.",
+    "startPath": "/connections",
+    "endPath": "/connections",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "not-found"
+      }
+    ],
+    "endWaitMs": 12623,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

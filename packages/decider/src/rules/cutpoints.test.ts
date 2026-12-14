@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cutPointsFor, SEED_CUTPOINTS, tierOf } from "./cutpoints.ts";
+import { cutPointsFor, frontierCut, quantileAt, SEED_CUTPOINTS, tierOf } from "./cutpoints.ts";
 
 const window = (...groups: readonly (readonly [number, number])[]): number[] =>
   groups.flatMap(([count, score]) => Array.from({ length: count }, () => score));
@@ -64,5 +64,18 @@ describe("cutPointsFor", () => {
 
   test("window of exactly 100 is used", () => {
     expect(cutPointsFor(window([100, 1.0]), "standard", true).source).toBe("window");
+  });
+});
+
+describe("quantileAt", () => {
+  test("returns the score at the percent position", () => {
+    expect(quantileAt([0.1, 0.2, 0.3, 0.4], 50)).toBe(0.2);
+  });
+});
+
+describe("frontierCut", () => {
+  test("returns the lowest score above broadMax that fits the cap", () => {
+    const sorted = Array.from({ length: 100 }, (_, k) => (k + 1) / 100);
+    expect(frontierCut(sorted, 0.5, 3)).toBe(0.98);
   });
 });

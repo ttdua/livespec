@@ -16,6 +16,8 @@ function baseDraft({
     ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
     ...(ctx.milestone === undefined ? {} : { milestoneId: ctx.milestone.id }),
     kind: "effort",
+    mode: ctx.mode,
+    ...(ctx.milestone === undefined ? {} : { milestoneKind: ctx.milestone.kind }),
     requestId,
   };
 }

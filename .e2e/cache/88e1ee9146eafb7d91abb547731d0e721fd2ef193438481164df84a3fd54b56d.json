@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:21.385Z",
+  "createdAt": "2026-12-14T06:10:04.153Z",
   "payload": {
     "actions": [
       {
@@ -28,7 +28,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the first breadcrumb, Fixture k1. The dialog returned to Fixture k1 and the URL now contains only d=fixture%3Ak1.",
+    "summary": "Clicked the first breadcrumb, Fixture k1. The URL now targets fixture:k1 and the open dialog is Fixture k1.",
     "startPath": "/?d=fixture:k1&d=fixture:k2&d=fixture:k3",
     "endPath": "/?d=fixture%3Ak1",
     "endAnchors": [
@@ -89,7 +89,7 @@
         "name": "Fixture k2"
       }
     ],
-    "endWaitMs": 13104,
+    "endWaitMs": 12246,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

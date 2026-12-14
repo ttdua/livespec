@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ViewPlaceholder } from "#lib/features/shell/index.ts";
+  import { page } from "$app/state";
+  import { SpecsPage } from "#lib/features/specs/index.ts";
 </script>
 
-<ViewPlaceholder view="Specs" />
+<SpecsPage id={page.params.project ?? ""} />

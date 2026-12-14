@@ -404,6 +404,7 @@ describe("composeApp", () => {
       value: {
         projectsRoot: "/home/u/ls_projects",
         limits: { totalSessions: 8, shapingSessions: 2 },
+        reviewerIndependence: false,
       },
     });
   });
@@ -638,6 +639,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The tuning migrations are newer than the requests tables, so older directories lack them.
+  const decidersBeforeTuning = {
+    ...decidersMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(decidersMigrations.migrations).filter(([name]) => name < "202612230000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -674,7 +683,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
+      decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -700,7 +709,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
+      decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -728,7 +737,7 @@ describe("composeApp", () => {
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
-      decidersMigrations,
+      decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -914,6 +923,13 @@ describe("composeApp", () => {
     for (const mode of ["budget", "standard", "premium"] as const) {
       expect((await decider.getParameters(mode))?.mode).toBe(mode);
     }
+  });
+
+  test("Seeded at start", async () => {
+    app = await compose(config());
+    const decider = app.resolve(DeciderStoreToken);
+    expect((await decider.getTargets()).length).toBe(6);
+    expect((await decider.getPolicy()).window).toBe(500);
   });
 
   test("a data directory migrated before the mcp module still starts", async () => {

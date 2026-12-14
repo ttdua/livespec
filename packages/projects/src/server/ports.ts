@@ -23,6 +23,8 @@ export interface ProjectRepository {
     next: Versioned<ProjectSettings>,
     history: HistoryEntry<ProjectSettings>,
   ): Promise<Result<void, DomainError<"settings-conflict">>>;
+  /** Deletes the project and its settings history; `false` when the project is absent. */
+  remove(id: ProjectId): Promise<boolean>;
   /** Newest version first. */
   history(id: ProjectId): Promise<readonly HistoryEntry<ProjectSettings>[]>;
   /** Ordered by creation time, then id. */

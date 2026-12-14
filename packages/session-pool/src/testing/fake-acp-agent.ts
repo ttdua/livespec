@@ -85,6 +85,8 @@ const scenarioSchema = v.object({
   replay: v.optional(v.array(v.string())),
   exitDuring: v.optional(v.string()),
   steeringError: v.optional(v.number()),
+  /** Raw answer returned during a turn instead of `injected`. */
+  steeringReply: v.optional(v.unknown()),
   resumeError: v.optional(v.boolean()),
 });
 type Scenario = v.InferOutput<typeof scenarioSchema>;
@@ -277,13 +279,24 @@ function initializeAnswer(scenario: Scenario) {
   };
 }
 
-function steeringAnswer(state: FakeAgentState) {
-  const { steeringError } = state.scenario;
+/** The opt-in a real steering request must carry in `_meta.steering.idleBehavior`. */
+function idleBehaviorOf(params: unknown): unknown {
+  const meta = (params as { _meta?: { steering?: { idleBehavior?: unknown } } } | undefined)?._meta;
+  return meta?.steering?.idleBehavior;
+}
+
+function steeringAnswer(state: FakeAgentState, params: unknown) {
+  const { steeringError, steeringReply } = state.scenario;
   if (steeringError !== undefined) throw new RequestError(steeringError, "steering refused");
+  if (idleBehaviorOf(params) !== "promptRequired") {
+    throw RequestError.invalidParams(undefined, "only promptRequired is supported");
+  }
   const current = state.inflight;
-  if (current === undefined) return { outcome: "prompt-required" };
+  if (current === undefined) {
+    return { outcome: "promptRequired", reason: "noRunningTurn" };
+  }
   if (current.turn.hold === "steer") setTimeout(() => current.finish({}), 10);
-  return { outcome: "steered" };
+  return steeringReply ?? { outcome: "injected" };
 }
 
 const raw = (p: unknown) => p;
@@ -351,7 +364,7 @@ function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
     })
     .onRequest("_session/steering", raw, ({ params }) => {
       state.record({ method: "_session/steering", params });
-      return steeringAnswer(state);
+      return steeringAnswer(state, params);
     })
     .onNotification("session/cancel", ({ params }) => {
       state.record({ method: "session/cancel", params });

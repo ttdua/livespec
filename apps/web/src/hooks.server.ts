@@ -16,13 +16,28 @@ async function composeForDev(): Promise<Scope> {
   // The dev server's own argv (e.g. `dev`) would fail strict parsing.
   const input = readProcessInput();
   const devInput = { ...input, argv: [] };
-  const { holderSources, ...ui } = devAdapters.adapters();
+  const {
+    forge,
+    forgeFactories,
+    git,
+    environment,
+    modelRegistry,
+    wrapProjects,
+    holderSources,
+    ...ui
+  } = devAdapters.adapters(input.env);
   return composeApp(await loadAppConfig(devInput), {
     input: devInput,
     home: input.home,
     env: input.env,
     ui,
     ...(holderSources === undefined ? {} : { holderSources }),
+    ...(forge === undefined ? {} : { forge }),
+    ...(forgeFactories === undefined ? {} : { forgeFactories }),
+    ...(git === undefined ? {} : { git }),
+    ...(environment === undefined ? {} : { environment }),
+    ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
 }
 

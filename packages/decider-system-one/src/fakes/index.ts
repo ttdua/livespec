@@ -4,3 +4,4 @@ export {
   type ScriptedResponse,
   type ScriptedTransport,
 } from "./scripted-transport.ts";
+export { InMemoryQualitySignals } from "./quality-signals.ts";

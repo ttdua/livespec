@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { ROOT, readJson, packageJson } from "./helpers";
-import { checkJourneys, collectScenarios } from "./journeys-check";
+import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
 
 const PINNED = {
   e2e: "0.26.1",
@@ -36,8 +36,29 @@ test("journey scripts create the data dir before running e2e", async () => {
 const JOURNEYS = resolve(ROOT, "tests/journeys");
 const FIXTURES = resolve(ROOT, "tests/repo/fixtures/journeys");
 const scenarios = await collectScenarios(ROOT);
+const living = await loadScenarios(resolve(ROOT, "openspec/specs"));
+
+test("living specs share no requirement / scenario pair", () => {
+  expect(living.problems).toEqual([]);
+});
+
+test("living specs of ui-connections-projects are read too", () => {
+  expect(scenarios.has("Project list / Projects are listed")).toBe(true);
+});
+
+test("loader reports a pair shared by two specs", async () => {
+  const found = await loadScenarios(resolve(ROOT, "tests/repo/fixtures/specs/dup"));
+  expect(found.problems.some((p) => p.includes("Shared / Same"))).toBe(true);
+});
+
+test("loader accepts specs with distinct pairs", async () => {
+  const found = await loadScenarios(resolve(ROOT, "tests/repo/fixtures/specs/ok"));
+  expect(found.problems).toEqual([]);
+  expect(found.scenarios.size).toBe(2);
+});
 
 test("living spec yields requirement / scenario pairs", () => {
+  expect(parseScenarios("### Requirement: R\n#### Scenario: S\n")).toEqual(new Set(["R / S"]));
   expect(scenarios.has("Project navigation / Switching views")).toBe(true);
 });
 

@@ -1,0 +1,96 @@
+import type { SessionRole } from "@livespec/contracts";
+import { effortBand } from "../effort-level.ts";
+import { EFFORT_RANK, type RankedEffort } from "../effort-score.ts";
+import type { DecisionRecord } from "../records.ts";
+
+export type CreationPair = {
+  readonly sessionId: string;
+  readonly role?: SessionRole;
+  readonly creationScore: number;
+  readonly creationLevel: RankedEffort;
+  readonly firstScore: number;
+  readonly firstLevel: RankedEffort;
+};
+
+type Scored = { readonly score: number; readonly level: RankedEffort };
+
+const PAIRED_ROLES: readonly SessionRole[] = ["main", "shaping"];
+
+/** The score and the level it maps to under the cuts the decision itself stored. */
+function scoredOf(r: DecisionRecord): Scored | undefined {
+  const score = r.entry === "rules" ? undefined : r.effort?.score;
+  if (score === undefined || r.effort === undefined) return undefined;
+  return { score, level: effortBand(score, r.effort.params) };
+}
+
+function firstScored(milestones: readonly DecisionRecord[]): Scored | undefined {
+  const ordered = milestones.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+  return ordered.map(scoredOf).find((s) => s !== undefined);
+}
+
+function pairOf(
+  session: DecisionRecord,
+  milestones: readonly DecisionRecord[],
+): readonly CreationPair[] {
+  const creation = scoredOf(session);
+  const first = firstScored(milestones);
+  if (creation === undefined || first === undefined) return [];
+  return [
+    {
+      sessionId: session.sessionId ?? session.id,
+      ...(session.role === undefined ? {} : { role: session.role }),
+      creationScore: creation.score,
+      creationLevel: creation.level,
+      firstScore: first.score,
+      firstLevel: first.level,
+    },
+  ];
+}
+
+/** Main and Shaping sessions with a scored creation and a scored first milestone. */
+export function creationPairs(records: readonly DecisionRecord[]): readonly CreationPair[] {
+  const milestonesOf = Map.groupBy(
+    records.filter((r) => r.kind === "effort"),
+    (r) => r.sessionId,
+  );
+  return records
+    .filter(
+      (r) =>
+        r.kind === "session" &&
+        r.sessionId !== undefined &&
+        r.role !== undefined &&
+        PAIRED_ROLES.includes(r.role),
+    )
+    .flatMap((s) => pairOf(s, milestonesOf.get(s.sessionId) ?? []));
+}
+
+function shareWhere(
+  pairs: readonly CreationPair[],
+  test: (p: CreationPair) => boolean,
+): number | undefined {
+  if (pairs.length === 0) return undefined;
+  return (pairs.filter(test).length * 100) / pairs.length;
+}
+
+/** Percent of pairs whose first milestone level is above the creation level. */
+export function raisedShare(pairs: readonly CreationPair[]): number | undefined {
+  return shareWhere(pairs, (p) => EFFORT_RANK[p.firstLevel] > EFFORT_RANK[p.creationLevel]);
+}
+
+/** Percent of pairs whose first milestone level is below the creation level. */
+export function loweredShare(pairs: readonly CreationPair[]): number | undefined {
+  return shareWhere(pairs, (p) => EFFORT_RANK[p.firstLevel] < EFFORT_RANK[p.creationLevel]);
+}
+
+/** Mean of (first milestone score − creation score) per role. */
+export function creationGapByRole(
+  pairs: readonly CreationPair[],
+): Readonly<Partial<Record<SessionRole, number>>> {
+  const gaps: Partial<Record<SessionRole, number>> = {};
+  const byRole = Map.groupBy(pairs, (p) => p.role);
+  for (const [role, group] of byRole) {
+    if (role === undefined) continue;
+    gaps[role] = group.reduce((sum, p) => sum + (p.firstScore - p.creationScore), 0) / group.length;
+  }
+  return gaps;
+}

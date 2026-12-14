@@ -1,5 +1,6 @@
 import type { CreateSessionRequest, SessionRole } from "@livespec/contracts";
 import { READ_ONLY_ROLES } from "./roles.ts";
+import { type KnownRuntime, runtimesFrom } from "./runtimes.ts";
 
 /** Structurally the `RuntimeReport` of `@livespec/mcp-library`; the domain imports no other package. */
 export type RuntimeReport = {
@@ -11,6 +12,13 @@ export type ProfileName = "pi" | "opencode" | "claude" | "default";
 export type ReadOnlyEnforcement = "exclude" | "deny-list" | "permission" | "none";
 /** How skills reach the agent; declared here so the domain imports no other package. */
 export type SkillDelivery = "flag" | "project-dir" | "inline";
+
+/** How livespec launches an agent by default: the label shown to users and the command with its arguments. */
+export type AgentLaunch = {
+  readonly label: string;
+  readonly command: string;
+  readonly args: readonly string[];
+};
 
 export type AgentProfile = {
   readonly name: ProfileName;
@@ -25,6 +33,8 @@ export type AgentProfile = {
   env(role: SessionRole): Readonly<Record<string, string>>;
   sessionMeta(r: CreateSessionRequest): Record<string, unknown> | undefined;
   readonly runtimeReport?: RuntimeReport;
+  /** How livespec launches this agent by default; absent when it has no default launch. */
+  readonly launch?: AgentLaunch;
 };
 
 export function accepts(p: AgentProfile, reportedName: string): boolean {
@@ -37,11 +47,11 @@ const NO_MODE = (): string | undefined => undefined;
 const PI: AgentProfile = {
   name: "pi",
   reportedNames: ["pi-acp"],
-  // pi-acp has no steering extension until pi-acp-steering (#157); hold at the turn boundary.
-  steering: "hold",
+  steering: "ext",
   usageSource: "pi-meta",
   skillDelivery: "flag",
   readOnly: "exclude",
+  launch: { label: "pi (pi-acp)", command: "pi-acp", args: [] },
   mode: NO_MODE,
   env: NO_ENV,
   sessionMeta: (r) => {
@@ -63,6 +73,7 @@ const OPENCODE: AgentProfile = {
   usageSource: "usage",
   skillDelivery: "project-dir",
   readOnly: "permission",
+  launch: { label: "opencode (opencode acp)", command: "opencode", args: ["acp"] },
   mode: NO_MODE,
   env: (role) =>
     READ_ONLY_ROLES.includes(role) ? { OPENCODE_CONFIG_CONTENT: OPENCODE_READ_ONLY_CONFIG } : {},
@@ -82,6 +93,11 @@ const CLAUDE: AgentProfile = {
   usageSource: "usage",
   skillDelivery: "project-dir",
   readOnly: "deny-list",
+  launch: {
+    label: "Claude (claude-agent-acp)",
+    command: "npx",
+    args: ["-y", "@agentclientprotocol/claude-agent-acp@0.117.1"],
+  },
   mode: () => "bypassPermissions",
   env: NO_ENV,
   sessionMeta: (r) => {
@@ -94,8 +110,9 @@ const CLAUDE: AgentProfile = {
 const DEFAULT: AgentProfile = {
   name: "default",
   reportedNames: "any",
-  // Used only when the agent also advertises `_meta.steering.supported`.
-  steering: "ext",
+  // Unverified agents hold Inputs to the turn boundary; codex-acp on ACP v1 drops a steer that lands
+  // after its turn ends (`trackSteerLanding`), its profile comes with #176.
+  steering: "hold",
   usageSource: "usage",
   skillDelivery: undefined,
   readOnly: "none",
@@ -130,6 +147,14 @@ const PROFILES_BY_PROGRAM: Readonly<Record<string, AgentProfile>> = {
   ocd: OPENCODE,
   "claude-agent-acp": CLAUDE,
 };
+
+/** Profiles in selection-table order, each once (`opencode` and `ocd` share one profile). */
+const ORDERED_PROFILES: readonly AgentProfile[] = [...new Set(Object.values(PROFILES_BY_PROGRAM))];
+
+/** The agent runtimes livespec can launch by default, in profile order. */
+export function knownRuntimes(): readonly KnownRuntime[] {
+  return runtimesFrom(ORDERED_PROFILES);
+}
 
 /** The profile for an agent, chosen by its program name (through `npx`/`bunx`/`pnpx` too). */
 export function profileFor(agent: {

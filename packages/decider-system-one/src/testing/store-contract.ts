@@ -4,6 +4,8 @@ import type { DeciderEntry } from "../domain/entry.ts";
 import { EFFORT_SEED, type EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import { TIER_SEED, type TierParameters } from "../domain/tier-params.ts";
+import { POLICY_SEED } from "../domain/tuning/policy.ts";
+import type { TargetMix, TuningHistoryEntry, TuningState } from "../domain/tuning/types.ts";
 import type { DeciderStore } from "../server/ports.ts";
 import { defined } from "./defined.ts";
 
@@ -51,6 +53,69 @@ export function decisionOf(
 const params = (mode: EffortParameters["mode"], over: Partial<EffortParameters> = {}) => ({
   ...defined(EFFORT_SEED.find((p) => p.mode === mode)),
   ...over,
+});
+
+/** Session decisions of two modes (each with its own session), effort decisions for the latest standard ones. */
+async function seedTuning(
+  store: DeciderStore,
+  n: { standard: number; budget: number; effortsForLatest: number },
+): Promise<void> {
+  const base = Date.parse("2026-12-01T00:00:00.000Z");
+  let tick = 0;
+  const at = () => new Date(base + tick++ * 1000).toISOString();
+  const add = async (id: string, over: Partial<DecisionRecord>) => {
+    const r = await store.insertDecision(decisionOf(id, over, at()));
+    if (!r.ok) throw new Error(r.error.message);
+  };
+  for (let i = 0; i < n.standard; i++) {
+    const sessionId = idOf("session", `s-${i}`);
+    await add(`std-${i}`, { kind: "session", mode: "standard", role: "implementer", sessionId });
+    if (i < n.standard - n.effortsForLatest) continue;
+    for (let j = 0; j < 3; j++) {
+      await add(`eff-${i}-${j}`, {
+        kind: "effort",
+        mode: "standard",
+        milestoneKind: "phase",
+        sessionId,
+        milestoneId: `m-${j}`,
+      });
+    }
+  }
+  for (let i = 0; i < n.budget; i++) {
+    const sessionId = idOf("session", `b-${i}`);
+    await add(`bud-${i}`, { kind: "session", mode: "budget", role: "implementer", sessionId });
+    await add(`bud-eff-${i}`, { kind: "effort", mode: "budget", sessionId, milestoneId: "m" });
+  }
+}
+
+export function historyOf(
+  id: string,
+  over: Partial<TuningHistoryEntry> = {},
+  at = "2026-12-12T10:00:00.000Z",
+): TuningHistoryEntry {
+  return {
+    id,
+    parameter: "effort-cuts",
+    mode: "standard",
+    cause: "tune",
+    applied: true,
+    from: { lowMax: 0.38, mediumMax: 0.98, highMax: 1.83 },
+    to: { lowMax: 0.32, mediumMax: 0.9, highMax: 1.75 },
+    at: new Date(at),
+    metrics: { distance: 12, mix: { low: 8 }, reason: "raising spending" },
+    line: `line ${id}`,
+    ...over,
+  };
+}
+
+const effortMix = (
+  mode: TargetMix["mode"],
+  shares: [number, number, number, number],
+): TargetMix => ({
+  mode,
+  kind: "effort",
+  shares: { low: shares[0], medium: shares[1], high: shares[2], xhigh: shares[3] },
+  setAt: new Date("2026-12-12T00:00:00.000Z"),
 });
 
 export function deciderStoreContract(setup: Setup): void {
@@ -380,6 +445,188 @@ export function deciderStoreContract(setup: Setup): void {
         expect(ids).toEqual(["early", "tie-b", "tie-a", "late"]);
         expect((await store.listDecisions(CHANGE_B)).map((r) => r.id)).toEqual(["other"]);
         expect(await store.listDecisions(idOf("change", "change-none"))).toEqual([]);
+      });
+
+      test("tuning decisions with a limit of zero or less are empty", async () => {
+        await store.insertDecision(
+          decisionOf("d1", { kind: "session", mode: "standard", sessionId: SESSION_1 }),
+        );
+        expect(await store.listTuningDecisions("standard", 0)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", -1)).toEqual([]);
+        expect(await store.listTuningDecisions("standard", 1)).toHaveLength(1);
+      });
+
+      test("tuning decisions of a mode", async () => {
+        await seedTuning(store, { standard: 2000, budget: 10, effortsForLatest: 600 });
+        const rows = await store.listTuningDecisions("standard", 500);
+        const sessions = rows.filter((r) => r.kind === "session");
+        const efforts = rows.filter((r) => r.kind === "effort");
+        expect(sessions.map((r) => r.id)).toEqual(
+          Array.from({ length: 500 }, (_, i) => `std-${1500 + i}`),
+        );
+        expect(efforts).toHaveLength(1500);
+        expect(efforts.every((r) => r.mode === "standard")).toBe(true);
+        expect(rows.every((r) => r.mode !== "budget")).toBe(true);
+        const times = rows.map((r) => r.occurredAt.getTime());
+        expect(times).toEqual(times.toSorted((a, b) => a - b));
+        expect(await store.listTuningDecisions("premium", 500)).toEqual([]);
+      });
+    });
+
+    describe("tuning data", () => {
+      test("Seed targets", async () => {
+        await store.seed();
+        const targets = await store.getTargets();
+        expect(targets).toHaveLength(6);
+        const shares = (mode: string, kind: string) =>
+          targets.find((t) => t.mode === mode && t.kind === kind)?.shares;
+        for (const mode of ["budget", "standard", "premium"]) {
+          expect(shares(mode, "effort")).toEqual({ low: 10, medium: 30, high: 40, xhigh: 20 });
+        }
+        expect(shares("budget", "tier")).toEqual({ basic: 50, broad: 40, deep: 10, frontier: 0 });
+        expect(shares("standard", "tier")).toEqual({ basic: 20, broad: 53, deep: 26, frontier: 1 });
+        expect(shares("premium", "tier")).toEqual({ basic: 0, broad: 50, deep: 47, frontier: 3 });
+      });
+
+      test("nothing is stored before seeding but the policy reads as the seed", async () => {
+        expect(await store.getTargets()).toEqual([]);
+        expect(await store.getPolicy()).toEqual(POLICY_SEED);
+      });
+
+      test("Seed policy", async () => {
+        await store.seed();
+        expect(await store.getPolicy()).toEqual(POLICY_SEED);
+      });
+
+      test("Seeding keeps an edited mix and policy", async () => {
+        await store.seed();
+        const edited = effortMix("budget", [20, 30, 30, 20]);
+        expect((await store.saveTargets(edited)).ok).toBe(true);
+        expect((await store.savePolicy({ ...POLICY_SEED, window: 300 })).ok).toBe(true);
+        await store.seed();
+        const found = (await store.getTargets()).find(
+          (t) => t.mode === "budget" && t.kind === "effort",
+        );
+        expect(found).toEqual(edited);
+        expect((await store.getPolicy()).window).toBe(300);
+      });
+
+      test("Mix not summing to 100", async () => {
+        await store.seed();
+        const before = await store.getTargets();
+        const r = await store.saveTargets(effortMix("budget", [10, 30, 40, 30]));
+        expect(!r.ok && r.error.code).toBe("invalid-targets");
+        expect(await store.getTargets()).toEqual(before);
+      });
+
+      test("Policy refused", async () => {
+        await store.seed();
+        const r = await store.savePolicy({ ...POLICY_SEED, minWindow: 600 });
+        expect(!r.ok && r.error.code).toBe("invalid-policy");
+        expect(await store.getPolicy()).toEqual(POLICY_SEED);
+      });
+
+      test("Seeding keeps tuned values", async () => {
+        await store.seed();
+        const base = defined(await store.getParameters("standard"));
+        const tuned = { ...base, highMax: 1.9 };
+        const r = await store.commitTuning({ effort: tuned, entries: [], states: [] });
+        expect(r.ok).toBe(true);
+        await store.seed();
+        expect((await store.getParameters("standard"))?.highMax).toBe(1.9);
+      });
+
+      test("history is newest first, filtered by mode and parameter, with a limit", async () => {
+        const t = (n: number) => `2026-12-12T10:00:0${n}.000Z`;
+        await store.commitTuning({
+          entries: [
+            historyOf("h1", {}, t(1)),
+            historyOf("h2", { mode: "budget" }, t(2)),
+            historyOf(
+              "h3",
+              { parameter: "lower-margin", from: { lowerMargin: 0 }, to: { lowerMargin: 0.05 } },
+              t(3),
+            ),
+            historyOf("h4", { cause: "revert", applied: false, revertsId: "h1" }, t(4)),
+          ],
+          states: [],
+        });
+        const ids = async (q: Parameters<DeciderStore["listHistory"]>[0]) =>
+          (await store.listHistory(q)).map((e) => e.id);
+        expect(await ids({ limit: 10 })).toEqual(["h4", "h3", "h2", "h1"]);
+        expect(await ids({ mode: "standard", limit: 10 })).toEqual(["h4", "h3", "h1"]);
+        expect(await ids({ parameter: "effort-cuts", limit: 10 })).toEqual(["h4", "h2", "h1"]);
+        expect(await ids({ mode: "standard", parameter: "effort-cuts", limit: 1 })).toEqual(["h4"]);
+        expect(await store.findHistory("h4")).toEqual(
+          historyOf("h4", { cause: "revert", applied: false, revertsId: "h1" }, t(4)),
+        );
+        expect(await store.findHistory("nope")).toBeUndefined();
+      });
+
+      test("commitTuning writes parameters, history and states in one go", async () => {
+        await store.seed();
+        const effort = { ...defined(await store.getParameters("standard")), lowMax: 0.3 };
+        const tier = { ...defined(await store.getTierParameters("standard")), broadMax: 1.1 };
+        const state: TuningState = {
+          parameter: "effort-cuts",
+          mode: "standard",
+          lastChangeAt: new Date("2026-12-12T10:00:00.000Z"),
+          pending: { at: new Date("2026-12-12T09:00:00.000Z"), reason: "too few units" },
+          awaitingCheck: { entryId: "h1", at: new Date("2026-12-12T10:00:00.000Z") },
+          rejectedMargin: 0.1,
+        };
+        const drift: TuningState = {
+          parameter: "tier-cuts",
+          mode: "standard",
+          drift: { reason: "stuck" },
+          lastRefused: "x",
+        };
+        const r = await store.commitTuning({
+          effort,
+          tier,
+          entries: [historyOf("h1")],
+          states: [state, drift],
+        });
+        expect(r.ok).toBe(true);
+        expect(await store.getParameters("standard")).toEqual(effort);
+        expect(await store.getTierParameters("standard")).toEqual(tier);
+        expect(await store.findHistory("h1")).toEqual(historyOf("h1"));
+        expect(await store.getTuningStates()).toEqual(expect.arrayContaining([state, drift]));
+        const updated = { ...state, pending: undefined, lastRefused: "later" };
+        const { pending: _, ...rest } = updated;
+        await store.commitTuning({ entries: [], states: [rest] });
+        const states = await store.getTuningStates();
+        expect(states).toHaveLength(2);
+        expect(states).toContainEqual(rest);
+      });
+
+      test("commitTuning is atomic", async () => {
+        await store.seed();
+        const before = defined(await store.getParameters("standard"));
+        const tierBefore = defined(await store.getTierParameters("standard"));
+        const r = await store.commitTuning({
+          effort: { ...before, lowMax: 5 },
+          tier: { ...tierBefore, broadMax: 1.1 },
+          entries: [historyOf("h1")],
+          states: [{ parameter: "effort-cuts", mode: "standard", drift: { reason: "x" } }],
+        });
+        expect(!r.ok && r.error.code).toBe("invalid-parameters");
+        expect(await store.getParameters("standard")).toEqual(before);
+        expect(await store.getTierParameters("standard")).toEqual(tierBefore);
+        expect(await store.listHistory({ limit: 10 })).toEqual([]);
+        expect(await store.getTuningStates()).toEqual([]);
+      });
+
+      test("an invalid tier alone writes nothing either", async () => {
+        await store.seed();
+        const tierBefore = defined(await store.getTierParameters("standard"));
+        const r = await store.commitTuning({
+          tier: { ...tierBefore, broadMax: -1 },
+          entries: [historyOf("h1")],
+          states: [],
+        });
+        expect(!r.ok && r.error.code).toBe("invalid-parameters");
+        expect(await store.listHistory({ limit: 10 })).toEqual([]);
       });
     });
   });

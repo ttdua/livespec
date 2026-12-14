@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { agent, ndJsonStream, RequestError, type AgentApp } from "@agentclientprotocol/sdk";
-import { AcpRequestError, type AcpSessionProtocol, type AgentUpdate } from "../protocol.ts";
+import {
+  AcpRequestError,
+  type AcpSessionProtocol,
+  type AgentUpdate,
+  type SteeringOutcome,
+} from "../protocol.ts";
 import { connectV1 } from "./connection.ts";
+import { steeringOutcome } from "./decode.ts";
 
 const open: AcpSessionProtocol[] = [];
 afterEach(() => {
@@ -50,27 +56,77 @@ describe("ACP v1 connection", () => {
     expect((await connect(base()).initialize()).steering).toBe(true);
   });
 
-  test("extension request reaches the agent", async () => {
+  test("steering request carries the trace values and the idle opt-in", async () => {
     const seen: unknown[] = [];
     const app = base().onRequest(
       "_session/steering",
       (p) => p,
       ({ params }) => {
         seen.push(params);
-        return { outcome: "prompt-required" };
+        return { outcome: "injected" };
       },
     );
     const c = connect(app);
     await c.initialize();
     const outcome = await c.steer("s1", ["hello"], { "sentry-trace": "T" });
-    expect(outcome).toBe("prompt-required");
+    expect(outcome).toBe("steered");
     expect(seen).toEqual([
       {
         sessionId: "s1",
         prompt: [{ type: "text", text: "hello" }],
-        _meta: { "sentry-trace": "T" },
+        _meta: { "sentry-trace": "T", steering: { idleBehavior: "promptRequired" } },
       },
     ]);
+  });
+
+  test("steering opt-in is sent without trace values", async () => {
+    const seen: unknown[] = [];
+    const app = base().onRequest(
+      "_session/steering",
+      (p) => p,
+      ({ params }) => {
+        seen.push(params);
+        return { outcome: "injected" };
+      },
+    );
+    const c = connect(app);
+    await c.initialize();
+    await c.steer("s1", ["hello"], {});
+    expect(seen).toEqual([
+      {
+        sessionId: "s1",
+        prompt: [{ type: "text", text: "hello" }],
+        _meta: { steering: { idleBehavior: "promptRequired" } },
+      },
+    ]);
+  });
+
+  test("real steering answers decode to the pool outcomes", () => {
+    const cases: [unknown, SteeringOutcome | undefined][] = [
+      [{ outcome: "injected" }, "steered"],
+      [{ outcome: "promptRequired", reason: "noRunningTurn" }, "prompt-required"],
+      [{ outcome: "promptRequired" }, "prompt-required"],
+      [{ outcome: "promptRequired", reason: "somethingNew" }, "prompt-required"],
+      [{ outcome: "startedNewTurn" }, "started-new-turn"],
+      [{ outcome: "steered" }, undefined],
+      [{ outcome: "prompt-required" }, undefined],
+      [{}, undefined],
+      [null, undefined],
+      ["injected", undefined],
+    ];
+    for (const [answer, want] of cases) expect(steeringOutcome(answer)).toBe(want);
+  });
+
+  test("an unknown steering answer is a protocol error", async () => {
+    const app = base().onRequest(
+      "_session/steering",
+      (p) => p,
+      () => ({ outcome: "steered" }),
+    );
+    const c = connect(app);
+    await c.initialize();
+    const err = await c.steer("s1", ["x"], {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AcpRequestError);
   });
 
   test("a steering error keeps its JSON-RPC code", async () => {

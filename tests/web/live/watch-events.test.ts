@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type ProjectId } from "@livespec/contracts";
+import { idOf, type BusEvent, type DomainEvent, type ProjectId } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
-import { watchEvents } from "../../../apps/web/src/lib/server/live/watch-events.ts";
+import { watchAppEvents, watchEvents } from "../../../apps/web/src/lib/server/live/watch-events.ts";
 
 const p1 = idOf("project", "p1");
 const p2 = idOf("project", "p2");
@@ -29,5 +29,39 @@ describe("watchEvents", () => {
     const off = watchEvents(bus, ["request.opened", "request.answered"], () => true)(() => {});
     off();
     expect((await bus.publish([opened(p1)])).delivered).toBe(0);
+  });
+});
+
+describe("watchAppEvents", () => {
+  const changed = (connectionKey: string): BusEvent => ({
+    id: idOf("event", `a-${connectionKey}`),
+    type: "forge.connection-changed",
+    occurredAt: new Date(0),
+    payload: { connectionKey },
+  });
+
+  test("signals for concerned app events and stops after unsubscribe", async () => {
+    const bus = new InMemoryEventBus();
+    let signals = 0;
+    const off = watchAppEvents(
+      bus,
+      ["forge.connection-changed"],
+      (e) => e.payload.connectionKey !== "skip",
+    )(() => signals++);
+    await bus.publish([changed("skip")]);
+    expect(signals).toBe(0);
+    await bus.publish([changed("a")]);
+    expect(signals).toBe(1);
+    off();
+    await bus.publish([changed("b")]);
+    expect(signals).toBe(1);
+  });
+
+  test("watchEvents ignores app events", async () => {
+    const bus = new InMemoryEventBus();
+    let signals = 0;
+    watchEvents(bus, ["request.opened"], () => true)(() => signals++);
+    await bus.publish([changed("a")]);
+    expect(signals).toBe(0);
   });
 });

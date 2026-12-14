@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { command, getRequestEvent, requested } from "$app/server";
-import { parseId } from "@livespec/contracts";
+import { parseId, type ProjectId } from "@livespec/contracts";
 import {
   integer,
   literal,
@@ -17,8 +17,39 @@ import {
   picklist,
 } from "valibot";
 import { watchItems } from "#lib/features/dialogs/index.ts";
-import { EventBusToken, IdGeneratorToken, ProjectsToken } from "#lib/server/composition/tokens.ts";
+import {
+  ChangesToken,
+  ConnectionsViewToken,
+  DurableDocsToken,
+  EventBusToken,
+  IdGeneratorToken,
+  ModelPoolsToken,
+  ProjectsToken,
+  RepositorySearchToken,
+} from "#lib/server/composition/tokens.ts";
+import {
+  seedAccountsSchema,
+  seedCloneSchema,
+  seedConnectionSchema,
+  seedEnvironmentSchema,
+  seedOrchestratorModelSchema,
+  seedProjectsSchema,
+  seedRepositoriesSchema,
+} from "../schemas/seed.ts";
+import { seedProjectsOn } from "../server/seed-projects.ts";
+import { seedRepositoriesOn } from "../server/seed-repositories.ts";
+import { resetFixtureState } from "../server/fixture-reset.ts";
+import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
+import {
+  addCapabilities as addCapabilitiesTo,
+  addCapabilitiesArgs,
+  seedSpecs as seedSpecsOn,
+  repoArgs,
+  writeSpecDelta as writeSpecDeltaTo,
+  writeSpecDeltaArgs,
+  type SpecsSeedDeps,
+} from "../server/specs-seed.ts";
 import { restoreFixturePricing, seedUsageScenario } from "../server/usage-seed.ts";
 import { usageSeedPorts } from "../server/usage-seed-ports.ts";
 import { resetSettingsScenario } from "../server/settings-reset.ts";
@@ -38,10 +69,11 @@ const relatedArgs = object({
   count: pipe(number(), integer(), minValue(0), maxValue(50)),
 });
 
-export const seedProject = command(async () => {
+/** Creates or reuses the project `acme/<repo>`; returns its id. */
+async function ensureProject(repo: string): Promise<ProjectId> {
   const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
   const added = await projects.add({
-    repo: { forge: "github", host: "github.com", owner: "acme", name: "demo" },
+    repo: { forge: "github", host: "github.com", owner: "acme", name: repo },
     integrationBranch: "main",
     connection: "conn-1",
     orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
@@ -49,10 +81,42 @@ export const seedProject = command(async () => {
   if (added.ok) return added.value.id;
   if (added.error.code !== "project-exists") throw new Error(added.error.message);
   const existing = (await projects.list()).find(
-    (p) => p.repo.owner === "acme" && p.repo.name === "demo",
+    (p) => p.repo.owner === "acme" && p.repo.name === repo,
   );
   if (existing === undefined) throw new Error("seeded project vanished");
   return existing.id;
+}
+
+function specsDeps(): SpecsSeedDeps {
+  const { scope } = getRequestEvent().locals;
+  return { changes: scope.resolve(ChangesToken), docs: scope.resolve(DurableDocsToken) };
+}
+
+function projectIdOf(raw: string): ProjectId {
+  const id = parseId("project", raw);
+  if (!id.ok) error(400, "Bad project id");
+  return id.value;
+}
+
+/** A project with no docs (`acme/<repo>`, default `demo`). */
+export const seedProject = command(repoArgs, async (args) => ensureProject(args?.repo ?? "demo"));
+
+export const seedSpecs = command(repoArgs, async (args) => {
+  const projectId = await ensureProject(args?.repo ?? "demo");
+  await seedSpecsOn(specsDeps(), projectId);
+  return projectId;
+});
+
+export const addCapabilities = command(addCapabilitiesArgs, async (args) => {
+  return addCapabilitiesTo(specsDeps(), projectIdOf(args.projectId), args);
+});
+
+export const writeSpecDelta = command(writeSpecDeltaArgs, async (args) => {
+  await writeSpecDeltaTo(specsDeps(), projectIdOf(args.projectId), args);
+});
+
+export const seedProjects = command(seedProjectsSchema, async (input) => {
+  await seedProjectsOn(getRequestEvent().locals.scope.resolve(ProjectsToken), input);
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
@@ -79,6 +143,17 @@ export const removeFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.remove(id);
 });
 
+/** The seed commands change adapters that exist only under `LIVESPEC_DEV_FIXTURE=1`. */
+function requireFixtures(): ReturnType<typeof fixtureHandles> {
+  if (!fixtureHandles().active) {
+    error(
+      500,
+      "Fixtures are off: start the dev server with LIVESPEC_DEV_FIXTURE=1 (a dev server already on this port was started without it)",
+    );
+  }
+  return fixtureHandles();
+}
+
 const seedUsageArgs = optional(object({ days: optional(union([literal(1), literal(20)])) }));
 
 /** Seeds the usage scenario (design D11); returns `SeededUsage` as JSON. */
@@ -104,6 +179,7 @@ const seedSettingsArgs = optional(
 
 /** Seeds the settings scenario (design D10); returns `SeededSettings` as JSON. */
 export const seedSettings = command(seedSettingsArgs, async (arg) => {
+  requireFixtures();
   const seeded = await seedSettingsScenario(settingsSeedPorts(getRequestEvent().locals.scope), {
     ...(arg?.rows === undefined ? {} : { rows: arg.rows }),
     ...(arg?.variant === undefined ? {} : { variant: arg.variant }),
@@ -124,9 +200,64 @@ export const resetFixture = command(async () => {
   const projects = await scope.resolve(ProjectsToken).list();
   await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
   await restoreFixturePricing(ports);
+  if (!handles.active) return;
   await resetSettingsScenario(settingsResetPorts(scope));
+  await resetFixtureState(scope, handles);
   handles.settingsCounter.reset();
 });
+
+export const seedAccounts = command(seedAccountsSchema, async (accounts) => {
+  requireFixtures().forge.seedAccounts(accounts);
+});
+
+/**
+ * Sets what the account's token reports and connects it (the account must be seeded). A new
+ * connection is scope-checked once; changing the seed of an existing one leaves its stored report
+ * for the user's Check again.
+ */
+export const seedConnection = command(seedConnectionSchema, async (input) => {
+  const { forge } = requireFixtures();
+  forge.setScopes(input.ref, input.scopes);
+  forge.failCheck(input.ref, input.checkFails);
+  const view = getRequestEvent().locals.scope.resolve(ConnectionsViewToken);
+  if ((await view.list()).connections.some((c) => c.ref === input.ref)) return;
+  const connected = await view.connect(input.ref);
+  if (!connected.ok) throw new Error(`seedConnection: ${connected.error.message}`);
+});
+
+export const seedRepositories = command(seedRepositoriesSchema, async (input) => {
+  const search = getRequestEvent().locals.scope.resolve(RepositorySearchToken);
+  await seedRepositoriesOn(requireFixtures(), search, input);
+});
+
+export const seedClone = command(seedCloneSchema, async ({ behaviour, later }) => {
+  const { git } = requireFixtures();
+  git.setBehaviour(
+    parseBehaviour(behaviour),
+    later === undefined ? undefined : parseBehaviour(later),
+  );
+});
+
+export const releaseClone = command(async () => {
+  requireFixtures().git.release();
+});
+
+export const seedOrchestratorModel = command(seedOrchestratorModelSchema, async ({ modelId }) => {
+  const { models } = requireFixtures();
+  models.add(modelId);
+  const added = await getRequestEvent()
+    .locals.scope.resolve(ModelPoolsToken)
+    .addOrchestratorModel(modelId);
+  if (!added.ok && added.error.code !== "model-exists") {
+    throw new Error(`seedOrchestratorModel: ${added.error.message}`);
+  }
+});
+
+export const seedEnvironment = command(seedEnvironmentSchema, async ({ gitVersion }) => {
+  requireFixtures().environment.setGitOutput(gitVersion);
+});
+
+export const fixtureCounters = command(async () => requireFixtures().counters.snapshot());
 
 /** Bumps the item, then reconnects the `watchItems` streams the client asked for via `.updates()`. */
 export const editFixture = command(fixtureId, async (id) => {

@@ -10,6 +10,7 @@ import {
   type GhComment,
   type GhIssue,
   type GhPull,
+  type GhRepo,
   type GhStatus,
 } from "./mapping.ts";
 
@@ -53,12 +54,48 @@ describe("github mapping", () => {
         name: "app",
         default_branch: "main",
         private: true,
+        permissions: { push: true, triage: true },
       }),
     ).toEqual({
       repo: { host: "github.com", owner: "acme", name: "app" },
       defaultBranch: "main",
       private: true,
+      permissions: { push: true, issues: true },
     });
+  });
+
+  test("Permissions are mapped", () => {
+    const repo = (name: string, permissions: GhRepo["permissions"]) =>
+      toRepository("github.com", {
+        owner: { login: "acme" },
+        name,
+        default_branch: "main",
+        private: false,
+        permissions,
+      });
+    expect(repo("api", { push: true, triage: true }).permissions).toEqual({
+      push: true,
+      issues: true,
+    });
+    expect(repo("docs", { push: false, triage: true }).permissions).toEqual({
+      push: false,
+      issues: true,
+    });
+    expect(repo("site", { push: false, triage: false, pull: true }).permissions).toEqual({
+      push: false,
+      issues: false,
+    });
+  });
+
+  test("Missing permissions object", () => {
+    expect(
+      toRepository("github.com", {
+        owner: { login: "acme" },
+        name: "app",
+        default_branch: "main",
+        private: false,
+      }).permissions,
+    ).toEqual({ push: false, issues: false });
   });
 
   test("toComment", () => {

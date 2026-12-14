@@ -1,14 +1,17 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:37.071Z",
+  "createdAt": "2026-12-14T06:10:54.297Z",
   "payload": {
     "actions": [
       {
         "name": "press",
-        "summary": "press \"Escape\" on heading \"Hello, livespec\"",
+        "summary": "press \"Escape\" on document (1 of 1)",
         "target": {
-          "role": "heading",
-          "name": "Hello, livespec"
+          "role": "document",
+          "position": {
+            "index": 0,
+            "of": 1
+          }
         },
         "key": "Escape"
       }
@@ -90,7 +93,7 @@
         "name": "fixture Spec l8 open"
       }
     ],
-    "endWaitMs": 12913,
+    "endWaitMs": 13172,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

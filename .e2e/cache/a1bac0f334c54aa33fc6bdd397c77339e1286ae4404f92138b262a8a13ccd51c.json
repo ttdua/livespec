@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:25.712Z",
+  "createdAt": "2026-12-14T06:10:43.899Z",
   "payload": {
     "actions": [
       {
@@ -29,7 +29,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the related item “Spec b1”; the top dialog is now Fixture b1-spec, with Fixture b1 retained as its parent.",
+    "summary": "Clicked the related item “Spec b1”; the dialog now shows Fixture b1-spec at /?d=fixture%3Ab1&d=fixture%3Ab1-spec.",
     "startPath": "/?d=fixture:b1",
     "endPath": "/?d=fixture%3Ab1&d=fixture%3Ab1-spec",
     "endAnchors": [
@@ -90,7 +90,7 @@
         "name": "fixture Origin b1 open"
       }
     ],
-    "endWaitMs": 12856,
+    "endWaitMs": 12490,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

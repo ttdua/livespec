@@ -38,6 +38,7 @@ export interface DurableDocs {
   living(p: ProjectId): Promise<readonly DocItem[]>;
   preview(p: ProjectId, c: ChangeId): Promise<readonly DocItem[]>;
   history(p: ProjectId, itemId: DocId): Async<readonly ItemVersion[], "not-found">;
+  histories(p: ProjectId, itemIds: readonly DocId[]): Promise<readonly ItemVersion[]>;
   delta(c: ChangeId): Promise<readonly DeltaOp[]>;
   openDeltas(p: ProjectId): Promise<readonly OpenDelta[]>;
   locks(p: ProjectId): Promise<readonly SpecLock[]>;
@@ -102,6 +103,7 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
           ? err(domainError("not-found", `unknown item ${itemId}`))
           : ok(versions);
       }),
+    histories: (p, itemIds) => read("histories", (tx) => tx.histories(p, itemIds)),
     delta: (c) => read("delta", (tx) => tx.ops(c)),
     openDeltas: (p) => read("openDeltas", async (tx) => groupOpenDeltas(await tx.openOps(p))),
     locks: (p) => read("locks", (tx) => tx.locks(p)),

@@ -1,4 +1,12 @@
-import type { ChangeId, Effort, ModelTier, ProjectId, SessionId } from "@livespec/contracts";
+import type {
+  ChangeId,
+  Effort,
+  ModelTier,
+  ProjectId,
+  ProjectMode,
+  SessionId,
+  SessionRole,
+} from "@livespec/contracts";
 import type { ModelRule } from "@livespec/decider";
 import type { EffortParameters } from "./effort-params.ts";
 import type { TierParameters } from "./tier-params.ts";
@@ -28,6 +36,12 @@ export type DecisionRecord = {
   readonly sessionId?: SessionId;
   readonly milestoneId?: string;
   readonly kind: DecisionKind;
+  /** The project mode the decision was made in; absent for build-mode and scoring records. */
+  readonly mode?: ProjectMode;
+  /** The session role; set on session records only. */
+  readonly role?: SessionRole;
+  /** The milestone kind; set on effort records only. */
+  readonly milestoneKind?: "phase" | "gate" | "answer";
   readonly requestId: string;
   readonly occurredAt: Date;
   /** An entry id or `"rules"`. */

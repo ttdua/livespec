@@ -1,8 +1,10 @@
+import type { ForgeErrorCode } from "@livespec/contracts";
 import type { Page } from "@playwright/test";
 import * as v from "valibot";
 
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
+const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const DOMAIN = "/src/lib/features/dialogs/domain.ts";
 const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
@@ -20,9 +22,32 @@ type RemoteArg =
   | { id: string; count: number }
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
+  | { repo: string }
+  | { projectId: string; count: number; requirements: number }
+  | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
   | { days: number }
   | { rows?: 1 | 20; variant?: SettingsVariant }
-  | { window: string; timeZone: string; groupBy: string };
+  | { window: string; timeZone: string; groupBy: string }
+  | SeedArg;
+
+/** Arguments of the connections and projects seed commands. */
+type SeedArg =
+  | { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode }
+  | { ref: string; scopes: string[]; checkFails?: ForgeErrorCode }
+  | { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] }
+  | { behaviour: string }
+  | { modelId: string }
+  | { count: number }
+  | { gitVersion: string | null };
+
+export type FixtureCounters = {
+  ghCalls: number;
+  scopeChecks: number;
+  tokenReads: number;
+  projectLists: number;
+};
+
+type SpecDeltaOp = "change-requirement" | "add-term";
 
 interface RemoteCall {
   module: string;
@@ -134,9 +159,77 @@ export async function editFixture(page: Page, id: string): Promise<void> {
   );
 }
 
-export async function seedProject(page: Page): Promise<string> {
+/** Creates the docs-less project `acme/<repo>` (default `demo`); returns its id. */
+export async function seedProject(page: Page, repo?: string): Promise<string> {
   await ensureApp(page);
-  return v.parse(v.string(), await callRemote(page, REMOTE, "seedProject"));
+  const id = await (repo === undefined
+    ? callRemote(page, REMOTE, "seedProject")
+    : callRemote(page, REMOTE, "seedProject", { repo }));
+  return v.parse(v.string(), id);
+}
+
+/** Seeds the Specs fixture on project `acme/<repo>` (default `demo`); returns the project id. */
+export async function seedSpecs(page: Page, repo?: string): Promise<string> {
+  await ensureApp(page);
+  const id = await (repo === undefined
+    ? callRemote(page, REMOTE, "seedSpecs")
+    : callRemote(page, REMOTE, "seedSpecs", { repo }));
+  return v.parse(v.string(), id);
+}
+
+export async function addCapabilities(
+  page: Page,
+  projectId: string,
+  count: number,
+  requirements: number,
+): Promise<string[]> {
+  const ids = await callRemote(page, REMOTE, "addCapabilities", { projectId, count, requirements });
+  return v.parse(v.array(v.string()), ids);
+}
+
+export async function writeSpecDelta(
+  page: Page,
+  projectId: string,
+  change: string,
+  op: SpecDeltaOp,
+  target: string,
+  apply: boolean,
+): Promise<void> {
+  await callRemote(page, REMOTE, "writeSpecDelta", { projectId, change, op, target, apply });
+}
+
+/** Calls the `getSpecs` query from the page; resolves to the rejection's status and message, if any. */
+export async function getSpecsFailure(
+  page: Page,
+  projectId: string,
+): Promise<{ status: unknown; message: unknown } | null> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; id: string }) => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, "getSpecs")?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error("missing getSpecs");
+      try {
+        await Reflect.apply(fn, undefined, [call.id]);
+        return null;
+      } catch (e: unknown) {
+        const field = (name: string): unknown =>
+          typeof e === "object" && e !== null
+            ? Object.getOwnPropertyDescriptor(e, name)?.value
+            : undefined;
+        const body = field("body");
+        const message =
+          typeof body === "object" && body !== null
+            ? Object.getOwnPropertyDescriptor(body, "message")?.value
+            : field("message");
+        return { status: field("status"), message };
+      }
+    },
+    { module: SPECS_REMOTE, id: projectId },
+  );
 }
 
 export async function setAttention(page: Page, projectId: string, count: number): Promise<void> {
@@ -166,6 +259,64 @@ export async function navigateInApp(page: Page, href: string): Promise<void> {
     anchor.click();
     anchor.remove();
   }, href);
+}
+
+async function seed(page: Page, name: string, ...args: RemoteArg[]): Promise<unknown> {
+  await ensureApp(page);
+  return callRemote(page, REMOTE, name, ...args);
+}
+
+export async function seedAccounts(
+  page: Page,
+  accounts: { github: string[]; gitea: string[]; ghFails?: ForgeErrorCode },
+): Promise<void> {
+  await seed(page, "seedAccounts", accounts);
+}
+
+export async function seedConnection(
+  page: Page,
+  connection: { ref: string; scopes: string[]; checkFails?: ForgeErrorCode },
+): Promise<void> {
+  await seed(page, "seedConnection", connection);
+}
+
+export async function seedRepositories(
+  page: Page,
+  input: { connection: string; repos: { name: string; push?: boolean; issues?: boolean }[] },
+): Promise<void> {
+  await seed(page, "seedRepositories", input);
+}
+
+export async function seedClone(page: Page, behaviour: string): Promise<void> {
+  await seed(page, "seedClone", { behaviour });
+}
+
+export async function releaseClone(page: Page): Promise<void> {
+  await seed(page, "releaseClone");
+}
+
+export async function seedOrchestratorModel(page: Page, modelId: string): Promise<void> {
+  await seed(page, "seedOrchestratorModel", { modelId });
+}
+
+export async function seedEnvironment(page: Page, gitVersion: string | null): Promise<void> {
+  await seed(page, "seedEnvironment", { gitVersion });
+}
+
+export async function fixtureCounters(page: Page): Promise<FixtureCounters> {
+  return v.parse(
+    v.object({
+      ghCalls: v.number(),
+      scopeChecks: v.number(),
+      tokenReads: v.number(),
+      projectLists: v.number(),
+    }),
+    await seed(page, "fixtureCounters"),
+  );
+}
+
+export async function seedProjects(page: Page, count: number): Promise<void> {
+  await seed(page, "seedProjects", { count });
 }
 
 const seededUsageSchema = v.object({

@@ -10,8 +10,17 @@ import {
   type StuckRequests,
 } from "@livespec/changes";
 import type { SystemOneTransport } from "@livespec/decider-system-one/server";
+import { createConnectionsView } from "#lib/features/connections/server/connections-view.ts";
+import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
+import { createCloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
+import { createCloneJobStore } from "#lib/features/projects/server/clone-job-store.ts";
+import { subscribeCloneProgress } from "#lib/features/projects/server/clone-progress.ts";
+import { createRepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
+import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
+import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
   Clock,
@@ -38,6 +47,8 @@ import {
   createScopeCheck,
   createTokenSource,
   type ForgeAdapters,
+  type GiteaForgeFactory,
+  type GithubForgeFactory,
 } from "@livespec/forge";
 import {
   createInputQueue,
@@ -57,6 +68,7 @@ import {
   createAppSettingsService,
   createProjectService,
   sqliteRepositories,
+  type ProjectService,
 } from "@livespec/projects";
 import type { ProjectForge, StatusReader } from "@livespec/mcp";
 import {
@@ -118,7 +130,11 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   ChangesToken,
+  CloneJobsToken,
   ClockToken,
+  ConnectionsViewToken,
+  EnvironmentProbeToken,
+  RepositorySearchToken,
   DialogDraftsToken,
   DialogItemSourcesToken,
   DurableDocsToken,
@@ -141,6 +157,7 @@ import {
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
+  SpecsServiceToken,
   SkillLibraryToken,
   StoreToken,
   TokenSourceToken,
@@ -174,6 +191,12 @@ export interface AppAdapters extends ShapingAdapters {
   logger: Logger & { close?(): void };
   tracer: Tracer;
   forge: ForgeAdapters;
+  /** Absent → the real GitHub and Gitea factories. */
+  forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+  /** Reads facts about the host machine. */
+  environment: EnvironmentProbe;
+  /** Wraps the project service where `ProjectsToken` is bound; absent → unchanged. */
+  wrapProjects?: (s: ProjectService) => ProjectService;
   git: GitPort;
   /** Runs verify commands. */
   verify: VerifyPort;
@@ -284,6 +307,7 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
+  let unsubscribeClones: () => void = () => {};
   const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
     db: r.resolve(StoreToken),
     repos: sqliteChangeRepositories,
@@ -314,21 +338,22 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(TracerToken, value(t?.tracer ?? a.tracer))
     .bind(
       ProjectsToken,
-      singleton((r) =>
-        decorated(
+      singleton((r) => {
+        const projects = createProjectService({
+          db: r.resolve(StoreToken),
+          repos: sqliteRepositories,
+          clock: r.resolve(ClockToken),
+          ids: r.resolve(IdGeneratorToken),
+          bus: r.resolve(EventBusToken),
+          logger: r.resolve(LoggerToken),
+          tracer: r.resolve(TracerToken),
+          packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
+        });
+        return decorated(
           a.decorateSettingsServices?.projects,
-          createProjectService({
-            db: r.resolve(StoreToken),
-            repos: sqliteRepositories,
-            clock: r.resolve(ClockToken),
-            ids: r.resolve(IdGeneratorToken),
-            bus: r.resolve(EventBusToken),
-            logger: r.resolve(LoggerToken),
-            tracer: r.resolve(TracerToken),
-            packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
-          }),
-        ),
-      ),
+          a.wrapProjects?.(projects) ?? projects,
+        );
+      }),
     )
     .bind(
       PacksToken,
@@ -412,26 +437,30 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       GithubForgeFactoryToken,
-      singleton((r) =>
-        createGithubForgeFactory({
-          tokens: r.resolve(TokenSourceToken),
-          knownTokens: a.forge.knownTokens,
-          clock: a.clock,
-          logger: a.logger,
-          tracer: r.resolve(TracerToken),
-        }),
+      singleton(
+        (r) =>
+          a.forgeFactories?.github ??
+          createGithubForgeFactory({
+            tokens: r.resolve(TokenSourceToken),
+            knownTokens: a.forge.knownTokens,
+            clock: a.clock,
+            logger: a.logger,
+            tracer: r.resolve(TracerToken),
+          }),
       ),
     )
     .bind(
       GiteaForgeFactoryToken,
-      singleton((r) =>
-        createGiteaForgeFactory({
-          tokens: r.resolve(TokenSourceToken),
-          knownTokens: a.forge.knownTokens,
-          clock: a.clock,
-          logger: a.logger,
-          tracer: r.resolve(TracerToken),
-        }),
+      singleton(
+        (r) =>
+          a.forgeFactories?.gitea ??
+          createGiteaForgeFactory({
+            tokens: r.resolve(TokenSourceToken),
+            knownTokens: a.forge.knownTokens,
+            clock: a.clock,
+            logger: a.logger,
+            tracer: r.resolve(TracerToken),
+          }),
       ),
     )
     .bind(
@@ -446,6 +475,31 @@ export function wireApp(a: AppAdapters): Scope {
           clock: a.clock,
           bus: r.resolve(EventBusToken),
           ids: r.resolve(IdGeneratorToken),
+        }),
+      ),
+    )
+    .bind(EnvironmentProbeToken, value(a.environment))
+    .bind(
+      ConnectionsViewToken,
+      singleton((r) =>
+        createConnectionsView({
+          directory: r.resolve(AccountDirectoryToken),
+          connections: r.resolve(ForgeConnectionsToken),
+          scopeCheck: r.resolve(ScopeCheckToken),
+          bus: r.resolve(EventBusToken),
+        }),
+      ),
+    )
+    .bind(
+      RepositorySearchToken,
+      singleton((r) =>
+        createRepositorySearch({
+          connections: r.resolve(ForgeConnectionsToken),
+          factories: {
+            github: r.resolve(GithubForgeFactoryToken),
+            gitea: r.resolve(GiteaForgeFactoryToken),
+          },
+          clock: r.resolve(ClockToken),
         }),
       ),
     )
@@ -465,7 +519,34 @@ export function wireApp(a: AppAdapters): Scope {
             git: r.resolve(GitToken),
             logger: r.resolve(LoggerToken),
             tracer: r.resolve(TracerToken),
+            bus: r.resolve(EventBusToken),
+            clock: r.resolve(ClockToken),
+            ids: r.resolve(IdGeneratorToken),
           }),
+      ),
+    )
+    .bind(
+      CloneJobsToken,
+      singleton(
+        (r) => {
+          const store = createCloneJobStore();
+          const stop = subscribeCloneProgress(r.resolve(EventBusToken), store);
+          const jobs = createCloneJobs({
+            store,
+            tokens: r.resolve(TokenSourceToken),
+            workspace: r.resolve(RepoWorkspaceToken),
+            projects: r.resolve(ProjectsToken),
+            logger: r.resolve(LoggerToken),
+          });
+          unsubscribeClones = stop;
+          return jobs;
+        },
+        {
+          dispose: async (jobs) => {
+            unsubscribeClones();
+            await jobs.reset();
+          },
+        },
       ),
     )
     .bind(VerifyToken, value(a.verify))
@@ -618,7 +699,25 @@ export function wireApp(a: AppAdapters): Scope {
       DialogDraftsToken,
       singleton((r) => createDialogDrafts(r.resolve(StoreToken), r.resolve(ClockToken))),
     )
-    .bind(DialogItemSourcesToken, value(a.dialogItemSources ?? new Map()))
+    .bind(
+      SpecsServiceToken,
+      singleton((r) =>
+        createSpecsService({
+          docs: r.resolve(DurableDocsToken),
+          names: changeNamesFrom(r.resolve(ChangesToken)),
+        }),
+      ),
+    )
+    .bind(
+      DialogItemSourcesToken,
+      singleton<DialogItemSources>(
+        (r) =>
+          new Map([
+            ...(a.dialogItemSources ?? []),
+            ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
+          ]),
+      ),
+    )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
   return bindShapings(
     bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),

@@ -67,6 +67,46 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     expect(other).toEqual([]);
   });
 
+  test("histories equals each item's history, by item id then version", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.insertVersion(P1, version(req2, 1));
+      await tx.insertVersion(P1, version(cap, 1));
+      await tx.insertVersion(P1, version(req, 1));
+      await tx.insertVersion(P1, version(req2, 2));
+      await tx.insertVersion(P1, version(cap, 2));
+    });
+    const [all, each] = await m.repo.transaction(async (tx) => {
+      const ids = [req2, cap, req];
+      const histories = await tx.histories(P1, ids);
+      const parts = [cap, req, req2].map((id) => tx.history(P1, id));
+      return [histories, (await Promise.all(parts)).flat()] as const;
+    });
+    expect(all.map((v) => `${v.itemId}@${v.version}`)).toEqual([
+      "cap-1@1",
+      "cap-1@2",
+      "req-1@1",
+      "req-2@1",
+      "req-2@2",
+    ]);
+    expect(all).toEqual(each);
+  });
+
+  test("histories skips another project's and unknown ids", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      await tx.insertVersion(P1, version(cap, 1));
+      await tx.insertVersion(P2, version(req, 1));
+    });
+    const got = await m.repo.transaction((tx) => tx.histories(P1, [cap, req, idOf("doc", "nope")]));
+    expect(got.map((v) => v.itemId)).toEqual([cap]);
+  });
+
+  test("histories of no ids is empty", async () => {
+    await using m = await make();
+    expect(await m.repo.transaction((tx) => tx.histories(P1, []))).toEqual([]);
+  });
+
   test("History keeps old versions", async () => {
     await using m = await make();
     await m.repo.transaction(async (tx) => {

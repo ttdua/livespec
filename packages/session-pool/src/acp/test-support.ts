@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -13,7 +13,7 @@ import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
 import { profileFor, type AgentProfile } from "../domain/profiles.ts";
 import * as v from "valibot";
-import { fakeAcpAgentCommand, type FakeAcpScenario } from "../testing/fake-agent.ts";
+import { fakeAcpAgentCommand, linkFakeAgent, type FakeAcpScenario } from "../testing/fake-agent.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "./adapter.ts";
 import { nodePathResolver } from "./permissions.ts";
 import { bunSpawner } from "./process.ts";
@@ -90,7 +90,7 @@ export async function rig(
   const configOptions = [{ id: "model", category: "model", current: "a/x", values: ["a/x"] }];
   await writeFile(scenarioPath, JSON.stringify({ record, control, configOptions, ...scenario }));
   const fake = fakeAcpAgentCommand(scenarioPath);
-  const command = o.command === undefined ? fake.command : await linkBun(dir, o.command);
+  const command = o.command === undefined ? fake.command : await linkFakeAgent(dir, o.command);
   const agent: WorkerAgent = {
     id: AGENT_ID,
     command,
@@ -167,13 +167,6 @@ export async function rig(
       await rm(dir, { recursive: true, force: true });
     },
   };
-}
-
-/** A symlink named `name` to the bun binary, so the agent command's file name picks a profile. */
-async function linkBun(dir: string, name: string): Promise<string> {
-  const path = join(dir, name);
-  await symlink(process.execPath, path);
-  return path;
 }
 
 /** The session/prompt text blocks the fake received, one array per prompt. */
