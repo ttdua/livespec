@@ -609,6 +609,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The effort trigger rename is newer than the shapings and requests tables.
+  const sessionsBeforeTriggers = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202612240000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -680,7 +688,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeTriggers,
       requestsMigrations,
     ]);
     await store.destroy();
@@ -708,7 +716,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeTriggers,
     ]);
     await store.destroy();
     app = await compose(config());

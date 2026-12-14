@@ -9,12 +9,12 @@ export * from "./domain/usage-map.ts";
 export * from "./domain/values.ts";
 export type {
   LaunchFacts,
-  MilestoneOutcome,
+  TriggerOutcome,
   NewSession,
   SessionRecord,
   SessionRepository,
   StatePatch,
-  StoredMilestone,
+  StoredTrigger,
 } from "./store/records.ts";
 export type { SessionsTables } from "./store/schema.ts";
 export { sessionsMigrations } from "./store/migrations.ts";

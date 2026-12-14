@@ -1,5 +1,6 @@
 import { EFFORTS, PHASE_KINDS, PRIORITIES, SESSION_ROLES, isOneOf } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
+import { EFFORT_TRIGGER_KINDS } from "@livespec/decider-system-one";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import {
@@ -8,9 +9,9 @@ import {
   type ActivityRow,
   type SessionSubject,
 } from "../domain/values.ts";
-import type { SessionRecord, StoredMilestone } from "./records.ts";
+import type { SessionRecord, StoredTrigger } from "./records.ts";
 import type { Selectable } from "kysely";
-import type { SessionActivityTable, SessionMilestonesTable, SessionsTable } from "./schema.ts";
+import type { SessionActivityTable, SessionEffortTriggersTable, SessionsTable } from "./schema.ts";
 
 const WORK_KINDS = ["shaping", "main", "scout", "implementer", "reviewer", "verifier"] as const;
 
@@ -89,15 +90,14 @@ export function rowToActivity(r: SessionActivityTable): ActivityRow {
   };
 }
 
-const MILESTONE_KINDS = ["phase", "gate", "answer"] as const;
 const OUTCOMES = ["changed", "kept", "failed"] as const;
 
-export function rowToMilestone(r: SessionMilestonesTable): StoredMilestone {
-  const owner = `milestone ${r.input_id}`;
+export function rowToTrigger(r: SessionEffortTriggersTable): StoredTrigger {
+  const owner = `trigger ${r.input_id}`;
   return {
     inputId: storedId("input", owner, r.input_id),
     sessionId: storedId("session", owner, r.session_id),
-    milestone: { kind: pick(MILESTONE_KINDS, owner, "kind", r.kind), id: r.milestone_id },
+    trigger: { kind: pick(EFFORT_TRIGGER_KINDS, owner, "kind", r.kind), id: r.trigger_id },
     outcome: r.outcome === null ? null : pick(OUTCOMES, owner, "outcome", r.outcome),
     decisionId: r.decision_id,
     decidedAt: r.decided_at === null ? null : date(owner, r.decided_at),

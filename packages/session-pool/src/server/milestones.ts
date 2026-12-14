@@ -1,9 +1,10 @@
 import type { Effort, ModelRef } from "@livespec/contracts";
+import { isMilestoneKind } from "@livespec/decider-system-one";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { Input } from "@livespec/inputs";
 import { EFFORTS } from "@livespec/contracts";
 import { milestoneEligible } from "../domain/milestone.ts";
-import type { MilestoneOutcome, SessionRecord, StoredMilestone } from "../store/index.ts";
+import type { SessionRecord, StoredTrigger, TriggerOutcome } from "../store/index.ts";
 import { appendEffort } from "./activity-log.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
@@ -25,11 +26,11 @@ async function eligible(core: PoolCore, rec: SessionRecord): Promise<boolean> {
 
 async function decideOnce(
   core: PoolCore,
-  m: StoredMilestone,
-  outcome: MilestoneOutcome,
+  m: StoredTrigger,
+  outcome: TriggerOutcome,
   decisionId: string | null = null,
 ): Promise<void> {
-  await core.deps.repo.decideMilestone(m.inputId, outcome, core.deps.clock.now(), decisionId);
+  await core.deps.repo.decideTriggers([m.inputId], outcome, core.deps.clock.now(), decisionId);
 }
 
 /**
@@ -45,8 +46,8 @@ export async function firstOpenMilestone(
   const canChange = await eligible(core, rec);
   for (const [index, input] of queued.entries()) {
     if (index < from) continue;
-    const m = await core.deps.repo.milestoneOf(input.id);
-    if (m === undefined || m.outcome !== null) continue;
+    const m = await core.deps.repo.triggerOf(input.id);
+    if (m === undefined || m.outcome !== null || !isMilestoneKind(m.trigger.kind)) continue;
     if (!canChange) {
       await decideOnce(core, m, "kept");
       continue;
@@ -62,7 +63,7 @@ type Asked = { readonly level?: Effort; readonly decisionId: string | null };
 async function askEffort(
   core: PoolCore,
   rec: SessionRecord,
-  m: StoredMilestone,
+  m: StoredTrigger,
   text: string,
   current: Effort,
   model: ModelRef,
@@ -78,13 +79,13 @@ async function askEffort(
     supportedEfforts: offered,
     sessionKind: rec.role === "shaping" ? "shaping" : "main",
     breaksCache: false,
-    triggers: [{ kind: m.milestone.kind, id: m.milestone.id, text }],
+    triggers: [{ kind: m.trigger.kind, id: m.trigger.id, text }],
     current,
     highest: offered.at(-1) ?? EFFORTS[EFFORTS.length - 1] ?? current,
   };
   const decided = await deps.deciders.decideEffort(
     {
-      requestId: `session:${rec.id}:milestone:${m.milestone.id}`,
+      requestId: `session:${rec.id}:milestone:${m.trigger.id}`,
       sessionId: rec.id,
       currentEffort: current,
       offeredEfforts: offered,
@@ -107,12 +108,12 @@ export async function applyMilestone(
   input: Input,
 ): Promise<void> {
   const { deps } = core;
-  const m = await deps.repo.milestoneOf(input.id);
+  const m = await deps.repo.triggerOf(input.id);
   if (m === undefined || m.outcome !== null) return;
   await tracedCommand(
     deps.tracer,
     "effort",
-    { "session.id": rec.id, "milestone.kind": m.milestone.kind },
+    { "session.id": rec.id, "milestone.kind": m.trigger.kind },
     async (span) => {
       const current = rec.effort;
       if (current === null || rec.model === null) {

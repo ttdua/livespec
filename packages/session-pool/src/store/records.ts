@@ -10,7 +10,12 @@ import type {
   InputId,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
-import type { ActivityRow, Milestone, PoolSessionState, SessionSubject } from "../domain/values.ts";
+import type {
+  ActivityRow,
+  PoolSessionState,
+  SessionSubject,
+  TriggerRef,
+} from "../domain/values.ts";
 
 export type SessionPack = { readonly versionId: string; readonly phaseId: string };
 
@@ -77,13 +82,13 @@ export type StatePatch = {
   readonly endReason?: string;
 };
 
-export type MilestoneOutcome = "changed" | "kept" | "failed";
+export type TriggerOutcome = "changed" | "kept" | "failed";
 
-export type StoredMilestone = {
+export type StoredTrigger = {
   readonly inputId: InputId;
   readonly sessionId: SessionId;
-  readonly milestone: Milestone;
-  readonly outcome: MilestoneOutcome | null;
+  readonly trigger: TriggerRef;
+  readonly outcome: TriggerOutcome | null;
   /** Record id of the effort decision, null when the policy kept without one. */
   readonly decisionId: string | null;
   readonly decidedAt: Date | null;
@@ -116,14 +121,17 @@ export type SessionRepository = {
   lastActivity(id: SessionId): Promise<ActivityRow | undefined>;
   /** Rows with `seq` greater than `after`, ascending, at most `limit`. */
   activity(id: SessionId, after: number, limit: number): Promise<readonly ActivityRow[]>;
-  saveMilestone(m: { inputId: InputId; sessionId: SessionId; milestone: Milestone }): Promise<void>;
-  decideMilestone(
-    inputId: InputId,
-    outcome: MilestoneOutcome,
+  saveTrigger(t: { inputId: InputId; sessionId: SessionId; trigger: TriggerRef }): Promise<void>;
+  /** Sets the outcome, instant and decision id on every listed Input's trigger. */
+  decideTriggers(
+    inputIds: readonly InputId[],
+    outcome: TriggerOutcome,
     at: Date,
     decisionId: string | null,
   ): Promise<void>;
-  milestoneOf(inputId: InputId): Promise<StoredMilestone | undefined>;
-  /** The oldest milestone of the session that has no outcome yet. */
-  pendingMilestone(sessionId: SessionId): Promise<StoredMilestone | undefined>;
+  triggerOf(inputId: InputId): Promise<StoredTrigger | undefined>;
+  /** Triggers of the session that are not milestones and have no outcome yet, enqueue order. */
+  undecidedTriggers(sessionId: SessionId): Promise<readonly StoredTrigger[]>;
+  /** The oldest milestone-kind trigger of the session that has no outcome yet. */
+  pendingMilestone(sessionId: SessionId): Promise<StoredTrigger | undefined>;
 };

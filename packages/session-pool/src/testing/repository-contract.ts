@@ -228,22 +228,22 @@ export function describeSessionRepositoryContract(
         expect(rows.map((r) => r.text)).toEqual(["ab"]);
       }));
 
-    test("a milestone is saved once and decided once", () =>
+    test("a trigger is saved once and decided once", () =>
       withRepo(async (repo) => {
         const { session } = await repo.insert(newSession());
         const inputId = idOf("input", "i1");
-        const milestone = { kind: "phase", id: "build" } as const;
-        await repo.saveMilestone({ inputId, sessionId: session.id, milestone });
-        await repo.saveMilestone({
+        const trigger = { kind: "phase", id: "build" } as const;
+        await repo.saveTrigger({ inputId, sessionId: session.id, trigger });
+        await repo.saveTrigger({
           inputId,
           sessionId: session.id,
-          milestone: { kind: "gate", id: "other" },
+          trigger: { kind: "gate", id: "other" },
         });
-        expect((await repo.milestoneOf(inputId))?.milestone).toEqual(milestone);
+        expect((await repo.triggerOf(inputId))?.trigger).toEqual(trigger);
         expect((await repo.pendingMilestone(session.id))?.inputId).toBe(inputId);
-        expect((await repo.milestoneOf(inputId))?.decisionId).toBeNull();
-        await repo.decideMilestone(inputId, "changed", at(9), "d-7");
-        const decided = await repo.milestoneOf(inputId);
+        expect((await repo.triggerOf(inputId))?.decisionId).toBeNull();
+        await repo.decideTriggers([inputId], "changed", at(9), "d-7");
+        const decided = await repo.triggerOf(inputId);
         expect(decided?.outcome).toBe("changed");
         expect(decided?.decisionId).toBe("d-7");
         expect(decided?.decidedAt).toEqual(at(9));
@@ -256,16 +256,90 @@ export function describeSessionRepositoryContract(
         const [i1, i2, i3] = ["i1", "i2", "i3"].map((n) => idOf("input", n));
         for (const [n, inputId] of [i1, i2, i3].entries()) {
           if (inputId === undefined) continue;
-          await repo.saveMilestone({
+          await repo.saveTrigger({
             inputId,
             sessionId: session.id,
-            milestone: { kind: "answer", id: `m${n}` },
+            trigger: { kind: "answer", id: `m${n}` },
           });
         }
         if (i1 === undefined) throw new Error("unreachable");
-        await repo.decideMilestone(i1, "kept", at(1), null);
+        await repo.decideTriggers([i1], "kept", at(1), null);
         expect((await repo.pendingMilestone(session.id))?.inputId).toBe(i2);
-        expect(await repo.milestoneOf(idOf("input", "none"))).toBeUndefined();
+        expect(await repo.triggerOf(idOf("input", "none"))).toBeUndefined();
+      }));
+
+    test("a chat trigger is stored with no outcome", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const inputId = idOf("input", "c1");
+        await repo.saveTrigger({
+          inputId,
+          sessionId: session.id,
+          trigger: { kind: "chat", id: "c" },
+        });
+        const stored = await repo.triggerOf(inputId);
+        expect(stored?.trigger).toEqual({ kind: "chat", id: "c" });
+        expect(stored?.outcome).toBeNull();
+        expect(stored?.decisionId).toBeNull();
+        expect(stored?.decidedAt).toBeNull();
+      }));
+
+    test("undecidedTriggers lists non-milestone undecided triggers in enqueue order", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const other = await repo.insert(newSession({ generation: 2 }));
+        const kinds = ["chat", "gate", "ci-failed", "instruction", "review-comment"] as const;
+        for (const [n, kind] of kinds.entries()) {
+          await repo.saveTrigger({
+            inputId: idOf("input", `u${n}`),
+            sessionId: session.id,
+            trigger: { kind, id: `t${n}` },
+          });
+        }
+        await repo.saveTrigger({
+          inputId: idOf("input", "x"),
+          sessionId: other.session.id,
+          trigger: { kind: "chat", id: "x" },
+        });
+        await repo.decideTriggers([idOf("input", "u3")], "kept", at(1), null);
+        const open = await repo.undecidedTriggers(session.id);
+        expect(open.map((t) => t.trigger.id)).toEqual(["t0", "t2", "t4"]);
+      }));
+
+    test("decideTriggers sets outcome, decision id and instant on every listed input", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const ids = ["d1", "d2", "d3"].map((n) => idOf("input", n));
+        for (const [n, inputId] of ids.entries()) {
+          await repo.saveTrigger({
+            inputId,
+            sessionId: session.id,
+            trigger: { kind: "chat", id: `t${n}` },
+          });
+        }
+        await repo.decideTriggers(ids.slice(0, 2), "changed", at(5), "d-9");
+        for (const inputId of ids.slice(0, 2)) {
+          const t = await repo.triggerOf(inputId);
+          expect([t?.outcome, t?.decisionId, t?.decidedAt]).toEqual(["changed", "d-9", at(5)]);
+        }
+        expect((await repo.triggerOf(ids[2] ?? idOf("input", "none")))?.outcome).toBeNull();
+      }));
+
+    test("pendingMilestone ignores non-milestone kinds", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.saveTrigger({
+          inputId: idOf("input", "p1"),
+          sessionId: session.id,
+          trigger: { kind: "chat", id: "c" },
+        });
+        expect(await repo.pendingMilestone(session.id)).toBeUndefined();
+        await repo.saveTrigger({
+          inputId: idOf("input", "p2"),
+          sessionId: session.id,
+          trigger: { kind: "phase", id: "p" },
+        });
+        expect((await repo.pendingMilestone(session.id))?.inputId).toBe(idOf("input", "p2"));
       }));
   });
 }

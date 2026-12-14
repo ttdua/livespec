@@ -1,18 +1,19 @@
 import type { InputId, SessionId } from "@livespec/contracts";
+import { isMilestoneKind } from "@livespec/decider-system-one";
 import { isLive } from "../domain/session.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type {
   NewSession,
   SessionRecord,
   SessionRepository,
-  StoredMilestone,
+  StoredTrigger,
 } from "../store/records.ts";
 
 /** In-memory `SessionRepository`; passes the same contract suite as the SQLite one. */
 export function inMemorySessionRepository(): SessionRepository {
   const sessions = new Map<SessionId, SessionRecord>();
   const activity = new Map<SessionId, ActivityRow[]>();
-  const milestones = new Map<InputId, StoredMilestone>();
+  const triggers = new Map<InputId, StoredTrigger>();
 
   const update = (id: SessionId, patch: Partial<SessionRecord>): void => {
     const s = sessions.get(id);
@@ -115,17 +116,26 @@ export function inMemorySessionRepository(): SessionRepository {
         .toSorted((a, b) => a.seq - b.seq)
         .slice(0, limit);
     },
-    async saveMilestone(m) {
-      if (milestones.has(m.inputId)) return;
-      milestones.set(m.inputId, { ...m, outcome: null, decidedAt: null, decisionId: null });
+    async saveTrigger(t) {
+      if (triggers.has(t.inputId)) return;
+      triggers.set(t.inputId, { ...t, outcome: null, decidedAt: null, decisionId: null });
     },
-    async decideMilestone(inputId, outcome, at, decisionId) {
-      const m = milestones.get(inputId);
-      if (m !== undefined) milestones.set(inputId, { ...m, outcome, decidedAt: at, decisionId });
+    async decideTriggers(inputIds, outcome, at, decisionId) {
+      for (const inputId of inputIds) {
+        const t = triggers.get(inputId);
+        if (t !== undefined) triggers.set(inputId, { ...t, outcome, decidedAt: at, decisionId });
+      }
     },
-    milestoneOf: async (inputId) => milestones.get(inputId),
+    triggerOf: async (inputId) => triggers.get(inputId),
+    async undecidedTriggers(sessionId) {
+      return [...triggers.values()].filter(
+        (t) => t.sessionId === sessionId && t.outcome === null && !isMilestoneKind(t.trigger.kind),
+      );
+    },
     async pendingMilestone(sessionId) {
-      return [...milestones.values()].find((m) => m.sessionId === sessionId && m.outcome === null);
+      return [...triggers.values()].find(
+        (t) => t.sessionId === sessionId && t.outcome === null && isMilestoneKind(t.trigger.kind),
+      );
     },
   };
 }

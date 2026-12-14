@@ -2,12 +2,12 @@ export { sessionsMigrations } from "./migrations.ts";
 export { sqliteSessionRepository, type SessionsDb } from "./session-repository.ts";
 export type {
   LaunchFacts,
-  MilestoneOutcome,
+  TriggerOutcome,
   NewSession,
   SessionPack,
   SessionRecord,
   SessionRepository,
   StatePatch,
-  StoredMilestone,
+  StoredTrigger,
 } from "./records.ts";
 export type { SessionsTables } from "./schema.ts";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { OutboxTables } from "@livespec/store";
+import { migrateToLatest, storeMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { sessionsMigrations } from "./migrations.ts";
@@ -14,7 +14,7 @@ test("Migrations create the tables", async () => {
       select name from sqlite_master where type = 'table'
     `.execute(store.db);
     const names = rows.rows.map((r) => r.name);
-    for (const table of ["sessions", "session_milestones", "session_activity"]) {
+    for (const table of ["sessions", "session_effort_triggers", "session_activity"]) {
       expect(names).toContain(table);
     }
   } finally {
@@ -25,6 +25,42 @@ test("Migrations create the tables", async () => {
 test("The migration is named for the sessions module", () => {
   expect(sessionsMigrations.module).toBe("sessions");
   expect(Object.keys(sessionsMigrations.migrations)).toEqual([
+    "202612240000_sessions_effort_triggers",
     "202612200000_sessions_create_tables",
   ]);
+});
+
+test("A milestone row becomes an effort trigger row", async () => {
+  const previous = {
+    module: sessionsMigrations.module,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(
+        ([name]) => name < "202612240000_sessions_effort_triggers",
+      ),
+    ),
+  };
+  const store = await createTestStore<OutboxTables & SessionsTables>({ modules: [previous] });
+  try {
+    await sql`
+      insert into session_milestones (input_id, session_id, kind, milestone_id, outcome, decision_id)
+      values ('i-1', 's-1', 'phase', 'm-1', 'kept', 'd-1')
+    `.execute(store.db);
+    await migrateToLatest(store.db, [storeMigrations, sessionsMigrations]);
+    const rows = await sql<Record<string, unknown>>`
+      select * from session_effort_triggers
+    `.execute(store.db);
+    expect(rows.rows).toEqual([
+      {
+        input_id: "i-1",
+        session_id: "s-1",
+        kind: "phase",
+        trigger_id: "m-1",
+        outcome: "kept",
+        decision_id: "d-1",
+        decided_at: null,
+      },
+    ]);
+  } finally {
+    await store.dispose();
+  }
 });

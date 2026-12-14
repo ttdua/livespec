@@ -52,7 +52,7 @@ describe("milestones", () => {
     answer("high");
     const input = await enqueueOk(bed, id, "instruction", "linked", { kind: "phase", id: "m-5" });
     await until(() => bed.port.delivered(id).length === 1);
-    const stored = await bed.repo.milestoneOf(input.id);
+    const stored = await bed.repo.triggerOf(input.id);
     const decision = (await bed.deciderStore.listDecisions(CHANGE)).find(
       (d) => d.kind === "effort",
     );
@@ -65,7 +65,7 @@ describe("milestones", () => {
     const id = await mainOn({ models: [{ id: "model-a", breaksCache: true }] });
     const input = await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-2" });
     await until(() => bed.port.delivered(id).length === 1);
-    const stored = await bed.repo.milestoneOf(input.id);
+    const stored = await bed.repo.triggerOf(input.id);
     expect(stored?.outcome).toBe("kept");
     expect(stored?.decisionId).toBeNull();
   });

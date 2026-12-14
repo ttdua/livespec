@@ -36,7 +36,12 @@ import type { SkillLibrary } from "@livespec/skills/server";
 import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { AgentProfile } from "../domain/profiles.ts";
-import type { ActivityRow, Milestone, PoolSessionState, SessionSubject } from "../domain/values.ts";
+import type {
+  ActivityRow,
+  PoolSessionState,
+  SessionSubject,
+  TriggerRef,
+} from "../domain/values.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 
 export type SessionPoolErrorCode =
@@ -84,14 +89,14 @@ export type SessionView = {
   readonly activityVersion: number;
 };
 
-export type { ActivityRow, Milestone };
+export type { ActivityRow, TriggerRef };
 
 export type SessionPool = {
   open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
   enqueue(
     s: SessionId,
     input: Omit<NewInput, "sessionId">,
-    milestone?: Milestone,
+    trigger?: TriggerRef,
   ): Async<Input, "invalid-input" | "session-not-found">;
   interrupt(s: SessionId): Async<void, "session-not-found" | "unavailable">;
   close(s: SessionId): Async<void, "session-not-found">;

@@ -1,4 +1,5 @@
 import type { ChangeId, ShapingId } from "@livespec/contracts";
+import type { EffortTriggerKind } from "@livespec/decider-system-one";
 
 export const POOL_SESSION_STATES = [
   "pending",
@@ -15,7 +16,8 @@ export type SessionSubject =
   | { readonly kind: "shaping"; readonly id: ShapingId }
   | { readonly kind: "change"; readonly id: ChangeId };
 
-export type Milestone = { readonly kind: "phase" | "gate" | "answer"; readonly id: string };
+/** A milestone or other effort trigger an Input carries. */
+export type TriggerRef = { readonly kind: EffortTriggerKind; readonly id: string };
 
 export const ACTIVITY_KINDS = ["message", "tool-call", "warning", "permission", "effort"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
