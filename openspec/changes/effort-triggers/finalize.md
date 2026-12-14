@@ -7,7 +7,7 @@
 
 **Change**: `effort-triggers`
 **Finalized at**: `2026-12-14 23:49`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/effort-triggers`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR at push time; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/192`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -49,6 +49,6 @@
 
 ## Next step
 
-Wait for PR code-review (the logic pre-review has already happened). After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands both the implementation and the archive into main.
 
 Deviation: the worktree was removed with Worktrunk (`wt remove`) instead of `git worktree remove`, as the project instructions require Worktrunk for worktree lifecycle.
