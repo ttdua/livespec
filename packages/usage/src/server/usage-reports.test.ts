@@ -189,3 +189,13 @@ test("no merged change reads no merged-change records", async () => {
     list.mockRestore();
   }
 });
+
+test("costs report stacks by a second grouping", async () => {
+  const b = await bed();
+  await b.usage.record(rec("a", { modelId: "p/m" }));
+  await b.usage.record(rec("b", { modelId: "q/m" }));
+  const r = await b.reports.costs({ ...window, groupBy: "day", stackBy: "provider" });
+  if (!r.ok) throw new Error("refused");
+  expect(r.value.rows).toHaveLength(1);
+  expect(r.value.rows[0]?.stack?.map((s) => s.key)).toEqual(["p", "q"]);
+});

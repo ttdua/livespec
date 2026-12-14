@@ -2971,7 +2971,7 @@ Unblocks: nothing.
 
 ## `ui-timelines` (#56)
 
-**Change name:** `ui-timelines` · **Module:** `web-ui` · **Wave:** 8
+**Change name:** `ui-timelines` · **Module:** `web-ui` · **Wave:** 10
 
 ### Start
 
@@ -2985,7 +2985,7 @@ Goal: Change and Shaping dialogs with their timelines and live sessions.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), change-lifecycle (#21), session-pool (#42), inputs-remote-ready (#96), ui-shell-dialogs-remote-ready (#109).
+Merged dependencies to build on: ui-shell-dialogs (#49), change-lifecycle (#21), session-pool (#42), inputs-remote-ready (#96), ui-shell-dialogs-remote-ready (#109), user-journeys (#120), shaping (#22), units-and-evidence (#24), ui-usage (#59).
 Capability (new spec): ui-timelines.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2998,13 +2998,15 @@ Change and Shaping dialogs with their timelines and live sessions.
 
 - Timeline of steps: repeated phases with iteration and reason, unit steps nested, expected remaining steps muted; every row expands to brief, report and documents.
 - Live session activity (messages, tool calls, diffs) for the main session and subagents.
-- Pause, Interrupt, stop a subagent, open a new session; the Cost group.
+- Pause, Interrupt, stop a subagent, open a new session; mount `ui-usage`'s Cost group component in the change dialog's related panel.
 - Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-remote-ready`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
 
 ### Acceptance criteria
 
 - A loop shows as new rows, never overwriting history.
 - Interrupt stops the current turn at once.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
 
 ### Open questions for the brainstorm
 
@@ -3017,6 +3019,10 @@ Change and Shaping dialogs with their timelines and live sessions.
 - `session-pool` #42 (must be merged first)
 - `inputs-remote-ready` #96 (must be merged first)
 - `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
+- `shaping` #22 (must be merged first): the Shaping dialog and its timeline
+- `units-and-evidence` #24 (must be merged first): unit steps nested under build rows
+- `ui-usage` #59 (must be merged first): the batched per-change cost of the Cost group
 
 Unblocks: nothing.
 
@@ -3028,7 +3034,7 @@ Unblocks: nothing.
 
 ### Conventions
 
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
@@ -3172,7 +3178,7 @@ Goal: The usage page and the cost in the change dialog.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), usage-metrics (#45), usage-remote-ready (#100), ui-shell-dialogs-remote-ready (#109).
+Merged dependencies to build on: ui-shell-dialogs (#49), usage-metrics (#45), usage-remote-ready (#100), ui-shell-dialogs-remote-ready (#109), user-journeys (#120).
 Capability (new spec): ui-usage.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -3184,15 +3190,21 @@ The usage page and the cost in the change dialog.
 ### In scope (approved)
 
 - Cost, Tokens and Breakdown views; 24h / 7d / 30d / 90d; stacked daily chart; filters; prices with overrides and aliases; workflow metrics.
-- The Cost group in the change dialog: total so far, per phase and per unit, cache hit rate.
+- The Cost group component for a change (total so far, per phase and per unit, cache hit rate) with its remote reads, exported for the change dialog and shown on the dev fixture dialog; mounting it in the change dialog belongs to `ui-timelines` #56, which owns the `change` dialog kind.
 - Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.
 - Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.
 - Builds the request-count test helper (render a list with 1 and 20 rows, count remote requests and service calls) and the mapping from domain errors to `error()` / `invalid(issue...)` that later `ui-*` changes reuse; usage settings forms use the field issues of `usage-remote-ready`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Out of scope
+
+- The `change` dialog kind and mounting the Cost group in it: `ui-timelines` #56.
 
 ### Acceptance criteria
 
 - Totals equal the sum of the chart.
 - Unpriced models are labelled.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
 
 ### Open questions for the brainstorm
 
@@ -3204,8 +3216,9 @@ The usage page and the cost in the change dialog.
 - `usage-metrics` #45 (must be merged first)
 - `usage-remote-ready` #100 (must be merged first)
 - `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
 
-Unblocks: nothing.
+Unblocks: `ui-timelines` #56 (mounts the Cost group in the change dialog).
 
 ### Design references
 
@@ -3213,7 +3226,7 @@ Unblocks: nothing.
 
 ### Conventions
 
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).

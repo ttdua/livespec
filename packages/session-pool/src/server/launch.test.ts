@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err } from "@livespec/contracts";
+import { domainError, err, idOf, type ModelRef } from "@livespec/contracts";
 import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
 import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
@@ -210,5 +210,51 @@ describe("launch", () => {
     expect(await stateOf(bed, id)).toBe("pending");
     bed.origin.set("http://127.0.0.1:1");
     await until(idle(id));
+  });
+});
+
+describe("launch eligibility", () => {
+  const agents = [
+    { id: "goose", command: "goose" },
+    { id: "claude-1", command: "claude-agent-acp" },
+  ];
+  const reviewer = () =>
+    scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
+  const warnings = async (id: Parameters<typeof stateOf>[1]) =>
+    (await bed.pool.activity(id, { after: 0, limit: 50 })).filter((r) => r.kind === "warning");
+
+  test("Unknown agent is not offered for a reviewer", async () => {
+    bed = await createBed({ agents, tier: "broad" });
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    const request = bed.decider.requests[0] as { candidates: { model: ModelRef }[] };
+    expect(request.candidates.map((c) => c.model.agentId)).toEqual([idOf("agent", "claude-1")]);
+    const rows = await warnings(id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.text).toContain("goose");
+  });
+
+  test("Only unknown agents keep a reviewer pending", async () => {
+    bed = await createBed({ agents: [agents[0]!], totalSessions: 1, tier: "broad" });
+    const id = await openOk(bed, reviewer());
+    await until(async () => (await warnings(id)).length === 1);
+    expect(await stateOf(bed, id)).toBe("pending");
+    await bed.pool.recover("http://127.0.0.1:4321");
+    await Bun.sleep(50);
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(await warnings(id)).toHaveLength(1);
+  });
+
+  test("Unknown agent still serves writing roles", async () => {
+    bed = await createBed({ agents: [agents[0]!], tier: "broad" });
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 0 },
+      }),
+    );
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model.agentId).toBe(idOf("agent", "goose"));
   });
 });

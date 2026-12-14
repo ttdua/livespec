@@ -152,3 +152,52 @@ describe("aggregate", () => {
     expect(result.rows.map((r) => r.key)).toEqual(["anthropic"]);
   });
 });
+
+describe("aggregate by agent and stacked sub-rows", () => {
+  test("group by agent", () => {
+    const records = [
+      usageRecord({ agentId: idOf("agent", "pi") }),
+      usageRecord({ agentId: idOf("agent", "codex") }),
+      usageRecord({}),
+    ];
+    const result = aggregate(records, priced, "agent", "UTC");
+    expect(result.rows.map((r) => r.key)).toEqual(["codex", "pi", null]);
+  });
+
+  test("days stacked by provider", () => {
+    const records = [
+      usageRecord({
+        at: new Date("2026-12-01T10:00:00Z"),
+        modelId: "anthropic/x",
+        tokens: { ...tokens, input: 1_000_000 },
+      }),
+      usageRecord({
+        at: new Date("2026-12-01T11:00:00Z"),
+        modelId: "openai/y",
+        tokens: { ...tokens, input: 2_000_000 },
+      }),
+      usageRecord({ at: new Date("2026-12-02T10:00:00Z"), modelId: "local/z" }),
+    ];
+    const costs = costsBy({
+      "anthropic/x": registry({ input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }),
+      "openai/y": registry({ input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }),
+    });
+    const result = aggregate(records, costs, "day", "UTC", "provider");
+    const [day1, day2] = result.rows;
+    expect(day1?.cost).toEqual({ status: "priced", nanoUsd: 3_000_000_000 });
+    expect(day1?.stack?.map((s) => [s.key, s.cost])).toEqual([
+      ["anthropic", { status: "priced", nanoUsd: 1_000_000_000 }],
+      ["openai", { status: "priced", nanoUsd: 2_000_000_000 }],
+    ]);
+    expect(day2?.cost).toEqual({ status: "unpriced", unpricedRecords: 1 });
+    expect(day2?.stack?.map((s) => [s.key, s.cost])).toEqual([
+      ["local", { status: "unpriced", unpricedRecords: 1 }],
+    ]);
+  });
+
+  test("no stack without stackBy", () => {
+    const records = [usageRecord({ modelId: "anthropic/x" })];
+    const result = aggregate(records, priced, "day", "UTC");
+    expect(result.rows.every((r) => r.stack === undefined)).toBe(true);
+  });
+});

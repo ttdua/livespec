@@ -26,6 +26,7 @@ export type CostsQuery = {
   changeId?: ChangeId;
   groupBy: UsageGrouping;
   timeZone?: string;
+  stackBy?: UsageGrouping;
 };
 
 export type WorkflowQuery = {
@@ -73,7 +74,7 @@ export function createUsageReports(deps: UsageDeps): UsageReports {
     if (!valid.ok) return err(valid.error);
     const records = await usage.list({ from: q.from, to: q.to, ...filters(q) });
     const priceOf = await recordPricer(prices, deps.catalog);
-    return ok(aggregate(records, priceOf, q.groupBy, q.timeZone ?? "UTC"));
+    return ok(aggregate(records, priceOf, q.groupBy, q.timeZone ?? "UTC", q.stackBy));
   }
 
   async function workflow(q: WorkflowQuery): Async<WorkflowMetrics, "invalid-query"> {
@@ -104,7 +105,13 @@ export function createUsageReports(deps: UsageDeps): UsageReports {
   }
 
   return {
-    costs: (q) => traced(deps.tracer, "usage.costs", { groupBy: q.groupBy }, () => costs(q)),
+    costs: (q) =>
+      traced(
+        deps.tracer,
+        "usage.costs",
+        { groupBy: q.groupBy, ...(q.stackBy === undefined ? {} : { stackBy: q.stackBy }) },
+        () => costs(q),
+      ),
     workflow: (q) => traced(deps.tracer, "usage.workflow", {}, () => workflow(q)),
   };
 }

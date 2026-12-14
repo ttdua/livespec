@@ -111,6 +111,7 @@ import {
   SqliteUsage,
   type PriceCatalog,
   type UsageDeps,
+  type UsageReports,
 } from "@livespec/usage";
 import {
   AccountDirectoryToken,
@@ -225,6 +226,8 @@ export interface AppAdapters extends ShapingAdapters {
   reviewFindings?: ReviewFindings;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
+  /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
+  decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -520,7 +523,10 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       UsageReportsToken,
-      singleton((r) => createUsageReports(usageDeps(r))),
+      singleton((r) => {
+        const reports = createUsageReports(usageDeps(r));
+        return a.decorateUsageReports === undefined ? reports : a.decorateUsageReports(reports);
+      }),
     )
     .bind(
       UsagePricesToken,

@@ -30,7 +30,7 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
-import { usageMigrations } from "@livespec/usage";
+import { usageMigrations, type UsageReports } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
@@ -100,7 +100,11 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
-    ui?: { dialogItemSources?: DialogItemSources; attention?: AttentionSource };
+    ui?: {
+      dialogItemSources?: DialogItemSources;
+      attention?: AttentionSource;
+      decorateUsageReports?: (reports: UsageReports) => UsageReports;
+    };
   },
 ): Promise<Scope> {
   const err = deps.err ?? processOutput.err;
@@ -189,6 +193,9 @@ export async function composeApp(
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.decorateUsageReports === undefined
+        ? {}
+        : { decorateUsageReports: deps.ui.decorateUsageReports }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;
