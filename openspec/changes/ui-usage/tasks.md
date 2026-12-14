@@ -68,8 +68,8 @@ Blocked by: 3, 6
 
 Blocked by: none
 
-- [ ] 9.1 Edit the sources: `docs/design/workbench/03-change-breakdown.json` (`ui-timelines` deps add `shaping`, `units-and-evidence`, `ui-usage`) and `scripts/design/briefs.ts` (`ui-usage` scope and `out`, `ui-timelines` scope), matching issues #59 and #56
-- [ ] 9.2 Regenerate `03-change-breakdown.md` with `scripts/design/render.ts` and `04-change-briefs.md` with `scripts/design/update-bodies.ts` (without `--apply`); type-check `scripts/design`
+- [x] 9.1 Edit the sources: `docs/design/workbench/03-change-breakdown.json` (`ui-timelines` deps add `shaping`, `units-and-evidence`, `ui-usage`) and `scripts/design/briefs.ts` (`ui-usage` scope and `out`, `ui-timelines` scope), matching issues #59 and #56
+- [x] 9.2 Regenerate `03-change-breakdown.md` with `scripts/design/render.ts` and `04-change-briefs.md` with `scripts/design/update-bodies.ts` (without `--apply`); type-check `scripts/design`
 
 ## 10. Full gate
 
