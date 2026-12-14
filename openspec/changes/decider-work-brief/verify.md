@@ -179,14 +179,13 @@ Full flow (throwaway test on the acceptance harness, deleted after the run; evid
 
 **SUGGESTION**
 1. Scenarios of unchanged requirements are traced through plan.md's mapping, not by test names. Recommendation: when those tests are next touched, add the scenario name to their titles.
-2. The real-stack run used fake git and forge; a run against a real clone and forge remains for `ship-and-merge`-era end-to-end tests. Recommendation: none needed for this change.
 
 ---
 
 ## Overall Decision
 
-- [x] PASS: proceed with `/opsx-continue` to finalize
-- [ ] PASS_WITH_WARNINGS: proceed, noting: —
+- [ ] PASS: proceed with `/opsx-continue` to finalize
+- [x] PASS_WITH_WARNINGS: proceed, noting: one suggestion only (scenario names of unchanged requirements are traced through plan.md, not test titles); no warnings, no critical issues
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
