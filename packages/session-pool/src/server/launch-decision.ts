@@ -117,6 +117,7 @@ async function decideAmong(
       frontierAllowed: settings.frontier,
       recentScores: [],
       allowTierDown,
+      reviewerIndependence: false,
     });
   const req = request(r, settings, candidates);
   const ctx: DecisionContext = {
