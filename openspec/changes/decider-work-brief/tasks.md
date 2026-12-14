@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `WorkFacts` (`difficulty?`, `files?`, `fixRound?`, `persona?`, `risky?`, `priority?`) `WorkBrief` (the bounded brief object, discriminated by `kind`) and optional `brief?: WorkBrief` and `facts?: WorkFacts` to `SessionDecisionRequest` in `packages/contracts/src/ports/decider/port.ts`; and `MAX_FACT_FILES` (50); export them from the package entry
-- [ ] 1.2 Test in `packages/contracts/src/testing/decider.ts` (contract suite) or the fake test: the scripted decider records a session request with the same brief and facts (domain-contracts › "Fake keeps the brief of a session request")
+- [x] 1.1 Add `WorkFacts` (`difficulty?`, `files?`, `fixRound?`, `persona?`, `risky?`, `priority?`) `WorkBrief` (the bounded brief object, discriminated by `kind`) and optional `brief?: WorkBrief` and `facts?: WorkFacts` to `SessionDecisionRequest` in `packages/contracts/src/ports/decider/port.ts`; and `MAX_FACT_FILES` (50); export them from the package entry
+- [x] 1.2 Test in `packages/contracts/src/testing/decider.ts` (contract suite) or the fake test: the scripted decider records a session request with the same brief and facts (domain-contracts › "Fake keeps the brief of a session request")
 
 ## 2. Work brief builder in `@livespec/decider`
 
