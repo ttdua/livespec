@@ -1,0 +1,90 @@
+import type {
+  Async,
+  ChangeId,
+  ProjectId,
+  RequestId,
+  RequestKind,
+  SessionId,
+  ShapingId,
+  UnitId,
+} from "@livespec/contracts";
+import type { Reference } from "@livespec/references";
+import type { Kysely } from "kysely";
+import type {
+  EvidenceResolution,
+  FindingsReport,
+  Request,
+  RequestRound,
+  ThreadMessage,
+} from "../domain/request.ts";
+import type { RequestsTables } from "../store/schema.ts";
+
+export type ItemRef =
+  | Readonly<{ kind: "change"; changeId: ChangeId }>
+  | Readonly<{ kind: "unit"; changeId: ChangeId; unitId: UnitId }>
+  | Readonly<{ kind: "shaping"; shapingId: ShapingId }>;
+
+/** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
+export type RequestRepository = {
+  get(id: RequestId): Promise<Request | undefined>;
+  byKey(projectId: ProjectId, key: string): Promise<Request | undefined>;
+  /** The open gate request of `kind` with that origin. */
+  openGate(
+    kind: RequestKind,
+    changeId: ChangeId,
+    phaseId: string,
+    iteration: number,
+  ): Promise<Request | undefined>;
+  /** Every request of a gate kind with that origin, in every state. */
+  gates(changeId: ChangeId, phaseId: string, iteration: number): Promise<readonly Request[]>;
+  /** Rejects on a duplicate id or key. */
+  insert(request: Request, firstRound: RequestRound, key?: string): Promise<void>;
+  /** Writes `request` (its own `version` is the new one) if the stored version is `expectedVersion`. */
+  save(request: Request, expectedVersion: number): Promise<boolean>;
+  /** Inserts or replaces the round by number. */
+  putRound(id: RequestId, round: RequestRound): Promise<void>;
+  rounds(id: RequestId): Promise<readonly RequestRound[]>;
+  /** Assigns seq = max + 1 for the request. */
+  appendMessage(id: RequestId, message: Omit<ThreadMessage, "seq">): Promise<ThreadMessage>;
+  thread(id: RequestId): Promise<readonly ThreadMessage[]>;
+  /** Open and not awaiting revision, oldest first. */
+  listWaiting(projectId: ProjectId): Promise<readonly Request[]>;
+  /** Every state, oldest first; a change ref includes its unit requests. */
+  listByItem(projectId: ProjectId, ref: ItemRef): Promise<readonly Request[]>;
+  openByChange(changeId: ChangeId): Promise<readonly Request[]>;
+  /** Open, not awaiting revision, blocking. */
+  openBlocking(projectId: ProjectId): Promise<readonly Request[]>;
+};
+
+export type RequestRepositoryFactory = (db: Kysely<RequestsTables>) => RequestRepository;
+
+export type EvidenceResolver = {
+  /** One resolution per reference, in input order. */
+  resolveMany(
+    projectId: ProjectId,
+    refs: readonly Reference[],
+  ): Promise<readonly EvidenceResolution[]>;
+};
+
+export type ReviewFindings = {
+  ofPhase(query: {
+    changeId: ChangeId;
+    phaseId: string;
+    iteration: number;
+    review: "spec" | "plan";
+  }): Promise<FindingsReport>;
+};
+
+export type RequestInputs = {
+  enqueue(req: {
+    projectId: ProjectId;
+    sessionId: SessionId;
+    class: "answer" | "instruction";
+    key: string;
+    text: string;
+  }): Async<void, "invalid-input">;
+};
+
+export type MainSessionOf = { of(changeId: ChangeId): Promise<SessionId | undefined> };
+
+export type AnswerDrafts = { clear(key: string): Promise<void> };

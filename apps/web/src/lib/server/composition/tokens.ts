@@ -38,6 +38,8 @@ import type { ReferenceSearch, ReferencesTables } from "@livespec/references/ser
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
+import type { RequestsService, RequestsTables } from "@livespec/requests";
+import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import type { McpOrigin, SessionPool } from "@livespec/session-pool/server";
@@ -69,7 +71,8 @@ export type AppDatabase = OutboxTables &
   DialogDraftsTables &
   VerifyTables &
   ChangesTables &
-  SessionsTables;
+  SessionsTables &
+  RequestsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -122,3 +125,7 @@ export const InputDeliveryToken = token<InputDelivery>("InputDelivery");
 export const AgentSessionsToken = token<AcpAgentSessions>("AgentSessions");
 export const McpOriginToken = token<McpOrigin>("McpOrigin");
 export const SessionPoolToken = token<SessionPool>("SessionPool");
+export const RequestsToken = token<RequestsService>("Requests");
+export const UserAnswersToken = token<UserAnswers>("UserAnswers");
+/** Change-event subscriptions of the requests service; disposal unsubscribes. */
+export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");

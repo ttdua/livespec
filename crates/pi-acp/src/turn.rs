@@ -16,6 +16,7 @@ use crate::extension_ui::{self, UiKind};
 use crate::rpc;
 use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
+use crate::steering::SteeringGate;
 use crate::translator::Translator;
 use crate::turn_trace::TurnTrace;
 use crate::usage::{self, TurnUsage};
@@ -38,6 +39,8 @@ pub struct TurnState {
     pub cancel_requested: AtomicBool,
     /// pi reported, or a turn produced, at least one assistant message.
     pub had_messages: AtomicBool,
+    /// Serializes `_session/steering` against the end of a turn.
+    pub steering: SteeringGate,
 }
 
 pub struct Turn {
@@ -49,6 +52,8 @@ pub struct Turn {
     pub cwd: PathBuf,
     pub sink: SessionSink,
     pub trace: TurnTrace,
+    /// Token from [`SteeringGate::open`] for this turn.
+    pub steer_token: u64,
 }
 
 /// How the event stream of a turn ended.
@@ -65,6 +70,8 @@ struct Outcome {
 impl Turn {
     pub async fn run(mut self) {
         let result = self.drive().await;
+        // Close the steering gate on every path, before the answer.
+        self.state.steering.finish(self.steer_token).await;
         let Turn {
             request_id,
             lease,
@@ -103,6 +110,9 @@ impl Turn {
             },
             Err(e) => return Err(e.into()),
         };
+        // Close the steering gate now: the usage wait below must not let a
+        // steer through. `Turn::run` repeats this as a no-op safety net.
+        self.state.steering.finish(self.steer_token).await;
         if outcome.replied {
             self.state.had_messages.store(true, Ordering::SeqCst);
         }
@@ -214,7 +224,7 @@ fn panic_if_test_trigger(message: &str) {
 }
 
 /// An extension consumed the prompt; no run starts.
-fn is_handled(accepted: &Value) -> bool {
+pub(crate) fn is_handled(accepted: &Value) -> bool {
     accepted.get("disposition").and_then(Value::as_str) == Some("handled")
 }
 
