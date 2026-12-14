@@ -45,6 +45,9 @@ export type ResumeParams = SessionParams & {
 /** Top-level `_meta` keys of a prompt or steering request (trace propagation). */
 export type RequestMeta = Readonly<Record<string, string>>;
 
+/** What the agent did with a steered Input; wire names stay in `acp/v1/`. */
+export type SteeringOutcome = "steered" | "prompt-required" | "started-new-turn";
+
 export type PromptAnswer = {
   readonly stopReason: string;
   /** The whole response, for the profile's usage mapping. */
@@ -91,11 +94,7 @@ export interface AcpSessionProtocol {
   resumeSession(p: ResumeParams): Promise<OpenedSession>;
   /** `blocks` become text content blocks, in order. */
   prompt(sessionId: string, blocks: readonly string[], meta: RequestMeta): Promise<PromptAnswer>;
-  steer(
-    sessionId: string,
-    blocks: readonly string[],
-    meta: RequestMeta,
-  ): Promise<"steered" | "prompt-required">;
+  steer(sessionId: string, blocks: readonly string[], meta: RequestMeta): Promise<SteeringOutcome>;
   /** Returns the session's options after the change. */
   setOption(sessionId: string, configId: string, value: string): Promise<readonly ConfigOption[]>;
   setMode(sessionId: string, modeId: string): Promise<void>;

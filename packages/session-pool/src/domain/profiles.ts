@@ -47,8 +47,7 @@ const NO_MODE = (): string | undefined => undefined;
 const PI: AgentProfile = {
   name: "pi",
   reportedNames: ["pi-acp"],
-  // pi-acp has no steering extension until pi-acp-steering (#157); hold at the turn boundary.
-  steering: "hold",
+  steering: "ext",
   usageSource: "pi-meta",
   skillDelivery: "flag",
   readOnly: "exclude",
@@ -111,8 +110,9 @@ const CLAUDE: AgentProfile = {
 const DEFAULT: AgentProfile = {
   name: "default",
   reportedNames: "any",
-  // Used only when the agent also advertises `_meta.steering.supported`.
-  steering: "ext",
+  // Unverified agents hold Inputs to the turn boundary; codex-acp on ACP v1 drops a steer that lands
+  // after its turn ends (`trackSteerLanding`), its profile comes with #176.
+  steering: "hold",
   usageSource: "usage",
   skillDelivery: undefined,
   readOnly: "none",

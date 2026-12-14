@@ -31,6 +31,9 @@ type PermissionHandler = (sessionId: string, ask: PermissionAsk) => Promise<Perm
 
 const STEERING_METHOD = "_session/steering";
 
+/** Host opt-in sent on every steering request: a turn-less session answers `promptRequired`. */
+export const STEERING_IDLE_META = { steering: { idleBehavior: "promptRequired" } } as const;
+
 /** Re-throws SDK and transport failures as `AcpRequestError`, keeping the JSON-RPC code. */
 async function call<T>(method: string, f: () => Promise<T>): Promise<T> {
   try {
@@ -128,7 +131,7 @@ export function connectV1(
         const answer = await agent.request<unknown, unknown>(STEERING_METHOD, {
           sessionId,
           prompt: textBlocks(blocks),
-          ...metaOf(meta),
+          _meta: { ...meta, ...STEERING_IDLE_META },
         });
         const outcome = steeringOutcome(answer);
         if (outcome === undefined) throw new Error("unexpected steering answer");
