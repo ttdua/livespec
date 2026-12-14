@@ -10,7 +10,11 @@ import type { DecisionContext } from "./types.ts";
 
 /** The decider-facing context string: target mix of the mode and the risk signals. */
 export function contextString(ctx: DecisionContext): string {
-  return encodeDeciderContext({ targetMix: MODE_TARGETS[ctx.mode], riskSignals: ctx.riskSignals });
+  return encodeDeciderContext({
+    targetMix: MODE_TARGETS[ctx.mode],
+    riskSignals: ctx.riskSignals,
+    reviewerIndependence: ctx.reviewerIndependence ?? false,
+  });
 }
 
 /** Candidates pass through unchanged; efforts are the offerable ones the model supports. */

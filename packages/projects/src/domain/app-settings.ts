@@ -11,6 +11,7 @@ export function defaultAppSettings(home: string): Result<AppSettings, InvalidSet
   return ok({
     projectsRoot: `${home.replace(/\/+$/, "")}/ls_projects`,
     limits: { totalSessions: 8, shapingSessions: 2 },
+    reviewerIndependence: false,
   });
 }
 
@@ -24,6 +25,7 @@ export function changeAppSettings(
   const merged: AppSettings = {
     projectsRoot: patch.projectsRoot ?? value.projectsRoot,
     limits: { ...value.limits, ...patch.limits },
+    reviewerIndependence: patch.reviewerIndependence ?? value.reviewerIndependence,
   };
   return decideChange(current, expectedVersion, merged, now);
 }

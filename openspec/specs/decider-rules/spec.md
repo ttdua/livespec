@@ -5,7 +5,7 @@
 Defines `@livespec/decider`'s rules fallback, the built-in last entry of every decider list, run only when no decider gives a valid answer:
 - work profiles (tag needs with `core` and `useful` weights) for Shapings, change main sessions, scouts, implementers, reviewers and verifiers, and `fit` against model scores;
 - a knowledge score per launch, turned into a model tier by per-mode cut points (pi-jev-pilot targets and seed), with `frontier` reached only by the cut;
-- model choice by fit, cost and order, with reviewer and verifier independence from the implementer's model;
+- model choice by fit, cost and order, with reviewer and verifier independence from the implementer's model when the app setting `reviewerIndependence` is on;
 - effort from the care the work needs, with a risk floor, an `xhigh` ceiling and a clamp to the model's efforts;
 - build mode per unit, fix-loop steps and the round-four offer;
 - the caller helper that keeps the rules from running when a decider answered.
@@ -218,19 +218,31 @@ The rules SHALL choose the best usable candidate (fit at least 0.6) of the tier 
 - **THEN** the best candidate in the tier order (the cut tier, then lower tiers) is chosen with rule `below-threshold`
 
 ### Requirement: Reviewer avoids the implementer's model
-For a reviewer or verifier, the rules MUST remove the model that implemented the work from the candidates when any other candidate remains.
+The session rules input SHALL carry `reviewerIndependence`, the app setting of that name. For a reviewer or verifier with `reviewerIndependence` on, the rules MUST remove the model that implemented the work from the candidates when any other candidate remains, and keep it when it is the only one. With `reviewerIndependence` off, the rules MUST NOT remove it: the implementer's model is an ordinary candidate, chosen by fit, tier and cost as for every other role. Every other role ignores the setting.
 
 #### Scenario: Reviewer avoids the implementer's model
-- **WHEN** a reviewer's best candidate is the model that implemented the work and another usable candidate of the same tier exists
+- **WHEN** `reviewerIndependence` is on, a reviewer's best candidate is the model that implemented the work and another usable candidate of the same tier exists
 - **THEN** the other candidate is chosen
 
 #### Scenario: Verifier avoids the implementer's model even below the threshold
-- **WHEN** a verifier's candidates in its cut tier are the implementer's model with fit 0.9 and another model with fit 0.4
+- **WHEN** `reviewerIndependence` is on and a verifier's candidates in its cut tier are the implementer's model with fit 0.9 and another model with fit 0.4
 - **THEN** the other model is chosen with rule `below-threshold`
 
 #### Scenario: Reviewer keeps the only model
-- **WHEN** the implementer's model is the reviewer's only candidate
+- **WHEN** `reviewerIndependence` is on and the implementer's model is the reviewer's only candidate
 - **THEN** it is chosen
+
+#### Scenario: Reviewer may use the implementer's model when independence is off
+- **WHEN** `reviewerIndependence` is off, a reviewer's best candidate is the model that implemented the work and another usable candidate of the same tier exists
+- **THEN** the implementer's model is chosen
+
+#### Scenario: Verifier may use the implementer's model when independence is off
+- **WHEN** `reviewerIndependence` is off and a verifier's candidates in its cut tier are the implementer's model with fit 0.9 and another model with fit 0.4
+- **THEN** the implementer's model is chosen with rule `cut`
+
+#### Scenario: Other roles ignore the setting
+- **WHEN** `reviewerIndependence` is on and an implementer session is decided with the same candidates and the same work as with it off
+- **THEN** both decisions choose the same model
 
 #### Scenario: No candidate
 - **WHEN** the candidate list is empty

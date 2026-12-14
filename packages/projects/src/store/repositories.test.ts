@@ -86,6 +86,35 @@ describe("sqlite specifics", () => {
     await expect(repos.appSettings.get()).rejects.toThrow(/app settings/);
   });
 
+  test("a legacy stored app settings value without reviewerIndependence reads it as false", async () => {
+    const repos = sqliteRepositories(store.db);
+    const legacy = JSON.stringify({
+      projectsRoot: "/data",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+    });
+    await store.db
+      .insertInto("app_settings")
+      .values({ id: 1, version: 1, settings: legacy })
+      .execute();
+    expect((await repos.appSettings.get())?.value.reviewerIndependence).toBe(false);
+  });
+
+  test("a stored non-boolean reviewerIndependence makes get reject", async () => {
+    const repos = sqliteRepositories(store.db);
+    const bad = JSON.stringify({
+      projectsRoot: "/data",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+      reviewerIndependence: "yes",
+    });
+    await store.db
+      .insertInto("app_settings")
+      .values({ id: 1, version: 1, settings: bad })
+      .execute();
+    await expect(repos.appSettings.get()).rejects.toThrow(
+      /^corrupt app settings.*settings\.reviewerIndependence/,
+    );
+  });
+
   test("a new repository instance on the same db reads equal settings", async () => {
     const project = projectOf("p1", "api", 1000);
     await seed();

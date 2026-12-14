@@ -146,6 +146,9 @@ export function validateAppSettingsPatch(
     } else if (key === "limits") {
       const limits = checkLimits(c, value, current);
       if (limits !== undefined) out.limits = limits;
+    } else if (key === "reviewerIndependence") {
+      const independence = bool(c, "settings.reviewerIndependence", value);
+      if (independence !== undefined) out.reviewerIndependence = independence;
     } else c.at(`settings.${key}`, "unknown setting");
   }
   return c.finish(out);
@@ -155,6 +158,12 @@ function requireKeys(c: IssueCollector, prefix: string, raw: object, keys: Itera
   for (const key of keys) {
     if (!Object.hasOwn(raw, key)) c.at(`${prefix}.${key}`, "required");
   }
+}
+
+/** A stored app settings row written before reviewerIndependence existed omits it; it reads as false. */
+function checkIndependence(c: IssueCollector, raw: Record<string, unknown>): boolean | undefined {
+  if (!Object.hasOwn(raw, "reviewerIndependence")) return false;
+  return bool(c, "settings.reviewerIndependence", raw["reviewerIndependence"]);
 }
 
 /** Validates a complete stored value: the patch checks plus every key present. */
@@ -203,7 +212,8 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
   if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   for (const key of Object.keys(value)) {
-    if (key !== "projectsRoot" && key !== "limits") c.at(`settings.${key}`, "unknown setting");
+    if (key !== "projectsRoot" && key !== "limits" && key !== "reviewerIndependence")
+      c.at(`settings.${key}`, "unknown setting");
   }
   const root = Object.hasOwn(value, "projectsRoot")
     ? checkRoot(c, value["projectsRoot"])
@@ -218,15 +228,21 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
     requireKeys(c, "settings.limits", rawLimits, LIMIT_CHECKS.keys());
     checkShapingWithinTotal(c, limits.shapingSessions, limits.totalSessions);
   }
+  const reviewerIndependence = checkIndependence(c, value);
   const { totalSessions, shapingSessions } = limits;
   // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
   if (
     c.issues.length > 0 ||
     root === undefined ||
     totalSessions === undefined ||
-    shapingSessions === undefined
+    shapingSessions === undefined ||
+    reviewerIndependence === undefined
   ) {
     return err(invalidSettings(c.issues));
   }
-  return ok({ projectsRoot: root, limits: { totalSessions, shapingSessions } });
+  return ok({
+    projectsRoot: root,
+    limits: { totalSessions, shapingSessions },
+    reviewerIndependence,
+  });
 }
