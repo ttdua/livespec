@@ -45,9 +45,9 @@ Blocked by: 3
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Playwright request-count checks for the Skills, MCP servers and project settings pages (1 vs 20 rows) and the single-request edit
-- [ ] 6.2 Playwright: DSN never in any response body; app settings change from another context shows live; unknown project settings 404
-- [ ] 6.3 Remote trace test names `remote:…/settings/remote/…` spans
+- [x] 6.1 Playwright request-count checks for the Skills, MCP servers and project settings pages (1 vs 20 rows) and the single-request edit
+- [x] 6.2 Playwright: DSN never in any response body; app settings change from another context shows live; unknown project settings 404
+- [x] 6.3 Remote trace test names `remote:…/settings/remote/…` spans
 
 ## 7. User journeys
 
