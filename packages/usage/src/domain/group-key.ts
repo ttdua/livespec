@@ -10,6 +10,7 @@ export const USAGE_GROUPINGS = [
   "project",
   "change",
   "phase",
+  "agent",
 ] as const;
 
 export type UsageGrouping = (typeof USAGE_GROUPINGS)[number];
@@ -54,6 +55,8 @@ export function groupKey(
       return record.changeId ?? null;
     case "phase":
       return record.phaseKind ?? null;
+    case "agent":
+      return record.agentId ?? null;
     default:
       throw new Error(`unknown grouping ${String(groupBy satisfies never)}`);
   }

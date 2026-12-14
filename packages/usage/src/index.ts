@@ -46,6 +46,11 @@ export {
   type WorkflowQuery,
 } from "./server/usage-reports.ts";
 export { createUsageSettings, type UsageSettingsService } from "./server/usage-settings.ts";
-export { aggregate, type UsageAggregate, type UsageRow } from "./domain/aggregate.ts";
+export {
+  aggregate,
+  type UsageAggregate,
+  type UsageRow,
+  type UsageSubRow,
+} from "./domain/aggregate.ts";
 export { USAGE_GROUPINGS, type UsageGrouping } from "./domain/group-key.ts";
 export { type WorkflowMetrics, type TierShares } from "./domain/metrics/index.ts";
