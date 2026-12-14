@@ -30,6 +30,12 @@ export function costPerPhase(
   }));
 }
 
+/** Mean of a total over `n` items, nanodollars half up; an unpriced total stays as it is. */
+export function meanCost(total: CostSummary, n: number): CostSummary {
+  if (total.status === "unpriced") return total;
+  return { ...total, nanoUsd: Math.floor((2 * total.nanoUsd + n) / (2 * n)) };
+}
+
 /** Mean cost over the merged changes (their retained records only), half up; `none` when no change merged. */
 export function costPerMergedChange(
   mergedChangeRecords: readonly UsageRecord[],
@@ -42,6 +48,5 @@ export function costPerMergedChange(
     mergedChangeRecords.filter((r) => r.changeId !== undefined && mergedChangeIds.has(r.changeId)),
     costOf,
   );
-  if (total.status === "unpriced") return total;
-  return { ...total, nanoUsd: Math.floor((2 * total.nanoUsd + n) / (2 * n)) };
+  return meanCost(total, n);
 }
