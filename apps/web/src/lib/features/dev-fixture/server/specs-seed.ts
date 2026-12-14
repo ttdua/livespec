@@ -274,7 +274,7 @@ export async function writeSpecDelta(
 
 const kebab = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/));
 
-export const seedSpecsArgs = v.optional(v.object({ repo: kebab }));
+export const repoArgs = v.optional(v.object({ repo: kebab }));
 
 export const addCapabilitiesArgs = v.object({
   projectId: v.pipe(v.string(), v.minLength(1)),

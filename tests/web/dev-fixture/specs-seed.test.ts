@@ -13,7 +13,7 @@ import { InMemoryDocsRepository, fixedSpecConcurrency } from "@livespec/durable-
 import {
   addCapabilities,
   seedSpecs,
-  seedSpecsArgs,
+  repoArgs,
   writeSpecDelta,
   type SpecsSeedDeps,
 } from "../../../apps/web/src/lib/features/dev-fixture/server/specs-seed.ts";
@@ -169,10 +169,10 @@ describe("writeSpecDelta", () => {
   });
 });
 
-describe("seedSpecsArgs", () => {
+describe("repoArgs", () => {
   test("accepts no argument, a repo name, and refuses a bad one", () => {
-    expect(v.safeParse(seedSpecsArgs, undefined).success).toBe(true);
-    expect(v.safeParse(seedSpecsArgs, { repo: "other" }).success).toBe(true);
-    expect(v.safeParse(seedSpecsArgs, { repo: "Bad Name" }).success).toBe(false);
+    expect(v.safeParse(repoArgs, undefined).success).toBe(true);
+    expect(v.safeParse(repoArgs, { repo: "other" }).success).toBe(true);
+    expect(v.safeParse(repoArgs, { repo: "Bad Name" }).success).toBe(false);
   });
 });

@@ -25,7 +25,7 @@ import {
   addCapabilities as addCapabilitiesTo,
   addCapabilitiesArgs,
   seedSpecs as seedSpecsOn,
-  seedSpecsArgs,
+  repoArgs,
   writeSpecDelta as writeSpecDeltaTo,
   writeSpecDeltaArgs,
   type SpecsSeedDeps,
@@ -74,11 +74,9 @@ function projectIdOf(raw: string): ProjectId {
 }
 
 /** A project with no docs (`acme/<repo>`, default `demo`). */
-export const seedProject = command(seedSpecsArgs, async (args) =>
-  ensureProject(args?.repo ?? "demo"),
-);
+export const seedProject = command(repoArgs, async (args) => ensureProject(args?.repo ?? "demo"));
 
-export const seedSpecs = command(seedSpecsArgs, async (args) => {
+export const seedSpecs = command(repoArgs, async (args) => {
   const projectId = await ensureProject(args?.repo ?? "demo");
   await seedSpecsOn(specsDeps(), projectId);
   return projectId;
