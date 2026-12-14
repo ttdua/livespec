@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `ui-specs-view`
-**Verified at**: `2026-12-14 12:10`
-**Iteration**: `1`
-**Verifier**: parent session (structural, tasks, fresh tests, clean tree) + `superspec.verifier` (requirement, scenario and contract evidence, spot-checked by the parent)
+**Verified at**: `2026-12-14 13:30`
+**Iteration**: `2`
+**Verifier**: parent session. Iteration 2 re-ran checks 1, 2, 4 and 6 fresh and re-checked 3 and 5 for the iteration-2 diff (`1c5c3c9c..0c85b39c`); iteration-1 evidence from `superspec.verifier` still holds for unchanged code.
 
 ---
 
@@ -74,9 +74,9 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 - [x] The project test command was run fresh in this step
 
 **Test command** (cwd: worktree, run fresh in this verify):
-- `bun run check` → exit 0; `4954 pass, 0 fail, 556 files` (typecheck, lint, format:check, test, build)
-- `CHROME_HEADLESS_SHELL_PATH=…/chs-159/chrome-headless-shell bun run test:e2e` → exit 0; `54 passed`
-- `bun run test:journeys:replay` with `E2E_MODEL_*` unset → exit 0; `5 files, 23 tests passed, 24 cache entries replayed`
+- `bun run check` → exit 0; `4957 pass, 0 fail, 556 files` (typecheck, lint, format:check, test incl. both idle-stream binary tests, build)
+- `CHROME_HEADLESS_SHELL_PATH=…/chs-159/chrome-headless-shell bun run test:e2e` → exit 0; `56 passed`
+- `bun run test:journeys:replay` with `E2E_MODEL_*` unset → first attempt exit 3 `APP_ALREADY_RUNNING` (port 4410 held by another worktree's dev server, `livespec.ui-connections-projects`, not this change); re-run after that server exited → exit 0; `23 passed, 24 cache entries replayed`
 
 **Result**: all green.
 
@@ -85,7 +85,7 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 | Scenario | Test |
 |---|---|
 | Sections list the living docs | journey `Specs view sections / Sections list the living docs` |
-| Empty project | `tests/web/specs/specs-view.test.ts` "an empty project has empty lists and null texts" (W1) |
+| Empty project | `tests/e2e/specs-states.e2e.ts:4` "a project without docs reads None in every section"; `specs-view.test.ts` |
 | Capability row content | `specs-view.test.ts` "capabilities are in name order with a requirement count label" |
 | Decision rows show status | `specs-view.test.ts` "decisions are in number order with the successor number" |
 | Glossary in term order | `specs-view.test.ts` "terms are in term order by code point" |
@@ -93,7 +93,7 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 | No match | journey `Glossary search / No match`; `glossary-filter.test.ts` |
 | Search makes no request | `tests/e2e/specs-request-count.e2e.ts:110` |
 | Glossary term opens its dialog | journey `Item dialogs / Glossary term opens its dialog` |
-| Removed item is not found | `tests/web/specs/doc-item-source.test.ts` "malformed id, other kind and missing doc load null"; shell "Not found" in `tests/e2e/dialogs.e2e.ts` (W4) |
+| Removed item is not found | `tests/e2e/specs-states.e2e.ts:12` "a removed item opens the not found dialog"; `doc-item-source.test.ts` |
 | Capability opens its dialog | journey `Item dialog content / Capability opens its dialog` |
 | Constraints opens its dialog | journey `Item dialog content / Constraints opens its dialog` |
 | Requirement opens from its capability | journey `Item dialog related groups / Requirement opens from its capability` |
@@ -104,7 +104,7 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 | Badge on the changed item | journey `Being changed badges / Badge on the changed item`; `badges.test.ts` |
 | Product lock badges the product | `badges.test.ts` "the product and constraints lock keys badge their items" |
 | No badge after the delta is gone | `specs.service.test.ts` "an open delta badges the capability, a discard removes it" |
-| Two changes on one item | `badges.test.ts` "two changes are listed in code point order of their names" (W2) |
+| Two changes on one item | `badges.test.ts:234` "two changes with ops on one item are each listed once, in name order" |
 | Requirement change badges its capability | `badges.test.ts` "a requirement op rolls up to its capability" |
 | Capability lock badges its requirements | `badges.test.ts` "a capability-scope lock badges the capability and each requirement" |
 | Pending requirement add badges its capability | `badges.test.ts` "a requirement add that is not living rolls up via capabilityId only" |
@@ -115,6 +115,7 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 | Merged version appears live | `specs-live.e2e.ts:16` |
 | Other project ignored | `tests/web/specs/watch-specs.test.ts` "another project's event causes no version read" |
 | Disconnect releases the subscription | `watch-specs.test.ts` "abort removes the subscriptions" |
+| (Specs live stream limits: idle) | `tests/web/live/idle-stream.test.ts:113` "the specs live stream stays open and alive past the connection idle timeout" |
 | Open dialog notices a new badge | `specs-live.e2e.ts:25`; `doc-item-source.test.ts` |
 | Several items in one read | `packages/durable-docs/test/repository-contract.ts` (both repositories) |
 | One query for many ids | `packages/durable-docs/src/store/docs-repository.test.ts` "histories runs one statement" |
@@ -125,15 +126,14 @@ Paths relative to `apps/web/src/lib/features/specs/` unless stated.
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code (D1–D7, D9–D11 matched; D8 wording drift)
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code (one doc drift)
+- [x] Decisions in design.md match the code (D1–D11; D8 "string hash" now holds: `server/digest.ts` 16-hex sha256 used by `specs.service.ts:40,49` and `spec-item.ts:132`)
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code (`badgesFor` row fixed, `plan.md:30` ↔ `domain/badges.ts:117`)
 
 Contracts: `DocsTx.histories`, `DurableDocs.histories`, `SpecsDocs`, `ChangeNames`, `SpecKind`/`docKindOf`, `SpecDialogId`, `Badge`, `SpecsView` (+ `version`, per apply.md deviation), `HistoryEntry`, `SpecItemBody`, `buildSpecsView`, `historyEntries`, `specsVersion`, `filterTerms`, `SpecsService`, `specsProjectId`, `SpecsServiceToken`, `createSpecDialogSources`, `getSpecs`, `watchSpecs`, `seedSpecs`, `addCapabilities`, `writeSpecDelta`, `wire` deps: matched (file evidence in the verifier report; spot-checked `badges.ts:117`, `specs-view.ts:92`, `specs.remote.ts`). apply.md deviation (`SpecsView.version`): matched (`domain/types.ts:61`, `domain/specs-view.ts:92`).
 
 **Drift warnings** (non-blocking):
 
-- W5: plan.md Contracts row `badgesFor` (`plan.md:30`) still states return key `DocId | "product" | "constraints"`; code returns `ReadonlyMap<DocId, readonly Badge[]>` (`domain/badges.ts:117`) per apply Ruling 1.
-- W6: design.md D8 says the docs version is "a string hash"; `domain/version.ts:9-17` returns a sorted join, not a digest. Behaviour matches; payload grows with item count.
+- None. (Iteration 1 W5 and W6 fixed in iteration 2.)
 
 ---
 
@@ -141,7 +141,7 @@ Contracts: `DocsTx.histories`, `DurableDocs.histories`, `SpecsDocs`, `ChangeName
 
 - [x] Working tree is clean (`git status --porcelain` → empty, before writing this file)
 
-**Commit range**: `dc6c2117..08ad7c01`
+**Commit range**: `dc6c2117..1c6404a3`
 
 ---
 
@@ -149,23 +149,19 @@ Contracts: `DocsTx.histories`, `DurableDocs.histories`, `SpecsDocs`, `ChangeName
 
 **CRITICAL**: none.
 
-**WARNING**:
-- W1 Empty project: the "every section reads None" THEN is asserted only at view-model level. Recommendation: add a Playwright check in `tests/e2e/specs-request-count.e2e.ts` (or a new `specs-view.e2e.ts`) on a fresh `seedProject`-only project asserting five "None" texts.
-- W2 Two changes on one item: the WHEN uses ops in `detect` mode; `badges.test.ts` uses locks. Recommendation: add an op-only variant in `tests/web/specs/badges.test.ts`.
-- W3 Specs live stream limits: "stay open while idle" has no `watchSpecs`-specific test (shared `tests/web/live/idle-stream.test.ts` covers other streams). Recommendation: add `watchSpecs` to `idle-stream.test.ts`.
-- W4 Removed item is not found: source returns `null` (tested); the shell renders "Not found" (tested for the fixture kind only). Recommendation: add one e2e opening `?d=spec-term:<p>~missing` and asserting "Not found".
-- W5, W6: doc drift (section 5). Recommendation: update the `badgesFor` row in plan.md and the D8 wording in design.md during finalize, or hash the version in `domain/version.ts` if payload size matters.
+**WARNING**: none. Iteration 1 warnings W1–W6 closed in iteration 2 (`1c5c3c9c..0c85b39c`, task review approved).
 
 **SUGGESTION**:
-- Capability row and decision row scenarios assert data fields, not the rendered strings "2 requirements" / "superseded by 2"; the journey covers headings and rows. Consider one `toContainText` on each in the sections journey.
+- `apps/web/src/lib/features/specs/domain/types.ts:61` comment says the view version is the `specsVersion` of the reads; it is now the digest of it. Reword to "digest of `specsVersion` of the reads".
 - Apply Ruling 5 (thenable-key workarounds without a `lint/exceptions.json` entry) awaits owner confirmation.
+- `test:journeys:replay` fails fast with `APP_ALREADY_RUNNING` when another worktree's dev server holds port 4410; run journeys one worktree at a time.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: all checks pass, fresh suites green (4954 unit/repo, 54 e2e, 23 journeys); six non-blocking warnings (four test-depth gaps, two doc drifts)
+- [x] PASS_WITH_WARNINGS: proceed, noting: all six checks pass, fresh suites green (4957 unit/repo, 56 e2e, 23 journeys); no warnings, only suggestions (one stale comment, Ruling 5 owner confirmation)
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
