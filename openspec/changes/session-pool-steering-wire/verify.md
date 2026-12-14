@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `session-pool-steering-wire`
-**Verified at**: `2026-12-14 14:05` (UTC)
-**Iteration**: `1`
-**Verifier**: parent session (fresh `bun run check`, cargo gate, `openspec validate`, spot checks), plus `superspec.verifier` (independent focused runs and the scenario/contract mapping, read-only)
+**Verified at**: `2026-12-14 14:45` (UTC; iteration 1 at 14:05)
+**Iteration**: `2`
+**Verifier**: parent session. Iteration 2 runs fresh: `bun run check`, `cargo test -p pi-acp`, `openspec validate`, and a diff of `d34ac6b4..e1050a7c`, which touches docs only. The iteration-1 scenario and contract mapping by `superspec.verifier` still holds, because no code changed since it ran.
 
 ---
 
@@ -58,8 +58,8 @@ Change 'session-pool-steering-wire' is valid
 
 **Test command**: `bun run check` (typecheck, lint, format:check, `bun test`, build), cwd = worktree, exit 0. Also `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -q -- -D warnings && cargo test -p pi-acp -q`, exit 0.
 **Result**:
-- `bun test`: 5569 pass, 3 skip, 0 fail. 5572 tests across 621 files. The skips are the opt-in real-agent smoke tests.
-- `cargo test -p pi-acp`: 224 passed, 0 failed, 2 ignored.
+- `bun test` (iteration 2, fresh): 5569 pass, 3 skip, 0 fail. 5572 tests across 621 files. The skips are the opt-in real-agent smoke tests.
+- `cargo test -p pi-acp` (iteration 2, fresh): 224 passed, 0 failed.
 - Independent verifier run: `bun test packages/session-pool tests/web/session-pool-acceptance.test.ts` gave 330 pass / 0 fail, and `cargo test -p pi-acp --test steering` gave 21 passed / 0 failed.
 
 | Scenario | Test |
@@ -118,7 +118,7 @@ Contracts:
 
 **Drift warnings** (non-blocking):
 
-- `docs/design/workbench/20-agents.md` is stale after this change. The agent matrix still says pi-acp steering comes "after #157", and roadmap item 1 still describes #162 as pending, with the pi profile on `hold`. It is a design doc outside the change's code scope.
+- None. The iteration-1 warning about `docs/design/workbench/20-agents.md` is fixed in `ad52fa58`.
 
 ---
 
@@ -126,22 +126,21 @@ Contracts:
 
 - [x] Working tree is clean (`git status --porcelain` printed nothing)
 
-**Commit range**: `247915f6..9fff6744` (11 commits: the 10 implementation and tick commits, plus the apply receipt)
+**Commit range**: `247915f6..e1050a7c` (14 commits: the 10 implementation and tick commits, the apply and verify receipts, the `20-agents.md` fix and the iteration-2 apply receipt)
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting the warning and suggestions below
+- [x] PASS_WITH_WARNINGS: proceed. No warnings remain, but the suggestions below are still open
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 ### Issues
 
 **CRITICAL**: none.
 
-**WARNING**
-- `docs/design/workbench/20-agents.md` (agent matrix row "pi-acp", roadmap item 1 "#162") is stale. Recommendation: in finalize (before the PR) or at archive, mark #162 done: pi-acp is handled natively with the `ext` profile, the pool sends `idleBehavior`, and unverified agents use `default` `hold`.
+**WARNING**: none. The iteration-1 warning is fixed in `ad52fa58`.
 
 **SUGGESTION**
 - `crates/pi-acp/tests/steering.rs` `recorded_exchange_matches_pi_acp`: `exchange(state)` takes the first match. Assert that the fixture holds exactly one `running` and one `idle` exchange.
@@ -150,7 +149,7 @@ Contracts:
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create the finalize artifact (fix the 20-agents.md warning there), then `/opsx-archive`.
+Resume finalize at step 3: check out the feature branch, merge with `--ff-only`, push, and open the PR. Then run `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
