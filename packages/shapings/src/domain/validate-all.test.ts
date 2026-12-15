@@ -40,7 +40,7 @@ describe("validateOpen", () => {
       tags: ["backend", "security-review"],
     };
     const r = validateOpen({ projectId: "p1", title: "T", sources: [withExtras] });
-    expect(r.ok && r.value.sources[0]).toEqual(withExtras);
+    expect<unknown>(r.ok && r.value.sources[0]).toEqual(withExtras);
   });
   test("invalid content and tags list every issue", () => {
     const bad = { ...source, content: "x".repeat(20_001), tags: ["backend", "cooking", "backend"] };
