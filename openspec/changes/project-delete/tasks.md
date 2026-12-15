@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `apps/web/src/lib/features/settings/server/delete-project.ts`: the `ProjectHolders` port and `deleteProject({ projects, holders }, id)`. It returns `project-held` (message "The project cannot be deleted while work is in progress: …", details `{ holders }`) without calling remove while holders exist; otherwise it returns `projects.remove(id)`. Test-first in `tests/web/settings/delete-project.test.ts` with a test-store `ProjectService` and `InMemoryHolderSource`, covering refusal, removal, double delete, the clone folder surviving and re-adding.
-- [ ] 1.2 Add `ProjectHoldersToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wireApp` (`wire.ts`) to a merge of the same `holderSources` array the pack guard uses. Test in `tests/web/composition/wire.test.ts`: a holder added to the `InMemoryHolderSource` passed as `holderSources` is returned.
-- [ ] 1.3 Add `deleteProjectFormSchema` (`{ projectId }`) to `features/settings/schemas/project-settings.schema.ts`, with a case in `tests/web/settings/schemas.test.ts`.
-- [ ] 1.4 Add `project.clonePath` to `ProjectSettingsView` (`project-settings.service.ts`), with an assertion in `tests/web/settings/project-settings.service.test.ts`.
+- [x] 1.1 Add `apps/web/src/lib/features/settings/server/delete-project.ts`: the `ProjectHolders` port and `deleteProject({ projects, holders }, id)`. It returns `project-held` (message "The project cannot be deleted while work is in progress: …", details `{ holders }`) without calling remove while holders exist; otherwise it returns `projects.remove(id)`. Test-first in `tests/web/settings/delete-project.test.ts` with a test-store `ProjectService` and `InMemoryHolderSource`, covering refusal, removal, double delete, the clone folder surviving and re-adding.
+- [x] 1.2 Add `ProjectHoldersToken` to `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wireApp` (`wire.ts`) to a merge of the same `holderSources` array the pack guard uses. Test in `tests/web/composition/wire.test.ts`: a holder added to the `InMemoryHolderSource` passed as `holderSources` is returned.
+- [x] 1.3 Add `deleteProjectFormSchema` (`{ projectId }`) to `features/settings/schemas/project-settings.schema.ts`, with a case in `tests/web/settings/schemas.test.ts`.
+- [x] 1.4 Add `project.clonePath` to `ProjectSettingsView` (`project-settings.service.ts`), with an assertion in `tests/web/settings/project-settings.service.test.ts`.
 
 ## 2. Delete form and Maintenance UI
 
