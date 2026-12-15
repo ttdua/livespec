@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `units.changed` (`changeId`, `version`) to `packages/contracts/src/events/catalog.ts` and update `packages/contracts/src/events/catalog.test.ts` (46 types, sample event) (spec domain-contracts: Domain event catalog)
-- [ ] 1.2 Handle the new type in every exhaustive switch over `DomainEvent["type"]` that `bun run typecheck` or `bun run lint` reports (known: `packages/usage/src/store/facts-projector.ts`)
+- [x] 1.1 Add `units.changed` (`changeId`, `version`) to `packages/contracts/src/events/catalog.ts` and update `packages/contracts/src/events/catalog.test.ts` (46 types, sample event) (spec domain-contracts: Domain event catalog)
+- [x] 1.2 Handle the new type in every exhaustive switch over `DomainEvent["type"]` that `bun run typecheck` or `bun run lint` reports (known: `packages/usage/src/store/facts-projector.ts`)
 
 ## 2. Package scaffold and unit contract
 
