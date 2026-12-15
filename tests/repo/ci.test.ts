@@ -10,6 +10,7 @@ type Step = {
   run?: string;
   if?: string;
   with?: Record<string, string>;
+  "working-directory"?: string;
 };
 type Job = {
   needs?: string | string[];
@@ -81,7 +82,7 @@ test("ci runs on pull requests only, with cancelling concurrency and read-only p
 });
 
 test("ci gates are independent parallel jobs", () => {
-  for (const name of ["lint", "unit", "build", "rust"]) {
+  for (const name of ["lint", "unit", "build", "rust", "go"]) {
     const job = jobOf(ciDoc, name);
     expect(job).toBeDefined();
     expect(needs(job)).toEqual(["changes"]);
@@ -93,6 +94,19 @@ test("ci gates are independent parallel jobs", () => {
   }
   expect(runs(jobOf(ciDoc, "unit"))).toContain("bun run test");
   expect(runs(jobOf(ciDoc, "build"))).toContain("bun run build");
+});
+
+test("go job runs gofmt, vet and tests", () => {
+  const job = jobOf(ciDoc, "go");
+  expect(needs(job)).toEqual(["changes"]);
+  expect(job.steps?.find((step) => step.uses?.startsWith("actions/setup-go@"))?.with).toEqual(
+    expect.objectContaining({ "go-version-file": "crates/pi-acp/pig-bridge/go.mod" }),
+  );
+  const goSteps = (job.steps ?? []).filter((step) => step.run !== undefined);
+  for (const command of ["gofmt -l", "go vet ./...", "go test ./..."]) {
+    const step = goSteps.find((s) => s.run?.includes(command));
+    expect(step?.["working-directory"]).toBe("crates/pi-acp/pig-bridge");
+  }
 });
 
 test("ci never runs e2e or journeys", () => {
@@ -193,6 +207,12 @@ test("browser action verifies a sha256 before unzip, checks libs and exports the
   expect(browser.text).toContain('ldd "$bin" | grep "not found"');
   expect(browser.text).toContain("CHROME_HEADLESS_SHELL_PATH");
   expect(browser.text).toContain("$GITHUB_ENV");
+});
+
+test("release archives pack the Go bridge", () => {
+  for (const text of ["pi-acp-pig-bridge", "CGO_ENABLED=0", "-trimpath"]) {
+    expect(release.text).toContain(text);
+  }
 });
 
 test("ci never references model credentials", () => {
