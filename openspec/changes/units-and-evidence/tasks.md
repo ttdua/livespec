@@ -47,7 +47,7 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 `start` and `finish` as effect commands: worktree open, dirty check, commits and trailers, Verify runs, merge (or skip when already merged), change run, worktree removal, receipts, `unit.attempt-finished`, Stuck raise; one in-flight command per unit (Start receipt; Clean worktree and unit trailer; Finish receipt and unit merge; Attempt events; Fix-loop budget)
+- [x] 6.1 `start` and `finish` as effect commands: worktree open, dirty check, commits and trailers, Verify runs, merge (or skip when already merged), change run, worktree removal, receipts, `unit.attempt-finished`, Stuck raise; one in-flight command per unit (Start receipt; Clean worktree and unit trailer; Finish receipt and unit merge; Attempt events; Fix-loop budget)
 
 ## 7. Units service: amendments, answers and reads
 
