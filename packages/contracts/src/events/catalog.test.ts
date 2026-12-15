@@ -161,7 +161,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 45 types in catalog order without duplicates", () => {
+  test("lists the 46 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "project.removed",
