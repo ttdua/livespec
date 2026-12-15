@@ -84,7 +84,15 @@ Every scenario in both delta specs maps to a test in the plan's "Scenario → te
 
 An earlier `bun run check` in this verify, run at the same time as the verifier's own `bun run test`, failed with 2 tests unrelated to this change: `tests/web/executable.test.ts` ("Found another Vite build process for this project", a concurrent-build lock) and `packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts` "agent that never answers" ("no pid recorded"). This change touches neither package (`git diff --stat 5ece35cc..HEAD -- packages/model-pools tests/web apps` is empty); `acp-probe.test.ts` passed 3/3 in isolation, and the full `bun run check` passed when run alone (table above).
 
-The opt-in real tests (`PI_ACP_REAL_PIG=1` and `SMOKE_PIG_*`) need credentials and were not re-run in this step; apply recorded them passing against PiG 0.9.5.
+Opt-in real tests, re-run with the operator's chosen PiG model `openrouter/meta/muse-ember-1.1:free` (PiG 0.9.5, own agent dir, no Node on `PATH`):
+
+| Command | Result |
+|---|---|
+| `PI_ACP_REAL_PIG=1 PI_ACP_PIG_BIN=$(command -v pig) PI_ACP_PIG_BRIDGE=target/debug/pi-acp-pig-bridge cargo test -p pi-acp --test real_pi real_pig -- --ignored` | pass (stub MCP `tools/call` through the Go bridge) |
+| `SMOKE_PIG_COMMAND="<abs>/target/debug/pi-acp --runtime pig" SMOKE_PIG_MODEL=openrouter/meta/muse-ember-1.1:free bun run test:smoke` | fail at the reviewer step only (`agents.smoke.test.ts:197`, `smoke.txt` exists); create, turn, resume, usage and stub MCP passed |
+| Same with `SMOKE_PI_*` (pi, same model), for comparison | same failure at `agents.smoke.test.ts:197` |
+
+Cause, from a direct `pig --mode rpc --exclude-tools edit,write,ask_user_question` run: the model states "No write/edit tool is exposed in this session (only `read`/`bash`)" and writes the file with `bash` (`printf 'hi' > smoke.txt`). The wire exclusion works; the model works around it through `bash`. The same smoke test passed with `anthropic/claude-haiku-4.5` during apply. This is model behaviour against a pre-existing gap in read-only enforcement for `pi` and `pig`, not a defect of this change; tracked in #211.
 
 | Scenario | Test |
 |---|---|
@@ -160,6 +168,7 @@ apply.md Contract deviations, all matched: `check_version(runtime, program)` `di
 **CRITICAL**: none.
 
 **WARNING**
+- Reviewer smoke step is model-dependent: with `openrouter/meta/muse-ember-1.1:free` the reviewer writes `smoke.txt` through `bash` on both `pig` and `pi` (section 4). Not blocking (model behaviour; same on `pi`). Recommendation: decide the read-only shell policy in #211 (exclude or sandbox `bash` for read-only roles), and keep the smoke assertion unchanged.
 - Operator state changed during apply: `~/.pig/agent/settings.json` and `auth.json` now hold an OpenRouter key and default model, and `/tmp/pig-e2e-agent.*` holds a copied Anthropic OAuth token. Recommendation: restore `~/.pig/agent` from `/tmp/pig-settings.bak` and `/tmp/pig-auth.bak` if the change is unwanted, then delete the backups and `/tmp/pig-e2e-agent.*`.
 - Full-suite flake outside this change: `bun run check` failed once when two test suites ran at the same time (Vite build lock in `tests/web/executable.test.ts`; `acp-probe.test.ts` "agent that never answers" timing). Recommendation: open an issue for `packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts` (pid file written after the probe times out under load) and do not run two `bun run test` at once in one checkout.
 
