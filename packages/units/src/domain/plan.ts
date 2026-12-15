@@ -1,4 +1,4 @@
-import { ok, type UnitId } from "@livespec/contracts";
+import { ok, type Result, type UnitId } from "@livespec/contracts";
 import { classificationOf, mergeTags, type AdvisedBuildMode } from "./classification.ts";
 import { canonicalContract, checkContracts } from "./contract.ts";
 import {
@@ -10,6 +10,7 @@ import {
   withoutLock,
   type Decided,
   type FollowUp,
+  type UnitsRefusal,
 } from "./decision.ts";
 import type { ChangeInfo, SpecFacts } from "./facts.ts";
 import type { PlannedUnit, Unit, UnitPlan } from "./unit.ts";
@@ -84,6 +85,20 @@ function matchUnits(
   return [...kept, ...dropped];
 }
 
+/** The refusals of a plan write that come before validating its units, in spec order. */
+export function writePlanRefusal(
+  plan: UnitPlan | undefined,
+  change: ChangeInfo | undefined,
+): Result<ChangeInfo, UnitsRefusal> {
+  const active = requireActiveChange(change);
+  if (!active.ok) return active;
+  if (active.value.phase?.kind !== "plan") {
+    return refuse("wrong-phase", "the plan is written in a phase of kind plan");
+  }
+  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
+  return active;
+}
+
 /** Write the whole plan; matched by name, dropped units restored, left-out units dropped. */
 export function decideWritePlan(
   plan: UnitPlan | undefined,
@@ -91,13 +106,9 @@ export function decideWritePlan(
   planned: readonly PlannedUnit[],
   f: WritePlanFacts,
 ): Decided {
-  const active = requireActiveChange(f.change);
-  if (!active.ok) return active;
-  const change = active.value;
-  if (change.phase?.kind !== "plan") {
-    return refuse("wrong-phase", "the plan is written in a phase of kind plan");
-  }
-  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
+  const allowed = writePlanRefusal(plan, f.change);
+  if (!allowed.ok) return allowed;
+  const change = allowed.value;
   const issues = checkContracts(
     planned.map((p) => ({ name: p.name, contract: p })),
     { known: f.spec.known },

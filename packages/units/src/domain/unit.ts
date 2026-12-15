@@ -161,3 +161,18 @@ export type CoverageRow = {
 };
 
 export type ContractIssue = { readonly path: string; readonly message: string };
+
+export type UnitView = Unit &
+  UnitStatusView & {
+    readonly receipts: readonly Receipt[];
+    readonly baseRun?: VerifyResult & { readonly state: "running" | "finished" };
+    readonly amendment?: Amendment;
+  };
+
+export type UnitsView = {
+  readonly plan: UnitPlan | undefined;
+  readonly budget: number;
+  readonly units: readonly UnitView[];
+  readonly coverage: readonly CoverageRow[];
+  readonly gaps: readonly CoverageRow[];
+};

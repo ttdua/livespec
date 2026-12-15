@@ -63,13 +63,22 @@ function classificationIssues(units: readonly Unit[]): PlanIssue[] {
   });
 }
 
-function baseIssue(unit: Unit, plan: UnitPlan | undefined, runs: readonly BaseRunFact[]) {
-  const run = runs
+/** The latest base run of `unit` on the plan's base sha with the unit's current command. */
+export function latestBaseRun(
+  unit: Unit,
+  plan: UnitPlan | undefined,
+  runs: readonly BaseRunFact[],
+): BaseRunFact | undefined {
+  return runs
     .filter(
       (r) =>
         r.unit === unit.name && r.baseSha === plan?.baseSha && r.command === unit.contract.verify,
     )
     .at(-1);
+}
+
+function baseIssue(unit: Unit, plan: UnitPlan | undefined, runs: readonly BaseRunFact[]) {
+  const run = latestBaseRun(unit, plan, runs);
   if (!run || (run.state === "finished" && !run.result)) {
     return issue("base-run-missing", `no base run for ${unit.name}`, unit.id);
   }

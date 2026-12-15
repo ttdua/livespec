@@ -3,3 +3,12 @@ export { canonicalContract, checkContracts } from "./domain/contract.ts";
 export { inferTags } from "./domain/tags.ts";
 export { parsePlannedUnits } from "./validate/validate-plan.ts";
 export { sha256Digest } from "./server/digest.ts";
+export type { UnitsServiceDeps } from "./server/deps.ts";
+export type * from "./server/ports.ts";
+export { attachUnitsLifecycle } from "./server/lifecycle.ts";
+export {
+  createUnitsService,
+  type UnitsService,
+  type WritePlanContext,
+} from "./server/units-service.ts";
+export { sqliteUnitRepositories, unitsMigrations, type UnitsTables } from "./store/index.ts";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { merged } from "../testing/evidence.ts";
 import { receiptOf, unitOf, verifyRun } from "../testing/builders.ts";
-import { deriveStatus, mergeShaOf, nextRound, type StatusFacts } from "./status.ts";
+import { deriveStatus, deriveStatuses, mergeShaOf, nextRound, type StatusFacts } from "./status.ts";
 
 const f = (patch: Partial<StatusFacts> = {}): StatusFacts => ({
   locked: true,
@@ -77,5 +77,22 @@ describe("deriveStatus", () => {
       status: "blocked",
       reasons: ["plan-not-locked", "dependency-not-done"],
     });
+  });
+});
+
+describe("deriveStatuses", () => {
+  test("a unit is blocked until every dependency is done", () => {
+    const api = unitOf("api");
+    const form = unitOf("form", { contract: { ...unit.contract, depends: ["api"] } });
+    const facts = { locked: true, budget: 5, reviews: new Map() };
+    const before = deriveStatuses([form, api], [], facts);
+    expect(before.get(form.id)).toMatchObject({
+      status: "blocked",
+      reasons: ["dependency-not-done"],
+    });
+    expect(before.get(api.id)?.status).toBe("ready");
+    const after = deriveStatuses([form, api], [merged(api, 1)], facts);
+    expect(after.get(api.id)?.status).toBe("done");
+    expect(after.get(form.id)?.status).toBe("ready");
   });
 });

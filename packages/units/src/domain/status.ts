@@ -1,3 +1,4 @@
+import type { UnitId } from "@livespec/contracts";
 import type { Receipt, Unit, UnitStatusView } from "./unit.ts";
 
 export type ReviewFacts = {
@@ -75,4 +76,42 @@ export function deriveStatus(
     ...(f.depsDone ? [] : (["dependency-not-done"] as const)),
   ];
   return blockers.length > 0 ? view("blocked", blockers) : view("ready");
+}
+
+export type ChangeStatusFacts = {
+  readonly locked: boolean;
+  readonly budget: number;
+  readonly reviews: ReadonlyMap<UnitId, ReviewFacts>;
+};
+
+/** Every unit's status; a unit's dependencies are done when each named unit is `done`. */
+export function deriveStatuses(
+  units: readonly Unit[],
+  receipts: readonly Receipt[],
+  f: ChangeStatusFacts,
+): ReadonlyMap<UnitId, UnitStatusView> {
+  const byName = new Map(units.map((u) => [u.name, u]));
+  const out = new Map<UnitId, UnitStatusView>();
+  const visiting = new Set<UnitId>();
+  const statusOf = (unit: Unit): UnitStatusView => {
+    const known = out.get(unit.id);
+    if (known) return known;
+    // A cycle cannot be stored (plans are validated); treat one as not done rather than recurse.
+    visiting.add(unit.id);
+    const depsDone = unit.contract.depends.every((name) => {
+      const dep = byName.get(name);
+      return dep !== undefined && !visiting.has(dep.id) && statusOf(dep).status === "done";
+    });
+    visiting.delete(unit.id);
+    const review = f.reviews.get(unit.id);
+    const view = deriveStatus(
+      unit,
+      receipts.filter((r) => r.unitId === unit.id),
+      { locked: f.locked, depsDone, budget: f.budget, ...(review ? { review } : {}) },
+    );
+    out.set(unit.id, view);
+    return view;
+  };
+  for (const unit of units) statusOf(unit);
+  return out;
 }
