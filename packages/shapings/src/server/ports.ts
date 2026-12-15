@@ -13,6 +13,8 @@ import type { UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ShapingsDb } from "../store/schema.ts";
 import type {
+  Brief,
+  ShapingOutcome,
   Finding,
   RelatedIssue,
   Shaping,
@@ -56,6 +58,10 @@ export type ShapingRepository = {
   findingCounts(ids: readonly ShapingId[]): Promise<ReadonlyMap<ShapingId, FindingCounts>>;
   appendSteps(rows: readonly ShapingStep[]): Promise<void>;
   timeline(id: ShapingId): Promise<readonly ShapingStep[]>;
+  /** Approved Shapings of the project that have a brief, by open time then id. */
+  approvedBriefs(
+    projectId: ProjectId,
+  ): Promise<readonly { id: ShapingId; brief: Brief; outcome: ShapingOutcome }[]>;
   bumpVersion(projectId: ProjectId): Promise<number>;
   version(projectId: ProjectId): Promise<number>;
 };
