@@ -23,8 +23,8 @@ Confirming SHALL remove the project, its settings and its settings history throu
 - **THEN** its response carries the refreshed `getProjects()` value without the project, and the network log shows no `getProjects` request after the form response while `/` shows the list
 
 #### Scenario: Already deleted project
-- **WHEN** the settings page of a project is open, the project is removed through `ProjectService.remove`, and the delete form is then submitted for it
-- **THEN** the browser is redirected to `/` and no `project.removed` event is published
+- **WHEN** the settings page of a project is open in two tabs, the project is deleted in one tab, and the delete is then confirmed in the other
+- **THEN** the second tab is redirected to `/` without an error, its project list no longer contains the project, and only one `project.removed` event is published
 
 ### Requirement: Work in progress blocks the delete
 A project SHALL NOT be deleted while it has holders: started changes, queued or active Shapings, and any other holder source of the workflow pack guard; the delete MUST read the same holder sources as that guard. While the project has holders, the `Delete project` button MUST be disabled and the section SHALL show "The project cannot be deleted while work is in progress." followed by one line per holder (`<kind>: <title or id>`). A first clone still running is not a holder.
