@@ -27,7 +27,7 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
-import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
+import type { ProjectForge, SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { McpTables } from "@livespec/mcp/server";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { ConnectionsView } from "#lib/features/connections/server/connections-view.ts";
@@ -115,6 +115,7 @@ export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections")
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const GiteaForgeFactoryToken = token<GiteaForgeFactory>("GiteaForgeFactory");
+export const ProjectForgeToken = token<ProjectForge>("ProjectForge");
 export const EnvironmentProbeToken = token<EnvironmentProbe>("EnvironmentProbe");
 export const ConnectionsViewToken = token<ConnectionsView>("ConnectionsView");
 export const RepositorySearchToken = token<RepositorySearch>("RepositorySearch");

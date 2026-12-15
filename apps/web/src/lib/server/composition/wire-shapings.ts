@@ -1,6 +1,4 @@
 import type { ChangesServiceDeps } from "@livespec/changes";
-import type { ProjectForge } from "@livespec/mcp";
-import { unavailableProjectForge } from "@livespec/mcp";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
 import {
   createShapingsService,
@@ -27,6 +25,7 @@ import {
   IdGeneratorToken,
   LoggerToken,
   PacksToken,
+  ProjectForgeToken,
   RequestsToken,
   ShapingsToken,
   StoreToken,
@@ -34,7 +33,6 @@ import {
 } from "./tokens.ts";
 
 export type ShapingAdapters = {
-  projectForge?: ProjectForge;
   scheduler?: Parameters<typeof createEffectDispatcher>[0]["scheduler"];
   shapingReviews?: ShapingReviews<AppUnit>;
   shapingSignals?: ShapingSignals;
@@ -59,9 +57,7 @@ export function bindShapings(
           const logger = r.resolve(LoggerToken);
           const dispatcher = createEffectDispatcher({
             db: r.resolve(StoreToken),
-            handlers: shapingEffectHandlers(
-              shapingForgeOf(a.projectForge ?? unavailableProjectForge),
-            ),
+            handlers: shapingEffectHandlers(shapingForgeOf(r.resolve(ProjectForgeToken))),
             clock: r.resolve(ClockToken),
             onFailed: (effect) =>
               logger.error("shaping effect failed", {

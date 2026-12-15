@@ -14,6 +14,7 @@ import {
 } from "@livespec/contracts/fakes";
 import {
   idOf,
+  ok,
   type DomainEvent,
   type ProjectId,
   type Span,
@@ -995,13 +996,66 @@ describe("wireApp MCP bindings", () => {
     expect(await auditCount(ts.db)).toBe(1);
     await app.dispose();
   });
+  const REPO = { host: "github.com", owner: "acme", name: "api" };
+  const addProject = async (app: ReturnType<typeof wire>, connection: string) => {
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", ...REPO },
+      integrationBranch: "main",
+      connection,
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    return added.value.id;
+  };
+  const wireDefaultForge = (db: Store) => {
+    const gh = fakeForgeAdapters();
+    const forge = new InMemoryForge({ marker: "<!-- m -->", clock: new ManualClock(new Date(0)) });
+    forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: gh,
+      forgeFactories: {
+        github: { forConnection: () => ok(forge) },
+        gitea: { forConnection: () => ok(forge) },
+      },
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+    });
+    return { app, gh, forge };
+  };
+
+  test("Default project forge reads the connected project's issue", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const { app, gh, forge } = wireDefaultForge(ts.db);
+    const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
+    if (!created.ok) throw new Error("fixture issue");
+    gh.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    const connected = await app.resolve(ForgeConnectionsToken).connect("github:github.com:octo");
+    if (!connected.ok) throw new Error(connected.error.code);
+    const projectId = await addProject(app, "github:github.com:octo");
+    const r = await app
+      .resolve(ToolCallsToken)
+      .call({ ...mainBinding, projectId }, "read_forge", { item: "issue", number: 1 });
+    expect(r).toMatchObject({ outcome: "ok" });
+    expect(JSON.stringify(r)).toContain('"number":1');
+    await app.dispose();
+  });
   test("Unwired project forge answers unavailable", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const app = wire(ts.db);
+    const projectId = await addProject(app, "github:github.com:gone");
     const r = await app
       .resolve(ToolCallsToken)
-      .call(mainBinding, "read_forge", { item: "issue", number: 1 });
+      .call({ ...mainBinding, projectId }, "read_forge", { item: "issue", number: 1 });
     expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
+    expect(JSON.stringify(r)).toContain("github:github.com:gone");
     expect(await auditCount(ts.db)).toBe(1);
     await app.dispose();
   });
@@ -1325,6 +1379,8 @@ describe("wireApp shapings", () => {
   const setup = async (
     opts: {
       withForge?: boolean;
+      /** No `projectForge`: the default one reads through fake factories and a connected account. */
+      defaultForge?: true;
       store?: Store;
       ts?: Awaited<ReturnType<typeof createTestStore<AppDatabase>>>;
       scheduler?: ManualScheduler;
@@ -1340,6 +1396,8 @@ describe("wireApp shapings", () => {
     const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
     if (!created.ok) throw new Error("fixture issue");
     const bus = new InMemoryEventBus();
+    const adapters = fakeForgeAdapters();
+    const connection = opts.defaultForge === true ? "github:github.com:octo" : "conn-1";
     const app = wireApp({
       bus,
       store: opts.store ?? ts.db,
@@ -1347,16 +1405,23 @@ describe("wireApp shapings", () => {
       ids: new SequentialIdGenerator(),
       logger: noopLogger,
       tracer: noopTracer,
-      forge: fakeForgeAdapters(),
+      forge: adapters,
       git: new InMemoryGit(),
       ...verifyFakes(),
       skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
       agentProbe: new ScriptedAgentProbe({}),
       modelRegistry: new StaticModelRegistry([]),
       mainSessions: new FakeMainSessions(),
-      ...(opts.withForge === false
-        ? {}
-        : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
+      ...(opts.defaultForge === true
+        ? {
+            forgeFactories: {
+              github: { forConnection: () => ok(forge) },
+              gitea: { forConnection: () => ok(forge) },
+            },
+          }
+        : opts.withForge === false
+          ? {}
+          : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
       ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     });
     if (opts.existing === true) {
@@ -1366,10 +1431,15 @@ describe("wireApp shapings", () => {
     }
     await app.resolve(AppSettingsToken).ensure("/home/u");
     await installBundledPacks(app.resolve(PacksToken));
+    if (opts.defaultForge === true) {
+      adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+      const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
+      if (!connected.ok) throw new Error(connected.error.code);
+    }
     const added = await app.resolve(ProjectsToken).add({
       repo: { forge: "github", ...REPO },
       integrationBranch: "main",
-      connection: "conn-1",
+      connection,
       orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
     });
     if (!added.ok) throw new Error(added.error.code);
@@ -1436,6 +1506,21 @@ describe("wireApp shapings", () => {
     const listed = await app.resolve(ChangesToken).listChanges(projectId);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.shapingId).toBe(id);
+    await app.resolve(EffectDispatcherToken).runDue();
+    const issue = await forge.getIssue(REPO, 1);
+    if (!issue.ok) throw new Error(issue.error.code);
+    expect(issue.value.labels).toEqual([`livespec:${listed[0]?.name}`]);
+    expect(issue.value.comments).toHaveLength(1);
+    await app.dispose();
+  }, 5000);
+
+  test("Default project forge carries the Shaping effects", async () => {
+    const { ts, app, forge, projectId } = await setup({ defaultForge: true });
+    await using _ts = ts;
+    const id = await approvable(app, projectId);
+    const approved = await app.resolve(ShapingsToken).approve(id, "user");
+    if (!approved.ok) throw new Error(approved.error.code);
+    const listed = await app.resolve(ChangesToken).listChanges(projectId);
     await app.resolve(EffectDispatcherToken).runDue();
     const issue = await forge.getIssue(REPO, 1);
     if (!issue.ok) throw new Error(issue.error.code);

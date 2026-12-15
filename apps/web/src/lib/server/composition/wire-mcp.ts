@@ -4,7 +4,6 @@ import {
   createShapingAgentTools,
   createToolCalls,
   createToolRegistry,
-  unavailableProjectForge,
   unavailableStatusReader,
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
@@ -16,6 +15,7 @@ import {
   LoggerToken,
   McpHandlerToken,
   OrchestratorToken,
+  ProjectForgeToken,
   ReferenceSearchToken,
   SessionTokensToken,
   StoreToken,
@@ -30,12 +30,10 @@ import type { AppAdapters } from "./wire.ts";
 /**
  * Binds the MCP services: the shared read tools and the four orchestrator tools. `get_status` of a
  * project subject answers the orchestrator's project status; an unwired status reader (other
- * subjects) or project forge answers `unavailable`. Resolving the registry never opens the harness.
+ * subjects) answers `unavailable`. `read_forge` uses the bound project forge. Resolving the
+ * registry never opens the harness.
  */
-export function bindMcp(
-  registry: Registry,
-  a: Pick<AppAdapters, "statusReader" | "projectForge">,
-): Registry {
+export function bindMcp(registry: Registry, a: Pick<AppAdapters, "statusReader">): Registry {
   return registry
     .bind(
       ToolRegistryToken,
@@ -48,7 +46,7 @@ export function bindMcp(
               a.statusReader ?? unavailableStatusReader,
             ),
             references: r.resolve(ReferenceSearchToken),
-            projectForge: a.projectForge ?? unavailableProjectForge,
+            projectForge: r.resolve(ProjectForgeToken),
           }),
           ...createOrchestratorTools(r.resolve(OrchestratorDepsToken)),
         ]) {
