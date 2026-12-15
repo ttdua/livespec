@@ -7,4 +7,4 @@
   const view = $derived(await board.loaded());
 </script>
 
-<BoardList {projectId} groups={view.shapings} kind="shaping" empty="No Shapings yet." {board} />
+<BoardList {projectId} groups={view.shapings} empty="No Shapings yet." {board} />

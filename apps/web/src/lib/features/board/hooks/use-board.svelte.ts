@@ -66,8 +66,9 @@ class BoardState implements BoardHook {
 
   async #run(changeId: string, action: BoardAction): Promise<void> {
     const id = this.#id();
-    const { [changeId]: _cleared, ...rest } = this.#errors;
-    this.#errors = rest;
+    this.#errors = Object.fromEntries(
+      Object.entries(this.#errors).filter(([key]) => key !== changeId),
+    );
     const call = action === "start" ? startChange : pauseChange;
     try {
       await call({ projectId: id, changeId }).updates(

@@ -11,7 +11,6 @@
   }: {
     projectId: string;
     groups: readonly BoardGroup[];
-    kind: "change" | "shaping";
     empty: string;
     board: BoardHook;
   } = $props();

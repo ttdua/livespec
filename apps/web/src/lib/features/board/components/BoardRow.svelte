@@ -38,11 +38,21 @@
     </a>
     {#each row.actions as action (action)}
       {#if action === "start"}
-        <button type="button" class="text-sm underline" onclick={() => board.start(row.id)}>
+        <button
+          type="button"
+          class="rounded-lg text-sm underline outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          aria-label={`Start ${row.name}`}
+          onclick={() => board.start(row.id)}
+        >
           Start
         </button>
       {:else}
-        <button type="button" class="text-sm underline" onclick={() => board.pause(row.id)}>
+        <button
+          type="button"
+          class="rounded-lg text-sm underline outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          aria-label={`Pause ${row.name}`}
+          onclick={() => board.pause(row.id)}
+        >
           Pause
         </button>
       {/if}
