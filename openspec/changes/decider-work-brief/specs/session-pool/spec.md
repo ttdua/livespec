@@ -16,7 +16,7 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **THEN** the stored session holds the brief with its summary cut to the work brief bound and `truncated: true`
 
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), and a rules fallback computed by the `decider-rules` session rules from the same candidates. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -49,6 +49,18 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Unknown agent still serves writing roles
 - **WHEN** an implementer session is launched while the only candidate is a model of agent `goose` (profile `default`)
 - **THEN** the session is created on that model
+
+#### Scenario: Next decision uses the changed independence setting
+- **WHEN** a reviewer session is launched with `reviewerIndependence` off, the setting is then changed to on, and a second reviewer session is launched
+- **THEN** the first decision request carries `reviewerIndependence` `false`, the second carries `true`, and the first session keeps its model
+
+#### Scenario: Failed setting read counts as off
+- **WHEN** a reviewer session is launched while reading `reviewerIndependence` fails
+- **THEN** the decision request carries `reviewerIndependence` `false`, the session is created, and a warning is logged
+
+#### Scenario: Rules fallback honours the setting
+- **WHEN** every decider entry times out, `reviewerIndependence` is on, and a reviewer session is launched whose best candidate is the implementer's model while another candidate exists
+- **THEN** the session is created on the other candidate
 
 #### Scenario: Launch request carries the brief and facts
 - **WHEN** an implementer session with a work brief, difficulty `high`, two files and fix round 1 is launched

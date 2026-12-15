@@ -68,7 +68,7 @@ A tier or effort question with exactly one offered level SHALL NOT be sent: its 
 ## MODIFIED Requirements
 
 ### Requirement: Request context
-A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, the fix round in words, persona, risk and priority), the work brief when the caller gives one, as a structured object, the project mode, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The System One state sent to an entry for a session request MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning; the effort request is not changed by this requirement. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers and `effort` over the offered efforts, as Score questions under "Session rubric", and `model` over the candidates, as a Choice question. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals SHALL only be sent as context.
+A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, the fix round in words, persona, risk and priority), the work brief when the caller gives one, as a structured object, the project mode, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The System One state sent to an entry for a session request MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning; the effort request is not changed by this requirement. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers and `effort` over the offered efforts, as Score questions under "Session rubric", and `model` over the candidates, as a Choice question. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals and `reviewerIndependence` SHALL only be sent as context: a valid answer naming the implementer's model stays final whatever the setting.
 
 #### Scenario: Offered efforts end at xhigh
 - **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
@@ -81,6 +81,18 @@ A session decision request SHALL carry the work profile (role, phase and tag nee
 #### Scenario: Three questions are asked
 - **WHEN** a session request is sent to a System One entry for a project with frontier off
 - **THEN** it asks `tier` with levels `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts as levels
+
+#### Scenario: Independence setting is sent as context
+- **WHEN** a reviewer session request is sent to a System One entry with `reviewerIndependence` on, and another with it off
+- **THEN** the first request's context holds `reviewerIndependence` `true` and the second `false`, each beside the implementer's model
+
+#### Scenario: Context without the setting reads as off
+- **WHEN** a stored request context holds a target mix and risk signals but no `reviewerIndependence`
+- **THEN** decoding it gives `reviewerIndependence` `false` with the same target mix and risk signals
+
+#### Scenario: Answer naming the implementer's model stays final
+- **WHEN** `reviewerIndependence` is on and a System One entry gives a valid reviewer answer whose highest model probability in the tier is the implementer's model while another candidate of that tier exists
+- **THEN** the implementer's model is chosen and the rules are not asked
 
 #### Scenario: Probabilities are read from the answer
 - **WHEN** a System One entry answers `tier` and `effort` with level probabilities and `model` with a choice and probabilities
