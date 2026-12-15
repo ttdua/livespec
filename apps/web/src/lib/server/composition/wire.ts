@@ -20,6 +20,7 @@ import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.reposito
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
+import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
@@ -130,6 +131,7 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   ChangesToken,
+  ShapingsToken,
   CloneJobsToken,
   ClockToken,
   ConnectionsViewToken,
@@ -157,6 +159,7 @@ import {
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
+  BoardToken,
   SpecsServiceToken,
   SkillLibraryToken,
   StoreToken,
@@ -262,6 +265,8 @@ export interface AppAdapters extends ShapingAdapters {
   decorateSettingsServices?: SettingsDecorators;
   /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  /** Dev seam wrapping the board service; absent (and absent in the binary) → the plain service. */
+  decorateBoardService?: (service: BoardService) => BoardService;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -707,6 +712,16 @@ export function wireApp(a: AppAdapters): Scope {
           names: changeNamesFrom(r.resolve(ChangesToken)),
         }),
       ),
+    )
+    .bind(
+      BoardToken,
+      singleton((r) => {
+        const board = createBoardService({
+          changes: r.resolve(ChangesToken),
+          shapings: r.resolve(ShapingsToken),
+        });
+        return a.decorateBoardService === undefined ? board : a.decorateBoardService(board);
+      }),
     )
     .bind(
       DialogItemSourcesToken,

@@ -99,6 +99,7 @@ import {
   VerifyRunnerToken,
   SkillLibraryToken,
   SpecInitToken,
+  BoardToken,
   SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
@@ -716,6 +717,53 @@ limits: {}
     const specsExport = app.resolve(SpecsExportToken);
     expect(specsExport).toBeInstanceOf(SpecsExport);
     expect(app.resolve(SpecsExportToken)).toBe(specsExport);
+    await app.dispose();
+  });
+
+  test("resolves the board service from the app scope", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const board = app.resolve(BoardToken);
+    expect(typeof board.read).toBe("function");
+    expect(app.resolve(BoardToken)).toBe(board);
+    await app.dispose();
+  });
+
+  test("decorateBoardService wraps the board service", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const wrapped = {
+      read: async () => ({ version: "x", changes: [], shapings: [] }),
+      version: async () => "x",
+    };
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      decorateBoardService: () => wrapped,
+    });
+    expect(app.resolve(BoardToken)).toBe(wrapped);
     await app.dispose();
   });
 

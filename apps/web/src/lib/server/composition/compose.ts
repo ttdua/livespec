@@ -67,6 +67,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
@@ -79,6 +80,7 @@ export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
   attention?: AttentionSource;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  decorateBoardService?: (service: BoardService) => BoardService;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Extra folders skill folder sources may read from, besides home. */
@@ -241,6 +243,9 @@ export async function composeApp(
       ...(deps.ui?.decorateUsageReports === undefined
         ? {}
         : { decorateUsageReports: deps.ui.decorateUsageReports }),
+      ...(deps.ui?.decorateBoardService === undefined
+        ? {}
+        : { decorateBoardService: deps.ui.decorateBoardService }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;

@@ -37,6 +37,7 @@ import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repositor
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
+import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { ConfigSettings } from "@livespec/config";
@@ -153,3 +154,4 @@ export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void
   "TuningLifecycle",
 );
 export const SpecsServiceToken = token<SpecsService>("SpecsService");
+export const BoardToken = token<BoardService>("Board");
