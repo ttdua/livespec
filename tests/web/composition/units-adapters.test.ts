@@ -216,6 +216,22 @@ describe("ChangeSpec", () => {
     expect(spec.capabilities).toBe(2);
   });
 
+  test("a requirement removed by the delta is not known; untouched ones stay", async () => {
+    const living = [
+      requirement({ id: LIVING, capabilityId: CAP_A, scenarios: [scenario("a")] }),
+      requirement({ id: MODIFIED, capabilityId: CAP_A, scenarios: [scenario("m")] }),
+    ];
+    const spec = await changeSpecOf(changesOf(changeAt("plan")), {
+      living: async () => living,
+      preview: async () => [living[1]!],
+      delta: async () => [
+        deltaOp({ changeId: C1, itemId: LIVING, kind: "requirement", op: "remove", content: null }),
+      ],
+    }).of(C1);
+    expect(spec.known.has(LIVING)).toBe(false);
+    expect(spec.known.has(MODIFIED)).toBe(true);
+  });
+
   test("a removed requirement is not in the delta; an unknown change has no spec", async () => {
     const removedOp = deltaOp({
       changeId: C1,

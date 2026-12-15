@@ -112,7 +112,7 @@ async function specFacts(
   const living = (await docs.living(change.projectId)).filter(isRequirement);
   const preview = (await docs.preview(change.projectId, change.id)).filter(isRequirement);
   const known = new Map<DocId, readonly string[]>();
-  for (const r of [...living, ...preview]) known.set(r.id, scenarioNames(r));
+  for (const r of preview) known.set(r.id, scenarioNames(r));
   const byId = new Map<DocId, Requirement>([...living, ...preview].map((r) => [r.id, r]));
   const changed = new Set(
     ops.filter((o) => o.kind === "requirement" && o.op !== "remove").map((o) => o.itemId),
