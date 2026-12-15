@@ -1,8 +1,8 @@
 # Verification Report
 
 **Change**: `board-group-by-phase-id`
-**Verified at**: `2026-12-15T09:28Z`
-**Iteration**: `1`
+**Verified at**: `2026-12-15T09:40Z`
+**Iteration**: `2`
 **Verifier**: parent session (fresh `bun run check`, journey replay, manifest check) + superspec.verifier (independent evidence, read-only)
 
 ---
@@ -56,9 +56,9 @@ Paths under `apps/web/src/lib/features/board/`.
 - [x] The project test command was run fresh in this step
 
 **Test command**: `bun run check` (typecheck, lint, format:check, `bun test`, build), cwd = worktree
-**Result**: exit 0; `bun test` 6129 pass, 3 skip, 0 fail (6132 tests, 678 files)
+**Result**: exit 0; `bun test` 6129 pass, 3 skip, 0 fail (re-run fresh in iteration 2)
 
-**Journeys**: `CHROME_HEADLESS_SHELL_PATH=<Chrome for Testing 159.0.8154.59> bun run test:journeys:replay`. Exit 0; 20 files passed, 120 tests passed.
+**Journeys** (iteration 1 run; iteration 2 only adds a TSDoc comment, so not re-run): `CHROME_HEADLESS_SHELL_PATH=<Chrome for Testing 159.0.8154.59> bun run test:journeys:replay`. Exit 0; 20 files passed, 120 tests passed.
 **Focused (verifier)**: `bun test tests/web/board tests/web/dev-fixture`. Exit 0; 170 pass, 0 fail.
 
 | Scenario | Test |
@@ -101,7 +101,7 @@ Paths under `apps/web/src/lib/features/board/`.
 
 - [x] Working tree is clean (`git status --porcelain` empty before this receipt)
 
-**Commit range**: `e823533c..b2a6468c` (5 commits), plus this verify receipt
+**Commit range**: `e823533c..2cdae2a5` (8 commits), plus this verify receipt. Iteration 2 adds `b13bd314` (the `changeGroups` precondition doc) and `2cdae2a5` (apply receipt).
 
 ---
 
@@ -110,9 +110,10 @@ Paths under `apps/web/src/lib/features/board/`.
 - **CRITICAL**: none
 - **WARNING**: none
 - **SUGGESTION**:
-  1. `domain/change-groups.ts`: state in the TSDoc that `order` must contain every started row's phase id, since `phaseOrder` guarantees it. Otherwise a direct caller could drop rows silently.
-  2. `tests/web/board/board-service.test.ts` and `tests/web/dev-fixture/board-seed.test.ts`: share one pack-list fixture builder if a third user appears.
-  3. At archive, reword the `ui-board` Purpose line from "the phase kinds" to the phase ids of the pinned flow (design Risks).
+  1. Done in iteration 2: `domain/change-groups.ts` TSDoc states the `order` precondition.
+  2. Track the packs read cost in ttdua/livespec#206 (not in scope here).
+  3. `tests/web/board/board-service.test.ts` and `tests/web/dev-fixture/board-seed.test.ts`: share one pack-list fixture builder if a third user appears.
+  4. At archive, reword the `ui-board` Purpose line from "the phase kinds" to the phase ids of the pinned flow (design Risks).
 
 ## Overall Decision
 
