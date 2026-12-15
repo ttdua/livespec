@@ -50,8 +50,8 @@ Blocked by: 4
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `tests/e2e/notifications.e2e.ts` with `context.grantPermissions(["notifications"])` and an init-script `Notification` stub: "Granted permission shows the notification", "Clicking a browser notification opens the dialog", "Asking for permission", "No permission, no feed", "No notification support", "No prefix at zero", "Unknown project feed"
-- [ ] 7.2 `tests/e2e/request-count.e2e.ts` (or a sibling): the project screen with 1 and 10 waiting requests makes the same number of remote calls, and the title badge adds none
+- [x] 7.1 `tests/e2e/notifications.e2e.ts` with `context.grantPermissions(["notifications"])` and an init-script `Notification` stub: "Granted permission shows the notification", "Clicking a browser notification opens the dialog", "Asking for permission", "No permission, no feed", "No notification support", "No prefix at zero", "Unknown project feed"
+- [x] 7.2 `tests/e2e/request-count.e2e.ts` (or a sibling): the project screen with 1 and 10 waiting requests makes the same number of remote calls, and the title badge adds none
 
 ## 8. User journeys
 
