@@ -42,7 +42,7 @@ Blocked by: 1
 
 Blocked by: 2, 3, 4, 5
 
-- [ ] 6.1 Adapters in `apps/web/src/lib/server/composition/shaping-agent-adapters.ts` over `ShapingsToken`, `RequestsToken`, `SessionPoolToken` + session repository + `IdGeneratorToken`, and `InputQueueToken`; `findingIssues` over `validateFindings`
-- [ ] 6.2 Register the tools in `wire-mcp.ts`; replace `noShapingSignals` with a signals adapter over `RequestsService.listWaiting` filtered to Shaping subjects (`wire-shapings.ts`), keeping the override from `AppAdapters`
-- [ ] 6.3 Tests in `tests/web/composition/wire.test.ts`: tools listed for `shaping`; findings and brief through the app make the Shaping `waiting-for-you`; a question makes only its Shaping `waiting-for-you`; a call writes one audit record without brief text; `report_progress` appears on `ShapingsToken.timeline`; `acknowledge_message` acknowledges through the real queue in order; `dispatch_subagent` opens a scout in the caller's directory and enqueues its task, and a missing caller answers `session-not-found`; logs hold no tool text
-- [ ] 6.4 Run `bun run check`
+- [x] 6.1 Adapters in `apps/web/src/lib/server/composition/shaping-agent-adapters.ts` over `ShapingsToken`, `RequestsToken`, `SessionPoolToken` + session repository + `IdGeneratorToken`, and `InputQueueToken`; `findingIssues` over `validateFindings`
+- [x] 6.2 Register the tools in `wire-mcp.ts`; replace `noShapingSignals` with a signals adapter over `RequestsService.listWaiting` filtered to Shaping subjects (`wire-shapings.ts`), keeping the override from `AppAdapters`
+- [x] 6.3 Tests in `tests/web/composition/wire.test.ts`: tools listed for `shaping`; findings and brief through the app make the Shaping `waiting-for-you`; a question makes only its Shaping `waiting-for-you`; a call writes one audit record without brief text; `report_progress` appears on `ShapingsToken.timeline`; `acknowledge_message` acknowledges through the real queue in order; `dispatch_subagent` opens a scout in the caller's directory and enqueues its task, and a missing caller answers `session-not-found`; logs hold no tool text
+- [x] 6.4 Run `bun run check`
