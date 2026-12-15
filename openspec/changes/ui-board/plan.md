@@ -224,7 +224,7 @@
 
 **Interfaces:**
 - Consumes: the Task 4 remotes, and Task 3 `isStale`, `markPending` and `formatSince`.
-- Produces: `useBoard(id: () => string): { loaded(): Promise<Board>; now: number; error(changeId): string | undefined; start(changeId): Promise<void>; pause(changeId): Promise<void> }`, and `BoardList` props `{ projectId: string; groups: readonly BoardGroup[]; kind: "change" | "shaping"; empty: string; board: BoardHook }`.
+- Produces: `useBoard(id: () => string): { loaded(): Promise<Board>; now: number; error(changeId): string | undefined; start(changeId): Promise<void>; pause(changeId): Promise<void> }`, and `BoardList` props `{ projectId: string; groups: readonly BoardGroup[]; empty: string; board: BoardHook }`. (Deviation, internal: `kind` dropped. Rows already carry `kind`, so the prop was unused; found in Task 5 review.)
 
 - [ ] **Step 1:** Read `svelte-coding-standards` and run the `svelte-code-writer` CLI checks on each new component.
 - [ ] **Step 2:** Write `use-board.svelte.ts`, modelled on `use-specs.svelte.ts`.
