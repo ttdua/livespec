@@ -57,9 +57,9 @@ Blocked by: 4
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `tests/e2e/board-request-count.e2e.ts`: Changes and Shapings views make equal remote requests for 1 and 20 rows
-- [ ] 7.2 `tests/e2e/board-live.e2e.ts`: a signal and a created change from the fixture update an open board without reload; another project's event does not refetch; after disconnect a signal causes no `version` read (`boardCalls`); Pause is single-flight (no separate `getBoard` request)
-- [ ] 7.3 `tests/e2e/board-actions.e2e.ts`: refused Start (`pack-not-installed`) shows the message and keeps the row; Start for another project's change fails with 404; time advances 59m → 1h with `page.clock` and no remote request
+- [x] 7.1 `tests/e2e/board-request-count.e2e.ts`: Changes and Shapings views make equal remote requests for 1 and 20 rows
+- [x] 7.2 `tests/e2e/board-live.e2e.ts`: a signal and a created change from the fixture update an open board without reload; another project's event does not refetch; after disconnect a signal causes no `version` read (`boardCalls`); Pause is single-flight (no separate `getBoard` request)
+- [x] 7.3 `tests/e2e/board-actions.e2e.ts`: refused Start (`pack-not-installed`) shows the message and keeps the row; Start for another project's change fails with 404; time advances 59m → 1h with `page.clock` and no remote request
 
 ## 8. User journeys
 
