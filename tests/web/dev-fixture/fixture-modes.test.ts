@@ -56,14 +56,18 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "livespec-fixture-"));
 });
 afterEach(async () => {
-  timing?.timer.mark("afterEach: dispose");
-  await app?.dispose();
-  app = undefined;
-  timing?.timer.mark("afterEach: rm");
-  await rm(dir, { recursive: true, force: true });
-  const slow = timing?.timer.report();
-  if (slow !== undefined) console.warn(`slow phases of "${timing?.name}": ${slow}`);
+  const current = timing;
   timing = undefined;
+  try {
+    current?.timer.mark("afterEach: dispose");
+    await app?.dispose();
+    app = undefined;
+    current?.timer.mark("afterEach: rm");
+    await rm(dir, { recursive: true, force: true });
+  } finally {
+    const slow = current?.timer.report();
+    if (slow !== undefined) console.warn(`slow phases of "${current?.name}": ${slow}`);
+  }
 });
 
 const config = () =>
