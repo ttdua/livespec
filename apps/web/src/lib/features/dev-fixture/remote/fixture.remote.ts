@@ -35,6 +35,7 @@ import {
   seedOrchestratorModelSchema,
   seedProjectsSchema,
   seedRepositoriesSchema,
+  seedWaitingRequestSchema,
 } from "../schemas/seed.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
@@ -135,6 +136,29 @@ export const setAttention = command(attentionArgs, async ({ projectId, count }) 
   ]);
 });
 
+/** Stores a waiting request and announces it as opened, like a real request would. */
+export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input) => {
+  const projectId = projectIdOf(input.projectId);
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  fixtureHandles().waiting.add(projectId, {
+    id: requestId.value,
+    round: input.round ?? 1,
+    ask: input.ask,
+    whyNow: input.whyNow,
+  });
+  const scope = getRequestEvent().locals.scope;
+  await scope.resolve(EventBusToken).publish([
+    {
+      id: scope.resolve(IdGeneratorToken).next("event"),
+      type: "request.opened",
+      occurredAt: new Date(),
+      projectId,
+      payload: { requestId: requestId.value, kind: "question" },
+    },
+  ]);
+});
+
 export const bumpFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.bump(id);
 });
@@ -194,6 +218,7 @@ export const usageCalls = command(async () => fixtureHandles().counter.current?.
 export const resetFixture = command(async () => {
   const handles = fixtureHandles();
   handles.source.reset();
+  handles.waiting.clear();
   handles.counter.current?.reset();
   const scope = getRequestEvent().locals.scope;
   const ports = usageSeedPorts(scope);

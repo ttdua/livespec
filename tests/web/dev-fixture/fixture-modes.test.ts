@@ -79,8 +79,9 @@ describe("fixture modes", () => {
       "attention",
       "decorateUsageReports",
       "dialogItemSources",
+      "waitingRequests",
     ]);
-    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(3);
+    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(4);
   });
 
   test("flag off: the composed app binds the real forge factories and git", async () => {
@@ -130,6 +131,7 @@ describe("fixture modes", () => {
       "modelRegistry",
       "skillFolderRoots",
       "specInit",
+      "waitingRequests",
       "wrapProjects",
     ]);
   });

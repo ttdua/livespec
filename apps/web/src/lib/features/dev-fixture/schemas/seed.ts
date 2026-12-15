@@ -77,3 +77,11 @@ export const seedProjectsSchema = object({
     pipe(array(object({ name: seedRepository.entries.name, connection: text })), maxLength(50)),
   ),
 });
+
+export const seedWaitingRequestSchema = object({
+  projectId: pipe(string(), minLength(1)),
+  requestId: pipe(string(), minLength(1), maxLength(64)),
+  ask: pipe(string(), minLength(1), maxLength(500)),
+  whyNow: pipe(string(), minLength(1), maxLength(500)),
+  round: optional(pipe(number(), integer(), minValue(1))),
+});

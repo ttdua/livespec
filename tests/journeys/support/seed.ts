@@ -158,3 +158,11 @@ export async function seedSettings(
   );
   return v.parse(seededSettingsSchema, JSON.parse(json));
 }
+
+/** Stores a waiting request through the fixture and announces it as opened. */
+export async function seedWaitingRequest(
+  browser: Browser,
+  row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
+): Promise<void> {
+  await callFixture(browser, "seedWaitingRequest", row);
+}

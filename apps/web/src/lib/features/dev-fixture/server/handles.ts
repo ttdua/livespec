@@ -20,6 +20,7 @@ import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
+import { createFixtureWaiting, type FixtureWaiting } from "./fixture-waiting.ts";
 import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts";
 import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
@@ -36,6 +37,8 @@ type Counter = ReturnType<typeof countingReports>;
 export type Handles = {
   source: FixtureSource;
   attention: Attention;
+  /** Waiting requests the journeys seed; the notifications and the attention count read them. */
+  waiting: FixtureWaiting;
   counters: FixtureCounters;
   /** The usage reports call counter (`decorateUsageReports`); always on, like the dialog fixtures. */
   counter: { current?: Counter };
@@ -67,9 +70,11 @@ export const fixturesOn = (env: Readonly<Record<string, string | undefined>>): b
 
 function createHandles(): Handles {
   const counters = createFixtureCounters();
+  const waiting = createFixtureWaiting();
   return {
     source: createFixtureSource(),
-    attention: createFixtureAttention(),
+    attention: createFixtureAttention(waiting.source),
+    waiting,
     counters,
     counter: {},
     forge: createForgeFixture(counters),
@@ -142,6 +147,7 @@ export function devFixtureAdapters(
   const ui = {
     dialogItemSources: new Map([["fixture", source]]),
     attention: attention.source,
+    waitingRequests: handles.waiting.source,
     decorateUsageReports: (reports: UsageReports) => {
       counter.current = countingReports(reports);
       return counter.current;
