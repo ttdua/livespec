@@ -21,6 +21,7 @@ import {
   ChangesToken,
   ConnectionsViewToken,
   DurableDocsToken,
+  BrowserFeedsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
@@ -38,6 +39,7 @@ import {
   seedOrchestratorModelSchema,
   seedProjectsSchema,
   seedRepositoriesSchema,
+  seedWaitingRequestSchema,
 } from "../schemas/seed.ts";
 import { seedBoardScenario } from "../server/board-seed.ts";
 import { boardSeedPorts } from "../server/board-seed-ports.ts";
@@ -68,6 +70,8 @@ const attentionArgs = object({
   projectId: pipe(string(), minLength(1)),
   count: pipe(number(), integer(), minValue(0), maxValue(1000)),
 });
+
+const attentionProject = object({ projectId: pipe(string(), minLength(1)) });
 
 const relatedArgs = object({
   id: fixtureId,
@@ -125,10 +129,11 @@ export const seedProjects = command(seedProjectsSchema, async (input) => {
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
+  const { attention } = requireFixtures();
   const id = parseId("project", projectId);
   if (!id.ok) error(400, "Bad project id");
   const scope = getRequestEvent().locals.scope;
-  fixtureHandles().attention.set(id.value, count);
+  attention.set(id.value, count);
   await scope.resolve(EventBusToken).publish([
     {
       id: scope.resolve(IdGeneratorToken).next("event"),
@@ -138,6 +143,36 @@ export const setAttention = command(attentionArgs, async ({ projectId, count }) 
       payload: { requestId: scope.resolve(IdGeneratorToken).next("request"), kind: "question" },
     },
   ]);
+});
+
+/** Stores a waiting request and announces it as opened, like a real request would. */
+export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input) => {
+  const { waiting } = requireFixtures();
+  const projectId = projectIdOf(input.projectId);
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  waiting.add(projectId, {
+    id: requestId.value,
+    round: input.round ?? 1,
+    ask: input.ask,
+    whyNow: input.whyNow,
+  });
+  const scope = getRequestEvent().locals.scope;
+  await scope.resolve(EventBusToken).publish([
+    {
+      id: scope.resolve(IdGeneratorToken).next("event"),
+      type: "request.opened",
+      occurredAt: new Date(),
+      projectId,
+      payload: { requestId: requestId.value, kind: "question" },
+    },
+  ]);
+});
+
+/** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */
+export const feedActive = command(attentionProject, async ({ projectId }) => {
+  requireFixtures();
+  return getRequestEvent().locals.scope.resolve(BrowserFeedsToken).active(projectIdOf(projectId));
 });
 
 export const bumpFixture = command(fixtureId, async (id) => {
@@ -250,6 +285,7 @@ export const usageCalls = command(async () => fixtureHandles().counter.current?.
 export const resetFixture = command(async () => {
   const handles = fixtureHandles();
   handles.source.reset();
+  handles.waiting.clear();
   handles.counter.current?.reset();
   const scope = getRequestEvent().locals.scope;
   const ports = usageSeedPorts(scope);

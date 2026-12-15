@@ -24,6 +24,7 @@ export function testAppConfig(overrides: DeepPartial<AppConfig> = {}): AppConfig
     telemetry: { ...base.telemetry, ...overrides.telemetry },
     log: { ...base.log, ...overrides.log },
     forge: { ...base.forge, ...overrides.forge },
+    notifications: { ...base.notifications, ...overrides.notifications },
   });
 }
 

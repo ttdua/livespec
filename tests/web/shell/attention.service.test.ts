@@ -6,12 +6,56 @@ import { waitingCounts } from "../../../apps/web/src/lib/features/shell/server/a
 
 const p1 = idOf("project", "p1");
 const p2 = idOf("project", "p2");
+const rid = idOf("request", "r1");
+const withdrawn = (projectId: ProjectId): DomainEvent => ({
+  id: idOf("event", "e1"),
+  type: "request.withdrawn",
+  occurredAt: new Date(0),
+  projectId,
+  payload: { requestId: rid },
+});
+const changesRequested = (projectId: ProjectId): DomainEvent => ({
+  id: idOf("event", "e1"),
+  type: "request.changes-requested",
+  occurredAt: new Date(0),
+  projectId,
+  payload: { requestId: rid, round: 1 },
+});
+const revised = (projectId: ProjectId): DomainEvent => ({
+  id: idOf("event", "e1"),
+  type: "request.revised",
+  occurredAt: new Date(0),
+  projectId,
+  payload: { requestId: rid, round: 1, revision: 2 },
+});
 const opened = (projectId: ProjectId): DomainEvent => ({
   id: idOf("event", "e1"),
   type: "request.opened",
   occurredAt: new Date(0),
   projectId,
   payload: { requestId: idOf("request", "r1"), kind: "question" },
+});
+
+test("Badge drops when a request stops waiting", async () => {
+  const bus = new InMemoryEventBus();
+  let count = 2;
+  const attention: AttentionSource = { waitingCount: async () => count };
+  const ac = new AbortController();
+  const it = waitingCounts(attention, bus, p1, ac.signal);
+  expect((await it.next()).value).toBe(2);
+
+  count = 1;
+  await bus.publish([withdrawn(p1)]);
+  expect((await it.next()).value).toBe(1);
+
+  count = 0;
+  await bus.publish([changesRequested(p1)]);
+  expect((await it.next()).value).toBe(0);
+
+  count = 1;
+  await bus.publish([revised(p1)]);
+  expect((await it.next()).value).toBe(1);
+  ac.abort();
 });
 
 test("yields initial count, re-reads on own project's events, ignores others", async () => {

@@ -186,3 +186,11 @@ export async function seedBoard(
   const arg = count === undefined ? { scenario } : { scenario, count };
   return v.parse(seededBoardSchema, await callFixture(browser, "seedBoard", arg));
 }
+
+/** Stores a waiting request through the fixture and announces it as opened. */
+export async function seedWaitingRequest(
+  browser: Browser,
+  row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
+): Promise<void> {
+  await callFixture(browser, "seedWaitingRequest", row);
+}

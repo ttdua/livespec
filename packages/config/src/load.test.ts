@@ -67,7 +67,9 @@ describe("AppConfig value", () => {
         teaConfig: undefined,
         teaConfigPaths: ["/home/u/.config/tea/config.yml", "/home/u/.tea/tea.yml"],
       },
+      notifications: { desktop: true },
     });
+    expect(config.notifications.desktop).toBe(true);
   });
 
   test("The value is frozen", async () => {
@@ -127,6 +129,16 @@ describe("Setting names and rules", () => {
     });
     expect(config.server.open).toBe(false);
     expect(config.server.browser).toBe("/usr/bin/firefox");
+  });
+
+  test("Desktop notifications from each source", async () => {
+    expect(
+      (await load({ env: { LIVESPEC_NOTIFICATIONS_DESKTOP: "0" } })).notifications.desktop,
+    ).toBe(false);
+    await writeToml("[notifications]\ndesktop = false\n");
+    expect((await load()).notifications.desktop).toBe(false);
+    await writeToml('[notifications]\ndesktop = "off"\n');
+    expect((await failure(load())).message).toContain("config.toml: notifications.desktop");
   });
 
   test("--no-open", async () => {

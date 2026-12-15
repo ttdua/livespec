@@ -114,3 +114,11 @@ export const addBoardChangeSchema = object({
   projectId: text,
   name: pipe(string(), regex(/^[a-z0-9]+(-[a-z0-9]+)*$/), maxLength(60)),
 });
+
+export const seedWaitingRequestSchema = object({
+  projectId: pipe(string(), minLength(1)),
+  requestId: pipe(string(), minLength(1), maxLength(64)),
+  ask: pipe(string(), minLength(1), maxLength(500)),
+  whyNow: pipe(string(), minLength(1), maxLength(500)),
+  round: optional(pipe(number(), integer(), minValue(1))),
+});
