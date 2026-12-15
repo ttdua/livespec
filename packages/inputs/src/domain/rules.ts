@@ -7,6 +7,22 @@ export const wakes = (c: InputClass): boolean => c !== "notice";
 /** States whose Inputs move with their session on transfer. Single source for the store query. */
 export const TRANSFERABLE_STATES: readonly InputState[] = ["queued", "delivered"];
 
+export const ACK_LINE_MAX = 200;
+
+/** One trimmed line of 1–200 characters. */
+export function validateAckLine(raw: string): Result<string, DomainError<"invalid-input">> {
+  const line = raw.trim();
+  if (line.length === 0 || line.length > ACK_LINE_MAX || /[\r\n]/.test(line)) {
+    return err(
+      domainError(
+        "invalid-input",
+        `acknowledgement line must be one line of 1-${ACK_LINE_MAX} characters`,
+      ),
+    );
+  }
+  return ok(line);
+}
+
 type AckRefusal = "input-not-found" | "not-an-instruction" | "not-delivered";
 
 export function acknowledgeDecision(
