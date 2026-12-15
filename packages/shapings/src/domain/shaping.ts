@@ -107,6 +107,7 @@ export type ShapingStepKind =
   | "related-issues-recorded"
   | "findings-recorded"
   | "brief-submitted"
+  | "progress"
   | "changes-requested"
   | "approved"
   | "declined";

@@ -398,6 +398,50 @@ describe("decline", () => {
   });
 });
 
+describe("progress", () => {
+  const lastStep = async (hh: Harness, id: Parameters<Harness["service"]["timeline"]>[0]) =>
+    present((await hh.service.timeline(id)).at(-1), "step");
+
+  test("progress during review", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    const v = await hh.service.shapingsVersion(P1);
+    const mark = hh.bus.published.length;
+    must(await hh.service.recordProgress(s.id, "surveyed the rate limiter", "agent"));
+    expect(await lastStep(hh, s.id)).toMatchObject({
+      kind: "progress",
+      actor: "agent",
+      detail: "surveyed the rate limiter",
+    });
+    expect(await hh.service.shapingsVersion(P1)).toBe(v + 1);
+    expect(hh.eventTypes(mark)).toEqual([]);
+  });
+
+  test("progress on a queued or closed Shaping", async () => {
+    const hh = await setup(1);
+    const a = await open(hh);
+    const queued = await open(hh);
+    expect(codeOf(await hh.service.recordProgress(queued.id, "x", "agent"))).toBe("shaping-queued");
+    must(await hh.service.decline(a.id, "dup", "user"));
+    expect(codeOf(await hh.service.recordProgress(a.id, "x", "agent"))).toBe("shaping-closed");
+  });
+
+  test("progress on an unknown Shaping", async () => {
+    const hh = await setup();
+    const ghost = idOf("shaping", "ghost");
+    expect(codeOf(await hh.service.recordProgress(ghost, "x", "agent"))).toBe("shaping-not-found");
+  });
+
+  test("multi-line progress", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    const v = await hh.service.shapingsVersion(P1);
+    expect(codeOf(await hh.service.recordProgress(s.id, "a\nb", "agent"))).toBe("invalid-shaping");
+    expect(await hh.service.shapingsVersion(P1)).toBe(v);
+    expect(await kinds(hh, s.id)).not.toContain("progress");
+  });
+});
+
 describe("version, rows and rollback", () => {
   test("refusals keep the version", async () => {
     const hh = await setup();
@@ -503,6 +547,7 @@ describe("version, rows and rollback", () => {
     const hh = await setup();
     const s = await open(hh);
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
+    must(await hh.service.recordProgress(s.id, "surveyed", "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
     must(await hh.service.requestChanges(s.id, "n", "user"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
@@ -511,6 +556,7 @@ describe("version, rows and rollback", () => {
       "opened",
       "activated",
       "findings-recorded",
+      "progress",
       "brief-submitted",
       "changes-requested",
       "brief-submitted",
@@ -521,6 +567,7 @@ describe("version, rows and rollback", () => {
     const hh = await setup();
     const s = await open(hh, { key: "k" });
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
+    must(await hh.service.recordProgress(s.id, "surveyed", "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
     const snapshot = async (service: Harness["service"]) => ({
       detail: must(await service.get(s.id)),
@@ -596,6 +643,11 @@ describe("every command writes in one transaction", () => {
       (s, id) => s.recordFindings(id, [finding()], "agent"),
     ],
     [
+      "recordProgress",
+      async (hh) => (await open(hh)).id,
+      (s, id) => s.recordProgress(id, "surveyed", "agent"),
+    ],
+    [
       "submitBrief",
       async (hh) => (await open(hh)).id,
       (s, id) => s.submitBrief(id, brief(), "agent"),
@@ -646,6 +698,21 @@ describe("every command writes in one transaction", () => {
 });
 
 describe("tracing", () => {
+  test("progress command is traced", async () => {
+    const hh = await setup(1);
+    await open(hh);
+    const queued = await open(hh);
+    await hh.service.recordProgress(queued.id, "x", "agent");
+    const span = present(
+      hh.tracer.spans.findLast((x) => x.name === "shapings.recordProgress"),
+      "span",
+    );
+    expect(span.attributes).toMatchObject({
+      "shaping.id": queued.id,
+      "error.code": "shaping-queued",
+    });
+  });
+
   test("refused command is traced", async () => {
     const hh = await setup();
     const s = await inReview(hh);
