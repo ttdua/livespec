@@ -48,10 +48,10 @@ Blocked by: 4
 
 Blocked by: 4
 
-- [ ] 6.1 Fixture `MainSessions` (in-memory), settable `StatusSignalSource`, `ShapingSignals` and `GateStatus`, and a counting `decorateBoardService`, bound only with `LIVESPEC_DEV_FIXTURE=1` through `devFixtureAdapters` and new `UiAdapters` keys passed by `compose.ts` to the existing `AppAdapters`/`ShapingAdapters` seams
-- [ ] 6.2 `server/board-seed.ts`: named `scenario` variants (`flow-order`, `phases-only`, `closed`, `ordering`, `reasons`, `actions`, `shapings`, `count`, `missing-pack`), each on its own repository, through the real services with idempotency keys and fixture gate approvals; unit tests per variant over in-memory deps
-- [ ] 6.3 `resetFixture` also deletes changes, Shapings, their child rows and their outbox effects (dev-only store delete), and clears fixture signals and gate approvals; test that seeding `shapings` after a reset still yields an `investigating` Shaping
-- [ ] 6.4 `fixture.remote.ts` commands `seedBoard`, `setBoardSignal`, `addBoardChange` and `boardCalls` (`setBoardSignal` publishes a project `request.opened`); `tests/journeys/support/seed.ts` and `tests/e2e/support/fixture.ts` helpers; add `seedBoard` to `SEED_ALLOWED` in `tests/repo/journeys-check.ts`
+- [x] 6.1 Fixture `MainSessions` (in-memory), settable `StatusSignalSource`, `ShapingSignals` and `GateStatus`, and a counting `decorateBoardService`, bound only with `LIVESPEC_DEV_FIXTURE=1` through `devFixtureAdapters` and new `UiAdapters` keys passed by `compose.ts` to the existing `AppAdapters`/`ShapingAdapters` seams
+- [x] 6.2 `server/board-seed.ts`: named `scenario` variants (`flow-order`, `phases-only`, `closed`, `ordering`, `reasons`, `actions`, `shapings`, `count`, `missing-pack`), each on its own repository, through the real services with idempotency keys and fixture gate approvals; unit tests per variant over in-memory deps
+- [x] 6.3 `resetFixture` also deletes changes, Shapings, their child rows and their outbox effects (dev-only store delete), and clears fixture signals and gate approvals; test that seeding `shapings` after a reset still yields an `investigating` Shaping
+- [x] 6.4 `fixture.remote.ts` commands `seedBoard`, `setBoardSignal`, `addBoardChange` and `boardCalls` (`setBoardSignal` publishes a project `request.opened`); `tests/journeys/support/seed.ts` and `tests/e2e/support/fixture.ts` helpers; add `seedBoard` to `SEED_ALLOWED` in `tests/repo/journeys-check.ts`
 
 ## 7. Playwright technical checks
 
