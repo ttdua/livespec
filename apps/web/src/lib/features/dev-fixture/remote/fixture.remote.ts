@@ -240,7 +240,7 @@ export const addBoardChange = command(addBoardChangeSchema, async ({ projectId, 
 });
 
 export const boardCalls = command(async () => {
-  return fixtureHandles().board.current?.calls() ?? { reads: 0, versions: 0 };
+  return requireFixtures().board.current?.calls() ?? { reads: 0, versions: 0 };
 });
 
 export const settingsCalls = command(async () => fixtureHandles().settingsCounter.calls());

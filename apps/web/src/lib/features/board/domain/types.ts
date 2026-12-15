@@ -23,7 +23,7 @@ export type BoardGroup = Readonly<{
 }>;
 
 export type Board = Readonly<{
-  /** `<boardVersion>.<shapingsVersion>` */
+  /** `<epoch>.<count>`: per project, the count of board events since this instance started. */
   version: string;
   changes: readonly BoardGroup[];
   shapings: readonly BoardGroup[];
