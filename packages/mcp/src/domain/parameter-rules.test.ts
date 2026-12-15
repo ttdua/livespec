@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { toJsonSchema } from "@valibot/to-json-schema";
 import * as v from "valibot";
-import { forbiddenParameter, type JsonSchema } from "./parameter-rules.ts";
+import { forbiddenParameter, lenientObjectPath, type JsonSchema } from "./parameter-rules.ts";
 
 const schema = (entries: v.ObjectEntries): JsonSchema => ({
   ...toJsonSchema(v.strictObject(entries), { errorMode: "ignore" }),
@@ -70,5 +70,15 @@ describe("forbiddenParameter", () => {
       { reproach: v.string() },
     ];
     for (const entries of ok) expect(forbiddenParameter(schema(entries))).toBeUndefined();
+  });
+});
+
+describe("lenientObjectPath", () => {
+  test("walks $defs and definitions", () => {
+    const strict = { type: "object", additionalProperties: false };
+    const loose = { type: "object" };
+    expect(lenientObjectPath({ ...strict, $defs: { a: strict } })).toBeUndefined();
+    expect(lenientObjectPath({ ...strict, $defs: { a: loose } })).toBe("$defs.a");
+    expect(lenientObjectPath({ ...strict, definitions: { b: loose } })).toBe("definitions.b");
   });
 });

@@ -9,6 +9,7 @@ export { decideActivate } from "./domain/activation.ts";
 export {
   decideAddSources,
   decideRecordFindings,
+  decideRecordProgress,
   decideRecordRelated,
   freshSources,
   toFindings,

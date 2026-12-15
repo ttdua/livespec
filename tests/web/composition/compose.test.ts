@@ -129,6 +129,14 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   knownTokens,
 });
 // The forge module as an older data directory had it, before the scope report migration.
+// The ack-line migration (202612260000) is newer than the other modules' tables, so older directories lack it.
+const releasedInputs = {
+  ...inputsMigrations,
+  migrations: Object.fromEntries(
+    Object.entries(inputsMigrations.migrations).filter(([name]) => name < "202612260000"),
+  ),
+};
+
 const forgeBeforeScopeReport = {
   module: forgeMigrations.module,
   migrations: Object.fromEntries(
@@ -555,7 +563,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -568,6 +576,10 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
       [],
     );
+    const columns = await app
+      .resolve(StoreToken)
+      .executeQuery(rawQuery("pragma table_info(inputs)"));
+    expect(columns.rows.map((c) => (c as { name: string }).name)).toContain("ack_line");
   });
 
   test("Data directory from before the mcplibrary migrations", async () => {
@@ -576,7 +588,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -599,7 +611,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -661,7 +673,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -687,7 +699,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -713,7 +725,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -741,7 +753,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -768,7 +780,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -860,7 +872,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -913,7 +925,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -946,7 +958,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,

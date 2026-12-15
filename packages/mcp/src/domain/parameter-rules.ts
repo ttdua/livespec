@@ -92,3 +92,46 @@ export function forbiddenParameter(schema: JsonSchema): Violation | undefined {
   }
   return undefined;
 }
+
+const SUBSCHEMA_LISTS = ["anyOf", "oneOf", "allOf"] as const;
+
+function lenientIn(map: unknown, path: string): string | undefined {
+  if (!isRecord(map)) return undefined;
+  for (const [key, sub] of Object.entries(map)) {
+    const found = lenient(sub, join(path, key));
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+function lenientInList(list: unknown, path: string): string | undefined {
+  if (!Array.isArray(list)) return undefined;
+  for (const sub of list) {
+    const found = lenient(sub, path);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+// `prefixItems`, `patternProperties`, `not` and `if/then/else` are not walked: Valibot's JSON Schema output does not emit them.
+function lenient(schema: unknown, path: string): string | undefined {
+  if (!isRecord(schema)) return undefined;
+  if (schema["type"] === "object" && schema["additionalProperties"] !== false) return path;
+  const { properties, additionalProperties, items } = schema;
+  const itemSchemas = Array.isArray(items) ? items : [items];
+  return (
+    lenientIn(properties, join(path, "properties")) ??
+    lenient(additionalProperties, join(path, "additionalProperties")) ??
+    lenientInList(itemSchemas, join(path, "items")) ??
+    SUBSCHEMA_LISTS.map((k) => lenientInList(schema[k], path)).find((p) => p !== undefined)
+  );
+}
+
+/** Path of the first object schema that accepts unknown keys, `""` for the top level. */
+export function lenientObjectPath(schema: JsonSchema): string | undefined {
+  return (
+    lenient(schema, "") ??
+    lenientIn(schema["$defs"], "$defs") ??
+    lenientIn(schema["definitions"], "definitions")
+  );
+}

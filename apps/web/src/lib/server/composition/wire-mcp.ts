@@ -1,6 +1,7 @@
 import {
   createSessionTokens,
   createSharedReadTools,
+  createShapingAgentTools,
   createToolCalls,
   createToolRegistry,
   unavailableProjectForge,
@@ -8,6 +9,7 @@ import {
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
 import { singleton, type Registry } from "@livespec/di";
+import { shapingAgentPortsOf } from "./shaping-agent-adapters.ts";
 import {
   ClockToken,
   LoggerToken,
@@ -36,6 +38,9 @@ export function bindMcp(
           references: r.resolve(ReferenceSearchToken),
           projectForge: a.projectForge ?? unavailableProjectForge,
         })) {
+          tools.register(tool);
+        }
+        for (const tool of createShapingAgentTools(shapingAgentPortsOf(r))) {
           tools.register(tool);
         }
         return tools;

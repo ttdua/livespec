@@ -12,6 +12,8 @@ export interface InputsTable {
   idempotency_key: string;
   state: string;
   enqueued_at: number;
+  /** Set when the Input was acknowledged with a line. */
+  ack_line: string | null;
 }
 
 export interface InputTransitionsTable {

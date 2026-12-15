@@ -21,3 +21,14 @@ test("creates the inputs tables and records the migration", async () => {
   const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
   expect(done.rows.map((r) => r.name)).toContain("202612080100_inputs_create_tables");
 });
+
+test("adds a nullable ack_line column", async () => {
+  store = await createTestStore<Db>({ modules: [inputsMigrations] });
+  const cols = await sql<{
+    name: string;
+    notnull: number;
+  }>`select name, "notnull" from pragma_table_info('inputs')`.execute(store.db);
+  expect(cols.rows.find((c) => c.name === "ack_line")).toMatchObject({ notnull: 0 });
+  const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
+  expect(done.rows.map((r) => r.name)).toContain("202612260000_inputs_ack_line");
+});
