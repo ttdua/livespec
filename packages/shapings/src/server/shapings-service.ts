@@ -26,6 +26,7 @@ export type ShapingsService = {
   ): Async<Shaping, ShapingErrorCode>;
   recordFindings(id: ShapingId, findings: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
   submitBrief(id: ShapingId, brief: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
+  recordProgress(id: ShapingId, text: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   requestChanges(id: ShapingId, note: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   approve(id: ShapingId, actor: Actor): Async<Shaping, ShapingErrorCode>;
   decline(id: ShapingId, reason: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
@@ -59,6 +60,8 @@ export function createShapingsService<DB extends ShapingsDb>(
       ),
     recordFindings: (id, findings, actor) =>
       command("recordFindings", id, (s) => commands.recordFindings(deps, s, id, findings, actor)),
+    recordProgress: (id, text, actor) =>
+      command("recordProgress", id, (s) => commands.recordProgress(deps, s, id, text, actor)),
     submitBrief: (id, brief, actor) =>
       command("submitBrief", id, (s) => commands.submitBrief(deps, s, id, brief, actor)),
     requestChanges: (id, note, actor) =>

@@ -7,7 +7,7 @@ Defines `@livespec/mcp` and the livespec MCP server: one transport-free tool reg
 ## Requirements
 
 ### Requirement: MCP package
-The workspace SHALL contain `@livespec/mcp` at `packages/mcp`. Its root entry SHALL hold the tool registry, the session tokens, the call dispatcher, the shared read tools and their ports (`StatusReader`, `ProjectForge`, `AuditLog`). Its `./server` entry SHALL hold the audit migrations, the SQLite audit log and the MCP HTTP handler. Its `./testing` entry SHALL hold an in-memory status reader, a fake project forge and a recording audit log.
+The workspace SHALL contain `@livespec/mcp` at `packages/mcp`. Its root entry SHALL hold the tool registry, the session tokens, the call dispatcher, the shared read tools, the Shaping agent tools and their ports (`StatusReader`, `ProjectForge`, `AuditLog`, `ShapingStates`, `ShapingWrites`, `ShapingQuestions`, `ScoutSessions`, `MessageAcknowledgements`). Its `./server` entry SHALL hold the audit migrations, the SQLite audit log and the MCP HTTP handler. Its `./testing` entry SHALL hold an in-memory status reader, a fake project forge, a recording audit log and in-memory fakes of the Shaping agent ports.
 
 #### Scenario: Entries resolve
 - **WHEN** the root, `./server` and `./testing` entries of `@livespec/mcp` are imported
@@ -21,14 +21,14 @@ The root entry of `@livespec/mcp` MUST NOT import `kysely`, `bun:sqlite`, `@live
 - **THEN** it imports nothing from `kysely`, `bun:sqlite`, `@livespec/store` or `@modelcontextprotocol/sdk`
 
 ### Requirement: Tool registration
-A module SHALL register a tool with a name, a description, the session roles allowed to call it, a Valibot object schema for its arguments, an optional state check and a handler. The registry SHALL keep, for each tool, the JSON Schema generated from its argument schema.
+A module SHALL register a tool with a name, a description, the session roles allowed to call it, a Valibot strict object schema for its arguments, an optional state check and a handler. The registry SHALL keep, for each tool, the JSON Schema generated from its argument schema.
 
 #### Scenario: Valid tool is registered
-- **WHEN** a tool `report_progress` for roles `shaping` and `main` with an object schema `{ text: string }` is registered
-- **THEN** the registry lists it for the roles `shaping` and `main` with a JSON Schema of type `object` holding property `text`
+- **WHEN** a tool `report_progress` for roles `shaping` and `main` with the schema `v.strictObject({ text: v.string() })` is registered
+- **THEN** the registry lists it for the roles `shaping` and `main` with a JSON Schema of type `object` holding property `text` and `additionalProperties: false`
 
 ### Requirement: Registration checks
-The registry MUST refuse, by throwing an error that names the tool and the reason, a tool whose name does not match `^[a-z][a-z0-9_]{0,63}$`, whose name is already registered, whose role list is empty or names an unknown role, or whose argument schema is not an object schema. A refused tool MUST NOT change the registry.
+The registry MUST refuse, by throwing an error that names the tool and the reason, a tool whose name does not match `^[a-z][a-z0-9_]{0,63}$`, whose name is already registered, whose role list is empty or names an unknown role, whose argument schema is not an object schema, or whose argument schema allows unknown keys: the top-level schema and every object schema nested in it (object properties, array items and union members) MUST refuse unknown keys, that is generate `additionalProperties: false`. A refused tool MUST NOT change the registry. A call with an argument key the schema does not name SHALL therefore answer `invalid`.
 
 #### Scenario: Duplicate name is refused
 - **WHEN** a second tool named `report_progress` is registered
@@ -37,6 +37,14 @@ The registry MUST refuse, by throwing an error that names the tool and the reaso
 #### Scenario: Invalid name or roles are refused
 - **WHEN** tools named `Report-Progress`, `x` with an empty role list, and `y` with role `admin` are registered
 - **THEN** each registration throws an error naming the tool and the reason
+
+#### Scenario: Loose argument schemas are refused
+- **WHEN** tools whose arguments are `v.looseObject({ text })`, `v.object({ text })`, and `v.strictObject({ items: v.array(v.object({ text })) })` are registered
+- **THEN** each registration throws a `ToolRegistrationError` naming the tool, and none is listed
+
+#### Scenario: Unknown key is invalid
+- **WHEN** a tool registered with `v.strictObject({ text: v.string() })` is called with `{ text: "a", projectId: "p2" }`
+- **THEN** the result is `invalid` with an issue naming `projectId`, and neither the state check nor the handler runs
 
 ### Requirement: No decision parameters
 No tool SHALL take a parameter through which an agent answers, approves or sets an outcome. The registry MUST refuse a tool when any property key of its argument JSON Schema, at any depth, contains one of the words `answer`, `answers`, `approve`, `approved`, `approval` or `outcome`. Keys are split into lowercased words at `_`, `-` and lower-to-upper case changes; the depth covers object properties, array items, unions and additional properties.
