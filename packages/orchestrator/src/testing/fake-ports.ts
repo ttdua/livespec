@@ -15,6 +15,7 @@ import {
 import type { RoutingLog } from "@livespec/inputs";
 import type { Shaping, ShapingErrorCode } from "@livespec/shapings";
 import type { ChatMessage } from "../domain/message.ts";
+import type { NoticeFacts } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type {
   ChangesPort,
@@ -22,6 +23,7 @@ import type {
   MessageSource,
   OpenUnit,
   ProjectsPort,
+  RelaySubmission,
   RequestsPort,
   ShapingsPort,
   WaitingRequest,
@@ -277,8 +279,8 @@ export type Submission = Readonly<{
 
 export type RecordingConversation = ConversationPort & {
   readonly submissions: Submission[];
-  readonly relays: { projectId: ProjectId; requestId: string; text: string }[];
-  readonly notices: { projectId: ProjectId; text: string }[];
+  readonly relays: { projectId: ProjectId; relay: RelaySubmission }[];
+  readonly notices: { projectId: ProjectId; notice: NoticeFacts }[];
 };
 
 /** With `chat`, a submission is marked in the store as the runtime does once it accepts a message. */
@@ -299,11 +301,11 @@ export function recordingConversation(chat?: ChatStore): RecordingConversation {
         ...(note === undefined ? {} : { note }),
       });
     },
-    relay: async (projectId, requestId, text) => {
-      relays.push({ projectId, requestId, text });
+    relay: async (projectId, relay) => {
+      relays.push({ projectId, relay });
     },
-    notice: async (projectId, text) => {
-      notices.push({ projectId, text });
+    notice: async (projectId, notice) => {
+      notices.push({ projectId, notice });
     },
   };
 }

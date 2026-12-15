@@ -14,6 +14,8 @@ export function inMemoryChatStore(): ChatStore {
   const rows = new Map<ProjectId, Stored[]>();
   const conversations = new Map<ProjectId, { conversationId: string; wakes: number }>();
   const ownRequests = new Set<string>();
+  /** `<projectId>/<key>` → change id of a scope decision being opened. */
+  const pendingScope = new Map<string, string>();
 
   const of = (p: ProjectId): Stored[] => rows.get(p) ?? [];
   const find = (p: ProjectId, id: string) => of(p).find((s) => s.message.id === id);
@@ -113,6 +115,16 @@ export function inMemoryChatStore(): ChatStore {
     },
     async isOwnRequest(requestId) {
       return ownRequests.has(requestId);
+    },
+    async markScopeDecisionPending(p, changeId, key) {
+      pendingScope.set(`${p}/${key}`, changeId);
+    },
+    async resolveScopeDecision(p, key, requestId) {
+      if (requestId !== undefined) ownRequests.add(requestId);
+      pendingScope.delete(`${p}/${key}`);
+    },
+    async hasPendingScopeDecision(p, changeId) {
+      return [...pendingScope].some(([k, c]) => k.startsWith(`${p}/`) && c === changeId);
     },
   };
 }

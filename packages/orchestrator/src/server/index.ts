@@ -18,3 +18,4 @@ export {
   type OrchestratorRuntime,
   type OrchestratorRuntimeDeps,
 } from "../runtime/runtime.ts";
+export { subscribeOrchestratorEvents, type EventSubscriptionDeps } from "./subscribe-events.ts";

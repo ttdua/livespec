@@ -46,6 +46,26 @@ function requestOf(change: Started, message: ChatMessage, a: Args) {
   };
 }
 
+/**
+ * Opens the request marked as the orchestrator's own: `request.opened` can be delivered inside the
+ * open, before the id is known, so the change is marked pending first and resolved after.
+ */
+async function openOwn(
+  deps: OrchestratorDeps,
+  change: Started,
+  request: ReturnType<typeof requestOf>,
+): ReturnType<OrchestratorDeps["requests"]["open"]> {
+  await deps.chat.markScopeDecisionPending(request.projectId, change.id, request.key);
+  let requestId: string | undefined;
+  try {
+    const opened = await deps.requests.open(request);
+    if (opened.ok) requestId = opened.value.id;
+    return opened;
+  } finally {
+    await deps.chat.resolveScopeDecision(request.projectId, request.key, requestId);
+  }
+}
+
 export function requestScopeDecisionTool(deps: OrchestratorDeps): AnyTool {
   return defineTool({
     name: "request_scope_decision",
@@ -71,10 +91,8 @@ export function requestScopeDecisionTool(deps: OrchestratorDeps): AnyTool {
       if (!isStarted(change)) {
         return err(domainError("not-started", `change ${change.id} is not started`));
       }
-      const opened = await deps.requests.open(requestOf(change, message.value, a));
+      const opened = await openOwn(deps, change, requestOf(change, message.value, a));
       if (!opened.ok) return opened;
-      // Remembered after the open returns: a relay racing the event must check `isOwnRequest` late (Task 6).
-      await deps.chat.rememberOwnRequest(opened.value.id);
       return ok({
         requestId: opened.value.id,
         change: formatReference({ kind: "change", id: change.id, version: change.version }),

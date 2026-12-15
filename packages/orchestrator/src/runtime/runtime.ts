@@ -11,6 +11,7 @@ import { openOrchestratorHarness } from "./harness.ts";
 import type { OrchestratorModelSource } from "./model-source.ts";
 import { orchestratorPrompt } from "./prompt.ts";
 import { reconcileFailures } from "./reconcile.ts";
+import { createRelays } from "./relays.ts";
 import { routingHooks } from "./routing-hooks.ts";
 import { createRunWatch, type RunWatch } from "./run-watch.ts";
 import { bridgeTools } from "./tool-bridge.ts";
@@ -38,9 +39,6 @@ export type OrchestratorRuntime = Readonly<{
   reconcile(): Promise<void>;
 }>;
 
-/** The conversation port parts the runtime implements so far (relays and notices follow). */
-export type RuntimeConversation = Pick<ConversationPort, "submitMessage">;
-
 /** What later runtime parts and tests build on; not for the composition root. */
 export type RuntimeCore = Conversations &
   Readonly<{
@@ -56,7 +54,7 @@ export type RuntimeCore = Conversations &
  */
 export async function openOrchestratorRuntime(
   deps: OrchestratorRuntimeDeps,
-): Promise<OrchestratorRuntime & RuntimeCore & RuntimeConversation> {
+): Promise<OrchestratorRuntime & RuntimeCore & ConversationPort> {
   const routing = routingHooks(deps);
   const extension = livespecExtension({
     prompt: orchestratorPrompt(),
@@ -91,8 +89,11 @@ export async function openOrchestratorRuntime(
     logger: deps.logger,
     tracer: deps.tracer,
   });
+  const relays = createRelays({ ...deps, wake });
   return {
     submitMessage: wake.submitMessage,
+    relay: relays.relay,
+    notice: relays.notice,
     harness: opened.harness,
     registry: opened.registry,
     conversationFor: conversations.conversationFor,

@@ -8,7 +8,7 @@ export function createConversationLink(): ConversationLink {
     },
     submitMessage: async (p, message, attempt, note) =>
       target?.submitMessage(p, message, attempt, note),
-    relay: async (p, requestId, text) => target?.relay(p, requestId, text),
-    notice: async (p, text) => target?.notice(p, text),
+    relay: async (p, relay) => target?.relay(p, relay),
+    notice: async (p, notice) => target?.notice(p, notice),
   };
 }

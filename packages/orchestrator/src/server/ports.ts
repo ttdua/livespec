@@ -13,6 +13,7 @@ import type { RequestErrorCode } from "@livespec/requests";
 import type { Shaping, ShapingErrorCode } from "@livespec/shapings";
 import type { OrchestratorErrorCode } from "../domain/errors.ts";
 import type { ChatMessage } from "../domain/message.ts";
+import type { NoticeFacts } from "../domain/texts.ts";
 
 /** Codes the service returns: its own plus the passthrough codes of the modules it calls. */
 export type ServiceErrorCode =
@@ -95,9 +96,17 @@ export interface ConversationPort {
     attempt: number,
     note?: string,
   ): Promise<void>;
-  relay(projectId: ProjectId, requestId: string, text: string): Promise<void>;
-  notice(projectId: ProjectId, text: string): Promise<void>;
+  /** Wakes the conversation with `relay.text`; while the model is unavailable writes `relay.notice` instead. */
+  relay(projectId: ProjectId, relay: RelaySubmission): Promise<void>;
+  /** Writes a notice entry that never starts a run; creates the conversation when missing. */
+  notice(projectId: ProjectId, notice: NoticeFacts): Promise<void>;
 }
+
+/**
+ * A relay: its conversation request id (`relay:<eventId>` or `relay:<projectId>:<reportId>`), the
+ * input text, and the notice written in its place while the model is unavailable.
+ */
+export type RelaySubmission = Readonly<{ requestId: string; text: string; notice: NoticeFacts }>;
 
 /** Late-bound conversation: before `fill`, every call is a no-op and messages stay pending. */
 export type ConversationLink = ConversationPort & { fill(port: ConversationPort): void };

@@ -232,5 +232,40 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .executeTakeFirst();
       return row !== undefined;
     },
+
+    async markScopeDecisionPending(p, changeId, key) {
+      await db
+        .insertInto("orchestrator_pending_scope_decisions")
+        .values({ project_id: p, idempotency_key: key, change_id: changeId })
+        .onConflict((oc) => oc.columns(["project_id", "idempotency_key"]).doNothing())
+        .execute();
+    },
+
+    async resolveScopeDecision(p, key, requestId) {
+      await db.transaction().execute(async (trx) => {
+        if (requestId !== undefined) {
+          await trx
+            .insertInto("orchestrator_own_requests")
+            .values({ request_id: requestId })
+            .onConflict((oc) => oc.column("request_id").doNothing())
+            .execute();
+        }
+        await trx
+          .deleteFrom("orchestrator_pending_scope_decisions")
+          .where("project_id", "=", p)
+          .where("idempotency_key", "=", key)
+          .execute();
+      });
+    },
+
+    async hasPendingScopeDecision(p, changeId) {
+      const row = await db
+        .selectFrom("orchestrator_pending_scope_decisions")
+        .select("change_id")
+        .where("project_id", "=", p)
+        .where("change_id", "=", changeId)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
   };
 }

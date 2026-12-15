@@ -190,5 +190,23 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.isOwnRequest("rq1")).toBe(true);
       expect(await store.isOwnRequest("rq2")).toBe(false);
     });
+
+    test("a scope decision is pending from its mark until it is resolved", async () => {
+      const C2 = idOf("change", "c2");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-2");
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(true);
+      expect(await store.hasPendingScopeDecision(P1, C2)).toBe(false);
+      expect(await store.hasPendingScopeDecision(P2, C1)).toBe(false);
+
+      await store.resolveScopeDecision(P1, "scope:p1:msg-1", "rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(true);
+      await store.resolveScopeDecision(P1, "scope:p1:msg-2", undefined);
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(false);
+      await store.resolveScopeDecision(P1, "scope:p1:msg-1", "rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+    });
   });
 }

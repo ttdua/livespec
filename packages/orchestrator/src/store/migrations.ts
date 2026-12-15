@@ -52,5 +52,17 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612150200_orchestrator_pending_scope_decisions": {
+      up: async (trx) => {
+        await sql`
+          create table orchestrator_pending_scope_decisions (
+            project_id text not null,
+            idempotency_key text not null,
+            change_id text not null,
+            primary key (project_id, idempotency_key)
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

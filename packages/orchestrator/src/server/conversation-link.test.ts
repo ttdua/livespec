@@ -13,8 +13,9 @@ describe("conversation link", () => {
     const service = createOrchestratorService({ ...s.deps, conversation: link });
     const posted = await service.postUserMessage({ projectId: P1, text: "hi", key: "k1" });
     expect(posted.ok).toBe(true);
-    await link.relay(P1, "relay:e1", "text");
-    await link.notice(P1, "text");
+    const notice = { eventId: "e1", type: "change.merged", ids: {} };
+    await link.relay(P1, { requestId: "relay:e1", text: "text", notice });
+    await link.notice(P1, notice);
     expect(await s.chat.page(P1, { limit: 5 })).toHaveLength(1);
     expect(s.conversation.submissions).toEqual([]);
 

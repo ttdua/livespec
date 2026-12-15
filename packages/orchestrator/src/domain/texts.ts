@@ -12,19 +12,32 @@ export type RelayKind =
 
 export type RelayFacts = Readonly<{
   kind: RelayKind;
-  changeId?: string;
-  requestId?: string;
-  reportId?: string;
+  changeId?: string | undefined;
+  shapingId?: string | undefined;
+  requestId?: string | undefined;
+  /** The request kind of a `request-opened` relay, such as `question`. */
+  requestKind?: string | undefined;
+  reportId?: string | undefined;
 }>;
 
 export function relayText(facts: RelayFacts): string {
   const ids = [
     facts.changeId === undefined ? undefined : `change ${facts.changeId}`,
-    facts.requestId === undefined ? undefined : `request ${facts.requestId}`,
+    facts.shapingId === undefined ? undefined : `shaping ${facts.shapingId}`,
+    facts.requestId === undefined
+      ? undefined
+      : `request ${facts.requestId}${facts.requestKind === undefined ? "" : ` (${facts.requestKind})`}`,
     facts.reportId === undefined ? undefined : `report ${facts.reportId}`,
   ].filter((part) => part !== undefined);
   return `Relay ${facts.kind}${ids.length === 0 ? "" : `: ${ids.join(", ")}`}.`;
 }
+
+/** A notice: the event it reports, by id and type, and the ids it names (never text). */
+export type NoticeFacts = Readonly<{
+  eventId: string;
+  type: string;
+  ids: Readonly<Record<string, string>>;
+}>;
 
 export function noticeText(type: string, ids: Readonly<Record<string, string>>): string {
   const parts = Object.entries(ids).map(([name, id]) => `${name} ${id}`);

@@ -1,4 +1,4 @@
-import type { ProjectId } from "@livespec/contracts";
+import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatMessage, NewChatMessage } from "./domain/message.ts";
 
@@ -36,4 +36,16 @@ export interface ChatStore {
   recordWake(p: ProjectId): Promise<number>;
   rememberOwnRequest(requestId: string): Promise<void>;
   isOwnRequest(requestId: string): Promise<boolean>;
+  /**
+   * Marks the scope decision with request key `key` on the change as being opened by the
+   * orchestrator, before the open: its `request.opened` can be delivered before the open returns.
+   */
+  markScopeDecisionPending(p: ProjectId, changeId: ChangeId, key: string): Promise<void>;
+  /**
+   * Ends the mark of `key`: with the opened request's id, remembers it as an own request
+   * (`isOwnRequest`); without one (a refused open), drops the mark.
+   */
+  resolveScopeDecision(p: ProjectId, key: string, requestId: string | undefined): Promise<void>;
+  /** True while any scope decision on the change is being opened by the orchestrator. */
+  hasPendingScopeDecision(p: ProjectId, changeId: ChangeId): Promise<boolean>;
 }

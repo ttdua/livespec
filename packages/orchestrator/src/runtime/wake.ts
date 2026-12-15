@@ -8,7 +8,7 @@ import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
 import type { Conversations } from "./conversations.ts";
-import type { OrchestratorModelSource, ReadyModel } from "./model-source.ts";
+import type { ModelUnavailable, OrchestratorModelSource, ReadyModel } from "./model-source.ts";
 import { serialByKey } from "./serial.ts";
 import { reportUnavailable, unavailableReason } from "./unavailable.ts";
 
@@ -39,6 +39,13 @@ export function chatInputContent(message: ChatMessage, note?: string): string {
   return lines.join("\n");
 }
 
+/** A non-message submission of a wake: what to submit when the model is ready, and what instead. */
+export type WakeExtra = Readonly<{
+  submit(conversation: Conversation): Promise<void>;
+  /** Replaces the unavailable message while the model is unavailable. */
+  instead(conversation: Conversation): Promise<void>;
+}>;
+
 export type Wake = Pick<ConversationPort, "submitMessage"> &
   Readonly<{
     /**
@@ -47,7 +54,16 @@ export type Wake = Pick<ConversationPort, "submitMessage"> &
      * message and submits nothing. A removed project does nothing.
      */
     wakeProject(projectId: ProjectId, given?: WakeItem): Promise<void>;
+    /**
+     * Wakes as `wakeProject` and then submits `extra`; while the model is unavailable runs
+     * `extra.instead` and posts no unavailable message. A removed project does nothing.
+     */
+    wakeWith(projectId: ProjectId, extra: WakeExtra): Promise<void>;
+    /** Runs `fn` on the project's conversation under the wake lock; a removed project does nothing. */
+    withConversation(projectId: ProjectId, fn: (c: Conversation) => Promise<void>): Promise<void>;
   }>;
+
+type WakeOf = Readonly<{ given?: WakeItem; extra?: WakeExtra }>;
 
 const sameItem = (a: WakeItem, b: WakeItem): boolean =>
   a.message.id === b.message.id && a.attempt === b.attempt;
@@ -86,44 +102,58 @@ export function createWake(deps: WakeDeps): Wake {
   const serial = serialByKey();
   const ctx = BACKGROUND_CONTEXT;
 
-  async function runWake(projectId: ProjectId, ready: ReadyModel, given?: WakeItem) {
+  async function runWake(projectId: ProjectId, ready: ReadyModel, wakeOf: WakeOf) {
     const conversation = await deps.conversations.conversationFor(projectId);
     await conversation.configure(
       { model: ready, thinkingLevel: ORCHESTRATOR_THINKING, maxTurns: ORCHESTRATOR_MAX_TURNS },
       ctx,
     );
-    const items = wakeList(await deps.chat.pendingSubmissions(projectId), given);
+    const items = wakeList(await deps.chat.pendingSubmissions(projectId), wakeOf.given);
     for (const [i, item] of items.entries()) {
       await submitItem(deps.chat, conversation, projectId, item);
       // A wake counts once the conversation took a message, so a failed submit keeps the dedupe key.
       if (i === 0) await deps.chat.recordWake(projectId);
     }
+    if (wakeOf.extra !== undefined) {
+      await wakeOf.extra.submit(conversation);
+      if (items.length === 0) await deps.chat.recordWake(projectId);
+    }
     deps.logger.info("orchestrator woken", { projectId, submitted: items.length });
   }
 
-  async function wake(projectId: ProjectId, given?: WakeItem): Promise<void> {
+  async function unavailable(projectId: ProjectId, error: ModelUnavailable, wakeOf: WakeOf) {
+    const reason = unavailableReason(error);
+    deps.logger.warn("orchestrator model unavailable", { projectId, code: reason });
+    if (wakeOf.extra === undefined) await reportUnavailable(deps, projectId, reason);
+    else await wakeOf.extra.instead(await deps.conversations.conversationFor(projectId));
+  }
+
+  async function wake(projectId: ProjectId, wakeOf: WakeOf): Promise<void> {
     const project = await deps.projects.get(projectId);
     if (project === undefined) {
       deps.logger.info("orchestrator wake of a removed project skipped", { projectId });
       return;
     }
     const checked = await deps.source.check(project.orchestratorModel);
-    if (!checked.ok) {
-      const reason = unavailableReason(checked.error);
-      deps.logger.warn("orchestrator model unavailable", { projectId, code: reason });
-      await reportUnavailable(deps, projectId, reason);
-      return;
-    }
-    await runWake(projectId, checked.value, given);
+    if (!checked.ok) await unavailable(projectId, checked.error, wakeOf);
+    else await runWake(projectId, checked.value, wakeOf);
   }
 
-  const wakeProject = (projectId: ProjectId, given?: WakeItem) =>
-    deps.tracer.span("orchestrator.wake", () => serial(projectId, () => wake(projectId, given)), {
+  const locked = (projectId: ProjectId, fn: () => Promise<void>) =>
+    deps.tracer.span("orchestrator.wake", () => serial(projectId, fn), {
       "project.id": projectId,
     });
+  const wakeProject = (projectId: ProjectId, given?: WakeItem) =>
+    locked(projectId, () => wake(projectId, given === undefined ? {} : { given }));
 
   return {
     wakeProject,
+    wakeWith: (projectId, extra) => locked(projectId, () => wake(projectId, { extra })),
+    withConversation: (projectId, fn) =>
+      locked(projectId, async () => {
+        if ((await deps.projects.get(projectId)) === undefined) return;
+        await fn(await deps.conversations.conversationFor(projectId));
+      }),
     submitMessage: (projectId, message, attempt, note) =>
       wakeProject(projectId, { message, attempt, ...(note === undefined ? {} : { note }) }),
   };

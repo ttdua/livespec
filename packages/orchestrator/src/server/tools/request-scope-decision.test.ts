@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { P1, P2 } from "../../testing/testbed.ts";
 import { setupTools, type ToolKit } from "../../testing/tool-kit.ts";
 
@@ -73,6 +74,26 @@ describe("request_scope_decision", () => {
     expect(code(await s.call("request_scope_decision", args()))).toBe("unresolved-evidence");
     s.requests.open = original;
     expect(await s.chat.isOwnRequest("request-1")).toBe(false);
+    expect(await s.chat.hasPendingScopeDecision(P1, idOf("change", "c1"))).toBe(false);
+  });
+
+  test("the scope decision is marked as own before the request is opened", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    await s.user("fix it", "k1");
+    const original = s.requests.open;
+    const during: { pending: boolean; own: boolean }[] = [];
+    s.requests.open = async (raw) => {
+      during.push({
+        pending: await s.chat.hasPendingScopeDecision(P1, c1),
+        own: await s.chat.isOwnRequest("request-1"),
+      });
+      return original(raw);
+    };
+    expect((await s.call("request_scope_decision", args())).outcome).toBe("ok");
+    expect(during).toEqual([{ pending: true, own: false }]);
+    expect(await s.chat.hasPendingScopeDecision(P1, c1)).toBe(false);
+    expect(await s.chat.isOwnRequest("request-1")).toBe(true);
   });
 
   test("Incomplete request is refused before any request exists", async () => {

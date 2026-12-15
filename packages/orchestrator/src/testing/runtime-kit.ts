@@ -33,8 +33,8 @@ export type RecordedCall = Readonly<{
   args: unknown;
 }>;
 
-/** Relays and notices are dropped until the runtime implements them. */
-const offline: Omit<ConversationPort, "submitMessage"> = {
+const offline: ConversationPort = {
+  submitMessage: async () => undefined,
   relay: async () => undefined,
   notice: async () => undefined,
 };
@@ -88,7 +88,7 @@ export async function setupRuntime(
       logger: kit.logger,
       tracer: kit.tracer,
     });
-    link.fill({ ...offline, submitMessage: opened.submitMessage });
+    link.fill(opened);
     return opened;
   };
   let runtime = await open();
@@ -97,6 +97,8 @@ export async function setupRuntime(
     model,
     toolCalls,
     linked,
+    /** The conversation port of `linked`, filled with the current runtime. */
+    link,
     /** The harness's own SQLite file, next to the store's file (removed with it). */
     piDbPath,
     /** Posts a user message through the linked service and returns it. */
@@ -107,7 +109,7 @@ export async function setupRuntime(
     },
     /** Disconnects the linked service, as a process that stopped before submitting. */
     unlink() {
-      link.fill({ ...offline, submitMessage: async () => undefined });
+      link.fill(offline);
     },
     get runtime() {
       return runtime;

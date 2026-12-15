@@ -40,11 +40,19 @@ export interface OwnRequestsTable {
   request_id: string;
 }
 
+/** A scope decision the orchestrator is opening; the row lives from before the open until it resolves. */
+export interface PendingScopeDecisionsTable {
+  project_id: string;
+  idempotency_key: string;
+  change_id: string;
+}
+
 export interface OrchestratorTables {
   orchestrator_chat_messages: ChatMessagesTable;
   orchestrator_chat_refs: ChatRefsTable;
   orchestrator_conversations: ConversationsTable;
   orchestrator_own_requests: OwnRequestsTable;
+  orchestrator_pending_scope_decisions: PendingScopeDecisionsTable;
 }
 
 export type OrchestratorDb = OutboxTables & OrchestratorTables;

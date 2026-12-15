@@ -2,10 +2,10 @@ import type { Async, ChangeId, ProjectId } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { SubjectStatus } from "@livespec/mcp";
-import { relayText } from "../domain/texts.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { ChatPage } from "../ports.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+import { reportRelay } from "./event-routing.ts";
 import { routeFallback } from "./fallback.ts";
 import { handBack } from "./hand-back.ts";
 import { listMessages } from "./list.ts";
@@ -73,16 +73,7 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
     relay: (p, report) =>
       deps.tracer.span(
         "orchestrator.relay",
-        () =>
-          deps.conversation.relay(
-            p,
-            `relay:${p}:${report.reportId}`,
-            relayText({
-              kind: `report-${report.kind}`,
-              changeId: report.changeId,
-              reportId: report.reportId,
-            }),
-          ),
+        () => deps.conversation.relay(p, reportRelay(p, report)),
         { "project.id": p },
       ),
     listMessages: (p, opts = {}) => span("list-messages", p, () => listMessages(deps, p, opts)),
