@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `notifications`
-**Verified at**: `2026-12-15 12:20`
-**Iteration**: `1`
-**Verifier**: parent session (fresh test runs, browser probe) with `superspec.verifier` (independent evidence for checks 1–5, agent `acf881f7`)
+**Verified at**: `2026-12-15 14:05`
+**Iteration**: `2`
+**Verifier**: parent session (fresh test runs at iteration 2; iteration 1 evidence by `superspec.verifier` agent `acf881f7` reused only for unchanged files, re-checked by grep for changed ones)
 
 ---
 
@@ -31,7 +31,7 @@ fail quietly, Blocking system problems, Newly-waiting live feed, Browser notific
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-`openspec instructions apply --change notifications --json` → progress `{"total":23,"complete":23,"remaining":0}`.
+`openspec instructions apply --change notifications --json` → progress `{"total":25,"complete":25,"remaining":0}` (group 10 = iteration 2).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -55,9 +55,9 @@ Paths under `apps/web/src/lib/features/notifications/` are written `N/`.
 | notifications / Desktop notifications on macOS | ADDED | Pass | `N/server/desktop-notifier.ts:15-17` (fixed script, give-up 120), `:46-52` (`--` argv) |
 | notifications / Desktop notifications on Linux | ADDED | Pass | `N/server/desktop-notifier.ts:54-67`, `N/domain/escape.ts` |
 | notifications / Desktop notifications fail quietly | ADDED | Pass | `N/server/desktop-notifier.ts:22-42`, `:70-91`; `N/server/request-notifier.ts:57-61` |
-| notifications / No double notification with an open tab | ADDED | Pass (see W1) | `N/server/request-notifier.ts:111`, `N/server/browser-feeds.ts` |
+| notifications / No double notification with an open tab | ADDED | Pass | `N/server/request-notifier.ts:111`, `N/server/browser-feeds.ts` |
 | notifications / Blocking system problems | ADDED | Pass | `N/server/system-problems.ts`, `N/server/problem-notifier.ts:13-39`, default bound in `apps/web/src/lib/server/composition/wire-notifications.ts` |
-| notifications / Newly-waiting live feed | ADDED | Pass (see W1) | `N/remote/notifications.remote.ts:11-27` (404 at `:15`), `N/server/newly-waiting-feed.ts:19-49` |
+| notifications / Newly-waiting live feed | ADDED | Pass | `N/remote/notifications.remote.ts` (`newlyWaiting`, `leaveNewlyWaiting`, 404), `N/schemas/feed.schema.ts`, `N/server/newly-waiting-feed.ts`, `N/server/browser-feeds.ts` (leases), `N/hooks/use-browser-notifications.svelte.ts` (lease release on cleanup) |
 | notifications / Browser notifications | ADDED | Pass | `N/hooks/use-browser-notifications.svelte.ts:6-25`, `apps/web/src/routes/projects/[project]/+layout.svelte:14` |
 | notifications / Notification permission control | ADDED | Pass | `N/components/NotificationsToggle.svelte`, `N/hooks/use-notification-permission.svelte.ts` |
 | notifications / Tab title badge | ADDED | Pass | `N/hooks/use-title-badge.svelte.ts`, `N/domain/title.ts:5-8`, `apps/web/src/lib/features/shell/components/ProjectHeader.svelte:10` |
@@ -73,10 +73,10 @@ Paths under `apps/web/src/lib/features/notifications/` are written `N/`.
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command** (cwd worktree, HEAD `c6c75fd3`, all run in this verify):
-- `bun run check` → exit 0; typecheck 0 errors, lint and format clean, `bun test` 5916 pass / 3 skip / 0 fail (5919 tests, 657 files), build OK
-- `CHROME_HEADLESS_SHELL_PATH=…/chs-159/chrome-headless-shell bun run test:e2e` → exit 0, 113 passed
-- `bun run test:journeys:replay` → exit 0, 18 files, 105 tests passed, 139 cache entries replayed (ports 4399/4410 free before the runs)
+**Test command** (cwd worktree, HEAD `b88751ef`, all run in this verify):
+- `bun run check` → exit 0; typecheck 0 errors, lint and format clean, `bun test` 5924 pass / 3 skip / 0 fail (5927 tests, 657 files), build OK
+- `CHROME_HEADLESS_SHELL_PATH=…/chs-159/chrome-headless-shell bun run test:e2e` → exit 0, 114 passed
+- `bun run test:journeys:replay` → exit 0, 105 tests passed, 139 cache entries replayed (ports 4399/4410 free before the runs)
 
 | Scenario | Test |
 |---|---|
@@ -85,9 +85,10 @@ Paths under `apps/web/src/lib/features/notifications/` are written `N/`.
 | Link of a request | `tests/web/notifications/link.test.ts` |
 | Opening a notification link opens the request dialog; Blocked by the browser; Title carries the waiting count; Page title is kept | `tests/journeys/notifications.journey.ts` |
 | Open opens the dialog's link; Later does nothing; Time-out does nothing; Request text cannot change the script; Open action opens the dialog's link; Dismissed notification does nothing; Request text cannot add options; Missing tool is logged once; Failing osascript is logged once; Unsupported platform | `tests/web/notifications/desktop-notifier.test.ts` |
-| Desktop notifications turned off | `desktop-notifier.test.ts:133` + `tests/web/composition/compose.test.ts:302` (silent) and `compose.test.ts:295` (count); see S1 |
+| Desktop notifications turned off | `tests/web/composition/compose.test.ts:302` (no command run and attention count 1, one test) + `desktop-notifier.test.ts:152` |
 | Default feed is silent; Attention source counts waiting requests; Desktop notification service stops on dispose | `tests/web/composition/notifications.test.ts` |
 | Feed yields a newly waiting request; One read per event; Other projects' events are ignored by the feed; Aborted feed stops listening | `tests/web/notifications/newly-waiting-feed.test.ts` |
+| Leaving the project screen hands back at once | `tests/e2e/notifications.e2e.ts:136` (positive control before navigation; released within 3 s) |
 | Unknown project feed | `feed-project-id.test.ts` + `tests/e2e/notifications.e2e.ts` |
 | Granted permission shows the notification; Clicking a browser notification opens the dialog; Asking for permission; No permission, no feed; No notification support; No prefix at zero | `tests/e2e/notifications.e2e.ts` |
 | Default attention source reports nothing; Desktop notifications off binds a silent notifier; Container from AppConfig | `tests/web/composition/compose.test.ts` |
@@ -102,7 +103,7 @@ Paths under `apps/web/src/lib/features/notifications/` are written `N/`.
 - [x] Decisions in design.md match the code (decisions 1–14 checked; 10 observes `document.head` subtree rather than only `<title>`, same effect)
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-Matched: `AppConfig.notifications` and the config key/field; `WaitingRequest(s)`, `waitingRequestsOf`, `waitingAttention`; `DesktopNotification`, `DesktopNotifier`, `CommandRunner`/`runCommand` (`N/server/command-runner.ts`, no shell); notifier factories and `desktopNotifierFor` (with the `--` deviation); `SystemProblemEvent/Feed`, `noSystemProblems`, `InMemorySystemProblems`; `BrowserFeeds`; `newlyWaiting`, `notificationLink`, `escapeMarkup`, `newlyWaitingStream`, `parseFeedProjectId`, `NotifierDeps`; remote `newlyWaiting`; tokens, `WireAdapters`/`UiAdapters`, `startNotifications`; deviations `DesktopNotificationsToken {ready, stop}`, permission context, `WaitingBadge { count }` (`shell/components/WaitingBadge.svelte:4`), dev-fixture flag gating (`dev-fixture/server/handles.ts:150-159`), telemetry test ruling (`tests/web/telemetry/remote-trace.test.ts`).
+Matched: `AppConfig.notifications` and the config key/field; `WaitingRequest(s)`, `waitingRequestsOf`, `waitingAttention`; `DesktopNotification`, `DesktopNotifier`, `CommandRunner`/`runCommand` (`N/server/command-runner.ts`, no shell); notifier factories and `desktopNotifierFor` (with the `--` deviation); `SystemProblemEvent/Feed`, `noSystemProblems`, `InMemorySystemProblems`; `BrowserFeeds`; `newlyWaiting`, `notificationLink`, `escapeMarkup`, `newlyWaitingStream`, `parseFeedProjectId`, `NotifierDeps`; remote `newlyWaiting`; tokens, `WireAdapters`/`UiAdapters`, `startNotifications`; deviations `DesktopNotificationsToken {ready, stop}`, iteration 2 leases (`feedArgSchema`, `leaveNewlyWaiting`, `BrowserFeeds.add(projectId, leaseId?)`/`release`), permission context, `WaitingBadge { count }` (`shell/components/WaitingBadge.svelte:4`), dev-fixture flag gating (`dev-fixture/server/handles.ts:150-159`), telemetry test ruling (`tests/web/telemetry/remote-trace.test.ts`).
 
 **Drift warnings** (non-blocking):
 
@@ -114,7 +115,7 @@ Matched: `AppConfig.notifications` and the config key/field; `WaitingRequest(s)`
 
 - [x] Working tree is clean (`git status --short` empty after the runs; the temporary probe files were removed)
 
-**Commit range**: `bd3066f4..c6c75fd3` (before this receipt)
+**Commit range**: `bd3066f4..b88751ef` (before this receipt); iteration 2 `07b53abe..b88751ef`
 
 ---
 
@@ -126,36 +127,30 @@ None.
 
 ### WARNING
 
-- **W1. A browser feed stays registered for about 30 s after in-app navigation away from the project.**
-  - **Evidence:** a temporary Playwright probe in this verify called `BrowserFeeds.active` through a throwaway fixture command; the probe and the command were not committed.
-  - **What it found:** closing the tab releases the feed at once. Navigating in-app from `/projects/<id>` to `/settings` released it only after 30 s. The existing dialog watcher showed the same delay, which points to the SvelteKit live-query lifetime.
-  - **Consequence:** a request that starts waiting in that window is marked seen, but neither the desktop nor the browser notifies. That breaks "Opened question notifies" for a user who just left the project page.
-  - **Recommendation:** have the browser hook release its registration as soon as it unmounts, rather than waiting for the stream to close. For example, a `releaseFeed(projectId)` command from the hook's cleanup that ends the server-side registration, or registration keyed by a per-tab id. Add a Playwright check: navigate away, open a request at once, expect a desktop notification.
-- **W2. `notify-send --wait` keeps a child process per notification until it closes.**
-  - **Risk:** with a daemon that never reports a close, the children pile up.
-  - **Recommendation:** measure on a Linux desktop, then add a hard timeout (kill the child after, for example, 10 minutes). This needs a Linux machine; track it as a follow-up issue.
-- **W3. Untested on a real desktop.** Nobody has clicked `Open` in the macOS dialog, and `notify-send` actions have not run against real daemons.
-  - **Recommendation:** do one manual run before merge, record it in `finalize.md`, and add the Linux run to the W2 issue.
+- **W2. Possible process build-up on Linux.** `notify-send --wait` keeps one child process per notification until the notification closes, so children can pile up under a notification daemon that never reports a close. Recommendation: measure on a Linux desktop, then add a hard timeout that kills the child. This needs a Linux machine, so it goes in a follow-up issue opened at finalize.
+- **W3. Not exercised on real desktops.** Nobody has clicked `Open` in the macOS dialog, and `notify-send` actions have not been run against real notification daemons. Recommendation: do one manual macOS run before merge (record it in `finalize.md`) and add the Linux run to the W2 issue.
+
+Resolved in iteration 2: W1 (lease release on unmount), S1 (one combined test), S2 (`desktop notification link failed` log), S3 (`pending` ids kept through a re-seed), S4 (fixture `add` replaces the same `id#round`).
 
 ### SUGGESTION
 
-- **S1. Combine the two halves of "Desktop notifications turned off".** One test should assert both that no command runs and that the waiting count still includes the question. Today they are covered by separate tests.
-- **S2. Fix the misleading log when `deps.open` throws synchronously.** It is logged as "desktop notification tool failed" (`N/server/desktop-notifier.ts`). Catch it separately with its own message.
-- **S3. Keep requests that arrive during a re-seed.** After a failed seed read, a second request arriving in the same re-seed read is treated as seen (`N/server/request-notifier.ts:92-101`). Re-seed with the rows that existed before the triggering event, or notify rows newer than the triggering event.
-- **S4. Deduplicate fixture rows.** The fixture store does not deduplicate `id#round` (`dev-fixture/server/fixture-waiting.ts`); this is dev only.
-- **S5. Shorten long requirements.** Six requirement texts are over 500 characters. Move examples into scenarios when the spec is synced.
+- **S5. Long requirement text.** Six requirements are over 500 characters. Move the examples into scenarios when the spec is synced at archive.
+- **S6. Iteration 2 review minors.** Each is a small follow-up:
+  - The `pending` set grows by one id per event while the waiting read keeps failing. Clear it in a `finally`.
+  - If a leave reaches the server before its add, the lease lasts until the stream closes (about 30 s).
+  - The hook's lease cleanup has no unit test; it is covered end to end by Playwright.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1–W3 and S1–S5. No CRITICAL issue, and the fresh tests are green.
+- [x] PASS_WITH_WARNINGS: proceed, noting W2, W3, S5, S6. No CRITICAL issue, and the fresh tests are green.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` with the worktree as working directory to create `finalize`. At its code review gate, answer "Approve with notes" listing W1, S1–S4, so they are fixed on the worktree branch as apply iteration 2 and verified again before the feature branch is touched. Open a follow-up issue for W2 and the Linux part of W3, then `/opsx-archive`.
+Resume finalize at step 3: check out `change/notifications`, merge with `--ff-only`, re-run the tests, then clean up. The code review gate does not reopen because iteration 2 implemented exactly the agreed notes. Before merge, do the manual macOS `Open` click (W3) and open a follow-up issue for W2 and the Linux part of W3.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
