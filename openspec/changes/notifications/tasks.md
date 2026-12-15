@@ -34,9 +34,9 @@ Blocked by: 1, 2
 
 Blocked by: 2, 4
 
-- [ ] 5.1 `features/notifications/server/feed-project-id.ts` (`parseFeedProjectId`, kit-free, unit-tested) and `remote/notifications.remote.ts`: `newlyWaiting = query.live(projectIdSchema, …)` on the app scope, `error(404)` for a malformed id
-- [ ] 5.2 Hooks: `use-notification-permission.svelte.ts`, `use-browser-notifications.svelte.ts` (subscribe only when granted, `Notification` per row with tag `request:<id>:<round>`, click → focus and `getDialogStack().open({ kind: "request", id })`), `use-title-badge.svelte.ts` (`(n) ` prefix with `MutationObserver` on `<title>`, base `livespec`)
-- [ ] 5.3 `components/NotificationsToggle.svelte` in `ProjectHeader.svelte`; mount the browser-notification and title-badge hooks in `apps/web/src/routes/projects/[project]/+layout.svelte` from `useWaitingForYou`
+- [x] 5.1 `features/notifications/server/feed-project-id.ts` (`parseFeedProjectId`, kit-free, unit-tested) and `remote/notifications.remote.ts`: `newlyWaiting = query.live(projectIdSchema, …)` on the app scope, `error(404)` for a malformed id
+- [x] 5.2 Hooks: `use-notification-permission.svelte.ts`, `use-browser-notifications.svelte.ts` (subscribe only when granted, `Notification` per row with tag `request:<id>:<round>`, click → focus and `getDialogStack().open({ kind: "request", id })`), `use-title-badge.svelte.ts` (`(n) ` prefix with `MutationObserver` on `<title>`, base `livespec`)
+- [x] 5.3 `components/NotificationsToggle.svelte` in `ProjectHeader.svelte`; mount the browser-notification and title-badge hooks in `apps/web/src/routes/projects/[project]/+layout.svelte` from `useWaitingForYou`
 
 ## 6. Dev fixture and test configuration
 
