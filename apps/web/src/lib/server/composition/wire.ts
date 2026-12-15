@@ -20,6 +20,7 @@ import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.reposito
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
+import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -159,6 +160,7 @@ import {
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
+  BoardStampsToken,
   BoardToken,
   SpecsServiceToken,
   SkillLibraryToken,
@@ -714,11 +716,18 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(
+      BoardStampsToken,
+      singleton((r) => createBoardStamps(r.resolve(EventBusToken)), {
+        dispose: (stamps) => stamps.dispose(),
+      }),
+    )
+    .bind(
       BoardToken,
       singleton((r) => {
         const board = createBoardService({
           changes: r.resolve(ChangesToken),
           shapings: r.resolve(ShapingsToken),
+          stamps: r.resolve(BoardStampsToken),
         });
         return a.decorateBoardService === undefined ? board : a.decorateBoardService(board);
       }),

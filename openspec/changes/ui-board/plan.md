@@ -50,11 +50,12 @@
 | `BoardAction` | new | `"start" \| "pause"` | no |
 | `BoardRow` | new | `{ kind: "change" \| "shaping"; id: string; name: string; refs: readonly string[]; waiting: boolean; status: string; reasons: readonly string[]; updatedAt: string /* ISO */; outcome?: "Shipped" \| "Abandoned"; actions: readonly BoardAction[]; pending?: "Starting…" \| "Pausing…" }` | no (remote payload) |
 | `BoardGroup` | new | `{ key: string; label: string; folded: boolean; rows: readonly BoardRow[] }` | no |
-| `Board` | new | `{ version: string /* "<boardVersion>.<shapingsVersion>" */; changes: readonly BoardGroup[]; shapings: readonly BoardGroup[] }` | no |
-| `BoardService` | new | `{ read(projectId: ProjectId): Promise<Board>; version(projectId: ProjectId): Promise<string> }`, built by `createBoardService({ changes: Pick<ChangesService,"listChanges"\|"boardVersion">, shapings: Pick<ShapingsService,"listShapings"\|"shapingsVersion"\|"changeIssues"> })` | no |
+| `Board` | new | `{ version: string /* event stamp of the project, read before the lists (internal deviation, D3) */; changes: readonly BoardGroup[]; shapings: readonly BoardGroup[] }` | no |
+| `BoardService` | new | `{ read(projectId: ProjectId): Promise<Board>; version(projectId: ProjectId): Promise<string> }`, built by `createBoardService({ changes: Pick<ChangesService,"listChanges">, shapings: Pick<ShapingsService,"listShapings"\|"changeIssues">, stamps: Pick<BoardStamps,"stamp"> })` (internal deviation: stamp instead of package versions) | no |
 | `BOARD_EVENTS` | new | `readonly EventType[]`: every `change.*`, `shaping.*`, `request.*` type, plus `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished` | no |
 | `runBoardAction` | new | `runBoardAction(deps: { projects: Pick<ProjectService,"get">; changes: Pick<ChangesService,"get"\|"start"\|"pause"> }, raw: { projectId: string; changeId: string }, action: BoardAction): Promise<Result<ProjectId, { status: 404 \| 409; message: string }>>` | no |
-| `boardTokens` | new | `boardTokens(service: Pick<BoardService,"version">, bus: EventBus, projectId: ProjectId, abort: AbortSignal): AsyncGenerator<string>`, yielding `"<version>#<tick>"` | no |
+| `BoardStamps` / `BoardStampsToken` | new | `createBoardStamps(bus: EventBus): { stamp(projectId): number; dispose(): void }`, a singleton counting `BOARD_EVENTS` per project; one counter both `getBoard` and the live token read (internal deviation, replaces the per-stream tick) | no |
+| `boardTokens` | new | `boardTokens(service: Pick<BoardService,"version">, bus: EventBus, projectId: ProjectId, abort: AbortSignal): AsyncGenerator<string>`, yielding the stamp string, only when it changed (internal deviation: no tick) | no |
 | `boardActionSchema` | new | Valibot `v.object({ projectId: v.string(), changeId: v.string() })` (ids parsed with `parseId` in the remote file) | no |
 | Remote `getBoard` | new | `query(projectIdSchema) → Board` | no (app-internal remote) |
 | Remote `watchBoard` | new | `query.live(projectIdSchema) → string` token | no |
@@ -137,7 +138,7 @@
   - `formatSince(updatedAt: string, now: number): string`;
   - `statusLine(reasons: readonly StatusReason[]): string[]` (one entry per reason: the detail when present, else the code in words);
   - `markPending(board: Board, changeId: string, action: BoardAction): Board`;
-  - `isStale(boardVersion: string, token: string, previous: string | undefined): boolean`.
+  - `isStale(boardVersion: string, token: string): boolean` (`token !== boardVersion`; internal deviation: no `previous`, no tick).
 
 - [ ] **Step 1:** `change-groups.test.ts`, with one test per scenario plus extras:
   - "Groups in flow order" expects labels `["Not started","Define","Build","Closed"]` and counts of 1;
@@ -229,7 +230,7 @@
 - [ ] **Step 1:** Read `svelte-coding-standards` and run the `svelte-code-writer` CLI checks on each new component.
 - [ ] **Step 2:** Write `use-board.svelte.ts`, modelled on `use-specs.svelte.ts`.
   - It holds `$derived(getBoard(id()))` and `$derived(watchBoard(id()))`.
-  - An `$effect` calls `getBoard(id()).refresh()` when `isStale(view.version, token, previous)`.
+  - An `$effect` calls `getBoard(id()).refresh()` when `isStale(view.version, token)`.
   - It runs one `setInterval(60_000)` that updates `now`, cleared in the effect teardown.
   - `start` and `pause` call `startChange(...)` or `pauseChange(...)` with `.updates(getBoard(id()).withOverride(b => markPending(b, changeId, action)), watchBoard(id()))`, and store `error.message` per row on a rejection.
 - [ ] **Step 3:** Write the components.

@@ -5,6 +5,7 @@ import {
   boardRowUpdatedAt,
   resetFixture,
   seedBoard,
+  setBoardSignal,
   whenHydrated,
 } from "./support/fixture.ts";
 
@@ -68,4 +69,21 @@ test("Time since the last update / Time advances without a request", async ({ br
     await context.close();
   }
   expect((await boardCalls(page)).reads).toBeGreaterThan(0);
+});
+
+test("Board actions / Signal during a refused start still shows", async ({ page }) => {
+  await page.goto("/");
+  await resetFixture(page);
+  const { projectId, ids } = await seedBoard(page, "missing-pack");
+  await page.goto(`/projects/${projectId}`);
+  const row = page.getByRole("listitem").filter({ hasText: "per-ip-cap" });
+  await whenHydrated(page);
+  await row.getByRole("button", { name: "Start per-ip-cap" }).click();
+  await setBoardSignal(page, {
+    projectId,
+    changeId: ids["per-ip-cap"] ?? "",
+    reasons: [{ code: "open-request" }],
+  });
+  await expect(row.getByRole("alert")).toBeVisible();
+  await expect(row.getByRole("img", { name: "Waiting for you" })).toBeVisible();
 });

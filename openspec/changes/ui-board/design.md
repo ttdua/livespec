@@ -37,10 +37,9 @@
 - Alternative rejected: grouping on the client. That would duplicate the rules and change the payload shape whenever a group rule changes.
 
 **D3. Live token.** Rejected: only `boardVersion`, which misses signal-driven reasons; and streaming the rows, which the platform rules forbid. The design:
-- `watchBoard(projectId)` is a `query.live` over `liveValue`. It reads the token `"<boardVersion>.<shapingsVersion>#<tick>"`. The tick is a per-stream counter that rises on every project event that can change a row without a timeline row: `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished` and `unit.attempt-finished`.
-- It also re-reads on `change.*` and `shaping.*`, so the two versions are fresh.
-- The hook calls `getBoard(id).refresh()` when the token differs from the token the board was read at. This is the same shape as `use-specs.svelte.ts` (`viewIsStale`).
-- `getBoard` returns `version: "<boardVersion>.<shapingsVersion>"`, the versions it was read at. On the first live value the hook compares only the two versions with `version`. On every later live value it refreshes when the value differs from the previous one, so a tick change always refreshes.
+- `watchBoard(projectId)` is a `query.live` over `liveValue`. Its token is the project's event stamp as a string (internal deviation: it replaces `"<boardVersion>.<shapingsVersion>#<tick>"`, because a per-stream tick cannot be compared with what `getBoard` read). `BoardStamps` (`createBoardStamps(bus)`, `BoardStampsToken`, a singleton disposed with the scope) subscribes once to every board event (`change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished`) and counts them per project.
+- The stream yields only when the stamp changed (default equality). The singleton is created before any stream subscribes, so bus delivery order makes a stream re-read see the bumped stamp.
+- `getBoard` returns `version`, the stamp read before any list. The hook refreshes when `isStale(board.version, token)`, i.e. `token !== board.version`. While a command runs, the hook only remembers the latest token; when the last command settles (success or failure) it checks that token once, so a single-flight read at the same stamp causes no extra read and a moved stamp does.
 - Session and request events are matched on `event.projectId`, which every `EventOf` carries.
 
 **D4. Last update time of a change.** `ChangeRepository` gains `lastStepAt(projectId): Promise<ReadonlyMap<ChangeId, Date>>`, one `max(at) group by change_id` query, and `listChanges` sets `updatedAt` from it (fallback `createdAt`).
@@ -56,7 +55,7 @@
 - The data lives where it is owned, so the board needs no copy.
 - Alternative rejected: storing issues on the change. That would duplicate the brief and needs a `change-lifecycle` migration.
 
-**D6. Board service ports.** `createBoardService(deps)` takes `Pick<ChangesService, "listChanges" | "boardVersion">`, and `Pick<ShapingsService, "listShapings" | "shapingsVersion" | "changeIssues">`. It needs no clock: times are sent as ISO strings, and the client formats them.
+**D6. Board service ports.** `createBoardService(deps)` takes `Pick<ChangesService, "listChanges">`, `Pick<ShapingsService, "listShapings" | "changeIssues">` and `stamps: Pick<BoardStamps, "stamp">` (internal deviation: the stamp replaces the two package versions). It needs no clock: times are sent as ISO strings, and the client formats them.
 - `read(projectId)` calls each list read once and `changeIssues` once, in parallel.
 - Tests use the in-memory change repository fake of `@livespec/changes/fakes` behind the real `createChangesService`, and the Shapings in-memory fakes. Anything owned by another change stays behind these ports (domain-contracts rule).
 - The service is bound as a `singleton` (`BoardToken`) in `wire.ts`, like `SpecsServiceToken`. `getBoard` and the commands resolve it from `locals.scope`, and `watchBoard` from `appScope()`; a request-scoped binding would throw there.

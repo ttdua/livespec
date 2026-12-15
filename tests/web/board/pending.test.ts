@@ -31,18 +31,7 @@ test("markPending sets Starting… or Pausing… and clears actions on that row 
   expect(board.changes[0]?.rows[0]?.pending).toBeUndefined();
 });
 
-test("isStale: first value compares the version part with boardVersion", () => {
-  expect(isStale("3.4", "3.4#0", undefined)).toBe(false);
-  expect(isStale("3.4", "3.5#0", undefined)).toBe(true);
-});
-
-test("isStale: later, any change of token is stale", () => {
-  expect(isStale("3.4", "3.4#1", "3.4#0")).toBe(true);
-  expect(isStale("3.4", "3.4#1", "3.4#1")).toBe(false);
-});
-
-test("isStale: a tick-0 token of a reconnected stream compares only versions", () => {
-  expect(isStale("7.2", "7.2#0", "6.2#3")).toBe(false);
-  expect(isStale("7.2", "8.2#0", "7.2#3")).toBe(true);
-  expect(isStale("7.2", "7.2#4", "7.2#3")).toBe(true);
+test("isStale: a token differing from the board's stamp is stale", () => {
+  expect(isStale("3", "4")).toBe(true);
+  expect(isStale("3", "3")).toBe(false);
 });
