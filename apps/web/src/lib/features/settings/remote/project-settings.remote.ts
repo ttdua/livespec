@@ -107,11 +107,10 @@ export const deleteProject = form(deleteProjectFormSchema, async ({ projectId })
     { projects: scope().resolve(ProjectsToken), holders: scope().resolve(ProjectHoldersToken) },
     id,
   );
-  if (result.ok) {
+  if (result.ok || result.error.code === "project-not-found") {
     void getProjects().refresh();
     redirect(303, "/");
   }
-  if (result.error.code === "project-not-found") redirect(303, "/");
   const view = await projectSettingsView(projectSettingsSources(scope()), projectId);
   if (!view.ok) redirect(303, "/");
   getProjectSettings(projectId).set(view.value);

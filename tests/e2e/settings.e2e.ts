@@ -188,6 +188,8 @@ test("Server refuses a held project", async ({ page }) => {
   await button.evaluate((element) => element.removeAttribute("disabled"));
   await confirmDelete(page);
   await expect(page.getByText(HELD_REFUSAL)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm delete" })).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "The clone folder" })).toHaveCount(0);
   await page.goto("/");
   await expect(page.getByText("github.com/acme/settings-held")).toBeVisible();
 });
@@ -209,5 +211,6 @@ test("Already deleted project", async ({ page, context }) => {
   });
   await confirmDelete(page);
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("github.com/acme/settings-a")).toHaveCount(0);
   expect(failures).toEqual([]);
 });

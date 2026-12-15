@@ -12,13 +12,14 @@
   }
 
   let { view }: Props = $props();
-  const form = useProjectDelete().form;
   const confirmation = useDeleteConfirmation();
+  // A refusal closes the prompt; `cancel` also hands focus back to the trigger when it is enabled.
+  const { form, enhanced } = useProjectDelete(() => confirmation.cancel());
   const heldId = $props.id();
   const holders = $derived(view.packs.holders);
 </script>
 
-<form {...form} class="flex flex-col gap-2">
+<form {...enhanced} class="flex flex-col gap-2">
   <input {...form.fields.projectId.as("hidden", view.project.id)} />
   {#if confirmation.confirming}
     <p role="alert" class="text-sm">
