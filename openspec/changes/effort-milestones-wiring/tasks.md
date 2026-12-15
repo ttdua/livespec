@@ -2,18 +2,18 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the optional `trigger` (`{ kind: "gate" | "answer"; id: string }`) to `PlannedInput` in `packages/requests/src/domain/decision.ts` and a pure helper that picks it from the request kind and round (design D1, D2)
-- [ ] 1.2 Set the trigger in `decideAnswer` (`domain/answer.ts`) and `decideRequestChanges` (`domain/rounds.ts`); discussion (`domain/thread.ts`) stays without one; domain tests for every scenario of "Gate decision milestone" and "Stuck and scope answer milestone"
-- [ ] 1.3 Add the optional `trigger` to `RequestInputs.enqueue` (`server/ports.ts`), pass it in `server/effects.ts`, record it in `RecordingRequestInputs` (`fakes/ports.ts`); service tests for "Inputs reach the asker" (main session fallback with trigger, failed enqueue keeps the answer)
+- [x] 1.1 Add the optional `trigger` (`{ kind: "gate" | "answer"; id: string }`) to `PlannedInput` in `packages/requests/src/domain/decision.ts` and a pure helper that picks it from the request kind and round (design D1, D2)
+- [x] 1.2 Set the trigger in `decideAnswer` (`domain/answer.ts`) and `decideRequestChanges` (`domain/rounds.ts`); discussion (`domain/thread.ts`) stays without one; domain tests for every scenario of "Gate decision milestone" and "Stuck and scope answer milestone"
+- [x] 1.3 Add the optional `trigger` to `RequestInputs.enqueue` (`server/ports.ts`), pass it in `server/effects.ts`, record it in `RecordingRequestInputs` (`fakes/ports.ts`); service tests for "Inputs reach the asker" (main session fallback with trigger, failed enqueue keeps the answer)
 
 ## 2. Changes send the phase entry Input
 
 Blocked by: none
 
-- [ ] 2.1 Add the `PhaseEntries` port and the optional `trigger` (`{ kind: "phase"; id: string }`) on `InputSink.enqueue` (error widened with `session-not-found`) in `packages/changes/src/server/ports.ts`; add `phaseEntries` to `ChangesServiceDeps`; add `FakePhaseEntries` (records calls, can fail) and record the trigger in `FakeInputSink` (`fakes/ports.ts`, `fakes/index.ts`); wire both in `server/test-support.ts`, `server/in-unit.test.ts` and `tests/web/dev-fixture/board-seed.test.ts`
-- [ ] 2.2 New `server/phase-entry.ts`: key helper `change:<id>:phase:<phaseId>:<iteration>`, `deliverPhaseEntry` (render, enqueue with optional trigger, log failures with ids and code, skip with a warning when no main session) (design D3, D5)
-- [ ] 2.3 Call it after commit from `nextPhase` and from `returnToPhase` on outcome `moved` (`server/phases.ts`), never from `recordMerge` or on `stuck-raised`; tests for every scenario of "Phase entry Input" and "Phase entry failures after commit"
-- [ ] 2.4 In `server/start.ts` `openAndDeliver`, enqueue the current position's phase entry after the context (no trigger at the Start position, `phase` otherwise) (design D4); tests for every scenario of the modified "Main session"
+- [x] 2.1 Add the `PhaseEntries` port and the optional `trigger` (`{ kind: "phase"; id: string }`) on `InputSink.enqueue` (error widened with `session-not-found`) in `packages/changes/src/server/ports.ts`; add `phaseEntries` to `ChangesServiceDeps`; add `FakePhaseEntries` (records calls, can fail) and record the trigger in `FakeInputSink` (`fakes/ports.ts`, `fakes/index.ts`); wire both in `server/test-support.ts`, `server/in-unit.test.ts` and `tests/web/dev-fixture/board-seed.test.ts`
+- [x] 2.2 New `server/phase-entry.ts`: key helper `change:<id>:phase:<phaseId>:<iteration>`, `deliverPhaseEntry` (render, enqueue with optional trigger, log failures with ids and code, skip with a warning when no main session) (design D3, D5)
+- [x] 2.3 Call it after commit from `nextPhase` and from `returnToPhase` on outcome `moved` (`server/phases.ts`), never from `recordMerge` or on `stuck-raised`; tests for every scenario of "Phase entry Input" and "Phase entry failures after commit"
+- [x] 2.4 In `server/start.ts` `openAndDeliver`, enqueue the current position's phase entry after the context (no trigger at the Start position, `phase` otherwise) (design D4); tests for every scenario of the modified "Main session"
 
 ## 3. Composition routes milestones through the session pool
 
