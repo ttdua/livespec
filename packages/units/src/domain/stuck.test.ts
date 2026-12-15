@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { planOf, unitOf } from "../testing/builders.ts";
 import { decision } from "./decision.ts";
-import { decideStuckStored, stuckKey } from "./stuck.ts";
+import { decideContinue, decideStuckStored, stuckKey } from "./stuck.ts";
 
 const form = unitOf("form", { budgetFrom: 5 });
 const requestId = idOf("request", "r1");
@@ -27,5 +27,25 @@ describe("Stuck request", () => {
     expect(decideStuckStored(planOf(), [stored], raised)).toEqual(none);
     expect(decideStuckStored(planOf(), [{ ...form, budgetFrom: 6 }], raised)).toEqual(none);
     expect(decideStuckStored(planOf(), [], raised)).toEqual(none);
+  });
+});
+
+describe("Stuck answered continue", () => {
+  const stuck = { ...form, stuckRequestId: requestId };
+  const answer = { requestId, stuck: true, latestFinish: 9 };
+
+  test("restarts the budget from the latest finish and clears the request id", () => {
+    const r = decideContinue(planOf(), stuck, answer);
+    if (!r.ok) throw new Error("refused");
+    expect(r.value.plan?.version).toBe(2);
+    expect(r.value.units).toEqual([{ ...form, budgetFrom: 9 }]);
+  });
+
+  test("changes nothing for a unit not stuck or another request", () => {
+    const none = { ok: true as const, value: decision() };
+    expect(decideContinue(planOf(), stuck, { ...answer, stuck: false })).toEqual(none);
+    const other = { ...answer, requestId: idOf("request", "r2") };
+    expect(decideContinue(planOf(), stuck, other)).toEqual(none);
+    expect(decideContinue(undefined, stuck, answer)).toEqual(none);
   });
 });

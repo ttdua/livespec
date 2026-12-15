@@ -4,7 +4,7 @@ import type { ChangeInfo } from "../domain/facts.ts";
 import { decideClassify, decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
 import type { ClassifyPatch } from "../domain/plan.ts";
 import type { UnitsErrorCode, UnitsView } from "../domain/unit.ts";
-import type { UnitsServiceDeps } from "./deps.ts";
+import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { restartBaseRuns, startBaseRuns } from "./base-runs.ts";
 import { listUnits } from "./reads.ts";
 import { plainDecision, readState, runPlain, type UnitsState } from "./run-command.ts";
@@ -24,6 +24,12 @@ export async function lock(deps: UnitsServiceDeps, changeId: ChangeId): Promise<
       return plainDecision(decideLock(state.plan, state.units, change.phase, deps.clock.now()));
     },
   });
+}
+
+/** The fallback for a missed `change.phase-entered`: lock an unlocked plan (when past plan). */
+export async function lockIfMissed(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
+  const plan = await readRepo(deps).plan(changeId);
+  if (plan !== undefined && plan.lock === undefined) await lock(deps, changeId);
 }
 
 /** Unlocks the plan when the change is at or before its plan phase; receipts stay. */

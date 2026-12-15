@@ -54,6 +54,7 @@ export async function baseRunsOf(
     r.kind === "base" && r.unit !== undefined
       ? [
           {
+            runId: r.runId,
             unit: r.unit,
             command: r.command,
             state: r.state,

@@ -1,6 +1,10 @@
 import {
   idOf,
   type ChangeId,
+  type CommitInfo,
+  type DomainEvent,
+  type RequestId,
+  type UnitId,
   type LogFields,
   type Logger,
   type Span,
@@ -13,6 +17,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import type { ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ChangeInfo } from "../domain/facts.ts";
 import {
@@ -27,7 +32,7 @@ import {
   FakeVerifyRuns,
 } from "../fakes/ports.ts";
 import { sqliteUnitRepositories, unitsMigrations } from "../store/index.ts";
-import { CHANGE, changeInfo, knownSpec, rawUnit } from "../testing/builders.ts";
+import { CHANGE, changeInfo, knownSpec, PROJECT, rawUnit, verifyRun } from "../testing/builders.ts";
 import type { UnitsDb, UnitsServiceDeps } from "./deps.ts";
 import { sha256Digest } from "./digest.ts";
 import type { ChangeFacts, UnitRepositoryFactory } from "./ports.ts";
@@ -76,11 +81,15 @@ export type SetupOptions = {
   repos?: UnitRepositoryFactory;
   /** Replaces the `ChangeFacts` fake; gets the store to read through the outer `db`. */
   changes?: (db: UnitsServiceDeps["db"]) => ChangeFacts;
+  /** Migration sets besides `units` (for example `references`). */
+  modules?: readonly ModuleMigrations[];
 };
 
 /** A migrated SQLite store, the service over every fake (change `CHANGE` in `plan`), and helpers. */
 export async function setupUnits(options: SetupOptions = {}) {
-  const store = await createTestStore<UnitsDb>({ modules: [unitsMigrations] });
+  const store = await createTestStore<UnitsDb>({
+    modules: [...(options.modules ?? []), unitsMigrations],
+  });
   const fakes = {
     changeFacts: new FakeChangeFacts(),
     spec: new FakeChangeSpec(),
@@ -151,3 +160,59 @@ export function must<T>(r: Res<T>): T {
   if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
   return r.value;
 }
+
+/** A commit on unit `unit` of change `add-login` carrying its trailer. */
+export const trailered = (sha: string, unit: string): CommitInfo => ({
+  sha,
+  message: "m",
+  trailers: [{ key: "Livespec-Unit", value: `add-login/${unit}` }],
+  parents: ["p"],
+});
+
+/** Plans and locks the named units in `build`; returns their ids in plan order. */
+export async function planInBuild(h: Harness, ...names: string[]): Promise<UnitId[]> {
+  const view = must(await h.service.writePlan(CHANGE, rawPlan(...names), { actor: "agent" }));
+  h.setPhase("build");
+  await h.service.lock(CHANGE);
+  return view.units.map((u) => u.id);
+}
+
+let heads = 0;
+
+/** One round of `unit`: a start red at a fresh head, one trailered commit, a finish `outcome`. */
+export async function round(
+  h: Harness,
+  id: UnitId,
+  unit: string,
+  outcome: "red" | "green",
+): Promise<void> {
+  const target = { kind: "unit" as const, unit };
+  const start = `h${(heads += 1)}`;
+  h.workspace.setHead(CHANGE, unit, start);
+  h.verify.script(target, verifyRun("red"));
+  const started = await h.service.start(id, {});
+  if (!started.ok && started.error.code !== "unit-running") must(started);
+  const head = `h${(heads += 1)}`;
+  h.workspace.setHead(CHANGE, unit, head);
+  h.workspace.setCommits(CHANGE, unit, [trailered(head, unit)]);
+  h.verify.script(target, verifyRun(outcome));
+  must(await h.service.finish(id, {}));
+}
+
+let events = 0;
+
+export const answered = (requestId: RequestId, optionId: string): DomainEvent => ({
+  id: idOf("event", `answer-${(events += 1)}`),
+  type: "request.answered",
+  occurredAt: new Date(0),
+  projectId: PROJECT,
+  payload: { requestId, optionId },
+});
+
+export const withdrawn = (requestId: RequestId): DomainEvent => ({
+  id: idOf("event", `withdraw-${(events += 1)}`),
+  type: "request.withdrawn",
+  occurredAt: new Date(0),
+  projectId: PROJECT,
+  payload: { requestId },
+});

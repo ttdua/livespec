@@ -1,7 +1,10 @@
 import { ok, type UnitId } from "@livespec/contracts";
-import { decideStuckStored, stuckKey } from "../domain/stuck.ts";
+import { noChange } from "../domain/decision.ts";
+import { decideContinue, decideStuckStored, stuckKey } from "../domain/stuck.ts";
+import type { Unit } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { plainDecision, runPlain } from "./run-command.ts";
+import { latestFinishSeq, statusesOf } from "./unit-statuses.ts";
 
 /**
  * Raises the unit's Stuck request (idempotent by key per unit and budget) and stores its id in
@@ -46,4 +49,23 @@ export async function reraiseStuck(deps: UnitsServiceDeps, unitId: UnitId): Prom
   if (!unit || unit.stuckRequestId !== undefined) return;
   const { fixRounds } = await deps.limits.of(unit.changeId);
   await raiseStuck(deps, unitId, fixRounds);
+}
+
+/** A Stuck request answered `continue`: the unit's budget restarts after its latest finish. */
+export async function continueStuck(deps: UnitsServiceDeps, unit: Unit): Promise<void> {
+  const requestId = unit.stuckRequestId;
+  if (requestId === undefined) return;
+  await runPlain(deps, unit.changeId, {
+    name: "continueStuck",
+    gather: async (state) => {
+      const statuses = await statusesOf(deps, unit.changeId, state);
+      return ok(statuses.get(unit.id)?.status === "stuck");
+    },
+    decide: (state, stuck) => {
+      const current = state.units.find((u) => u.id === unit.id);
+      if (!current) return plainDecision(noChange());
+      const answer = { requestId, stuck, latestFinish: latestFinishSeq(state, unit.id) };
+      return plainDecision(decideContinue(state.plan, current, answer));
+    },
+  });
 }

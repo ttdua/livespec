@@ -1,15 +1,31 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf, type ChangeId, type DomainEvent, type PhaseKind } from "@livespec/contracts";
+import {
+  idOf,
+  type ChangeId,
+  type DomainEvent,
+  type PhaseKind,
+  type UnitId,
+} from "@livespec/contracts";
 import { CHANGE, PROJECT, rawUnit } from "../testing/builders.ts";
 import { merged } from "../testing/evidence.ts";
 import { attachUnitsLifecycle } from "./lifecycle.ts";
-import { must, rawPlan, setupUnits, type Harness } from "./test-support.ts";
+import {
+  answered,
+  must,
+  planInBuild,
+  rawPlan,
+  round,
+  SESSION,
+  setupUnits,
+  withdrawn,
+  type Harness,
+} from "./test-support.ts";
 
 let h: Harness;
 let stop: () => void;
 beforeEach(async () => {
   h = await setupUnits();
-  stop = attachUnitsLifecycle(h.bus, h.service);
+  stop = attachUnitsLifecycle(h.bus, h.service, h.deps);
 });
 afterEach(async () => {
   stop();
@@ -120,5 +136,133 @@ describe("attachUnitsLifecycle", () => {
     h.setPhase("build");
     await publish(entered("build"));
     expect((await h.repo().plan(CHANGE))?.lock).toBeUndefined();
+  });
+});
+
+describe("request answers", () => {
+  const {
+    name: _n,
+    difficulty: _d,
+    ...contract
+  } = rawUnit("form", {
+    verify: "bun test form-v2.test.ts",
+  });
+  const ask = (raw: unknown) => h.service.requestAmendment(CHANGE, raw, { sessionId: SESSION });
+  const unitNamed = async (name: string) =>
+    (await h.service.listUnits(CHANGE)).units.find((u) => u.name === name);
+
+  test("Approved edit changes the lock", async () => {
+    const [form] = await planInBuild(h, "form", "api");
+    await h.repo().appendReceipt(merged((await h.repo().unitById(form!))!, 1));
+    const amendment = must(
+      await ask({ op: "edit", unitName: "form", contract, reason: "new test" }),
+    );
+    await publish(answered(amendment.requestId, "approve"));
+    const view = await unitNamed("form");
+    expect(view?.contract.verify).toBe("bun test form-v2.test.ts");
+    expect(view?.lockedDigest).toBe(view!.digest);
+    expect(view?.status).not.toBe("done");
+    expect(view?.amendment).toBeUndefined();
+    expect((await h.repo().amendments(CHANGE))[0]?.state).toBe("applied");
+  });
+
+  test("approved add creates a locked unit classified by the advisor", async () => {
+    await planInBuild(h, "form");
+    h.advisor.set({ buildMode: "subagent", source: "decider" });
+    const amendment = must(
+      await ask({ op: "add", unitName: "extra", contract, difficulty: "high", reason: "more" }),
+    );
+    await publish(answered(amendment.requestId, "approve"));
+    const extra = await unitNamed("extra");
+    expect(extra).toMatchObject({
+      position: 1,
+      dropped: false,
+      classification: { difficulty: "high", buildMode: "subagent", buildModeBy: "decider" },
+    });
+    expect(extra?.lockedDigest).toBe(extra!.digest);
+    expect(h.advisor.calls.at(-1)).toMatchObject({ unitId: extra!.id, unitCount: 2 });
+  });
+
+  test("Unapproved amendment changes nothing: withdrawn and reject", async () => {
+    await planInBuild(h, "form", "api");
+    const drop = must(await ask({ op: "drop", unitName: "api", reason: "not needed" }));
+    await publish(withdrawn(drop.requestId));
+    expect((await unitNamed("api"))?.dropped).toBe(false);
+    expect((await h.repo().amendments(CHANGE))[0]?.state).toBe("rejected");
+    const again = must(await ask({ op: "drop", unitName: "api", reason: "not needed" }));
+    await publish(answered(again.requestId, "reject"));
+    expect((await unitNamed("api"))?.dropped).toBe(false);
+    expect((await h.repo().amendments(CHANGE)).map((a) => a.state)).toEqual([
+      "rejected",
+      "rejected",
+    ]);
+  });
+
+  test("an answer for another request changes nothing", async () => {
+    await planInBuild(h, "form");
+    const versions = h.unitsChanged().length;
+    await publish(answered(idOf("request", "other"), "approve"));
+    await publish(withdrawn(idOf("request", "other")));
+    expect(h.unitsChanged()).toHaveLength(versions);
+  });
+
+  test("a second answer of an applied amendment changes nothing", async () => {
+    await planInBuild(h, "form", "api");
+    const drop = must(await ask({ op: "drop", unitName: "api", reason: "r" }));
+    await publish(answered(drop.requestId, "approve"));
+    const versions = h.unitsChanged().length;
+    await publish(withdrawn(drop.requestId));
+    expect(h.unitsChanged()).toHaveLength(versions);
+    expect((await unitNamed("api"))?.dropped).toBe(true);
+  });
+
+  async function stuckForm(): Promise<UnitId> {
+    const [form] = await planInBuild(h, "form");
+    for (let n = 0; n < 5; n++) await round(h, form!, "form", "red");
+    expect((await unitNamed("form"))?.status).toBe("stuck");
+    return form!;
+  }
+
+  test("Continue restarts the budget", async () => {
+    const form = await stuckForm();
+    const stuckId = h.requests.stuck[0]!.id;
+    await publish(answered(stuckId, "continue"));
+    const restarted = await unitNamed("form");
+    expect(restarted?.status).not.toBe("stuck");
+    expect(restarted?.round).toBe(0);
+    expect(restarted?.stuckRequestId).toBeUndefined();
+    await round(h, form, "form", "red");
+    const finishes = (await h.repo().receipts(CHANGE)).filter((r) => r.kind === "finish");
+    expect(finishes.at(-1)?.round).toBe(1);
+    expect((await unitNamed("form"))?.status).not.toBe("stuck");
+  });
+
+  test("stop and a withdrawal keep the unit stuck", async () => {
+    await stuckForm();
+    const stuckId = h.requests.stuck[0]!.id;
+    const versions = h.unitsChanged().length;
+    await publish(answered(stuckId, "stop"));
+    await publish(withdrawn(stuckId));
+    expect((await unitNamed("form"))?.status).toBe("stuck");
+    expect(h.unitsChanged()).toHaveLength(versions);
+  });
+
+  test("an applied edit of a stuck unit restarts its budget", async () => {
+    await stuckForm();
+    const amendment = must(
+      await ask({ op: "edit", unitName: "form", contract, reason: "split the test" }),
+    );
+    await publish(answered(amendment.requestId, "approve"));
+    const view = await unitNamed("form");
+    expect(view?.status).not.toBe("stuck");
+    expect(view?.round).toBe(0);
+    expect(view?.stuckRequestId).toBeUndefined();
+  });
+
+  test("an approved drop of a stuck unit drops it", async () => {
+    await stuckForm();
+    const amendment = must(await ask({ op: "drop", unitName: "form", reason: "out of scope" }));
+    await publish(answered(amendment.requestId, "approve"));
+    expect((await unitNamed("form"))?.dropped).toBe(true);
   });
 });

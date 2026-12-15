@@ -11,7 +11,7 @@ import type { Receipt, UnitsErrorCode, VerifyResult } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { ctxOf, unitStateOf, type EvidenceContext } from "./evidence-state.ts";
 import { finishEffects, type FinishPlan } from "./finish-effects.ts";
-import { lock } from "./plan-commands.ts";
+import { lockIfMissed } from "./plan-commands.ts";
 import {
   decided,
   runEffect,
@@ -30,12 +30,9 @@ type StartPlan = WithFacts<Omit<FinishPlan, "startSha">>;
 type StartResults = { readonly head: string; readonly run: VerifyResult };
 
 /** The fallback for a missed `change.phase-entered`: lock an unlocked plan of a change past plan. */
-async function lockIfMissed(deps: UnitsServiceDeps, unitId: UnitId): Promise<void> {
-  const repo = readRepo(deps);
-  const unit = await repo.unitById(unitId);
-  if (!unit) return;
-  const plan = await repo.plan(unit.changeId);
-  if (plan !== undefined && plan.lock === undefined) await lock(deps, unit.changeId);
+async function lockUnitIfMissed(deps: UnitsServiceDeps, unitId: UnitId): Promise<void> {
+  const unit = await readRepo(deps).unitById(unitId);
+  if (unit) await lockIfMissed(deps, unit.changeId);
 }
 
 const receiptOf = (d: Decided): Decision<Receipt> =>
@@ -143,7 +140,7 @@ export async function start(
   unitId: UnitId,
   ctx: EvidenceContext,
 ): Async<Receipt, UnitsErrorCode> {
-  await lockIfMissed(deps, unitId);
+  await lockUnitIfMissed(deps, unitId);
   const result = await runEffect(deps, unitId, startCommand(deps, ctx), ctx.signal);
   return afterCommit(deps, unitId, result);
 }
@@ -154,7 +151,7 @@ export async function finish(
   unitId: UnitId,
   ctx: EvidenceContext,
 ): Async<Receipt, UnitsErrorCode> {
-  await lockIfMissed(deps, unitId);
+  await lockUnitIfMissed(deps, unitId);
   const result = await runEffect(deps, unitId, finishCommand(deps, ctx), ctx.signal);
   const done = await afterCommit(deps, unitId, result);
   if (done.ok && done.value.outcome === "green") {

@@ -3,6 +3,7 @@ import { classificationOf, type AdvisedBuildMode } from "./classification.ts";
 import { checkContracts } from "./contract.ts";
 import { bump, decision, noChange, refuse, requireActiveChange, type Decided } from "./decision.ts";
 import type { ChangeInfo, SpecFacts } from "./facts.ts";
+import { withoutStuck } from "./stuck.ts";
 import type { Amendment, ContractIssue, Unit, UnitContract, UnitPlan } from "./unit.ts";
 
 export type AmendmentRequest = {
@@ -110,7 +111,7 @@ export type ApplyFacts = {
   readonly digest?: string;
   readonly newId?: UnitId;
   readonly advised?: AdvisedBuildMode;
-  /** The edited unit is stuck: its budget restarts from this finish seq. */
+  /** The edited unit is stuck: its budget restarts from this finish seq, its Stuck id cleared. */
   readonly restartFrom?: number;
 };
 
@@ -120,15 +121,11 @@ function applied(f: ApplyFacts, a: Amendment): Unit | undefined {
   if (!a.contract || f.digest === undefined) return undefined;
   const contract = a.contract;
   if (a.op === "edit") {
-    return (
-      existing && {
-        ...existing,
-        contract,
-        digest: f.digest,
-        lockedDigest: f.digest,
-        budgetFrom: f.restartFrom ?? existing.budgetFrom,
-      }
-    );
+    if (!existing) return undefined;
+    const edited = { ...existing, contract, digest: f.digest, lockedDigest: f.digest };
+    return f.restartFrom === undefined
+      ? edited
+      : { ...withoutStuck(edited), budgetFrom: f.restartFrom };
   }
   if (!f.newId || !f.plan) return undefined;
   const planned = {

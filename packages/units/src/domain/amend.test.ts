@@ -117,8 +117,10 @@ describe("applying an amendment", () => {
     expect(d.amendments[0]?.state).toBe("applied");
   });
   test("an applied edit of a stuck unit restarts the budget", () => {
-    const d = apply(pending(), "approve", { restartFrom: 5 });
+    const stuck = { ...form, stuckRequestId: idOf("request", "stuck-1") };
+    const d = apply(pending(), "approve", { restartFrom: 5, units: [stuck, api] });
     expect(d.units[0]?.budgetFrom).toBe(5);
+    expect(d.units[0]).not.toHaveProperty("stuckRequestId");
   });
   test("Unapproved amendment changes nothing (reject and withdrawn)", () => {
     for (const answer of ["reject", "withdrawn"] as const) {

@@ -1,21 +1,19 @@
 import type { Async, ChangeId, SessionId, UnitId } from "@livespec/contracts";
 import type { ClassifyPatch } from "../domain/plan.ts";
-import type { Receipt, UnitsErrorCode, UnitsView } from "../domain/unit.ts";
+import type { Amendment, PlanIssue, Receipt, UnitsErrorCode, UnitsView } from "../domain/unit.ts";
+import { requestAmendment, type AmendmentContext } from "./amendments.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 import * as evidence from "./evidence-commands.ts";
 import type { EvidenceContext } from "./evidence-commands.ts";
 import * as plan from "./plan-commands.ts";
-import { listUnits } from "./reads.ts";
+import { exitIssues, listUnits, type ExitQuery } from "./reads.ts";
 
 export type WritePlanContext = {
   readonly actor: "agent" | "application";
   readonly sessionId?: SessionId;
 };
 
-/**
- * The units service. `requestAmendment` and `exitIssues` are added with
- * their commands; every method runs in a span `units.<name>`.
- */
+/** The units service; every method runs in a span `units.<name>`. */
 export type UnitsService = {
   writePlan(
     changeId: ChangeId,
@@ -32,6 +30,12 @@ export type UnitsService = {
   unlock(changeId: ChangeId): Promise<void>;
   start(unitId: UnitId, ctx: EvidenceContext): Async<Receipt, UnitsErrorCode>;
   finish(unitId: UnitId, ctx: EvidenceContext): Async<Receipt, UnitsErrorCode>;
+  requestAmendment(
+    changeId: ChangeId,
+    raw: unknown,
+    ctx: AmendmentContext,
+  ): Async<Amendment, UnitsErrorCode>;
+  exitIssues(q: ExitQuery): Promise<readonly PlanIssue[]>;
   listUnits(changeId: ChangeId): Promise<UnitsView>;
 };
 
@@ -45,6 +49,11 @@ export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
     unlock: (changeId) => plan.unlock(deps, changeId),
     start: (unitId, ctx) => evidence.start(deps, unitId, ctx),
     finish: (unitId, ctx) => evidence.finish(deps, unitId, ctx),
+    requestAmendment: (changeId, raw, ctx) => requestAmendment(deps, changeId, raw, ctx),
+    exitIssues: (q) =>
+      deps.tracer.span("units.exitIssues", () => exitIssues(deps, q), {
+        "change.id": q.changeId,
+      }),
     listUnits: (changeId) =>
       deps.tracer.span("units.listUnits", () => listUnits(deps, changeId), {
         "change.id": changeId,

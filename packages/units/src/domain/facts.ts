@@ -1,4 +1,4 @@
-import type { DocId, PhaseKind, ProjectId } from "@livespec/contracts";
+import type { DocId, PhaseKind, ProjectId, VerifyRunId } from "@livespec/contracts";
 import type { VerifyResult } from "./unit.ts";
 
 /** What the `ChangeFacts` port reports about a change. */
@@ -27,6 +27,7 @@ export type SpecFacts = {
 
 /** One Verify run on a base commit, as listed by the runner (oldest first). */
 export type BaseRunFact = {
+  readonly runId?: VerifyRunId;
   readonly unit: string;
   readonly baseSha?: string;
   readonly command: string;
