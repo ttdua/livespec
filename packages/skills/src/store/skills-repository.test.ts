@@ -51,6 +51,45 @@ describe("skills repository", () => {
     expect((await repo.findSkill("a"))?.latestVersion).toBe(2);
   });
 
+  test("Versions of every skill come from one query, newest last per skill", async () => {
+    await seedSkill("a");
+    await repo.insertSkill({
+      name: "b",
+      description: "d",
+      kind: "shared",
+      sourceId: 1,
+      latestVersion: 0,
+      orphaned: false,
+    });
+    await repo.addVersion("a", { contentHash: "h1", revision: "r", at: AT });
+    await repo.addVersion("a", { contentHash: "h2", revision: "r", at: AT });
+    await repo.addVersion("b", { contentHash: "h3", revision: "r", at: AT });
+    const all = await repo.allVersions();
+    expect([...all.entries()].map(([name, vs]) => [name, vs.map((v) => v.version)])).toEqual([
+      ["a", [1, 2]],
+      ["b", [1]],
+    ]);
+  });
+
+  test("allVersions of an empty library is an empty map", async () => {
+    expect((await repo.allVersions()).size).toBe(0);
+  });
+
+  test("allVersions reads in a single query", async () => {
+    await seedSkill("a");
+    await repo.addVersion("a", { contentHash: "h1", revision: "r", at: AT });
+    let queries = 0;
+    const counting = store.db.withPlugin({
+      transformQuery: (args) => {
+        queries += 1;
+        return args.node;
+      },
+      transformResult: async (args) => args.result,
+    });
+    await skillsRepository(counting).allVersions();
+    expect(queries).toBe(1);
+  });
+
   test("orphaned flag and skills of a source", async () => {
     const id = await seedSkill("a");
     await repo.setOrphaned("a", true);

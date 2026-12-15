@@ -1,4 +1,4 @@
-/** Row of `mcp_servers`; `transport`, `variables`, `check_missing`, `check_tools` are JSON. */
+/** Row of `mcp_servers`; `transport`, `variables`, `check_missing`, `check_tools`, `check_variables` are JSON. */
 export interface McpServersTable {
   name: string;
   transport: string;
@@ -7,6 +7,7 @@ export interface McpServersTable {
   check_message: string | null;
   check_missing: string | null;
   check_tools: string | null;
+  check_variables: string | null;
   checked_at: string | null;
 }
 

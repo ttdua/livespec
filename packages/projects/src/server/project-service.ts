@@ -1,6 +1,6 @@
 import { err, ok, type Async, type ProjectId, type Span, domainError } from "@livespec/contracts";
 import { transact } from "@livespec/store";
-import { createProject } from "../domain/project.ts";
+import { createProject, projectRemoved } from "../domain/project.ts";
 import { changeProjectSettings } from "../domain/project-settings.ts";
 import { validateNewProject } from "../domain/validate-project.ts";
 import { validateProjectSettingsPatch } from "../domain/validate-settings.ts";
@@ -16,6 +16,7 @@ import { publishAfterCommit, traced } from "@livespec/contracts/app";
 export type ProjectService = {
   add(input: unknown): Async<Project, ProjectErrorCode>;
   get(id: ProjectId): Async<Project, "project-not-found">;
+  remove(id: ProjectId): Async<Project, "project-not-found">;
   list(): Promise<readonly Project[]>;
   changeSettings(
     id: ProjectId,
@@ -49,6 +50,24 @@ async function addProject(
     return ok(created.project);
   });
   if (value.ok) span.setAttribute("project.id", value.value.id);
+  await publishAfterCommit(deps.bus, events, deps.logger);
+  return value;
+}
+
+async function removeProject(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+): Async<Project, "project-not-found"> {
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+    const { projects } = reposFor(deps.repos, uow);
+    const project = await projects.findById(id);
+    if (project === undefined) return notFound(id);
+    await projects.remove(id);
+    uow.recordEvent(
+      projectRemoved(project, { now: deps.clock.now(), eventId: deps.ids.next("event") }),
+    );
+    return ok(project);
+  });
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
@@ -124,6 +143,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     add: (input) =>
       traced(deps.tracer, "projects.add-project", {}, (span) => addProject(deps, span, input)),
     get: (id) => getProject(deps, id),
+    remove: (id) =>
+      traced(deps.tracer, "projects.remove", { "project.id": id }, () => removeProject(deps, id)),
     list: () => deps.repos(deps.db).projects.list(),
     changeSettings: (id, expectedVersion, patch) =>
       traced(deps.tracer, "projects.change-settings", { "project.id": id }, () =>

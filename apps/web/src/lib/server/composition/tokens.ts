@@ -29,11 +29,17 @@ import type {
 } from "@livespec/forge";
 import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { McpTables } from "@livespec/mcp/server";
+import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
+import type { ConnectionsView } from "#lib/features/connections/server/connections-view.ts";
+import type { CloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
+import type { RepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { ConfigSettings } from "@livespec/config";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
@@ -98,6 +104,10 @@ export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections")
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const GiteaForgeFactoryToken = token<GiteaForgeFactory>("GiteaForgeFactory");
+export const EnvironmentProbeToken = token<EnvironmentProbe>("EnvironmentProbe");
+export const ConnectionsViewToken = token<ConnectionsView>("ConnectionsView");
+export const RepositorySearchToken = token<RepositorySearch>("RepositorySearch");
+export const CloneJobsToken = token<CloneJobs>("CloneJobs");
 export const ScopeCheckToken = token<ScopeCheck>("ScopeCheck");
 export const GitToken = token<GitPort>("Git");
 export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
@@ -135,6 +145,8 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
+export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
+export const SpecInitToken = token<SpecInit>("SpecInit");
 export const TuningServiceToken = token<TuningService>("TuningService");
 /** Decision-event subscription of the tuning service; disposal detaches, then drains the queue. */
 export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void> }>(

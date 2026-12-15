@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { MODE_TARGETS } from "@livespec/decider";
 import {
   idOf,
   type ModelRef,
@@ -8,6 +9,7 @@ import {
   type SessionDecisionRequest,
 } from "@livespec/contracts";
 import { EFFORT_SEED, type EffortParameters } from "./effort-params.ts";
+import { encodeDeciderContext } from "./context.ts";
 import { chooseSession, type SessionChoice } from "./session-choice.ts";
 import { TIER_SEED, type TierParameters } from "./tier-params.ts";
 import { defined } from "../testing/defined.ts";
@@ -31,6 +33,7 @@ function run(
     params?: TierParameters;
     effortParams?: EffortParameters;
     implementerModel?: ModelRef;
+    context?: string;
   } = {},
 ): SessionChoice {
   const frontier = over.frontier ?? false;
@@ -46,6 +49,7 @@ function run(
     candidates: over.candidates ?? ALL,
     offeredEfforts: ["low", "medium", "high", "xhigh"],
     offeredTiers: frontier ? ["basic", "broad", "deep", "frontier"] : ["basic", "broad", "deep"],
+    ...(over.context === undefined ? {} : { context: over.context }),
   };
   return chooseSession({
     answer: { model: ref("b1"), effort: "high", reason: "x", ...answer },
@@ -232,6 +236,23 @@ test("model only ignores model probabilities", () => {
 test("reviewer has no restriction by default", () => {
   const c = chosen(
     run({ tier: "broad", modelProbabilities: [0, 0.2, 0.7, 0] }, { implementerModel: ref("b3") }),
+  );
+  expect(c.model).toEqual(ref("b3"));
+});
+test("reviewer answer stays final with independence on", () => {
+  const c = chosen(
+    run(
+      { tier: "broad", modelProbabilities: [0, 0.2, 0.7, 0] },
+      {
+        implementerModel: ref("b3"),
+        context: encodeDeciderContext({
+          targetMix: MODE_TARGETS.standard,
+          riskSignals: [],
+          reviewerIndependence: true,
+          triggers: [],
+        }),
+      },
+    ),
   );
   expect(c.model).toEqual(ref("b3"));
 });

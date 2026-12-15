@@ -171,15 +171,27 @@ Changing project settings SHALL only write the project's rows and publish the `p
 - **THEN** the handler receives exactly one event, of type `project.settings-changed`
 
 ### Requirement: App settings defaults
-App settings SHALL consist of `projectsRoot` (an absolute path) and `limits` with `totalSessions` and `shapingSessions`, integers of at least 1, `shapingSessions` at most `totalSessions`. Defaults MUST be `projectsRoot` `<home>/ls_projects` (`<home>` an absolute path given by the caller; a relative one is refused), `totalSessions` 8 and `shapingSessions` 2. Ensuring app settings SHALL store the defaults as version 1 only when none are stored.
+App settings SHALL consist of `projectsRoot` (an absolute path), `limits` with `totalSessions` and `shapingSessions`, integers of at least 1, `shapingSessions` at most `totalSessions`, and `reviewerIndependence`, a boolean that turns on the rule "reviewer avoids the implementer's model" of the decider rules. Defaults MUST be `projectsRoot` `<home>/ls_projects` (`<home>` an absolute path given by the caller; a relative one is refused), `totalSessions` 8, `shapingSessions` 2 and `reviewerIndependence` `false`. Ensuring app settings SHALL store the defaults as version 1 only when none are stored. A stored app settings value without `reviewerIndependence` SHALL read as `reviewerIndependence` `false`; a stored non-boolean value MUST make the read throw, as for any other invalid stored setting.
 
 #### Scenario: Defaults on first start
 - **WHEN** app settings are ensured with home `/home/u` on an empty database
-- **THEN** the app settings are version 1 with `projectsRoot` `/home/u/ls_projects`, `totalSessions` 8 and `shapingSessions` 2
+- **THEN** the app settings are version 1 with `projectsRoot` `/home/u/ls_projects`, `totalSessions` 8, `shapingSessions` 2 and `reviewerIndependence` `false`
 
 #### Scenario: Stored settings survive a restart
 - **WHEN** the projects root is changed to `/data/projects` and app settings are then ensured again with home `/home/u`
 - **THEN** `projectsRoot` is still `/data/projects`
+
+#### Scenario: Changed independence survives ensuring again
+- **WHEN** `reviewerIndependence` is changed to `true` and app settings are then ensured again with home `/home/u`
+- **THEN** `reviewerIndependence` is still `true`
+
+#### Scenario: Stored settings from before the independence setting
+- **WHEN** the stored app settings value holds `projectsRoot` and `limits` but no `reviewerIndependence`
+- **THEN** reading the app settings returns `reviewerIndependence` `false` and the other values unchanged
+
+#### Scenario: Stored non-boolean independence fails the read
+- **WHEN** the stored app settings value holds `reviewerIndependence` `"yes"`
+- **THEN** reading the app settings throws an error starting with `corrupt app settings` that names `settings.reviewerIndependence`
 
 #### Scenario: Relative home is refused
 - **WHEN** app settings are ensured with home `home/u` on an empty database
@@ -195,6 +207,14 @@ Changing app settings SHALL take the expected current version and a partial set 
 #### Scenario: Shaping limit above the total is refused
 - **WHEN** app settings are changed with `shapingSessions` 9 while `totalSessions` is 8
 - **THEN** the change is refused with an issue at path `settings.limits.shapingSessions`
+
+#### Scenario: Non-boolean independence is refused
+- **WHEN** app settings are changed with `reviewerIndependence` `"yes"`
+- **THEN** the change is refused with an issue at path `settings.reviewerIndependence`
+
+#### Scenario: Independence change is versioned and announced
+- **WHEN** app settings at version 1 are changed with `reviewerIndependence` `true` and expected version 1
+- **THEN** app settings are version 2 with `reviewerIndependence` `true`, the history entry for version 2 names `reviewerIndependence` as changed, and one `app.settings-changed` event is published with version 2 and changed `["reviewerIndependence"]`
 
 #### Scenario: Limit change stores a new version
 - **WHEN** app settings at version 1 are changed with `totalSessions` 12 and expected version 1
@@ -220,7 +240,7 @@ Project settings and app settings SHALL each keep a history: one entry per store
 - **THEN** its history lists versions 3, 2 and 1 in that order, each with the full settings of that version, and version 1 has no changed names
 
 ### Requirement: Traced commands
-Each command of the project and app settings services (adding a project, changing project settings, ensuring and changing app settings) SHALL run inside a span of the injected `Tracer` named `projects.<command>`, with the project id as attribute `project.id` when known. A refused command SHALL record its error code as attribute `error.code`; a thrown error reaches the caller unchanged.
+Each command of the project and app settings services (adding and removing a project, changing project settings, ensuring and changing app settings) SHALL run inside a span of the injected `Tracer` named `projects.<command>`, with the project id as attribute `project.id` when known. A refused command SHALL record its error code as attribute `error.code`; a thrown error reaches the caller unchanged.
 
 #### Scenario: Mode change is traced
 - **WHEN** a project's mode is changed with a recording tracer
@@ -248,3 +268,26 @@ Projects and settings SHALL be stored in the shared SQLite database through the 
 #### Scenario: Fake and SQLite repositories behave alike
 - **WHEN** the repository contract tests run against the in-memory and the SQLite repositories
 - **THEN** both pass
+
+### Requirement: Removing a project
+Removing a project SHALL delete the project, its settings and settings history and record `project.removed` with its repository in one transaction, publishing it after commit. Removing an id that has no project MUST fail with `project-not-found` and change nothing. Removal MUST NOT touch any file on disk and SHALL delete only what the projects module stores. The in-memory and SQLite repositories SHALL pass the same contract tests for it.
+
+#### Scenario: Removed project is gone
+- **WHEN** a project for `github.com/acme/api` is added and then removed
+- **THEN** listing projects returns no project, reading its id fails with `project-not-found`, its history is empty and one `project.removed` event with repository `github.com/acme/api` is published
+
+#### Scenario: Repository can be added again after removal
+- **WHEN** a project for `github.com/acme/api` is added, removed and added again
+- **THEN** the second add succeeds with a new project id
+
+#### Scenario: Unknown project
+- **WHEN** a project id that was never added is removed
+- **THEN** the result is `project-not-found` and no event is published
+
+#### Scenario: Removal is traced
+- **WHEN** a project is removed with a recording tracer
+- **THEN** the tracer recorded one span `projects.remove` with attribute `project.id` equal to the project's id
+
+#### Scenario: Removal leaves the clone folder alone
+- **WHEN** a project whose clone path exists on disk is removed
+- **THEN** the clone path still exists with its contents unchanged

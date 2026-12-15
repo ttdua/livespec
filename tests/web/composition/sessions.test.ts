@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { SessionId } from "@livespec/contracts";
+import { idOf, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import {
+  AppSettingsToken,
+  DeciderListToken,
   McpOriginToken,
+  ModelPoolsToken,
   SessionPoolToken,
   SessionTokensToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -10,6 +13,7 @@ import {
   bearerOf,
   changeWorktreeOf,
   createWorld,
+  MODEL_ID,
   mainSessionOf,
   ScriptedAcpSessions,
   seedProject,
@@ -102,5 +106,56 @@ describe("session pool composition", () => {
     const reopened = await open(world, new ScriptedAcpSessions());
     expect(await stateOf(reopened, changeId, session)).toBe("idle");
     expect(tokens.resolve(bearer)).toBeUndefined();
+  });
+
+  test("Changed app setting reaches the next decision", async () => {
+    world = await createWorld();
+    const payloads: string[] = [];
+    const app = wireSessions(world, {
+      agentSessions: new ScriptedAcpSessions(),
+      extra: {
+        env: { DECIDER_KEY: "key" },
+        systemOneTransport: {
+          fetch: async (_url, init) => {
+            payloads.push(typeof init.body === "string" ? init.body : "");
+            return new Response("{}", { status: 500 });
+          },
+        },
+      },
+    });
+    apps.push(app);
+    const { projectId, agentId } = await seedProject(world, app, { command: "claude-agent-acp" });
+    // A reviewer is offered broad-tier models only.
+    await app
+      .resolve(ModelPoolsToken)
+      .editModel({ agentId, modelId: MODEL_ID }, { tier: "broad", scores: { verification: 0.8 } });
+    const added = await app.resolve(DeciderListToken).addEntry({
+      id: "e1",
+      url: "https://decider.example.test/v1",
+      model: "m",
+      keyEnv: "DECIDER_KEY",
+      timeoutMs: 1000,
+    });
+    expect(added.ok).toBe(true);
+    app.resolve(McpOriginToken).set(ORIGIN);
+    const settings = app.resolve(AppSettingsToken);
+    const current = await settings.get();
+    const changed = await settings.change(current.version, { reviewerIndependence: true });
+    expect(changed.ok).toBe(true);
+    const opened = await app.resolve(SessionPoolToken).open({
+      projectId,
+      subject: { kind: "change", id: idOf("change", "change-1") },
+      role: "reviewer",
+      cwd: changeWorktreeOf(world),
+      work: {
+        kind: "reviewer",
+        persona: "security",
+        implementerModel: { agentId: idOf("agent", "other"), modelId: "m" },
+      },
+      taskId: "task-1",
+    });
+    expect(opened.ok).toBe(true);
+    await until(() => payloads.length > 0, "decider call");
+    expect(payloads[0]).toContain('"reviewerIndependence":true');
   });
 });

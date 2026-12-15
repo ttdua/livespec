@@ -50,7 +50,11 @@ export class InMemoryForge implements ForgePort {
 
   // --- control hooks ---
 
-  addRepository(r: ForgeRepository): void {
+  addRepository(
+    r: Omit<ForgeRepository, "permissions"> & {
+      permissions?: Partial<ForgeRepository["permissions"]>;
+    },
+  ): void {
     const key = keyOf(r.repo);
     if (this.#repos.has(key)) return;
     const heads = new Map<string, string>();
@@ -58,7 +62,10 @@ export class InMemoryForge implements ForgePort {
     const next = () => ++number;
     const base = `https://${r.repo.host}/${r.repo.owner}/${r.repo.name}`;
     this.#repos.set(key, {
-      info: structuredClone(r),
+      info: structuredClone({
+        ...r,
+        permissions: { push: r.permissions?.push ?? true, issues: r.permissions?.issues ?? true },
+      }),
       issues: new IssueStore(next, (n) => `${base}/issues/${n}`),
       pulls: new PullStore(
         next,

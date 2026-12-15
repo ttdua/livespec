@@ -1,0 +1,77 @@
+import { expect, test } from "bun:test";
+import * as v from "valibot";
+import { appConfigFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/app-config.schema.ts";
+import {
+  denialFormSchema,
+  optInFormSchema,
+  skillSettingFormSchema,
+} from "../../../apps/web/src/lib/features/settings/schemas/project-settings.schema.ts";
+import { serverFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/server.schema.ts";
+import { settingsTabSchema } from "../../../apps/web/src/lib/features/settings/schemas/settings-tab.schema.ts";
+import { sourceFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/source.schema.ts";
+
+function parsed<T extends v.GenericSchema>(schema: T, input: unknown): v.InferOutput<T> {
+  const result = v.safeParse(schema, input);
+  if (!result.success) throw new Error(JSON.stringify(result.issues.map((i) => i.message)));
+  return result.output;
+}
+const passes = (schema: v.GenericSchema, input: unknown) => v.safeParse(schema, input).success;
+
+test("empty roles and phase kinds become null, never []", () => {
+  const base = { projectId: "p1", name: "fixture-a", enabled: true };
+  expect(parsed(skillSettingFormSchema, { ...base, roles: [], phaseKinds: [] })).toMatchObject({
+    roles: null,
+    phaseKinds: null,
+  });
+  expect(parsed(skillSettingFormSchema, base)).toMatchObject({ roles: null, phaseKinds: null });
+  expect(
+    parsed(skillSettingFormSchema, { ...base, roles: ["main"], phaseKinds: ["build"] }),
+  ).toMatchObject({ roles: ["main"], phaseKinds: ["build"] });
+  expect(parsed(optInFormSchema, { projectId: "p1", name: "docs", on: true })).toMatchObject({
+    roles: null,
+    phaseKinds: null,
+  });
+});
+
+test("tracesSampleRate '1,5' is refused by type", () => {
+  expect(passes(appConfigFormSchema, { tracesSampleRate: "1,5" })).toBe(false);
+  expect(passes(appConfigFormSchema, { tracesSampleRate: 2 })).toBe(true);
+  expect(passes(appConfigFormSchema, { logs: "maybe" })).toBe(false);
+  expect(parsed(appConfigFormSchema, { _dsn: "", environment: "" })).toEqual({
+    _dsn: "",
+    environment: "",
+  });
+});
+
+test("serverFormSchema turns lines into args, headers and variables", () => {
+  const out = parsed(serverFormSchema, {
+    name: "docs",
+    transport: "http",
+    url: "https://x.example/mcp",
+    args: "-a\n\n  -b  \r\n",
+    headers: "Authorization: Bearer ${TOKEN}\nX-Mode:  fast ",
+    variables: "TOKEN\nOTHER\n",
+  });
+  expect(out.args).toEqual(["-a", "-b"]);
+  expect(out.headers).toEqual({ Authorization: "Bearer ${TOKEN}", "X-Mode": "fast" });
+  expect(out.variables).toEqual(["TOKEN", "OTHER"]);
+  const empty = parsed(serverFormSchema, { name: "d", transport: "stdio", command: "/bin/x" });
+  expect(empty).toMatchObject({ args: [], headers: {}, variables: [] });
+  expect(passes(serverFormSchema, { name: "d", transport: "http", headers: "no colon" })).toBe(
+    false,
+  );
+});
+
+test("denialFormSchema maps role all to null", () => {
+  const base = { projectId: "p", agentId: "pi", kind: "tool", name: "web_search", action: "deny" };
+  expect(parsed(denialFormSchema, { ...base, role: "all" }).role).toBeNull();
+  expect(parsed(denialFormSchema, { ...base, role: "reviewer" }).role).toBe("reviewer");
+});
+
+test("source and tab schemas", () => {
+  expect(passes(sourceFormSchema, { kind: "folder", path: "/a" })).toBe(true);
+  expect(passes(sourceFormSchema, { kind: "git", url: "https://a", ref: "main" })).toBe(true);
+  expect(passes(sourceFormSchema, { kind: "folder", url: "x" })).toBe(false);
+  expect(passes(settingsTabSchema, "mcp")).toBe(true);
+  expect(passes(settingsTabSchema, "pools")).toBe(false);
+});

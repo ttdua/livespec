@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:35.891Z",
+  "createdAt": "2026-12-14T06:10:22.136Z",
   "payload": {
     "actions": [
       {
@@ -40,7 +40,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Entered “after reload” in the Notes field and pressed Escape; the dialog closed and the page returned to /.",
+    "summary": "Typed “after reload” into Notes and pressed Escape; the dialog closed and the app returned to /.",
     "startPath": "/?d=fixture:dr2",
     "endPath": "/",
     "goneAnchors": [
@@ -74,7 +74,7 @@
         "name": "Option B"
       }
     ],
-    "endWaitMs": 12879,
+    "endWaitMs": 12406,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

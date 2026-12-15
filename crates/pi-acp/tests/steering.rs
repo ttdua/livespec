@@ -4,8 +4,9 @@
 mod common;
 
 use common::{
-    AdapterProcess, call, frames_until_response, notify, open_session, prompt_params, request,
-    spawn_initialized, stdin_lines, stdin_types, temp_dir,
+    AdapterProcess, call, env_refs, fake_pi_env, fixture_path, frames_until_response,
+    initialize_params, notify, open_session, prompt_params, request, spawn_initialized,
+    stdin_lines, stdin_types, temp_dir,
 };
 use serde_json::{Value, json};
 
@@ -443,4 +444,41 @@ fn steer_timeout_is_a_runtime_failure() {
         .count();
     assert_eq!(extra, 0, "a second response with id 3: {frames:#?}");
     p.assert_no_frame_soon();
+}
+
+#[test]
+fn recorded_exchange_matches_pi_acp() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/session-pool/src/testing/fixtures/pi-acp-steering.json");
+    let recorded: Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("read fixture"))
+            .expect("parse fixture");
+    let dir = temp_dir("steer-recorded");
+    let env = fake_pi_env(&dir, &fixture_path("steer-turn.jsonl"));
+    let mut p = AdapterProcess::spawn(&env_refs(&env));
+    let init = call(&mut p, 1, "initialize", initialize_params());
+    assert_eq!(init["result"]["_meta"], recorded["initializeMeta"]);
+    let session = open_session(&mut p, 2, &dir);
+
+    let exchange = |state: &str| -> Value {
+        recorded["exchanges"]
+            .as_array()
+            .and_then(|all| all.iter().find(|e| e["state"] == json!(state)))
+            .unwrap_or_else(|| panic!("no {state} exchange"))
+            .clone()
+    };
+    let send = |p: &mut AdapterProcess, id: u64, e: &Value| {
+        let mut params = e["request"].clone();
+        params["sessionId"] = json!(session);
+        p.send_json(&request(id, "_session/steering", params));
+        frames_until_response(p, id).1
+    };
+
+    let idle = exchange("idle");
+    assert_eq!(send(&mut p, 3, &idle)["result"], idle["answer"]);
+
+    start_turn(&mut p, 4, &session);
+    let running = exchange("running");
+    assert_eq!(send(&mut p, 5, &running)["result"], running["answer"]);
+    end_turn(&mut p, 4);
 }

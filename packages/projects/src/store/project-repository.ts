@@ -65,6 +65,12 @@ export function sqliteProjectRepository(
       return ok(undefined);
     },
 
+    async remove(id) {
+      await db.deleteFrom("project_settings_versions").where("project_id", "=", id).execute();
+      const deleted = await db.deleteFrom("projects").where("id", "=", id).executeTakeFirst();
+      return deleted.numDeletedRows > 0n;
+    },
+
     async history(id: ProjectId) {
       const rows = await db
         .selectFrom("project_settings_versions")

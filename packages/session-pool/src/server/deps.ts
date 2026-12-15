@@ -122,6 +122,8 @@ export type SessionPoolDeps = {
       p: ProjectId,
     ): Promise<{ mode: ProjectMode; frontier: boolean; allowTierDown: boolean }>;
   };
+  /** App-wide reviewer independence, read at each launch decision. */
+  readonly appSettings: { reviewerIndependence(): Promise<boolean> };
   /** Test seam; defaults to `decideSessionByRules`. */
   readonly sessionRules?: (
     input: SessionRulesInput,

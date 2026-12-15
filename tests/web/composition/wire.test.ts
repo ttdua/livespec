@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { verifyFakes } from "./verify-fakes.ts";
 import {
   ManualClock,
@@ -95,13 +98,20 @@ import {
   UsageToken,
   VerifyRunnerToken,
   SkillLibraryToken,
+  SpecInitToken,
   SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { unavailableSpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
+import type { SpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
 import { startTuning } from "../../../apps/web/src/lib/server/composition/wire-deciders.ts";
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+
+const unused = (): never => {
+  throw new Error("unused");
+};
 
 const MODULES = [
   forgeMigrations,
@@ -379,6 +389,87 @@ limits: {}
     holders.add(projectId, { kind: "change", id: "c1", title: "Per-IP cap" });
     const refused = await projects.changeSettings(projectId, 1, { workflowPack: "other" });
     expect(!refused.ok && refused.error.code).toBe("pack-switch-refused");
+    await app.dispose();
+  });
+
+  test("settings seams from adapters", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const calls: string[] = [];
+    const specInit: SpecInit = {
+      state: async () => ({ available: true, openChange: null }),
+      start: unused,
+    };
+    const holders = new InMemoryHolderSource();
+    holders.add(idOf("project", "p1"), { kind: "change", id: "c1", title: "Held" });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      specInit,
+      holderSources: [holders],
+      decorateSettingsServices: {
+        skills: (s) => ({
+          ...s,
+          listSkills: () => {
+            calls.push("skills");
+            return s.listSkills();
+          },
+        }),
+        mcp: (s) => ({
+          ...s,
+          listServers: (p) => {
+            calls.push("mcp");
+            return s.listServers(p);
+          },
+        }),
+        packs: (s) => ({
+          ...s,
+          list: (p) => {
+            calls.push("packs");
+            return s.list(p);
+          },
+        }),
+        projects: (s) => ({
+          ...s,
+          list: () => {
+            calls.push("projects");
+            return s.list();
+          },
+        }),
+      },
+    });
+    expect(app.resolve(SpecInitToken)).toBe(specInit);
+    await app.resolve(SkillLibraryToken).listSkills();
+    await app.resolve(McpLibraryToken).listServers();
+    expect((await app.resolve(PacksToken).list(idOf("project", "p1"))).holders).toHaveLength(1);
+    await app.resolve(ProjectsToken).list();
+    expect(calls).toEqual(["skills", "mcp", "packs", "projects"]);
+    await app.dispose();
+  });
+
+  test("without settings adapters the unavailable spec init and the plain services are bound", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    });
+    expect(app.resolve(SpecInitToken)).toBe(unavailableSpecInit);
+    expect(await app.resolve(SkillLibraryToken).listSkills()).toEqual([]);
     await app.dispose();
   });
 
@@ -1012,6 +1103,22 @@ limits: {}
     await app.dispose();
   }, 3000);
 
+  test("Refused switch keeps the pack: the refusal names the holder and the pack is unchanged", async () => {
+    const { ts, app, holders, projects, id } = await setupSwitch();
+    await using _ts = ts;
+    // The switch was prepared (version 1) before the holder appeared.
+    holders.add(id, { kind: "change", id: "c1", title: "Rate limit" });
+    const r = await projects.changeSettings(id, 1, { workflowPack: "other" });
+    expect(!r.ok && r.error.code).toBe("pack-switch-refused");
+    expect(!r.ok && r.error.message).toContain("Rate limit");
+    const listed = await app.resolve(PacksToken).list(id);
+    expect(listed.holders).toEqual([{ kind: "change", id: "c1", title: "Rate limit" }]);
+    const after = await projects.get(id);
+    expect(after.ok && after.value.settings.value.workflowPack).toBe("agent-skills");
+    expect(after.ok && after.value.settings.version).toBe(1);
+    await app.dispose();
+  }, 3000);
+
   test("a stale version conflicts before the guard", async () => {
     const { ts, app, holders, projects, id } = await setupSwitch();
     await using _ts = ts;
@@ -1484,5 +1591,43 @@ describe("wireApp usage reports decorator", () => {
     const app = wireApp(adapters(ts));
     expect(typeof app.resolve(UsageReportsToken).costs).toBe("function");
     await app.dispose();
+  });
+});
+
+describe("wireApp skill folder roots", () => {
+  test("a folder import outside the home folder is refused; the bundled pack still installs", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const dir = await mkdtemp(join(tmpdir(), "wire-roots-"));
+    try {
+      const home = join(dir, "home");
+      const outside = join(dir, "outside");
+      await mkdir(home);
+      await mkdir(outside);
+      await writeFile(join(outside, "SKILL.md"), "x");
+      const app = wireApp({
+        bus: new InMemoryEventBus(),
+        store: ts.db,
+        clock: new ManualClock(new Date(0)),
+        ids: new SequentialIdGenerator(),
+        logger: noopLogger,
+        tracer: noopTracer,
+        forge: fakeForgeAdapters(),
+        git: new InMemoryGit(),
+        ...verifyFakes(),
+        skills: { root: join(dir, "skills"), home },
+        agentProbe: new ScriptedAgentProbe({}),
+        modelRegistry: new StaticModelRegistry([]),
+      });
+      const imported = await app.resolve(SkillLibraryToken).importSource({
+        kind: "folder",
+        path: outside,
+      });
+      expect(!imported.ok && imported.error.code).toBe("invalid-source");
+      expect(!imported.ok && imported.error.details).toEqual({ reason: "outside-roots" });
+      await installBundledPacks(app.resolve(PacksToken));
+      await app.dispose();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

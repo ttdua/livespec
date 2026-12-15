@@ -1,32 +1,35 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:04:16.925Z",
+  "createdAt": "2026-12-14T06:09:57.773Z",
   "payload": {
     "actions": [
       {
         "name": "press",
-        "summary": "press \"Tab\" on link \"Fixture i1\"",
+        "summary": "press \"Tab\" on textbox \"Notes\" in \"Fixture i2\"",
         "target": {
-          "role": "link",
-          "name": "Fixture i1"
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Fixture i2"
         },
         "key": "Tab"
       },
       {
         "name": "press",
-        "summary": "press \"Shift+Tab\" on link \"Fixture i1\"",
+        "summary": "press \"Tab\" on textbox \"Notes\" in \"Fixture i2\"",
         "target": {
-          "role": "link",
-          "name": "Fixture i1"
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Fixture i2"
         },
-        "key": "Shift+Tab"
+        "key": "Tab"
       },
       {
         "name": "press",
-        "summary": "press \"Escape\" on link \"Fixture i1\"",
+        "summary": "press \"Escape\" on textbox \"Notes\" in \"Fixture i2\"",
         "target": {
-          "role": "link",
-          "name": "Fixture i1"
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Fixture i2"
         },
         "key": "Escape"
       }
@@ -47,7 +50,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Tab and Shift+Tab while the top Fixture i2 dialog was open, then pressed Escape. The top dialog closed and the lower Fixture i1 dialog remains open.",
+    "summary": "Pressed Tab and Shift+Tab within the top dialog, then Escape. Escape closed the top “Fixture i2” dialog and revealed the lower “Fixture i1” dialog.",
     "startPath": "/?d=fixture:i1&d=fixture:i2",
     "endPath": "/?d=fixture%3Ai1",
     "endAnchors": [
@@ -108,7 +111,7 @@
         "name": "fixture Spec i2 open"
       }
     ],
-    "endWaitMs": 13062,
+    "endWaitMs": 13970,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

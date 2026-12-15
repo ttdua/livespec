@@ -7,12 +7,17 @@ import type {
   RuntimeReport,
   RuntimeView,
   ServerCheck,
+  SecretOrigin,
   ServerDefinition,
   SessionPlan,
   ToolInfo,
 } from "./domain/values.ts";
 
-export type SecretSource = { get(name: string): Promise<string | undefined> };
+export type { SecretOrigin };
+
+export type SecretSource = {
+  get(name: string): Promise<{ value: string; origin: SecretOrigin } | undefined>;
+};
 
 export type Keychain = { get(q: { service: string; name: string }): Promise<string | null> };
 

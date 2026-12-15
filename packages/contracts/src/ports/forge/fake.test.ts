@@ -19,6 +19,24 @@ function newForge(): InMemoryForge {
   return forge;
 }
 
+describe("InMemoryForge permissions", () => {
+  test("Fake reports a read-only repository", async () => {
+    const forge = newForge();
+    const other: RepoRef = { host: "forge.test", owner: "acme", name: "ro" };
+    forge.addRepository({
+      repo: other,
+      defaultBranch: "main",
+      private: false,
+      permissions: { push: false, issues: false },
+    });
+    const res = await forge.listRepositories();
+    if (!res.ok) throw new Error("list failed");
+    const find = (n: string) => res.value.find((r) => r.repo.name === n)?.permissions;
+    expect(find("ro")).toEqual({ push: false, issues: false });
+    expect(find("app")).toEqual({ push: true, issues: true });
+  });
+});
+
 describeForgeContract("InMemoryForge", () => ({
   forge: newForge(),
   repo: REPO,

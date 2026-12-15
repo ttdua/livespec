@@ -2,6 +2,7 @@ import { lstat, readFile, readdir, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import { errnoCode } from "../fs-util.ts";
+import { isInsideRoots } from "./folder-roots.ts";
 import type { SourceFetcher } from "../../ports.ts";
 import {
   MAX_SOURCE_BYTES,
@@ -60,12 +61,24 @@ export async function readFolderFiles(
   return ok(files);
 }
 
-export const folderFetcher: SourceFetcher = {
-  async fetch(spec): Async<Snapshot, FetchErrorCode> {
-    if (spec.kind !== "folder" || !isAbsolute(spec.path)) {
-      return err(domainError("invalid-source", "a folder source needs an absolute path"));
-    }
-    const files = await readFolderFiles(spec.path);
-    return files.ok ? ok({ revision: null, files: files.value }) : files;
-  },
-};
+/** Without `roots` any absolute folder is read; with them, only folders inside one of them. */
+export function createFolderFetcher(roots?: readonly string[]): SourceFetcher {
+  return {
+    async fetch(spec): Async<Snapshot, FetchErrorCode> {
+      if (spec.kind !== "folder" || !isAbsolute(spec.path)) {
+        return err(domainError("invalid-source", "a folder source needs an absolute path"));
+      }
+      if (roots !== undefined && !(await isInsideRoots(spec.path, roots))) {
+        return err(
+          domainError("invalid-source", "folder must be inside an allowed folder", {
+            reason: "outside-roots",
+          }),
+        );
+      }
+      const files = await readFolderFiles(spec.path);
+      return files.ok ? ok({ revision: null, files: files.value }) : files;
+    },
+  };
+}
+
+export const folderFetcher: SourceFetcher = createFolderFetcher();

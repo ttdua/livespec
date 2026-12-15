@@ -126,7 +126,7 @@ On an answer 429, or 403 with `x-ratelimit-remaining: 0` or a `retry-after` head
 - **THEN** the call fails with `rate-limited` and the request was sent twice
 
 ### Requirement: GitHub repository list
-The adapter SHALL list the repositories the account can reach from `GET /user/repos`, at most 10 pages of 100, with the connection's host as the `RepoRef` host and the default branch and visibility of each repository.
+The adapter SHALL list the repositories the account can reach from `GET /user/repos`, at most 10 pages of 100, with the connection's host as the `RepoRef` host and the default branch, visibility and permissions of each repository. `permissions.push` SHALL be the repository's `permissions.push`; `permissions.issues` SHALL be `true` when its `permissions.push` or `permissions.triage` is `true`. A repository answer without `permissions` SHALL be listed with both permissions `false`.
 
 #### Scenario: Repositories span pages
 - **WHEN** the repositories are answered in two pages linked by `Link: rel="next"`
@@ -135,6 +135,14 @@ The adapter SHALL list the repositories the account can reach from `GET /user/re
 #### Scenario: Repository list is capped
 - **WHEN** the repositories are answered in eleven linked pages
 - **THEN** ten pages are requested and the list holds their repositories
+
+#### Scenario: Permissions are mapped
+- **WHEN** `/user/repos` answers `acme/api` with `permissions` `{ push: true, triage: true }`, `acme/docs` with `{ push: false, triage: true }` and `acme/site` with `{ push: false, triage: false, pull: true }`
+- **THEN** `acme/api` has push and issues `true`, `acme/docs` has push `false` and issues `true`, and `acme/site` has both `false`
+
+#### Scenario: Missing permissions object
+- **WHEN** a repository in the answer has no `permissions` field
+- **THEN** it is listed with push and issues `false`
 
 ### Requirement: GitHub issue reads
 The adapter SHALL list a repository's open issues from at most 10 pages of 100 (the list ends at the cap), search issues with exactly one search request per call (at most 50 hits, issues of that repository only), and read an issue with every page of its comments; when the comments exceed 10 pages the read MUST fail with `unavailable` rather than return a partial list. Pull requests MUST NOT appear in lists or searches, and reading a pull request's number as an issue SHALL fail with `not-found`.

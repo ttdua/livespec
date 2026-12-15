@@ -167,6 +167,8 @@ export type BedOptions = {
     readonly frontier?: boolean;
     readonly allowTierDown?: boolean;
   };
+  /** App setting the launch reads; a function may reject. Change it with `setReviewerIndependence`. */
+  readonly reviewerIndependence?: boolean | (() => Promise<boolean>);
   /** Replaces the rules called on a launch (see `SessionPoolDeps.sessionRules`). */
   readonly sessionRules?: SessionPoolDeps["sessionRules"];
   readonly sqlite?: boolean;
@@ -339,6 +341,7 @@ export async function createBed(options: BedOptions = {}) {
     ...options.settings,
   };
   const coreSkillRoles: SessionRole[] = [];
+  let independence = options.reviewerIndependence ?? false;
 
   const deps: SessionPoolDeps = {
     db: store.db,
@@ -347,6 +350,10 @@ export async function createBed(options: BedOptions = {}) {
     pools,
     deciders,
     projects: { settings: async () => settings },
+    appSettings: {
+      reviewerIndependence: async () =>
+        typeof independence === "function" ? independence() : independence,
+    },
     ...(options.sessionRules === undefined ? {} : { sessionRules: options.sessionRules }),
     queue,
     delivery,
@@ -404,6 +411,9 @@ export async function createBed(options: BedOptions = {}) {
       let release: () => void = () => undefined;
       holds.push(new Promise<void>((resolve) => (release = resolve)));
       return () => release();
+    },
+    setReviewerIndependence: (v: boolean): void => {
+      independence = v;
     },
     effortOf: (r: ModelRef): Promise<readonly Effort[]> => pools.offeredEfforts(r),
     dispose: () => (prior === undefined ? store.dispose() : Promise.resolve()),

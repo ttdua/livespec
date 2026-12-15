@@ -13,6 +13,7 @@ export function contextString(ctx: DecisionContext, withTriggers = false): strin
   return encodeDeciderContext({
     targetMix: MODE_TARGETS[ctx.mode],
     riskSignals: ctx.riskSignals,
+    reviewerIndependence: ctx.reviewerIndependence ?? false,
     triggers: withTriggers ? ctx.triggers.map((t) => ({ kind: t.kind, text: t.text })) : [],
   });
 }

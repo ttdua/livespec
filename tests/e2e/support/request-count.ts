@@ -12,6 +12,23 @@ interface Measure {
   serviceCalls: (setup: Page) => Promise<number>;
 }
 
+/** Resolves once `count()` has not changed over several samples in a row. */
+export async function untilQuiet(count: () => number): Promise<void> {
+  let seen = -1;
+  let stable = 0;
+  await expect
+    .poll(
+      async () => {
+        const now = count();
+        stable = now === seen ? stable + 1 : 0;
+        seen = now;
+        return stable;
+      },
+      { intervals: [QUIET_MS], timeout: QUIET_TIMEOUT_MS },
+    )
+    .toBeGreaterThanOrEqual(QUIET_SAMPLES);
+}
+
 /**
  * Opens `path` in a fresh context; returns the `/_app/remote/` requests (streams included) and the
  * service calls made since. Streams never go idle: quiet means no new remote request over several
@@ -32,18 +49,7 @@ export async function measureRequests(
     });
     await page.goto(opts.path);
     await opts.ready(page);
-    let seen = -1;
-    let stable = 0;
-    await expect
-      .poll(
-        async () => {
-          stable = urls.length === seen ? stable + 1 : 0;
-          seen = urls.length;
-          return stable;
-        },
-        { intervals: [QUIET_MS], timeout: QUIET_TIMEOUT_MS },
-      )
-      .toBeGreaterThanOrEqual(QUIET_SAMPLES);
+    await untilQuiet(() => urls.length);
     return { requests: urls.length, serviceCalls: (await opts.serviceCalls(setup)) - before };
   } finally {
     await context.close();

@@ -22,6 +22,7 @@ const repoJson = (name: string) => ({
   name,
   default_branch: "main",
   private: true,
+  permissions: { push: true, triage: false },
 });
 
 describe("issue reads", () => {
@@ -35,11 +36,13 @@ describe("issue reads", () => {
           repo: { host: "github.com", owner: "acme", name: "r1" },
           defaultBranch: "main",
           private: true,
+          permissions: { push: true, issues: true },
         },
         {
           repo: { host: "github.com", owner: "acme", name: "r2" },
           defaultBranch: "main",
           private: true,
+          permissions: { push: true, issues: true },
         },
       ],
     });

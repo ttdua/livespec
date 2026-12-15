@@ -17,6 +17,8 @@ mod sessions;
 mod sink;
 mod steering;
 mod telemetry;
+#[cfg(test)]
+mod test_scripts;
 mod translator;
 mod transport;
 mod turn;

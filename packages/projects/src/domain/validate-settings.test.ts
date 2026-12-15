@@ -17,6 +17,7 @@ function projectPaths(patch: unknown): string[] {
 const current: AppSettings = {
   projectsRoot: "/home/u/ls_projects",
   limits: { totalSessions: 8, shapingSessions: 2 },
+  reviewerIndependence: false,
 };
 
 function appPaths(patch: unknown): string[] {
@@ -158,7 +159,11 @@ describe("validateProjectSettings", () => {
 });
 
 describe("validateAppSettings", () => {
-  const full = { projectsRoot: "/data", limits: { totalSessions: 8, shapingSessions: 2 } };
+  const full = {
+    projectsRoot: "/data",
+    limits: { totalSessions: 8, shapingSessions: 2 },
+    reviewerIndependence: false,
+  };
   const paths = (v: unknown): string[] => {
     const r = validateAppSettings(v);
     if (r.ok) throw new Error("expected failure");

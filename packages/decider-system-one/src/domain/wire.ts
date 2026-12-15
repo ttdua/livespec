@@ -100,6 +100,7 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       candidates: r.candidates.map(candidateState),
       targetMix: context.targetMix,
       riskSignals: context.riskSignals,
+      reviewerIndependence: context.reviewerIndependence,
     },
     questions: {
       tier: choice("Which model tier fits this work best?", r.offeredTiers, "tier"),

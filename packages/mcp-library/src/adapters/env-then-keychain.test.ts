@@ -36,7 +36,7 @@ describe("envThenKeychain", () => {
       keychain: new InMemoryKeychain({ "livespec/DOCS_TOKEN": "keychain-value" }),
       logger: noopLogger,
     });
-    expect(await source.get("DOCS_TOKEN")).toBe("env-value");
+    expect(await source.get("DOCS_TOKEN")).toEqual({ value: "env-value", origin: "environment" });
   });
 
   test("Keychain fallback", async () => {
@@ -45,7 +45,7 @@ describe("envThenKeychain", () => {
       keychain: new InMemoryKeychain({ "livespec/DOCS_TOKEN": "keychain-value" }),
       logger: noopLogger,
     });
-    expect(await source.get("DOCS_TOKEN")).toBe("keychain-value");
+    expect(await source.get("DOCS_TOKEN")).toEqual({ value: "keychain-value", origin: "keychain" });
   });
 
   test("an empty environment value falls back to the keychain", async () => {
@@ -54,7 +54,7 @@ describe("envThenKeychain", () => {
       keychain: new InMemoryKeychain({ "livespec/DOCS_TOKEN": "keychain-value" }),
       logger: noopLogger,
     });
-    expect(await source.get("DOCS_TOKEN")).toBe("keychain-value");
+    expect(await source.get("DOCS_TOKEN")).toEqual({ value: "keychain-value", origin: "keychain" });
   });
 
   test("Locked keychain is missing", async () => {

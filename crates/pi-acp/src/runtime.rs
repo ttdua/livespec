@@ -481,14 +481,8 @@ mod tests {
     async fn call_after_stdout_closed_fails_fast() {
         // pi alive with stdout closed: stdin writes still succeed, so only
         // the pending map can tell the caller nobody will answer.
-        let dir = std::env::temp_dir().join(format!("pi-acp-rt-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let script = dir.join("closed-stdout.sh");
-        std::fs::write(&script, "#!/bin/sh\nexec >&-\nexec sleep 30\n").unwrap();
-        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-            .unwrap();
         let spec = SpawnSpec {
-            program: script,
+            program: crate::test_scripts::path("closed-stdout.sh"),
             cwd: std::env::temp_dir(),
             session_id: "S".into(),
             meta: crate::session_meta::SessionMeta::default(),
@@ -506,7 +500,6 @@ mod tests {
         assert!(matches!(err, RuntimeError::Closed { .. }), "{err:?}");
         assert!(started.elapsed() < Duration::from_secs(1));
         runtime.reap().await;
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[tokio::test]

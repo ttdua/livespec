@@ -12,6 +12,7 @@ test("defaults on first start", async () => {
     value: {
       projectsRoot: "/home/u/ls_projects",
       limits: { totalSessions: 8, shapingSessions: 2 },
+      reviewerIndependence: false,
     },
   });
 });
@@ -94,4 +95,37 @@ test("a failing ensure records the error on the span and rethrows it", async () 
   expect(s.tracer.errors.map((e) => (e instanceof Error ? e.message : String(e)))).toEqual([
     "invalid home: invalid settings: home: must be an absolute path",
   ]);
+});
+
+test("changed independence survives ensuring again", async () => {
+  const s = await setup();
+  await s.appSettings.change(1, { reviewerIndependence: true });
+  const again = await s.appSettings.ensure("/home/u");
+  expect(again.value.reviewerIndependence).toBe(true);
+});
+
+test("non-boolean independence is refused", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { reviewerIndependence: "yes" });
+  expect(!r.ok && r.error.code).toBe("invalid-settings");
+  expect(!r.ok && JSON.stringify(r.error.details)).toContain("settings.reviewerIndependence");
+});
+
+test("independence change is versioned and announced", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { reviewerIndependence: true });
+  expect(r.ok && r.value.version).toBe(2);
+  expect((await s.appSettings.history())[0]?.changed).toEqual(["reviewerIndependence"]);
+  expect(s.bus.published).toHaveLength(1);
+  expect(s.bus.published[0]).toMatchObject({
+    type: "app.settings-changed",
+    payload: { version: 2, changed: ["reviewerIndependence"] },
+  });
+});
+
+test("unchanged independence publishes nothing", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { reviewerIndependence: false });
+  expect(r.ok && r.value.version).toBe(1);
+  expect(s.bus.published).toEqual([]);
 });

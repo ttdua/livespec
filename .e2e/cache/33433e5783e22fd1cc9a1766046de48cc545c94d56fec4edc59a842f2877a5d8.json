@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:26.525Z",
+  "createdAt": "2026-12-14T06:10:14.587Z",
   "payload": {
     "actions": [
       {
@@ -48,7 +48,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Option B was already selected, Notes contains “my notes,” and pressing Escape closed the dialog; the page is now at /.",
+    "summary": "Selected Option B, entered “my notes” in Notes, and pressed Escape; the dialog closed and the app returned to /.",
     "startPath": "/?d=fixture:dr1",
     "endPath": "/",
     "goneAnchors": [
@@ -79,11 +79,10 @@
       },
       {
         "role": "radio",
-        "name": "Option B",
-        "states": ["checked"]
+        "name": "Option B"
       }
     ],
-    "endWaitMs": 12734,
+    "endWaitMs": 13505,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

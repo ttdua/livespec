@@ -29,7 +29,7 @@ same wave are independent of each other.
 - **Wave 6** (17): `user-journeys`, `workflow-packs`, `verify-runner`, `specs-export`, `forge-github`, `forge-gitea`, `decider-rules`, `mcp-library`, `forge-accounts-remote-ready`, `repo-workspace-remote-ready`, `web-remote-platform`, `inputs-remote-ready`, `references-remote-ready`, `durable-docs-remote-ready`, `model-pools-remote-ready`, `usage-remote-ready`, `project-settings-remote-ready`
 - **Wave 7** (5): `change-lifecycle`, `decider-system-one`, `role-prompts`, `session-pool`, `ui-shell-dialogs-remote-ready`
 - **Wave 8** (7): `shaping`, `requests`, `ui-connections-projects`, `ui-specs-view`, `ui-settings-pools`, `ui-usage`, `ui-settings-library`
-- **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`
+- **Wave 9** (7): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `ui-review-shaping-define`, `notifications`, `project-delete`
 - **Wave 10** (4): `review-findings`, `ui-chat`, `ui-review-plan-build`, `ui-timelines`
 - **Wave 11** (3): `mcp-tools-change`, `fix-loop`, `ship-and-merge`
 - **Wave 12** (3): `fix-without-spec-change`, `spec-init`, `ui-review-ship`
@@ -147,6 +147,7 @@ same wave are independent of each other.
 | `ui-usage` | 8 | Usage page and cost in the change dialog | `ui-shell-dialogs`, `usage-metrics`, `usage-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `notifications` | 9 | Desktop notifications and tab badge | `requests`, `app-daemon`, `user-journeys` |
 | `ui-settings-library` | 8 | Settings for workflow packs, skills and MCP servers, app and project level; app settings page editing config.toml (telemetry DSN, log level) | `ui-shell-dialogs`, `workflow-packs`, `skill-library`, `mcp-library`, `app-config`, `app-config-settings-view`, `project-settings-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `project-delete` | 9 | Delete a project from the project settings | `project-settings`, `repo-workspace`, `change-lifecycle`, `ui-settings-library`, `ui-connections-projects`, `user-journeys` |
 
 ### Module `platform`
 

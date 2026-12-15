@@ -1,9 +1,11 @@
 import { join } from "node:path";
+import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.ts";
+import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { changesMigrations } from "@livespec/changes";
-import type { AppConfig } from "@livespec/config";
+import type { AppConfig, ProcessInput } from "@livespec/config";
 import {
   createEventBus,
   systemClock,
@@ -21,19 +23,25 @@ import {
   createTeaLogins,
   forgeMigrations,
   type ForgeAdapters,
+  type GiteaForgeFactory,
+  type GithubForgeFactory,
   type KnownTokens,
 } from "@livespec/forge";
+import type { GitPort } from "@livespec/contracts";
+import type { ModelRegistry } from "@livespec/model-pools";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
-import { projectsMigrations } from "@livespec/projects";
+import { projectsMigrations, type ProjectService } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
 import { usageMigrations, type UsageReports } from "@livespec/usage";
 import type { Keychain } from "@livespec/mcp-library";
 import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
+import type { McpProbe, SecretSource } from "@livespec/mcp-library";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations } from "@livespec/shapings";
@@ -59,10 +67,25 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
 import { startRequests } from "./wire-requests.ts";
+import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+
+/** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
+export type UiAdapters = {
+  dialogItemSources?: DialogItemSources;
+  attention?: AttentionSource;
+  decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  /** Replaces the MCP secret source and/or probe. */
+  mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
+  /** Extra folders skill folder sources may read from, besides home. */
+  skillFolderRoots?: readonly string[];
+  specInit?: SpecInit;
+  decorateSettingsServices?: SettingsDecorators;
+};
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
 const APP_GIT_IDENTITY = {
@@ -91,20 +114,28 @@ export async function composeApp(
   config: AppConfig,
   deps: {
     home: string;
+    /** The input given to `loadAppConfig`; the settings service reads the same layers. */
+    input: ProcessInput;
     /** Process environment; the first source of MCP server variables. */
     env: Readonly<Record<string, string | undefined>>;
     /** Fallback source of MCP server variables; absent → the user keychain. */
     keychain?: Keychain;
     err?: (m: string) => void;
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
+    /** Absent → the real GitHub and Gitea forge factories. */
+    forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+    /** Absent → `GitCli`. */
+    git?: GitPort;
+    /** Absent → the Bun `git --version` probe. */
+    environment?: EnvironmentProbe;
+    /** Absent → pi's model catalog. */
+    modelRegistry?: ModelRegistry;
+    /** Applied where the project service is bound; absent → unchanged. */
+    wrapProjects?: (s: ProjectService) => ProjectService;
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
-    ui?: {
-      dialogItemSources?: DialogItemSources;
-      attention?: AttentionSource;
-      decorateUsageReports?: (reports: UsageReports) => UsageReports;
-    };
+    ui?: UiAdapters;
   },
 ): Promise<Scope> {
   const err = deps.err ?? processOutput.err;
@@ -173,26 +204,40 @@ export async function composeApp(
       logger,
       tracer: noopTracer,
       forge,
-      git: new GitCli({ env: APP_GIT_IDENTITY }),
+      git: deps.git ?? new GitCli({ env: APP_GIT_IDENTITY }),
+      environment: deps.environment ?? bunEnvironmentProbe,
       verify: new BunVerify(),
       linker: fsDependencyLinker,
       knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
       mcpLibrary: {
-        secrets: envThenKeychain({
-          env: deps.env,
-          keychain: deps.keychain ?? bunKeychain,
-          logger,
-        }),
+        secrets:
+          deps.ui?.mcpLibrary?.secrets ??
+          envThenKeychain({ env: deps.env, keychain: deps.keychain ?? bunKeychain, logger }),
+        ...(deps.ui?.mcpLibrary?.probe === undefined ? {} : { probe: deps.ui.mcpLibrary.probe }),
       },
       env: deps.env,
+      configSettings: lazyConfigSettings(deps.input, config.dataDir),
       agentTelemetryEnv: piAcpEnv(settings),
-      skills: { root: join(config.dataDir, "skills"), home: deps.home },
+      skills: {
+        root: join(config.dataDir, "skills"),
+        home: deps.home,
+        ...(deps.ui?.skillFolderRoots === undefined
+          ? {}
+          : { folderRoots: deps.ui.skillFolderRoots }),
+      },
+      ...(deps.forgeFactories === undefined ? {} : { forgeFactories: deps.forgeFactories }),
+      ...(deps.modelRegistry === undefined ? {} : { modelRegistry: deps.modelRegistry }),
+      ...(deps.wrapProjects === undefined ? {} : { wrapProjects: deps.wrapProjects }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
+      ...(deps.ui?.decorateSettingsServices === undefined
+        ? {}
+        : { decorateSettingsServices: deps.ui.decorateSettingsServices }),
       ...(deps.ui?.decorateUsageReports === undefined
         ? {}
         : { decorateUsageReports: deps.ui.decorateUsageReports }),

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-11T02:03:25.713Z",
+  "createdAt": "2026-12-14T06:10:43.900Z",
   "payload": {
     "actions": [
       {
@@ -24,7 +24,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Went back in browser history; the top dialog Fixture b1-spec closed and its parent Fixture b1 remains open at /?d=fixture:b1.",
+    "summary": "Went back in browser history; the top dialog changed from Fixture b1-spec to Fixture b1, leaving the parent dialog open at /?d=fixture:b1.",
     "startPath": "/?d=fixture%3Ab1&d=fixture%3Ab1-spec",
     "endPath": "/?d=fixture:b1",
     "endAnchors": [
@@ -88,7 +88,7 @@
         "name": "fixture Spec b1-spec open"
       }
     ],
-    "endWaitMs": 12417,
+    "endWaitMs": 13073,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

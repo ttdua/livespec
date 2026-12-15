@@ -11,6 +11,7 @@ export type ContextTrigger = { readonly kind: EffortTriggerKind; readonly text: 
 export type DeciderContext = {
   readonly targetMix: ModeTarget;
   readonly riskSignals: readonly string[];
+  readonly reviewerIndependence: boolean;
   readonly triggers: readonly ContextTrigger[];
 };
 
@@ -24,7 +25,12 @@ const isFiniteNumber = (n: unknown): n is number => typeof n === "number" && Num
 const EMPTY_MIX: ModeTarget = { basic: 0, broad: 0, deep: 0, frontierCap: 0 };
 
 function emptyContext(): DeciderContext {
-  return { targetMix: { ...EMPTY_MIX }, riskSignals: [], triggers: [] };
+  return {
+    targetMix: { ...EMPTY_MIX },
+    riskSignals: [],
+    reviewerIndependence: false,
+    triggers: [],
+  };
 }
 
 /** The latest triggers, each text cut to the max chars. */
@@ -54,6 +60,7 @@ export function encodeDeciderContext(context: DeciderContext): string {
   return JSON.stringify({
     targetMix: context.targetMix,
     riskSignals: context.riskSignals,
+    reviewerIndependence: context.reviewerIndependence,
     triggers: boundTriggers(context.triggers),
   });
 }
@@ -85,6 +92,7 @@ export function decodeDeciderContext(raw: string | undefined): DeciderContext {
   return {
     targetMix: { basic, broad, deep, frontierCap },
     riskSignals,
+    reviewerIndependence: top?.["reviewerIndependence"] === true,
     triggers: decodeTriggers(top?.["triggers"]),
   };
 }

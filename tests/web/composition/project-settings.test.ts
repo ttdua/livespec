@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { domainError, err, idOf, ok } from "@livespec/contracts";
 import { noopLogger } from "@livespec/contracts/fakes";
 import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
-import { projectSettingsOf } from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
+import {
+  appIndependenceOf,
+  projectSettingsOf,
+} from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
 
 const PROJECT = idOf("project", "p1");
 
@@ -48,5 +51,23 @@ describe("session pool project settings adapter", () => {
       frontier: false,
       allowTierDown: false,
     });
+  });
+});
+
+describe("session pool app settings adapter", () => {
+  test("appIndependenceOf returns the stored value", async () => {
+    const stored = (value: boolean) =>
+      appIndependenceOf({
+        get: async () => ({
+          version: 1,
+          value: {
+            projectsRoot: "/home/u/ls_projects",
+            limits: { totalSessions: 4, shapingSessions: 2 },
+            reviewerIndependence: value,
+          },
+        }),
+      });
+    expect(await stored(true).reviewerIndependence()).toBe(true);
+    expect(await stored(false).reviewerIndependence()).toBe(false);
   });
 });

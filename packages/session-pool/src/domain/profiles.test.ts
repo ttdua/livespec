@@ -35,10 +35,11 @@ describe("profileFor", () => {
 
   test("pi profile values", () => {
     expect(pi.reportedNames).toEqual(["pi-acp"]);
-    expect(pi.steering).toBe("hold");
+    expect(pi.steering).toBe("ext");
     expect(pi.usageSource).toBe("pi-meta");
     expect(pi.skillDelivery).toBe("flag");
     expect(pi.readOnly).toBe("exclude");
+    expect(pi.launch).toEqual({ label: "pi (pi-acp)", command: "pi-acp", args: [] });
     for (const r of SESSION_ROLES) {
       expect(pi.mode(r)).toBeUndefined();
       expect(pi.env(r)).toEqual({});
@@ -51,6 +52,11 @@ describe("profileFor", () => {
     expect(opencode.usageSource).toBe("usage");
     expect(opencode.skillDelivery).toBe("project-dir");
     expect(opencode.readOnly).toBe("permission");
+    expect(opencode.launch).toEqual({
+      label: "opencode (opencode acp)",
+      command: "opencode",
+      args: ["acp"],
+    });
     for (const r of SESSION_ROLES) expect(opencode.mode(r)).toBeUndefined();
   });
 
@@ -60,18 +66,30 @@ describe("profileFor", () => {
     expect(claude.usageSource).toBe("usage");
     expect(claude.skillDelivery).toBe("project-dir");
     expect(claude.readOnly).toBe("deny-list");
+    expect(claude.launch).toEqual({
+      label: "Claude (claude-agent-acp)",
+      command: "npx",
+      args: ["-y", "@agentclientprotocol/claude-agent-acp@0.117.1"],
+    });
     for (const r of SESSION_ROLES) {
       expect(claude.mode(r)).toBe("bypassPermissions");
       expect(claude.env(r)).toEqual({});
     }
   });
 
+  test("codex-acp selects the default profile, which holds", () => {
+    const codex = profileFor(agent("/usr/local/bin/codex-acp"));
+    expect(codex.name).toBe("default");
+    expect(codex.steering).toBe("hold");
+  });
+
   test("default profile values", () => {
     expect(other.reportedNames).toBe("any");
-    expect(other.steering).toBe("ext");
+    expect(other.steering).toBe("hold");
     expect(other.usageSource).toBe("usage");
     expect(other.skillDelivery).toBeUndefined();
     expect(other.readOnly).toBe("none");
+    expect(other.launch).toBeUndefined();
     expect(other.mode("reviewer")).toBeUndefined();
     expect(other.env("reviewer")).toEqual({});
     expect(other.sessionMeta(req({}))).toBeUndefined();
