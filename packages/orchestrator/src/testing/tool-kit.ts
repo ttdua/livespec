@@ -1,17 +1,11 @@
-import { idOf, type ProjectId } from "@livespec/contracts";
-import { createToolCalls, createToolRegistry, type SessionBinding } from "@livespec/mcp";
+import type { ProjectId } from "@livespec/contracts";
+import { createToolCalls, createToolRegistry } from "@livespec/mcp";
 import { RecordingAuditLog } from "@livespec/mcp/testing";
+import { orchestratorBinding } from "../runtime/tool-bridge.ts";
 import { createOrchestratorTools } from "../server/tools/index.ts";
 import { P1, setupOrchestrator } from "./testbed.ts";
 
-/** The binding the runtime builds for a tool call of project `projectId`. */
-export const orchestratorBinding = (projectId: ProjectId, taskId: string): SessionBinding => ({
-  sessionId: idOf("session", `orchestrator:${projectId}`),
-  projectId,
-  subject: { kind: "project", id: projectId },
-  role: "orchestrator",
-  taskId,
-});
+export { orchestratorBinding };
 
 /** The testbed plus the four orchestrator tools registered and called through `createToolCalls`. */
 export async function setupTools() {
