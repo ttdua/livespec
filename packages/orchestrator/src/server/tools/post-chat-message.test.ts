@@ -28,7 +28,7 @@ describe("post_chat_message", () => {
     const s = await setup();
     const r = await s.call("post_chat_message", { text: "hi", widgets: ["chg:c1"] });
     expect(r).toMatchObject({ outcome: "failed", code: "invalid-message" });
-    expect(JSON.stringify(r)).toContain("invalid-message");
+    expect(JSON.stringify(r)).toContain("widgets.0");
     expect(await s.chat.get(P1, "msg-1")).toBeUndefined();
   });
 
@@ -57,7 +57,7 @@ describe("post_chat_message", () => {
     expect((await s.chat.page(P1, { limit: 10 })).length).toBe(2);
   });
 
-  test("Reply to a user message takes its thread", async () => {
+  test("Reply to a user message keeps its reply target", async () => {
     const s = await setup();
     await s.user("question", "k1");
     const r = await s.call("post_chat_message", { text: "answer", replyTo: "msg-1" });

@@ -11,6 +11,8 @@ export const ProjectDoc = defineDoc<{ projectId: string; epoch: string }>({
   scope: "conversation",
   history: "latest",
   fork: "current",
+  // An empty `projectId` means the doc was never written: a conversation not made by this
+  // runtime (or one the loser of a creation race left); callers skip it, see `reconcile`.
   initial: () => ({ projectId: "", epoch: "" }),
   checkpointWhen: () => true,
 });

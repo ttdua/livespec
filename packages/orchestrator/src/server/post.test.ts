@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 
 let current: OrchestratorTestbed | undefined;
@@ -126,7 +125,6 @@ describe("posting a user message", () => {
         code(await s.service.postUserMessage({ projectId: P1, text: "a", key: "kk", ...extra })),
       ).toBe("invalid-message");
     }
-    expect(idOf("change", "c1")).toBe(c1);
   });
 });
 

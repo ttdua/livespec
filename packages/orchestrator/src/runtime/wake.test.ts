@@ -289,6 +289,26 @@ describe("unavailable model", () => {
     expect(await orchestratorTexts(k)).toEqual([unavailableText("no-credential")]);
   });
 
+  test("a wake with nothing pending configures the conversation and submits nothing", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    const wake = createWake({
+      source: k.model.source,
+      projects: k.projects,
+      chat: k.chat,
+      service: k.linked,
+      logger: k.logger,
+      tracer: k.tracer,
+      conversations: { conversationFor: (p) => k.runtime.conversationFor(p) },
+    });
+    await wake.wakeProject(P1);
+    const c = await conversationOf(k);
+    expect(await chatUserData(c)).toEqual([]);
+    expect((await c.agent(ctx)).model).toEqual({ provider: "faux", modelId: ROUTER_1 });
+    // A wake counts once the conversation took a message: none was taken.
+    expect((await k.chat.conversationOf(P1))?.wakes).toBe(0);
+  });
+
   test("App wiring before providers exist", async () => {
     kit = await setupRuntime({ source: unavailableModelSource });
     await kit.post("hello", "k1");

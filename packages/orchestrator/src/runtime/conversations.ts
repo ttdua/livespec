@@ -38,6 +38,11 @@ export function createConversations(deps: {
     return conversation;
   }
 
+  /**
+   * Two processes creating the first conversation of a project at once each create one: the first
+   * `saveConversation` wins and the loser's conversation stays in the pi file, ownerless and
+   * unreferenced (it holds no messages and is never woken). `serial` only orders one process.
+   */
   async function create(projectId: ProjectId): Promise<Conversation> {
     const created = await harness.createConversation(
       {

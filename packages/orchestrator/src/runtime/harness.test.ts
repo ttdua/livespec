@@ -13,6 +13,16 @@ import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/
 import { newMessage } from "../testing/repository-contract.ts";
 import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 
+/** Tool rounds the scripted run takes while the test writes to the app store. */
+const TOOL_ROUNDS = 6;
+/** Most app writes the test makes during the run. */
+const MAX_WRITES = 400;
+/** A write yields to the event loop every this many writes. */
+const YIELD_EVERY = 2;
+/** The run and the writes must finish within this many milliseconds. */
+const RUN_BUDGET_MS = 4000;
+const TEST_TIMEOUT_MS = 30_000;
+
 const EIGHT_TOOLS = [
   "get_status",
   "post_chat_message",
@@ -62,41 +72,44 @@ describe("orchestrator harness", () => {
     expect(await kit.chat.conversationOf(P1)).toBeDefined();
   });
 
-  test("App writes during a run do not block", async () => {
-    const rounds = 6;
-    const script: FauxResponseStep[] = [
-      ...Array.from({ length: rounds }, () =>
-        fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" }),
-      ),
-      fauxAssistantMessage("done"),
-    ];
-    kit = await setupRuntime({ script });
-    const k = kit;
-    const conversation = await k.runtime.conversationFor(P1);
-    await conversation.configure({ model: { provider: "faux", modelId: ROUTER_1 } }, ctx);
-    const started = performance.now();
-    const submission = await conversation.submit({ type: "input", content: "work" }, ctx);
-    const state = { running: true };
-    const run = submission.wait(ctx).finally(() => {
-      state.running = false;
-    });
-    const failures: unknown[] = [];
-    let writes = 0;
-    while (state.running && writes < 400) {
-      try {
-        await k.chat.insert(newMessage(`w${writes}`));
-        writes += 1;
-      } catch (error) {
-        failures.push(error);
-        break;
+  test(
+    "App writes during a run do not block",
+    async () => {
+      const script: FauxResponseStep[] = [
+        ...Array.from({ length: TOOL_ROUNDS }, () =>
+          fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" }),
+        ),
+        fauxAssistantMessage("done"),
+      ];
+      kit = await setupRuntime({ script });
+      const k = kit;
+      const conversation = await k.runtime.conversationFor(P1);
+      await conversation.configure({ model: { provider: "faux", modelId: ROUTER_1 } }, ctx);
+      const started = performance.now();
+      const submission = await conversation.submit({ type: "input", content: "work" }, ctx);
+      const state = { running: true };
+      const run = submission.wait(ctx).finally(() => {
+        state.running = false;
+      });
+      const failures: unknown[] = [];
+      let writes = 0;
+      while (state.running && writes < MAX_WRITES) {
+        try {
+          await k.chat.insert(newMessage(`w${writes}`));
+          writes += 1;
+        } catch (error) {
+          failures.push(error);
+          break;
+        }
+        if (writes % YIELD_EVERY === 0) await new Promise((resolve) => setImmediate(resolve));
       }
-      if (writes % 2 === 0) await new Promise((resolve) => setImmediate(resolve));
-    }
-    await run;
-    expect(failures).toEqual([]);
-    expect(writes).toBeGreaterThan(0);
-    expect(performance.now() - started).toBeLessThan(4000);
-  }, 30_000);
+      await run;
+      expect(failures).toEqual([]);
+      expect(writes).toBeGreaterThan(0);
+      expect(performance.now() - started).toBeLessThan(RUN_BUDGET_MS);
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   test("Conversation survives a restart", async () => {
     kit = await setupRuntime({

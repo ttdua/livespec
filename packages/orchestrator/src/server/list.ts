@@ -26,13 +26,12 @@ export async function listMessages(
     limit: limit.value + 1,
   });
   const messages = rows.slice(0, limit.value);
+  const userMessages = messages.filter((m) => m.author === "user");
   const records = await deps.routing.list(
     projectId,
-    messages.filter((m) => m.author === "user").map((m) => m.id),
+    userMessages.map((m) => m.id),
   );
-  const routed = new Map(
-    messages.filter((m) => m.author === "user").map((m, i) => [m.id, records[i]] as const),
-  );
+  const routed = new Map(userMessages.map((m, i) => [m.id, records[i]] as const));
   const entries = messages.map((message): ChatEntry => {
     const routing = routed.get(message.id);
     return routing === undefined ? { message } : { message, routing };

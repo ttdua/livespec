@@ -1,6 +1,6 @@
+import { dirname, join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
-import { dirname, join } from "node:path";
 import type { Conversation } from "@earendil-works/pi-durable";
 import type { ProjectId } from "@livespec/contracts";
 import {

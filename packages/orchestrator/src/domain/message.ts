@@ -84,7 +84,7 @@ function parseWidgets(raw: unknown): Result<readonly Reference[], DomainError<"i
   for (const [i, item] of raw.entries()) {
     const parsed = typeof item === "string" ? parseReference(item) : undefined;
     if (parsed === undefined || !parsed.ok) {
-      return invalid(`widgets.${i}`, "widget must be a reference");
+      return invalid(`widgets.${i}`, `widgets.${i} must be a reference`);
     }
     widgets.push(parsed.value);
   }
