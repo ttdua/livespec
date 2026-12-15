@@ -35,7 +35,7 @@ export async function forward(
     return err(domainError("change-closed", `change ${changeId} is closed`, { changeId }));
   }
   if (state.stage === "not-started") return appendAndRoute(deps, message, changeId, routing);
-  return enqueueInstruction(deps, message, changeId, state.mainSession, routing);
+  return enqueueInstruction(deps, message, changeId, state.mainSession);
 }
 
 async function enqueueInstruction(
@@ -43,7 +43,6 @@ async function enqueueInstruction(
   message: ChatMessage,
   changeId: ChangeId,
   knownSession: string | undefined,
-  _routing: ForwardRouting,
 ): Async<Forwarded, ServiceErrorCode> {
   const ensured =
     knownSession === undefined ? await deps.changes.ensureMainSession(changeId) : undefined;

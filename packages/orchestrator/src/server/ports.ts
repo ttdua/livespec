@@ -23,7 +23,7 @@ export type ServiceErrorCode =
   | InputErrorCode
   | RoutingErrorCode;
 
-export type ForwardRouting =
+export type RoutingStep =
   | { readonly kind: "record"; readonly raw: unknown }
   | { readonly kind: "redirect"; readonly messageId: string; readonly raw: unknown };
 
@@ -38,7 +38,7 @@ export interface ChangesPort {
     readonly projectId: ProjectId;
     readonly changeId: ChangeId;
     readonly note: string;
-    readonly routing: ForwardRouting;
+    readonly routing: RoutingStep;
   }): Async<
     RoutingRecord,
     ChangeErrorCode | "invalid-routing" | "already-routed" | "routing-not-found"
