@@ -26,9 +26,9 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 4.1 Tokens in `apps/web/src/lib/server/composition/tokens.ts` (`WaitingRequestsToken`, `BrowserFeedsToken`, `SystemProblemFeedToken`, `DesktopNotifierToken`, `DesktopNotificationsToken`) and `wire-notifications.ts` binding them; `WireAdapters` gains optional `desktopNotifier` and `systemProblems`; `AttentionSourceToken` defaults to `waitingAttention` over the requests service
-- [ ] 4.2 Notifier choice in `compose.ts` from `config.notifications.desktop`, `process.platform` (passed in, not read in the wiring) and `config.server.browser` with `spawnDetached`; `startNotifications(r)` app-start step next to `startRequests`, disposal stops it
-- [ ] 4.3 `tests/web/composition/notifications.test.ts`: "Default attention source reports nothing", "Attention source counts waiting requests", "Desktop notifications off binds a silent notifier", "Desktop notification service stops on dispose", "Default feed is silent", "Container from AppConfig" token list in `compose.test.ts`
+- [x] 4.1 Tokens in `apps/web/src/lib/server/composition/tokens.ts` (`WaitingRequestsToken`, `BrowserFeedsToken`, `SystemProblemFeedToken`, `DesktopNotifierToken`, `DesktopNotificationsToken`) and `wire-notifications.ts` binding them; `WireAdapters` gains optional `desktopNotifier` and `systemProblems`; `AttentionSourceToken` defaults to `waitingAttention` over the requests service
+- [x] 4.2 Notifier choice in `compose.ts` from `config.notifications.desktop`, `process.platform` (passed in, not read in the wiring) and `config.server.browser` with `spawnDetached`; `startNotifications(r)` app-start step next to `startRequests`, disposal stops it
+- [x] 4.3 `tests/web/composition/notifications.test.ts`: "Default attention source reports nothing", "Attention source counts waiting requests", "Desktop notifications off binds a silent notifier", "Desktop notification service stops on dispose", "Default feed is silent", "Container from AppConfig" token list in `compose.test.ts`
 
 ## 5. Live feed remote and browser UI
 

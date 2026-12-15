@@ -61,6 +61,7 @@
 | `WireAdapters` | modified | adds `desktopNotifier?: DesktopNotifier`, `systemProblems?: SystemProblemFeed`; `attention` absent → `waitingAttention` | no |
 | `composeApp` deps / `UiAdapters` | modified | `UiAdapters` adds `waitingRequests?: WaitingRequests`; compose passes `desktopNotifier` chosen by `desktopNotifierFor({ enabled: config.notifications.desktop, platform: deps.input.platform, … })` | no |
 | `startNotifications` | new | `(r: Resolver) => Promise<void>` app-start step after `startRequests` | no |
+| `DesktopNotificationsToken` value | new (deviation, internal) | `{ ready: Promise<void>; stop(): void }`. Reason: DI singleton factories are sync while `startDesktopNotifications` is async; `startNotifications` awaits `ready`, `stop()` waits for a pending start | no |
 | Fixture `seedWaitingRequest` | new | command `{ projectId: string; requestId: string; ask: string; whyNow: string; round?: number }` → `void`; publishes `request.opened` (`kind: "question"`) for the project | no (dev only) |
 | Journey seed helper | modified | `seedWaitingRequest(browser, row)` in `tests/journeys/support/seed.ts`; `SEED_ALLOWED` adds it | no |
 
