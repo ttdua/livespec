@@ -22,7 +22,11 @@ export interface RequestNotifier {
   forget(projectId: ProjectId): void;
 }
 
-type ProjectState = { seen: ReadonlySet<string>; chain: Promise<void>; seedFailed: boolean };
+type ProjectState = { seen: ReadonlySet<string>; chain: Promise<void>;
+  seedFailed: boolean;
+  /** Request ids passed to `notifyNew` not yet read after a seed; the re-seed leaves them unseen. */
+  pending: Set<string>;
+};
 
 export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
   const states = new Map<ProjectId, ProjectState>();
@@ -30,7 +34,9 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
   const stateOf = (projectId: ProjectId): ProjectState => {
     const existing = states.get(projectId);
     if (existing !== undefined) return existing;
-    const created: ProjectState = { seen: new Set(), chain: Promise.resolve(), seedFailed: false };
+    const created: ProjectState = { seen: new Set(), chain: Promise.resolve(), seedFailed: false,
+      pending: new Set(),
+    };
     states.set(projectId, created);
     return created;
   };
@@ -77,11 +83,14 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
   const reseed = (
     state: ProjectState,
     rows: readonly WaitingRequest[],
-    triggerId: string,
   ): void => {
-    if (!state.seedFailed) return;
+    if (!state.seedFailed) {
+      state.pending.clear();
+      return;
+    }
     state.seedFailed = false;
-    state.seen = new Set(rows.filter((r) => r.id !== triggerId).map(waitingKey));
+    state.seen = new Set(rows.filter((r) => !state.pending.has(r.id)).map(waitingKey));
+    state.pending.clear();
   };
 
   const seedRead = async (projectId: ProjectId, state: ProjectState): Promise<void> => {
@@ -93,14 +102,9 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
     }
   };
 
-  const diff = async (
-    projectId: ProjectId,
-    state: ProjectState,
-    announce: boolean,
-    triggerId = "",
-  ) => {
+  const diff = async (projectId: ProjectId, state: ProjectState, announce: boolean) => {
     const rows = await deps.waiting.list(projectId);
-    reseed(state, rows, triggerId);
+    reseed(state, rows);
     const { fresh, seen } = newlyWaiting(state.seen, rows);
     state.seen = seen;
     if (!announce || deps.feeds.active(projectId)) return;
@@ -109,8 +113,11 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
 
   return {
     seed: (projectId) => enqueue(projectId, "seed", (state) => seedRead(projectId, state)),
-    notifyNew: (projectId, eventId, requestId) =>
-      enqueue(projectId, eventId, (state) => diff(projectId, state, true, requestId)),
+    notifyNew: (projectId, eventId, requestId) => {
+      const state = stateOf(projectId);
+      state.pending.add(requestId);
+      return enqueue(projectId, eventId, (st) => diff(projectId, st, true));
+    },
     track: (projectId, eventId) =>
       enqueue(projectId, eventId, (state) => diff(projectId, state, false)),
     forget: (projectId) => {

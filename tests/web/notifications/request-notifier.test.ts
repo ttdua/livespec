@@ -43,3 +43,19 @@ test("track updates seen without notifying; a read failure is logged, not thrown
   };
   await t.notifier.notifyNew(p, "e3", "r1");
 });
+
+test("after a failed seed, back-to-back opens each notify once and older rows stay quiet", async () => {
+  const t = setup();
+  t.waiting.set(p, row("old"));
+  const list = t.waiting.list.bind(t.waiting);
+  t.waiting.list = async () => {
+    throw new Error("boom");
+  };
+  await t.notifier.seed(p);
+  t.waiting.list = list;
+  t.waiting.set(p, row("old"), row("A"), row("B"));
+  await Promise.all([t.notifier.notifyNew(p, "e1", "A"), t.notifier.notifyNew(p, "e2", "B")]);
+  expect(t.sent.map((n) => n.id)).toEqual(["A", "B"]);
+  await t.notifier.notifyNew(p, "e3", "A");
+  expect(t.sent.map((n) => n.id)).toEqual(["A", "B"]);
+});
