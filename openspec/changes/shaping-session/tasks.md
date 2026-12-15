@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `src/server/shaping-sessions.ts`: `ShapingSessionSource` port and `createShapingSessions(deps)` with `ensure(shapingId, { retry? })` serialised per Shaping, live/pending check, next generation, open or `replace`, failure cap of 3 counted on the trailing run of `failed` sessions with `warmUntil` null (spec `session-pool` › Shaping session source, Ensuring a Shaping session, Shaping session failure cap)
-- [ ] 2.2 Context Input: enqueue `instruction` with key `shaping:<id>:context:<session id>` unless a queued or delivered context Input of the Shaping is already on the session (spec › Shaping session context)
-- [ ] 2.3 `close(shapingId)` on the same per-Shaping chain as `ensure`: stop every pending or live session of the Shaping, any role; log and continue on failure (spec › Closing a Shaping's sessions)
-- [ ] 2.4 Export from `src/server/index.ts`; tests in `src/server/shaping-sessions.test.ts` over the existing pool test support
+- [x] 2.1 `src/server/shaping-sessions.ts`: `ShapingSessionSource` port and `createShapingSessions(deps)` with `ensure(shapingId, { retry? })` serialised per Shaping, live/pending check, next generation, open or `replace`, failure cap of 3 counted on the trailing run of `failed` sessions with `warmUntil` null (spec `session-pool` › Shaping session source, Ensuring a Shaping session, Shaping session failure cap)
+- [x] 2.2 Context Input: enqueue `instruction` with key `shaping:<id>:context:<session id>` unless a queued or delivered context Input of the Shaping is already on the session (spec › Shaping session context)
+- [x] 2.3 `close(shapingId)` on the same per-Shaping chain as `ensure`: stop every pending or live session of the Shaping, any role; log and continue on failure (spec › Closing a Shaping's sessions)
+- [x] 2.4 Export from `src/server/index.ts`; tests in `src/server/shaping-sessions.test.ts` over the existing pool test support
 
 ## 3. Shaping session request, brief and context (`apps/web` composition)
 
