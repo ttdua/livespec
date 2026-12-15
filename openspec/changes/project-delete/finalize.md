@@ -16,7 +16,7 @@
 - **Branch**: `change/project-delete`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`. `project-delete` was fast-forwarded into `change/project-delete` (`4201f33f..2af0ecb4`), and the branch is pushed to `origin`.
-- **PR URL**: no PR existed before finalize. The PR is opened in step 11 and its URL is recorded in the commit that follows this receipt.
+- **PR URL**: https://github.com/ttdua/livespec/pull/217. No PR existed before finalize, so it was opened in step 11 with the title `feat(project-delete): delete a project from its settings, refused while work is in progress (#169)`.
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: pending; updated after step 12.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/217#issuecomment-7739431745)
 
 ---
 
