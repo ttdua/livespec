@@ -3,9 +3,7 @@ import { statusText } from "../../../apps/web/src/lib/features/board/domain/stat
 
 test("a status repeated as its only reason shows once", () => {
   expect(statusText({ status: "ready", reasons: ["ready"] })).toBe("ready");
-  expect(statusText({ status: "investigating", reasons: ["investigating"] })).toBe(
-    "investigating",
-  );
+  expect(statusText({ status: "investigating", reasons: ["investigating"] })).toBe("investigating");
 });
 
 test("reasons follow the status with a separator", () => {
@@ -15,9 +13,7 @@ test("reasons follow the status with a separator", () => {
 });
 
 test("a different reason stays next to the status", () => {
-  expect(statusText({ status: "running", reasons: ["in progress"] })).toBe(
-    "running · in progress",
-  );
+  expect(statusText({ status: "running", reasons: ["in progress"] })).toBe("running · in progress");
 });
 
 test("empty parts are dropped", () => {
