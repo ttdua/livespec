@@ -16,6 +16,10 @@ export interface ChatStore {
   page(p: ProjectId, opts: { beforeSeq?: number; limit: number }): Promise<readonly ChatMessage[]>;
   /** Raises the submitted attempt of a message; never lowers it. */
   markSubmitted(p: ProjectId, id: string, attempt: number): Promise<void>;
+  /**
+   * The service marks at `routingAttempt(record)`, the attempt the resubmission uses; a stored
+   * redirect raises the attempt, so it clears the mark with no separate write (see `isHandedBack`).
+   */
   markHandedBack(p: ProjectId, id: string, attempt: number, at: Date): Promise<void>;
   /** True while the mark was made at `currentAttempt`; a redirect raises the attempt and so clears it. */
   isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;

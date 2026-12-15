@@ -55,18 +55,14 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
 
   return {
     async insert(m) {
-      const byKey = await db
-        .selectFrom("orchestrator_chat_messages")
-        .selectAll()
-        .where("project_id", "=", m.projectId)
-        .where("idempotency_key", "=", m.key)
-        .executeTakeFirst();
-      if (byKey !== undefined) {
-        const [message] = await withRefs(db, [byKey]);
-        if (message === undefined) throw new Error("unreachable: stored message vanished");
-        return { message, added: false };
-      }
-      const row = await db.transaction().execute(async (trx) => {
+      const { row, added } = await db.transaction().execute(async (trx) => {
+        const byKey = await trx
+          .selectFrom("orchestrator_chat_messages")
+          .selectAll()
+          .where("project_id", "=", m.projectId)
+          .where("idempotency_key", "=", m.key)
+          .executeTakeFirst();
+        if (byKey !== undefined) return { row: byKey, added: false };
         const next = await trx
           .selectFrom("orchestrator_chat_messages")
           .select(sql<number>`coalesce(max(seq), 0) + 1`.as("seq"))
@@ -94,11 +90,11 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
           .executeTakeFirstOrThrow();
         const refs = refValues(m, id);
         if (refs.length > 0) await trx.insertInto("orchestrator_chat_refs").values(refs).execute();
-        return inserted;
+        return { row: inserted, added: true };
       });
       const [message] = await withRefs(db, [row]);
       if (message === undefined) throw new Error("unreachable: stored message vanished");
-      return { message, added: true };
+      return { message, added };
     },
 
     async get(p, id) {

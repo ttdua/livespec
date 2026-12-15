@@ -49,6 +49,16 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect((await store.insert(newMessage("a", { projectId: P2 }))).added).toBe(true);
     });
 
+    test("concurrent inserts with the same key store one message", async () => {
+      const results = await Promise.all([
+        store.insert(newMessage("a")),
+        store.insert(newMessage("a")),
+      ]);
+      expect(results[0].message).toEqual(results[1].message);
+      expect(results.filter((r) => r.added)).toHaveLength(1);
+      expect(await store.page(P1, { limit: 10 })).toHaveLength(1);
+    });
+
     test("references and widgets are kept in order", async () => {
       const chips: Reference[] = [
         { kind: "change", id: "c1", version: 5 },
