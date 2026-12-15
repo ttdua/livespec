@@ -1,8 +1,6 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { resetFixture, seedBoard, type SeededBoard } from "./support/seed.ts";
-
-let board: SeededBoard;
+import { resetFixture, seedBoard } from "./support/seed.ts";
 
 beforeEach(async ({ app, browser }) => {
   await app.open("/");
@@ -10,7 +8,7 @@ beforeEach(async ({ app, browser }) => {
 });
 
 test("Changes list groups / Groups in flow order", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "flow-order");
+  const board = await seedBoard(browser, "flow-order");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByText("Not started (1)")).toBeVisible();
   await expect(screen.getByText("Define (1)")).toBeVisible();
@@ -26,14 +24,14 @@ test("Changes list groups / A change without a spec delta stays in its phase gro
   browser,
   screen,
 }) => {
-  board = await seedBoard(browser, "phases-only");
+  const board = await seedBoard(browser, "phases-only");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByText("Build (1)")).toBeVisible();
   await expect(screen.getByRole("link", /auth-refresh/)).toBeVisible();
 });
 
 test("Board group display / Empty groups are hidden", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "phases-only");
+  const board = await seedBoard(browser, "phases-only");
   await app.open(`/projects/${board.projectId}`);
   await expect(
     screen.getByText(/^(Not started|Define|Plan|Build|Review|Ship|Closed) \(/),
@@ -41,7 +39,7 @@ test("Board group display / Empty groups are hidden", async ({ app, browser, scr
 });
 
 test("Board group display / Closed is folded", async ({ app, agent, browser, screen }) => {
-  board = await seedBoard(browser, "closed");
+  const board = await seedBoard(browser, "closed");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByText("Closed (2)")).toBeVisible();
   await expect(screen.getByText("old-cache")).not.toBeVisible();
@@ -55,7 +53,7 @@ test("Closed outcome / Shipped and abandoned are told apart", async ({
   browser,
   screen,
 }) => {
-  board = await seedBoard(browser, "closed");
+  const board = await seedBoard(browser, "closed");
   await app.open(`/projects/${board.projectId}`);
   await agent.act("Unfold the Closed group");
   await expect(screen.getByRole("link", /old-cache/)).toContainText("Shipped");
@@ -63,7 +61,7 @@ test("Closed outcome / Shipped and abandoned are told apart", async ({
 });
 
 test("Change row details / Row shows every reason", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "reasons");
+  const board = await seedBoard(browser, "reasons");
   await app.open(`/projects/${board.projectId}`);
   const row = screen.getByRole("link", /auth-refresh/);
   await expect(row.getByRole("img", "Waiting for you")).toBeVisible();
@@ -74,7 +72,7 @@ test("Change row details / Row shows every reason", async ({ app, browser, scree
 });
 
 test("Board row links / Row opens the change page", async ({ app, agent, browser }) => {
-  board = await seedBoard(browser, "reasons");
+  const board = await seedBoard(browser, "reasons");
   await app.open(`/projects/${board.projectId}`);
   await agent.act("Click the row of change auth-refresh");
   const id = board.ids["auth-refresh"];
@@ -82,7 +80,7 @@ test("Board row links / Row opens the change page", async ({ app, agent, browser
 });
 
 test("Board row order / Waiting rows come first", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "ordering");
+  const board = await seedBoard(browser, "ordering");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByText("Define (3)")).toBeVisible();
   await expect(screen.getByRole("link", /(alpha|beta|gamma)/)).toHaveText([
@@ -98,18 +96,21 @@ test("Start from the board / User starts a ready change", async ({
   browser,
   screen,
 }) => {
-  board = await seedBoard(browser, "actions");
+  const board = await seedBoard(browser, "actions");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByText("Not started (3)")).toBeVisible();
   await agent.act("Click Start on the row per-ip-cap");
   await expect(screen.getByText("Not started (2)")).toBeVisible();
   await expect(screen.getByText("Define (3)")).toBeVisible();
+  await expect(screen.getByRole("button", "Start per-ip-cap")).toHaveCount(0);
+  await expect(screen.getByRole("button", "Pause per-ip-cap")).toBeVisible();
 });
 
 test("Start from the board / Blocked change offers no Start", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "actions");
+  const board = await seedBoard(browser, "actions");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByRole("link", /audit-log/)).toContainText("blocked");
+  await expect(screen.getByRole("link", /audit-log/)).toContainText("waits for old-dep");
   await expect(screen.getByRole("button", "Start audit-log")).toHaveCount(0);
   await expect(screen.getByRole("button", "Start per-ip-cap")).toBeVisible();
 });
@@ -120,7 +121,7 @@ test("Pause from the board / User pauses a running change", async ({
   browser,
   screen,
 }) => {
-  board = await seedBoard(browser, "actions");
+  const board = await seedBoard(browser, "actions");
   await app.open(`/projects/${board.projectId}`);
   await agent.act("Click Pause on the row search-index");
   await expect(screen.getByRole("link", /search-index/)).toContainText("paused");
@@ -128,7 +129,7 @@ test("Pause from the board / User pauses a running change", async ({
 });
 
 test("Pause from the board / A waiting change can be paused", async ({ app, browser, screen }) => {
-  board = await seedBoard(browser, "actions");
+  const board = await seedBoard(browser, "actions");
   await app.open(`/projects/${board.projectId}`);
   await expect(screen.getByRole("button", "Pause auth-refresh")).toBeVisible();
   await expect(screen.getByRole("button", "Start auth-refresh")).toHaveCount(0);
