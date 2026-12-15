@@ -82,6 +82,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "doc.delta-changed": { changeId, itemIds: [idOf("doc", "doc-1")] },
   "doc.locks-changed": { changeId },
   "session.activity": { sessionId: idOf("session", "session-1"), version: 3 },
+  "units.changed": { changeId, version: 3 },
   "project.clone-progress": {
     repo: { host: "h", owner: "o", name: "n" },
     phase: "receiving",
@@ -152,6 +153,7 @@ function describeType(e: DomainEvent): string {
     case "project.clone-progress":
     case "project.clone-finished":
     case "session.activity":
+    case "units.changed":
       return e.type;
     default:
       return assertNever(e);
@@ -206,8 +208,9 @@ describe("event catalog", () => {
       "project.clone-progress",
       "project.clone-finished",
       "session.activity",
+      "units.changed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(45);
+    expect(new Set(EVENT_TYPES).size).toBe(46);
   });
 
   test("Shaping lifecycle events", () => {
@@ -416,6 +419,14 @@ describe("event catalog", () => {
   test("one payload sample per type builds an event of that type", () => {
     const events = EVENT_TYPES.map((t) => build(t));
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
+  });
+
+  test("Units changed event", () => {
+    const e: DomainEvent = build("units.changed");
+    expect(e.type).toBe("units.changed");
+    const payload: EventPayloads["units.changed"] = { changeId, version: 3 };
+    expect(payload).toEqual({ changeId, version: 3 });
+    expect(EVENT_TYPES.at(-1)).toBe("units.changed");
   });
 
   test("session activity and requeued input payloads carry their fields", () => {
