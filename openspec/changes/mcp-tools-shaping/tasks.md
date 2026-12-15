@@ -25,8 +25,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 4.1 Allow kind `question` with a Shaping subject and no origin in `subjectProblem` (`packages/requests/src/domain/validate-request.ts`), other kinds unchanged (design D13)
-- [ ] 4.2 Tests: domain tests for a question about a Shaping and for Stuck and Define gate about a Shaping refused; a service test that the opened question is stored with asker and `request.opened` names the Shaping
+- [x] 4.1 Allow kind `question` with a Shaping subject and no origin in `subjectProblem` (`packages/requests/src/domain/validate-request.ts`), other kinds unchanged (design D13)
+- [x] 4.2 Tests: domain tests for a question about a Shaping and for Stuck and Define gate about a Shaping refused; a service test that the opened question is stored with asker and `request.opened` names the Shaping
 
 ## 5. Shaping agent tools (mcp-tools-shaping, package)
 
