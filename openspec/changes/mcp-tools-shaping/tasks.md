@@ -32,11 +32,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 5.1 Define the ports in `packages/mcp/src/shaping-ports.ts` (`ShapingStates`, `ShapingWrites`, `ShapingQuestions`, `ScoutSessions`, `MessageAcknowledgements`, plan Contracts) and export them from the root entry
-- [ ] 5.2 In-memory fakes in `packages/mcp/src/testing/shaping-ports.ts`, exported from `@livespec/mcp/testing`
-- [ ] 5.3 State check in `packages/mcp/src/tools/shaping-state.ts` (design D2) with tests for every reason and order, plus a repository test in `tests/repo` that feeds every Shaping stage to it and to `checkRecording` of `@livespec/shapings` and compares
-- [ ] 5.4 `createShapingAgentTools(ports)` in `packages/mcp/src/tools/shaping-agent.ts`: the six tools with strict schemas, issue messages for `failed` (design D3), per-item `record_findings` (D5), brief mapping (D6), question mapping (D7), scout dispatch (D8), acknowledgement (D9), progress
-- [ ] 5.5 Tests in `packages/mcp/src/tools/shaping-agent.test.ts` for every `mcp-tools-shaping` scenario at port level; extend `tests/repo/mcp-guard.test.ts` so the root entry imports no workflow package
+- [x] 5.1 Define the ports in `packages/mcp/src/shaping-ports.ts` (`ShapingStates`, `ShapingWrites`, `ShapingQuestions`, `ScoutSessions`, `MessageAcknowledgements`, plan Contracts) and export them from the root entry
+- [x] 5.2 In-memory fakes in `packages/mcp/src/testing/shaping-ports.ts`, exported from `@livespec/mcp/testing`
+- [x] 5.3 State check in `packages/mcp/src/tools/shaping-state.ts` (design D2) with tests for every reason and order, plus a repository test in `tests/repo` that feeds every Shaping stage to it and to `checkRecording` of `@livespec/shapings` and compares
+- [x] 5.4 `createShapingAgentTools(ports)` in `packages/mcp/src/tools/shaping-agent.ts`: the six tools with strict schemas, issue messages for `failed` (design D3), per-item `record_findings` (D5), brief mapping (D6), question mapping (D7), scout dispatch (D8), acknowledgement (D9), progress
+- [x] 5.5 Tests in `packages/mcp/src/tools/shaping-agent.test.ts` for every `mcp-tools-shaping` scenario at port level; extend `tests/repo/mcp-guard.test.ts` so the root entry imports no workflow package
 
 ## 6. Composition wiring (mcp-tools-shaping, app)
 
