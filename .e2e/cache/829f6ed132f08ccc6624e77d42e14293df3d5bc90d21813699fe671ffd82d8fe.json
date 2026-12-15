@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-15T03:53:11.135Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Pause search-index\" in \"search-index\"",
+        "target": {
+          "role": "button",
+          "name": "Pause search-index",
+          "text": "Pause",
+          "within": "search-index"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/board-changes.journey.ts::Pause%20from%20the%20board%20%2F%20User%20pauses%20a%20running%20change",
+      "targetId": "web",
+      "instructionDigest": "df4eff9cf893719d00f39264fa445540af3f38d7f64e18e44544cf458db8cdcd",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Pause for search-index. The board now shows search-index as paused.",
+    "startPath": "/projects/a695aa00-fa87-468c-be96-9a1af09f9966",
+    "endPath": "/projects/a695aa00-fa87-468c-be96-9a1af09f9966",
+    "endAnchors": [
+      {
+        "text": "paused · paused"
+      },
+      {
+        "role": "listitem",
+        "name": "search-index paused · paused just now"
+      },
+      {
+        "role": "link",
+        "name": "search-index paused · paused just now"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "running · in progress"
+      },
+      {
+        "role": "button",
+        "name": "Pause search-index",
+        "text": "Pause"
+      },
+      {
+        "role": "listitem",
+        "name": "search-index running · in progress just now Pause search-index"
+      },
+      {
+        "role": "link",
+        "name": "search-index running · in progress just now"
+      }
+    ],
+    "endWaitMs": 12770,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
