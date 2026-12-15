@@ -24,6 +24,8 @@ Deviations from the canonical closeout (AGENTS.md worktree rules, approved by th
 
 ---
 
+Conflict resolution after the PR opened: `origin/main` gained the orchestrator (#213) and project-delete (#217) changes, which conflicted in `composition/wire.ts` and `composition/wire-mcp.ts`. Merge commit `1da02144` keeps main's orchestrator tools, project-status reader, `orchestratorDbPath` and `ProjectHoldersToken`, and resolves `read_forge` through `ProjectForgeToken` (main's re-added `a.projectForge ?? unavailableProjectForge` fallback dropped, as this change specifies). `openspec/specs/composition-root/spec.md` is unchanged on main, so the delta still applies; `openspec validate --strict` passes.
+
 ## Workspace
 
 - **Worktree**: `/Users/naicoi/Projects/oss/livespec.project-forge-wiring`
@@ -47,7 +49,7 @@ Deviations from the canonical closeout (AGENTS.md worktree rules, approved by th
 
 ## Tests
 
-- **Baseline status at finish**: `passing` — `bun run test` on the merged feature branch head `3b18d3b1`: exit 0, 6498 pass, 0 fail (the full `bun run check` also passed at the same tree during verify)
+- **Baseline status at finish**: `passing` — after the main merge `1da02144`: `bun run check` exit 0, 6757 pass, 0 fail. Before it: `bun run test` on the merged feature branch head `3b18d3b1`: exit 0, 6498 pass, 0 fail (the full `bun run check` also passed at the same tree during verify)
 
 ---
 
