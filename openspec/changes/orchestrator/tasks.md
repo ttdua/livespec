@@ -10,8 +10,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add `recordInUnit(deps, unit, raw)` and `redirectInUnit(deps, unit, projectId, messageId, raw)` to `packages/inputs/src/server/routing-log.ts`, sharing the rules and `message.routed` event of `record`/`redirect`, recording the event on the caller's unit; export them from `packages/inputs/src/index.ts`
-- [ ] 2.2 Tests: in-unit record and redirect commit and roll back with the caller's transaction and publish only after commit
+- [x] 2.1 Add `recordInUnit(deps, unit, raw)` and `redirectInUnit(deps, unit, projectId, messageId, raw)` to `packages/inputs/src/server/routing-log.ts`, sharing the rules and `message.routed` event of `record`/`redirect`, recording the event on the caller's unit; export them from `packages/inputs/src/index.ts`
+- [x] 2.2 Tests: in-unit record and redirect commit and roll back with the caller's transaction and publish only after commit
 
 ## 3. Orchestrator package skeleton, domain and storage
 
