@@ -14,7 +14,7 @@ import * as commands from "./commands.ts";
 import type { ShapingsServiceDeps } from "./deps.ts";
 import * as reads from "./reads.ts";
 
-export type { ShapingDetail, ShapingRow } from "./reads.ts";
+export type { ListedSource, ShapingDetail, ShapingRow } from "./reads.ts";
 
 export type ShapingsService = {
   open(input: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;

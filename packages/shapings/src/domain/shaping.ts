@@ -1,4 +1,5 @@
 import type {
+  CapabilityTag,
   ChangeId,
   DomainError,
   Priority,
@@ -7,10 +8,13 @@ import type {
   ShapingId,
 } from "@livespec/contracts";
 
+/** Optional text of one source version and the capability tags it suggests. */
+type SourceExtras = Readonly<{ content?: string; tags?: readonly CapabilityTag[] }>;
+
 export type ShapingSource =
-  | Readonly<{ kind: "issue"; number: number; version: string; title: string }>
-  | Readonly<{ kind: "message"; messageId: string; version: string }>
-  | Readonly<{ kind: "reference"; ref: string; version: string }>;
+  | (Readonly<{ kind: "issue"; number: number; version: string; title: string }> & SourceExtras)
+  | (Readonly<{ kind: "message"; messageId: string; version: string }> & SourceExtras)
+  | (Readonly<{ kind: "reference"; ref: string; version: string }> & SourceExtras);
 
 export type RelatedIssue = Readonly<{
   number: number;

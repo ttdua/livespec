@@ -33,6 +33,27 @@ describe("validateOpen", () => {
     const r = validateOpen({ projectId: "p1", title: "T", sources: [{ ...source, version: " " }] });
     expect(paths(r)).toEqual(["sources.0.version"]);
   });
+  test("content and tags are accepted", () => {
+    const withExtras = {
+      ...source,
+      content: "Limit requests per IP",
+      tags: ["backend", "security-review"],
+    };
+    const r = validateOpen({ projectId: "p1", title: "T", sources: [withExtras] });
+    expect(r.ok && r.value.sources[0]).toEqual(withExtras);
+  });
+  test("invalid content and tags list every issue", () => {
+    const bad = { ...source, content: "x".repeat(20_001), tags: ["backend", "cooking", "backend"] };
+    expect(paths(validateOpen({ projectId: "p1", title: "T", sources: [bad] }))).toEqual([
+      "sources.0.content",
+      "sources.0.tags.1",
+      "sources.0.tags.2",
+    ]);
+  });
+  test("empty content is refused", () => {
+    const r = validateOpen({ projectId: "p1", title: "T", sources: [{ ...source, content: "" }] });
+    expect(paths(r)).toEqual(["sources.0.content"]);
+  });
   test("message and reference sources", () => {
     const r = validateOpen({
       projectId: "p1",
