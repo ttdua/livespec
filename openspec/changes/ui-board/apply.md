@@ -19,7 +19,7 @@
 ## Commits
 
 - **Range**: `02ba77e0..HEAD` on `ui-board` (HEAD is the commit that adds this receipt)
-- **Count**: 35, including lane merges, this receipt and its update
+- **Count**: 37, including lane merges, the receipt and its updates
 
 ---
 
@@ -33,6 +33,8 @@
 ## Contract deviations
 
 - **`BoardList` props** (internal): the `kind` prop was dropped. It was unused, because every row already carries its own `kind`. Found in the Task 5 review.
+- **`boardActionSchema`** (internal): tightened to a strict object with id-shaped strings (the `parseId` rule), as a user-approved follow-up after the final review.
+- **`apps/web` dev seed `seedProjectsOn`** (internal, not a plan contract): waits 2 ms between adds. This fixes the pre-existing flaky journey "Project list / Projects are listed" (a random id ordering ties on `created_at`). It is cherry-picked from `fix/project-list-order` (`e7c17e51`) so this branch's journey replay is stable.
 - **Board live token** (internal; affects `Board.version`, `BoardService.version`, `boardTokens`, `isStale`, the new `BoardStamps`/`BoardStampsToken`):
   - **Before:** the token was `<boardVersion>.<shapingsVersion>#<tick>`, with a per-stream tick.
   - **After:** the token is one per-project stamp, `<epoch>.<count>`. It is counted by a singleton subscribed to `BOARD_EVENTS`, read before the rows by `getBoard`, and yielded on change by `watchBoard`. `isStale(boardVersion, token)` is now `token !== boardVersion`.
