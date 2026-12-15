@@ -7,7 +7,7 @@
 
 **Change**: `notifications`
 **Finalized at**: `2026-12-15 13:55`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,21 +15,21 @@
 
 - **Branch**: `change/notifications`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (pushed; no PR existed before finalize)
-- **PR URL**: `N/A until the PR is created after the push`
+- **Final state**: `pr-open` (pushed; PR created at finalize, none existed before)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/204`
 
 ---
 
 ## Workspace
 
 - **Worktree**: `/Users/naicoi/Projects/oss/livespec.notifications` (branch `notifications`, merged into `change/notifications` with `--ff-only` at `1cb826e2`)
-- **Cleanup**: `preserved (pending user decision)`. The worktree holds the never-committed SDD workspace `.superpowers/sdd/plan`, about 680 KB of ledger, briefs, reports and review packages. It is removed with `wt remove notifications` once the user decides what to do with those files. The worktree is a Worktrunk sibling directory, not one under `.worktrees/`.
+- **Cleanup**: `removed`. The user chose to keep the never-committed SDD workspace (`.superpowers/sdd/plan`: ledger, briefs, reports and review packages), so it was moved to `.superpowers/sdd/notifications-plan` in the main checkout (git-ignored) before `wt remove notifications`.
 
 ---
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/204#issuecomment-7726425554)
 
 ---
 
@@ -48,11 +48,11 @@
     - `bun run check`: exit 0, 5924 pass / 0 fail, typecheck 0 errors, build OK.
     - `bun run test:e2e`: 114 passed.
     - `bun run test:journeys:replay`: first run 104/105, with `connections-projects.journey.ts` › "Project list / Projects are listed" failing on row order. Re-run: 105/105 passed, 139 replayed.
-  - The flaky journey is untouched by this change: no diff in `packages/projects`, the projects feature, `seed-projects.ts` or the journey file. Run alone 5 times, it failed once. The probable cause is that `seedProjects` adds both projects within the same millisecond, so `list()` falls back to ordering by random `id`. A follow-up issue is opened.
-- **Manual desktop check (verify W3, macOS)**: the real `osascript` notifier showed the `livespec` dialog for an ask starting with `-e`. The user clicked `Open`, and the notifier passed `http://127.0.0.1:4310/projects/p-1?d=request:r-7` to the browser opener (`button returned:Open, gave up:false`). Linux `notify-send` is not exercised here; it is tracked in a follow-up issue together with verify W2.
+  - The flaky journey is untouched by this change: no diff in `packages/projects`, the projects feature, `seed-projects.ts` or the journey file. Run alone 5 times, it failed once. The probable cause is that `seedProjects` adds both projects within the same millisecond, so `list()` falls back to ordering by random `id`. Follow-up: #203.
+- **Manual desktop check (verify W3, macOS)**: the real `osascript` notifier showed the `livespec` dialog for an ask starting with `-e`. The user clicked `Open`, and the notifier passed `http://127.0.0.1:4310/projects/p-1?d=request:r-7` to the browser opener (`button returned:Open, gave up:false`). Linux `notify-send` is not exercised here; it is tracked in #202 together with verify W2.
 
 ---
 
 ## Next step
 
-Push `change/notifications`, then decide on the PR. After the PR code review, run `/opsx-archive` on this feature branch (commits land here) and push the archive commits to update the PR. Then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI); that single merge lands the implementation and the archive into main.
+Wait for the code review of PR #204. After approval, run `/opsx-archive` on this feature branch (commits land here) and push the archive commits to update the PR. Then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI); that single merge lands the implementation and the archive into main.
