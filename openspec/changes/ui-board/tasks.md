@@ -39,10 +39,10 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 `hooks/use-board.svelte.ts`: `getBoard` + `watchBoard`, refresh when stale (like `use-specs.svelte.ts`), one 60 s clock tick, `start`/`pause` with `.updates(getBoard(id).withOverride(markPending(...)), watchBoard(id))` and per-row error message
-- [ ] 5.2 Components `BoardList`, `BoardGroup` (`<details>`), `BoardRow` (link, waiting dot with label, references, status line, time, actions outside the link), `StatusLine`; component tests where logic exists
-- [ ] 5.3 Replace `routes/projects/[project]/+page.svelte` and `shapings/+page.svelte` with the board views; add placeholder routes `changes/[change]/+page.svelte` and `shapings/[shaping]/+page.svelte`
-- [ ] 5.4 `features/board/index.ts` exports; `bun run typecheck` and `bun run lint` clean
+- [x] 5.1 `hooks/use-board.svelte.ts`: `getBoard` + `watchBoard`, refresh when stale (like `use-specs.svelte.ts`), one 60 s clock tick, `start`/`pause` with `.updates(getBoard(id).withOverride(markPending(...)), watchBoard(id))` and per-row error message
+- [x] 5.2 Components `BoardList`, `BoardGroup` (`<details>`), `BoardRow` (link, waiting dot with label, references, status line, time, actions outside the link), `StatusLine`; component tests where logic exists
+- [x] 5.3 Replace `routes/projects/[project]/+page.svelte` and `shapings/+page.svelte` with the board views; add placeholder routes `changes/[change]/+page.svelte` and `shapings/[shaping]/+page.svelte`
+- [x] 5.4 `features/board/index.ts` exports; `bun run typecheck` and `bun run lint` clean
 
 ## 6. Dev fixture and seeds
 
