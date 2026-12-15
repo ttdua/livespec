@@ -60,6 +60,6 @@ Blocked by: 6
 
 Blocked by: 7
 
-- [ ] 8.1 `units-adapters.ts`: `ChangeFacts` (changes repository and pack flows), `ChangeSpec`, `PlanLimits`, `PlanGates`, `UnitWorkspace`, `VerifyRuns`, `BuildModeAdvisor`, `UnitRequests`, default `UnitReviews` (design D12)
-- [ ] 8.2 `wire-units.ts`, tokens, migrations in `compose.ts` and in the web test supports that list migrations, the units exit check before the passed exit checks, event subscriptions started with the app and removed on disposal, `unit` item source in the projector; `unitReviews` in `AppAdapters` (spec composition-root: Composition root)
-- [ ] 8.3 Composition tests: units migrations on an old data directory, unit exit check bound, unit item source feeds the index, leaving plan locks the plan
+- [x] 8.1 `units-adapters.ts`: `ChangeFacts` (changes repository and pack flows), `ChangeSpec`, `PlanLimits`, `PlanGates`, `UnitWorkspace`, `VerifyRuns`, `BuildModeAdvisor`, `UnitRequests`, default `UnitReviews` (design D12)
+- [x] 8.2 `wire-units.ts`, tokens, migrations in `compose.ts` and in the web test supports that list migrations, the units exit check before the passed exit checks, event subscriptions started with the app and removed on disposal, `unit` item source in the projector; `unitReviews` in `AppAdapters` (spec composition-root: Composition root)
+- [x] 8.3 Composition tests: units migrations on an old data directory, unit exit check bound, unit item source feeds the index, leaving plan locks the plan
