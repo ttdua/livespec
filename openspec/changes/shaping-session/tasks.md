@@ -28,7 +28,7 @@ Blocked by: 1, 2
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Bind Shaping sessions in a new `wire-shaping-sessions.ts`: handlers start work without awaiting it; subscribe `shaping.activated`, `session.ended` (`exited`/`failed`, role `shaping`, subject Shaping), `shaping.approved`, `shaping.declined`; log failures by ids and error name; release on dispose (spec `composition-root` › Shaping sessions wiring)
-- [ ] 4.2 `startShapingSessions(scope)` in `compose.ts` after `startSessions`: ensure with retry every active Shaping of every project (spec › Shaping sessions at start)
-- [ ] 4.3 Composed-container tests (fixture app with scripted agent sessions): activation opens one session with the context Input and the brief at launch; queued activation; approve/decline closes; agent exit replaces with generation 2; restart opens no second; start opens a missing one; disposed container ignores events
-- [ ] 4.4 Run `bun run check`
+- [x] 4.1 Bind Shaping sessions in a new `wire-shaping-sessions.ts`: handlers start work without awaiting it; subscribe `shaping.activated`, `session.ended` (`exited`/`failed`, role `shaping`, subject Shaping), `shaping.approved`, `shaping.declined`; log failures by ids and error name; release on dispose (spec `composition-root` › Shaping sessions wiring)
+- [x] 4.2 `startShapingSessions(scope)` in `compose.ts` after `startSessions`: ensure with retry every active Shaping of every project (spec › Shaping sessions at start)
+- [x] 4.3 Composed-container tests (fixture app with scripted agent sessions): activation opens one session with the context Input and the brief at launch; queued activation; approve/decline closes; agent exit replaces with generation 2; restart opens no second; start opens a missing one; disposed container ignores events
+- [x] 4.4 Run `bun run check`
