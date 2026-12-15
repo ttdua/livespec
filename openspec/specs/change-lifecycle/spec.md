@@ -329,11 +329,15 @@ Every command that changes a change SHALL append timeline rows in the same trans
 - **THEN** the timeline holds `phase-entered` rows for define 1, plan 1, build 1, a `phase-returned` row for define 2 with its reason, and a `phase-entered` row for plan 2, in that order
 
 ### Requirement: Change list read
-`listChanges(projectId)` SHALL return every change of the project in one call, ordered by creation time then id, each with its name, priority, `dependsOn`, `followUpOf`, stage (`not-started`, `started` or `closed`, with the close outcome), pin, current phase and iteration, paused flag, derived status and every reason, and its creation, start and close times. It MUST read the change rows with a fixed number of queries and call each status signal source once per call, whatever the number of changes; there SHALL be no per-change status read. An unknown project returns an empty list.
+`listChanges(projectId)` SHALL return every change of the project in one call, ordered by creation time then id, each with its name, priority, `dependsOn`, `followUpOf`, stage (`not-started`, `started` or `closed`, with the close outcome), pin, current phase and iteration, paused flag, derived status and every reason, its creation, start and close times, and its last update time `updatedAt` (the time of its latest timeline row). It MUST read the change rows with a fixed number of queries and call each status signal source once per call, whatever the number of changes; there SHALL be no per-change status read. An unknown project returns an empty list.
 
 #### Scenario: One call, every status
 - **WHEN** a project has 1 change and then 20 changes and `listChanges` is called each time
 - **THEN** each change carries its status and reasons, and both calls make the same number of repository queries and one call per signal source
+
+#### Scenario: Last update time
+- **WHEN** a change is created at 10:00, started at 10:05 and paused at 10:20, and another change is created at 10:10 with no later row
+- **THEN** `listChanges` returns `updatedAt` 10:20 for the first and 10:10 for the second
 
 ### Requirement: Board version
 Each project SHALL have a board version, starting at 0, increased by exactly 1 in every transaction that appends at least one timeline row of the project (each such transaction records a change event), and readable in one call. A refused command that appends no row MUST NOT change it.

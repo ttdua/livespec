@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-15T03:58:35.863Z",
+  "createdAt": "2026-12-15T07:59:43.790Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked github.com/acme/demo in the project list. The project opened at /projects/21c01532-67ed-41ca-b578-a1101dd433ce and shows “2 waiting for you”; the document title is “(2) livespec”.",
+    "summary": "The project link opened successfully. The project page shows “2 waiting for you,” and the document title carries the waiting count as “(2) livespec”.",
     "startPath": "/",
-    "endPath": "/projects/21c01532-67ed-41ca-b578-a1101dd433ce",
+    "endPath": "/projects/3c4ebacc-7253-4cbd-b63b-227631ec7d4b",
     "endAnchors": [
       {
         "role": "heading",
@@ -55,7 +55,7 @@
         "name": "Specs"
       },
       {
-        "text": "Changes is not available yet."
+        "text": "No changes yet."
       },
       {
         "role": "document",
@@ -94,7 +94,7 @@
         "name": "Main"
       }
     ],
-    "endWaitMs": 13523,
+    "endWaitMs": 10098,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

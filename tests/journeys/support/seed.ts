@@ -159,6 +159,34 @@ export async function seedSettings(
   return v.parse(seededSettingsSchema, JSON.parse(json));
 }
 
+const seededBoardSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type BoardScenario =
+  | "flow-order"
+  | "phases-only"
+  | "closed"
+  | "ordering"
+  | "reasons"
+  | "actions"
+  | "shapings"
+  | "count"
+  | "missing-pack";
+
+export type SeededBoard = v.InferOutput<typeof seededBoardSchema>;
+
+/** Seeds one board scenario (`acme/board-<scenario>`); `ids` maps row names to ids. */
+export async function seedBoard(
+  browser: Browser,
+  scenario: BoardScenario,
+  count?: number,
+): Promise<SeededBoard> {
+  const arg = count === undefined ? { scenario } : { scenario, count };
+  return v.parse(seededBoardSchema, await callFixture(browser, "seedBoard", arg));
+}
+
 /** Stores a waiting request through the fixture and announces it as opened. */
 export async function seedWaitingRequest(
   browser: Browser,

@@ -64,6 +64,29 @@ describe("Change list read", () => {
   });
 });
 
+describe("Change list read / Last update time", () => {
+  test("Last update time", async () => {
+    const h = await setup();
+    const at = (hour: number, minute: number) =>
+      h.clock.set(new Date(Date.UTC(2026, 11, 20, hour, minute)));
+    at(10, 0);
+    const first = await create(h, "first");
+    at(10, 5);
+    must(await h.service.start(first.id, "user"));
+    at(10, 20);
+    must(await h.service.pause(first.id, "user"));
+    at(10, 10);
+    const second = await create(h, "second");
+    const rows = await h.service.listChanges(P1);
+    expect(rows.find((r) => r.id === first.id)?.updatedAt).toEqual(
+      new Date(Date.UTC(2026, 11, 20, 10, 20)),
+    );
+    expect(rows.find((r) => r.id === second.id)?.updatedAt).toEqual(
+      new Date(Date.UTC(2026, 11, 20, 10, 10)),
+    );
+  });
+});
+
 describe("Status reasons and derived status", () => {
   test("Signals and the change both give reasons", async () => {
     const h = await setup();

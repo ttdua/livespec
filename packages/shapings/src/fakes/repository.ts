@@ -122,6 +122,16 @@ export function inMemoryShapingRepositories(): () => ShapingRepository {
     async timeline(id) {
       return (steps.get(id) ?? []).toSorted((a, b) => a.seq - b.seq);
     },
+    async approvedBriefs(projectId) {
+      return [...shapings.values()]
+        .filter((s) => s.projectId === projectId)
+        .toSorted(byOpened)
+        .flatMap((s) =>
+          s.brief !== undefined && s.state.stage === "approved"
+            ? [{ id: s.id, brief: s.brief, outcome: s.state.outcome }]
+            : [],
+        );
+    },
     async bumpVersion(projectId) {
       const next = (boards.get(projectId) ?? 0) + 1;
       boards.set(projectId, next);

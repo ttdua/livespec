@@ -152,6 +152,20 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       ]);
     });
 
+    test("lastStepAt returns the latest step time per change of the project", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      await repo.insert(changeOf("b", "beta"));
+      await repo.insert(changeOf("c", "gamma", { projectId: idOf("project", "p2") }));
+      await repo.insert(changeOf("d", "delta"));
+      await repo.appendSteps([step("a", 1, "created", 100), step("a", 2, "started", 300)]);
+      await repo.appendSteps([step("b", 1, "created", 200)]);
+      await repo.appendSteps([step("c", 1, "created", 900)]);
+      const last = await repo.lastStepAt(P1);
+      expect(last.size).toBe(2);
+      expect(last.get(id("a"))).toEqual(new Date(300));
+      expect(last.get(id("b"))).toEqual(new Date(200));
+    });
+
     test("bumpBoard starts at 1 from 0", async () => {
       expect(await repo.board(P1)).toBe(0);
       expect(await repo.bumpBoard(P1)).toBe(1);

@@ -1,4 +1,11 @@
-import type { Async, ProjectId, ShapingId, Span, SpanAttributes } from "@livespec/contracts";
+import type {
+  Async,
+  ChangeId,
+  ProjectId,
+  ShapingId,
+  Span,
+  SpanAttributes,
+} from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { Actor, Shaping, ShapingErrorCode, ShapingStep } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
@@ -28,6 +35,7 @@ export type ShapingsService = {
   listShapings(projectId: ProjectId): Promise<readonly reads.ShapingRow[]>;
   timeline(id: ShapingId): Promise<readonly ShapingStep[]>;
   shapingsVersion(projectId: ProjectId): Promise<number>;
+  changeIssues(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, readonly number[]>>;
 };
 
 export function createShapingsService<DB extends ShapingsDb>(
@@ -66,6 +74,8 @@ export function createShapingsService<DB extends ShapingsDb>(
     listShapings: (projectId) =>
       read("listShapings", { "project.id": projectId }, () => reads.listShapings(deps, projectId)),
     timeline: (id) => read("timeline", { "shaping.id": id }, () => reads.timeline(deps, id)),
+    changeIssues: (projectId) =>
+      read("changeIssues", { "project.id": projectId }, () => reads.changeIssues(deps, projectId)),
     shapingsVersion: (projectId) =>
       read("shapingsVersion", { "project.id": projectId }, () =>
         reads.shapingsVersion(deps, projectId),

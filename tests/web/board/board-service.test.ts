@@ -1,0 +1,83 @@
+import { afterEach, expect, test } from "bun:test";
+import type { ProjectId } from "@livespec/contracts";
+import type { ChangesService } from "@livespec/changes";
+import type { ShapingsService } from "@livespec/shapings";
+import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import { createBoardStamps } from "../../../apps/web/src/lib/features/board/server/board-stamps.ts";
+import { createBoardService } from "../../../apps/web/src/lib/features/board/server/board.service.ts";
+import {
+  P1,
+  create,
+  setupChanges,
+  type Harness as ChangesHarness,
+} from "../../../packages/changes/src/server/test-support.ts";
+import {
+  setupShapings,
+  type Harness as ShapingsHarness,
+} from "../../../packages/shapings/src/server/test-support.ts";
+
+let ch: ChangesHarness | undefined;
+let sh: ShapingsHarness | undefined;
+
+afterEach(async () => {
+  await ch?.dispose();
+  await sh?.dispose();
+  ch = undefined;
+  sh = undefined;
+});
+
+async function build(rows: number) {
+  ch = await setupChanges();
+  sh = await setupShapings();
+  for (let i = 0; i < rows; i++) await create(ch, `change-${i}`);
+  const calls = { listChanges: 0, listShapings: 0, changeIssues: 0 };
+  const log: string[] = [];
+  const changes: Pick<ChangesService, "listChanges"> = {
+    listChanges: (p) => {
+      calls.listChanges++;
+      log.push("listChanges");
+      return ch!.service.listChanges(p);
+    },
+  };
+  const shapings: Pick<ShapingsService, "listShapings" | "changeIssues"> = {
+    listShapings: (p) => {
+      calls.listShapings++;
+      return sh!.service.listShapings(p);
+    },
+    changeIssues: (p) => {
+      calls.changeIssues++;
+      return sh!.service.changeIssues(p);
+    },
+  };
+  const bus = new InMemoryEventBus();
+  const stamps = createBoardStamps(bus, "e");
+  const stamped = {
+    stamp: (p: ProjectId) => {
+      log.push("stamp");
+      return stamps.stamp(p);
+    },
+  };
+  return { service: createBoardService({ changes, shapings, stamps: stamped }), calls, log, bus };
+}
+
+for (const rows of [1, 20]) {
+  test(`Board read / One and twenty rows: ${rows} row(s) make one call per source`, async () => {
+    const { service, calls } = await build(rows);
+    const board = await service.read(P1);
+    expect(board.changes.flatMap((g) => g.rows)).toHaveLength(rows);
+    expect(calls).toEqual({ listChanges: 1, listShapings: 1, changeIssues: 1 });
+  });
+}
+
+test("read carries the event stamp of the project", async () => {
+  const { service } = await build(1);
+  const board = await service.read(P1);
+  expect(board.version).toBe("e.0");
+  expect(await service.version(P1)).toBe("e.0");
+});
+
+test("the stamp is read before any list", async () => {
+  const { service, log } = await build(1);
+  await service.read(P1);
+  expect(log.indexOf("stamp")).toBeLessThan(log.indexOf("listChanges"));
+});

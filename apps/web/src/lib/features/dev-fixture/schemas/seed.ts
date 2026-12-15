@@ -78,6 +78,43 @@ export const seedProjectsSchema = object({
   ),
 });
 
+export const BOARD_SCENARIOS = [
+  "flow-order",
+  "phases-only",
+  "closed",
+  "ordering",
+  "reasons",
+  "actions",
+  "shapings",
+  "count",
+  "missing-pack",
+] as const;
+
+export const seedBoardSchema = object({
+  scenario: picklist(BOARD_SCENARIOS),
+  count: optional(pipe(number(), integer(), minValue(1), maxValue(100))),
+});
+
+export const setBoardSignalSchema = object({
+  projectId: text,
+  changeId: optional(text),
+  shapingId: optional(text),
+  reasons: pipe(
+    array(
+      object({
+        code: picklist(["open-request", "external-wait", "system-problem", "work-queued"]),
+        detail: optional(text),
+      }),
+    ),
+    maxLength(10),
+  ),
+});
+
+export const addBoardChangeSchema = object({
+  projectId: text,
+  name: pipe(string(), regex(/^[a-z0-9]+(-[a-z0-9]+)*$/), maxLength(60)),
+});
+
 export const seedWaitingRequestSchema = object({
   projectId: pipe(string(), minLength(1)),
   requestId: pipe(string(), minLength(1), maxLength(64)),

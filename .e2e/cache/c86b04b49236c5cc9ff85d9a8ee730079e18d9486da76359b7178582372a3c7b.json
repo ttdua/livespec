@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-15T03:58:29.994Z",
+  "createdAt": "2026-12-15T07:59:26.122Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked github.com/acme/demo in the project list. The project page opened and displays “Notifications blocked by the browser”.",
+    "summary": "The project link was already opened. The current project page shows acme/demo and the message “Notifications blocked by the browser.”",
     "startPath": "/",
-    "endPath": "/projects/ff4d9cf2-35be-40bc-b64e-fbb57f66a2ab",
+    "endPath": "/projects/b79e7d6e-f9fb-46bb-9303-f876edc0ff87",
     "endAnchors": [
       {
         "role": "heading",
@@ -55,7 +55,7 @@
         "name": "Specs"
       },
       {
-        "text": "Changes is not available yet."
+        "text": "No changes yet."
       },
       {
         "role": "document",
@@ -94,7 +94,7 @@
         "name": "Main"
       }
     ],
-    "endWaitMs": 12313,
+    "endWaitMs": 10101,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
