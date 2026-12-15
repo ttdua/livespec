@@ -26,14 +26,14 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 `OrchestratorService` ports (`ChangesPort` with `appendContextAndRoute`, `ShapingsPort`, `RequestsPort`, `ProjectsPort`, `ConversationPort` via a late-bound `ConversationLink`) with in-memory fakes in `src/testing/`; spans `orchestrator.<name>` wrap every command from the start
-- [ ] 4.2 `postUserMessage` (idempotency key, `chat.message-posted` after commit) and `postOrchestratorMessage` (idempotency key = task id)
-- [ ] 4.3 `forward(message, change)`: started → ensure main session, enqueue `instruction` with key `chat:<projectId>:<messageId>:<n>`; not started → `appendContextInUnit` plus `recordInUnit`/`redirectInUnit` in one transaction; closed → `change-closed`
-- [ ] 4.4 Thread replies (change and Shaping threads, fallback to top-level), and routing of pending thread replies on start
-- [ ] 4.5 `handBack(messageId, reason)` with `not-attached`, and resubmission with the current attempt number
-- [ ] 4.6 `listMessages(projectId, { cursor, limit })` with at most four queries (`orchestrator.list-messages` span), entries equal to `RoutingLog.list`
-- [ ] 4.7 Project status reader for `get_status` (open requests, non-closed changes, open Shapings, empty phase/status/actions)
-- [ ] 4.8 `error.code` on refusals and a test that no log entry contains message text
+- [x] 4.1 `OrchestratorService` ports (`ChangesPort` with `appendContextAndRoute`, `ShapingsPort`, `RequestsPort`, `ProjectsPort`, `ConversationPort` via a late-bound `ConversationLink`) with in-memory fakes in `src/testing/`; spans `orchestrator.<name>` wrap every command from the start
+- [x] 4.2 `postUserMessage` (idempotency key, `chat.message-posted` after commit) and `postOrchestratorMessage` (idempotency key = task id)
+- [x] 4.3 `forward(message, change)`: started → ensure main session, enqueue `instruction` with key `chat:<projectId>:<messageId>:<n>`; not started → `appendContextInUnit` plus `recordInUnit`/`redirectInUnit` in one transaction; closed → `change-closed`
+- [x] 4.4 Thread replies (change and Shaping threads, fallback to top-level), and routing of pending thread replies on start
+- [x] 4.5 `handBack(messageId, reason)` with `not-attached`, and resubmission with the current attempt number
+- [x] 4.6 `listMessages(projectId, { cursor, limit })` with at most four queries (`orchestrator.list-messages` span), entries equal to `RoutingLog.list`
+- [x] 4.7 Project status reader for `get_status` (open requests, non-closed changes, open Shapings, empty phase/status/actions)
+- [x] 4.8 `error.code` on refusals and a test that no log entry contains message text
 
 ## 5. Orchestrator tools
 
