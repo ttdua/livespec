@@ -33,7 +33,13 @@ impl AdapterProcess {
     /// Spawn with a scrubbed environment: only `extra` vars are set and
     /// PATH points nowhere, so discovery can only see `PI_ACP_PI_BIN`.
     pub fn spawn(extra: &[(&str, &str)]) -> Self {
+        Self::spawn_with_args(&[], extra)
+    }
+
+    /// As [`spawn`](Self::spawn), with command-line `args` (e.g. `--runtime pig`).
+    pub fn spawn_with_args(args: &[&str], extra: &[(&str, &str)]) -> Self {
         let mut child = Command::new(ADAPTER_BIN)
+            .args(args)
             .env_clear()
             .env("PATH", "/nonexistent-pi-acp-test")
             // Test-only knob: skip /opt/homebrew and /usr/local probing.

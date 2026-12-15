@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::mcp_bridge::{BridgeEntry, MCP_SERVERS_ENV, serialize_env};
+use crate::runtime_kind::Runtime;
 use crate::session_meta::SessionMeta;
 use crate::telemetry;
 
@@ -20,6 +21,8 @@ pub struct EnvOverrides {
 /// Everything needed to spawn one `pi --mode rpc` process.
 #[derive(Debug, Clone)]
 pub struct SpawnSpec {
+    /// Which runtime `program` is; only error wording depends on it.
+    pub runtime: Runtime,
     pub program: PathBuf,
     pub cwd: PathBuf,
     pub session_id: String,
@@ -92,6 +95,7 @@ mod tests {
 
     fn spec() -> SpawnSpec {
         SpawnSpec {
+            runtime: Runtime::Pi,
             program: "/usr/bin/pi".into(),
             cwd: "/work".into(),
             session_id: "S".into(),

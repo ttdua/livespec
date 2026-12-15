@@ -15,11 +15,13 @@ use uuid::Uuid;
 use crate::discovery::{self, DiscoveryError};
 use crate::launch::SpawnSpec;
 use crate::rpc::{codes, parse_params};
+use crate::runtime_kind::Runtime;
 use crate::session::{self, OpenRequest, Session, session_not_found};
 use crate::sessions::Sessions;
 use crate::sink::{Outbound, SessionSink};
 
 pub struct Adapter {
+    runtime: Runtime,
     outbound_tx: Option<Outbound>,
     outbound_rx: Option<mpsc::UnboundedReceiver<Value>>,
     /// Discovery result; the version check runs once in `initialize`.
@@ -31,9 +33,10 @@ pub struct Adapter {
 }
 
 impl Adapter {
-    pub fn new(pi: Result<PathBuf, DiscoveryError>) -> Self {
+    pub fn new(runtime: Runtime, pi: Result<PathBuf, DiscoveryError>) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
         Self {
+            runtime,
             pi,
             version_check: None,
             outbound_tx: Some(tx),
@@ -114,7 +117,9 @@ impl Adapter {
     async fn ensure_supported_pi(&mut self) -> Result<PathBuf, DiscoveryError> {
         let path = self.pi.clone()?;
         if self.version_check.is_none() {
-            let outcome = discovery::check_version(&path).await.map(|_| ());
+            let outcome = discovery::check_version(self.runtime, &path)
+                .await
+                .map(|_| ());
             self.version_check = Some(outcome);
         }
         match &self.version_check {
@@ -180,7 +185,7 @@ impl Adapter {
         // only run, when `initialize` was skipped) for a valid request.
         let validated = session::validate_open(request, |k| std::env::var(k).ok())?;
         let program = self.ensure_supported_pi().await?;
-        Ok(validated.into_spec(program))
+        Ok(validated.into_spec(self.runtime, program))
     }
 
     async fn spawn_session(&self, session_id: &str, spec: SpawnSpec) -> Result<Session, AcpError> {
