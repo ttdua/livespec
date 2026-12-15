@@ -16,7 +16,7 @@
 - **Branch**: `change/project-forge-wiring`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/218` (created at finalize step 11; no spec pre-review PR existed)
 
 Deviations from the canonical closeout (AGENTS.md worktree rules, approved by the user):
 - The feature branch recorded in apply.md, `feat/project-forge-wiring`, was renamed to `change/project-forge-wiring` to match the repository's PR head convention (`change/<name>`).
@@ -33,7 +33,7 @@ Deviations from the canonical closeout (AGENTS.md worktree rules, approved by th
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` until a PR is opened
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/218#issuecomment-7740674754)
 
 ---
 
