@@ -215,7 +215,7 @@ export async function getSpecsFailure(
           : undefined;
       if (typeof fn !== "function") throw new Error("missing getSpecs");
       try {
-        await Reflect.apply(fn, undefined, [{ projectId: call.id, leaseId: "e2e-status" }]);
+        await Reflect.apply(fn, undefined, [call.id]);
         return null;
       } catch (e: unknown) {
         const field = (name: string): unknown =>
@@ -425,7 +425,7 @@ export async function newlyWaitingStatus(page: Page, projectId: string): Promise
       const fn: unknown = Reflect.get(Object(loaded), "newlyWaiting");
       if (typeof fn !== "function") throw new Error("newlyWaiting is not exported");
       try {
-        await Reflect.apply(fn, undefined, [call.id]);
+        await Reflect.apply(fn, undefined, [{ projectId: call.id, leaseId: "e2e-status" }]);
         return 0;
       } catch (cause) {
         const status: unknown = Reflect.get(Object(cause), "status");
