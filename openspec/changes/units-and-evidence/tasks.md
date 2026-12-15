@@ -30,10 +30,10 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Ports in `packages/units/src/server/ports.ts`: `UnitRepository`, `ChangeFacts`, `ChangeSpec`, `PlanLimits`, `PlanGates`, `UnitWorkspace`, `VerifyRuns`, `BuildModeAdvisor`, `UnitRequests`, `UnitReviews` (design D12)
-- [ ] 4.2 In-memory repository and a fake of every port in `src/fakes/`
-- [ ] 4.3 Repository contract suite in `src/testing/` run against the fake
-- [ ] 4.4 SQLite migrations (module `units`) and Kysely repository in `src/store/`, passing the same suite (Units persistence and tracing)
+- [x] 4.1 Ports in `packages/units/src/server/ports.ts`: `UnitRepository`, `ChangeFacts`, `ChangeSpec`, `PlanLimits`, `PlanGates`, `UnitWorkspace`, `VerifyRuns`, `BuildModeAdvisor`, `UnitRequests`, `UnitReviews` (design D12)
+- [x] 4.2 In-memory repository and a fake of every port in `src/fakes/`
+- [x] 4.3 Repository contract suite in `src/testing/` run against the fake
+- [x] 4.4 SQLite migrations (module `units`) and Kysely repository in `src/store/`, passing the same suite (Units persistence and tracing)
 
 ## 5. Units service: commands and plan
 
