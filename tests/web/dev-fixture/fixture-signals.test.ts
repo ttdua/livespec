@@ -5,8 +5,9 @@ import { countingBoard } from "../../../apps/web/src/lib/features/dev-fixture/se
 import { createFixtureGates } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-gates.ts";
 import { createFixtureSessions } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-sessions.ts";
 
-const fixtureMainSessions = createFixtureSessions();
 import { createFixtureSignals } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-signals.ts";
+
+const fixtureMainSessions = createFixtureSessions();
 
 const P1 = idOf("project", "p1");
 const P2 = idOf("project", "p2");
