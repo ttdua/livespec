@@ -2,7 +2,7 @@
 
 **Change**: `ui-board`
 **Finalized at**: `2026-12-15 13:58`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/ui-board`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; see PR comment below)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/205`
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`. To be updated if a PR is opened in step 11.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/205#issuecomment-7726855898)
 
 ---
 
@@ -46,7 +46,7 @@
 
 ## Next step
 
-Wait for the PR code review (the logic pre-review has already happened). After approval:
+Wait for the PR review. After approval:
 1. Run `/opsx-archive` on this feature branch, so the archive commits land here.
 2. Push the archive commits to update the PR.
 3. Merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands both the implementation and the archive in `main`.
