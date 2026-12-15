@@ -140,6 +140,17 @@ const triggersOf = (app: Scope, session: SessionId) =>
     .where("session_id", "=", session)
     .execute();
 
+/** Whether every stored trigger with this id has an outcome; a settled id is never asked again. */
+const settled = async (app: Scope, triggerId: string) => {
+  const rows = await app
+    .resolve(StoreToken)
+    .selectFrom("session_effort_triggers")
+    .select("outcome")
+    .where("trigger_id", "=", triggerId)
+    .execute();
+  return rows.length > 0 && rows.every((r) => r.outcome !== null);
+};
+
 /** Effort requests (decisions) made for one trigger id; the transport itself retries a failure. */
 const decisionsFor = async (app: Scope, triggerId: string) =>
   (
@@ -162,7 +173,7 @@ describe("milestones through the session pool", () => {
       { kind: "phase", trigger_id: `change:${changeId}:phase:plan:1` },
     ]);
     await until(() => calls.count > 0, "decider call");
-    await Bun.sleep(300);
+    await until(() => settled(app, `change:${changeId}:phase:plan:1`), "trigger settled");
     expect(await decisionsFor(app, `change:${changeId}:phase:plan:1`)).toBe(1);
   }, 20_000);
 
@@ -182,14 +193,16 @@ describe("milestones through the session pool", () => {
     }
     expect(await triggersOf(app, session)).toHaveLength(1);
     await until(() => calls.count > 0, "decider call");
-    await Bun.sleep(300);
+    await until(() => settled(app, req.key), "triggers settled");
     expect(await decisionsFor(app, req.key)).toBe(1);
     const inputs = await app.resolve(InputQueueToken).list({ sessionId: session });
     expect(inputs.filter((i) => i.idempotencyKey === req.key)).toHaveLength(1);
   }, 20_000);
 
   test("Input without a trigger keeps the queue path", async () => {
-    const { app, session } = await setup();
+    const { app, changeId, session } = await setup();
+    const inputs = await app.resolve(InputQueueToken).list({ sessionId: session });
+    expect(inputs.map((i) => i.idempotencyKey)).toContain(`change:${changeId}:context`);
     expect(await triggersOf(app, session)).toEqual([]);
   }, 20_000);
 
