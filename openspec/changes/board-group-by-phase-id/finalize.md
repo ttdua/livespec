@@ -10,8 +10,8 @@
 
 - **Branch**: `ui-board`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; PR status below)
-- **PR URL**: `N/A` (no PR for `ui-board` at finalize; see PR comment)
+- **Final state**: `pr-open`. The feature branch was pushed, then PR #207 was opened at the finalize prompt.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/207`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/207#issuecomment-7730836343)
 
 ---
 
@@ -53,4 +53,4 @@
 
 ## Next step
 
-Wait for PR code review once a PR is opened. After approval, run `/opsx-archive` on `ui-board`; the archive also rewords the `ui-board` Purpose line. Push the archive commits, then merge the PR. Follow-up debt: ttdua/livespec#206.
+Wait for code review of PR #207. After approval, run `/opsx-archive` on `ui-board`; the archive also rewords the `ui-board` Purpose line. Push the archive commits, then merge the PR. Follow-up debt: ttdua/livespec#206.
