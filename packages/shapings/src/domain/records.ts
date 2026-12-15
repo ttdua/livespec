@@ -126,6 +126,9 @@ const progressProblem = (trimmed: string): string | undefined =>
         ? `must be at most ${MAX_PROGRESS_LENGTH} characters`
         : undefined;
 
+const invalidProgress = (message: string): Decision =>
+  err(invalidShaping([{ path: "text", message }]));
+
 /** One-line progress note an agent leaves on the timeline; allowed while the brief is in review. */
 export function decideRecordProgress(shaping: Shaping, text: string, f: Facts): Decision {
   const refused = checkProgressState(shaping);
@@ -136,6 +139,3 @@ export function decideRecordProgress(shaping: Shaping, text: string, f: Facts): 
   const next = advance(shaping, f, {});
   return ok({ shaping: next, steps: [makeStep(next, "progress", f, trimmed)], events: [] });
 }
-
-const invalidProgress = (message: string): Decision =>
-  err(invalidShaping([{ path: "text", message }]));

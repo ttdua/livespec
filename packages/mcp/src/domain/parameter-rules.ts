@@ -113,6 +113,7 @@ function lenientInList(list: unknown, path: string): string | undefined {
   return undefined;
 }
 
+// `prefixItems`, `patternProperties`, `not` and `if/then/else` are not walked: Valibot's JSON Schema output does not emit them.
 function lenient(schema: unknown, path: string): string | undefined {
   if (!isRecord(schema)) return undefined;
   if (schema["type"] === "object" && schema["additionalProperties"] !== false) return path;

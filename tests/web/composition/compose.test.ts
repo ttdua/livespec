@@ -576,6 +576,10 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
       [],
     );
+    const columns = await app
+      .resolve(StoreToken)
+      .executeQuery(rawQuery("pragma table_info(inputs)"));
+    expect(columns.rows.map((c) => (c as { name: string }).name)).toContain("ack_line");
   });
 
   test("Data directory from before the mcplibrary migrations", async () => {
