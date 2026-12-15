@@ -1867,6 +1867,30 @@ describe("Shaping agent tools in the app", () => {
     await t.done();
   });
 
+  test("Scout enqueue failure closes the scout", async () => {
+    const t = await start();
+    const pool = t.app.resolve(SessionPoolToken);
+    const caller = await pool.open({
+      role: "shaping",
+      subject: { kind: "shaping", id: t.shapingId },
+      cwd: "/w",
+      work: { kind: "shaping" },
+      generation: 1,
+      taskId: `shaping:${t.shapingId}`,
+      projectId: t.projectId,
+    });
+    if (!caller.ok) throw new Error(caller.error.code);
+    const bound = { ...t.binding, sessionId: caller.value };
+    // A blank task passes the tool schema but the input queue refuses it.
+    const failed = await t.call("dispatch_subagent", { task: "   " }, bound);
+    expect(failed).toMatchObject({ outcome: "failed", code: "invalid-input" });
+    const scouts = (
+      await sqliteSessionRepository(t.app.resolve(StoreToken)).listByStates(["closed"])
+    ).filter((s) => s.role === "scout");
+    expect(scouts).toHaveLength(1);
+    await t.done();
+  });
+
   test("No tool text in logs", async () => {
     const logger = recordingLogger();
     const t = await start({ logger });

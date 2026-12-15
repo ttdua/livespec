@@ -7,6 +7,7 @@ import { validateFindings, type ShapingSignals } from "@livespec/shapings";
 import {
   IdGeneratorToken,
   InputQueueToken,
+  LoggerToken,
   RequestsToken,
   SessionPoolToken,
   ShapingsToken,
@@ -107,7 +108,14 @@ function scoutsOf(r: Resolver): ShapingAgentPorts["scouts"] {
         text: req.task,
         idempotencyKey: `scout-task:${opened.value}`,
       });
-      return queued.ok ? ok({ sessionId: opened.value }) : queued;
+      if (queued.ok) return ok({ sessionId: opened.value });
+      const closed = await pool.close(opened.value);
+      r.resolve(LoggerToken).warn("scout task not enqueued; scout closed", {
+        sessionId: opened.value,
+        code: queued.error.code,
+        closeCode: closed.ok ? "closed" : closed.error.code,
+      });
+      return queued;
     },
   };
 }
