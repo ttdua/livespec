@@ -48,7 +48,7 @@ Blocked by: none
 
 Blocked by: 3, 5
 
-- [ ] 6.1 `packages/session-pool/src/acp/smoke/support.ts`: `SmokeName` gains `"PIG"`; a helper that returns `PATH` without directories holding `node`; `support.test.ts` covers the skip reason for `SMOKE_PIG_COMMAND` (spec session-pool › Agent smoke tests › PiG smoke test without PiG)
-- [ ] 6.2 `agents.smoke.test.ts`: the `PIG` case uses the `pig` profile, the Node-free `PATH`, `PI_ACP_PIG_BIN` resolved beforehand, a stub stdio MCP server on the first session and a prompt to call its tool, and checks the stub log, usage on both turns and the reviewer leaving no file (spec session-pool › Agent smoke tests; design D6)
-- [ ] 6.3 `packages/session-pool/README.md` and root `AGENTS.md` smoke line: `PIG` in `SMOKE_<AGENT>_*`, build `pi-acp` and the bridge first, PiG agent directory with a non-TS provider
-- [ ] 6.4 Run `bun run check`, `cargo test --workspace`, `go test ./...`; then run the PiG smoke test and `PI_ACP_REAL_PIG=1` test against a real PiG 0.9.5 and record the outcome (pass, or the reason they could not run) in the apply receipt
+- [x] 6.1 `packages/session-pool/src/acp/smoke/support.ts`: `SmokeName` gains `"PIG"`; a helper that returns `PATH` without directories holding `node`; `support.test.ts` covers the skip reason for `SMOKE_PIG_COMMAND` (spec session-pool › Agent smoke tests › PiG smoke test without PiG)
+- [x] 6.2 `agents.smoke.test.ts`: the `PIG` case uses the `pig` profile, the Node-free `PATH`, `PI_ACP_PIG_BIN` resolved beforehand, a stub stdio MCP server on the first session and a prompt to call its tool, and checks the stub log, usage on both turns and the reviewer leaving no file (spec session-pool › Agent smoke tests; design D6)
+- [x] 6.3 `packages/session-pool/README.md` and root `AGENTS.md` smoke line: `PIG` in `SMOKE_<AGENT>_*`, build `pi-acp` and the bridge first, PiG agent directory with a non-TS provider
+- [x] 6.4 Run `bun run check`, `cargo test --workspace`, `go test ./...`; then run the PiG smoke test and `PI_ACP_REAL_PIG=1` test against a real PiG 0.9.5 and record the outcome (pass, or the reason they could not run) in the apply receipt
