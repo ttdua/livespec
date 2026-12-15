@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const orchestratorMigrations: ModuleMigrations = {
   module: "orchestrator",
   migrations: {
-    "202612150100_orchestrator_create_tables": {
+    "202612260000_orchestrator_create_tables": {
       up: async (trx) => {
         await sql`
           create table orchestrator_chat_messages (
@@ -52,7 +52,7 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
-    "202612150200_orchestrator_pending_scope_decisions": {
+    "202612260001_orchestrator_pending_scope_decisions": {
       up: async (trx) => {
         await sql`
           create table orchestrator_pending_scope_decisions (

@@ -7,11 +7,13 @@ import {
   unavailableStatusReader,
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
+import { createOrchestratorTools } from "@livespec/orchestrator/server";
 import { singleton, type Registry } from "@livespec/di";
 import {
   ClockToken,
   LoggerToken,
   McpHandlerToken,
+  OrchestratorToken,
   ReferenceSearchToken,
   SessionTokensToken,
   StoreToken,
@@ -19,9 +21,15 @@ import {
   ToolRegistryToken,
   TracerToken,
 } from "./tokens.ts";
+import { statusReaderBySubject } from "./orchestrator-adapters.ts";
+import { OrchestratorDepsToken } from "./wire-orchestrator.ts";
 import type { AppAdapters } from "./wire.ts";
 
-/** Binds the MCP services; an unwired status reader or project forge answers `unavailable`. */
+/**
+ * Binds the MCP services: the shared read tools and the four orchestrator tools. `get_status` of a
+ * project subject answers the orchestrator's project status; an unwired status reader (other
+ * subjects) or project forge answers `unavailable`. Resolving the registry never opens the harness.
+ */
 export function bindMcp(
   registry: Registry,
   a: Pick<AppAdapters, "statusReader" | "projectForge">,
@@ -31,11 +39,17 @@ export function bindMcp(
       ToolRegistryToken,
       singleton((r) => {
         const tools = createToolRegistry();
-        for (const tool of createSharedReadTools({
-          status: a.statusReader ?? unavailableStatusReader,
-          references: r.resolve(ReferenceSearchToken),
-          projectForge: a.projectForge ?? unavailableProjectForge,
-        })) {
+        for (const tool of [
+          ...createSharedReadTools({
+            status: statusReaderBySubject(
+              r.resolve(OrchestratorToken),
+              a.statusReader ?? unavailableStatusReader,
+            ),
+            references: r.resolve(ReferenceSearchToken),
+            projectForge: a.projectForge ?? unavailableProjectForge,
+          }),
+          ...createOrchestratorTools(r.resolve(OrchestratorDepsToken)),
+        ]) {
           tools.register(tool);
         }
         return tools;

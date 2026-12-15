@@ -46,6 +46,8 @@ import type { AppSettingsService, ProjectService, ProjectsTables } from "@livesp
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
+import type { OrchestratorService } from "@livespec/orchestrator";
+import type { OrchestratorTables } from "@livespec/orchestrator/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
 import type { RequestsService, RequestsTables } from "@livespec/requests";
 import type { UserAnswers } from "@livespec/requests/user";
@@ -82,7 +84,8 @@ export type AppDatabase = OutboxTables &
   ChangesTables &
   SessionsTables &
   ShapingsTables &
-  RequestsTables;
+  RequestsTables &
+  OrchestratorTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -153,3 +156,12 @@ export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void
   "TuningLifecycle",
 );
 export const SpecsServiceToken = token<SpecsService>("SpecsService");
+export const OrchestratorToken = token<OrchestratorService>("Orchestrator");
+/** The orchestrator runtime of the app: opened by `startOrchestrator`, closed on dispose. */
+export type OrchestratorRuntimeHolder = Readonly<{
+  /** Opens the runtime, connects the service to it and subscribes the project events. */
+  open(): Promise<void>;
+  /** Releases the event subscriptions, then closes the harness and its storage. */
+  close(): Promise<void>;
+}>;
+export const OrchestratorRuntimeToken = token<OrchestratorRuntimeHolder>("OrchestratorRuntime");

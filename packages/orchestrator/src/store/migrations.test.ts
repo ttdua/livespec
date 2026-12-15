@@ -23,5 +23,5 @@ test("Migrations create the tables", async () => {
     expect(names).toContain(t);
   }
   const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
-  expect(done.rows.map((r) => r.name)).toContain("202612150100_orchestrator_create_tables");
+  expect(done.rows.map((r) => r.name)).toContain("202612260000_orchestrator_create_tables");
 });

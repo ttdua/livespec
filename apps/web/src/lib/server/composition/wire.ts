@@ -182,6 +182,7 @@ import { bindSettings, decorated, type SettingsDecorators } from "./wire-setting
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
+import { bindOrchestrator } from "./wire-orchestrator.ts";
 
 export interface AppAdapters extends ShapingAdapters {
   store: Store;
@@ -206,8 +207,10 @@ export interface AppAdapters extends ShapingAdapters {
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
-  /** Absent → `unavailable` answers from `get_status`. */
+  /** Status of change and Shaping subjects; absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
+  /** The orchestrator's pi-durable file, `<dataDir>/orchestrator.db`; absent → `startOrchestrator` fails. */
+  orchestratorDbPath?: string;
   /** Absent → `unavailable` answers from `read_forge` and the Shaping forge effects. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
@@ -719,10 +722,15 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindShapings(
-    bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+  return bindOrchestrator(
+    bindShapings(
+      bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+      a,
+      changesDepsOf,
+    ),
     a,
     changesDepsOf,
+    inputsDeps,
   ).build();
 }
 

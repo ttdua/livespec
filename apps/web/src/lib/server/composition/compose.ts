@@ -32,6 +32,7 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations, type ProjectService } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
@@ -73,6 +74,7 @@ import { startTuning } from "./wire-deciders.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+import { startOrchestrator } from "./wire-orchestrator.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
@@ -179,6 +181,7 @@ export async function composeApp(
       sessionsMigrations,
       shapingsMigrations,
       requestsMigrations,
+      orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -217,6 +220,7 @@ export async function composeApp(
       },
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
+      orchestratorDbPath: join(config.dataDir, "orchestrator.db"),
       agentTelemetryEnv: piAcpEnv(settings),
       skills: {
         root: join(config.dataDir, "skills"),
@@ -253,6 +257,7 @@ export async function composeApp(
       await startEffects(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
+      await startOrchestrator(scope);
       startSessions(scope);
       startRequests(scope);
       startTuning(scope);
