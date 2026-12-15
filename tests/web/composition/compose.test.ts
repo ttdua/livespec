@@ -39,6 +39,8 @@ import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
+import { noSystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
+import { FakeWaiting, requestEvent, row as waitingRow, tick } from "../notifications/support.ts";
 import {
   composeApp,
   knownSecretsOf,
@@ -140,6 +142,7 @@ const forgeBeforeScopeReport = {
     Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
   ),
 };
+const P = idOf("project", "p");
 const processInput = (argv: string[] = []): ProcessInput => ({
   argv,
   env: { LIVESPEC_DATA_DIR: dir },
@@ -161,10 +164,6 @@ const config = (overrides: DeepPartial<AppConfig> = {}) =>
     dataDir: dir,
     storage: { databasePath: join(dir, "livespec.db"), ...overrides.storage },
   });
-import { noSystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
-import { FakeWaiting, requestEvent, row as waitingRow, tick } from "../notifications/support.ts";
-
-const P = idOf("project", "p");
 
 describe("knownSecretsOf", () => {
   test("lists forge tokens, read live, and the telemetry DSN", () => {
