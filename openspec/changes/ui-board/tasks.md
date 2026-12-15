@@ -18,11 +18,11 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `apps/web/src/lib/features/board/domain/types.ts`: `BoardRow`, `BoardGroup`, `Board`, `BoardAction` (plain, serialisable)
-- [ ] 3.2 `changeGroups(rows, issues)`: Not started → phase kinds in flow order → Closed, empty groups dropped, fold flags, outcome `Shipped`/`Abandoned`, actions `start` (ready) and `pause` (started, open, not paused); tests per scenario of "Changes list groups", "Board group display", "Closed outcome", "Start from the board", "Pause from the board"
-- [ ] 3.3 `shapingGroups(rows)`: status groups in order, `Approved`/`Declined` folded, references from sources; tests for "Shapings list groups" and "Board row content"
-- [ ] 3.4 `orderRows`: waiting first, newest update, then name; test "Waiting rows come first"
-- [ ] 3.5 `formatSince(updatedAt, now)` with boundary tests (59s, 59m→1h, 23h→1d); `statusLine(reasons)` text; `markPending(board, changeId, action)` for the optimistic override
+- [x] 3.1 `apps/web/src/lib/features/board/domain/types.ts`: `BoardRow`, `BoardGroup`, `Board`, `BoardAction` (plain, serialisable)
+- [x] 3.2 `changeGroups(rows, issues)`: Not started → phase kinds in flow order → Closed, empty groups dropped, fold flags, outcome `Shipped`/`Abandoned`, actions `start` (ready) and `pause` (started, open, not paused); tests per scenario of "Changes list groups", "Board group display", "Closed outcome", "Start from the board", "Pause from the board"
+- [x] 3.3 `shapingGroups(rows)`: status groups in order, `Approved`/`Declined` folded, references from sources; tests for "Shapings list groups" and "Board row content"
+- [x] 3.4 `orderRows`: waiting first, newest update, then name; test "Waiting rows come first"
+- [x] 3.5 `formatSince(updatedAt, now)` with boundary tests (59s, 59m→1h, 23h→1d); `statusLine(reasons)` text; `markPending(board, changeId, action)` for the optimistic override
 
 ## 4. Board server service and remote functions
 
