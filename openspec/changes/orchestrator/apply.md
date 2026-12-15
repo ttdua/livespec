@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `orchestrator`
-**Iteration**: `1`
-**Applied at**: `2026-12-15 18:15`
+**Iteration**: `2`
+**Applied at**: `2026-12-15 20:10`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`, final whole-branch review by `superspec.task-reviewer` with the `requesting-code-review` rubric)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `f345c153..b66aacc2` (the receipt commit follows)
-- **Count**: `30` (including 2 lane merges and the tasks.md tick commits)
+- **Range**: `f345c153..cfbca269` (this receipt commit follows)
+- **Count**: `35` (including 2 lane merges and the tasks.md tick commits)
 
 ---
 
@@ -50,6 +50,8 @@
 
 ---
 
+- Iteration 2 (deferred review items, user decision): `ChatStore` gains `rememberUndelivered`, `undelivered`, `forgetUndelivered`, `recordRedeliveryFailure`; `markHandedBack` is conditional and stores the reason; `pendingSubmissions` includes handed-back thread replies; `ShapingsPort.holdsMessage(projectId, shapingId, messageId)`; migrations `202612260002_orchestrator_hand_back_reason` and `202612260003_orchestrator_undelivered_events` (with `attempts`); failure message key `run-failed:<projectId>:<oldest unrouted messageId>` shared by the run watch and the orphan sweep (epoch dropped from this key).
+
 ## Lanes
 
 | Task | Lane branch | Lane range | Review | Merge commit |
@@ -65,9 +67,10 @@
 | 9 | sequential | `3a9469b9..bde942b2` | approved | — |
 | 10 | sequential | `409e7f4f..3724a6ac` | approved | — |
 | final | sequential | `3815a60b..b66aacc2` | final review Needs fixes → fix wave approved | — |
+| iter 2 | sequential | `36aa3924..cfbca269` | Needs fixes → fix approved | — |
 
 ---
 
 ## Next step
 
-Run `/opsx-verify`. Known parked item: a handed-back thread reply is not resubmitted after a crash that happens before its resubmission (`pendingSubmissions` is top-level only); follow-up candidate.
+Run `/opsx-verify`. Scale and package-seam debts are tracked in #210 (`orchestrator-hardening`); providers in #194.
