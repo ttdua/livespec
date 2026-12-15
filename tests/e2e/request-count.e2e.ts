@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { fixtureLoads, resetFixture, setRelatedRows } from "./support/fixture.ts";
+import {
+  fixtureLoads,
+  resetFixture,
+  seedProject,
+  seedWaitingRequest,
+  setAttention,
+  setRelatedRows,
+} from "./support/fixture.ts";
 import { measureRequests } from "./support/request-count.ts";
 
 const ID = "rc";
@@ -25,4 +32,33 @@ test("a dialog makes the same requests for 1 and 20 related rows", async ({ brow
   expect(one.requests).toBeGreaterThan(0);
   expect(one.loads).toBeGreaterThan(0);
   expect(twenty).toEqual(one);
+});
+
+test("Waiting requests do not add calls", async ({ browser, page }) => {
+  await page.goto("/");
+  const measure = async (count: number) => {
+    await resetFixture(page);
+    const id = await seedProject(page);
+    for (let i = 0; i < count; i++) {
+      await seedWaitingRequest(page, {
+        projectId: id,
+        requestId: `w${i}`,
+        ask: `Ask ${i}`,
+        whyNow: `Why ${i}`,
+      });
+    }
+    await setAttention(page, id, count);
+    const { requests } = await measureRequests(browser, page, {
+      path: `/projects/${id}`,
+      ready: async (p) => {
+        await expect(p.getByText(`${count} waiting for you`)).toBeVisible();
+      },
+      serviceCalls: fixtureLoads,
+    });
+    return requests;
+  };
+  const one = await measure(1);
+  const ten = await measure(10);
+  expect(one).toBeGreaterThan(0);
+  expect(ten).toBe(one);
 });

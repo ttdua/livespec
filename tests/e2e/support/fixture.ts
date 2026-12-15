@@ -38,7 +38,8 @@ type SeedArg =
   | { behaviour: string }
   | { modelId: string }
   | { count: number }
-  | { gitVersion: string | null };
+  | { gitVersion: string | null }
+  | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number };
 
 export type FixtureCounters = {
   ghCalls: number;
@@ -392,4 +393,45 @@ export async function seedSettings(
 /** Total read calls the settings services served since the last reset. */
 export async function settingsCalls(page: Page): Promise<number> {
   return v.parse(v.number(), await callRemote(page, REMOTE, "settingsCalls"));
+}
+
+const NOTIFICATIONS = "/src/lib/features/notifications/remote/notifications.remote.ts";
+
+export interface WaitingRow {
+  projectId: string;
+  requestId: string;
+  ask: string;
+  whyNow: string;
+  round?: number;
+}
+
+/** Stores a waiting request and announces it as opened. */
+export async function seedWaitingRequest(page: Page, row: WaitingRow): Promise<void> {
+  await seed(page, "seedWaitingRequest", row);
+}
+
+/** Calls the `newlyWaiting` live query from the page; resolves to the rejection's status, if any. */
+export async function newlyWaitingStatus(page: Page, projectId: string): Promise<number> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; id: string }): Promise<number> => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, "newlyWaiting")?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error("newlyWaiting is not exported");
+      try {
+        await Reflect.apply(fn, undefined, [call.id]);
+        return 0;
+      } catch (cause) {
+        const status: unknown =
+          typeof cause === "object" && cause !== null
+            ? Object.getOwnPropertyDescriptor(cause, "status")?.value
+            : undefined;
+        return typeof status === "number" ? status : -1;
+      }
+    },
+    { module: NOTIFICATIONS, id: projectId },
+  );
 }
