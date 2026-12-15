@@ -11,10 +11,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add the `deleteProject` form to `features/settings/remote/project-settings.remote.ts`. On success it does `void getProjects().refresh()`, then `redirect(303, "/")`. On `project-not-found` it redirects to `/`. On `project-held` it `.set`s `getProjectSettings` to a fresh view and refuses through `invalidFromDomain`.
-- [ ] 2.2 Add `PROJECT_HELD` and `deleteProjectPrompt(name, clonePath)` to `features/settings/domain/copy.ts`, the `use-project-delete.svelte.ts` hook, and a `ProjectDeleteForm.svelte` with the inline confirmation (`Delete project` → prompt with `Confirm delete` / `Cancel`, disabled with a holder list while `view.packs.holders` is non-empty). Render it in `MaintenanceSection.svelte` after Init specs.
-- [ ] 2.3 Add Playwright checks to `tests/e2e/settings.e2e.ts`: List refreshed in the same request, Server refuses a held project (form submitted against the seeded held project), and Already deleted project.
-- [ ] 2.4 Add the regression guard `tests/web/settings/delete-project-data.test.ts`: deleting a project through `wireApp` keeps a stored change and a usage record. The clone-folder and re-add tests live in group 1.
+- [x] 2.1 Add the `deleteProject` form to `features/settings/remote/project-settings.remote.ts`. On success it does `void getProjects().refresh()`, then `redirect(303, "/")`. On `project-not-found` it redirects to `/`. On `project-held` it `.set`s `getProjectSettings` to a fresh view and refuses through `invalidFromDomain`.
+- [x] 2.2 Add `PROJECT_HELD` and `deleteProjectPrompt(name, clonePath)` to `features/settings/domain/copy.ts`, the `use-project-delete.svelte.ts` hook, and a `ProjectDeleteForm.svelte` with the inline confirmation (`Delete project` → prompt with `Confirm delete` / `Cancel`, disabled with a holder list while `view.packs.holders` is non-empty). Render it in `MaintenanceSection.svelte` after Init specs.
+- [x] 2.3 Add Playwright checks to `tests/e2e/settings.e2e.ts`: List refreshed in the same request, Server refuses a held project (form submitted against the seeded held project), and Already deleted project.
+- [x] 2.4 Add the regression guard `tests/web/settings/delete-project-data.test.ts`: deleting a project through `wireApp` keeps a stored change and a usage record. The clone-folder and re-add tests live in group 1.
 
 ## 3. User journeys
 
