@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `project-delete`
-**Iteration**: `2`
-**Applied at**: `2026-12-15 13:10` (UTC)
+**Iteration**: `3`
+**Applied at**: `2026-12-15 15:05` (UTC)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task and final reviews `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `4201f33f..99ea6553`. The first receipt (`d42defbd`) and its revision are committed inside and on top of that range.
-- **Count**: `12`
+- **Range**: `4201f33f..45cf3675`. The earlier receipts (`d42defbd`, `67512efa`, `e6c32989`) are inside the range, and this receipt is committed on top of it.
+- **Count**: `16`
   - `daf7e8b4` feat(settings): add project delete use case and holders token
   - `9bdd1f4e` docs(openspec): tick project-delete task group 1
   - `211e05de` feat(settings): delete a project from the maintenance section
@@ -36,6 +36,10 @@
   - `7b773655` fix(settings): close the delete confirmation after a refusal and refresh the list when the project is gone
   - `f391fb47` test(settings): tighten project delete tests
   - `99ea6553` test(settings): prove the list refresh when the project is already gone
+  - `67512efa` docs(openspec): update project-delete apply receipt after follow-up fixes
+  - `e6c32989` docs(openspec): add project-delete verify receipt (iteration 2, PASS_WITH_WARNINGS)
+  - `99b22d77` docs(openspec): describe the already-deleted scenario as two tabs
+  - `45cf3675` fix(settings): focus the held reason after a refused delete
 
 ---
 
@@ -63,6 +67,7 @@ The fix wave also added an internal hook, `features/settings/hooks/use-delete-co
 | Task 3 | sequential | `d162a27d..12c705e1` | spec ✅, quality approved | n/a (sequential) |
 | Final fix wave | sequential | `0bcc4e70..d6c55535` | scoped re-review: fixed | n/a (sequential) |
 | Follow-up (user-approved) | sequential | `980d6541..99ea6553` | spec ✅, approved | n/a (sequential) |
+| Iteration 3 (verify warnings) | sequential | `e6c32989..45cf3675` | spec ✅, approved | n/a (sequential) |
 
 Final whole-branch review over `4201f33f..0bcc4e70`: ready to merge, with 0 Critical and 0 Important findings.
 
@@ -72,10 +77,12 @@ Rulings made during apply:
   - The confirmation now closes after a server refusal, through the form's `enhance` result. Holders still do not reset `confirming`.
   - The `project-not-found` branch refreshes `getProjects()`. "Already deleted project" now asserts that no extra `getProjects` request is made, and a mutation check showed it fails without the refresh.
   - The tests are tighter: the data-kept test uses a closed (abandoned) change, the delete test asserts exactly one `project.removed`, and the journey region checks assert `toBeVisible`.
-- Open minor, not blocking: after a refusal on a held project, `Delete project` is disabled, so focus falls to `body`. A follow-up could focus the held message instead.
-- Not fixed and out of scope: a holder can appear between the holder check and the removal. The workflow pack guard has the same gap, and closing it needs a `ProjectService`/`project-settings` change.
+- Iteration 3, approved by the user after verify iteration 2 (`PASS_WITH_WARNINGS`):
+  - The spec scenario "Already deleted project" now describes two tabs, which is what the e2e test does. It no longer names `ProjectService.remove` (`99b22d77`). The "one event" half stays covered by `delete-project.test.ts` "deleting twice publishes one event".
+  - After a refusal on a held project, focus moves to the `PROJECT_HELD` paragraph (`tabindex="-1"`) instead of falling to `body` (`45cf3675`). The new `toBeFocused` assertion in "Server refuses a held project" failed first.
+- Tracked outside this change: a holder can appear between the holder check and the removal, the same gap the workflow pack guard has. See ttdua/livespec#216.
 
-Validation, re-run by the parent at `99ea6553`:
+Validation, re-run by the parent at `45cf3675`:
 - `bun run check`: exit 0, 6141 pass.
 - `bun run test:e2e -- tests/e2e/settings.e2e.ts`: 10 passed.
 - `bun run test:journeys:replay`: 124 passed, with no REPLAY_STALE.
