@@ -10,7 +10,7 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `ProjectForgeToken` in `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` to `a.projectForge` or, when absent, `createProjectForge` over `ProjectsToken`, `ForgeConnectionsToken`, `GithubForgeFactoryToken` and `GiteaForgeFactoryToken`
-- [ ] 2.2 Make `bindMcp` (`wire-mcp.ts`) and `bindShapings` (`wire-shapings.ts`) resolve `ProjectForgeToken` instead of falling back to `unavailableProjectForge`; update the `AppAdapters.projectForge` doc comment
-- [ ] 2.3 In `tests/web/composition/wire.test.ts`, rewrite "Unwired project forge answers unavailable" (project whose connection is not connected → `unavailable` naming the connection, audited) and add "Default project forge reads the connected project's issue" and "Default project forge carries the Shaping effects" with fake forge factories, a connected `gh` account and no `projectForge`; keep the existing Shaping outbox tests green
-- [ ] 2.4 Run `bun run check`
+- [x] 2.1 Add `ProjectForgeToken` in `apps/web/src/lib/server/composition/tokens.ts` and bind it in `wire.ts` to `a.projectForge` or, when absent, `createProjectForge` over `ProjectsToken`, `ForgeConnectionsToken`, `GithubForgeFactoryToken` and `GiteaForgeFactoryToken`
+- [x] 2.2 Make `bindMcp` (`wire-mcp.ts`) and `bindShapings` (`wire-shapings.ts`) resolve `ProjectForgeToken` instead of falling back to `unavailableProjectForge`; update the `AppAdapters.projectForge` doc comment
+- [x] 2.3 In `tests/web/composition/wire.test.ts`, rewrite "Unwired project forge answers unavailable" (project whose connection is not connected → `unavailable` naming the connection, audited) and add "Default project forge reads the connected project's issue" and "Default project forge carries the Shaping effects" with fake forge factories, a connected `gh` account and no `projectForge`; keep the existing Shaping outbox tests green
+- [x] 2.4 Run `bun run check`
