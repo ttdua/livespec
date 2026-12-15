@@ -39,11 +39,11 @@ Blocked by: 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 `route_message` (message checks, evidence quotes occur in text, reply/command record, `attach` via `forward`, `shape` open with key `route:<projectId>:<messageId>` or add source v1, routing once with replay `ok`, handed-back redirect)
-- [ ] 5.2 `post_chat_message` (widgets, replyTo, thread, `invalid-message` with field paths, task id idempotency)
-- [ ] 5.3 `run_user_command` (start, pause, resume, interrupt, set-priority as actor `user`)
-- [ ] 5.4 `request_scope_decision` (origin from change, labels, non-blocking if-not-answered, evidence = change ref + chips, key `scope:<projectId>:<messageId>`)
-- [ ] 5.5 Register the four tools with `roles: ["orchestrator"]`; registry tests confirm no forbidden decision or scope keys
+- [x] 5.1 `route_message` (message checks, evidence quotes occur in text, reply/command record, `attach` via `forward`, `shape` open with key `route:<projectId>:<messageId>` or add source v1, routing once with replay `ok`, handed-back redirect)
+- [x] 5.2 `post_chat_message` (widgets, replyTo, thread, `invalid-message` with field paths, task id idempotency)
+- [x] 5.3 `run_user_command` (start, pause, resume, interrupt, set-priority as actor `user`)
+- [x] 5.4 `request_scope_decision` (origin from change, labels, non-blocking if-not-answered, evidence = change ref + chips, key `scope:<projectId>:<messageId>`)
+- [x] 5.5 Register the four tools with `roles: ["orchestrator"]`; registry tests confirm no forbidden decision or scope keys
 
 ## 6. Runtime core: isolation, harness, conversations, tool bridge
 
