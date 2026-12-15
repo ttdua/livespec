@@ -48,6 +48,11 @@ import {
   AgentSessionsToken,
   AppSettingsToken,
   AttentionSourceToken,
+  BrowserFeedsToken,
+  DesktopNotificationsToken,
+  DesktopNotifierToken,
+  SystemProblemFeedToken,
+  WaitingRequestsToken,
   DialogDraftsToken,
   DeciderListToken,
   DeciderStoreToken,
@@ -156,6 +161,10 @@ const config = (overrides: DeepPartial<AppConfig> = {}) =>
     dataDir: dir,
     storage: { databasePath: join(dir, "livespec.db"), ...overrides.storage },
   });
+import { noSystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
+import { FakeWaiting, requestEvent, row as waitingRow, tick } from "../notifications/support.ts";
+
+const P = idOf("project", "p");
 
 describe("knownSecretsOf", () => {
   test("lists forge tokens, read live, and the telemetry DSN", () => {
@@ -289,6 +298,51 @@ describe("composeApp", () => {
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "project-1"))).toBe(
       0,
     );
+  });
+
+  test("Desktop notifications off binds a silent notifier", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: false } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual([]);
+  });
+
+  test("Desktop notifications on runs the platform tool", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: true } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual(["notify-send"]);
+  });
+
+  test("Container from AppConfig resolves the notifications tokens", async () => {
+    app = await compose(config());
+    app.resolve(WaitingRequestsToken);
+    app.resolve(BrowserFeedsToken);
+    expect(app.resolve(SystemProblemFeedToken)).toBe(noSystemProblems);
+    app.resolve(DesktopNotifierToken);
+    app.resolve(DesktopNotificationsToken);
   });
 
   test("Durable docs service uses the app store", async () => {

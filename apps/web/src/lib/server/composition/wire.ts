@@ -21,7 +21,7 @@ import type { DialogItemSources } from "#lib/features/dialogs/server/item-source
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
-import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
   Clock,
   EventBus,
@@ -128,7 +128,6 @@ import {
 import {
   AccountDirectoryToken,
   AppSettingsToken,
-  AttentionSourceToken,
   ChangesToken,
   CloneJobsToken,
   ClockToken,
@@ -181,9 +180,10 @@ import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
+import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 
-export interface AppAdapters extends ShapingAdapters {
+export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
   clock: Clock;
   ids: IdGenerator;
@@ -252,7 +252,7 @@ export interface AppAdapters extends ShapingAdapters {
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → no review ran. */
   reviewFindings?: ReviewFindings;
-  /** Absent → `noAttention`. */
+  /** Absent → the count of waiting requests. */
   attention?: AttentionSource;
   /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
   configSettings?: ConfigSettings;
@@ -717,12 +717,14 @@ export function wireApp(a: AppAdapters): Scope {
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
           ]),
       ),
-    )
-    .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindShapings(
-    bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+    );
+  return bindNotifications(
+    bindShapings(
+      bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+      a,
+      changesDepsOf,
+    ),
     a,
-    changesDepsOf,
   ).build();
 }
 
