@@ -242,10 +242,13 @@ describe("Shaping sessions composition", () => {
   test("a restart opens no second session", async () => {
     const first = await seeded();
     const id = await openShaping(first.app, first.projectId);
-    await until(async () => (await shapingSessionsOf(first.app, id)).length === 1, "session");
+    await launched(first.app, first.port, id);
     apps.splice(apps.indexOf(first.app), 1);
     await first.app.dispose();
-    const second = await setup({ port: new ScriptedAcpSessions() });
+    // A real agent resumes its stored session; the scripted adapter starts empty, so it opens one.
+    const resumable = new ScriptedAcpSessions();
+    resumable.resume = (req) => resumable.create(req);
+    const second = await setup({ port: resumable });
     second.app.resolve(McpOriginToken).set(ORIGIN);
     await shapingStartOf(second.app);
     await Bun.sleep(100);
