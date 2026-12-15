@@ -106,6 +106,7 @@ import {
 } from "@livespec/skills/server";
 import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
+import { unitItemSource, type UnitReviews } from "@livespec/units";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -187,6 +188,7 @@ import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
+import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -251,12 +253,16 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
+  /** Replaces the units exit check (dev fixtures only); absent → the units service's check. */
+  unitsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
   /** Stuck requests; absent → the requests service's Stuck requests. */
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → no review ran. */
   reviewFindings?: ReviewFindings;
+  /** Per-unit review state the unit statuses read; absent → no review ran. */
+  unitReviews?: UnitReviews;
   /** Absent → the count of waiting requests. */
   attention?: AttentionSource;
   /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
@@ -291,7 +297,7 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, ...(a.referenceSources ?? [])],
+      [requestItemSource, unitItemSource, ...(a.referenceSources ?? [])],
       (index) => index,
     ),
     createUsageFactsProjector(),
@@ -322,7 +328,8 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    exitChecks: a.phaseExitChecks ?? [],
+    // Spec order: the units exit check runs before the passed ones.
+    exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),
     clock: r.resolve(ClockToken),
@@ -743,11 +750,14 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  return bindNotifications(
-    bindShapings(
-      bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+  return bindUnits(
+    bindNotifications(
+      bindShapings(
+        bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+        a,
+        changesDepsOf,
+      ),
       a,
-      changesDepsOf,
     ),
     a,
   ).build();

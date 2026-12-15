@@ -21,7 +21,7 @@ import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
 import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
-import { createFixtureGates, type FixtureGates } from "./fixture-gates.ts";
+import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
 import { createFixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
 import { countingReports } from "./counting-reports.ts";
@@ -186,6 +186,7 @@ export function devFixtureAdapters(
     statusSignals: [handles.signals.changes],
     shapingSignals: handles.signals.shapings,
     gateStatus: handles.gates,
+    unitsExitCheck: noUnitIssues,
     decorateBoardService: (service) => {
       handles.board.current = countingBoard(service);
       return handles.board.current;

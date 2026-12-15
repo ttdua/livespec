@@ -10,6 +10,7 @@ import { packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { requestsMigrations } from "@livespec/requests";
+import { unitsMigrations } from "@livespec/units";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
@@ -33,4 +34,5 @@ export const MODULES = [
   changesMigrations,
   shapingsMigrations,
   requestsMigrations,
+  unitsMigrations,
 ];

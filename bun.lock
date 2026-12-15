@@ -31,6 +31,7 @@
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
+        "@livespec/units": "workspace:*",
         "@livespec/usage": "workspace:*",
         "@playwright/test": "1.65.2",
         "@types/bun": "1.4.5",
@@ -71,6 +72,7 @@
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
+        "@livespec/units": "workspace:*",
         "@livespec/usage": "workspace:*",
         "@lucide/svelte": "1.89.0",
         "@sentry/sveltekit": "11.23.0",
@@ -339,6 +341,16 @@
         "valibot": "1.6.0",
       },
     },
+    "packages/units": {
+      "name": "@livespec/units",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/references": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
+      },
+    },
     "packages/usage": {
       "name": "@livespec/usage",
       "dependencies": {
@@ -502,6 +514,8 @@
     "@livespec/store": ["@livespec/store@workspace:packages/store"],
 
     "@livespec/telemetry": ["@livespec/telemetry@workspace:packages/telemetry"],
+
+    "@livespec/units": ["@livespec/units@workspace:packages/units"],
 
     "@livespec/usage": ["@livespec/usage@workspace:packages/usage"],
 

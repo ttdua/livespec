@@ -34,6 +34,7 @@ import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { requestsMigrations } from "@livespec/requests";
+import { unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -72,6 +73,7 @@ export const SESSION_MODULES = [
   sessionsMigrations,
   shapingsMigrations,
   requestsMigrations,
+  unitsMigrations,
 ];
 
 export const AGENT_ID = "pool-agent";

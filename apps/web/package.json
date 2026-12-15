@@ -41,6 +41,7 @@
     "@livespec/skills": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",
+    "@livespec/units": "workspace:*",
     "@livespec/usage": "workspace:*",
     "@lucide/svelte": "1.89.0",
     "@sentry/sveltekit": "11.23.0",
