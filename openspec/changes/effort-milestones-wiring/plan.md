@@ -204,7 +204,7 @@
 - Each round of a gate is its own milestone → `rounds.test.ts` "Each round of a gate is its own milestone"
 - Shaping review answer carries gate → `packages/requests/src/server/effects.test.ts` "Shaping review answer carries gate"
 - Stuck and scope answers carry answer → `answer.test.ts` "Stuck and scope answers carry answer"
-- Questions and discussion carry no trigger → `answer.test.ts` "Questions and discussion carry no trigger"
+- Questions and discussion carry no trigger → `answer.test.ts` "Questions carry no trigger" + `packages/requests/src/domain/thread.test.ts` (`decideDiscuss` Input has no `trigger`) + `milestone.test.ts` "%s carries no trigger"
 - Application-raised request reaches the main session → `effects.test.ts` (updated)
 - Failed enqueue keeps the answer → `effects.test.ts` "Failed enqueue keeps the answer"
 
