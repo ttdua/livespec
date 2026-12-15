@@ -6,6 +6,7 @@ import type {
   Flow,
   FlowPhase,
   PackPin,
+  PhasePosition,
   StatusReason,
   StepKind,
   TimelineStep,
@@ -83,13 +84,26 @@ export type MainSessions = {
   close(session: SessionId): Promise<void>;
 };
 
+/** Marks an Input as an effort milestone: the pool re-decides effort when it is stored. */
+export type PhaseTrigger = Readonly<{ kind: "phase"; id: string }>;
+
 export type InputSink = {
   enqueue(req: {
     projectId: ProjectId;
     sessionId: SessionId;
     key: string;
     text: string;
-  }): Async<void, "invalid-input">;
+    trigger?: PhaseTrigger;
+  }): Async<void, "invalid-input" | "session-not-found">;
+};
+
+/** Renders the phase entry text of a change that entered (or returned to) a phase. */
+export type PhaseEntries = {
+  render(req: {
+    change: Change;
+    phase: PhasePosition;
+    returnedFrom?: Readonly<{ phaseId: string; reason: string }>;
+  }): Async<string, "unavailable">;
 };
 
 export type StuckRequests = {

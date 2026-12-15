@@ -6,6 +6,7 @@ import type { ReturnOutcome, ReturnRequest } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { NO_FLOW, gatherExitFacts, pinnedFlow, type PhaseFacts } from "./gather-exit-facts.ts";
 import { closeMainSession } from "./port-effects.ts";
+import { deliverPhaseEntry } from "./phase-entry.ts";
 import { refused, runCommand, type ChangeResult, type Effect } from "./run-command.ts";
 
 function fromMove(decision: ReturnType<typeof decideNextPhase>): Effect<Change> {
@@ -23,6 +24,7 @@ export async function nextPhase(deps: ChangesServiceDeps, span: Span, id: Change
     gather: (change) => gatherExitFacts(deps, change),
     decide: (change, facts, { f }) => fromMove(decideNextPhase(change, facts.flow, facts.exit, f)),
   });
+  if (ran.result.ok) await deliverPhaseEntry(deps, ran.result.value, { milestone: true });
   return ran.result;
 }
 
@@ -152,5 +154,13 @@ export async function returnToPhase(
     },
   });
   if (!ran.result.ok) return ran.result;
-  return ok(await afterReturn(deps, id, ran.result.value));
+  const outcome = await afterReturn(deps, id, ran.result.value);
+  if (outcome.kind === "moved") {
+    const from = ran.before?.state.stage === "started" ? ran.before.state.phase.phaseId : undefined;
+    await deliverPhaseEntry(deps, outcome.change, {
+      milestone: true,
+      ...(from !== undefined && { returnedFrom: { phaseId: from, reason: request.reason } }),
+    });
+  }
+  return ok(outcome);
 }
