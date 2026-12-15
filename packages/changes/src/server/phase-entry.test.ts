@@ -50,6 +50,38 @@ describe("deliverPhaseEntry", () => {
     });
   });
 
+  test("a throwing render is logged by code and never throws", async () => {
+    const h = await setup();
+    const change = await fresh(h);
+    h.phaseEntries.render = async () => {
+      throw new Error("disk full");
+    };
+    const result = await deliverPhaseEntry(h.deps, change, { milestone: true });
+    expect(!result.ok && result.error.code).toBe("unavailable");
+    expect(h.inputs.inputs).toEqual([]);
+    expect(warnings(h)[0]?.fields).toEqual({
+      call: "PhaseEntries.render",
+      code: "render-threw",
+      changeId: change.id,
+      projectId: change.projectId,
+    });
+  });
+
+  test("a throwing enqueue is logged by code and never throws", async () => {
+    const h = await setup();
+    const change = await fresh(h);
+    h.inputs.enqueue = async () => {
+      throw new Error("pool gone");
+    };
+    const result = await deliverPhaseEntry(h.deps, change, { milestone: true });
+    expect(!result.ok && result.error.code).toBe("unavailable");
+    expect(warnings(h)[0]?.fields).toMatchObject({
+      call: "InputSink.enqueue",
+      code: "enqueue-threw",
+      changeId: change.id,
+    });
+  });
+
   test("a refused enqueue is the same failure", async () => {
     const h = await setup();
     const change = await fresh(h);

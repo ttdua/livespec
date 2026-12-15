@@ -556,6 +556,17 @@ describe("Phase entry after a move", () => {
     expect(entries(h).map((i) => i.key)).toEqual([`change:${change.id}:phase:define:1`]);
   });
 
+  test("A throwing render does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.phaseEntries.render = async () => {
+      throw new Error("disk full");
+    };
+    const next = must(await h.service.nextPhase(change.id, "agent"));
+    expect(phaseOf(next).phaseId).toBe("plan");
+  });
+
   test("Refused enqueue does not refuse the move", async () => {
     const h = await setup();
     const change = await started(h, "x");
