@@ -26,6 +26,7 @@ use tokio::time::timeout;
 
 use crate::launch::SpawnSpec;
 use crate::rpc::codes;
+use crate::runtime_kind::Runtime;
 
 /// Upper bound for one pi RPC command (write plus response).
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
@@ -89,8 +90,12 @@ impl PendingCalls {
 pub enum RuntimeError {
     #[error("failed to spawn pi: {0}")]
     Spawn(String),
-    #[error("the pi process closed while `{command}` was in flight: {detail}")]
-    Closed { command: String, detail: String },
+    #[error("the {runtime} process closed while `{command}` was in flight: {detail}")]
+    Closed {
+        runtime: Runtime,
+        command: String,
+        detail: String,
+    },
     #[error("timed out waiting for pi to answer `{command}`")]
     Timeout { command: String },
     #[error("pi rejected `{command}`: {message}")]
@@ -110,6 +115,8 @@ pub struct PiRuntime {
 }
 
 struct RuntimeInner {
+    /// For error wording only.
+    kind: Runtime,
     /// Taken by `reap`, so a second call is a no-op.
     child: Mutex<Option<Child>>,
     /// `None` once `reap` closed it.
@@ -166,6 +173,7 @@ impl PiRuntime {
         ));
         let runtime = PiRuntime {
             inner: Arc::new(RuntimeInner {
+                kind: spec.runtime,
                 child: Mutex::new(Some(child)),
                 stdin: AsyncMutex::new(Some(stdin)),
                 pending,
@@ -205,6 +213,7 @@ impl PiRuntime {
         let (tx, rx) = oneshot::channel();
         if !self.inner.pending.register(id.clone(), tx) {
             return Err(RuntimeError::Closed {
+                runtime: self.inner.kind,
                 command: command.to_owned(),
                 detail: "stdout closed".into(),
             });
@@ -213,6 +222,7 @@ impl PiRuntime {
             self.write(&command_frame(&id, command, fields), command)
                 .await?;
             rx.await.map_err(|_| RuntimeError::Closed {
+                runtime: self.inner.kind,
                 command: command.to_owned(),
                 detail: "stdout closed".into(),
             })
@@ -275,6 +285,7 @@ impl PiRuntime {
 
     async fn write(&self, frame: &Value, command: &str) -> Result<(), RuntimeError> {
         let closed = |detail: String| RuntimeError::Closed {
+            runtime: self.inner.kind,
             command: command.to_owned(),
             detail,
         };
@@ -482,6 +493,7 @@ mod tests {
         // pi alive with stdout closed: stdin writes still succeed, so only
         // the pending map can tell the caller nobody will answer.
         let spec = SpawnSpec {
+            runtime: Runtime::Pi,
             program: crate::test_scripts::path("closed-stdout.sh"),
             cwd: std::env::temp_dir(),
             session_id: "S".into(),

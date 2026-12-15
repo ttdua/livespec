@@ -25,7 +25,7 @@ pi-acp --version   # pi-acp <version>
 pi-acp --help
 ```
 
-Point your ACP client at the `pi-acp` executable (no arguments). stdout
+Point your ACP client at the `pi-acp` executable (no arguments for pi; `--runtime pig` or `--runtime=pig` for PiG). stdout
 carries protocol frames only; diagnostics go to stderr.
 
 ## pi discovery
@@ -39,6 +39,21 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
 | `PI_ACP_PI_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
 
 `initialize` runs `pi --version`; a missing or too-old pi fails there.
+
+## PiG discovery (`--runtime pig`)
+
+`pi-acp --runtime pig` drives `pig --mode rpc` instead. PiG never reads the
+`PI_ACP_PI_*` variables. Order: `PI_ACP_PIG_BIN`, then `PATH`, well-known
+install directories (`$HOME/.local/bin`, `/opt/homebrew/bin`,
+`/usr/local/bin`), then `PI_ACP_PIG_CANDIDATES`.
+
+| Variable                | Meaning                                                            |
+| ----------------------- | ------------------------------------------------------------------ |
+| `PI_ACP_PIG_BIN`        | Absolute path of the pig executable. Highest priority.             |
+| `PI_ACP_PIG_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
+
+`pig --version` prints the Pi version PiG tracks, and the same floor
+(>= 1.0.4) applies. Any other argument exits 2 with the help text.
 
 ## `initialize` result
 

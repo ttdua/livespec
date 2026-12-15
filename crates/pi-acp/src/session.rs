@@ -14,6 +14,7 @@ use crate::launch::SpawnSpec;
 use crate::mcp_bridge::{BridgeEntry, cache_root, materialize_extension, to_bridge_entries};
 use crate::rpc::codes;
 use crate::runtime::PiRuntime;
+use crate::runtime_kind::Runtime;
 use crate::session_meta::SessionMeta;
 use crate::sink::SessionSink;
 use crate::turn::TurnState;
@@ -177,8 +178,9 @@ pub struct ValidatedOpen {
 }
 
 impl ValidatedOpen {
-    pub fn into_spec(self, program: PathBuf) -> SpawnSpec {
+    pub fn into_spec(self, runtime: Runtime, program: PathBuf) -> SpawnSpec {
         SpawnSpec {
+            runtime,
             program,
             cwd: self.cwd,
             session_id: self.session_id,
@@ -291,7 +293,7 @@ mod tests {
         request: OpenRequest<'_>,
         get_env: impl Fn(&str) -> Option<String>,
     ) -> Result<SpawnSpec, AcpError> {
-        validate_open(request, get_env).map(|v| v.into_spec(program))
+        validate_open(request, get_env).map(|v| v.into_spec(Runtime::Pi, program))
     }
 
     #[test]

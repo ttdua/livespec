@@ -335,3 +335,48 @@ fn empty_or_modifier_allowlist_is_rejected() {
         assert!(!has_log(&dir, "args-"));
     }
 }
+
+fn pig_env<'a>() -> [(&'a str, &'a str); 1] {
+    [("PI_ACP_PIG_BIN", common::FAKE_PI_BIN)]
+}
+
+#[test]
+fn pig_session_spawns_pig_with_same_argv() {
+    let dir = temp_dir("launch-pig");
+    let mut env = common::fake_pi_env(&dir, &common::fixture_path(FIXTURE));
+    env.retain(|(k, _)| k != "PI_ACP_PI_BIN");
+    let mut all: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    all.extend(pig_env());
+    let mut p = AdapterProcess::spawn_with_args(&["--runtime", "pig"], &all);
+    common::initialize(&mut p);
+    let frame = new_session(&mut p, &dir, json!({}));
+    assert!(frame.get("result").is_some(), "{frame}");
+
+    let argv = argv(&dir);
+    assert_eq!(argv[..2], ["--mode", "rpc"]);
+    assert!(flag_value(&argv, "--session-id").is_some(), "{argv:?}");
+    assert_eq!(
+        flag_value(&argv, "--exclude-tools").as_deref(),
+        Some("ask_user_question")
+    );
+    assert!(!argv.iter().any(|a| a == "-e"), "{argv:?}");
+}
+
+#[test]
+fn pig_exits_at_startup() {
+    let dir = temp_dir("launch-pig-exit");
+    let gate = dir.join("start.gate");
+    std::fs::write(&gate, b"fail\n").expect("arm gate");
+    let gate_str = gate.display().to_string();
+    let mut env = common::fake_pi_env(&dir, &common::fixture_path(FIXTURE));
+    env.retain(|(k, _)| k != "PI_ACP_PI_BIN");
+    let mut all: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    all.extend(pig_env());
+    all.push(("FAKE_PI_FAIL_START_GATE", gate_str.as_str()));
+    let mut p = AdapterProcess::spawn_with_args(&["--runtime", "pig"], &all);
+    common::initialize(&mut p);
+    let frame = new_session(&mut p, &dir, json!({}));
+    assert_eq!(error_code(&frame), -32005, "{frame}");
+    let msg = frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains("pig process closed"), "{msg}");
+}

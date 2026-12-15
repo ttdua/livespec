@@ -168,11 +168,17 @@ async fn write_frame<W: AsyncWrite + Unpin>(output: &mut W, frame: &Value) -> io
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::runtime_kind::Runtime;
     use serde_json::json;
 
     #[tokio::test]
     async fn unknown_method_gets_method_not_found() {
-        let mut a = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut a = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         handle_line(
             &mut a,
@@ -187,7 +193,12 @@ mod tests {
 
     #[tokio::test]
     async fn crlf_is_tolerated() {
-        let mut a = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut a = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         handle_line(&mut a, &tx, b"{\"id\":1,\"method\":\"x\"}\r").await;
         let out = rx.recv().await.unwrap_or_default();
@@ -196,7 +207,12 @@ mod tests {
 
     #[tokio::test]
     async fn garbage_gets_parse_error() {
-        let mut a = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut a = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         handle_line(&mut a, &tx, b"not json at all {").await;
         let out = rx.recv().await.unwrap_or_default();
@@ -206,7 +222,12 @@ mod tests {
 
     #[tokio::test]
     async fn oversized_line_is_rejected_without_parsing() {
-        let mut a = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut a = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         let huge = "x".repeat(MAX_FRAME_BYTES + 1);
         handle_line(&mut a, &tx, huge.as_bytes()).await;
@@ -216,7 +237,12 @@ mod tests {
 
     #[tokio::test]
     async fn loop_answers_and_exits_on_eof() {
-        let mut adapter = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut adapter = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let input = tokio::io::BufReader::new(
             b"{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"m\"}\r\n\n{\"jsonrpc\":\"2.0\",\"method\":\"silent/noise\"}\n".as_slice(),
         );
@@ -231,7 +257,12 @@ mod tests {
 
     #[tokio::test]
     async fn prompt_is_routed_to_start_prompt() {
-        let mut a = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut a = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         handle_line(
             &mut a,
@@ -251,7 +282,12 @@ mod tests {
 
         let (mut client, server) = tokio::io::duplex(4096);
         let (server_read, server_write) = tokio::io::split(server);
-        let mut adapter = Adapter::new(Err(DiscoveryError::NotFound));
+        let mut adapter = Adapter::new(
+            Runtime::Pi,
+            Err(DiscoveryError::NotFound {
+                runtime: Runtime::Pi,
+            }),
+        );
         let queue = adapter.outbound();
         let task = tokio::spawn(async move {
             run(BufReader::new(server_read), server_write, &mut adapter).await

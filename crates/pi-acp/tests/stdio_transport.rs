@@ -81,3 +81,16 @@ fn eof_during_turn_still_answers_prompt() {
     assert!(response["result"]["_meta"]["piAcp"]["usage"].is_object());
     assert!(p.wait_exit().success());
 }
+
+#[test]
+fn unknown_runtime_exits_2() {
+    let out = Command::new(ADAPTER_BIN)
+        .args(["--runtime", "node"])
+        .env_clear()
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("run pi-acp --runtime node");
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("--runtime"), "{stderr}");
+}
