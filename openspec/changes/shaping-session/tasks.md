@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Domain: `ShapingSource` gains optional `content` and `tags`; validation in `domain/validate-open.ts` (content non-empty, at most 20 000 characters; tags distinct `CAPABILITY_TAGS`), issues at `sources.<i>.content` and `sources.<i>.tags.<j>`, for `open` and `addSources` (spec `shaping` › Opening a Shaping, Adding sources)
-- [ ] 1.2 Store: migration `202612280000_shapings_source_content` (nullable `content`, `tags` JSON), schema, `store/rows.ts` mapping (old rows read back without them), repository and in-memory fake; repository contract suite covers restart
-- [ ] 1.3 Reads: `get` returns content and tags; `listShapings` returns tags and drops content; skip rule unchanged for same kind/ref/version (spec `shaping` › Shaping list read)
+- [x] 1.1 Domain: `ShapingSource` gains optional `content` and `tags`; validation in `domain/validate-open.ts` (content non-empty, at most 20 000 characters; tags distinct `CAPABILITY_TAGS`), issues at `sources.<i>.content` and `sources.<i>.tags.<j>`, for `open` and `addSources` (spec `shaping` › Opening a Shaping, Adding sources)
+- [x] 1.2 Store: migration `202612280000_shapings_source_content` (nullable `content`, `tags` JSON), schema, `store/rows.ts` mapping (old rows read back without them), repository and in-memory fake; repository contract suite covers restart
+- [x] 1.3 Reads: `get` returns content and tags; `listShapings` returns tags and drops content; skip rule unchanged for same kind/ref/version (spec `shaping` › Shaping list read)
 
 ## 2. Shaping sessions in the pool (`packages/session-pool`)
 
