@@ -15,6 +15,8 @@ import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts
 import { createCloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
 import { createCloneJobStore } from "#lib/features/projects/server/clone-job-store.ts";
 import { subscribeCloneProgress } from "#lib/features/projects/server/clone-progress.ts";
+import type { ForgeFactories } from "#lib/features/projects/server/forge-of.ts";
+import { createProjectForge } from "#lib/features/projects/server/project-forge.ts";
 import { createRepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -49,8 +51,6 @@ import {
   createScopeCheck,
   createTokenSource,
   type ForgeAdapters,
-  type GiteaForgeFactory,
-  type GithubForgeFactory,
 } from "@livespec/forge";
 import {
   createInputQueue,
@@ -153,6 +153,7 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
+  ProjectForgeToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -199,7 +200,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   /** Absent → the real GitHub and Gitea factories. */
-  forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+  forgeFactories?: ForgeFactories;
   /** Reads facts about the host machine. */
   environment: EnvironmentProbe;
   /** Wraps the project service where `ProjectsToken` is bound; absent → unchanged. */
@@ -215,7 +216,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   referenceSources?: readonly ItemSource<AppDatabase>[];
   /** Absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
-  /** Absent → `unavailable` answers from `read_forge` and the Shaping forge effects. */
+  /** Absent → the production project forge over the project's connection. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
   agentProbe?: AgentProbe;
@@ -474,6 +475,21 @@ export function wireApp(a: AppAdapters): Scope {
             clock: a.clock,
             logger: a.logger,
             tracer: r.resolve(TracerToken),
+          }),
+      ),
+    )
+    .bind(
+      ProjectForgeToken,
+      singleton(
+        (r) =>
+          a.projectForge ??
+          createProjectForge({
+            projects: r.resolve(ProjectsToken),
+            connections: r.resolve(ForgeConnectionsToken),
+            factories: {
+              github: r.resolve(GithubForgeFactoryToken),
+              gitea: r.resolve(GiteaForgeFactoryToken),
+            },
           }),
       ),
     )

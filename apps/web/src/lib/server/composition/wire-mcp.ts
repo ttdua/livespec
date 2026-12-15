@@ -4,7 +4,6 @@ import {
   createShapingAgentTools,
   createToolCalls,
   createToolRegistry,
-  unavailableProjectForge,
   unavailableStatusReader,
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
@@ -14,6 +13,7 @@ import {
   ClockToken,
   LoggerToken,
   McpHandlerToken,
+  ProjectForgeToken,
   ReferenceSearchToken,
   SessionTokensToken,
   StoreToken,
@@ -23,11 +23,8 @@ import {
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
 
-/** Binds the MCP services; an unwired status reader or project forge answers `unavailable`. */
-export function bindMcp(
-  registry: Registry,
-  a: Pick<AppAdapters, "statusReader" | "projectForge">,
-): Registry {
+/** Binds the MCP services; an unwired status reader answers `unavailable`. */
+export function bindMcp(registry: Registry, a: Pick<AppAdapters, "statusReader">): Registry {
   return registry
     .bind(
       ToolRegistryToken,
@@ -36,7 +33,7 @@ export function bindMcp(
         for (const tool of createSharedReadTools({
           status: a.statusReader ?? unavailableStatusReader,
           references: r.resolve(ReferenceSearchToken),
-          projectForge: a.projectForge ?? unavailableProjectForge,
+          projectForge: r.resolve(ProjectForgeToken),
         })) {
           tools.register(tool);
         }
