@@ -86,5 +86,11 @@ export const shapingsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612280000_shapings_source_content": {
+      up: async (trx) => {
+        await sql`alter table shaping_source add column content text`.execute(trx);
+        await sql`alter table shaping_source add column tags text`.execute(trx);
+      },
+    },
   },
 };

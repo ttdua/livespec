@@ -22,13 +22,25 @@ export type ShapingDetail = Shaping &
     status: ShapingStatus;
   }>;
 
+/** A source as listed: the text of the source is left out, its kind is kept. */
+export type ListedSource = ShapingSource extends infer S
+  ? S extends unknown
+    ? Omit<S, "content">
+    : never
+  : never;
+
 export type ShapingRow = Omit<Shaping, "brief"> &
   Readonly<{
     status: ShapingStatus;
-    sources: readonly ShapingSource[];
+    sources: readonly ListedSource[];
     relatedCount: number;
     findingCounts: FindingCounts;
   }>;
+
+const listed = (s: ShapingSource): ListedSource => {
+  const { content: _content, ...rest } = s;
+  return rest;
+};
 
 const NO_FINDINGS: FindingCounts = { confirmed: 0, refuted: 0, unclear: 0 };
 
@@ -73,7 +85,7 @@ export async function listShapings<DB extends ShapingsDb>(
     return {
       ...fields,
       status: deriveShapingStatus(shaping, { findings: total, pending: pending.has(shaping.id) }),
-      sources: sources.get(shaping.id) ?? [],
+      sources: (sources.get(shaping.id) ?? []).map(listed),
       relatedCount: related.get(shaping.id) ?? 0,
       findingCounts,
     };

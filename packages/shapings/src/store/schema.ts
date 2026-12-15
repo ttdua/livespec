@@ -30,6 +30,10 @@ export interface ShapingSourceTable {
   version: string;
   title: string | null;
   added_at: number;
+  /** Source text; null when none was given. */
+  content: string | null;
+  /** JSON array of capability tags; null when none were given. */
+  tags: string | null;
 }
 
 export interface ShapingRelatedIssueTable {

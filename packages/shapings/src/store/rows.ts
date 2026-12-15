@@ -1,4 +1,4 @@
-import { isOneOf } from "@livespec/contracts";
+import { CAPABILITY_TAGS, isOneOf, type CapabilityTag } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import {
   FINDING_STATUSES,
@@ -121,6 +121,8 @@ function sourceFields(s: ShapingSource): Pick<ShapingSourceTable, "kind" | "ref"
 
 export function sourceToRow(s: StoredSource, shapingId: string): ShapingSourceTable {
   return {
+    content: s.content ?? null,
+    tags: s.tags === undefined ? null : JSON.stringify(s.tags),
     shaping_id: shapingId,
     seq: s.seq,
     version: s.version,
@@ -131,9 +133,23 @@ export function sourceToRow(s: StoredSource, shapingId: string): ShapingSourceTa
 
 export const sourceRowToRow = (r: SourceRow): ShapingSourceTable => sourceToRow(r, r.shapingId);
 
+function parseTags(raw: string, owner: string): readonly CapabilityTag[] {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || !parsed.every((t) => isOneOf(CAPABILITY_TAGS, t))) {
+    return corrupt(owner, "tags");
+  }
+  return parsed;
+}
+
 export function rowToSource(row: ShapingSourceTable): StoredSource {
   const owner = `source ${row.seq} of shaping ${row.shaping_id}`;
-  const base = { seq: row.seq, addedAt: new Date(row.added_at), version: row.version };
+  const base = {
+    seq: row.seq,
+    addedAt: new Date(row.added_at),
+    version: row.version,
+    ...(row.content === null ? {} : { content: row.content }),
+    ...(row.tags === null ? {} : { tags: parseTags(row.tags, owner) }),
+  };
   if (row.kind === "issue") {
     const number = Number(row.ref);
     if (!Number.isInteger(number) || row.title === null) return corrupt(owner, "issue source");
