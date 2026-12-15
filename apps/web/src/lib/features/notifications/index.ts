@@ -1,9 +1,7 @@
+// Client-safe exports only; server code is imported by path (composition root).
 export * from "./domain.ts";
-export * from "./server/attention.ts";
-export * from "./server/browser-feeds.ts";
-export * from "./server/command-runner.ts";
-export * from "./server/desktop-notifications.ts";
-export * from "./server/desktop-notifier.ts";
-export * from "./server/newly-waiting-feed.ts";
-export * from "./server/ports.ts";
-export * from "./server/system-problems.ts";
+export { default as NotificationsToggle } from "./components/NotificationsToggle.svelte";
+export { useBrowserNotifications } from "./hooks/use-browser-notifications.svelte.ts";
+export { useNotificationPermission } from "./hooks/use-notification-permission.svelte.ts";
+export type { NotificationPermissionState } from "./hooks/use-notification-permission.svelte.ts";
+export { useTitleBadge } from "./hooks/use-title-badge.svelte.ts";
