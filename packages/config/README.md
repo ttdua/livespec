@@ -27,6 +27,7 @@ Typed, frozen `AppConfig` for livespec. Sources by precedence: argv, `LIVESPEC_*
 | `telemetry.logs`               | `logs`             | no     |
 | `log.level`                    | `level`            | no     |
 | `forge.tea_config`             | `teaConfig`        | no     |
+| `notifications.desktop`        | `desktop`          | no     |
 
 `SETTING_FIELDS` lists these names in table order.
 

@@ -42,6 +42,7 @@ const SETTING_NAMES = [
   "logs",
   "level",
   "teaConfig",
+  "desktop",
 ] as const;
 
 export type SettingField = (typeof SETTING_NAMES)[number];
@@ -173,6 +174,15 @@ const SPECS: readonly Spec[] = [
     coerce: asString,
   },
   text("forge", "teaConfig", "tea_config", "LIVESPEC_FORGE_TEA_CONFIG"),
+  {
+    section: "notifications",
+    prop: "desktop",
+    fileKey: "desktop",
+    env: "LIVESPEC_NOTIFICATIONS_DESKTOP",
+    schema: v.boolean(),
+    rule: "must be a boolean",
+    coerce: asBoolean,
+  },
 ];
 
 export const FIELDS: readonly Field[] = SPECS.map(define);
