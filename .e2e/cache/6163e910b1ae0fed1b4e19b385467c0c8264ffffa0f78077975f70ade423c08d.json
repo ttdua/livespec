@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:04:06.914Z",
+  "createdAt": "2026-12-15T03:50:23.019Z",
   "payload": {
     "actions": [
       {
@@ -29,12 +29,12 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Per-IP cap requirement in the open dialog. Its detail dialog opened and shows it is being changed by add-cache.",
-    "startPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs?d=spec-capability%3Aae2f8d0e-4517-43ec-8328-60065cee37f0%7Ec44dde43-45b4-4c28-a4eb-f8bc5cde7d83",
-    "endPath": "/projects/ae2f8d0e-4517-43ec-8328-60065cee37f0/specs?d=spec-capability%3Aae2f8d0e-4517-43ec-8328-60065cee37f0%7Ec44dde43-45b4-4c28-a4eb-f8bc5cde7d83&d=spec-requirement%3Aae2f8d0e-4517-43ec-8328-60065cee37f0%7Edc9cfc76-37c0-4e5f-b903-7861631a1c3d",
+    "summary": "Clicked the Per-IP cap requirement in the open rate-limit dialog; its detail dialog opened and shows it is being changed by add-cache.",
+    "startPath": "/projects/c93cd5ef-b7c6-43b1-9178-e4835d245f76/specs?d=spec-capability%3Ac93cd5ef-b7c6-43b1-9178-e4835d245f76%7E9e308ec3-bd86-4142-8b38-0531641dec8b",
+    "endPath": "/projects/c93cd5ef-b7c6-43b1-9178-e4835d245f76/specs?d=spec-capability%3Ac93cd5ef-b7c6-43b1-9178-e4835d245f76%7E9e308ec3-bd86-4142-8b38-0531641dec8b&d=spec-requirement%3Ac93cd5ef-b7c6-43b1-9178-e4835d245f76%7E9dd2114c-c9d4-4216-8324-2f9d7fb908a6",
     "endAnchors": [
       {
-        "text": "untitled page"
+        "text": "livespec"
       },
       {
         "role": "heading",
@@ -96,7 +96,7 @@
         "name": "src/limits/**"
       }
     ],
-    "endWaitMs": 12190,
+    "endWaitMs": 12297,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

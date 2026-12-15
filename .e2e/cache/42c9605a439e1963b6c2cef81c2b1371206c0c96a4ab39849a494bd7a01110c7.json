@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-15T03:41:05.489Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Specs\"",
+        "target": {
+          "role": "link",
+          "name": "Specs"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/notifications.journey.ts::Notification%20permission%20control%20%2F%20Blocked%20by%20the%20browser",
+      "targetId": "web",
+      "instructionDigest": "7644f3bc1bb857a7e9086f690d45a387134b7cc15c233da0b4b55cd731904f7e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Specs in project navigation; the app navigated to /projects/74bc2195-333d-4661-aa49-9ff36b19540a/specs and displayed the Specs sections.",
+    "startPath": "/projects/74bc2195-333d-4661-aa49-9ff36b19540a",
+    "endPath": "/projects/74bc2195-333d-4661-aa49-9ff36b19540a/specs",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Capabilities"
+      },
+      {
+        "text": "None"
+      },
+      {
+        "role": "heading",
+        "name": "Product"
+      },
+      {
+        "role": "heading",
+        "name": "Constraints"
+      },
+      {
+        "role": "heading",
+        "name": "Glossary"
+      },
+      {
+        "role": "heading",
+        "name": "Decisions"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Changes is not available yet."
+      }
+    ],
+    "endWaitMs": 12699,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

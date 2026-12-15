@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-15T03:41:00.439Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Close\" in \"r-a\"",
+        "target": {
+          "role": "button",
+          "name": "Close",
+          "within": "r-a"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/notifications.journey.ts::Notification%20links%20%2F%20Opening%20a%20notification%20link%20opens%20the%20request%20dialog",
+      "targetId": "web",
+      "instructionDigest": "3b605ea9b67f07bf564859a7b4feb4d638d63e4b5a8abb38198f35783a61612e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the dialog’s Close control; the request dialog closed and the project page remains open without it.",
+    "startPath": "/projects/8aa7142b-97b9-4e9a-a8f5-c720d5a39fe2?d=request:r-a",
+    "endPath": "/projects/8aa7142b-97b9-4e9a-a8f5-c720d5a39fe2",
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "r-a"
+      },
+      {
+        "text": "Details of request r-a"
+      },
+      {
+        "role": "link",
+        "name": "r-a"
+      },
+      {
+        "role": "heading",
+        "name": "Not found"
+      },
+      {
+        "text": "request: r-a"
+      },
+      {
+        "text": "Close"
+      },
+      {
+        "role": "dialog",
+        "name": "r-a"
+      },
+      {
+        "role": "navigation",
+        "name": "breadcrumb"
+      }
+    ],
+    "endWaitMs": 13159,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
