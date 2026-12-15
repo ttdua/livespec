@@ -7,11 +7,11 @@ Defines `@livespec/config`, the bootstrap configuration of the livespec workbenc
 ## Requirements
 
 ### Requirement: AppConfig value
-The `@livespec/config` package SHALL provide one typed `AppConfig` value. It holds the resolved data directory and the sections `server` (port, open, browser command), `storage` (database path, busy timeout), `telemetry` (DSN, environment, release, traces sample rate, logs on/off), `log` (level) and `forge` (tea config path, tea config lookup paths). `forge.teaConfigPaths` MUST be `[forge.teaConfig]` when the tea config path is set, and otherwise tea's own lookup order: `<XDG config home>/tea/config.yml`, then `<home>/.tea/tea.yml`, where the XDG config home is `XDG_CONFIG_HOME` when set and non-empty, else `<home>/Library/Application Support` on macOS and `<home>/.config` elsewhere; `<home>` is the home directory of the process input. A relative `forge.tea_config` MUST resolve against the data directory. The loader MUST build it once per start and return it deeply frozen, so that assigning to any of its properties fails.
+The `@livespec/config` package SHALL provide one typed `AppConfig` value. It holds the resolved data directory and the sections `server` (port, open, browser command), `storage` (database path, busy timeout), `telemetry` (DSN, environment, release, traces sample rate, logs on/off), `log` (level), `forge` (tea config path, tea config lookup paths) and `notifications` (desktop notifications on/off). `forge.teaConfigPaths` MUST be `[forge.teaConfig]` when the tea config path is set, and otherwise tea's own lookup order: `<XDG config home>/tea/config.yml`, then `<home>/.tea/tea.yml`, where the XDG config home is `XDG_CONFIG_HOME` when set and non-empty, else `<home>/Library/Application Support` on macOS and `<home>/.config` elsewhere; `<home>` is the home directory of the process input. A relative `forge.tea_config` MUST resolve against the data directory. The loader MUST build it once per start and return it deeply frozen, so that assigning to any of its properties fails.
 
 #### Scenario: Defaults when nothing is configured
 - **WHEN** the configuration is loaded on Linux with no arguments, no `LIVESPEC_*` variables other than `LIVESPEC_DATA_DIR=<d>`, and no `<d>/config.toml`
-- **THEN** `server.port` is unset, `server.open` is true, `server.browser` is `xdg-open`, `storage.databasePath` is `<d>/livespec.db`, `storage.busyTimeoutMs` is 5000, `telemetry.dsn` is unset, `telemetry.environment` is `production`, `telemetry.tracesSampleRate` is 1, `telemetry.logs` is true, `log.level` is `info` and `forge.teaConfig` is unset
+- **THEN** `server.port` is unset, `server.open` is true, `server.browser` is `xdg-open`, `storage.databasePath` is `<d>/livespec.db`, `storage.busyTimeoutMs` is 5000, `telemetry.dsn` is unset, `telemetry.environment` is `production`, `telemetry.tracesSampleRate` is 1, `telemetry.logs` is true, `log.level` is `info`, `forge.teaConfig` is unset and `notifications.desktop` is true
 
 #### Scenario: The value is frozen
 - **WHEN** code assigns to `config.log.level` or `config.server` of a loaded `AppConfig`
@@ -41,7 +41,7 @@ Each setting SHALL be named by its `config.toml` key `<section>.<key>` and read 
 - **THEN** `telemetry.tracesSampleRate` is 0.25
 
 ### Requirement: Setting rules
-Values SHALL satisfy these rules: `server.port` an integer 1..65535; `server.open` and `telemetry.logs` booleans (TOML booleans in the file; `true`, `false`, `1`, `0` in variables); `storage.busy_timeout_ms` an integer of at least 5000; `telemetry.dsn` an http(s) URL; `telemetry.traces_sample_rate` a number 0..1; `log.level` one of debug, info, warn, error; other settings non-empty strings. A relative `storage.database_path` MUST resolve against the data directory.
+Values SHALL satisfy these rules: `server.port` an integer 1..65535; `server.open`, `telemetry.logs` and `notifications.desktop` booleans (TOML booleans in the file; `true`, `false`, `1`, `0` in variables); `storage.busy_timeout_ms` an integer of at least 5000; `telemetry.dsn` an http(s) URL; `telemetry.traces_sample_rate` a number 0..1; `log.level` one of debug, info, warn, error; other settings non-empty strings. A relative `storage.database_path` MUST resolve against the data directory.
 
 #### Scenario: Boolean forms
 - **WHEN** `LIVESPEC_TELEMETRY_LOGS=1` is set, or `config.toml` sets `[telemetry] logs = "yes"`
@@ -66,6 +66,10 @@ Values SHALL satisfy these rules: `server.port` an integer 1..65535; `server.ope
 #### Scenario: --no-open
 - **WHEN** the arguments are `--no-open` and `config.toml` sets `[server] open = true`
 - **THEN** `server.open` is false
+
+#### Scenario: Desktop notifications from each source
+- **WHEN** `LIVESPEC_NOTIFICATIONS_DESKTOP=0` is set, and in a second case `config.toml` sets `[notifications] desktop = false`, and in a third case `config.toml` sets `[notifications] desktop = "off"`
+- **THEN** the first two give `notifications.desktop` false and the third fails naming `config.toml: notifications.desktop`
 
 ### Requirement: Source precedence
 Each setting SHALL be taken from the highest-priority source that sets it: command-line arguments, then `LIVESPEC_*` environment variables, then `<data dir>/config.toml`, then the default. The data directory MUST be resolved as the `app-daemon` capability specifies before `config.toml` is read. An empty environment variable MUST count as unset, and a missing `config.toml` as a file that sets nothing.
@@ -159,7 +163,7 @@ Every setting that has a `config.toml` key SHALL have one settings field name, u
 
 #### Scenario: The mapping is complete and unique
 - **WHEN** the settings view is read with nothing configured
-- **THEN** its fields and paths are exactly `port` (`server.port`), `open` (`server.open`), `databasePath` (`storage.database_path`), `busyTimeoutMs` (`storage.busy_timeout_ms`), `_dsn` (`telemetry.dsn`), `environment` (`telemetry.environment`), `release` (`telemetry.release`), `tracesSampleRate` (`telemetry.traces_sample_rate`), `logs` (`telemetry.logs`), `level` (`log.level`) and `teaConfig` (`forge.tea_config`), and only `_dsn` is marked secret
+- **THEN** its fields and paths are exactly `port` (`server.port`), `open` (`server.open`), `databasePath` (`storage.database_path`), `busyTimeoutMs` (`storage.busy_timeout_ms`), `_dsn` (`telemetry.dsn`), `environment` (`telemetry.environment`), `release` (`telemetry.release`), `tracesSampleRate` (`telemetry.traces_sample_rate`), `logs` (`telemetry.logs`), `level` (`log.level`), `teaConfig` (`forge.tea_config`) and `desktop` (`notifications.desktop`), and only `_dsn` is marked secret
 
 ### Requirement: Settings view
 `readSettingsView()` SHALL return, per settings field, its path, value, source (`argv`, `env`, `file` or `default`) and whether it is editable. The source MUST be the one the next start would use, with arguments and environment as read at service creation and `config.toml` re-read on every call. The value MUST be that source's raw value (paths unresolved), `null` when unset with no default; a secret has no value. A setting MUST be editable exactly when its source is `file` or `default`.
