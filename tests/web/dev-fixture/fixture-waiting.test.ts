@@ -28,3 +28,15 @@ test("clear empties the store", async () => {
   w.clear();
   expect(await w.source.list(p1)).toEqual([]);
 });
+
+test("add replaces a row with the same id and round", async () => {
+  const w = createFixtureWaiting();
+  w.add(p1, row("r1"));
+  w.add(p1, { ...row("r1"), ask: "changed" });
+  w.add(p1, row("r1", 2));
+  const rows = await w.source.list(p1);
+  expect(rows.map((r) => [r.round, r.ask])).toEqual([
+    [1, "changed"],
+    [2, "ask r1"],
+  ]);
+});
