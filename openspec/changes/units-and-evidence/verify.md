@@ -187,8 +187,8 @@ apply.md Contract deviations: each present in code (`BaseRunView`, `VerifyRunLis
 
 ## Overall Decision
 
-- [x] PASS: proceed with `/opsx-continue` to finalize (suggestions S1, S2 are accepted, non-blocking)
-- [ ] PASS_WITH_WARNINGS: proceed, noting: —
+- [ ] PASS: proceed with `/opsx-continue` to finalize
+- [x] PASS_WITH_WARNINGS: proceed, noting: no CRITICAL or WARNING issue; only suggestions S1 (over-long requirement texts) and S2 (accepted debt: cycle check worst case, ids consumed on retry) remain, both accepted by the user as not to be fixed in this change.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 Any check recorded as Not verified caps the outcome at PASS_WITH_WARNINGS.
