@@ -5,6 +5,7 @@ import {
   type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
+  type PhaseEntries,
   type PhaseExitCheck,
   type StatusSignalSource,
   type StuckRequests,
@@ -24,15 +25,17 @@ import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import type {
-  Clock,
-  EventBus,
-  GitPort,
-  IdGenerator,
-  Logger,
-  Tracer,
-  UsagePort,
-  VerifyPort,
+import {
+  domainError,
+  err,
+  type Clock,
+  type EventBus,
+  type GitPort,
+  type IdGenerator,
+  type Logger,
+  type Tracer,
+  type UsagePort,
+  type VerifyPort,
 } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
@@ -256,6 +259,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
+  /** Test override; Task 3 renders from the pinned pack by default. */
+  phaseEntries?: PhaseEntries;
   /** Replaces the units exit check (dev fixtures only); absent → the units service's check. */
   unitsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -283,6 +288,11 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   /** Absent → the platform `fetch`. */
   systemOneTransport?: SystemOneTransport;
 }
+
+/** Placeholder until the pack-backed adapter is wired: every render is unavailable. */
+const unavailablePhaseEntries: PhaseEntries = {
+  render: async () => err(domainError("unavailable", "phase entries are not wired")),
+};
 
 /**
  * Binds the adapters and services. Disposal runs in reverse binding order: the store is bound first
@@ -335,6 +345,7 @@ export function wireApp(a: AppAdapters): Scope {
     exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),
+    phaseEntries: a.phaseEntries ?? unavailablePhaseEntries,
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),

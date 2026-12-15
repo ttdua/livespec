@@ -17,6 +17,7 @@ import {
 } from "../domain/lifecycle.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
+import { deliverPhaseEntry } from "./phase-entry.ts";
 import { logPortFailure, mainSessionOf } from "./port-effects.ts";
 import { fromDecision, noFacts, notFound, runCommand, type ChangeResult } from "./run-command.ts";
 
@@ -85,11 +86,22 @@ async function deliverContext(deps: ChangesServiceDeps, change: Change, session:
   return unavailable();
 }
 
-/** Opens (idempotently per generation) and stores the main session, then delivers the context. */
+/** True when the change never moved: one `phase-entered` row and no return. */
+async function atStartPosition(deps: ChangesServiceDeps, id: ChangeId): Promise<boolean> {
+  const steps = await readRepo(deps).timeline(id);
+  const entered = steps.filter((s) => s.kind === "phase-entered").length;
+  return entered === 1 && !steps.some((s) => s.kind === "phase-returned");
+}
+
+/**
+ * Opens (idempotently per generation) and stores the main session, then delivers the context and
+ * the current phase entry (a milestone unless the change is still at its Start position).
+ */
 async function openAndDeliver(
   deps: ChangesServiceDeps,
   span: Span,
   change: Change,
+  atStart: boolean,
 ): Promise<ChangeResult<Change>> {
   const state = requireStarted(change);
   if (!state.ok) return state;
@@ -110,7 +122,10 @@ async function openAndDeliver(
   }
   const session = mainSessionOf(current);
   if (session === undefined) return unavailable();
-  return deliverContext(deps, current, session);
+  const context = await deliverContext(deps, current, session);
+  if (!context.ok) return context;
+  const entry = await deliverPhaseEntry(deps, current, { milestone: !atStart });
+  return entry.ok ? context : unavailable();
 }
 
 export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) {
@@ -120,7 +135,7 @@ export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, 
     decide: (change, input, { f }) => fromDecision(decideStart(change, input, f)),
   });
   if (!ran.result.ok) return ran.result;
-  const delivered = await openAndDeliver(deps, span, ran.result.value);
+  const delivered = await openAndDeliver(deps, span, ran.result.value, true);
   if (delivered.ok) return delivered;
   // Start committed; the session is retried by ensureMainSession.
   const latest = await readRepo(deps).get(id);
@@ -131,7 +146,7 @@ export async function ensureMainSession(deps: ChangesServiceDeps, span: Span, id
   const change = await readRepo(deps).get(id);
   if (change === undefined) return notFound(id);
   span.setAttribute("project.id", change.projectId);
-  return openAndDeliver(deps, span, change);
+  return openAndDeliver(deps, span, change, await atStartPosition(deps, id));
 }
 
 function replaceable(change: Change) {

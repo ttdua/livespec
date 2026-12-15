@@ -14,6 +14,16 @@ describe("FakeInputSink", () => {
     await sink.enqueue(req);
     expect(sink.inputs).toHaveLength(1);
   });
+
+  test("failNext refuses once with invalid-input", async () => {
+    const sink = new FakeInputSink();
+    sink.failNext();
+    const req = { projectId: project, sessionId: idOf("session", "s"), key: "k", text: "t" };
+    const first = await sink.enqueue(req);
+    expect(!first.ok && first.error.code).toBe("invalid-input");
+    expect((await sink.enqueue(req)).ok).toBe(true);
+    expect(sink.inputs).toHaveLength(1);
+  });
 });
 
 describe("FakeMainSessions", () => {

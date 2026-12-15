@@ -23,6 +23,7 @@ import {
   FakeInputSink,
   FakeMainSessions,
   FakePackFlows,
+  FakePhaseEntries,
   FakeProjectRules,
   FakeSpecDeltas,
   FakeStatusSignals,
@@ -126,6 +127,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     signals: new FakeStatusSignals(),
     sessions: new FakeMainSessions(),
     inputs: new FakeInputSink(),
+    phaseEntries: new FakePhaseEntries(),
     stuck: new FakeStuckRequests(),
   };
   fakes.flows.setPin(P1, PIN_V2);
@@ -147,6 +149,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     signals: [fakes.signals],
     sessions: fakes.sessions,
     inputs: fakes.inputs,
+    phaseEntries: fakes.phaseEntries,
     stuck: fakes.stuck,
     clock,
     ids: new SequentialIdGenerator(),

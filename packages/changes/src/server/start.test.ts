@@ -121,13 +121,17 @@ describe("Main session", () => {
     const session = await sessionOf(h, change.id);
     expect(session).toBe(idOf("session", "main-session-1"));
     expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id, generation: 1 }]);
+    const sessionId = present(session, "the main session");
     expect(h.inputs.inputs).toMatchObject([
+      { projectId: P1, sessionId, key: `change:${change.id}:context` },
       {
         projectId: P1,
-        sessionId: present(session, "the main session"),
-        key: `change:${change.id}:context`,
+        sessionId,
+        key: `change:${change.id}:phase:define:1`,
+        text: "phase:define:1",
       },
     ]);
+    expect(h.inputs.inputs.map((i) => i.trigger)).toEqual([undefined, undefined]);
   });
 
   test("A failed session open is retried", async () => {
@@ -142,7 +146,33 @@ describe("Main session", () => {
     expect(h.inputs.inputs).toEqual([]);
     must(await h.service.ensureMainSession(change.id));
     expect(await sessionOf(h, change.id)).toBeDefined();
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      `change:${change.id}:context`,
+      `change:${change.id}:phase:define:1`,
+    ]);
+  });
+
+  test("A failed first phase entry is retried", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.phaseEntries.failNext();
+    must(await h.service.start(change.id, "user"));
     expect(h.inputs.inputs).toHaveLength(1);
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs).toHaveLength(2);
+  });
+
+  test("Retry after the change moved delivers the current phase", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.sessions.failNext();
+    must(await h.service.start(change.id, "user"));
+    h.gates.approve(change.id, "define", 1);
+    must(await h.service.nextPhase(change.id, "agent"));
+    must(await h.service.ensureMainSession(change.id));
+    const planKey = `change:${change.id}:phase:plan:1`;
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([`change:${change.id}:context`, planKey]);
+    expect(h.inputs.inputs[1]?.trigger).toEqual({ kind: "phase", id: planKey });
   });
 
   test("ensureMainSession twice enqueues one Input", async () => {
@@ -154,7 +184,7 @@ describe("Main session", () => {
     const board = await h.service.boardVersion(P1);
     const events = h.bus.published.length;
     must(await h.service.ensureMainSession(change.id));
-    expect(h.inputs.inputs).toHaveLength(1);
+    expect(h.inputs.inputs).toHaveLength(2);
     expect(h.sessions.opened).toHaveLength(1);
     expect(await h.service.boardVersion(P1)).toBe(board);
     expect(h.bus.published).toHaveLength(events);
