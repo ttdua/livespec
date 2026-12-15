@@ -71,34 +71,32 @@ function dependIssues(units: readonly NamedContract[]): ContractIssue[] {
   );
 }
 
-/** One issue per cycle, at the first unit of the plan that lies on it. */
+/**
+ * Three-colour DFS, O(V+E). One issue per back edge, reported at the unit the
+ * cycle re-enters (the first unit of it reached in plan order).
+ */
 function cycleIssues(units: readonly NamedContract[]): ContractIssue[] {
   const edges = new Map(units.map((u) => [u.name, u.contract.depends]));
   const index = new Map(units.map((u, i) => [u.name, i]));
-  const reported = new Set<string>();
+  const grey: string[] = [];
+  const black = new Set<string>();
   const out: ContractIssue[] = [];
-  const walk = (name: string, path: readonly string[]): void => {
-    const at = path.indexOf(name);
-    if (at >= 0) return report(path.slice(at), name);
+  const visit = (name: string): void => {
+    grey.push(name);
     for (const next of edges.get(name) ?? []) {
-      if (edges.has(next)) walk(next, [...path, name]);
+      const at = grey.indexOf(next);
+      if (at >= 0) {
+        const ring = [...grey.slice(at), next].join(" → ");
+        out.push(issue(`${index.get(next)}.depends`, `dependency cycle ${ring}`));
+      } else if (edges.has(next) && !black.has(next)) {
+        visit(next);
+      }
     }
+    grey.pop();
+    black.add(name);
   };
-  const report = (cycle: readonly string[], back: string): void => {
-    const key = [...cycle].toSorted().join(",");
-    if (reported.has(key)) return;
-    reported.add(key);
-    const first = cycle.toSorted((a, b) => (index.get(a) ?? 0) - (index.get(b) ?? 0))[0] ?? back;
-    const start = cycle.indexOf(first);
-    const ring = [...cycle.slice(start), ...cycle.slice(0, start), first];
-    out.push(issue(`${index.get(first)}.depends`, `dependency cycle ${ring.join(" → ")}`));
-  };
-  const visited = new Set<string>();
   for (const { name } of units) {
-    if (!visited.has(name)) {
-      walk(name, []);
-      visited.add(name);
-    }
+    if (!black.has(name)) visit(name);
   }
   return out;
 }

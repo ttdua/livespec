@@ -43,6 +43,28 @@ describe("checkContracts", () => {
     expect(issues[0]?.message).toContain("a → b → a");
   });
 
+  test("a dense acyclic plan of 40 units validates quickly with no cycle issue", () => {
+    const names = Array.from({ length: 40 }, (_, i) => `u${i}`);
+    const units = names.map((name, i) => ({
+      name,
+      contract: contractOf({ depends: names.slice(0, i) }),
+    }));
+    const started = performance.now();
+    expect(check(units)).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  test("two back edges over the same nodes are both reported", () => {
+    const issues = check([
+      { name: "a", contract: contractOf({ depends: ["b"] }) },
+      { name: "b", contract: contractOf({ depends: ["a", "b"] }) },
+    ]);
+    expect(issues.map((i) => i.message)).toEqual([
+      "dependency cycle a → b → a",
+      "dependency cycle b → b",
+    ]);
+  });
+
   test("a self dependency is a cycle", () => {
     expect(paths([{ name: "a", contract: contractOf({ depends: ["a"] }) }])).toEqual(["0.depends"]);
   });
@@ -114,9 +136,11 @@ describe("canonicalContract", () => {
     expect(canonicalContract(b)).toBe(canonicalContract(a));
   });
 
-  test("changes with any contract field", () => {
-    expect(canonicalContract(contractOf({ verify: "other" }))).not.toBe(
-      canonicalContract(contractOf()),
-    );
+  test.each([
+    ["verify", { verify: "other" }],
+    ["files", { files: ["src/b.ts"] }],
+    ["covers", { covers: [REQ_A, REQ_B] }],
+  ])("changes with %s", (_field, patch) => {
+    expect(canonicalContract(contractOf(patch))).not.toBe(canonicalContract(contractOf()));
   });
 });

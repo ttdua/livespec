@@ -33,6 +33,7 @@ describe("parsePlannedUnits", () => {
   });
 
   test("a missing field is listed", () => {
-    expect(issuesOf([{ name: "a" }]).length).toBeGreaterThan(0);
+    const { verify: _verify, ...rest } = rawUnit("a");
+    expect(issuesOf([rest])).toEqual(["0.verify"]);
   });
 });
