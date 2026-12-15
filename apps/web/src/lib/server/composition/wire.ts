@@ -187,6 +187,7 @@ import { bindSettings, decorated, type SettingsDecorators } from "./wire-setting
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
+import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 
@@ -753,7 +754,10 @@ export function wireApp(a: AppAdapters): Scope {
   return bindUnits(
     bindNotifications(
       bindShapings(
-        bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+        bindRequests(
+          bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+          a,
+        ),
         a,
         changesDepsOf,
       ),

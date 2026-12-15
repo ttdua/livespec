@@ -89,6 +89,7 @@ import { startNotifications } from "./wire-notifications.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
@@ -311,6 +312,7 @@ export async function composeApp(
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
+      await startShapingSessions(scope);
       startRequests(scope);
       startUnits(scope);
       await startNotifications(scope);
