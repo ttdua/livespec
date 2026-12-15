@@ -2,6 +2,7 @@
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { PROJECT_HELD, deleteProjectPrompt } from "../domain/copy.ts";
   import { rootIssues } from "../domain/issues.ts";
+  import { useDeleteConfirmation } from "../hooks/use-delete-confirmation.svelte.ts";
   import { useProjectDelete } from "../hooks/use-project-delete.svelte.ts";
   import type { ProjectSettingsView } from "../settings.types.ts";
   import FieldIssues from "./FieldIssues.svelte";
@@ -12,21 +13,28 @@
 
   let { view }: Props = $props();
   const form = useProjectDelete().form;
-  let confirming = $state(false);
+  const confirmation = useDeleteConfirmation();
+  const heldId = $props.id();
   const holders = $derived(view.packs.holders);
 </script>
 
 <form {...form} class="flex flex-col gap-2">
   <input {...form.fields.projectId.as("hidden", view.project.id)} />
-  {#if confirming}
+  {#if confirmation.confirming}
     <p role="alert" class="text-sm">
       {deleteProjectPrompt(view.project.name, view.project.clonePath)}
     </p>
     <div class="flex gap-2">
-      <Button type="submit" size="sm" variant="destructive" disabled={form.pending > 0}>
+      <Button
+        type="submit"
+        size="sm"
+        variant="destructive"
+        disabled={form.pending > 0}
+        {@attach confirmation.focusOnMount}
+      >
         Confirm delete
       </Button>
-      <Button type="button" size="sm" variant="outline" onclick={() => (confirming = false)}>
+      <Button type="button" size="sm" variant="outline" onclick={() => confirmation.cancel()}>
         Cancel
       </Button>
     </div>
@@ -37,14 +45,16 @@
         size="sm"
         variant="outline"
         disabled={holders.length > 0}
-        onclick={() => (confirming = true)}
+        aria-describedby={holders.length > 0 ? heldId : undefined}
+        onclick={() => confirmation.open()}
+        {@attach confirmation.focusIfRestored}
       >
         Delete project
       </Button>
     </div>
   {/if}
   {#if holders.length > 0}
-    <p class="text-sm">{PROJECT_HELD}</p>
+    <p id={heldId} class="text-sm">{PROJECT_HELD}</p>
     <ul class="text-sm">
       {#each holders as holder (holder.id)}
         <li>{holder.kind}: {holder.title ?? holder.id}</li>

@@ -139,6 +139,25 @@ async function confirmDelete(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Confirm delete" }).click();
 }
 
+test("Delete confirmation keeps keyboard focus", async ({ page }) => {
+  const seeded = await seedSettings(page);
+  await page.goto(`/projects/${seeded.projectId}/settings`);
+  await whenHydrated(page);
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await expect(page.getByRole("button", { name: "Confirm delete" })).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Delete project" })).toBeFocused();
+});
+
+test("Disabled delete button is described", async ({ page }) => {
+  const seeded = await seedSettings(page);
+  await page.goto(`/projects/${seeded.heldProjectId}/settings`);
+  await whenHydrated(page);
+  await expect(page.getByRole("button", { name: "Delete project" })).toHaveAccessibleDescription(
+    "The project cannot be deleted while work is in progress.",
+  );
+});
+
 test("List refreshed in the same request", async ({ page }) => {
   const seeded = await seedSettings(page);
   const listCalls: string[] = [];
