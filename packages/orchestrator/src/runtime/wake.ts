@@ -9,7 +9,6 @@ import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
 import type { Conversations } from "./conversations.ts";
 import type { OrchestratorModelSource, ReadyModel } from "./model-source.ts";
-import { afterHarnessCommits } from "./harness.ts";
 import { serialByKey } from "./serial.ts";
 import { reportUnavailable, unavailableReason } from "./unavailable.ts";
 
@@ -76,7 +75,6 @@ async function submitItem(
     },
     BACKGROUND_CONTEXT,
   );
-  await afterHarnessCommits();
   await chat.markSubmitted(projectId, message.id, attempt);
 }
 
@@ -94,10 +92,12 @@ export function createWake(deps: WakeDeps): Wake {
       { model: ready, thinkingLevel: ORCHESTRATOR_THINKING, maxTurns: ORCHESTRATOR_MAX_TURNS },
       ctx,
     );
-    await afterHarnessCommits();
-    await deps.chat.recordWake(projectId);
     const items = wakeList(await deps.chat.pendingSubmissions(projectId), given);
-    for (const item of items) await submitItem(deps.chat, conversation, projectId, item);
+    for (const [i, item] of items.entries()) {
+      await submitItem(deps.chat, conversation, projectId, item);
+      // A wake counts once the conversation took a message, so a failed submit keeps the dedupe key.
+      if (i === 0) await deps.chat.recordWake(projectId);
+    }
     deps.logger.info("orchestrator woken", { projectId, submitted: items.length });
   }
 

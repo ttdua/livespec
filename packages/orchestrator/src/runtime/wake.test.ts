@@ -12,7 +12,7 @@ import { unavailableText } from "../domain/texts.ts";
 import { P1, P2 } from "../testing/testbed.ts";
 import { ROUTER_1, ROUTER_2, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 import { unavailableModelSource } from "./model-source.ts";
-import { CHAT_USER_ENTRY, chatInputContent } from "./wake.ts";
+import { CHAT_USER_ENTRY, chatInputContent, createWake } from "./wake.ts";
 
 let kit: RuntimeKit | undefined;
 afterEach(async () => {
@@ -249,6 +249,42 @@ describe("unavailable model", () => {
       unavailableText("not-in-pool"),
       unavailableText("no-credential"),
     ]);
+  });
+
+  test("a wake whose submit fails does not count, so the unavailable message is not posted again", async () => {
+    kit = await setupRuntime({ script: answers(1) });
+    const k = kit;
+    k.model.unavailable("no-credential");
+    const posted = await k.post("one", "k1");
+    k.model.unavailable(undefined);
+    const refusing = createWake({
+      source: k.model.source,
+      projects: k.projects,
+      chat: k.chat,
+      service: k.linked,
+      logger: k.logger,
+      tracer: k.tracer,
+      conversations: {
+        conversationFor: async (p) => {
+          const real = await k.runtime.conversationFor(p);
+          return new Proxy(real, {
+            get: (target, name) => {
+              if (name === "submit") return async () => Promise.reject(new Error("refused"));
+              const value: unknown = Reflect.get(target, name);
+              return typeof value === "function" ? value.bind(target) : value;
+            },
+          });
+        },
+      },
+    });
+    await expect(refusing.submitMessage(P1, posted, 1)).rejects.toThrow("refused");
+    await (await k.runtime.conversationFor(P1)).waitForIdle(ctx);
+    expect((await k.chat.conversationOf(P1))?.wakes).toBe(0);
+    expect((await k.chat.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([posted.id]);
+
+    k.model.unavailable("no-credential");
+    await k.post("two", "k2");
+    expect(await orchestratorTexts(k)).toEqual([unavailableText("no-credential")]);
   });
 
   test("App wiring before providers exist", async () => {

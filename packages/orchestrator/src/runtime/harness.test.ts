@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  type FauxResponseStep,
+} from "@earendil-works/pi-ai/providers/faux";
 import { UserEntry, type Conversation } from "@earendil-works/pi-durable";
 import { sql } from "kysely";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
-import { setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
+import { newMessage } from "../testing/repository-contract.ts";
+import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 
 const EIGHT_TOOLS = [
   "get_status",
@@ -32,18 +39,64 @@ afterEach(async () => {
 });
 
 describe("orchestrator harness", () => {
-  test("Shared file", async () => {
+  test("Separate file", async () => {
     kit = await setupRuntime({ script: [fauxAssistantMessage("ok")] });
     await kit.wake(P1, "hello");
 
     const plain = await setupOrchestrator();
     const application = await tableNames(plain.db);
     await plain.dispose();
-    const names = await tableNames(kit.db);
-    expect(names.filter((n) => n.startsWith("pi_")).length).toBeGreaterThan(0);
-    expect(names.filter((n) => !n.startsWith("pi_"))).toEqual(application);
+    expect(await tableNames(kit.db)).toEqual(application);
+    expect(existsSync(kit.piDbPath)).toBe(true);
+    const piFile = new Database(kit.piDbPath, { readonly: true });
+    try {
+      const names = piFile
+        .query<{ name: string }, []>("select name from sqlite_master where type = 'table'")
+        .all()
+        .map((r) => r.name);
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.filter((n) => !n.startsWith("pi_"))).toEqual([]);
+    } finally {
+      piFile.close();
+    }
     expect(await kit.chat.conversationOf(P1)).toBeDefined();
   });
+
+  test("App writes during a run do not block", async () => {
+    const rounds = 6;
+    const script: FauxResponseStep[] = [
+      ...Array.from({ length: rounds }, () =>
+        fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" }),
+      ),
+      fauxAssistantMessage("done"),
+    ];
+    kit = await setupRuntime({ script });
+    const k = kit;
+    const conversation = await k.runtime.conversationFor(P1);
+    await conversation.configure({ model: { provider: "faux", modelId: ROUTER_1 } }, ctx);
+    const started = performance.now();
+    const submission = await conversation.submit({ type: "input", content: "work" }, ctx);
+    const state = { running: true };
+    const run = submission.wait(ctx).finally(() => {
+      state.running = false;
+    });
+    const failures: unknown[] = [];
+    let writes = 0;
+    while (state.running && writes < 400) {
+      try {
+        await k.chat.insert(newMessage(`w${writes}`));
+        writes += 1;
+      } catch (error) {
+        failures.push(error);
+        break;
+      }
+      if (writes % 2 === 0) await new Promise((resolve) => setImmediate(resolve));
+    }
+    await run;
+    expect(failures).toEqual([]);
+    expect(writes).toBeGreaterThan(0);
+    expect(performance.now() - started).toBeLessThan(4000);
+  }, 30_000);
 
   test("Conversation survives a restart", async () => {
     kit = await setupRuntime({

@@ -17,17 +17,8 @@ export type OrchestratorHarness = Readonly<{
   close(): Promise<void>;
 }>;
 
-/** pi-durable tables share the app store's file under this prefix. */
+/** pi-durable tables carry this prefix in their own file. */
 export const PI_TABLE_PREFIX = "pi_";
-
-/**
- * Resolves in a later macrotask. pi-durable (`node:sqlite`) holds `BEGIN IMMEDIATE` across the
- * microtasks of a commit, and the app store (`bun:sqlite`) waits for the lock synchronously on the
- * same thread, so an app write made in the middle of a harness commit blocks until `SQLITE_BUSY`.
- * Await this between a harness call and an app write that follows it.
- */
-export const afterHarnessCommits = (): Promise<void> =>
-  new Promise((resolve) => setImmediate(resolve));
 
 /** Reports carry the kind and task name only, never payloads. */
 const reportFields = (report: Report): Record<string, string> => {
@@ -36,18 +27,19 @@ const reportFields = (report: Report): Record<string, string> => {
 };
 
 /**
- * Opens pi-durable on the app store's SQLite file with tables prefixed `pi_`. The registry holds
- * only `extension`, the default selection is exactly it, and there is no execution environment,
- * so no file or shell tool could run.
+ * Opens pi-durable on its own SQLite file (`<dataDir>/orchestrator.db`), tables prefixed `pi_`.
+ * Never the app store's file: both drivers on one thread would block each other's write lock.
+ * The registry holds only `extension`, the default selection is exactly it, and there is no
+ * execution environment, so no file or shell tool could run.
  */
 export async function openOrchestratorHarness(deps: {
-  storePath: string;
+  piDbPath: string;
   source: OrchestratorModelSource;
   extension: Extension;
   logger: Logger;
 }): Promise<OrchestratorHarness> {
-  const { storePath, source, extension, logger } = deps;
-  const storage = await openNodeSqliteStorage(storePath, { prefix: PI_TABLE_PREFIX });
+  const { piDbPath, source, extension, logger } = deps;
+  const storage = await openNodeSqliteStorage(piDbPath, { prefix: PI_TABLE_PREFIX });
   const registry = createRegistry();
   registry.install(extension);
   let harness: Harness;

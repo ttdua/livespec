@@ -14,7 +14,8 @@ import { bridgeTools } from "./tool-bridge.ts";
 import { createWake } from "./wake.ts";
 
 export type OrchestratorRuntimeDeps = Readonly<{
-  storePath: string;
+  /** The harness's own SQLite file, never the app store's. */
+  piDbPath: string;
   source: OrchestratorModelSource;
   registry: ToolRegistry;
   calls: ToolCalls;
@@ -39,7 +40,7 @@ export type RuntimeConversation = Pick<ConversationPort, "submitMessage">;
 export type RuntimeCore = Conversations & Readonly<{ harness: Harness; registry: RegistryReader }>;
 
 /**
- * Opens the harness on the app store's file and composes the runtime parts over it. The tools are
+ * Opens the harness on its own file and composes the runtime parts over it. The tools are
  * the registry tools listed for role `orchestrator` when the runtime opens.
  */
 export async function openOrchestratorRuntime(
@@ -50,7 +51,7 @@ export async function openOrchestratorRuntime(
     tools: bridgeTools({ registry: deps.registry, calls: deps.calls }),
   });
   const opened = await openOrchestratorHarness({
-    storePath: deps.storePath,
+    piDbPath: deps.piDbPath,
     source: deps.source,
     extension,
     logger: deps.logger,

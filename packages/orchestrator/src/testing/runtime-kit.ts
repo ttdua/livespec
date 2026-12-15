@@ -1,5 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
+import { dirname, join } from "node:path";
 import type { Conversation } from "@earendil-works/pi-durable";
 import type { ProjectId } from "@livespec/contracts";
 import {
@@ -70,11 +71,12 @@ export async function setupRuntime(
     },
   };
   const model = fauxModelSource({ models: [ROUTER_1, ROUTER_2], script: options.script ?? [] });
+  const piDbPath = join(dirname(kit.store.path), "orchestrator.db");
   const link = createConversationLink();
   const linked = createOrchestratorService({ ...kit.deps, conversation: link });
   const open = async () => {
     const opened = await openOrchestratorRuntime({
-      storePath: kit.store.path,
+      piDbPath,
       source: options.source ?? model.source,
       registry: kit.registry,
       calls,
@@ -95,6 +97,8 @@ export async function setupRuntime(
     model,
     toolCalls,
     linked,
+    /** The harness's own SQLite file, next to the store's file (removed with it). */
+    piDbPath,
     /** Posts a user message through the linked service and returns it. */
     async post(text: string, key: string, projectId: ProjectId = P1) {
       const posted = await linked.postUserMessage({ projectId, text, key });
@@ -108,7 +112,7 @@ export async function setupRuntime(
     get runtime() {
       return runtime;
     },
-    /** Closes the runtime and opens a new one on the same file. */
+    /** Closes the runtime and opens a new one on the same files. */
     async reopen() {
       await runtime.close();
       runtime = await open();
