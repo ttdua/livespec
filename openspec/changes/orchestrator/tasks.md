@@ -17,10 +17,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 Create `packages/orchestrator` (`package.json` with root, `./server`, `./testing` entries; exact versions; tsconfig like `packages/inputs`), add `tests/repo/orchestrator-entries.test.ts` and `tests/repo/orchestrator-guard.test.ts` (domain imports `@livespec/contracts`, root of `@livespec/references`, relative only; `@earendil-works/*` only under `src/runtime/` and `src/testing/`)
-- [ ] 3.2 Domain: chat message validation (text 1–20000, not blank), chip extraction via `@livespec/references`, widgets validation, thread/reply rules, routing attempt number, cursor encode/decode, page limit (`invalid-page`, `invalid-cursor`), relay and notice texts (ids and kinds only)
-- [ ] 3.3 Migration module `orchestrator`: `orchestrator_chat_messages` (project, seq, id, author, text, thread, reply_to, idempotency key, submitted_attempt, handed_back_attempt, handed_back_at, created_at), `orchestrator_chat_refs` (message, position, role chip|widget, kind, id, version), `orchestrator_conversations` (project, conversation id, successful wakes), `orchestrator_own_requests` (request id)
-- [ ] 3.4 SQLite repository and in-memory repository with one shared contract suite in `src/testing/` (insert with per-project seq and idempotency key, get, page by cursor with refs in one query, mark submitted/handed back, pending lists, conversation mapping)
+- [x] 3.1 Create `packages/orchestrator` (`package.json` with root, `./server`, `./testing` entries; exact versions; tsconfig like `packages/inputs`), add `tests/repo/orchestrator-entries.test.ts` and `tests/repo/orchestrator-guard.test.ts` (domain imports `@livespec/contracts`, root of `@livespec/references`, relative only; `@earendil-works/*` only under `src/runtime/` and `src/testing/`)
+- [x] 3.2 Domain: chat message validation (text 1–20000, not blank), chip extraction via `@livespec/references`, widgets validation, thread/reply rules, routing attempt number, cursor encode/decode, page limit (`invalid-page`, `invalid-cursor`), relay and notice texts (ids and kinds only)
+- [x] 3.3 Migration module `orchestrator`: `orchestrator_chat_messages` (project, seq, id, author, text, thread, reply_to, idempotency key, submitted_attempt, handed_back_attempt, handed_back_at, created_at), `orchestrator_chat_refs` (message, position, role chip|widget, kind, id, version), `orchestrator_conversations` (project, conversation id, successful wakes), `orchestrator_own_requests` (request id)
+- [x] 3.4 SQLite repository and in-memory repository with one shared contract suite in `src/testing/` (insert with per-project seq and idempotency key, get, page by cursor with refs in one query, mark submitted/handed back, pending lists, conversation mapping)
 
 ## 4. Chat service: posting, thread replies, forwarding, hand-back, list
 
