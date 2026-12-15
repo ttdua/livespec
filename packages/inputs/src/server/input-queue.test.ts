@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { rm } from "node:fs/promises";
+import { dirname } from "node:path";
+import { migrateToLatest, openStore, storeMigrations, type OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import type { Kysely } from "kysely";
 import { setupInputs } from "../testing.ts";
-import { sqliteInputsRepositories } from "../store/index.ts";
+import { inputsMigrations, sqliteInputsRepositories, type InputsTables } from "../store/index.ts";
 
 let current: Awaited<ReturnType<typeof setupInputs>> | undefined;
 const setup = async () => (current = await setupInputs());
@@ -192,11 +197,31 @@ describe("acknowledgeNext", () => {
     },
   );
 
-  test("Line survives a restart", async () => {
-    const s = await setup();
-    const id = await deliverAs(s, "instruction", "k-1");
-    must(await s.queue.acknowledgeNext(S1, "done"));
-    const fresh = await setupInputs({ db: s.deps.db });
-    expect(must(await fresh.queue.get(id)).ackLine).toBe("done");
+  describe("Line survives a restart", () => {
+    let dir: string | undefined;
+    afterEach(async () => {
+      if (dir !== undefined) await rm(dir, { recursive: true, force: true });
+      dir = undefined;
+    });
+
+    test("Line survives a restart", async () => {
+      const store = await createTestStore<OutboxTables & InputsTables>({
+        modules: [inputsMigrations],
+      });
+      dir = dirname(store.path);
+      const before = await setupInputs({ db: store.db });
+      const id = await deliverAs(before, "instruction", "k-1");
+      must(await before.queue.acknowledgeNext(S1, "done"));
+      await store.db.destroy();
+
+      const db: Kysely<OutboxTables & InputsTables> = openStore(store.path);
+      await migrateToLatest(db, [storeMigrations, inputsMigrations]);
+      try {
+        const after = await setupInputs({ db });
+        expect(must(await after.queue.get(id)).ackLine).toBe("done");
+      } finally {
+        await db.destroy();
+      }
+    });
   });
 });

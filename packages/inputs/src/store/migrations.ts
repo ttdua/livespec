@@ -4,11 +4,6 @@ import { sql } from "kysely";
 export const inputsMigrations: ModuleMigrations = {
   module: "inputs",
   migrations: {
-    "202612260000_inputs_ack_line": {
-      up: async (trx) => {
-        await sql`alter table inputs add column ack_line text`.execute(trx);
-      },
-    },
     "202612080100_inputs_create_tables": {
       up: async (trx) => {
         await sql`
@@ -64,6 +59,11 @@ export const inputsMigrations: ModuleMigrations = {
             foreign key (project_id, message_id) references routing_records (project_id, message_id)
           )
         `.execute(trx);
+      },
+    },
+    "202612260000_inputs_ack_line": {
+      up: async (trx) => {
+        await sql`alter table inputs add column ack_line text`.execute(trx);
       },
     },
   },

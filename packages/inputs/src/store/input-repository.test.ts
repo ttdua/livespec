@@ -167,7 +167,7 @@ describe("acknowledge with a line", () => {
 describe("oldestUnacknowledged", () => {
   test("returns the lowest-position delivered or read instruction", async () => {
     const answer = await put({ class: "answer" });
-    const queued = await put();
+    await put(); // stays queued
     const done = await put();
     const read = await put();
     const later = await put();
@@ -180,7 +180,6 @@ describe("oldestUnacknowledged", () => {
     expect((await repo.oldestUnacknowledged(S1))?.id).toBe(read.id);
     await repo.acknowledge(read.id, at(12));
     expect((await repo.oldestUnacknowledged(S1))?.id).toBe(later.id);
-    expect(queued.state).toBe("queued");
   });
 
   test("is undefined when nothing qualifies or for another session", async () => {
