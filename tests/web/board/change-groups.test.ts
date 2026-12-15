@@ -1,9 +1,7 @@
 import { expect, test } from "bun:test";
 import { idOf, type ChangeId } from "@livespec/contracts";
-import {
-  changeGroups,
-  statusLine,
-} from "../../../apps/web/src/lib/features/board/domain/change-groups.ts";
+import { changeGroups } from "../../../apps/web/src/lib/features/board/domain/change-groups.ts";
+import { statusLine } from "../../../apps/web/src/lib/features/board/domain/status-line.ts";
 import { changeRow } from "./support.ts";
 
 const none = new Map<ChangeId, readonly number[]>();

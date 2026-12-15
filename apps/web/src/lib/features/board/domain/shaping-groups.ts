@@ -25,7 +25,7 @@ function toRow(row: ShapingRow): BoardRow {
     refs: refsOf(row.sources),
     waiting: row.status === "waiting-for-you",
     status: row.status,
-    reasons: [row.status === "waiting-for-you" ? "waiting" : row.status],
+    reasons: [row.status],
     updatedAt: row.updatedAt.toISOString(),
     actions: [],
   };

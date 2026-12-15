@@ -51,8 +51,8 @@ test("Shaping row", () => {
   expect(row?.actions).toEqual([]);
 });
 
-test("a waiting Shaping shows waiting", () => {
+test("a waiting Shaping keeps its status verbatim", () => {
   const row = shapingGroups([shaping("w", "waiting-for-you")])[0]?.rows[0];
   expect(row?.waiting).toBe(true);
-  expect(row?.reasons).toEqual(["waiting"]);
+  expect(row?.reasons).toEqual(["waiting-for-you"]);
 });
