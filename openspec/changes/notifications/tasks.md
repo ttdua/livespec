@@ -64,4 +64,4 @@ Blocked by: 5, 6
 
 Blocked by: 1, 2, 3, 4, 5, 6, 7, 8
 
-- [ ] 9.1 `bun run check`, `bun run test:e2e` and `bun run test:journeys:replay` all pass
+- [x] 9.1 `bun run check`, `bun run test:e2e` and `bun run test:journeys:replay` all pass
