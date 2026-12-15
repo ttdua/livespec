@@ -222,7 +222,8 @@ impl ServersFile {
     }
 }
 
-/// Path of the PiG bridge: `PI_ACP_PIG_BRIDGE`, else next to the adapter.
+/// Path of the PiG bridge: `PI_ACP_PIG_BRIDGE`, else next to the adapter
+/// (`current_exe`), else next to its canonical path (symlinked installs).
 ///
 /// # Errors
 /// `-32005` naming the path and `PI_ACP_PIG_BRIDGE` when it is not an executable file.
@@ -236,21 +237,33 @@ pub fn locate_pig_bridge(
             format!("cannot find the PiG MCP bridge: {detail}; set {PIG_BRIDGE_ENV} to its path"),
         )
     };
-    let path = match get_env(PIG_BRIDGE_ENV).filter(|v| !v.is_empty()) {
-        Some(value) => PathBuf::from(value),
-        None => current_exe()
-            .map_err(|e| fail(format!("current executable unknown ({e})")))?
-            .with_file_name(PIG_BRIDGE_FILE),
+    let is_executable = |path: &Path| {
+        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
     };
-    let executable =
-        std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
-    if executable {
-        Ok(path)
-    } else {
-        Err(fail(format!(
+    if let Some(value) = get_env(PIG_BRIDGE_ENV).filter(|v| !v.is_empty()) {
+        let path = PathBuf::from(value);
+        return if is_executable(&path) {
+            Ok(path)
+        } else {
+            Err(fail(format!(
+                "{} is not an executable file",
+                path.display()
+            )))
+        };
+    }
+    let exe = current_exe().map_err(|e| fail(format!("current executable unknown ({e})")))?;
+    // Next to the binary as invoked first; a symlinked install (Homebrew)
+    // keeps the bridge beside the real file.
+    let mut candidates = vec![exe.with_file_name(PIG_BRIDGE_FILE)];
+    if let Ok(real) = std::fs::canonicalize(&exe) {
+        candidates.push(real.with_file_name(PIG_BRIDGE_FILE));
+    }
+    match candidates.iter().find(|path| is_executable(path)) {
+        Some(path) => Ok(path.clone()),
+        None => Err(fail(format!(
             "{} is not an executable file",
-            path.display()
-        )))
+            candidates[0].display()
+        ))),
     }
 }
 
@@ -472,6 +485,24 @@ mod tests {
         assert_eq!(
             locate_pig_bridge(|_| None, || Ok(adapter.clone())).unwrap(),
             beside
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn pig_bridge_falls_back_to_the_canonical_exe_dir_for_symlinks() {
+        let root = temp_root();
+        let real = make_exe(&root.join("a"), "pi-acp-pig-bridge", 0o755);
+        let binary = root.join("a").join("pi-acp");
+        std::fs::write(&binary, b"x").unwrap();
+        let link_dir = root.join("b");
+        std::fs::create_dir_all(&link_dir).unwrap();
+        let link = link_dir.join("pi-acp");
+        std::os::unix::fs::symlink(&binary, &link).unwrap();
+        let found = locate_pig_bridge(|_| None, || Ok(link.clone())).unwrap();
+        assert_eq!(
+            std::fs::canonicalize(&found).unwrap(),
+            std::fs::canonicalize(&real).unwrap()
         );
         std::fs::remove_dir_all(&root).unwrap();
     }

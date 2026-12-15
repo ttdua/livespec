@@ -135,7 +135,9 @@ is killed with SIGKILL between write and read.
 
 The bridge ships in the release archive next to `pi-acp`. Build it with
 `go build -trimpath -o pi-acp-pig-bridge .` in `crates/pi-acp/pig-bridge`
-(`CGO_ENABLED=0`). `PI_ACP_PIG_BRIDGE` overrides its path; a missing bridge
+(`CGO_ENABLED=0`). `PI_ACP_PIG_BRIDGE` overrides its path; otherwise the
+adapter looks next to its own executable, then next to the canonical path of
+it (so a symlinked install such as Homebrew's still finds the bridge). A missing bridge
 fails `session/new` and `session/resume` with `-32005`, only when the request
 declares MCP servers.
 
