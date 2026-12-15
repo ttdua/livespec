@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD
+Defines the livespec tools of the Shaping agent: `record_findings`, `ask_question`, `submit_shaping_brief`, `dispatch_subagent` (scouts only), `acknowledge_message` and `report_progress`. They are served by the MCP server to sessions with role `shaping`, act only on the Shaping and session of the caller's binding, refuse calls the Shaping's state does not allow, and reach the Shapings, requests, session pool and Input queue modules through ports bound in the composition root.
 
 ## Requirements
 
