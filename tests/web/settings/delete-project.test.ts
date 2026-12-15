@@ -69,7 +69,7 @@ test("removes a project without holders", async () => {
   const result = await t.remove(project.id);
   expect(result.ok).toBe(true);
   expect(await t.projects.list()).toEqual([]);
-  expect(t.bus.published.at(-1)?.type).toBe("project.removed");
+  expect(t.removed()).toHaveLength(1);
 });
 
 test("refuses while a change holds the project", async () => {

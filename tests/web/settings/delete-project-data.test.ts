@@ -96,6 +96,9 @@ test("deleting a project keeps changes and usage", async () => {
     "user",
   );
   if (!created.ok) throw new Error(created.error.code);
+  const closed = await app.resolve(ChangesToken).abandon(created.value.id, "user");
+  if (!closed.ok) throw new Error(closed.error.code);
+  expect(closed.value.state.stage).toBe("closed");
   await app.resolve(UsageToken).record(usageRecord({ projectId }));
 
   const removed = await deleteProject(

@@ -59,6 +59,7 @@ test("Work in progress blocks the delete / Held project cannot be deleted", asyn
   await app.open(`/projects/${heldProjectId}/settings`);
   await expect(screen.getByRole("button", "Delete project")).toBeDisabled();
   const maintenance = screen.getByRole("region", "Maintenance");
+  await expect(maintenance).toBeVisible();
   await expect(maintenance).toContainText(
     "The project cannot be deleted while work is in progress.",
   );
