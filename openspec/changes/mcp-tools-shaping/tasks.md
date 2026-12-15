@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add step kind `progress` to `ShapingStepKind` and to `STEP_KINDS` in `packages/shapings/src/store/rows.ts`, and a pure `decideRecordProgress(shaping, text, f)` (actor from `f.actor`) in `packages/shapings/src/domain/records.ts` (queued → `shaping-queued`, closed → `shaping-closed`, then text 1–200 chars one line after trim → else `invalid-shaping` at `text`; review allowed; no event) with domain tests
-- [ ] 2.2 Add `recordProgress(id, text, actor)` to `packages/shapings/src/server/commands.ts` and `shapings-service.ts` (span `shapings.recordProgress`, one transaction, Shapings version bump, no event)
-- [ ] 2.3 Service tests: progress during review, queued/closed/unknown refusals, multi-line refusal keeps the version, timeline order with `progress`, restart keeps the row, span with `error.code`; extend the "every command writes in one transaction" test with `recordProgress`
+- [x] 2.1 Add step kind `progress` to `ShapingStepKind` and to `STEP_KINDS` in `packages/shapings/src/store/rows.ts`, and a pure `decideRecordProgress(shaping, text, f)` (actor from `f.actor`) in `packages/shapings/src/domain/records.ts` (queued → `shaping-queued`, closed → `shaping-closed`, then text 1–200 chars one line after trim → else `invalid-shaping` at `text`; review allowed; no event) with domain tests
+- [x] 2.2 Add `recordProgress(id, text, actor)` to `packages/shapings/src/server/commands.ts` and `shapings-service.ts` (span `shapings.recordProgress`, one transaction, Shapings version bump, no event)
+- [x] 2.3 Service tests: progress during review, queued/closed/unknown refusals, multi-line refusal keeps the version, timeline order with `progress`, restart keeps the row, span with `error.code`; extend the "every command writes in one transaction" test with `recordProgress`
 
 ## 3. Acknowledgement line (inputs)
 
