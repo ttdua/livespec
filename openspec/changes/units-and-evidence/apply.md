@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `units-and-evidence`
-**Iteration**: `1`
-**Applied at**: `2026-12-15 12:40`
+**Iteration**: `2`
+**Applied at**: `2026-12-15 14:10`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`; final whole-branch review by `superspec.task-reviewer` with the `requesting-code-review` method)
 
 ---
@@ -22,8 +22,9 @@
 
 ## Commits
 
-- **Range**: `c5b6f3c8..f2b2f91a` (plus this receipt commit)
-- **Count**: `22`
+- **Range**: `c5b6f3c8..01a31c9a` (plus the receipt commits)
+- **Count**: `29`
+- **Iteration 2 range**: `2b59cbaf..01a31c9a` (spec addition a1e5aee6, fixes cd7a2bb0..01a31c9a)
 
 ---
 
@@ -32,7 +33,7 @@
 - **Completed**: `26 of 26` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
-Final gate on `f2b2f91a`: `bun run check` exit 0 (typecheck incl. svelte-check 0 errors, lint, format:check, `bun test` 6095 pass / 0 fail, web build).
+Final gate on `01a31c9a`: `bun run check` exit 0 (typecheck incl. svelte-check 0 errors, lint, format:check, `bun test` 6108 pass / 0 fail, web build).
 
 ---
 
@@ -63,14 +64,15 @@ Final gate on `f2b2f91a`: `bun run check` exit 0 (typecheck incl. svelte-check 0
 | Task 7 | sequential | `25e19681..6c29c513` | approved after 1 fix round (user contract decision) | n/a |
 | Task 8 | sequential | `6c29c513..3acfb321` | approved | n/a |
 | Final review fix wave | sequential | `3acfb321..f2b2f91a` | all findings addressed | n/a |
+| Iteration 2 follow-up | sequential | `a1e5aee6..01a31c9a` | approved, 1 minor fix round | n/a |
 
 ---
 
 ## Notes
 
 - Task 8's first implementer was stopped by the user after the code was written and before the commit; the controller ran the full gate on the tree, a second implementer committed it and wrote the report. No TDD RED evidence exists for Task 8; Task 5 tests were written after the code and backed by 15 mutation checks.
-- Deferred minors (not fixed, follow-up candidates): cycle check `grey.indexOf` O(depth) per edge; fake `appendReceipt` accepts an unknown unit while SQLite throws; worktree removal after a green finish is not retried after a crash; `lock` records the current phase rather than the event's; orphaned amendment warn can repeat on re-decide; `ChangeSpec.known` keeps requirements the delta removes; gather re-runs consume ids and advisor calls on retry; a few untested guards (isPlanSide, missing-digest throw, orphan warn, rejecting cancel).
-
+- Iteration 2 (user-approved, before verify): spec "Unit contract" gained "Removed requirement cannot be covered" (a1e5aee6); `ChangeSpec.known` now comes from the docs with the delta applied; done-unit worktrees are cleaned best effort on start, finish and amendments (recovers a crash after a green finish); the lock records the change's current phase and iteration as a consistent pair (`change.phase-entered` carries no iteration); the fake repository rejects a receipt of an unknown unit like SQLite; guard tests added (isPlanSide, missing digest, orphan warn logged once, rejecting cancel, continueStuck on reloaded state).
+- Accepted and not fixed: cycle check worst case O(V·E) (at most 8 units); gather re-runs consume ids and advisor calls on a lost-version retry.
 ---
 
 ## Next step
