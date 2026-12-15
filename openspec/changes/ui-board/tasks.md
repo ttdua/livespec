@@ -28,12 +28,12 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 `server/board.service.ts` `createBoardService({ changes, shapings })` with `read(projectId)` (one `listChanges`, one `listShapings`, one `changeIssues`) and `version(projectId)`; tests over the real `createChangesService` and `createShapingsService` with their in-memory fakes, asserting one call each for 1 and 20 rows
-- [ ] 4.2 `server/board-tokens.ts`: `boardTokens(service, bus, projectId, abort)` over `liveValue` and `watchEvents` with the event list of "Board updates live" and a per-stream tick; tests: token moves on a `request.opened` of the project, ignores another project, no read after abort
-- [ ] 4.3 `schemas/board-action.schema.ts` (Valibot `{ projectId, changeId }`)
-- [ ] 4.4 Bind `BoardToken` as a singleton in the composition root (`apps/web/src/lib/server/composition/tokens.ts`, `wire.ts`), with the optional `decorateBoardService` seam
-- [ ] 4.5 `server/board-actions.ts` `runBoardAction`: id parsing, project ownership (404), lifecycle refusal (409); unit tests
-- [ ] 4.6 `remote/board.remote.ts`: `getBoard` (404 on unknown project), `watchBoard` (app scope, abort read before first await), `startChange` and `pauseChange` (call `runBoardAction`, `error(status, message)` on failure, `void getBoard(projectId).refresh()`, `await requested(watchBoard, LIVE_LIMIT).reconnectAll()`)
+- [x] 4.1 `server/board.service.ts` `createBoardService({ changes, shapings })` with `read(projectId)` (one `listChanges`, one `listShapings`, one `changeIssues`) and `version(projectId)`; tests over the real `createChangesService` and `createShapingsService` with their in-memory fakes, asserting one call each for 1 and 20 rows
+- [x] 4.2 `server/board-tokens.ts`: `boardTokens(service, bus, projectId, abort)` over `liveValue` and `watchEvents` with the event list of "Board updates live" and a per-stream tick; tests: token moves on a `request.opened` of the project, ignores another project, no read after abort
+- [x] 4.3 `schemas/board-action.schema.ts` (Valibot `{ projectId, changeId }`)
+- [x] 4.4 Bind `BoardToken` as a singleton in the composition root (`apps/web/src/lib/server/composition/tokens.ts`, `wire.ts`), with the optional `decorateBoardService` seam
+- [x] 4.5 `server/board-actions.ts` `runBoardAction`: id parsing, project ownership (404), lifecycle refusal (409); unit tests
+- [x] 4.6 `remote/board.remote.ts`: `getBoard` (404 on unknown project), `watchBoard` (app scope, abort read before first await), `startChange` and `pauseChange` (call `runBoardAction`, `error(status, message)` on failure, `void getBoard(projectId).refresh()`, `await requested(watchBoard, LIVE_LIMIT).reconnectAll()`)
 
 ## 5. Board UI
 
