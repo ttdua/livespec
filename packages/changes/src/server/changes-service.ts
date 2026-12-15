@@ -27,7 +27,8 @@ export type ReturnOutcome =
   | Readonly<{ kind: "stuck-raised"; requestId: RequestId }>;
 
 /** A change as listed on the board: every field but the context package, plus its status. */
-export type ChangeRow = Omit<Change, "context"> & Readonly<{ status: DerivedStatus }>;
+export type ChangeRow = Omit<Change, "context"> &
+  Readonly<{ status: DerivedStatus; updatedAt: Date }>;
 
 export type ReturnRequest = Readonly<{
   phaseId: string;
