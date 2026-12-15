@@ -190,6 +190,10 @@ test("Server refuses a held project", async ({ page }) => {
   await expect(page.getByText(HELD_REFUSAL)).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm delete" })).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "The clone folder" })).toHaveCount(0);
+  // The trigger is disabled again, so focus lands on the reason instead of falling to the body.
+  await expect(
+    page.getByText("The project cannot be deleted while work is in progress.", { exact: true }),
+  ).toBeFocused();
   await page.goto("/");
   await expect(page.getByText("github.com/acme/settings-held")).toBeVisible();
 });

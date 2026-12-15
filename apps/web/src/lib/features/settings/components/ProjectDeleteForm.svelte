@@ -12,11 +12,11 @@
   }
 
   let { view }: Props = $props();
-  const confirmation = useDeleteConfirmation();
-  // A refusal closes the prompt; `cancel` also hands focus back to the trigger when it is enabled.
+  const holders = $derived(view.packs.holders);
+  const confirmation = useDeleteConfirmation(() => holders.length > 0);
+  // A refusal closes the prompt; `cancel` hands focus to the trigger, or to the reason while held.
   const { form, enhanced } = useProjectDelete(() => confirmation.cancel());
   const heldId = $props.id();
-  const holders = $derived(view.packs.holders);
 </script>
 
 <form {...enhanced} class="flex flex-col gap-2">
@@ -55,7 +55,9 @@
     </div>
   {/if}
   {#if holders.length > 0}
-    <p id={heldId} class="text-sm">{PROJECT_HELD}</p>
+    <p id={heldId} tabindex="-1" class="text-sm" {@attach confirmation.focusReasonIfRestored}>
+      {PROJECT_HELD}
+    </p>
     <ul class="text-sm">
       {#each holders as holder (holder.id)}
         <li>{holder.kind}: {holder.title ?? holder.id}</li>
