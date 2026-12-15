@@ -11,6 +11,7 @@ describe("discussion", () => {
     expect(d.value.message).toMatchObject({ author: "user", text: "why not the socket?" });
     expect(d.value.inputs).toHaveLength(1);
     expect(d.value.inputs[0]).toMatchObject({ class: "instruction", key: `request:${r.id}:msg` });
+    expect(d.value.inputs[0]).not.toHaveProperty("trigger");
     expect(d.value.events).toEqual([]);
     expect(d.value.clearDraft).toBe(false);
   });

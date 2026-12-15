@@ -1,5 +1,14 @@
 import { err, ok } from "@livespec/contracts";
-import { advance, makeEvent, refuse, requireOpen, type Decision, type Facts } from "./decision.ts";
+import {
+  advance,
+  makeEvent,
+  refuse,
+  requireOpen,
+  triggerOf,
+  type Decision,
+  type Facts,
+} from "./decision.ts";
+import { requestTrigger } from "./milestone.ts";
 import { gateFindingsRefusal, gateReview } from "./findings.ts";
 import type { AnswerRecord, FindingsReport, InlineComment, Request } from "./request.ts";
 
@@ -87,6 +96,7 @@ export function decideAnswer(
         class: "answer",
         key: `request:${r.id}:answer`,
         text: `${choiceText(r, optionId, answer.ownAnswer)}${notes}`,
+        ...triggerOf(requestTrigger(r, r.round, "answered")),
       },
     ],
     clearDraft: true,

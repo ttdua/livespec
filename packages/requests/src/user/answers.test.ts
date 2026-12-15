@@ -143,6 +143,63 @@ describe("answer", () => {
     });
     must(await user.answer(id, { optionId: "stop", contentVersion: await versionOf(id) }));
     expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "main")]);
+    expect(h.inputs.inputs[0]?.trigger).toEqual({ kind: "answer", id: `request:${id}:answer` });
+  });
+
+  test("Failed enqueue keeps the answer", async () => {
+    const g = must(await h.service.open(gate("ship-gate")));
+    h.inputs.failNext();
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(res.ok).toBe(true);
+    expect(h.logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "request input not queued",
+        fields: { requestId: g.id, projectId: P1, sessionId: S1, code: "invalid-input" },
+      },
+    ]);
+  });
+
+  test("Each round of a gate is its own milestone", async () => {
+    const g = must(await h.service.open(gate("ship-gate")));
+    must(
+      await user.requestChanges(g.id, { notes: "rework", contentVersion: await versionOf(g.id) }),
+    );
+    must(await h.service.revise(g.id, { ...g.content, ask: "Ship it now?" }, { sessionId: S1 }));
+    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    const triggers = h.inputs.inputs.filter((i) => i.class === "answer").map((i) => i.trigger);
+    expect(triggers).toEqual([
+      { kind: "gate", id: `request:${g.id}:round:1` },
+      { kind: "gate", id: `request:${g.id}:round:2` },
+    ]);
+  });
+
+  test("Shaping review answer carries gate", async () => {
+    const shaper = idOf("session", "sh-1");
+    const g = must(
+      await h.service.open(
+        question(
+          {
+            kind: "shaping-review",
+            subject: { kind: "shaping", shapingId: idOf("shaping", "shp1") },
+            origin: undefined,
+            asker: shaper,
+          },
+          { options: [], ask: "review the shaping" },
+        ),
+      ),
+    );
+    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    expect(h.inputs.inputs).toEqual([
+      expect.objectContaining({
+        sessionId: shaper,
+        class: "answer",
+        trigger: { kind: "gate", id: `request:${g.id}:round:1` },
+      }),
+    ]);
   });
 
   test("no session: the answer commits, no input, a warning with ids only", async () => {

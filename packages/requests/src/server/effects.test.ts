@@ -39,6 +39,14 @@ test("a message input key gets the stored seq", async () => {
   expect(h.drafts.cleared).toEqual([]);
 });
 
+test("a planned trigger reaches the input port", async () => {
+  const trigger = { kind: "gate", id: "request:x:round:1" } as const;
+  await runEffects(h.deps, {
+    outcome: { request: asked, inputs: [{ ...answerInput, trigger }], clearDraft: false },
+  });
+  expect(h.inputs.inputs[0]?.trigger).toEqual(trigger);
+});
+
 test("without an asker the change's main session receives the input", async () => {
   h.mainSessions.set(C1, idOf("session", "s-9"));
   await runEffects(h.deps, {

@@ -96,3 +96,26 @@ describe("decideWithdraw", () => {
     expect(d.ok && d.value.request).toBe(answered);
   });
 });
+
+describe("request-changes trigger", () => {
+  const gate = (round: number) => openRequest({ kind: "define-gate", round });
+  test("Request changes on a gate carries gate", () => {
+    const d = decideRequestChanges(gate(1), input, ctx, facts());
+    expect(d.ok && d.value.inputs[0]?.trigger).toEqual({
+      kind: "gate",
+      id: `request:${rid}:round:1`,
+    });
+  });
+  test("Each round of a gate is its own milestone", () => {
+    const first = decideRequestChanges(gate(1), input, ctx, facts());
+    const second = decideRequestChanges(gate(2), input, ctx, facts());
+    const ids = [first, second].map((d) => d.ok && d.value.inputs[0]?.trigger?.id);
+    expect(ids).toEqual([`request:${rid}:round:1`, `request:${rid}:round:2`]);
+  });
+  test("Questions and stuck carry no trigger", () => {
+    for (const kind of ["question", "stuck"] as const) {
+      const d = decideRequestChanges(openRequest({ kind }), input, ctx, facts());
+      expect(d.ok && d.value.inputs[0]).not.toHaveProperty("trigger");
+    }
+  });
+});

@@ -7,7 +7,7 @@ export {
   type NewRequestValid,
 } from "./domain/validate-request.ts";
 export { validateNewRequest } from "./validate/validate-request.ts";
-export type { Facts, Outcome, PlannedInput, Decision } from "./domain/decision.ts";
+export type { Facts, Outcome, PlannedInput, RequestTrigger, Decision } from "./domain/decision.ts";
 export { decideOpen } from "./domain/open.ts";
 export { decideAnswer, type AnswerInput, type AnswerContext } from "./domain/answer.ts";
 export {
