@@ -1,11 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: Shaping progress
-`recordProgress(id, text, actor)` SHALL append a `progress` timeline row recording the actor as given (any of `user`, `agent` and `application`) and the trimmed text as its detail, and bump the Shapings version, in one transaction, on an active Shaping, also while its brief is in review. Refusals SHALL be checked in this order: `shaping-not-found`; `shaping-queued` on a queued Shaping and `shaping-closed` on an approved or declined one; then `invalid-shaping` with an issue at `text` unless the text is 1 to 200 characters on one line after trimming. It SHALL publish no event; screens follow the Shapings version.
+`recordProgress(id, text, actor)` SHALL append a `progress` timeline row recording the actor as given (any of `user`, `agent` and `application`) with the trimmed text as its detail, and bump the Shapings version, in one transaction, on an active Shaping, also while its brief is in review. It SHALL publish no event; screens follow the Shapings version.
 
 #### Scenario: Progress during review
 - **WHEN** an agent records progress `surveyed the rate limiter` on a Shaping whose brief is in review
 - **THEN** its timeline ends with a `progress` row, actor `agent`, holding that text, the Shapings version rose by 1, and no event was published
+
+### Requirement: Shaping progress refusals
+Recording progress MUST be refused, checked in this order: `shaping-not-found` for an unknown id; `shaping-queued` on a queued Shaping and `shaping-closed` on an approved or declined one; then `invalid-shaping` with an issue at `text` unless the text is 1 to 200 characters on one line after trimming. A refusal MUST store nothing.
 
 #### Scenario: Progress on a queued or closed Shaping
 - **WHEN** progress is recorded on a queued Shaping and on a declined Shaping

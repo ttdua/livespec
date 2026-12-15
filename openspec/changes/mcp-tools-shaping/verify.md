@@ -12,8 +12,8 @@
 - [x] The command passes for this change
 
 ```text
-Change 'mcp-tools-shaping' is valid   (exit 0)
-WARNING x6: requirement text > 500 characters (mcp-tools-shaping: 5, shaping: 1)
+Change 'mcp-tools-shaping' is valid   (exit 0, no warnings)
+Re-run after the spec-text split; the first run had 6 warnings (requirement text > 500 characters)
 ```
 
 ---
@@ -66,15 +66,7 @@ WARNING x6: requirement text > 500 characters (mcp-tools-shaping: 5, shaping: 1)
 **Test command**: `bun run test` (cwd worktree, exit 0)
 **Result**: 5942 tests across 647 files: 5939 pass, 3 skip (opt-in ACP smoke), 0 fail. Parent re-run of the affected packages and `tests/web/composition/wire.test.ts`: 804 pass, 0 fail.
 
-Mapping follows `plan.md` "Scenario → test". Test names that differ from the plan:
-
-| Scenario | Test |
-|---|---|
-| Valid tool is registered | `registry.test.ts` › `lists tools for a role with a JSON Schema` |
-| Duplicate name is refused | `registry.test.ts` › `duplicate registration is refused and keeps the first tool` |
-| Invalid name or roles are refused | `registry.test.ts` › `invalid registrations are refused` |
-| Other kinds about a Shaping are refused | `validate-request.test.ts:104` › `stuck and define gate about a shaping are invalid-subject` |
-| Question about a Shaping | `requests/src/server/commands.test.ts:103` |
+Mapping follows `plan.md` "Scenario → test". Every test name that table cites with `›` was checked against the test files: 13 of 13 found.
 
 Port-level scenarios: `packages/mcp/src/tools/shaping-agent.test.ts`, one test per scenario name. App-level scenarios: `tests/web/composition/wire.test.ts:1690-1892`.
 
@@ -103,17 +95,17 @@ Port-level scenarios: `packages/mcp/src/tools/shaping-agent.test.ts`, one test p
 None.
 
 ### WARNING
-- Six requirements are longer than 500 characters (`openspec validate` warning): five in `specs/mcp-tools-shaping/spec.md` and `Shaping progress` in `specs/shaping/spec.md`. Recommendation: move the argument bounds into scenarios when these specs are next edited. This does not block archive.
+None. Resolved before finalize: six requirements longer than 500 characters were split, with the limits and refusals moved into separate requirements. The new requirements are `Shaping agent ports`, `Tools while the brief is in review`, `Findings answered per item`, `Brief content refusals`, `Question refusals` and `Shaping progress refusals`. No scenario was added or dropped (mcp-tools-shaping 31, shaping 13), and behaviour is unchanged.
 
 ### SUGGESTION
-- The `plan.md` "Scenario → test" table names three registry tests and one requests test differently from the real test names (table in section 4). Recommendation: update the table at finalize, or keep section 4 of this report as the authoritative map.
+None. Resolved: eight test names in the `plan.md` "Scenario → test" table now match the real tests.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS
-- [x] PASS_WITH_WARNINGS: no CRITICAL issues and fresh tests are green. The warnings are spec-text length and traceability naming only.
+- [x] PASS: every check passes, the fresh tests are green and no issue remains (spec text and the plan table only changed after the test run; no code changed).
+- [ ] PASS_WITH_WARNINGS
 - [ ] FAIL
 
 **Next step**: run `/opsx-continue` with the worktree `/Users/naicoi/Projects/oss/livespec.mcp-tools-shaping` as the working directory to create the finalize artifact, then `/opsx-archive`.

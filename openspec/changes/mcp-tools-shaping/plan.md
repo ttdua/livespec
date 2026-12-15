@@ -215,29 +215,29 @@
 ## Scenario → test
 
 **mcp-server**
-- Duplicate name is refused → `packages/mcp/src/services/registry.test.ts` › existing test
-- Invalid name or roles are refused → `registry.test.ts` › existing test
+- Duplicate name is refused → `packages/mcp/src/services/registry.test.ts` › `duplicate registration is refused and keeps the first tool`
+- Invalid name or roles are refused → `registry.test.ts` › `invalid registrations are refused`
 - Loose argument schemas are refused → `registry.test.ts` › `Loose argument schemas are refused`
-- Unknown key is invalid → `packages/mcp/src/services/tool-calls.test.ts` › `Unknown key is invalid`
-- Valid tool is registered → `registry.test.ts` › `Valid tool is registered`
+- Unknown key is invalid → `packages/mcp/src/services/tool-calls.test.ts` › `unknown key is invalid`
+- Valid tool is registered → `registry.test.ts` › `lists tools for a role with a JSON Schema`
 - Entries resolve → `tests/repo/mcp-entries.test.ts`
 
 **shaping**
-- Progress during review → `packages/shapings/src/server/commands.test.ts` › `Progress during review`
+- Progress during review → `packages/shapings/src/server/commands.test.ts` › `progress during review`
 - Progress on a queued or closed Shaping → `commands.test.ts` › same name
 - Progress on an unknown Shaping → `commands.test.ts` › same name
 - Multi-line progress → `commands.test.ts` › same name
 - Unknown Shaping / Blank decline reason / Blank change-request note → existing `commands.test.ts` tests
-- Rows in order → `commands.test.ts` › `Rows in order` (extended)
+- Rows in order → `commands.test.ts` › `rows in order` (extended)
 - Restart keeps the Shaping / Rollback publishes nothing → existing persistence tests (restart extended with a progress row)
 - Every command writes in one transaction → existing atomicity test, `recordProgress` added
 - Refused command is traced → existing tracing test
-- Progress command is traced → tracing test › `Progress command is traced`
+- Progress command is traced → `commands.test.ts` › `progress command is traced`
 
 **requests**
 - Plan gate outside a plan phase is refused / Change subject without origin is refused / Question about a unit → existing `validate-request.test.ts` and `commands.test.ts` tests
-- Question about a Shaping → `packages/requests/src/server/commands.test.ts` › `Question about a Shaping`
-- Other kinds about a Shaping are refused → `packages/requests/src/validate/validate-request.test.ts` › same name
+- Question about a Shaping → `packages/requests/src/server/commands.test.ts` › `Question about a Shaping is stored open with its shaping id and no origin`
+- Other kinds about a Shaping are refused → `packages/requests/src/validate/validate-request.test.ts` › `stuck and define gate about a shaping are invalid-subject`
 
 **inputs**
 - Instruction acknowledged after delivery / Answer cannot be acknowledged / Queued instruction cannot be acknowledged / Unknown input cannot be acknowledged → existing `input-queue.test.ts` tests
