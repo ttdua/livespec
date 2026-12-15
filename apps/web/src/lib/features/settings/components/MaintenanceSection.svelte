@@ -4,6 +4,7 @@
   import { useSpecInit } from "../hooks/use-spec-init.svelte.ts";
   import type { ProjectSettingsView } from "../settings.types.ts";
   import FieldIssues from "./FieldIssues.svelte";
+  import ProjectDeleteForm from "./ProjectDeleteForm.svelte";
 
   interface Props {
     view: ProjectSettingsView;
@@ -32,4 +33,5 @@
       <p role="status" class="text-sm">Started {form.result.started.name}</p>
     {/if}
   </form>
+  <ProjectDeleteForm {view} />
 </section>

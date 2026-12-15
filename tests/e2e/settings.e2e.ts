@@ -131,3 +131,64 @@ test("An http MCP server is added and listed with transport http", async ({ page
   await expect(row).toBeVisible();
   await expect(row.locator("div > span", { hasText: /^http$/ })).toBeVisible();
 });
+
+const HELD_REFUSAL = "The project cannot be deleted while work is in progress: change Rate limit";
+
+async function confirmDelete(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+}
+
+test("List refreshed in the same request", async ({ page }) => {
+  const seeded = await seedSettings(page);
+  const listCalls: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.includes("/_app/remote/") && url.includes("getProjects")) listCalls.push(url);
+  });
+  await page.goto(`/projects/${seeded.projectId}/settings`);
+  await whenHydrated(page);
+  await untilQuiet(() => listCalls.length);
+  const before = listCalls.length;
+
+  await confirmDelete(page);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("github.com/acme/settings-a")).toHaveCount(0);
+  await expect(page.getByText("github.com/acme/settings-held")).toBeVisible();
+  await untilQuiet(() => listCalls.length);
+  expect(listCalls.length).toBe(before);
+});
+
+test("Server refuses a held project", async ({ page }) => {
+  const seeded = await seedSettings(page);
+  await page.goto(`/projects/${seeded.heldProjectId}/settings`);
+  await whenHydrated(page);
+  const button = page.getByRole("button", { name: "Delete project" });
+  await expect(button).toBeDisabled();
+  // The UI guard is only a hint: bypass it so the server is the one refusing.
+  await button.evaluate((element) => element.removeAttribute("disabled"));
+  await confirmDelete(page);
+  await expect(page.getByText(HELD_REFUSAL)).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("github.com/acme/settings-held")).toBeVisible();
+});
+
+test("Already deleted project", async ({ page, context }) => {
+  const seeded = await seedSettings(page);
+  const path = `/projects/${seeded.projectId}/settings`;
+  await page.goto(path);
+  await whenHydrated(page);
+  const other = await context.newPage();
+  await other.goto(path);
+  await whenHydrated(other);
+  await confirmDelete(other);
+  await expect(other).toHaveURL(/\/$/);
+
+  const failures: number[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 500) failures.push(response.status());
+  });
+  await confirmDelete(page);
+  await expect(page).toHaveURL(/\/$/);
+  expect(failures).toEqual([]);
+});
