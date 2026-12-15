@@ -56,8 +56,11 @@
    and then `redirect(303, "/")`. On `project-held` it `.set`s `getProjectSettings` to a
    fresh view and refuses through `invalidFromDomain`, using the message
    "The project cannot be deleted while work is in progress: change Rate limit, …". On
-   `project-not-found` it redirects to `/` as well, because the project is already gone,
-   for example after a delete in another tab.
+   `project-not-found` it also refreshes `getProjects()` and redirects to `/`, because the
+   project is already gone, for example after a delete in another tab, and the client may
+   still hold a list with it (revised after the final review).
+   After a refusal the inline confirmation closes, so the holder list replaces it (revised
+   after the final review).
 5. **The confirmation is inline**, following the `McpRemoveForm` pattern
    (`confirming` state, then a `role="alert"` prompt with Confirm and Cancel). There is no
    dialog component. The prompt reads
