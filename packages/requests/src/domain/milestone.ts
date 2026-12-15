@@ -8,7 +8,8 @@ export function requestTrigger(
   outcome: "answered" | "changes-requested",
 ): RequestTrigger | undefined {
   if (isGateKind(r.kind)) return { kind: "gate", id: `request:${r.id}:round:${round}` };
-  const answersAsk = r.kind === "stuck" || r.kind === "scope-decision";
-  if (answersAsk && outcome === "answered") return { kind: "answer", id: `request:${r.id}:answer` };
+  const isAnswerMilestoneKind = r.kind === "stuck" || r.kind === "scope-decision";
+  if (isAnswerMilestoneKind && outcome === "answered")
+    return { kind: "answer", id: `request:${r.id}:answer` };
   return undefined;
 }

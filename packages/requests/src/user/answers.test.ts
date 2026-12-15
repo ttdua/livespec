@@ -163,6 +163,20 @@ describe("answer", () => {
     ]);
   });
 
+  test("Each round of a gate is its own milestone", async () => {
+    const g = must(await h.service.open(gate("ship-gate")));
+    must(
+      await user.requestChanges(g.id, { notes: "rework", contentVersion: await versionOf(g.id) }),
+    );
+    must(await h.service.revise(g.id, { ...g.content, ask: "Ship it now?" }, { sessionId: S1 }));
+    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    const triggers = h.inputs.inputs.filter((i) => i.class === "answer").map((i) => i.trigger);
+    expect(triggers).toEqual([
+      { kind: "gate", id: `request:${g.id}:round:1` },
+      { kind: "gate", id: `request:${g.id}:round:2` },
+    ]);
+  });
+
   test("Shaping review answer carries gate", async () => {
     const shaper = idOf("session", "sh-1");
     const g = must(
