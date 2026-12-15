@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Narrow `ToolArgs` in `packages/mcp/src/domain/tool.ts` to `v.StrictObjectSchema`, and make `register` in `packages/mcp/src/services/registry.ts` refuse any object node of the generated JSON Schema (properties, items, `anyOf`/`oneOf`/`allOf`) without `additionalProperties: false` (design D11)
-- [ ] 1.2 Tests in `packages/mcp/src/services/registry.test.ts` and `tool-calls.test.ts`: loose, plain and nested-plain object schemas throw `ToolRegistrationError`; a strict tool lists `additionalProperties: false`; an unknown key (`projectId`) answers `invalid` before the check
+- [x] 1.1 Narrow `ToolArgs` in `packages/mcp/src/domain/tool.ts` to `v.StrictObjectSchema`, and make `register` in `packages/mcp/src/services/registry.ts` refuse any object node of the generated JSON Schema (properties, items, `anyOf`/`oneOf`/`allOf`) without `additionalProperties: false` (design D11)
+- [x] 1.2 Tests in `packages/mcp/src/services/registry.test.ts` and `tool-calls.test.ts`: loose, plain and nested-plain object schemas throw `ToolRegistrationError`; a strict tool lists `additionalProperties: false`; an unknown key (`projectId`) answers `invalid` before the check
 
 ## 2. Shaping progress command (shaping)
 
