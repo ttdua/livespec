@@ -65,3 +65,10 @@ Blocked by: 5, 6
 Blocked by: 1, 2, 3, 4, 5, 6, 7, 8
 
 - [x] 9.1 `bun run check`, `bun run test:e2e` and `bun run test:journeys:replay` all pass
+
+## 10. Code review notes (iteration 2)
+
+Blocked by: 9
+
+- [ ] 10.1 W1: leased browser feeds — `BrowserFeeds` releases by lease id; `newlyWaiting` takes `{ projectId, leaseId }`; new `leaveNewlyWaiting` command called from the hook's cleanup; tests for the lease registry, the remote args, and Playwright "Leaving the project screen hands back at once"
+- [ ] 10.2 S1–S4: one test for "Desktop notifications turned off" asserting both halves; own log message when `open` throws; re-seed after a failed seed keeps requests newer than the trigger; fixture store dedupes `id#round`

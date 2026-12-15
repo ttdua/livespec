@@ -133,7 +133,7 @@ The workbench SHALL read blocking system problems from a `SystemProblemFeed` por
 - **THEN** no system problem is ever notified
 
 ### Requirement: Newly-waiting live feed
-The web UI SHALL provide one `query.live` per project that yields the requests that started waiting since the client began listening and still wait, each with its id, round, ask and why-now line, so a value that replaces an unread one loses nothing. It MUST yield an empty list first, MUST yield again only when that list changes, and MUST read the waiting requests at most once per request event of that project, never per request; other projects' events MUST be ignored. An aborted stream MUST stop listening and no longer count as a listening tab. An unknown or malformed project id SHALL fail with 404.
+The web UI SHALL provide one `query.live` per project that yields the requests that started waiting since the client began listening and still wait, each with its id, round, ask and why-now line, so a value that replaces an unread one loses nothing. It MUST yield an empty list first, MUST yield again only when that list changes, and MUST read the waiting requests at most once per request event of that project, never per request; other projects' events MUST be ignored. An aborted stream MUST stop listening and no longer count as a listening tab, and a tab that leaves the project screen MUST stop counting as listening at once, without waiting for its stream to close. An unknown or malformed project id SHALL fail with 404.
 
 #### Scenario: Feed yields a newly waiting request
 - **WHEN** a client listens to project `p`'s feed and a question is opened in `p`
@@ -150,6 +150,10 @@ The web UI SHALL provide one `query.live` per project that yields the requests t
 #### Scenario: Aborted feed stops listening
 - **WHEN** the only client listening to project `p`'s feed disconnects
 - **THEN** project `p` has no listening tab
+
+#### Scenario: Leaving the project screen hands back at once
+- **WHEN** the only tab listening to project `p` navigates in the app from the project screen to another page and a question is opened in `p` right after
+- **THEN** a desktop notification is sent for the question
 
 #### Scenario: Unknown project feed
 - **WHEN** a client asks for the feed of a malformed project id

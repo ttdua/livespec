@@ -56,7 +56,9 @@
 | `newlyWaitingStream` | new | `(deps: { waiting: WaitingRequests; bus: EventBus; feeds: BrowserFeeds }, projectId: ProjectId, abort: AbortSignal) => AsyncGenerator<readonly WaitingRequest[]>`; yields the cumulative list of rows waiting now and absent from the baseline taken at start, only when it changes | no |
 | `parseFeedProjectId` | new | `(raw: string) => ProjectId \| undefined` via `parseId("project", raw)` (kit-free, `server/feed-project-id.ts`); the remote calls `error(404, "Project not found")` on `undefined` | no |
 | `NotifierDeps` | new | `Readonly<{ run: CommandRunner; open: (url: string) => void; logger: Logger }>` | no |
-| Remote `newlyWaiting` | new | `query.live(projectIdSchema) → readonly WaitingRequest[]` in `features/notifications/remote/notifications.remote.ts`; malformed id → 404 | no |
+| Remote `newlyWaiting` | modified (iteration 2) | `query.live(feedArgSchema) → readonly WaitingRequest[]`, `feedArgSchema = { projectId: string(1..64); leaseId: string(1..64) }` in `features/notifications/schemas/feed.schema.ts`; malformed project id → 404 | no |
+| Remote `leaveNewlyWaiting` | new (iteration 2) | `command(feedArgSchema) → void`; releases the lease at once, idempotent | no |
+| `BrowserFeeds` | modified (iteration 2) | `add(projectId, leaseId?)` returns a release; `release(leaseId)`; `active(projectId)` | no |
 | Tokens | new | `WaitingRequestsToken`, `BrowserFeedsToken`, `SystemProblemFeedToken`, `DesktopNotifierToken`, `DesktopNotificationsToken` in `composition/tokens.ts` | no |
 | `WireAdapters` | modified | adds `desktopNotifier?: DesktopNotifier`, `systemProblems?: SystemProblemFeed`; `attention` absent → `waitingAttention` | no |
 | `composeApp` deps / `UiAdapters` | modified | `UiAdapters` adds `waitingRequests?: WaitingRequests`; compose passes `desktopNotifier` chosen by `desktopNotifierFor({ enabled: config.notifications.desktop, platform: deps.input.platform, … })` | no |
@@ -325,3 +327,25 @@ Every other new or modified scenario has no user actor (events, adapters, wiring
 **user-journeys** (Seeding outside the agent)
 - Waiting requests are seeded through the fixture → `tests/repo/journeys.test.ts`
 - Seed does not operate the UI, Usage is seeded through the fixture, Settings data is seeded through the fixture → existing `tests/repo/journeys.test.ts`
+
+---
+
+## Task 10: Code review notes (iteration 2) — implements 10
+
+**Covers:** 10.1, 10.2
+**Difficulty:** Normal
+**Blocked by:** Task 9
+
+**Files:**
+- Modify: `apps/web/src/lib/features/notifications/server/browser-feeds.ts`, `server/newly-waiting-feed.ts`, `remote/notifications.remote.ts`, `hooks/use-browser-notifications.svelte.ts`, `server/desktop-notifier.ts`, `server/request-notifier.ts`
+- Create: `apps/web/src/lib/features/notifications/schemas/feed.schema.ts`
+- Modify: `apps/web/src/lib/features/dev-fixture/server/fixture-waiting.ts`
+- Test: `tests/web/notifications/{browser-feeds,newly-waiting-feed,desktop-notifier,desktop-notifications,feed-project-id}.test.ts`, `tests/web/composition/compose.test.ts`, `tests/web/dev-fixture/fixture-waiting.test.ts`, `tests/e2e/notifications.e2e.ts`
+
+- [ ] **Step 1 (W1):** Failing tests: `BrowserFeeds` — `add(p, "l1")` then `release("l1")` → `active(p)` false; the release function returned by `add` and `release(leaseId)` are idempotent together; two leases on `p`, releasing one keeps `active(p)` true. Playwright "Leaving the project screen hands back at once": granted stub, open `/projects/<id>`, wait for "Notifications on", navigate in-app to `/settings` (`navigateInApp`), then within 3 s the server reports no active feed for the project — expose that through the existing fixture remote as a dev-only command `feedActive({ projectId })` guarded by `requireFixtures()` (add it to the dev fixture remote; not a journey seed function).
+- [ ] **Step 2:** Implement: `feedArgSchema` (Valibot, `projectId` and `leaseId` 1..64), `newlyWaiting = query.live(feedArgSchema, …)` passing `leaseId` to `newlyWaitingStream` (which calls `feeds.add(projectId, leaseId)`), `leaveNewlyWaiting = command(feedArgSchema, …)` calling `feeds.release(leaseId)` (malformed project id → 404 like the feed). The hook creates `leaseId = crypto.randomUUID()` per mount and project, passes `{ projectId, leaseId }`, and in the `$effect` cleanup calls `void leaveNewlyWaiting(args).catch(() => {})`. Mutations declare no refresh (`command` with no affected query; document why in one comment).
+- [ ] **Step 3 (S1):** In `compose.test.ts` (or `tests/web/composition/notifications.test.ts`), one test "Desktop notifications turned off": `notifications.desktop: false`, origin set, a question opened → runner spy never called AND `AttentionSourceToken` count for the project is 1.
+- [ ] **Step 4 (S2):** `desktop-notifier.ts`: a synchronous throw from `deps.open` is caught separately and logged once at `warn` as `"desktop notification link failed"` with `{ tool }`; test with an `open` that throws.
+- [ ] **Step 5 (S3):** `request-notifier.ts` `reseed`: after a failed seed, re-seed with the rows read now minus the triggering request AND minus any row not present in the failed project's previous successful knowledge — concretely, mark as seen only rows whose `openedAt`… (no timestamp on `WaitingRequest`) → rule: re-seed marks as seen every current row except rows whose id appears in a request event queued for this project at or after the trigger; simplest: keep a per-project set `pendingIds` of request ids from `notifyNew` calls queued since the failure, and exclude them from the re-seed. Test: seed fails, two opens `A`, `B` queued back to back → both notify, an older waiting row is not replayed.
+- [ ] **Step 6 (S4):** `fixture-waiting.ts` `add` replaces an existing row with the same `id` and `round`; test.
+- [ ] **Step 7:** `bun run check`, `bun run test:e2e`, `bun run test:journeys:replay` (journey cache must still replay; re-record only if a journey goes stale). Commit per finding.
