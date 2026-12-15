@@ -20,5 +20,5 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Add `tests/journeys/project-delete.journey.ts` with one journey each for "Delete project action / Confirmation names the repository", "Delete project action / Cancel keeps the project", "Deleting a project / Deleted project leaves the list" and "Work in progress blocks the delete / Held project cannot be deleted", seeded only through `seedSettings` from `tests/journeys/support/seed.ts`.
-- [ ] 3.2 Record locally with `bun run test:journeys --workers 1`, commit the new `.e2e/cache/` entries, and confirm that `bun run test:journeys:replay` and `bun run check` pass.
+- [x] 3.1 Add `tests/journeys/project-delete.journey.ts` with one journey each for "Delete project action / Confirmation names the repository", "Delete project action / Cancel keeps the project", "Deleting a project / Deleted project leaves the list" and "Work in progress blocks the delete / Held project cannot be deleted", seeded only through `seedSettings` from `tests/journeys/support/seed.ts`.
+- [x] 3.2 Record locally with `bun run test:journeys --workers 1`, commit the new `.e2e/cache/` entries, and confirm that `bun run test:journeys:replay` and `bun run check` pass.
