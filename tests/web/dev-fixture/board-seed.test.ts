@@ -25,6 +25,7 @@ import {
 import { createShapingsService, sqliteShapingRepositories } from "@livespec/shapings";
 import { FakePackPins, FakeShapingLimit } from "@livespec/shapings/fakes";
 import { createTestStore } from "@livespec/store/testing";
+import type { PackList, PacksService } from "@livespec/packs";
 import { createBoardService } from "../../../apps/web/src/lib/features/board/server/board.service.ts";
 import { seedBoardScenario } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed.ts";
 import type { BoardSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed-steps.ts";
@@ -47,6 +48,26 @@ const BUNDLED: Flow = {
     { id: "ship", kind: "ship", gate: "human", checks: [] },
   ],
 };
+
+/** The pinned version's flow as the packs service lists it. */
+const packList = {
+  packs: [
+    {
+      pack: { id: "agent-skills", name: "agent-skills", source: { kind: "bundled" } },
+      currentVersionId: PIN.versionId,
+      versions: [
+        {
+          id: PIN.versionId,
+          number: PIN.number,
+          sourceRevision: "r1",
+          installedAt: new Date(0),
+          phases: BUNDLED.phases,
+        },
+      ],
+    },
+  ],
+  holders: [],
+} satisfies PackList;
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -126,7 +147,15 @@ async function setup() {
     setWorkflowPack: async (projectId, packId) => void setPacks.push([projectId, packId]),
     tick: async () => clock.advance(2),
   };
-  const board = createBoardService({ changes, shapings, stamps: { stamp: () => "0" } });
+  const packs: Pick<PacksService, "list"> = {
+    list: async () => packList,
+  };
+  const board = createBoardService({
+    changes,
+    shapings,
+    packs,
+    stamps: { stamp: () => "0" },
+  });
   return { ports, changes, shapings, board, setPacks, signals, store };
 }
 

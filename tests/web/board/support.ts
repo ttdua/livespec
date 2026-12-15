@@ -11,8 +11,13 @@ export const at = (minutesAgo: number): Date => new Date(T0 - minutesAgo * 60_00
 
 type Where =
   | { stage: "not-started" }
-  | { stage: "started"; kind: PhaseKind; paused?: boolean }
-  | { stage: "closed"; outcome: "merged" | "abandoned" };
+  | { stage: "started"; kind: PhaseKind; paused?: boolean; phaseId?: string; versionId?: string }
+  | { stage: "closed"; outcome: "merged" | "abandoned"; versionId?: string };
+
+/** Phase id of a started row by default: `specify` is `define`, other kinds use their own name. */
+const defaultPhaseId = (kind: PhaseKind): string => (kind === "specify" ? "define" : kind);
+
+export const bundledOrder = ["define", "plan", "build", "review", "ship"];
 
 export function changeRow(
   name: string,
@@ -38,14 +43,20 @@ export function changeRow(
       where.outcome === "merged"
         ? { kind: "merged" as const, sha: "abc" }
         : { kind: "abandoned" as const };
-    return { ...base, state: { stage: "closed", outcome, closedAt: at(1) } };
+    const closedPin =
+      where.versionId === undefined ? {} : { pin: { ...pin, versionId: where.versionId } };
+    return { ...base, state: { stage: "closed", outcome, closedAt: at(1), ...closedPin } };
   }
   return {
     ...base,
     state: {
       stage: "started",
-      pin,
-      phase: { phaseId: where.kind, kind: where.kind, iteration: 1 },
+      pin: { ...pin, versionId: where.versionId ?? pin.versionId },
+      phase: {
+        phaseId: where.phaseId ?? defaultPhaseId(where.kind),
+        kind: where.kind,
+        iteration: 1,
+      },
       paused: where.paused ?? false,
       sessionGeneration: 1,
       startedAt: at(100),

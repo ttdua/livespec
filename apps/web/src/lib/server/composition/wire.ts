@@ -727,6 +727,7 @@ export function wireApp(a: AppAdapters): Scope {
         const board = createBoardService({
           changes: r.resolve(ChangesToken),
           shapings: r.resolve(ShapingsToken),
+          packs: r.resolve(PacksToken),
           stamps: r.resolve(BoardStampsToken),
         });
         return a.decorateBoardService === undefined ? board : a.decorateBoardService(board);

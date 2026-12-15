@@ -1,17 +1,9 @@
-import type { ChangeId, PhaseKind } from "@livespec/contracts";
-import { PHASE_KINDS } from "@livespec/contracts";
+import type { ChangeId } from "@livespec/contracts";
 import type { ChangeRow } from "@livespec/changes";
 import { orderRows } from "./order.ts";
+import { phaseLabel } from "./phase-order.ts";
 import { statusLine } from "./status-line.ts";
 import type { BoardAction, BoardGroup, BoardRow } from "./types.ts";
-
-const PHASE_LABEL: Record<PhaseKind, string> = {
-  specify: "Define",
-  plan: "Plan",
-  build: "Build",
-  review: "Review",
-  ship: "Ship",
-};
 
 function actionsOf(row: ChangeRow): BoardAction[] {
   if (row.status.status === "ready") return ["start"];
@@ -43,25 +35,27 @@ function toRow(
   };
 }
 
+/** Group key of a row: `phase:<id>` for a started row, so a phase id never collides with a fixed key. */
 function groupKey(row: ChangeRow): string {
   const { state } = row;
   if (state.stage === "not-started") return "not-started";
-  return state.stage === "closed" ? "closed" : state.phase.kind;
+  return state.stage === "closed" ? "closed" : `phase:${state.phase.phaseId}`;
 }
 
-const GROUPS: readonly { key: string; label: string; folded: boolean }[] = [
-  { key: "not-started", label: "Not started", folded: false },
-  ...PHASE_KINDS.map((kind) => ({ key: kind, label: PHASE_LABEL[kind], folded: false })),
-  { key: "closed", label: "Closed", folded: true },
-];
-
-/** Changes grouped in flow order; empty groups are omitted. */
+/** Changes grouped as Not started, the phase ids in `order`, then Closed; empty groups are omitted. */
 export function changeGroups(
   rows: readonly ChangeRow[],
   issues: ReadonlyMap<ChangeId, readonly number[]>,
+  order: readonly string[],
 ): BoardGroup[] {
   const names = new Map(rows.map((r) => [r.id, r.name]));
-  return GROUPS.flatMap(({ key, label, folded }) => {
+  const phases = order.map((id) => ({ key: `phase:${id}`, label: phaseLabel(id), folded: false }));
+  const groups = [
+    { key: "not-started", label: "Not started", folded: false },
+    ...phases,
+    { key: "closed", label: "Closed", folded: true },
+  ];
+  return groups.flatMap(({ key, label, folded }) => {
     const inGroup = rows.filter((r) => groupKey(r) === key).map((r) => toRow(r, issues, names));
     return inGroup.length === 0 ? [] : [{ key, label, folded, rows: orderRows(inGroup) }];
   });
