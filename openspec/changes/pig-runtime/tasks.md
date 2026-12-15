@@ -38,11 +38,11 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 5.1 Failing tests in `packages/session-pool/src/domain/profiles.test.ts`: selection for `pi-acp` with `["--runtime","pig"]` and `["--runtime=pig"]` → `pig`, `pig-acp` → `default`; `pig` profile values; `pig` builds the same `sessionMeta` as `pi`; `runtimes.test.ts` catalog order `pi`, `pig`, `opencode`, `claude` and each runtime selects its own profile (spec session-pool › Agent profile selection; › Agent profile contents; › Known agent runtimes)
-- [ ] 5.2 Implement in `domain/profiles.ts`: `ProfileName` gains `"pig"`, one builder for the `pi`/`pig` profiles, runtime read from `pi-acp` arguments, explicit `ORDERED_PROFILES` list (design D5)
-- [ ] 5.3 Read-only wire test: a `pig` `reviewer` session sends `_meta.piAcp.excludeTools` `["edit","write"]` (extend the existing pi case in the adapter or assembly tests) (spec session-pool › Read-only enforcement per agent › pig reviewer excludes write tools)
-- [ ] 5.4 Regression tests for upstream `pig-acp`: `server/launch-decision` test leaves it out for `reviewer` and `server/launch` records `agent <id> cannot run read-only roles`; `acp` adapter test with a fake agent without `mcpCapabilities.http` drops the HTTP server and emits a warning naming it (spec session-pool › Upstream pig-acp runs on the default profile)
-- [ ] 5.5 Check every consumer of `ProfileName` and `knownRuntimes()` (web settings, model-pools) still type-checks and shows the new entry; `bun run typecheck`
+- [x] 5.1 Failing tests in `packages/session-pool/src/domain/profiles.test.ts`: selection for `pi-acp` with `["--runtime","pig"]` and `["--runtime=pig"]` → `pig`, `pig-acp` → `default`; `pig` profile values; `pig` builds the same `sessionMeta` as `pi`; `runtimes.test.ts` catalog order `pi`, `pig`, `opencode`, `claude` and each runtime selects its own profile (spec session-pool › Agent profile selection; › Agent profile contents; › Known agent runtimes)
+- [x] 5.2 Implement in `domain/profiles.ts`: `ProfileName` gains `"pig"`, one builder for the `pi`/`pig` profiles, runtime read from `pi-acp` arguments, explicit `ORDERED_PROFILES` list (design D5)
+- [x] 5.3 Read-only wire test: a `pig` `reviewer` session sends `_meta.piAcp.excludeTools` `["edit","write"]` (extend the existing pi case in the adapter or assembly tests) (spec session-pool › Read-only enforcement per agent › pig reviewer excludes write tools)
+- [x] 5.4 Regression tests for upstream `pig-acp`: `server/launch-decision` test leaves it out for `reviewer` and `server/launch` records `agent <id> cannot run read-only roles`; `acp` adapter test with a fake agent without `mcpCapabilities.http` drops the HTTP server and emits a warning naming it (spec session-pool › Upstream pig-acp runs on the default profile)
+- [x] 5.5 Check every consumer of `ProfileName` and `knownRuntimes()` (web settings, model-pools) still type-checks and shows the new entry; `bun run typecheck`
 
 ## 6. PiG smoke test and end-to-end check
 
