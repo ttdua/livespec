@@ -28,25 +28,33 @@ async function build(rows: number) {
   sh = await setupShapings();
   for (let i = 0; i < rows; i++) await create(ch, `change-${i}`);
   const calls = { listChanges: 0, listShapings: 0, changeIssues: 0 };
+  const log: string[] = [];
   const changes: Pick<ChangesService, "listChanges" | "boardVersion"> = {
     listChanges: (p) => {
       calls.listChanges++;
+      log.push("listChanges");
       return ch!.service.listChanges(p);
     },
-    boardVersion: (p) => ch!.service.boardVersion(p),
+    boardVersion: (p) => {
+      log.push("boardVersion");
+      return ch!.service.boardVersion(p);
+    },
   };
   const shapings: Pick<ShapingsService, "listShapings" | "shapingsVersion" | "changeIssues"> = {
     listShapings: (p) => {
       calls.listShapings++;
       return sh!.service.listShapings(p);
     },
-    shapingsVersion: (p) => sh!.service.shapingsVersion(p),
+    shapingsVersion: (p) => {
+      log.push("shapingsVersion");
+      return sh!.service.shapingsVersion(p);
+    },
     changeIssues: (p) => {
       calls.changeIssues++;
       return sh!.service.changeIssues(p);
     },
   };
-  return { service: createBoardService({ changes, shapings }), calls };
+  return { service: createBoardService({ changes, shapings }), calls, log };
 }
 
 for (const rows of [1, 20]) {
@@ -64,4 +72,13 @@ test("read carries the combined version", async () => {
   const expected = `${await ch!.service.boardVersion(P1)}.${await sh!.service.shapingsVersion(P1)}`;
   expect(board.version).toBe(expected);
   expect(await service.version(P1)).toBe(expected);
+});
+
+test("the version is read before any list", async () => {
+  const { service, log } = await build(1);
+  await service.read(P1);
+  const lists = log.filter((x) => x === "listChanges").length;
+  expect(lists).toBe(1);
+  expect(log.indexOf("listChanges")).toBeGreaterThan(log.lastIndexOf("shapingsVersion"));
+  expect(log.indexOf("listChanges")).toBeGreaterThan(log.lastIndexOf("boardVersion"));
 });

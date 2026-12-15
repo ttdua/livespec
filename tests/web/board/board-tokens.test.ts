@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { idOf, type EventType, type ProjectId } from "@livespec/contracts";
+import { EVENT_TYPES, idOf, type ProjectId } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
 import {
   BOARD_EVENTS,
@@ -75,23 +75,37 @@ test("Board live stream / Disconnect releases the subscription", async () => {
   expect(s.reads.n).toBe(1);
 });
 
-test("BOARD_EVENTS covers the board's sources", () => {
-  const has = (t: EventType) => expect(BOARD_EVENTS).toContain(t);
+test("BOARD_EVENTS lists every change, shaping and request type plus the extras, no docs", () => {
+  const prefixed = EVENT_TYPES.filter((t) => /^(change|shaping|request)\./.test(t));
+  expect(prefixed.length).toBeGreaterThan(10);
+  for (const t of prefixed) expect(BOARD_EVENTS).toContain(t);
   for (const t of [
-    "change.started",
-    "change.merged",
-    "shaping.opened",
-    "shaping.approved",
     "request.opened",
-    "request.answered",
     "session.created",
     "session.ended",
     "pull-request.checks-changed",
     "verify.finished",
     "unit.attempt-finished",
   ] as const)
-    has(t);
-  expect(
-    BOARD_EVENTS.every((t) => /^(change|shaping|request)\./.test(t) || !t.includes("doc.")),
-  ).toBe(true);
+    expect(BOARD_EVENTS).toContain(t);
+  expect(BOARD_EVENTS.filter((t) => t.startsWith("doc."))).toEqual([]);
+  expect(BOARD_EVENTS).toHaveLength(prefixed.length + 5);
+});
+
+test("a request.opened of the project yields a new token", async () => {
+  const s = setup();
+  const abort = new AbortController();
+  const stream = boardTokens(s.service, s.bus, P, abort.signal);
+  await stream.next();
+  await s.bus.publish([
+    {
+      id: idOf("event", "e2"),
+      type: "request.opened",
+      occurredAt: new Date(0),
+      projectId: P,
+      payload: { requestId: idOf("request", "r1"), kind: "question" },
+    },
+  ]);
+  expect((await stream.next()).value).toBe("v2#1");
+  abort.abort();
 });

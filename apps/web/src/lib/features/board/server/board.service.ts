@@ -27,8 +27,9 @@ export function createBoardService({ changes, shapings }: BoardServiceDeps): Boa
   return {
     version,
     async read(projectId) {
-      const [v, rows, issues, shapingRows] = await Promise.all([
-        version(projectId),
+      // The version first: a write in between only makes the board look stale, and the live token refreshes it.
+      const v = await version(projectId);
+      const [rows, issues, shapingRows] = await Promise.all([
         changes.listChanges(projectId),
         shapings.changeIssues(projectId),
         shapings.listShapings(projectId),
