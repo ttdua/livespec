@@ -8,7 +8,7 @@ export type RuntimeReport = {
   readonly tools: readonly string[];
 };
 
-export type ProfileName = "pi" | "opencode" | "claude" | "default";
+export type ProfileName = "pi" | "pig" | "opencode" | "claude" | "default";
 export type ReadOnlyEnforcement = "exclude" | "deny-list" | "permission" | "none";
 /** How skills reach the agent; declared here so the domain imports no other package. */
 export type SkillDelivery = "flag" | "project-dir" | "inline";
@@ -44,14 +44,15 @@ export function accepts(p: AgentProfile, reportedName: string): boolean {
 const NO_ENV = (): Readonly<Record<string, string>> => ({});
 const NO_MODE = (): string | undefined => undefined;
 
-const PI: AgentProfile = {
-  name: "pi",
+/** pi and PiG run behind the same `pi-acp` adapter, so they share every profile value but the name and launch. */
+const piFamily = (name: "pi" | "pig", launch: AgentLaunch): AgentProfile => ({
+  name,
   reportedNames: ["pi-acp"],
   steering: "ext",
   usageSource: "pi-meta",
   skillDelivery: "flag",
   readOnly: "exclude",
-  launch: { label: "pi (pi-acp)", command: "pi-acp", args: [] },
+  launch,
   mode: NO_MODE,
   env: NO_ENV,
   sessionMeta: (r) => {
@@ -62,7 +63,14 @@ const PI: AgentProfile = {
     if (r.skillPaths.length > 0) piAcp.skills = r.skillPaths;
     return { piAcp };
   },
-};
+});
+
+const PI = piFamily("pi", { label: "pi (pi-acp)", command: "pi-acp", args: [] });
+const PIG = piFamily("pig", {
+  label: "PiG (pi-acp)",
+  command: "pi-acp",
+  args: ["--runtime", "pig"],
+});
 
 const OPENCODE_READ_ONLY_CONFIG = '{"permission":{"edit":"ask"}}';
 
@@ -141,6 +149,13 @@ function programName(agent: {
   return basename(unversioned);
 }
 
+/** The runtime `pi-acp` is asked for by `--runtime <v>` or `--runtime=<v>`; `pi` when absent. */
+function piAcpRuntime(args: readonly string[]): "pi" | "pig" {
+  const joined = args.includes("--runtime=pig");
+  const split = args.some((a, i) => a === "--runtime" && args[i + 1] === "pig");
+  return joined || split ? "pig" : "pi";
+}
+
 const PROFILES_BY_PROGRAM: Readonly<Record<string, AgentProfile>> = {
   "pi-acp": PI,
   opencode: OPENCODE,
@@ -148,8 +163,8 @@ const PROFILES_BY_PROGRAM: Readonly<Record<string, AgentProfile>> = {
   "claude-agent-acp": CLAUDE,
 };
 
-/** Profiles in selection-table order, each once (`opencode` and `ocd` share one profile). */
-const ORDERED_PROFILES: readonly AgentProfile[] = [...new Set(Object.values(PROFILES_BY_PROGRAM))];
+/** Profiles in selection-table order, each once. */
+const ORDERED_PROFILES: readonly AgentProfile[] = [PI, PIG, OPENCODE, CLAUDE];
 
 /** The agent runtimes livespec can launch by default, in profile order. */
 export function knownRuntimes(): readonly KnownRuntime[] {
@@ -161,5 +176,7 @@ export function profileFor(agent: {
   readonly command: string;
   readonly args: readonly string[];
 }): AgentProfile {
-  return PROFILES_BY_PROGRAM[programName(agent)] ?? DEFAULT;
+  const program = programName(agent);
+  if (program === "pi-acp") return piAcpRuntime(agent.args) === "pig" ? PIG : PI;
+  return PROFILES_BY_PROGRAM[program] ?? DEFAULT;
 }

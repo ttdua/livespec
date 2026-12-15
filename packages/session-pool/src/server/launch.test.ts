@@ -273,6 +273,21 @@ describe("launch eligibility", () => {
     expect(rows[0]?.text).toContain("goose");
   });
 
+  test("A pig-acp agent is not offered for a reviewer", async () => {
+    bed = await createBed({
+      agents: [...agents.slice(1), { id: "pig-1", command: "pig-acp" }],
+      tier: "broad",
+    });
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    const request = bed.decider.requests[0] as { candidates: { model: ModelRef }[] };
+    expect(request.candidates.map((c) => c.model.agentId)).toEqual([idOf("agent", "claude-1")]);
+    const rows = await warnings(id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.text).toContain("pig-1");
+    expect(rows[0]?.text).toContain("cannot run read-only roles");
+  });
+
   test("Only unknown agents keep a reviewer pending", async () => {
     bed = await createBed({ agents: [agents[0]!], totalSessions: 1, tier: "broad" });
     const id = await openOk(bed, reviewer());
