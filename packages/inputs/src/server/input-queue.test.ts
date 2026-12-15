@@ -132,9 +132,71 @@ describe("acknowledge", () => {
     expect(r.ok === false && r.error.code).toBe("not-delivered");
   });
 
+  test("Acknowledging by id stores no line", async () => {
+    const s = await setup();
+    const id = await delivered(s);
+    must(await s.queue.acknowledge(id));
+    expect(Object.hasOwn(must(await s.queue.get(id)), "ackLine")).toBe(false);
+    const listed = await s.queue.list({ sessionId: S1 });
+    expect(listed.some((i) => Object.hasOwn(i, "ackLine"))).toBe(false);
+  });
+
   test("Unknown input cannot be acknowledged", async () => {
     const s = await setup();
     const r = await s.queue.acknowledge(idOf("input", "nope"));
     expect(r.ok === false && r.error.code).toBe("input-not-found");
+  });
+});
+
+describe("acknowledgeNext", () => {
+  const deliverAs = async (s: Awaited<ReturnType<typeof setup>>, cls: string, key: string) => {
+    const { input } = must(await s.queue.enqueue(raw({ class: cls, idempotencyKey: key })));
+    await sqliteInputsRepositories(s.db).inputs.markDelivered(
+      input.id,
+      S1,
+      "started",
+      s.clock.now(),
+    );
+    return input.id;
+  };
+
+  test("Next instruction acknowledged with a line", async () => {
+    const s = await setup();
+    const answer = await deliverAs(s, "answer", "k-a");
+    const first = await deliverAs(s, "instruction", "k-1");
+    const second = await deliverAs(s, "instruction", "k-2");
+    const events = s.bus.published.length;
+    const acked = must(await s.queue.acknowledgeNext(S1, "  on it  "));
+    expect(acked).toMatchObject({ id: first, state: "acknowledged", ackLine: "on it" });
+    expect(must(await s.queue.get(answer)).state).toBe("delivered");
+    expect(must(await s.queue.get(second)).state).toBe("delivered");
+    expect(s.bus.published.length).toBe(events + 1);
+    expect(s.tracer.spans.some((sp) => sp.name === "inputs.acknowledge")).toBe(true);
+  });
+
+  test("Nothing left to acknowledge", async () => {
+    const s = await setup();
+    await deliverAs(s, "answer", "k-a");
+    const r = await s.queue.acknowledgeNext(S1, "ok");
+    expect(r.ok === false && r.error.code).toBe("nothing-to-acknowledge");
+  });
+
+  test.each(["  ", "x".repeat(201), "a\nb", "a\rb"])(
+    "Invalid acknowledgement line %j",
+    async (line) => {
+      const s = await setup();
+      const id = await deliverAs(s, "instruction", "k-1");
+      const r = await s.queue.acknowledgeNext(S1, line);
+      expect(r.ok === false && r.error.code).toBe("invalid-input");
+      expect(must(await s.queue.get(id)).state).toBe("delivered");
+    },
+  );
+
+  test("Line survives a restart", async () => {
+    const s = await setup();
+    const id = await deliverAs(s, "instruction", "k-1");
+    must(await s.queue.acknowledgeNext(S1, "done"));
+    const fresh = await setupInputs({ db: s.deps.db });
+    expect(must(await fresh.queue.get(id)).ackLine).toBe("done");
   });
 });

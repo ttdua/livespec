@@ -25,6 +25,8 @@ export type Input = {
   readonly state: InputState;
   readonly position: number;
   readonly enqueuedAt: Date;
+  /** The line the agent gave when acknowledging; absent otherwise. */
+  readonly ackLine?: string;
 };
 
 export type InputTransition = {
@@ -48,7 +50,8 @@ export type InputErrorCode =
   | "input-not-found"
   | "not-an-instruction"
   | "not-delivered"
-  | "same-session";
+  | "same-session"
+  | "nothing-to-acknowledge";
 
 export const ROUTING_DECISIONS = ["reply", "command", "attach", "shape"] as const;
 export type RoutingDecision = (typeof ROUTING_DECISIONS)[number];

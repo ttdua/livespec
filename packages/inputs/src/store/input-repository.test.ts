@@ -148,6 +148,49 @@ describe("acknowledge", () => {
   });
 });
 
+describe("acknowledge with a line", () => {
+  test("stores the line and find returns it", async () => {
+    const a = await put();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.acknowledge(a.id, at(12), "on it");
+    expect((await repo.find(a.id))?.ackLine).toBe("on it");
+  });
+
+  test("without a line the key is absent", async () => {
+    const a = await put();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    await repo.acknowledge(a.id, at(12));
+    expect(Object.hasOwn((await repo.find(a.id)) ?? {}, "ackLine")).toBe(false);
+  });
+});
+
+describe("oldestUnacknowledged", () => {
+  test("returns the lowest-position delivered or read instruction", async () => {
+    const answer = await put({ class: "answer" });
+    const queued = await put();
+    const done = await put();
+    const read = await put();
+    const later = await put();
+    await repo.markDelivered(answer.id, S1, "started", at(10));
+    await repo.markDelivered(done.id, S1, "started", at(10));
+    await repo.acknowledge(done.id, at(11));
+    await repo.markDelivered(read.id, S1, "started", at(10));
+    await repo.markRead([read.id], S1, at(11));
+    await repo.markDelivered(later.id, S1, "started", at(10));
+    expect((await repo.oldestUnacknowledged(S1))?.id).toBe(read.id);
+    await repo.acknowledge(read.id, at(12));
+    expect((await repo.oldestUnacknowledged(S1))?.id).toBe(later.id);
+    expect(queued.state).toBe("queued");
+  });
+
+  test("is undefined when nothing qualifies or for another session", async () => {
+    const a = await put();
+    expect(await repo.oldestUnacknowledged(S1)).toBeUndefined();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    expect(await repo.oldestUnacknowledged(S2)).toBeUndefined();
+  });
+});
+
 describe("acknowledge guard", () => {
   test("a repeat or a queued Input appends no transition", async () => {
     const a = await put();

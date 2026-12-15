@@ -32,6 +32,7 @@ export function rowToInput(row: Selectable<InputsTable>): Input {
     state: row.state,
     position: row.position,
     enqueuedAt: new Date(row.enqueued_at),
+    ...(row.ack_line === null ? {} : { ackLine: row.ack_line }),
   };
 }
 
