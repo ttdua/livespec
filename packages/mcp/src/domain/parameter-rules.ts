@@ -128,5 +128,9 @@ function lenient(schema: unknown, path: string): string | undefined {
 
 /** Path of the first object schema that accepts unknown keys, `""` for the top level. */
 export function lenientObjectPath(schema: JsonSchema): string | undefined {
-  return lenient(schema, "");
+  return (
+    lenient(schema, "") ??
+    lenientIn(schema["$defs"], "$defs") ??
+    lenientIn(schema["definitions"], "definitions")
+  );
 }

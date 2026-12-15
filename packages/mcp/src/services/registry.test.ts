@@ -96,6 +96,15 @@ describe("createToolRegistry", () => {
         v.strictObject({ items: v.array(v.object({ text: v.string() })) }),
         "args must refuse unknown keys at properties.items.items",
       ],
+      [
+        v.strictObject({
+          a: v.variant("kind", [
+            v.strictObject({ kind: v.literal("x") }),
+            v.object({ kind: v.literal("y") }),
+          ]),
+        }),
+        "args must refuse unknown keys at properties.a",
+      ],
     ];
     for (const [schema, reason] of cases) {
       const r = createToolRegistry();
@@ -107,7 +116,6 @@ describe("createToolRegistry", () => {
         expect(e).toBeInstanceOf(ToolRegistrationError);
         if (!(e instanceof ToolRegistrationError)) throw e;
         expect(e.tool).toBe("loose");
-        expect(e.reason.startsWith("args must refuse unknown keys")).toBe(true);
         expect(e.reason).toBe(reason);
       }
       expect(r.list("main")).toEqual([]);
