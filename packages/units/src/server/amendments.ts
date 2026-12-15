@@ -107,19 +107,26 @@ export async function requestAmendment(
   const committed = await runPlain(deps, changeId, {
     name: "requestAmendment",
     gather: (state) => gatherRequest(deps, changeId, r, ctx, state),
-    decide: (state, g) =>
-      decided(
-        decideRequestAmendment(
-          { ...g.f, plan: state.plan, units: state.units, amendments: state.amendments },
-          r,
-          { amendmentId: g.key, requestId: g.requestId },
-        ),
-        (d) => {
-          const amendment = d.amendments[0];
-          if (!amendment) throw new Error("an amendment decision stored no amendment");
-          return amendment;
-        },
-      ),
+    decide: (state, g) => {
+      const decision = decideRequestAmendment(
+        { ...g.f, plan: state.plan, units: state.units, amendments: state.amendments },
+        r,
+        { amendmentId: g.key, requestId: g.requestId },
+      );
+      if (!decision.ok) {
+        // The request was opened while gathering; a later refusal leaves it without an amendment.
+        deps.logger.warn("units amendment request orphaned", {
+          changeId,
+          requestId: g.requestId,
+          code: "amendment-request-orphaned",
+        });
+      }
+      return decided(decision, (d) => {
+        const amendment = d.amendments[0];
+        if (!amendment) throw new Error("an amendment decision stored no amendment");
+        return amendment;
+      });
+    },
   });
   return committed.ok ? ok(committed.value.value) : committed;
 }

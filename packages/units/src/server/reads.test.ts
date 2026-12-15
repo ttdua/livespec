@@ -43,6 +43,15 @@ const baseRun = (unit: string, patch: Partial<VerifyRunListing> = {}): VerifyRun
   ...patch,
 });
 
+const running = (unit: string, runId = idOf("verify-run", `base-${unit}`)): VerifyRunListing => ({
+  runId,
+  unit,
+  kind: "base",
+  baseSha: "change-head",
+  command: `bun test ${unit}.test.ts`,
+  state: "running",
+});
+
 const withDelta = (scenarios = ["ok", "expired"]) =>
   h.spec.set(CHANGE, {
     hasDelta: true,
@@ -69,7 +78,7 @@ describe("exitIssues for a plan phase", () => {
 
   test("a running base run is pending; red on base passes", async () => {
     const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
-    h.verify.setList(CHANGE, [baseRun("form", { state: "running", result: undefined as never })]);
+    h.verify.setList(CHANGE, [running("form")]);
     expect(codes(await planExit(["verify-red-on-base"]))).toEqual([
       ["base-run-pending", view.units[0]!.id],
     ]);
@@ -225,20 +234,27 @@ describe("listUnits", () => {
 
   test("dropped units are listed; base runs include running ones", async () => {
     must(await h.service.writePlan(CHANGE, rawPlan("form", "api"), { actor: "agent" }));
-    h.verify.setList(CHANGE, [
-      baseRun("form"),
-      baseRun("api", {
-        runId: idOf("verify-run", "b-api"),
-        state: "running",
-        result: undefined as never,
-      }),
-    ]);
+    h.verify.setList(CHANGE, [baseRun("form"), running("api", idOf("verify-run", "b-api"))]);
     const view = await h.service.listUnits(CHANGE);
-    expect(view.units[0]?.baseRun).toMatchObject({ outcome: "red", state: "finished" });
-    expect(view.units[1]?.baseRun).toMatchObject({
-      runId: idOf("verify-run", "b-api"),
+    expect(view.units[0]?.baseRun).toMatchObject({ state: "finished" });
+    expect(view.units[1]?.baseRun).toEqual({
       state: "running",
+      runId: idOf("verify-run", "b-api"),
     });
+  });
+
+  test("a unit without a matching base run reads as missing", async () => {
+    must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    h.verify.setList(CHANGE, [{ ...baseRun("form"), baseSha: "old-head" }]);
+    expect((await h.service.listUnits(CHANGE)).units[0]?.baseRun).toEqual({ state: "missing" });
+  });
+
+  test("a finished red base run carries its result and no other state", async () => {
+    must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    h.verify.setList(CHANGE, [baseRun("form")]);
+    const run = (await h.service.listUnits(CHANGE)).units[0]?.baseRun;
+    expect(run).toMatchObject({ state: "finished", result: { outcome: "red" } });
+    expect(run).not.toHaveProperty("outcome");
   });
 
   test("Open finding of any severity keeps a unit from done", async () => {

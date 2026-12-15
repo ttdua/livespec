@@ -59,7 +59,7 @@ export async function baseRunsOf(
             command: r.command,
             state: r.state,
             ...(r.baseSha === undefined ? {} : { baseSha: r.baseSha }),
-            ...(r.result === undefined ? {} : { result: r.result }),
+            ...(r.state === "finished" ? { result: r.result } : {}),
           },
         ]
       : [],

@@ -165,9 +165,15 @@ export type ContractIssue = { readonly path: string; readonly message: string };
 export type UnitView = Unit &
   UnitStatusView & {
     readonly receipts: readonly Receipt[];
-    readonly baseRun?: VerifyResult & { readonly state: "running" | "finished" };
+    readonly baseRun: BaseRunView;
     readonly amendment?: Amendment;
   };
+
+/** A base run is a lifecycle: each state carries only its own data. */
+export type BaseRunView =
+  | { readonly state: "missing" }
+  | { readonly state: "running"; readonly runId: VerifyRunId }
+  | { readonly state: "finished"; readonly result: VerifyResult };
 
 export type UnitsView = {
   readonly plan: UnitPlan | undefined;

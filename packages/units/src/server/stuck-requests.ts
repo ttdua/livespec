@@ -1,10 +1,11 @@
 import { ok, type UnitId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
+import { deriveStatuses } from "../domain/status.ts";
 import { decideContinue, decideStuckStored, stuckKey } from "../domain/stuck.ts";
 import type { Unit } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { plainDecision, runPlain } from "./run-command.ts";
-import { latestFinishSeq, statusesOf } from "./unit-statuses.ts";
+import { latestFinishSeq } from "./unit-statuses.ts";
 
 /**
  * Raises the unit's Stuck request (idempotent by key per unit and budget) and stores its id in
@@ -57,13 +58,19 @@ export async function continueStuck(deps: UnitsServiceDeps, unit: Unit): Promise
   if (requestId === undefined) return;
   await runPlain(deps, unit.changeId, {
     name: "continueStuck",
-    gather: async (state) => {
-      const statuses = await statusesOf(deps, unit.changeId, state);
-      return ok(statuses.get(unit.id)?.status === "stuck");
+    gather: async () => {
+      const { fixRounds } = await deps.limits.of(unit.changeId);
+      return ok({ budget: fixRounds, reviews: await deps.reviews.ofChange(unit.changeId) });
     },
-    decide: (state, stuck) => {
+    decide: (state, facts) => {
       const current = state.units.find((u) => u.id === unit.id);
       if (!current) return plainDecision(noChange());
+      // Re-checked on the reloaded state, not on the state gathered before it.
+      const statuses = deriveStatuses(state.units, state.receipts, {
+        ...facts,
+        locked: state.plan?.lock !== undefined,
+      });
+      const stuck = statuses.get(unit.id)?.status === "stuck";
       const answer = { requestId, stuck, latestFinish: latestFinishSeq(state, unit.id) };
       return plainDecision(decideContinue(state.plan, current, answer));
     },

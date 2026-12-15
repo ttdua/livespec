@@ -8,30 +8,29 @@ import {
 } from "../domain/checks.ts";
 import type { BaseRunFact } from "../domain/facts.ts";
 import { mergeShaOf } from "../domain/status.ts";
-import type { PlanIssue, Unit, UnitPlan, UnitsView, UnitView } from "../domain/unit.ts";
+import type {
+  BaseRunView,
+  PlanIssue,
+  Unit,
+  UnitPlan,
+  UnitsView,
+  UnitView,
+} from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 import { baseRunsOf } from "./base-runs.ts";
 import { readState, type UnitsState } from "./run-command.ts";
 import { statusesOf } from "./unit-statuses.ts";
 
-/** The unit's latest base run for the current base and command, running ones included. */
-function baseRunView(
-  unit: Unit,
-  plan: UnitPlan,
-  runs: readonly BaseRunFact[],
-): UnitView["baseRun"] | undefined {
+/** The unit's latest base run for the current base and command, as a lifecycle state. */
+function baseRunView(unit: Unit, plan: UnitPlan, runs: readonly BaseRunFact[]): BaseRunView {
   const run = latestBaseRun(unit, plan, runs);
-  if (run === undefined) return undefined;
-  if (run.result !== undefined) return { ...run.result, state: run.state };
-  if (run.state !== "running" || run.runId === undefined) return undefined;
-  // A running run has no result yet: `state` says so, the outcome is a placeholder.
-  return {
-    runId: run.runId,
-    outcome: "cannot-run",
-    reason: "running",
-    outputTail: "",
-    state: "running",
-  };
+  if (run === undefined) return { state: "missing" };
+  if (run.state === "running") {
+    return run.runId === undefined ? { state: "missing" } : { state: "running", runId: run.runId };
+  }
+  return run.result === undefined
+    ? { state: "missing" }
+    : { state: "finished", result: run.result };
 }
 
 /**
@@ -56,7 +55,7 @@ export async function listUnits(deps: UnitsServiceDeps, changeId: ChangeId): Pro
       ...unit,
       ...status,
       receipts: receipts.filter((r) => r.unitId === unit.id),
-      ...(baseRun === undefined ? {} : { baseRun }),
+      baseRun,
       ...(amendment === undefined ? {} : { amendment }),
     };
   });

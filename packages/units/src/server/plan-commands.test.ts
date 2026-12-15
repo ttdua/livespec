@@ -163,7 +163,14 @@ describe("checkBase", () => {
     h.verify.setList(CHANGE, [
       listing("red"),
       listing("green", { result: verifyRun("green") }),
-      listing("running", { state: "running", result: undefined as never }),
+      {
+        runId: idOf("verify-run", "r-running"),
+        unit: "running",
+        kind: "base",
+        baseSha: "change-head",
+        command: "bun test running.test.ts",
+        state: "running",
+      },
       listing("cannot", { result: verifyRun("cannot-run", { reason: "not-found" }) }),
       listing("stale", { baseSha: "old-head" }),
       listing("missing", { kind: "unit" }),

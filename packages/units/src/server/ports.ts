@@ -74,15 +74,18 @@ export type UnitWorkspace = {
 
 export type VerifyTarget = { kind: "unit"; unit: string } | { kind: "change" };
 
-export type VerifyRunListing = {
+type VerifyRunBase = {
   runId: VerifyRunId;
   unit?: string;
   kind: "unit" | "change" | "base";
   baseSha?: string;
   command: string;
-  state: "running" | "finished";
-  result?: VerifyResult;
 };
+
+/** A running run has no result yet; a finished one always has it. */
+export type VerifyRunListing =
+  | (VerifyRunBase & { state: "running" })
+  | (VerifyRunBase & { state: "finished"; result: VerifyResult });
 
 export type VerifyRuns = {
   run(req: {
