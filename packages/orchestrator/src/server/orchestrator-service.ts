@@ -1,0 +1,94 @@
+import type { Async, ChangeId, ProjectId } from "@livespec/contracts";
+import { traced } from "@livespec/contracts/app";
+import type { RoutingRecord } from "@livespec/inputs";
+import type { SubjectStatus } from "@livespec/mcp";
+import { relayText } from "../domain/texts.ts";
+import type { ChatMessage } from "../domain/message.ts";
+import type { ChatPage } from "../ports.ts";
+import type { OrchestratorDeps } from "./deps.ts";
+import { routeFallback } from "./fallback.ts";
+import { handBack } from "./hand-back.ts";
+import { listMessages } from "./list.ts";
+import {
+  postOrchestratorMessage,
+  postUserMessage,
+  type OrchestratorPostInput,
+  type UserPostInput,
+} from "./post.ts";
+import { projectStatus } from "./project-status.ts";
+import { resumePending } from "./thread.ts";
+
+export type ReportRelay = Readonly<{
+  reportId: string;
+  changeId: ChangeId;
+  kind: "ready" | "blocked" | "failed";
+  summary: string;
+}>;
+
+export interface OrchestratorService {
+  postUserMessage(input: UserPostInput): Async<ChatMessage, "invalid-message">;
+  postOrchestratorMessage(input: OrchestratorPostInput): Async<ChatMessage, "invalid-message">;
+  handBack(
+    projectId: ProjectId,
+    messageId: string,
+    reason: string,
+  ): Async<undefined, "message-not-found" | "not-attached" | "invalid-message">;
+  /** The summary is not copied into the relay text. */
+  relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
+  listMessages(
+    projectId: ProjectId,
+    opts?: Readonly<{ cursor?: string; limit?: number }>,
+  ): Async<ChatPage, "invalid-cursor" | "invalid-page">;
+  projectStatus(projectId: ProjectId): Async<SubjectStatus, "project-not-found">;
+  routeFallback(
+    projectId: ProjectId,
+    messageId: string,
+    reason: string,
+  ): Async<RoutingRecord, "message-not-found" | "invalid-routing" | "routing-not-found">;
+  /** Routes pending thread replies and submits pending messages; call after the link is filled. */
+  start(): Promise<void>;
+}
+
+export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorService {
+  const span = <T, C extends string>(
+    name: string,
+    projectId: ProjectId | undefined,
+    fn: () => Async<T, C>,
+  ) =>
+    traced(
+      deps.tracer,
+      `orchestrator.${name}`,
+      projectId === undefined ? {} : { "project.id": projectId },
+      fn,
+    );
+  return {
+    postUserMessage: (input) =>
+      span("post-user-message", input.projectId, () => postUserMessage(deps, input)),
+    postOrchestratorMessage: (input) =>
+      span("post-orchestrator-message", input.projectId, () =>
+        postOrchestratorMessage(deps, input),
+      ),
+    handBack: (p, messageId, reason) =>
+      span("hand-back", p, () => handBack(deps, p, messageId, reason)),
+    relay: (p, report) =>
+      deps.tracer.span(
+        "orchestrator.relay",
+        () =>
+          deps.conversation.relay(
+            p,
+            `relay:${p}:${report.reportId}`,
+            relayText({
+              kind: `report-${report.kind}`,
+              changeId: report.changeId,
+              reportId: report.reportId,
+            }),
+          ),
+        { "project.id": p },
+      ),
+    listMessages: (p, opts = {}) => span("list-messages", p, () => listMessages(deps, p, opts)),
+    projectStatus: (p) => span("project-status", p, () => projectStatus(deps, p)),
+    routeFallback: (p, messageId, reason) =>
+      span("route-fallback", p, () => routeFallback(deps, p, messageId, reason)),
+    start: () => deps.tracer.span("orchestrator.start", () => resumePending(deps)),
+  };
+}

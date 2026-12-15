@@ -9,10 +9,13 @@
     "./testing": "./src/testing/index.ts"
   },
   "dependencies": {
+    "@livespec/changes": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/inputs": "workspace:*",
     "@livespec/mcp": "workspace:*",
     "@livespec/references": "workspace:*",
+    "@livespec/requests": "workspace:*",
+    "@livespec/shapings": "workspace:*",
     "@livespec/store": "workspace:*",
     "kysely": "0.29.9",
     "valibot": "1.6.0"

@@ -10,10 +10,13 @@ describe("@livespec/orchestrator entries", () => {
   test("runtime dependencies are the allowed ones", async () => {
     const pkg = await readJson("packages/orchestrator/package.json", packageJson);
     expect(Object.keys(pkg.dependencies ?? {}).toSorted()).toEqual([
+      "@livespec/changes",
       "@livespec/contracts",
       "@livespec/inputs",
       "@livespec/mcp",
       "@livespec/references",
+      "@livespec/requests",
+      "@livespec/shapings",
       "@livespec/store",
       "kysely",
       "valibot",

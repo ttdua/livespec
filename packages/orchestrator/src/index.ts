@@ -4,3 +4,7 @@ export * from "./domain/attempt.ts";
 export * from "./domain/cursor.ts";
 export * from "./domain/texts.ts";
 export type * from "./ports.ts";
+export type * from "./server/ports.ts";
+export type { OrchestratorDeps } from "./server/deps.ts";
+export type { OrchestratorService, ReportRelay } from "./server/orchestrator-service.ts";
+export type { OrchestratorPostInput, UserPostInput } from "./server/post.ts";

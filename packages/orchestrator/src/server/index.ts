@@ -1,1 +1,5 @@
 export * from "../store/index.ts";
+export { createConversationLink } from "./conversation-link.ts";
+export type { OrchestratorDeps } from "./deps.ts";
+export { forward, type Forwarded, type ForwardMode, type ForwardRouting } from "./forward.ts";
+export { createOrchestratorService } from "./orchestrator-service.ts";
