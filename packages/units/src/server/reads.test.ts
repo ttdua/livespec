@@ -118,6 +118,16 @@ describe("exitIssues for build, review and ship", () => {
     }
   });
 
+  test("A specify phase has no unit issues", async () => {
+    await planInBuild(h, "form");
+    const q = {
+      changeId: CHANGE,
+      phase: { id: "define", kind: "specify", checks: [] },
+      iteration: 1,
+    };
+    expect(await h.service.exitIssues(q as never)).toEqual([]);
+  });
+
   test("Rewritten change branch is caught: isAncestor false", async () => {
     const [form] = await planInBuild(h, "form");
     h.workspace.setMerge(CHANGE, "form", { sha: "m-form" });

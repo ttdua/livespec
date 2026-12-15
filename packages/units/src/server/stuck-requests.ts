@@ -7,6 +7,9 @@ import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { plainDecision, runPlain } from "./run-command.ts";
 import { latestFinishSeq } from "./unit-statuses.ts";
 
+const errorNameOf = (error: unknown): string =>
+  error instanceof Error ? error.constructor.name : typeof error;
+
 /**
  * Raises the unit's Stuck request (idempotent by key per unit and budget) and stores its id in
  * a write of its own. A failure is logged with ids and a code: the next refused start or finish
@@ -35,21 +38,33 @@ export async function raiseStuck(
       gather: async () => ok(undefined),
       decide: (state) => plainDecision(decideStuckStored(state.plan, state.units, raised)),
     });
-  } catch {
+  } catch (error) {
     deps.logger.warn("units Stuck request not raised", {
       changeId: unit.changeId,
       unitId,
       code: "stuck-raise-failed",
+      errorName: errorNameOf(error),
     });
   }
 }
 
-/** After a `unit-stuck` refusal: raises the Stuck request again when its id was never stored. */
+/**
+ * After a `unit-stuck` refusal: raises the Stuck request again when its id was never stored.
+ * Never throws: the refusal it follows must still be returned.
+ */
 export async function reraiseStuck(deps: UnitsServiceDeps, unitId: UnitId): Promise<void> {
-  const unit = await readRepo(deps).unitById(unitId);
-  if (!unit || unit.stuckRequestId !== undefined) return;
-  const { fixRounds } = await deps.limits.of(unit.changeId);
-  await raiseStuck(deps, unitId, fixRounds);
+  try {
+    const unit = await readRepo(deps).unitById(unitId);
+    if (!unit || unit.stuckRequestId !== undefined) return;
+    const { fixRounds } = await deps.limits.of(unit.changeId);
+    await raiseStuck(deps, unitId, fixRounds);
+  } catch (error) {
+    deps.logger.warn("units Stuck request not raised again", {
+      unitId,
+      code: "stuck-reraise-failed",
+      errorName: errorNameOf(error),
+    });
+  }
 }
 
 /** A Stuck request answered `continue`: the unit's budget restarts after its latest finish. */

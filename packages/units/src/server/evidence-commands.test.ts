@@ -375,6 +375,29 @@ describe("attempt events and the budget", () => {
     expect(versions.at(-1)).toBe((await h.repo().plan(CHANGE))?.version);
   });
 
+  test("a throwing PlanLimits on re-raise still yields unit-stuck and a warn log", async () => {
+    const [form] = await planAndLock("form");
+    h.requests.raiseStuck = async () => {
+      throw new Error("down");
+    };
+    await fiveRedRounds(form!);
+    // The start itself reads the limits once; the re-raise after its refusal throws.
+    const of = h.limits.of.bind(h.limits);
+    let reads = 0;
+    h.limits.of = async (changeId) => {
+      if ((reads += 1) > 1) throw new TypeError("limits down");
+      return of(changeId);
+    };
+    expect(await h.service.start(form!, {})).toMatchObject({
+      ok: false,
+      error: { code: "unit-stuck" },
+    });
+    expect(h.logger.logs.at(-1)).toMatchObject({
+      level: "warn",
+      fields: { code: "stuck-reraise-failed", errorName: "TypeError" },
+    });
+  });
+
   test("a stuck unit without a stored Stuck id gets it raised again on a refused start", async () => {
     const [form] = await planAndLock("form");
     const raise = h.requests.raiseStuck.bind(h.requests);

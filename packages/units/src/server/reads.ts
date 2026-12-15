@@ -134,7 +134,15 @@ export async function exitIssues(
   q: ExitQuery,
 ): Promise<readonly PlanIssue[]> {
   const state = await readState(deps, q.changeId);
-  if (q.phase.kind === "plan") return planExitIssues(deps, q, state);
-  if (q.phase.kind === "specify") return [];
-  return buildExitIssues(deps, q.changeId, state);
+  switch (q.phase.kind) {
+    case "plan":
+      return planExitIssues(deps, q, state);
+    case "build":
+    case "review":
+    case "ship":
+      return buildExitIssues(deps, q.changeId, state);
+    case "specify":
+    default:
+      return [];
+  }
 }

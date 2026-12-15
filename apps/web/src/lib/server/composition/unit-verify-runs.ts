@@ -1,4 +1,4 @@
-import { idOf, redactAndTail, type ChangeId } from "@livespec/contracts";
+import { redactAndTail, type ChangeId, type Logger } from "@livespec/contracts";
 import type {
   ChangeRef,
   VerifyRun,
@@ -18,14 +18,17 @@ export type VerifyRunsDeps = {
   /** Current unit commands, to match base runs whose stored command is redacted. */
   readonly units: Pick<UnitRepository, "units">;
   readonly knownSecrets: () => readonly string[];
+  readonly logger: Logger;
 };
 
 type RunRequest = Parameters<VerifyRuns["run"]>[0];
 type VerifyResult = Awaited<ReturnType<VerifyRuns["run"]>>;
 
-/** A run the runner refused or could not locate: never `red`, it never ran. */
+const errorNameOf = (error: unknown): string =>
+  error instanceof Error ? error.constructor.name : typeof error;
+
+/** A run the runner refused or could not locate: never `red`, it never ran, so no run id. */
 const spawnError = (): VerifyResult => ({
-  runId: idOf("verify-run", "not-started"),
   outcome: "cannot-run",
   reason: "spawn-error",
   outputTail: "",
@@ -48,11 +51,15 @@ const targetOf = (ref: ChangeRef, target: RunRequest["target"]): VerifyTarget =>
 
 /** Waits for the run; an abort cancels it and the wait returns the cancelled run. */
 async function waitFor(
+  logger: Logger,
   runner: VerifyRunsDeps["runner"],
   run: VerifyRun,
   signal: AbortSignal | undefined,
 ): Promise<VerifyResult> {
-  const cancel = () => void runner.cancel(run.id);
+  const cancel = () =>
+    void runner.cancel(run.id).catch((error: unknown) => {
+      logger.warn("verify run cancel failed", { runId: run.id, errorName: errorNameOf(error) });
+    });
   if (signal?.aborted === true) cancel();
   signal?.addEventListener("abort", cancel, { once: true });
   try {
@@ -110,7 +117,7 @@ export function verifyRunsOf(deps: VerifyRunsDeps): VerifyRuns {
           command: req.command,
         }),
       );
-      return started.ok ? waitFor(runner, started.value, req.signal) : spawnError();
+      return started.ok ? waitFor(deps.logger, runner, started.value, req.signal) : spawnError();
     },
     startBase: async (req) => {
       const located = await refs(req.changeId);

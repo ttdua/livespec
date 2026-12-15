@@ -319,6 +319,7 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
+    // Spec order: the units exit check runs before the passed ones.
     exitChecks: [unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),

@@ -29,7 +29,7 @@ const ClassificationSchema = v.object({
 });
 const LockSchema = v.object({ at: Int, phaseId: Str, iteration: Int });
 const RunSchema = v.object({
-  runId: Str,
+  runId: v.optional(Str),
   outcome: v.picklist(["green", "red", "cannot-run"]),
   exitCode: v.optional(v.nullable(Int)),
   reason: v.optional(Str),
@@ -64,7 +64,7 @@ type RunJson = v.InferOutput<typeof RunSchema>;
 
 function runOf(owner: string, r: RunJson): VerifyResult {
   return {
-    runId: storedId("verify-run", owner, r.runId),
+    ...(r.runId === undefined ? {} : { runId: storedId("verify-run", owner, r.runId) }),
     outcome: r.outcome,
     ...(r.exitCode === undefined ? {} : { exitCode: r.exitCode }),
     ...(r.reason === undefined ? {} : { reason: r.reason }),

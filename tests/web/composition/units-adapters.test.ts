@@ -11,7 +11,7 @@ import {
   type ProjectId,
   type VerifyRunId,
 } from "@livespec/contracts";
-import { InMemoryGit } from "@livespec/contracts/fakes";
+import { InMemoryGit, noopLogger } from "@livespec/contracts/fakes";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import { capability, deltaOp, requirement } from "@livespec/durable-docs/testing";
@@ -471,7 +471,13 @@ describe("VerifyRuns", () => {
 
   test("run starts with timeout 600000 and no session, then waits", async () => {
     const r = runner(async () => ok(runOf({ state: "running" })));
-    const runs = verifyRunsOf({ refs, runner: r.runner, units: noUnits, knownSecrets: () => [] });
+    const runs = verifyRunsOf({
+      refs,
+      runner: r.runner,
+      units: noUnits,
+      knownSecrets: () => [],
+      logger: noopLogger,
+    });
     const pending = runs.run({
       projectId: P1,
       changeId: C1,
@@ -495,6 +501,7 @@ describe("VerifyRuns", () => {
       runner: change.runner,
       units: noUnits,
       knownSecrets: () => [],
+      logger: noopLogger,
     });
     const changeRun = changeRuns.run({
       projectId: P1,
@@ -518,7 +525,13 @@ describe("VerifyRuns", () => {
   test("busy, stopped and invalid-request on run are cannot-run spawn-error", async () => {
     for (const code of ["busy", "stopped", "invalid-request"] as const) {
       const r = runner(async () => err(domainError(code, code)));
-      const runs = verifyRunsOf({ refs, runner: r.runner, units: noUnits, knownSecrets: () => [] });
+      const runs = verifyRunsOf({
+        refs,
+        runner: r.runner,
+        units: noUnits,
+        knownSecrets: () => [],
+        logger: noopLogger,
+      });
       const result = await runs.run({
         projectId: P1,
         changeId: C1,
@@ -535,7 +548,13 @@ describe("VerifyRuns", () => {
 
   test("abort cancels the run", async () => {
     const r = runner(async () => ok(runOf({ state: "running" })));
-    const runs = verifyRunsOf({ refs, runner: r.runner, units: noUnits, knownSecrets: () => [] });
+    const runs = verifyRunsOf({
+      refs,
+      runner: r.runner,
+      units: noUnits,
+      knownSecrets: () => [],
+      logger: noopLogger,
+    });
     const controller = new AbortController();
     const pending = runs.run({
       projectId: P1,
@@ -559,6 +578,7 @@ describe("VerifyRuns", () => {
       runner: busy.runner,
       units: noUnits,
       knownSecrets: () => [],
+      logger: noopLogger,
     });
     await runs.startBase({ projectId: P1, changeId: C1, unit: "form", base: "b1", command: "c" });
     expect(busy.calls.start[0]).toEqual({
@@ -574,6 +594,7 @@ describe("VerifyRuns", () => {
       runner: stopped.runner,
       units: noUnits,
       knownSecrets: () => [],
+      logger: noopLogger,
     });
     await expect(
       refused.startBase({ projectId: P1, changeId: C1, unit: "form", base: "b1", command: "c" }),
@@ -612,6 +633,7 @@ describe("VerifyRuns", () => {
       runner: { ...runner(async () => ok(runOf({}))).runner, list: async () => listed },
       units: { units: async () => [unit] },
       knownSecrets: () => [secret],
+      logger: noopLogger,
     });
     expect(await runs.list(C1)).toEqual([
       {

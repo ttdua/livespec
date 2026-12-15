@@ -59,7 +59,8 @@ export type UnitPlan = {
 };
 
 export type VerifyResult = {
-  readonly runId: VerifyRunId;
+  /** Absent when the run never started. */
+  readonly runId?: VerifyRunId;
   readonly outcome: "green" | "red" | "cannot-run";
   readonly exitCode?: number | null;
   readonly reason?: string;

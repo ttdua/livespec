@@ -78,6 +78,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       runner: r.resolve(VerifyRunnerToken),
       units,
       knownSecrets: a.knownSecrets,
+      logger: r.resolve(LoggerToken),
     }),
     advisor: buildModeAdvisorOf({
       deciders: r.resolve(DeciderListToken),

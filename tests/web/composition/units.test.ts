@@ -27,6 +27,7 @@ import {
   AppSettingsToken,
   ChangesToken,
   DurableDocsToken,
+  EventBusToken,
   PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -275,6 +276,32 @@ describe("units composition", () => {
           subject: unit?.id,
         },
       ]);
+    } finally {
+      await w.dispose();
+    }
+  }, 10_000);
+
+  test("Disposing the app removes the lifecycle subscriptions", async () => {
+    const w = await setup();
+    const bus = w.app.resolve(EventBusToken);
+    const units = w.app.resolve(UnitsToken);
+    try {
+      const { changeId, requirementId } = await changeInPlan(w);
+      await writeForm(w, changeId, requirementId);
+      const before = (await units.listUnits(changeId)).plan;
+      await w.app.dispose();
+      const report = await bus.publish([
+        {
+          id: idOf("event", "after-dispose"),
+          type: "change.phase-entered",
+          occurredAt: new Date(0),
+          projectId: w.projectId,
+          payload: { changeId, phaseId: "build", phaseKind: "build" },
+        },
+      ]);
+      expect(report.failures).toEqual([]);
+      // A live subscription would try to lock on the closed store and be reported as a failure.
+      expect(before?.lock).toBeUndefined();
     } finally {
       await w.dispose();
     }
