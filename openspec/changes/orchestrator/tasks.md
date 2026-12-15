@@ -67,9 +67,9 @@ Blocked by: 6
 
 Blocked by: 7
 
-- [ ] 8.1 `onYield` nudge once per unrouted message (detected from the run entries), `afterRun` `RouteFallback` task (`not routed by the orchestrator`)
-- [ ] 8.2 Run watcher on `pi.live.runFailure`: `orchestrator run failed` fallback and one failure message; reconcile in `start()` after a restart
-- [ ] 8.3 Tests: routes, forgets to route, run fails, run fails then restart, handed-back left unrouted, turn limit, tools never wait
+- [x] 8.1 `onYield` nudge once per unrouted message (detected from the run entries), `afterRun` `RouteFallback` task (`not routed by the orchestrator`)
+- [x] 8.2 Run watcher on `pi.live.runFailure`: `orchestrator run failed` fallback and one failure message; reconcile in `start()` after a restart
+- [x] 8.3 Tests: routes, forgets to route, run fails, run fails then restart, handed-back left unrouted, turn limit, tools never wait
 
 ## 9. Runtime relays and notices
 
