@@ -299,6 +299,25 @@ describe("composeApp", () => {
     );
   });
 
+  test("Desktop notifications turned off", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: false } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual([]);
+    expect(await app.resolve(AttentionSourceToken).waitingCount(P)).toBe(1);
+  });
+
   test("Desktop notifications off binds a silent notifier", async () => {
     const calls: string[] = [];
     const run = async (cmd: string) => {
