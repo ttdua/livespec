@@ -5,10 +5,7 @@ import type { SessionBinding } from "./binding.ts";
 
 type Message<Issue extends v.BaseIssue<unknown>> = v.ErrorMessage<Issue> | undefined;
 
-export type ToolArgs =
-  | v.ObjectSchema<v.ObjectEntries, Message<v.ObjectIssue>>
-  | v.StrictObjectSchema<v.ObjectEntries, Message<v.StrictObjectIssue>>
-  | v.LooseObjectSchema<v.ObjectEntries, Message<v.LooseObjectIssue>>;
+export type ToolArgs = v.StrictObjectSchema<v.ObjectEntries, Message<v.StrictObjectIssue>>;
 
 export type ToolContext = Readonly<{ binding: SessionBinding }>;
 

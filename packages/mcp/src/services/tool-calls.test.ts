@@ -133,6 +133,16 @@ describe("createToolCalls", () => {
     expect(checkSpy).not.toHaveBeenCalled();
   });
 
+  test("unknown key is invalid", async () => {
+    const { calls, checkSpy } = setup();
+    const r = await calls.call(binding(), "echo", { text: "a", projectId: "p2" });
+    expect(r.outcome).toBe("invalid");
+    if (r.outcome === "invalid") {
+      expect(r.issues.some((i) => `${i.path} ${i.message}`.includes("projectId"))).toBe(true);
+    }
+    expect(checkSpy).not.toHaveBeenCalled();
+  });
+
   test("state check refuses", async () => {
     const { calls, runSpy } = setup();
     expect(await calls.call(binding(), "locked", {})).toEqual({

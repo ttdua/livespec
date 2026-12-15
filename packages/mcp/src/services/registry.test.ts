@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
 import * as v from "valibot";
-import { defineTool, type AnyTool } from "../domain/tool.ts";
+import { defineTool, type AnyTool, type ToolArgs } from "../domain/tool.ts";
 import { createToolRegistry, ToolRegistrationError } from "./registry.ts";
 
 const make = (over: Partial<AnyTool> & { name: string }): AnyTool =>
@@ -84,6 +84,41 @@ describe("createToolRegistry", () => {
       const e = refusal(tool);
       expect(e.tool).toBe(tool.name);
       if (reason !== undefined) expect(e.reason).toBe(reason);
+    }
+  });
+
+  test("Loose argument schemas are refused", () => {
+    const loose = (schema: unknown) => make({ name: "loose", args: schema as ToolArgs });
+    const cases: [unknown, string][] = [
+      [v.looseObject({ text: v.string() }), "args must refuse unknown keys at "],
+      [v.object({ text: v.string() }), "args must refuse unknown keys at "],
+      [
+        v.strictObject({ items: v.array(v.object({ text: v.string() })) }),
+        "args must refuse unknown keys at properties.items.items",
+      ],
+      [
+        v.strictObject({
+          a: v.variant("kind", [
+            v.strictObject({ kind: v.literal("x") }),
+            v.object({ kind: v.literal("y") }),
+          ]),
+        }),
+        "args must refuse unknown keys at properties.a",
+      ],
+    ];
+    for (const [schema, reason] of cases) {
+      const r = createToolRegistry();
+      const tool = loose(schema);
+      try {
+        r.register(tool);
+        throw new Error("expected failure");
+      } catch (e) {
+        expect(e).toBeInstanceOf(ToolRegistrationError);
+        if (!(e instanceof ToolRegistrationError)) throw e;
+        expect(e.tool).toBe("loose");
+        expect(e.reason).toBe(reason);
+      }
+      expect(r.list("main")).toEqual([]);
     }
   });
 
