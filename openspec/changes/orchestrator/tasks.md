@@ -83,6 +83,6 @@ Blocked by: 7
 
 Blocked by: 8, 9
 
-- [ ] 10.1 Add `orchestratorMigrations` to the app store modules and `OrchestratorToken` in `apps/web/src/lib/server/composition/tokens.ts`
-- [ ] 10.2 `wire-orchestrator.ts`: register the four tools in `ToolRegistryToken`, compose the status reader by subject kind, bind the service with a `ConversationLink`, app start step `startOrchestrator` opens the runtime with `unavailableModelSource`, subscribes relays and notices and runs `service.start()`; dispose closes harness and storage and unsubscribes
-- [ ] 10.3 Composition test: the registry resolves without opening the harness, container resolves the orchestrator, a woken project gets `no-credential`, dispose closes the runtime; run `bun run check`
+- [x] 10.1 Add `orchestratorMigrations` to the app store modules and `OrchestratorToken` in `apps/web/src/lib/server/composition/tokens.ts`
+- [x] 10.2 `wire-orchestrator.ts`: register the four tools in `ToolRegistryToken`, compose the status reader by subject kind, bind the service with a `ConversationLink`, app start step `startOrchestrator` opens the runtime with `unavailableModelSource`, subscribes relays and notices and runs `service.start()`; dispose closes harness and storage and unsubscribes
+- [x] 10.3 Composition test: the registry resolves without opening the harness, container resolves the orchestrator, a woken project gets `no-credential`, dispose closes the runtime; run `bun run check`

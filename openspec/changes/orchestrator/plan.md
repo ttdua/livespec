@@ -280,7 +280,7 @@
 **Files:**
 - Modify: `apps/web/package.json` (`@livespec/orchestrator: workspace:*`), `apps/web/src/lib/server/composition/tokens.ts` (`AppDatabase` += orchestrator tables, `OrchestratorToken`, `OrchestratorRuntimeToken`), the app migration module list (find with `grep -n "Migrations" apps/web/src/lib/server/composition/wire.ts`), `wire.ts` (call `bindOrchestrator`), `wire-mcp.ts` (registry gets the four tools; status reader composed by subject kind), the app start sequence that calls `startEffects` (call `startOrchestrator` after it)
 - Create: `apps/web/src/lib/server/composition/wire-orchestrator.ts` (`bindOrchestrator`, `startOrchestrator`), `apps/web/src/lib/server/composition/orchestrator-adapters.ts` (`ChangesPort` from `ChangesService` + `appendContextInUnit` + `redirectInUnit`/`recordInUnit` in one `transact` on the app store with the rollback sentinel; `ShapingsPort`, `RequestsPort`, `ProjectsPort`)
-- Test: `apps/web/src/lib/server/composition/wire-orchestrator.test.ts`, `orchestrator-adapters.test.ts`
+- Test: `tests/web/composition/wire-orchestrator.test.ts`, `orchestrator-adapters.test.ts`
 
 **Interfaces:** Consumes `createOrchestratorService`, `createConversationLink`, `createOrchestratorTools`, `openOrchestratorRuntime`, `unavailableModelSource`, `subscribeOrchestratorEvents`. Produces `OrchestratorToken`, `startOrchestrator`.
 
@@ -325,7 +325,7 @@
 - Removed project → `src/runtime/wake.test.ts`
 - Turn limit → `src/runtime/invariant.test.ts`
 - Model change applies at the next wake → `src/runtime/wake.test.ts`
-- App wiring before providers exist → `src/runtime/wake.test.ts` and `apps/web/src/lib/server/composition/wire-orchestrator.test.ts`
+- App wiring before providers exist → `src/runtime/wake.test.ts` and `tests/web/composition/wire-orchestrator.test.ts`
 - Message waits for an available model → `src/runtime/wake.test.ts`
 - Unavailable message is not repeated → `src/runtime/wake.test.ts`
 - Idle conversation starts a run → `src/runtime/wake.test.ts`
@@ -372,7 +372,7 @@
 - Fixed number of queries → `src/server/list.test.ts`
 - Repositories pass the contract → `src/store/chat-repository.test.ts` and `src/testing/memory-repository.test.ts`
 - Logs carry no text → `src/server/logs.test.ts`
-- Dispose closes the runtime → `apps/web/src/lib/server/composition/wire-orchestrator.test.ts`
+- Dispose closes the runtime → `tests/web/composition/wire-orchestrator.test.ts`
 
 ### domain-contracts (Domain event catalog)
 - Catalog is closed and complete; Payloads carry their subjects; Chat message event → `packages/contracts/src/events/catalog.test.ts`
