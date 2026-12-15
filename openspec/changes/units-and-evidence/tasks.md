@@ -39,9 +39,9 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 `run-command.ts` in two shapes: plain commands (gather port facts outside the unit of work, decide and save inside it, one re-decide on a lost version) and effect commands (pre-decide, run effects outside any unit, record-decide with the effect results); bump the plan version and record `units.changed`, publish after commit; spans `units.<name>` with `error.code`, id-only logs (Units changed event; Units persistence and tracing)
-- [ ] 5.2 `writePlan`, `classify`, `checkBase` with base runs started after commit (Writing the plan; Unit classification; Verify red on base)
-- [ ] 5.3 `lock`, `unlock`, the handlers for `change.phase-entered` and `change.phase-returned`, and the lock and unlock fallbacks read from `ChangeFacts` (Plan lock)
+- [x] 5.1 `run-command.ts` in two shapes: plain commands (gather port facts outside the unit of work, decide and save inside it, one re-decide on a lost version) and effect commands (pre-decide, run effects outside any unit, record-decide with the effect results); bump the plan version and record `units.changed`, publish after commit; spans `units.<name>` with `error.code`, id-only logs (Units changed event; Units persistence and tracing)
+- [x] 5.2 `writePlan`, `classify`, `checkBase` with base runs started after commit (Writing the plan; Unit classification; Verify red on base)
+- [x] 5.3 `lock`, `unlock`, the handlers for `change.phase-entered` and `change.phase-returned`, and the lock and unlock fallbacks read from `ChangeFacts` (Plan lock)
 
 ## 6. Units service: start and finish
 
