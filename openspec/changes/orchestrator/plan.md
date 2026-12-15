@@ -72,7 +72,7 @@
 
 **Files:**
 - Modify: `packages/contracts/src/events/catalog.ts`, `packages/contracts/src/events/catalog.test.ts`
-- Modify: `packages/mcp/src/domain/binding.ts`, `packages/mcp/src/domain/binding.test.ts`, `packages/mcp/src/ports.ts`, `packages/mcp/src/tools/shared-read.test.ts`, `packages/mcp/src/services/tool-calls.test.ts`
+- Modify: `packages/mcp/src/domain/binding.ts`, `packages/mcp/src/domain/binding.test.ts`, `packages/mcp/src/ports.ts`, `packages/mcp/src/tools/shared-read.test.ts`, `packages/mcp/src/services/tool-calls.test.ts`, `packages/usage/src/store/facts-projector.ts` (event switch exhaustiveness)
 
 **Interfaces:** Produces `chat.message-posted`, `SessionSubject` with `project`, `SubjectStatus` with `project`.
 

@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `chat.message-posted` (`messageId`, `author`) to the event catalog in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (46 types, payload sample)
-- [ ] 1.2 Extend `SessionSubject` in `packages/mcp/src/domain/binding.ts` with `{ kind: "project", id: ProjectId }`; `validateBinding` refuses a project subject for every role (token issuing), and a test shows an orchestrator binding with a project subject dispatches through `createToolCalls`
-- [ ] 1.3 Allow a project subject in `SubjectStatus` (`packages/mcp/src/ports.ts`) and add the "Status of a project subject" test in `packages/mcp/src/tools/shared-read.test.ts`
+- [x] 1.1 Add `chat.message-posted` (`messageId`, `author`) to the event catalog in `packages/contracts/src/events/catalog.ts`; update `catalog.test.ts` (46 types, payload sample)
+- [x] 1.2 Extend `SessionSubject` in `packages/mcp/src/domain/binding.ts` with `{ kind: "project", id: ProjectId }`; `validateBinding` refuses a project subject for every role (token issuing), and a test shows an orchestrator binding with a project subject dispatches through `createToolCalls`
+- [x] 1.3 Allow a project subject in `SubjectStatus` (`packages/mcp/src/ports.ts`) and add the "Status of a project subject" test in `packages/mcp/src/tools/shared-read.test.ts`
 
 ## 2. Inputs: in-unit routing writes
 
