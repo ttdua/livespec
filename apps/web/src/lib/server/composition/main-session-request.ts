@@ -23,7 +23,7 @@ export type MainSessionRequest = (r: {
 type Started = Extract<Change["state"], { stage: "started" }>;
 
 /** The clone lives at `<root>/<owner>/<name>`; the workspace takes the root apart from the names. */
-const changeRef = (project: Project, change: Change) => ({
+export const changeRef = (project: Project, change: Pick<Change, "name">) => ({
   root: dirname(dirname(project.clonePath)),
   owner: project.repo.owner,
   repo: project.repo.name,

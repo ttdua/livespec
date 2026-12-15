@@ -48,6 +48,7 @@ import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@li
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
 import type { RequestsService, RequestsTables } from "@livespec/requests";
+import type { UnitsService, UnitsTables } from "@livespec/units";
 import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -82,7 +83,8 @@ export type AppDatabase = OutboxTables &
   ChangesTables &
   SessionsTables &
   ShapingsTables &
-  RequestsTables;
+  RequestsTables &
+  UnitsTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -145,6 +147,9 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
+export const UnitsToken = token<UnitsService>("Units");
+/** Change- and request-event subscriptions of the units service; disposal unsubscribes. */
+export const UnitsLifecycleToken = token<{ stop(): void }>("UnitsLifecycle");
 export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
 export const SpecInitToken = token<SpecInit>("SpecInit");
 export const TuningServiceToken = token<TuningService>("TuningService");

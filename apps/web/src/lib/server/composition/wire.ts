@@ -104,6 +104,7 @@ import {
 } from "@livespec/skills/server";
 import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
+import { unitItemSource, type UnitReviews } from "@livespec/units";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -182,6 +183,7 @@ import { bindSettings, decorated, type SettingsDecorators } from "./wire-setting
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
+import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 
 export interface AppAdapters extends ShapingAdapters {
   store: Store;
@@ -252,6 +254,8 @@ export interface AppAdapters extends ShapingAdapters {
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → no review ran. */
   reviewFindings?: ReviewFindings;
+  /** Per-unit review state the unit statuses read; absent → no review ran. */
+  unitReviews?: UnitReviews;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
   /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
@@ -284,7 +288,7 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, ...(a.referenceSources ?? [])],
+      [requestItemSource, unitItemSource, ...(a.referenceSources ?? [])],
       (index) => index,
     ),
     createUsageFactsProjector(),
@@ -315,7 +319,7 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    exitChecks: a.phaseExitChecks ?? [],
+    exitChecks: [unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),
     clock: r.resolve(ClockToken),
@@ -719,10 +723,13 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
-  return bindShapings(
-    bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+  return bindUnits(
+    bindShapings(
+      bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+      a,
+      changesDepsOf,
+    ),
     a,
-    changesDepsOf,
   ).build();
 }
 
