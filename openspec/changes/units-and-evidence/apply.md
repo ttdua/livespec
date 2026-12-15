@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `units-and-evidence`
-**Iteration**: `2`
-**Applied at**: `2026-12-15 14:10`
+**Iteration**: `3`
+**Applied at**: `2026-12-15 16:20`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`; final whole-branch review by `superspec.task-reviewer` with the `requesting-code-review` method)
 
 ---
@@ -22,9 +22,10 @@
 
 ## Commits
 
-- **Range**: `c5b6f3c8..01a31c9a` (plus the receipt commits)
-- **Count**: `29`
+- **Range**: `c5b6f3c8..bb295856` (plus the receipt commits)
+- **Count**: `31` implementation and test commits
 - **Iteration 2 range**: `2b59cbaf..01a31c9a` (spec addition a1e5aee6, fixes cd7a2bb0..01a31c9a)
+- **Iteration 3 range**: `20292685..bb295856` (verify warnings W1, W2: tests only)
 
 ---
 
@@ -65,6 +66,7 @@ Final gate on `01a31c9a`: `bun run check` exit 0 (typecheck incl. svelte-check 0
 | Task 8 | sequential | `6c29c513..3acfb321` | approved | n/a |
 | Final review fix wave | sequential | `3acfb321..f2b2f91a` | all findings addressed | n/a |
 | Iteration 2 follow-up | sequential | `a1e5aee6..01a31c9a` | approved, 1 minor fix round | n/a |
+| Iteration 3 verify warnings | sequential | `20292685..bb295856` | approved | n/a |
 
 ---
 
@@ -72,6 +74,7 @@ Final gate on `01a31c9a`: `bun run check` exit 0 (typecheck incl. svelte-check 0
 
 - Task 8's first implementer was stopped by the user after the code was written and before the commit; the controller ran the full gate on the tree, a second implementer committed it and wrote the report. No TDD RED evidence exists for Task 8; Task 5 tests were written after the code and backed by 15 mutation checks.
 - Iteration 2 (user-approved, before verify): spec "Unit contract" gained "Removed requirement cannot be covered" (a1e5aee6); `ChangeSpec.known` now comes from the docs with the delta applied; done-unit worktrees are cleaned best effort on start, finish and amendments (recovers a crash after a green finish); the lock records the change's current phase and iteration as a consistent pair (`change.phase-entered` carries no iteration); the fake repository rejects a receipt of an unknown unit like SQLite; guard tests added (isPlanSide, missing digest, orphan warn logged once, rejecting cancel, continueStuck on reloaded state).
+- Iteration 3 (user-approved, after verify iteration 2): W1 — test for scenario "Refused finish is traced" (span `units.finish` with `change.id`, `unit.id`, `error.code: dirty-worktree`), passed first run, no code change; W2 — design.md D12 adapters audited point by point against `unit-advisor.ts`, `unit-requests.ts`, `unit-workspace.ts`, `unit-verify-runs.ts`, `units-adapters.ts`: no mismatch; the only untested behaviour (`changeRefsOf`, refs from the clone path) got a test. Base-run command matching uses the same `redactAndTail(…, Infinity)` as the runner (`packages/repo-git/src/verify/context.ts:41`).
 - Accepted and not fixed: cycle check worst case O(V·E) (at most 8 units); gather re-runs consume ids and advisor calls on a lost-version retry.
 ---
 
