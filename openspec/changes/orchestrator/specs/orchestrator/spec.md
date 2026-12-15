@@ -244,7 +244,7 @@ Once a user message has been routed by the application or handed to a run that e
 - **THEN** its routing record gains a `reply` redirect and it is no longer marked handed back
 
 ### Requirement: Tool bindings
-The runtime SHALL call every tool through the tool registry's dispatcher with a binding of role `orchestrator`, the project as subject, session id `orchestrator:<projectId>` and, as task id, the pi-durable task id of that tool call, so validation, state checks, tracing and audit are the same as for MCP calls.
+The runtime SHALL call every tool through the tool registry's dispatcher with a binding of role `orchestrator`, the project as subject, session id `orchestrator:<projectId>` and, as task id, the pi-durable task id of that tool call, so validation, state checks, tracing and audit are the same as for MCP calls. A call whose arguments do not match the tool schema is refused by the harness before dispatch: the model gets the validation error and the call is not audited.
 
 #### Scenario: Tool call is audited
 - **WHEN** the scripted model calls `route_message`

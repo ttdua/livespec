@@ -49,10 +49,10 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 `isolatedAuthContext`, `OrchestratorModelSource` (`models()`, `check(ref)`), `unavailableModelSource`, and the faux-backed fake source in `src/testing/`
-- [ ] 6.2 Harness open on the store file (`openNodeSqliteStorage(path, { prefix: "pi_" })`, `models: () => source.models()`), registry with only the `livespec-orchestrator` extension, one conversation per project (mapping table, per-project serial), `ConversationLink` filled on open
-- [ ] 6.3 Prompt section (`renderRolePrompt` with the virtual skill path plus the `livespec-routing` skill text) and tool bridge (one pi-durable tool per registry tool for role `orchestrator`, `execute` → `ToolCalls.call` with the orchestrator binding, task id = pi-durable task id, `replay: "safe"`)
-- [ ] 6.4 Tests: only eight tools, prompt content, restart keeps the conversation, concurrent first wakes, `pi_` tables, isolated auth
+- [x] 6.1 `isolatedAuthContext`, `OrchestratorModelSource` (`models()`, `check(ref)`), `unavailableModelSource`, and the faux-backed fake source in `src/testing/`
+- [x] 6.2 Harness open on the store file (`openNodeSqliteStorage(path, { prefix: "pi_" })`, `models: () => source.models()`), registry with only the `livespec-orchestrator` extension, one conversation per project (mapping table, per-project serial), `ConversationLink` filled on open
+- [x] 6.3 Prompt section (`renderRolePrompt` with the virtual skill path plus the `livespec-routing` skill text) and tool bridge (one pi-durable tool per registry tool for role `orchestrator`, `execute` → `ToolCalls.call` with the orchestrator binding, task id = pi-durable task id, `replay: "safe"`)
+- [x] 6.4 Tests: only eight tools, prompt content, restart keeps the conversation, concurrent first wakes, `pi_` tables, isolated auth
 
 ## 7. Runtime wake and unavailable model
 
