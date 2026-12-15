@@ -121,10 +121,11 @@ export const seedProjects = command(seedProjectsSchema, async (input) => {
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
+  const { attention } = requireFixtures();
   const id = parseId("project", projectId);
   if (!id.ok) error(400, "Bad project id");
   const scope = getRequestEvent().locals.scope;
-  fixtureHandles().attention.set(id.value, count);
+  attention.set(id.value, count);
   await scope.resolve(EventBusToken).publish([
     {
       id: scope.resolve(IdGeneratorToken).next("event"),
@@ -138,10 +139,11 @@ export const setAttention = command(attentionArgs, async ({ projectId, count }) 
 
 /** Stores a waiting request and announces it as opened, like a real request would. */
 export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input) => {
+  const { waiting } = requireFixtures();
   const projectId = projectIdOf(input.projectId);
   const requestId = parseId("request", input.requestId);
   if (!requestId.ok) error(400, "Bad request id");
-  fixtureHandles().waiting.add(projectId, {
+  waiting.add(projectId, {
     id: requestId.value,
     round: input.round ?? 1,
     ask: input.ask,

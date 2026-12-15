@@ -53,7 +53,7 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     home: "/home/u",
     env: {},
     keychain: new InMemoryKeychain(),
-    ui: { dialogItemSources, attention },
+    ui: { dialogItemSources, ...(attention === undefined ? {} : { attention }) },
     ...(forge === undefined ? {} : { forge }),
     ...(forgeFactories === undefined ? {} : { forgeFactories }),
     ...(git === undefined ? {} : { git }),
@@ -75,13 +75,8 @@ const wait = async (probe: () => boolean | Promise<boolean>): Promise<void> => {
 describe("fixture modes", () => {
   test("flag off: only the dialog and usage fixtures, no adapter override", () => {
     const adapters = devFixtureAdapters({});
-    expect(Object.keys(adapters).toSorted()).toEqual([
-      "attention",
-      "decorateUsageReports",
-      "dialogItemSources",
-      "waitingRequests",
-    ]);
-    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(4);
+    expect(Object.keys(adapters).toSorted()).toEqual(["decorateUsageReports", "dialogItemSources"]);
+    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(2);
   });
 
   test("flag off: the composed app binds the real forge factories and git", async () => {
