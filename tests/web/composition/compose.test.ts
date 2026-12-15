@@ -75,6 +75,7 @@ import {
   UsageToken,
   PacksToken,
   ChangesToken,
+  BoardToken,
   EffectDispatcherToken,
   ShapingsToken,
   ProjectsToken,
@@ -431,6 +432,70 @@ describe("composeApp", () => {
     const text = await Bun.file(join(dir, "logs", "livespec.log")).text();
     expect(text).toContain("loud-warn");
     expect(text).not.toContain("quiet-info");
+  });
+
+  test("passes ui session, signal, gate and board seams", async () => {
+    const calls: string[] = [];
+    const wrapped = {
+      read: async () => ({ version: "x", changes: [], shapings: [] }),
+      version: async () => "x",
+    };
+    app = await compose(config(), {
+      ui: {
+        mainSessions: {
+          open: async () => {
+            calls.push("open");
+            return { ok: true as const, value: idOf("session", "ui-session") };
+          },
+          replace: async () => ({ ok: true as const, value: idOf("session", "ui-session") }),
+          interrupt: async () => ({ ok: true as const, value: undefined }),
+          close: async () => {},
+        },
+        statusSignals: [
+          {
+            signals: async () => {
+              calls.push("signals");
+              return new Map();
+            },
+          },
+        ],
+        shapingSignals: {
+          pending: async () => {
+            calls.push("pending");
+            return new Set();
+          },
+        },
+        gateStatus: {
+          approved: async () => {
+            calls.push("approved");
+            return true;
+          },
+          escalated: async () => false,
+        },
+        decorateBoardService: () => wrapped,
+      },
+    });
+    expect(app.resolve(BoardToken)).toBe(wrapped);
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "ui-seams" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    const changes = app.resolve(ChangesToken);
+    const created = await changes.create(
+      { projectId: added.value.id, base: "seams", context: { summary: "s" } },
+      "user",
+    );
+    if (!created.ok) throw new Error(created.error.message);
+    const started = await changes.start(created.value.id, "user");
+    if (!started.ok) throw new Error(started.error.message);
+    const moved = await changes.nextPhase(created.value.id, "user");
+    if (!moved.ok) throw new Error(moved.error.message);
+    await changes.listChanges(added.value.id);
+    await app.resolve(ShapingsToken).listShapings(added.value.id);
+    expect(new Set(calls)).toEqual(new Set(["open", "signals", "pending", "approved"]));
   });
 
   test("failed build closes what was opened", async () => {

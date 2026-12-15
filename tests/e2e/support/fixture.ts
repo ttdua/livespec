@@ -28,6 +28,9 @@ type RemoteArg =
   | { days: number }
   | { rows?: 1 | 20; variant?: SettingsVariant }
   | { window: string; timeZone: string; groupBy: string }
+  | { scenario: string; count?: number }
+  | { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] }
+  | { projectId: string; name: string }
   | SeedArg;
 
 /** Arguments of the connections and projects seed commands. */
@@ -46,6 +49,19 @@ export type FixtureCounters = {
   tokenReads: number;
   projectLists: number;
 };
+
+type SignalReason = { code: string; detail?: string };
+
+export type BoardScenario =
+  | "flow-order"
+  | "phases-only"
+  | "closed"
+  | "ordering"
+  | "reasons"
+  | "actions"
+  | "shapings"
+  | "count"
+  | "missing-pack";
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 
@@ -392,4 +408,39 @@ export async function seedSettings(
 /** Total read calls the settings services served since the last reset. */
 export async function settingsCalls(page: Page): Promise<number> {
   return v.parse(v.number(), await callRemote(page, REMOTE, "settingsCalls"));
+}
+
+const seededBoardSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededBoard = v.InferOutput<typeof seededBoardSchema>;
+
+export async function seedBoard(
+  page: Page,
+  scenario: BoardScenario,
+  count?: number,
+): Promise<SeededBoard> {
+  const arg = count === undefined ? { scenario } : { scenario, count };
+  return v.parse(seededBoardSchema, await callRemote(page, REMOTE, "seedBoard", arg));
+}
+
+export async function setBoardSignal(
+  page: Page,
+  target: { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] },
+): Promise<void> {
+  await callRemote(page, REMOTE, "setBoardSignal", target);
+}
+
+/** Creates a not-started change with a unique key; returns its id. */
+export async function addBoardChange(page: Page, projectId: string, name: string): Promise<string> {
+  return v.parse(v.string(), await callRemote(page, REMOTE, "addBoardChange", { projectId, name }));
+}
+
+export async function boardCalls(page: Page): Promise<{ reads: number; versions: number }> {
+  return v.parse(
+    v.object({ reads: v.number(), versions: v.number() }),
+    await callRemote(page, REMOTE, "boardCalls"),
+  );
 }
