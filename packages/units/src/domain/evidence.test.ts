@@ -251,11 +251,15 @@ describe("decideFinish", () => {
     });
     expect(r.value.followUps).toEqual([]);
   });
-  test("cannot-run counts no round", () => {
+  test("a cannot-run unit run counts no round", () => {
     expect(code(finish({ unitRun: verifyRun("cannot-run", { reason: "not-found" }) }))).toBe(
       "verify-cannot-run",
     );
-    expect(code(finish({ changeRun: verifyRun("cannot-run") }))).toBe("verify-cannot-run");
+  });
+  test("a cannot-run change run after the merge is a red round", () => {
+    const r = finish({ changeRun: verifyRun("cannot-run") });
+    if (!r.ok) throw new Error("refused");
+    expect(r.value.receipts[0]).toMatchObject({ round: 1, outcome: "red", merge: { sha: "m" } });
   });
   test("the fifth red round raises Stuck once", () => {
     const four = [1, 2, 3, 4].map((n) =>

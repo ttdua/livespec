@@ -135,15 +135,25 @@ function trailerIssues(f: FinishFacts, expected: string) {
     });
 }
 
+/** Finish refusals decided by stored state alone, in spec order, before the worktree checks. */
+export function finishStateRefusal(s: UnitState): UnitsRefusal | undefined {
+  const common = commonRefusal(s);
+  if (common) return common;
+  const status = s.status?.status;
+  const refusal = (r: Result<never, UnitsRefusal>) => (r.ok ? undefined : r.error);
+  if (status === "stuck") return refusal(refuse("unit-stuck", "the unit used its budget"));
+  if (status !== "running") {
+    return refusal(refuse("unit-not-running", "the unit has no start receipt"));
+  }
+  return undefined;
+}
+
 /** Refusals of a finish before any Verify run, in spec order; ok with the unit's own commits. */
 export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[] }, UnitsRefusal> {
-  const common = commonRefusal(f);
-  if (common) return { ok: false, error: common };
+  const refused = finishStateRefusal(f);
+  if (refused) return { ok: false, error: refused };
   const { unit, plan } = f;
   if (!unit || !plan) throw new Error("checkFinish: refused above");
-  const status = f.status?.status;
-  if (status === "stuck") return refuse("unit-stuck", "the unit used its budget");
-  if (status !== "running") return refuse("unit-not-running", "the unit has no start receipt");
   if (!f.unitClean || !f.changeClean) {
     return refuse("dirty-worktree", "a worktree has uncommitted changes");
   }
@@ -181,12 +191,16 @@ export type FinishResults = {
   readonly review?: ReviewFacts;
 };
 
-/** Record a finish receipt; a cannot-run run is refused and counts no round. */
+/**
+ * Record a finish receipt. A cannot-run unit run is refused and counts no round; a cannot-run
+ * change run comes after a real merge, so it is a red round.
+ */
 export function decideFinish(f: UnitState & FinishResults, ctx: Ctx): Decided {
   const { plan, unit } = f;
   if (!plan || !unit) return refuse("unit-not-found", "the unit does not exist");
-  const notRun = [f.unitRun, f.changeRun].find((r) => r?.outcome === "cannot-run");
-  if (notRun) return refuse("verify-cannot-run", notRun.reason ?? "Verify could not run");
+  if (f.unitRun.outcome === "cannot-run") {
+    return refuse("verify-cannot-run", f.unitRun.reason ?? "Verify could not run");
+  }
   const outcome = finishOutcome(f.unitRun, f.merge, f.changeRun);
   const round = nextRound(unit, f.receipts);
   const receipt: Receipt = {
