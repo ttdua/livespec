@@ -14,7 +14,7 @@
 - Bun only (`bun`, `bunx`); exact versions in `package.json`; `"license": "SEE LICENSE IN LICENSE.md"`.
 - Code, comments, commits in English; follow `coding-standards` and `ddd-standards`; TDD: failing test first.
 - Runtime config only from `AppConfig`; logs and spans through `Logger`/`Tracer`; logs carry ids and codes, never message text, reasons or evidence.
-- pi-durable tables prefixed `pi_`; no read of `~/.pi` or provider environment variables.
+- pi-durable tables prefixed `pi_` in their own file `<dataDir>/orchestrator.db` (design D13), never the app store's file; no read of `~/.pi` or provider environment variables.
 - Lint suppressions in production code need an owner-approved `lint/exceptions.json` entry; ask before adding one.
 - Gate: `bun run check` green at the end of every task that touches production code.
 
@@ -56,7 +56,7 @@
 | `createOrchestratorTools` | new | `createOrchestratorTools(deps: { service internals: chat, routing, forward, shapings, requests, changes }): readonly AnyTool[]` → `route_message { messageId; decision; reason; evidence[]; target?; title? }`, `post_chat_message { text; widgets?; replyTo?; thread? }`, `run_user_command { messageId; action; target; priority? }`, `request_scope_decision { messageId; target; ask; whyNow; amendCost; newChangeCost }` | yes |
 | `OrchestratorModelSource` | new | `{ models(): Models; check(ref: ModelRef): Promise<Result<{ provider: string; modelId: string }, DomainError<"model-unavailable">>> }`; `details.reason: "not-in-pool" \| "unknown-provider" \| "no-credential"` | yes |
 | `isolatedAuthContext` / `unavailableModelSource` | new | `AuthContext` with `env: async () => undefined`, `fileExists: async () => false`; source whose `models()` is an empty isolated `Models` and `check` always `no-credential` | yes |
-| `OrchestratorRuntime` | new | `openOrchestratorRuntime(deps: { storePath: string; source: OrchestratorModelSource; registry: ToolRegistry; calls: ToolCalls; chat: ChatStore; routing: RoutingLog; service: OrchestratorService; projects: ProjectsPort; clock; logger; tracer }): Promise<OrchestratorRuntime & ConversationPort>`; `close(): Promise<void>`; `reconcile(): Promise<void>` | no |
+| `OrchestratorRuntime` | new | `openOrchestratorRuntime(deps: { piDbPath: string; source: OrchestratorModelSource; registry: ToolRegistry; calls: ToolCalls; chat: ChatStore; routing: RoutingLog; service: OrchestratorService; projects: ProjectsPort; clock; logger; tracer }): Promise<OrchestratorRuntime & ConversationPort>`; `close(): Promise<void>`; `reconcile(): Promise<void>` | no |
 | Transcript entry kinds | new | `livespec.chat-user` `{ messageId: string; attempt: number }`, `livespec.notice` `{ eventId: string; type: string; ids: Record<string, string> }`, `livespec.route-nudge` `{ messageIds: string[] }` | no |
 | Migration module `orchestrator` | new | `orchestrator_chat_messages(project_id, seq, id, author, text, thread_kind, thread_id, reply_to, idempotency_key, submitted_attempt, handed_back_attempt, handed_back_at, created_at; pk(project_id, seq); unique(project_id, id); unique(project_id, idempotency_key))`, `orchestrator_chat_refs(project_id, message_id, position, role 'chip'\|'widget', kind, ref_id, version)`, `orchestrator_conversations(project_id pk, conversation_id)`, `orchestrator_own_requests(request_id pk)` | no |
 | `OrchestratorToken` / `OrchestratorRuntimeToken` / `startOrchestrator` | new | `token<OrchestratorService>("Orchestrator")`; `token<OrchestratorRuntimeHolder>("OrchestratorRuntime")` (holds the opened runtime for dispose); `startOrchestrator(scope: Resolver): Promise<void>` in `wire-orchestrator.ts` | no |
@@ -195,7 +195,7 @@
 **Interfaces:** Consumes `ToolRegistry.list("orchestrator")`, `ToolCalls.call`, `renderRolePrompt({ role: "orchestrator", coreSkillPath: "/livespec/skills/livespec-routing/SKILL.md" })`, `CORE_SKILLS`. Produces `OrchestratorModelSource`, `isolatedAuthContext`, `unavailableModelSource`, `openOrchestratorRuntime` (core), `conversationFor(projectId)`.
 
 - [ ] **Step 1:** Auth tests: "Environment keys are ignored", "Provider without a stored credential has no auth" (`createModels({ authContext: isolatedAuthContext })` with `openaiProvider()`; `checkAuth("openai")` → `undefined`). Confirm the `createModels` option names against `@earendil-works/pi-ai/dist/models.d.ts` (`CreateModelsOptions.authContext`). → FAIL; implement; → PASS.
-- [ ] **Step 2:** Harness tests: "Shared file", "Conversation survives a restart", "Concurrent first wakes", "Only livespec tools", "Prompt from role prompts" (section contains the skill text). → FAIL; implement `harness.ts`, `conversations.ts`, `prompt.ts`, `extension.ts`; → PASS.
+- [ ] **Step 2:** Harness tests: "Separate file", "Conversation survives a restart", "Concurrent first wakes", "Only livespec tools", "Prompt from role prompts" (section contains the skill text). → FAIL; implement `harness.ts`, `conversations.ts`, `prompt.ts`, `extension.ts`; → PASS.
 - [ ] **Step 3:** Tool bridge test: a faux model call to `route_message` reaches `ToolCalls.call` with binding `{ sessionId: "orchestrator:p1", subject: { kind: "project", id: p1 }, role: "orchestrator", taskId: <pi-durable task id> }`; parameters equal the registry JSON Schema; `replay: "safe"`. → FAIL; implement `tool-bridge.ts`; → PASS.
 - [ ] **Step 4:** `bun run check`; commit `feat(orchestrator): isolated pi-durable harness with livespec tools only`.
 
@@ -217,6 +217,19 @@
 - [ ] **Step 1:** Tests: "Model and effort are configured", "Two projects with different models", "Model change applies at the next wake", "Idle conversation starts a run", "Busy conversation takes the message at the next round", "Pending message after a restart", "Removed project", "Message waits for an available model", "Unavailable message is not repeated", "App wiring before providers exist".
 - [ ] **Step 2:** → FAIL; implement: `check` → on error post `unavailableText(reason)` with idempotency key `unavailable:<projectId>:<reason>:<k>`, where `k` counts successful wakes of the project so far (kept in the conversation mapping row), so one message per reason until a wake succeeds; on success increment `k` and `configure({ model, thinkingLevel: "low", maxTurns: 20 })` with harness setting `afterFailedRun: "continue"` and `submit({ type: "input", content, requestId: chatRequestId(p, id, n), whenBusy: "steer", entry: { kind: "livespec.chat-user", data: { messageId, attempt } } })`, then `markSubmitted`; → PASS.
 - [ ] **Step 3:** `bun run check`; commit `feat(orchestrator): wake on user messages and report an unavailable model`.
+
+---
+
+## Task 7b: Separate pi-durable file — fix within group 7
+
+**Covers:** 7.4
+**Difficulty:** Normal
+**Blocked by:** Task 7
+
+**Files:** Modify `src/runtime/harness.ts`, `runtime.ts`, `wake.ts` (remove `afterHarnessCommits`), `src/testing/runtime-kit.ts`, `src/runtime/harness.test.ts`, `src/runtime/wake.test.ts`.
+
+- [ ] **Step 1:** Tests "Separate file" and "App writes during a run do not block" (store opened with `busyTimeoutMs` 5000 minimum is fine; assert no `SQLITE_BUSY` and bounded time while a faux run commits and the app writes concurrently) → FAIL on the shared file.
+- [ ] **Step 2:** Rename the dep `storePath` → `piDbPath`; tests and kit use a separate temp file; remove `afterHarnessCommits` and its call sites; → PASS; `bun run check`; commit `fix(orchestrator): keep pi-durable in its own SQLite file`.
 
 ---
 
@@ -272,7 +285,7 @@
 **Interfaces:** Consumes `createOrchestratorService`, `createConversationLink`, `createOrchestratorTools`, `openOrchestratorRuntime`, `unavailableModelSource`, `subscribeOrchestratorEvents`. Produces `OrchestratorToken`, `startOrchestrator`.
 
 - [ ] **Step 1:** Adapter test on a real app test store: `appendContextAndRoute` with a refused routing leaves no note and publishes nothing; a valid one stores the note and the record and publishes `change.step-recorded` and `message.routed` after commit.
-- [ ] **Step 2:** Wiring tests: resolving `ToolRegistryToken` lists the four orchestrator tools and does not open the harness; `startOrchestrator` opens it and a posted top-level message produces one `no-credential` unavailable message; "Dispose closes the runtime" (harness and storage closed, a later `change.merged` publish reaches no orchestrator handler).
+- [ ] **Step 2:** Wiring tests: resolving `ToolRegistryToken` lists the four orchestrator tools and does not open the harness; `startOrchestrator` opens it on `<dataDir>/orchestrator.db` (from `AppConfig.dataDir`) and a posted top-level message produces one `no-credential` unavailable message; "Dispose closes the runtime" (harness and storage closed, a later `change.merged` publish reaches no orchestrator handler).
 - [ ] **Step 3:** → FAIL; implement `orchestrator-adapters.ts`, `wire-orchestrator.ts` (singletons with dispose: unsubscribe, `runtime.close()`), registry and status-reader composition; → PASS.
 - [ ] **Step 4:** `bun run check`; commit `feat(web): wire the orchestrator into the composition root`.
 
@@ -301,7 +314,8 @@
 - Thread reply after a restart → `src/server/thread.test.ts`
 - Conversation survives a restart → `src/runtime/harness.test.ts`
 - Concurrent first wakes → `src/runtime/harness.test.ts`
-- Shared file → `src/runtime/harness.test.ts`
+- Separate file → `src/runtime/harness.test.ts`
+- App writes during a run do not block → `src/runtime/harness.test.ts`
 - Only livespec tools → `src/runtime/harness.test.ts`
 - Prompt from role prompts → `src/runtime/harness.test.ts`
 - Environment keys are ignored → `src/runtime/auth.test.ts`

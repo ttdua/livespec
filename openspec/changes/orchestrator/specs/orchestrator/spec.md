@@ -97,7 +97,7 @@ A user message in the thread of a change that is not closed SHALL be forwarded t
 - **THEN** `c1`'s main session holds one Input for it and it has one routing record
 
 ### Requirement: One conversation per project
-The runtime SHALL keep exactly one pi-durable conversation per project in the app store's SQLite file, with pi-durable's tables prefixed `pi_`, created on the project's first use and found again after a restart. Concurrent first uses of one project MUST create one conversation.
+The runtime SHALL keep exactly one pi-durable conversation per project in its own SQLite file `orchestrator.db` in the data directory, separate from the app store's file and with pi-durable's tables prefixed `pi_`, created on the project's first use and found again after a restart. Concurrent first uses of one project MUST create one conversation.
 
 #### Scenario: Conversation survives a restart
 - **WHEN** project `p1` is woken, the runtime is closed and opened again on the same file, and `p1` is woken again
@@ -107,9 +107,13 @@ The runtime SHALL keep exactly one pi-durable conversation per project in the ap
 - **WHEN** two messages of a new project are posted at the same time
 - **THEN** the project has one conversation
 
-#### Scenario: Shared file
-- **WHEN** the runtime has run in the app store's file
-- **THEN** every pi-durable table name starts with `pi_` and the application tables are unchanged
+#### Scenario: Separate file
+- **WHEN** the runtime has run with a data directory
+- **THEN** `orchestrator.db` in that directory holds only tables whose names start with `pi_`, and the app store's file has no `pi_` table
+
+#### Scenario: App writes during a run do not block
+- **WHEN** the app store commits writes while a harness run is committing, with the store's busy timeout at its minimum
+- **THEN** every write succeeds without `SQLITE_BUSY`
 
 ### Requirement: Only livespec tools
 The harness SHALL install only the livespec orchestrator extension, and every conversation SHALL be offered exactly the tools `route_message`, `post_chat_message`, `run_user_command`, `request_scope_decision`, `get_status`, `read_item`, `search_project` and `read_forge`, so the orchestrator has no code, shell, edit or file tool. Its system prompt SHALL be the orchestrator role prompt and the `livespec-routing` skill text from `@livespec/prompts`.
@@ -405,7 +409,7 @@ Every service command and read SHALL run in a span `orchestrator.<name>` with th
 - **THEN** no log entry contains `secret plan`
 
 ### Requirement: Orchestrator lifetime
-The composition root SHALL open the runtime once per app on the app store's file, resume unfinished runs, submit pending messages, and MUST close the harness and its storage and release its event subscriptions when the container is disposed.
+The composition root SHALL open the runtime once per app on `orchestrator.db` in the data directory, resume unfinished runs, submit pending messages, and MUST close the harness and its storage and release its event subscriptions when the container is disposed.
 
 #### Scenario: Dispose closes the runtime
 - **WHEN** the app container is disposed

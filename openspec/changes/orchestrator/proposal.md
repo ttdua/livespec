@@ -4,7 +4,7 @@ Every message the user writes in a project's chat must go through one orchestrat
 
 ## What Changes
 
-- New package `@livespec/orchestrator`: project chat messages, one pi-durable conversation per project on the shared SQLite file (tables prefixed `pi_`), isolated from the pi on the machine (no `~/.pi` config, no environment keys, only livespec's extension), with a fixed `low` thinking level.
+- New package `@livespec/orchestrator`: project chat messages, one pi-durable conversation per project in its own SQLite file `orchestrator.db` in the data directory (tables prefixed `pi_`), isolated from the pi on the machine (no `~/.pi` config, no environment keys, only livespec's extension), with a fixed `low` thinking level.
 - In-process tools `route_message`, `post_chat_message`, `run_user_command` and `request_scope_decision`, registered in the livespec tool registry for role `orchestrator`, plus the shared read tools; no code, shell, edit or file tool.
 - Waking: a top-level user message or a relay (a change report the user must see) wakes the conversation; a notice is written into it without waking it; no tool waits.
 - A reply in the thread of a change is recorded by the application as `attach` and forwarded verbatim without the model; a message a main agent hands back is routed again as a redirect.

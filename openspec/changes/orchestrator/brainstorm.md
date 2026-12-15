@@ -5,7 +5,7 @@ The per-project orchestrator (issue #44): one pi-durable conversation per projec
 ### What the change delivers
 
 - **A new package `@livespec/orchestrator`** (capability `orchestrator`) that owns:
-  - the pi-durable harness on the shared SQLite file (tables prefixed `pi_`), with one root conversation per project, reopened after a restart and resumed where it stopped;
+  - the pi-durable harness in its own SQLite file in the data directory (tables prefixed `pi_`; changed from the shared file during apply, see design D13), with one root conversation per project, reopened after a restart and resumed where it stopped;
   - the project chat messages (user and orchestrator authors, widget references, an optional thread subject), stored in its own tables;
   - the in-process tools `route_message`, `post_chat_message`, `run_user_command` and `request_scope_decision`, plus the shared read tools `get_status`, `read_item`, `search_project` and `read_forge` from `@livespec/mcp`, all checked against current state;
   - waking: the conversation is woken by user messages and by change reports (relays); notices are written into the conversation without waking it; no tool ever waits or parks;

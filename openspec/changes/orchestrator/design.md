@@ -1,7 +1,7 @@
 ## Context
 
 - `brainstorm.md` holds the agreed approach and the settled questions; this document records how it is built.
-- pi-durable 1.8.0, pi-ai 1.8.0 and chord 1.8.0 are pinned in the workspace and proven to share the SQLite file with the application store (`packages/store/src/pi-durable-coexistence.test.ts`, prefix `pi_`).
+- pi-durable 1.8.0, pi-ai 1.8.0 and chord 1.8.0 are pinned in the workspace. The coexistence test (`packages/store/src/pi-durable-coexistence.test.ts`) proves sequential sharing of one file only; see D13.
 - Routing records live in `@livespec/inputs` (`RoutingLog.record/redirect/list`), Inputs in `InputQueue.enqueue` (idempotent by key). The tool registry and dispatcher live in `@livespec/mcp` (`createToolRegistry`, `createToolCalls`, `createSharedReadTools`). The routing skill and role prompt come from `@livespec/prompts` (`CORE_SKILLS`, `renderRolePrompt`).
 - Services the tools act on: `ChangesService` (`get`, `start`, `pause`, `resume`, `interrupt`, `setPriority`, `scopeOf`, `listChanges`), `ShapingsService` (`open` with idempotency key and `message` sources, `addSources`), `RequestsService.open` (kind `scope-decision`, idempotency key).
 - No chat message storage exists anywhere; `ui-chat` (#52) reads what this change stores.
@@ -77,12 +77,15 @@ pi-durable takes one `models` per harness (`Models | () => Models`), not one per
 `listMessages(projectId, { cursor?, limit })` (default 50, max 100) reads one page ordered by `(seq desc)` with a keyset cursor (opaque base64url of `seq`), one batch query for references and widgets (one table `orchestrator_chat_refs` with a `role` column `chip` or `widget`), and `RoutingLog.list` (at most two queries): four store queries whatever the page size. `invalid-page` for a limit outside 1–100. Each entry has the message, its references and widgets and its routing record (`undefined` for orchestrator messages). A `chat.message-posted` event (messageId) is published after each stored message, so a `query.live` can follow (`ui-chat`).
 
 ### D12. Lifetime
-No construction cycle: the service depends on a `ConversationLink` (late-bound `ConversationPort`; before it is filled, submissions are no-ops and messages stay pending until `start()` submits them); the tool registry and tool calls resolve without the harness. An app start step `startOrchestrator(scope)` (next to `startEffects`) opens the runtime, fills the link, then runs `service.start()`. The composition root binds `OrchestratorToken` as an app-scoped singleton; the start step opens the harness (`openNodeSqliteStorage(databasePath, { prefix: "pi_" })`), `harness.resume()`, re-submit pending top-level messages and route pending thread replies; close the harness then the storage on dispose. Event subscriptions (relays and notices) are registered in the same binding and released on dispose. Tests open it on a `createTestStore` file with the faux model.
+No construction cycle: the service depends on a `ConversationLink` (late-bound `ConversationPort`; before it is filled, submissions are no-ops and messages stay pending until `start()` submits them); the tool registry and tool calls resolve without the harness. An app start step `startOrchestrator(scope)` (next to `startEffects`) opens the runtime, fills the link, then runs `service.start()`. The composition root binds `OrchestratorToken` as an app-scoped singleton; the start step opens the harness (`openNodeSqliteStorage(join(dataDir, "orchestrator.db"), { prefix: "pi_" })`), `harness.resume()`, re-submit pending top-level messages and route pending thread replies; close the harness then the storage on dispose. Event subscriptions (relays and notices) are registered in the same binding and released on dispose. Tests open it on a `createTestStore` file with the faux model.
+
+### D13. pi-durable gets its own SQLite file
+Found in apply (Task 7): pi-durable (`node:sqlite`) holds `BEGIN IMMEDIATE` across the awaits of a commit, while the app store (`bun:sqlite`) waits for the lock synchronously on the same thread, so an app write during a harness commit blocks the thread until `busy_timeout` and fails with `SQLITE_BUSY`; the reverse direction blocks too. A yield heuristic covered only some call sites, and tool calls and hooks write app tables inside harness phases. Decision (user, 2026-12-15): pi-durable uses `<dataDir>/orchestrator.db` (prefix `pi_` kept). No join or transaction spans both files: conversations, messages, routing and requests are linked by ids stored in app tables. Cost: one more file to back up. Alternatives rejected: a process-wide write mutex around both drivers (every transaction of both sides must be wrapped; easy to miss) and keeping the yield heuristic (unsafe for Tasks 8–9). `afterHarnessCommits` is removed.
 
 ## Risks / Trade-offs
 
 - [pi-durable is experimental and its API may change] → All pi-durable code under `src/runtime/` behind `OrchestratorRuntime`; versions pinned; a contract test runs the runtime against the faux provider.
-- [`node:sqlite` in pi-durable and `bun:sqlite` in the store write the same file] → Already proven by the coexistence test; WAL mode; the store's `busyTimeoutMs` applies to our side, pi-durable retries its own commits.
+- [Two SQLite drivers on one thread] → Separate files (D13); no cross-file transaction is needed because every link is an id stored on the app side.
 - [Model never calls `route_message`] → `onYield` nudge once, then the application records `reply` (D8); the invariant is code, not prompt.
 - [Until `orchestrator-providers` (#194) merges, the orchestrator cannot answer] → Every user message is still stored and thread replies still reach changes; top-level messages show one "orchestrator unavailable" message. Accepted by the user.
 - [Relays may flood the chat] → Only the event list in D7 wakes; the skill tells the model to post only when the user must act or can use a result.
@@ -90,7 +93,7 @@ No construction cycle: the service depends on a `ConversationLink` (late-bound `
 
 ## Migration Plan
 
-New tables only (`orchestrator_chat_messages`, `orchestrator_chat_refs`, `orchestrator_conversations`, `orchestrator_own_requests`) under migration module `orchestrator`; pi-durable creates its own `pi_` tables on first open. Rollback: drop the module's tables and the `pi_` tables; nothing else references them.
+The orchestrator's pi-durable tables live in `<dataDir>/orchestrator.db`, created on first open. New app tables only (`orchestrator_chat_messages`, `orchestrator_chat_refs`, `orchestrator_conversations`, `orchestrator_own_requests`) under migration module `orchestrator`; pi-durable creates its own `pi_` tables on first open. Rollback: drop the module's tables and the `pi_` tables; nothing else references them.
 
 ## Open Questions
 

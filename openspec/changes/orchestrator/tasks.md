@@ -50,7 +50,7 @@ Blocked by: 4
 Blocked by: 5
 
 - [x] 6.1 `isolatedAuthContext`, `OrchestratorModelSource` (`models()`, `check(ref)`), `unavailableModelSource`, and the faux-backed fake source in `src/testing/`
-- [x] 6.2 Harness open on the store file (`openNodeSqliteStorage(path, { prefix: "pi_" })`, `models: () => source.models()`), registry with only the `livespec-orchestrator` extension, one conversation per project (mapping table, per-project serial), `ConversationLink` filled on open
+- [x] 6.2 Harness open on its SQLite file (moved to its own file in 7.4) (`openNodeSqliteStorage(path, { prefix: "pi_" })`, `models: () => source.models()`), registry with only the `livespec-orchestrator` extension, one conversation per project (mapping table, per-project serial), `ConversationLink` filled on open
 - [x] 6.3 Prompt section (`renderRolePrompt` with the virtual skill path plus the `livespec-routing` skill text) and tool bridge (one pi-durable tool per registry tool for role `orchestrator`, `execute` → `ToolCalls.call` with the orchestrator binding, task id = pi-durable task id, `replay: "safe"`)
 - [x] 6.4 Tests: only eight tools, prompt content, restart keeps the conversation, concurrent first wakes, `pi_` tables, isolated auth
 
@@ -61,6 +61,7 @@ Blocked by: 6
 - [x] 7.1 Wake: `check` the project model, configure model, `thinkingLevel: "low"`, `maxTurns: 20`; submit pending messages with `whenBusy: "steer"` and request id `chat:<projectId>:<messageId>:<n>`; removed project → nothing
 - [x] 7.2 Unavailable → one deduplicated chat message per reason, messages stay pending, submitted on the next available wake
 - [x] 7.3 Tests: model and effort, two projects with different models, model change, idle starts a run, busy steer, pending after restart, unavailable flow, removed project
+- [ ] 7.4 Move pi-durable to its own SQLite file `<dataDir>/orchestrator.db` (design D13), remove `afterHarnessCommits`, add the separate-file and no-blocking tests
 
 ## 8. Runtime routing invariant
 
