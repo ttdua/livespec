@@ -107,7 +107,7 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
     test("hand-back mark holds only at its attempt", async () => {
       const { message } = await store.insert(newMessage("a"));
       expect(await store.isHandedBack(P1, message.id, 2)).toBe(false);
-      await store.markHandedBack(P1, message.id, 2, new Date(5));
+      await store.markHandedBack(P1, message.id, 2, new Date(5), "r");
       expect(await store.isHandedBack(P1, message.id, 2)).toBe(true);
       expect(await store.isHandedBack(P1, message.id, 3)).toBe(false);
     });
@@ -130,13 +130,46 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect((await store.pendingSubmissions(P2)).map((x) => x.message.id)).toEqual([b.id]);
       await store.markSubmitted(P1, a.id, 1);
       expect((await store.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([]);
-      await store.markHandedBack(P1, a.id, 2, new Date(5));
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
       expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
         [a.id, 2],
       ]);
       await store.markSubmitted(P1, a.id, 2);
       await store.markSubmitted(P1, a.id, 1);
       expect(await store.pendingSubmissions(P1)).toEqual([]);
+    });
+
+    test("a handed-back thread reply is pending at its attempt, a plain one is not", async () => {
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      const u = (await store.insert(newMessage("u", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.markSubmitted(P1, t.id, 1);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+      await store.markHandedBack(P1, t.id, 2, new Date(5), "not for this change");
+      expect(
+        (await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt, x.note]),
+      ).toEqual([[t.id, 2, "not for this change"]]);
+      await store.markSubmitted(P1, t.id, 2);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+      expect(u.id).not.toBe(t.id);
+    });
+
+    test("the hand-back reason is kept with the mark", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "needs a new change");
+      expect((await store.pendingSubmissions(P1)).map((x) => x.note)).toEqual([
+        "needs a new change",
+      ]);
+    });
+
+    test("marking handed back reports whether it changed", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      expect(await store.markHandedBack(P1, a.id, 2, new Date(5), "r")).toBe(true);
+      expect(await store.markHandedBack(P1, a.id, 2, new Date(6), "again")).toBe(false);
+      expect(await store.markHandedBack(P1, a.id, 3, new Date(7), "later")).toBe(true);
+      expect(await store.markHandedBack(P1, "msg-9", 2, new Date(8), "r")).toBe(false);
     });
 
     test("submitted messages are user messages submitted at their attempt, thread replies included once handed over", async () => {
@@ -153,7 +186,7 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
         { id: a.id, attempt: 1 },
         { id: b.id, attempt: 1 },
       ]);
-      await store.markHandedBack(P1, a.id, 2, new Date(5));
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
       expect(await store.submittedMessages(P1)).toEqual([{ id: b.id, attempt: 1 }]);
       await store.markSubmitted(P1, a.id, 2);
       expect(await store.submittedMessages(P1)).toEqual([
@@ -161,7 +194,7 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
         { id: b.id, attempt: 1 },
       ]);
       // A thread reply handed back and resubmitted is a submitted message.
-      await store.markHandedBack(P1, t.id, 2, new Date(6));
+      await store.markHandedBack(P1, t.id, 2, new Date(6), "r");
       await store.markSubmitted(P1, t.id, 2);
       expect((await store.submittedMessages(P1)).map((x) => x.id)).toEqual([a.id, b.id, t.id]);
     });
@@ -186,6 +219,22 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.recordWake(P1)).toBe(2);
       expect(await store.conversationOf(P1)).toEqual({ conversationId: "conv-1", wakes: 2 });
       expect(await store.conversationOf(P2)).toEqual({ conversationId: "conv-3", wakes: 0 });
+    });
+
+    test("undelivered events are kept once, oldest first, until forgotten", async () => {
+      await store.rememberUndelivered(P1, "e1", "r1");
+      await store.rememberUndelivered(P2, "e2", "r2");
+      await store.rememberUndelivered(P1, "e1", "other");
+      await store.rememberUndelivered(P1, "e3", "r3");
+      expect((await store.undelivered()).map((u) => [u.projectId, u.eventId, u.route])).toEqual([
+        [P1, "e1", "r1"],
+        [P2, "e2", "r2"],
+        [P1, "e3", "r3"],
+      ]);
+      expect((await store.undelivered(P2)).map((u) => u.eventId)).toEqual(["e2"]);
+      await store.forgetUndelivered(P1, "e1");
+      await store.forgetUndelivered(P1, "e1");
+      expect((await store.undelivered()).map((u) => u.eventId)).toEqual(["e2", "e3"]);
     });
 
     test("own requests are remembered once", async () => {

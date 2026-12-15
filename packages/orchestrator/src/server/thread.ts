@@ -1,5 +1,4 @@
 import type { ChatMessage, ChatThread } from "../domain/message.ts";
-import { routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import { forward } from "./forward.ts";
 import { submitToConversation } from "./submit.ts";
@@ -83,8 +82,8 @@ export async function dispatchUserMessage(
 /**
  * Repairs after a restart. Thread replies the application has not routed are routed (or handed to
  * the orchestrator again; the conversation drops a repeated request id). A routed thread reply
- * that is marked handed back is submitted at its current attempt. Then pending top-level and
- * handed-back messages are submitted.
+ * that is marked handed back is submitted at its current attempt, with its reason, like the pending
+ * top-level messages.
  */
 export async function resumePending(deps: OrchestratorDeps): Promise<void> {
   const replies = await deps.chat.pendingThreadReplies();
@@ -95,18 +94,11 @@ export async function resumePending(deps: OrchestratorDeps): Promise<void> {
       messages.map((m) => m.id),
     );
     for (const [i, message] of messages.entries()) {
-      const record = records[i];
-      if (record === undefined) {
-        await dispatchUserMessage(deps, message);
-        continue;
-      }
-      const attempt = routingAttempt(record);
-      if (await deps.chat.isHandedBack(projectId, message.id, attempt)) {
-        await submitToConversation(deps, message, attempt);
-      }
+      if (records[i] === undefined) await dispatchUserMessage(deps, message);
     }
   }
-  for (const { message, attempt } of await deps.chat.pendingSubmissions()) {
-    await submitToConversation(deps, message, attempt);
+  // Top-level messages and handed-back ones (thread replies too), with their hand-back reason.
+  for (const { message, attempt, note } of await deps.chat.pendingSubmissions()) {
+    await submitToConversation(deps, message, attempt, note);
   }
 }

@@ -2,7 +2,7 @@ import { domainError, err, idOf, ok, type Async } from "@livespec/contracts";
 import { parseTarget } from "../../domain/target.ts";
 import type { ChatMessage } from "../../domain/message.ts";
 import type { OrchestratorDeps } from "../deps.ts";
-import type { MessageSource, ServiceErrorCode } from "./../ports.ts";
+import type { MessageSource, ServiceErrorCode } from "../ports.ts";
 import type { RouteOutcome } from "./route-outcome.ts";
 
 const TITLE_MAX = 120;

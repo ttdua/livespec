@@ -64,5 +64,25 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612260002_orchestrator_hand_back_reason": {
+      up: async (trx) => {
+        await sql`
+          alter table orchestrator_chat_messages add column handed_back_reason text
+        `.execute(trx);
+      },
+    },
+    "202612260003_orchestrator_undelivered_events": {
+      up: async (trx) => {
+        await sql`
+          create table orchestrator_undelivered_events (
+            seq integer primary key autoincrement,
+            project_id text not null,
+            event_id text not null,
+            route text not null,
+            unique (project_id, event_id)
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

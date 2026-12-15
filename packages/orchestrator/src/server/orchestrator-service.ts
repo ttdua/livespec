@@ -16,6 +16,7 @@ import {
   type UserPostInput,
 } from "./post.ts";
 import { projectStatus } from "./project-status.ts";
+import { redeliverUndelivered } from "./subscribe-events.ts";
 import { resumePending } from "./thread.ts";
 
 export type ReportRelay = Readonly<{
@@ -85,6 +86,7 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
         // No open is in flight at start, so a mark left by a crash would only suppress relays.
         await deps.chat.clearPendingScopeDecisions();
         await resumePending(deps);
+        await redeliverUndelivered(deps);
       }),
   };
 }

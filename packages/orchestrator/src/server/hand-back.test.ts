@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { forward } from "./forward.ts";
 import { resumePending } from "./thread.ts";
@@ -89,12 +88,57 @@ describe("hand-back", () => {
     const s = await setup();
     const { m } = await attached(s);
     // marked, but the process stopped before the submission
-    await s.chat.markHandedBack(P1, m.id, 2, s.clock.now());
+    await s.chat.markHandedBack(P1, m.id, 2, s.clock.now(), "r");
     await resumePending(s.deps);
     expect(s.conversation.submissions.at(-1)).toMatchObject({ messageId: m.id, attempt: 2 });
     const before = s.conversation.submissions.length;
     await resumePending(s.deps);
     expect(s.conversation.submissions).toHaveLength(before);
+  });
+
+  test("Handed-back thread reply after a restart", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const m = must(
+      await s.service.postUserMessage({
+        projectId: P1,
+        text: "use 429",
+        thread: { kind: "change", id: c1 },
+        key: "k1",
+      }),
+    );
+    expect(s.conversation.submissions).toEqual([]);
+    // handed back, and the process stopped before the resubmission
+    await s.chat.markHandedBack(P1, m.id, 2, s.clock.now(), "needs a new change");
+    await resumePending(s.deps);
+    expect(s.conversation.submissions).toEqual([
+      { projectId: P1, messageId: m.id, attempt: 2, note: "needs a new change" },
+    ]);
+    await resumePending(s.deps);
+    expect(s.conversation.submissions).toHaveLength(1);
+  });
+
+  test("The reason survives a restart", async () => {
+    const s = await setup();
+    const { m } = await attached(s);
+    await s.chat.markHandedBack(P1, m.id, 2, s.clock.now(), "needs a new change");
+    await resumePending(s.deps);
+    expect(s.conversation.submissions.at(-1)).toMatchObject({
+      messageId: m.id,
+      attempt: 2,
+      note: "needs a new change",
+    });
+  });
+
+  test("Two concurrent hand-backs: one wins, one is refused, one resubmission", async () => {
+    const s = await setup();
+    const { m } = await attached(s);
+    const results = await Promise.all([
+      s.service.handBack(P1, m.id, "first"),
+      s.service.handBack(P1, m.id, "second"),
+    ]);
+    expect(results.map(code).toSorted()).toEqual(["not-attached", "ok"]);
+    expect(s.conversation.submissions.filter((x) => x.attempt === 2)).toHaveLength(1);
   });
 
   test("A redirect clears the mark", async () => {
@@ -103,6 +147,5 @@ describe("hand-back", () => {
     must(await s.service.handBack(P1, m.id, "needs a new change"));
     must(await s.routing.redirect(P1, m.id, { decision: "shape" }));
     expect(await s.chat.isHandedBack(P1, m.id, 3)).toBe(false);
-    expect(idOf("project", "p1")).toBe(P1);
   });
 });

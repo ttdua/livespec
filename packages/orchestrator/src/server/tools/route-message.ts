@@ -1,6 +1,7 @@
 import {
   domainError,
   err,
+  idOf,
   ok,
   type Async,
   type ProjectId,
@@ -23,7 +24,7 @@ import { userMessage } from "./user-message.ts";
 
 const text = (max: number) => v.pipe(v.string(), v.minLength(1), v.maxLength(max));
 
-export const routeArgs = v.strictObject({
+const routeArgs = v.strictObject({
   messageId: v.pipe(v.string(), v.minLength(1), v.maxLength(100)),
   decision: v.picklist(["reply", "command", "attach", "shape"]),
   reason: text(500),
@@ -35,12 +36,28 @@ type RouteArgs = v.InferOutput<typeof routeArgs>;
 
 const fail = (code: ServiceErrorCode, message: string) => err(domainError(code, message));
 
-/** The decision and target the stored routing amounts to; attach is the only decision with a target. */
-function sameRouting(current: Routing, args: RouteArgs): boolean {
+/**
+ * The decision and target the stored routing amounts to. `attach` stores its change; `shape` stores
+ * no target, so a given one is checked against the Shaping that holds the message as a source.
+ */
+async function sameRouting(
+  deps: OrchestratorDeps,
+  message: ChatMessage,
+  current: Routing,
+  args: RouteArgs,
+): Promise<boolean> {
   if (current.decision !== args.decision) return false;
-  if (current.decision !== "attach") return true;
   const target = args.target === undefined ? undefined : parseTarget(args.target);
-  return target?.kind === "change" && target.id === current.changeId;
+  if (current.decision === "attach") {
+    return target?.kind === "change" && target.id === current.changeId;
+  }
+  if (current.decision === "shape" && args.target !== undefined) {
+    return (
+      target?.kind === "shaping" &&
+      deps.shapings.holdsMessage(idOf("shaping", target.id), message.id)
+    );
+  }
+  return true;
 }
 
 async function dispatch(
@@ -98,7 +115,7 @@ export async function routeMessage(
     record !== undefined &&
     (await deps.chat.isHandedBack(projectId, message.id, routingAttempt(record)));
   if (record !== undefined && !handedBack) {
-    return sameRouting(record.current, args)
+    return (await sameRouting(deps, message, record.current, args))
       ? ok(record)
       : fail("already-routed", `message ${message.id} is already routed`);
   }

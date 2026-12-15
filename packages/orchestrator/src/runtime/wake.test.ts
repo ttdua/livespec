@@ -162,7 +162,7 @@ describe("waking on user messages", () => {
     kit = await setupRuntime({ script: answers(2) });
     const posted = await kit.post("first", "k1");
     await conversationOf(kit);
-    await kit.chat.markHandedBack(P1, posted.id, 2, new Date(2000));
+    await kit.chat.markHandedBack(P1, posted.id, 2, new Date(2000), "r");
     await kit.reopen();
     await kit.linked.start();
     const c = await conversationOf(kit);
@@ -194,7 +194,7 @@ describe("waking on user messages", () => {
       at: new Date(1000),
     });
     await kit.chat.markSubmitted(P1, stored.message.id, 1);
-    await kit.chat.markHandedBack(P1, stored.message.id, 2, new Date(2000));
+    await kit.chat.markHandedBack(P1, stored.message.id, 2, new Date(2000), "r");
     await kit.runtime.submitMessage(P1, stored.message, 2, "not for this change");
     const c = await conversationOf(kit);
     const input = (await entries(c)).find((e) => e.kind === CHAT_USER_ENTRY);

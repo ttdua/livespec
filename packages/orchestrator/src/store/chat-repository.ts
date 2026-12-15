@@ -1,4 +1,5 @@
 import type { ProjectId } from "@livespec/contracts";
+import { storedId } from "@livespec/store";
 import { sql, type Kysely, type Selectable } from "kysely";
 import type { ChatMessage, NewChatMessage } from "../domain/message.ts";
 import type { ChatStore } from "../ports.ts";
@@ -84,6 +85,7 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
             submitted_attempt: 0,
             handed_back_attempt: null,
             handed_back_at: null,
+            handed_back_reason: null,
             created_at: m.at.getTime(),
           })
           .returningAll()
@@ -123,13 +125,21 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .execute();
     },
 
-    async markHandedBack(p, id, attempt, at) {
-      await db
+    async markHandedBack(p, id, attempt, at, reason) {
+      const result = await db
         .updateTable("orchestrator_chat_messages")
-        .set({ handed_back_attempt: attempt, handed_back_at: at.getTime() })
+        .set({
+          handed_back_attempt: attempt,
+          handed_back_at: at.getTime(),
+          handed_back_reason: reason,
+        })
         .where("project_id", "=", p)
         .where("id", "=", id)
-        .execute();
+        .where((eb) =>
+          eb.or([eb("handed_back_attempt", "is", null), eb("handed_back_attempt", "<", attempt)]),
+        )
+        .executeTakeFirst();
+      return result.numUpdatedRows > 0n;
     },
 
     async isHandedBack(p, id, currentAttempt) {
@@ -142,16 +152,23 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .selectFrom("orchestrator_chat_messages")
         .selectAll()
         .where("author", "=", "user")
-        .where("thread_kind", "is", null);
+        .where((eb) =>
+          eb.or([eb("thread_kind", "is", null), eb("handed_back_attempt", "is not", null)]),
+        );
       if (p !== undefined) query = query.where("project_id", "=", p);
       const rows = await query.orderBy("project_id").orderBy("seq").execute();
       const pending = rows.filter((r) => r.submitted_attempt < attemptOf(r));
       const messages = await withRefs(db, pending);
-      const attempts = new Map(pending.map((r) => [r.id + "\u0000" + r.project_id, attemptOf(r)]));
-      return messages.map((message) => ({
-        message,
-        attempt: attempts.get(message.id + "\u0000" + message.projectId) ?? 1,
-      }));
+      const rowOf = new Map(pending.map((r) => [r.id + "\u0000" + r.project_id, r]));
+      return messages.map((message) => {
+        const row = rowOf.get(message.id + "\u0000" + message.projectId);
+        const note = row?.handed_back_reason;
+        return {
+          message,
+          attempt: row === undefined ? 1 : attemptOf(row),
+          ...(note === null || note === undefined ? {} : { note }),
+        };
+      });
     },
 
     async submittedMessages(p) {
@@ -178,6 +195,33 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .orderBy("seq")
         .execute();
       return withRefs(db, rows);
+    },
+
+    async rememberUndelivered(p, eventId, route) {
+      await db
+        .insertInto("orchestrator_undelivered_events")
+        .values({ project_id: p, event_id: eventId, route })
+        .onConflict((oc) => oc.columns(["project_id", "event_id"]).doNothing())
+        .execute();
+    },
+
+    async undelivered(p) {
+      let query = db.selectFrom("orchestrator_undelivered_events").selectAll();
+      if (p !== undefined) query = query.where("project_id", "=", p);
+      const rows = await query.orderBy("seq").execute();
+      return rows.map((r) => ({
+        projectId: storedId("project", "undelivered event", r.project_id),
+        eventId: r.event_id,
+        route: r.route,
+      }));
+    },
+
+    async forgetUndelivered(p, eventId) {
+      await db
+        .deleteFrom("orchestrator_undelivered_events")
+        .where("project_id", "=", p)
+        .where("event_id", "=", eventId)
+        .execute();
     },
 
     async conversationOf(p) {

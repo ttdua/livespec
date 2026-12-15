@@ -32,7 +32,16 @@ export async function handBack(
   ) {
     return err(domainError("not-attached", `message ${messageId} is not attached`, { messageId }));
   }
-  await deps.chat.markHandedBack(projectId, messageId, attempt, deps.clock.now());
+  const marked = await deps.chat.markHandedBack(
+    projectId,
+    messageId,
+    attempt,
+    deps.clock.now(),
+    reason,
+  );
+  if (!marked) {
+    return err(domainError("not-attached", `message ${messageId} is not attached`, { messageId }));
+  }
   await submitToConversation(deps, message, attempt, reason);
   return ok(undefined);
 }

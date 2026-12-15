@@ -1,4 +1,5 @@
 import type { OutboxTables } from "@livespec/store";
+import type { Generated } from "kysely";
 
 /** Row of `orchestrator_chat_messages`. Times are epoch milliseconds; `seq` is per project. */
 export interface ChatMessagesTable {
@@ -16,6 +17,8 @@ export interface ChatMessagesTable {
   /** Attempt number at which the message was handed back; null = never. */
   handed_back_attempt: number | null;
   handed_back_at: number | null;
+  /** Reason given with the hand-back; null before any, kept for a resubmission after a restart. */
+  handed_back_reason: string | null;
   created_at: number;
 }
 
@@ -47,7 +50,17 @@ export interface PendingScopeDecisionsTable {
   change_id: string;
 }
 
+/** An event whose relay or notice failed to reach the conversation; deleted once delivered. */
+export interface UndeliveredEventsTable {
+  seq: Generated<number>;
+  project_id: string;
+  event_id: string;
+  /** The serialized route (relay or notice) to deliver. */
+  route: string;
+}
+
 export interface OrchestratorTables {
+  orchestrator_undelivered_events: UndeliveredEventsTable;
   orchestrator_chat_messages: ChatMessagesTable;
   orchestrator_chat_refs: ChatRefsTable;
   orchestrator_conversations: ConversationsTable;

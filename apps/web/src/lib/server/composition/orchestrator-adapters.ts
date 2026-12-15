@@ -131,6 +131,13 @@ export function shapingsPortOf(shapings: ShapingsService): ShapingsPort {
       const found = await shapings.get(id);
       return found.ok ? found.value : undefined;
     },
+    holdsMessage: async (id, messageId) => {
+      const found = await shapings.get(id);
+      return (
+        found.ok &&
+        found.value.sources.some((s) => s.kind === "message" && s.messageId === messageId)
+      );
+    },
     listOpen: async (projectId) =>
       (await shapings.listShapings(projectId))
         .filter((row) => row.state.stage !== "approved" && row.state.stage !== "declined")

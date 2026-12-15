@@ -187,6 +187,36 @@ describe("routing invariant", () => {
     expect(await orchestratorTexts(k)).toEqual([runFailedText]);
   });
 
+  test("no duplicate failure message after a crash between post and routing", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("second", "k2");
+        return modelError();
+      },
+      routeReply("msg-2", "second"),
+      answer("done"),
+      routeReply("msg-4", "third"),
+      answer("done"),
+    ]);
+    // The failure message is posted, then the process stops before the routing.
+    const { routeFallback } = k.linked;
+    Object.assign(k.linked, { routeFallback: async () => Promise.reject(new Error("stopped")) });
+    await k.post("first", "k1");
+    await settled(k);
+    await k.post("third", "k3");
+    await settled(k);
+    expect((await k.routing.get(P1, "msg-1")).ok).toBe(false);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+    Object.assign(k.linked, { routeFallback });
+
+    await k.reopen();
+    await k.runtime.settled();
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+  });
+
   test("a submitted thread reply orphaned on an idle conversation is routed after a restart", async () => {
     kit = await setupRuntime();
     const k = kit;

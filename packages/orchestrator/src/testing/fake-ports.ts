@@ -222,6 +222,8 @@ export function fakeShapings(): FakeShapings {
       return ok(row.shaping);
     },
     get: async (id) => rows.get(id)?.shaping,
+    holdsMessage: async (id, messageId) =>
+      rows.get(id)?.sources.some((s) => s.messageId === messageId) ?? false,
     listOpen: async (projectId) => open.get(projectId) ?? [],
   };
 }

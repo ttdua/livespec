@@ -67,6 +67,8 @@ export interface ShapingsPort {
   }): Async<Shaping, ShapingErrorCode>;
   addSources(id: ShapingId, sources: readonly MessageSource[]): Async<Shaping, ShapingErrorCode>;
   get(id: ShapingId): Promise<Shaping | undefined>;
+  /** True when the Shaping holds the message as a source; false for an unknown Shaping. */
+  holdsMessage(id: ShapingId, messageId: string): Promise<boolean>;
   /** Shapings of the project that are neither approved nor declined, with their derived status. */
   listOpen(projectId: ProjectId): Promise<readonly OpenUnit[]>;
 }

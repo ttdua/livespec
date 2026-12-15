@@ -7,6 +7,7 @@ type Stored = {
   key: string;
   submitted: number;
   handedBack?: number;
+  reason?: string;
 };
 
 /** In-memory `ChatStore` that passes the same contract as the SQLite one. */
@@ -14,6 +15,7 @@ export function inMemoryChatStore(): ChatStore {
   const rows = new Map<ProjectId, Stored[]>();
   const conversations = new Map<ProjectId, { conversationId: string; wakes: number }>();
   const ownRequests = new Set<string>();
+  const undelivered: { projectId: ProjectId; eventId: string; route: string }[] = [];
   /** `<projectId>/<key>` → change id of a scope decision being opened. */
   const pendingScope = new Map<string, string>();
 
@@ -56,9 +58,12 @@ export function inMemoryChatStore(): ChatStore {
       const s = find(p, id);
       if (s !== undefined) s.submitted = Math.max(s.submitted, attempt);
     },
-    async markHandedBack(p, id, attempt) {
+    async markHandedBack(p, id, attempt, _at, reason) {
       const s = find(p, id);
-      if (s !== undefined) s.handedBack = attempt;
+      if (s === undefined || (s.handedBack !== undefined && s.handedBack >= attempt)) return false;
+      s.handedBack = attempt;
+      s.reason = reason;
+      return true;
     },
     async isHandedBack(p, id, currentAttempt) {
       return find(p, id)?.handedBack === currentAttempt;
@@ -70,10 +75,14 @@ export function inMemoryChatStore(): ChatStore {
         .filter(
           (s) =>
             s.message.author === "user" &&
-            s.message.thread === undefined &&
+            (s.message.thread === undefined || s.handedBack !== undefined) &&
             s.submitted < attemptOf(s),
         )
-        .map((s) => ({ message: s.message, attempt: attemptOf(s) }));
+        .map((s) => ({
+          message: s.message,
+          attempt: attemptOf(s),
+          ...(s.reason === undefined ? {} : { note: s.reason }),
+        }));
     },
     async submittedMessages(p) {
       return all()
@@ -89,6 +98,18 @@ export function inMemoryChatStore(): ChatStore {
         .flatMap(([, list]) => list)
         .map((s) => s.message)
         .filter((m) => m.author === "user" && m.thread !== undefined);
+    },
+    async rememberUndelivered(p, eventId, route) {
+      if (!undelivered.some((u) => u.projectId === p && u.eventId === eventId)) {
+        undelivered.push({ projectId: p, eventId, route });
+      }
+    },
+    async undelivered(p) {
+      return undelivered.filter((u) => p === undefined || u.projectId === p);
+    },
+    async forgetUndelivered(p, eventId) {
+      const at = undelivered.findIndex((u) => u.projectId === p && u.eventId === eventId);
+      if (at >= 0) undelivered.splice(at, 1);
     },
     async conversationOf(p): Promise<Conversation | undefined> {
       const c = conversations.get(p);

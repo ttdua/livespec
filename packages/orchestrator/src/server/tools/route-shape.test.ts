@@ -34,6 +34,27 @@ describe("route_message shape", () => {
     expect(stored.ok && stored.value.current.decision).toBe("shape");
   });
 
+  test("A replay aimed at another Shaping is refused", async () => {
+    const s = await setup();
+    const open = async (key: string) => {
+      const opened = await s.shapings.open({
+        projectId: P1,
+        title: key,
+        sources: [{ kind: "message", messageId: "msg-0", version: "1" }],
+        key,
+      });
+      return opened.ok ? opened.value.id : idOf("shaping", "none");
+    };
+    const first = await open("one");
+    const other = await open("two");
+    await s.user("we need rate limits", "k1");
+    const args = (id: string) => shape("msg-1", { target: `ref:shaping/${id}@1` });
+    expect((await s.call("route_message", args(first))).outcome).toBe("ok");
+    expect((await s.call("route_message", args(first))).outcome).toBe("ok");
+    expect(code(await s.call("route_message", args(other)))).toBe("already-routed");
+    expect(s.shapings.sourcesOf(other).map((x) => x.messageId)).toEqual(["msg-0"]);
+  });
+
   test("Add to an open Shaping", async () => {
     const s = await setup();
     const opened = await s.shapings.open({

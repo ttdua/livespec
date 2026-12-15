@@ -19,6 +19,7 @@ test("Migrations create the tables", async () => {
     "orchestrator_conversations",
     "orchestrator_own_requests",
     "orchestrator_pending_scope_decisions",
+    "orchestrator_undelivered_events",
   ]) {
     expect(names).toContain(t);
   }

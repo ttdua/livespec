@@ -5,6 +5,8 @@ import type { ChatMessage, NewChatMessage } from "./domain/message.ts";
 export type ChatEntry = Readonly<{ message: ChatMessage; routing?: RoutingRecord }>;
 export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
 
+export type PendingSubmission = Readonly<{ message: ChatMessage; attempt: number; note?: string }>;
+
 export type Conversation = Readonly<{ conversationId: string; wakes: number }>;
 
 /** Storage of chat messages and the conversation bookkeeping. Messages are never changed or deleted. */
@@ -19,12 +21,24 @@ export interface ChatStore {
   /**
    * The service marks at `routingAttempt(record)`, the attempt the resubmission uses; a stored
    * redirect raises the attempt, so it clears the mark with no separate write (see `isHandedBack`).
+   * Atomic: marks only when the message is not marked at `attempt` or later, and reports whether it
+   * did, so of two concurrent hand-backs one loses. The reason is kept for a resubmission after a restart.
    */
-  markHandedBack(p: ProjectId, id: string, attempt: number, at: Date): Promise<void>;
+  markHandedBack(
+    p: ProjectId,
+    id: string,
+    attempt: number,
+    at: Date,
+    reason: string,
+  ): Promise<boolean>;
   /** True while the mark was made at `currentAttempt`; a redirect raises the attempt and so clears it. */
   isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;
-  /** Top-level user messages not yet submitted at their attempt, oldest first. */
-  pendingSubmissions(p?: ProjectId): Promise<readonly { message: ChatMessage; attempt: number }[]>;
+  /**
+   * User messages not yet submitted at their attempt, oldest first: top-level ones and, whatever
+   * their thread, the ones marked handed back (a plain thread reply is routed by the application).
+   * `note` is the hand-back reason of a handed-back one.
+   */
+  pendingSubmissions(p?: ProjectId): Promise<readonly PendingSubmission[]>;
   /**
    * User messages submitted to the conversation at their current attempt, oldest first. A thread
    * reply is in it only when it was handed to the conversation (never when the application routed it).
@@ -32,6 +46,16 @@ export interface ChatStore {
   submittedMessages(p: ProjectId): Promise<readonly { id: string; attempt: number }[]>;
   /** All user messages posted in a thread, oldest first; the service drops the ones already routed. */
   pendingThreadReplies(): Promise<readonly ChatMessage[]>;
+  /**
+   * Keeps the route of an event whose delivery failed (`route` is serialized text), so a later wake
+   * or start delivers it again; a second call for the event changes nothing.
+   */
+  rememberUndelivered(p: ProjectId, eventId: string, route: string): Promise<void>;
+  /** Undelivered routes, oldest first. */
+  undelivered(
+    p?: ProjectId,
+  ): Promise<readonly { projectId: ProjectId; eventId: string; route: string }[]>;
+  forgetUndelivered(p: ProjectId, eventId: string): Promise<void>;
   conversationOf(p: ProjectId): Promise<Conversation | undefined>;
   /** Keeps the first conversation of a project; returns the stored id. */
   saveConversation(p: ProjectId, conversationId: string): Promise<string>;
