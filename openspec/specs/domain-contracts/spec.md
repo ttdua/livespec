@@ -471,7 +471,7 @@ Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of
 - **THEN** the outcome is `green`
 
 ### Requirement: Decider decisions
-`DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason, and, when the decider gives them, an answered tier (`tier`) and a probability from 0 to 1 for each offered tier (`tierProbabilities`, keyed by tier), for each candidate (`modelProbabilities`, in candidate order) and for each offered effort (`effortProbabilities`); a session request SHALL carry its offered tiers; an effort decision for a running session, answered with an effort, a reason and, when the decider gives one, a probability from 0 to 1 for each offered effort (`probabilities`); a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-breaks-cache` trait (true, false, or absent when the decider gives no opinion) and a reason.
+`DeciderPort` SHALL offer four decisions, each identified by a request id: a session decision answered with a candidate model, an effort and a reason, and, when the decider gives them, an answered tier (`tier`) and a probability from 0 to 1 for each offered tier (`tierProbabilities`, keyed by tier), for each candidate (`modelProbabilities`, in candidate order) and for each offered effort (`effortProbabilities`); a session request SHALL carry its offered tiers and SHALL accept an optional work brief (a structured object) and optional work facts (difficulty, files, fix round, persona, risk, priority), which the decider reads as context only; an effort decision for a running session, answered with an effort, a reason and, when the decider gives one, a probability from 0 to 1 for each offered effort (`probabilities`); a build-mode decision for a unit; and a model scoring answered with a tier, a score from 0 to 1 per capability tag and trait, the `effort-change-breaks-cache` trait (true, false, or absent when the decider gives no opinion) and a reason.
 
 #### Scenario: Valid session answer is returned
 - **WHEN** the decider's backend answers a session request with an offered candidate and an offered effort
@@ -504,6 +504,10 @@ Every Verify outcome SHALL carry its duration and the last at most 8192 bytes of
 #### Scenario: Fake returns the session probabilities
 - **WHEN** the scripted decider is arranged with a session answer that carries a tier and tier, model and effort probabilities and is asked for that session
 - **THEN** the result holds the same tier and probabilities, as a copy that does not share the arranged object
+
+#### Scenario: Fake keeps the brief of a session request
+- **WHEN** the scripted decider is asked for a session with a work brief and work facts
+- **THEN** the request it recorded holds the same brief and facts
 
 ### Requirement: Decider answer validation
 A successful decision MUST name only a candidate and an effort that its request offered, and a scoring MUST score every tag and trait within 0 to 1; any other answer MUST be returned as an error with code `invalid-answer`. When an effort answer carries `probabilities`, its keys MUST be exactly the offered efforts and each value MUST be a finite number from 0 to 1; otherwise the answer is invalid. A session answer MUST name a model and an effort. When a session answer carries `tier` it MUST be an offered tier; when it carries `tierProbabilities` their keys MUST be exactly the offered tiers, `modelProbabilities` MUST hold one value per candidate, and `effortProbabilities` keys MUST be exactly the offered efforts, each value a finite number from 0 to 1; otherwise the answer is invalid. `DeciderPort` failures SHALL use only the codes `timeout`, `unavailable` and `invalid-answer`.
