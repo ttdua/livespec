@@ -647,6 +647,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The work brief migration is newer than the shapings and requests tables, so older directories lack it.
+  const sessionsBeforeBrief = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202612240000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -718,7 +726,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeBrief,
       requestsMigrations,
     ]);
     await store.destroy();
@@ -746,7 +754,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeBrief,
     ]);
     await store.destroy();
     app = await compose(config());

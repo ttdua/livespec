@@ -34,7 +34,7 @@ The tier window of a mode SHALL hold the tier scores Jev answered, never the tie
 - one sample per session decision of that mode with a tier score and an entry other than `rules`;
 - one sample per rules decision reached after `empty-tier` that carries `answeredBy` and a tier score.
 
-Decisions of every session role SHALL enter. A decision without a tier score MUST NOT enter. The window SHALL keep the latest `window` samples.
+Decisions of every session role SHALL enter. Only session decisions asked under the current rubric version SHALL enter; a record without a rubric version counts as version 0. A decision without a tier score MUST NOT enter. The window SHALL keep the latest `window` samples.
 
 #### Scenario: Reviewer decisions enter
 - **WHEN** a mode has 60 scored implementer decisions and 50 scored reviewer decisions
@@ -64,8 +64,12 @@ Decisions of every session role SHALL enter. A decision without a tier score MUS
 - **WHEN** a mode has 620 scored session decisions, each session with 10 milestone decisions, and `window` is 500
 - **THEN** the tier window holds the latest 500 session decisions
 
+#### Scenario: Older rubric never enters
+- **WHEN** a mode has 80 scored session decisions under rubric version 0 and 30 under the current version 1
+- **THEN** the tier window of that mode holds 30 samples
+
 ### Requirement: Effort window per phase segment
-The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode, keeping the latest `window` samples. The segments of a session are defined as follows:
+The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0), keeping the latest `window` samples. The segments of a session are defined as follows:
 - Segment 0 starts at the session's creation.
 - Each `phase` milestone starts the next segment, and its own decision belongs to that segment.
 
@@ -91,6 +95,10 @@ The sample's instant is that of the decision it comes from.
 #### Scenario: Kept level gives no sample
 - **WHEN** every entry fails at the phase milestone that starts a segment and no other milestone follows in it
 - **THEN** that segment gives no sample
+
+#### Scenario: Session of an older rubric gives no sample
+- **WHEN** a main session whose session decision has no rubric version has a scored gate milestone
+- **THEN** that session gives no effort sample
 
 ### Requirement: Minimum window
 A cut set MUST NOT change while its window holds fewer than `minWindow` samples. Effort and tier windows SHALL be counted separately, and the stored value SHALL stay as it is.

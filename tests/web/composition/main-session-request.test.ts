@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Change } from "@livespec/changes";
 import { domainError, err, idOf, ok } from "@livespec/contracts";
 import { noopLogger } from "@livespec/contracts/fakes";
+import { workBrief } from "@livespec/decider";
 import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
 import { mainSessionRequest } from "../../../apps/web/src/lib/server/composition/main-session-request.ts";
 
@@ -100,6 +101,7 @@ describe("mainSessionRequest", () => {
       taskId: `change:${CHANGE}`,
       priority: "high",
       pack: { versionId: "v2", phaseId: "define" },
+      brief: workBrief({ kind: "change-main", name: change.name, ...change.context }),
     });
     expect(opened).toEqual([
       {
@@ -107,6 +109,23 @@ describe("mainSessionRequest", () => {
         opts: { from: "trunk" },
       },
     ]);
+  });
+
+  test("Main session carries the change brief", async () => {
+    const briefed: Change = {
+      ...change,
+      context: { summary: "Add login", references: ["#12"], notes: ["Mind the cache"] },
+    };
+    const { request } = setup({ change: briefed });
+    expect((await request(ask))?.brief).toEqual(
+      workBrief({
+        kind: "change-main",
+        name: "per-ip-cap",
+        summary: "Add login",
+        references: ["#12"],
+        notes: ["Mind the cache"],
+      }),
+    );
   });
 
   test("change not found gives no request", async () => {

@@ -156,6 +156,7 @@ export function createSessionDecision(deps: Deps) {
       offeredTiers: request.offeredTiers,
       tierParams: params.tier,
       effortParams: params.effort,
+      briefChars: req.brief === undefined ? 0 : JSON.stringify(req.brief).length,
     };
     const w = await walkEntries(request, ctx, params);
     if (w.value === undefined || w.entry === undefined)

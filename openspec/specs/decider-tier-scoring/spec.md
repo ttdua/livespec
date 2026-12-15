@@ -170,11 +170,15 @@ The effort of a session decision SHALL be the level of its effort score mapped b
 - **THEN** the effort is `medium`
 
 ### Requirement: Session decision record
-Each session decision record SHALL hold the tuning data: the offered tiers, tier probabilities, tier score, tier cut points, requested and used tier, rule, model probabilities, chosen model, effort probabilities, effort score, effort cut points and level, the answering entry or `rules`, and `answeredBy` when the rules decided after an answer.
+Each session decision record SHALL hold the tuning data: the offered tiers, tier probabilities, tier score, tier cut points, requested and used tier, rule, model probabilities, chosen model, effort probabilities, effort score, effort cut points and level, the rubric version the request was asked under, the answering entry or `rules`, and `answeredBy` when the rules decided after an answer.
 
 #### Scenario: Record keeps the tuning data
 - **WHEN** entry A answers with tier, model and effort probabilities and the decision is stored
 - **THEN** the record holds every listed field with entry `A`
+
+#### Scenario: Rules decision keeps the rubric version
+- **WHEN** every entry fails for a session request asked under rubric version 1 and the rules decide
+- **THEN** the record holds rubric version 1
 
 ### Requirement: No candidate result
 A session decision whose rules thunk returns `no-candidate`, whether every entry failed or the requested tier was empty, SHALL be recorded and published with entry `rules` and the tier data it reached, and returned as an error with code `no-candidate`.

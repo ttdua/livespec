@@ -173,7 +173,7 @@ Resuming a session SHALL start a new agent process and reattach to the stored ag
 - **THEN** the resume succeeds and subscribers receive no `message` update from the replay
 
 ### Requirement: Opening a session
-Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional pack version and phase, the change's priority (for a change subject), and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
+Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional pack version and phase, the change's priority (for a change subject), an optional work brief (the object built by the `decider-rules` work brief), and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. The pool SHALL store the work brief with the session, bounded as the `decider-rules` work brief bounds it, and a session opened without one SHALL have none. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
 
 #### Scenario: Open is idempotent per generation
 - **WHEN** the main session of change `c1` generation 1 is opened twice
@@ -183,8 +183,12 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **WHEN** a session with role `orchestrator` is opened
 - **THEN** the result is an error with code `invalid-role`
 
+#### Scenario: Brief is stored bounded
+- **WHEN** a session is opened with a work brief whose summary is 6000 characters
+- **THEN** the stored session holds the brief with its summary cut to the work brief bound and `truncated: true`
+
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -229,6 +233,14 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Rules fallback honours the setting
 - **WHEN** every decider entry times out, `reviewerIndependence` is on, and a reviewer session is launched whose best candidate is the implementer's model while another candidate exists
 - **THEN** the session is created on the other candidate
+
+#### Scenario: Launch request carries the brief and facts
+- **WHEN** an implementer session with a work brief, difficulty `high`, two files and fix round 1 is launched
+- **THEN** the session request sent to the decider list holds that brief, difficulty `high`, the two files and fix round 1
+
+#### Scenario: Launch without a brief
+- **WHEN** a session opened without a work brief is launched
+- **THEN** the session request holds no brief and the launch proceeds as before
 
 ### Requirement: Session assembly
 Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. Until the daemon's origin is known, a launch SHALL wait in `pending`.
@@ -371,11 +383,23 @@ Interrupting a main session SHALL cancel its running turn and close every runnin
 - **THEN** the Input stays `queued` and the agent receives nothing
 
 ### Requirement: Main sessions for changes
-The pool SHALL implement the `MainSessions` port: `open` opens the main session of the change for the generation, `replace` opens the next generation, moves the previous session's unread Inputs to it, enqueues a handoff `instruction` with key `session:<new id>:handoff` naming the previous session, and closes the previous session, `interrupt` interrupts, and `close` stops. Failures SHALL answer `unavailable`.
+The pool SHALL implement the `MainSessions` port: `open` opens the main session of the change for the generation, `replace` opens the next generation, moves the previous session's unread Inputs to it, enqueues a handoff `instruction` with key `session:<new id>:handoff` naming the previous session, and closes the previous session, `interrupt` interrupts, and `close` stops. Failures SHALL answer `unavailable`. The main session SHALL be opened with the work brief of its change (kind `change-main`: the change name, summary, references and notes). A replacement session, and the successor the pool opens for a failed session, SHALL keep the work brief of the session it follows.
 
 #### Scenario: Replace moves unread Inputs
 - **WHEN** main session `s-1` has a queued Input and is replaced
 - **THEN** the new session holds the Input and a handoff instruction, `s-1` is `closed` even if its turn was running, and `s-1`'s token resolves to nothing
+
+#### Scenario: Main session carries the change brief
+- **WHEN** change `add-login` with summary "Add login", one reference and one note is started
+- **THEN** its main session is stored with a work brief holding the name `add-login`, the summary, the reference and the note
+
+#### Scenario: Successor of a failed session keeps the brief
+- **WHEN** a main session with a work brief fails and the pool opens its successor
+- **THEN** the successor holds the same work brief
+
+#### Scenario: Replacement keeps the brief
+- **WHEN** main session `s-1` with a work brief is replaced by `s-2`
+- **THEN** `s-2` holds the same work brief, and its launch request carries it
 
 ### Requirement: Resume after restart
 When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and `starting` sessions SHALL be failed and opened again. Disposing the pool MUST stop agent processes without closing their sessions.

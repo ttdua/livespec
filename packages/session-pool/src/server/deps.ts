@@ -19,6 +19,7 @@ import type {
   ShapingId,
   Tracer,
   UsagePort,
+  WorkBrief,
 } from "@livespec/contracts";
 import type { DeciderList } from "@livespec/decider-system-one/server";
 import type { RulesSessionDecision, SessionRulesInput, Work } from "@livespec/decider";
@@ -70,6 +71,8 @@ export type OpenSessionRequest = {
   readonly taskId: string;
   /** The change's priority, for a change subject; defaults to `normal`. */
   readonly priority?: Priority;
+  /** The work brief for the launch decision; bounded when stored. */
+  readonly brief?: WorkBrief;
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
 };
 

@@ -100,6 +100,18 @@ describe("interrupt and stop", () => {
     expect(!unknown.ok && unknown.error.code).toBe("session-not-found");
   });
 
+  test("Replacement keeps the brief", async () => {
+    bed = await createBed({ tier: "deep" });
+    const brief = { kind: "change-main", name: "Billing" } as const;
+    const old = await openIdle(bed, mainRequest({ brief }));
+    const next = await bed.pool.replace(old, 2);
+    expect(next.ok).toBe(true);
+    if (!next.ok) return;
+    expect((await bed.repo.find(next.value))?.brief).toEqual(brief);
+    await until(() => bed.decider.requests.length === 2);
+    expect(bed.decider.requests[1]).toMatchObject({ brief });
+  });
+
   test("Replace moves unread Inputs", async () => {
     bed = await createBed({ tier: "deep" });
     const old = await openIdle(bed, mainRequest());

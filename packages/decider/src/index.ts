@@ -45,3 +45,13 @@ export type {
   VerifierWork,
   Work,
 } from "./rules/work.ts";
+export {
+  boundWorkBrief,
+  LIST_MAX,
+  LONG_TEXT_MAX,
+  SHORT_TEXT_MAX,
+  WORK_BRIEF_MAX_CHARS,
+  workBrief,
+  type WorkBriefSource,
+} from "./rules/brief.ts";
+export { workFactsOf } from "./rules/facts.ts";

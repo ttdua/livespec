@@ -7,6 +7,7 @@ import type {
   ProjectId,
   SessionId,
   SessionRole,
+  WorkBrief,
   InputId,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
@@ -27,6 +28,8 @@ export type SessionRecord = {
   readonly phaseKind: PhaseKind | null;
   /** The skill pack version and phase the session was opened with. */
   readonly pack: SessionPack | null;
+  /** The bounded work brief the session was opened with; absent for older sessions. */
+  readonly brief?: WorkBrief;
   /** Record id of the decision that chose model and effort. */
   readonly decisionId: string | null;
   /** The subject's priority; every session of a change carries the same one. */
@@ -58,6 +61,7 @@ export type NewSession = Pick<
   | "work"
   | "phaseKind"
   | "pack"
+  | "brief"
   | "priority"
   | "paused"
   | "createdAt"

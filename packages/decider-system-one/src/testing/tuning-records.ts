@@ -6,6 +6,7 @@ import {
   type SessionRole,
 } from "@livespec/contracts";
 import { EFFORT_SEED } from "../domain/effort-params.ts";
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import { TIER_SEED } from "../domain/tier-params.ts";
 import { defined } from "./defined.ts";
@@ -27,6 +28,8 @@ export type SessionOptions = {
   readonly effortScore?: number;
   readonly offered?: readonly ModelTier[];
   readonly at?: Date;
+  /** Rubric version the decision was asked under; `null` omits it (version 0). */
+  readonly rubricVersion?: number | null;
 };
 
 export function sessionRecord(o: SessionOptions = {}): DecisionRecord {
@@ -47,6 +50,7 @@ export function sessionRecord(o: SessionOptions = {}): DecisionRecord {
     answer: null,
     reason: "r",
     ...(o.answeredBy === undefined ? {} : { answeredBy: o.answeredBy }),
+    ...(o.rubricVersion === null ? {} : { rubricVersion: o.rubricVersion ?? RUBRIC_VERSION }),
     tier: {
       offeredTiers: o.offered ?? ["basic", "broad", "deep"],
       ...(o.tierScore === undefined ? {} : { tierScore: o.tierScore }),

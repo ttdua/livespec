@@ -7,6 +7,7 @@ import {
   type SessionId,
   type SessionRole,
 } from "@livespec/contracts";
+import { boundWorkBrief } from "@livespec/decider";
 import { subjectState } from "./subject-state.ts";
 import type { PoolCore } from "./context.ts";
 import type { OpenSessionRequest } from "./deps.ts";
@@ -36,6 +37,7 @@ export async function openSession(
       work: r.work,
       phaseKind: r.phaseKind ?? null,
       pack: r.pack ?? null,
+      ...(r.brief === undefined ? {} : { brief: boundWorkBrief(r.brief) }),
       priority: r.priority ?? inherited.priority,
       paused: inherited.paused,
       createdAt: deps.clock.now(),

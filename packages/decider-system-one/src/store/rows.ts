@@ -61,5 +61,7 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     mode: r.mode ?? null,
     role: r.role ?? null,
     milestone_kind: r.milestoneKind ?? null,
+    rubric_version: r.rubricVersion ?? null,
+    brief_chars: r.briefChars ?? null,
   };
 }

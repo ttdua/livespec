@@ -4,6 +4,12 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
+    "202612240000_deciders_rubric_columns": {
+      up: async (trx) => {
+        await sql`alter table decider_decisions add column rubric_version integer`.execute(trx);
+        await sql`alter table decider_decisions add column brief_chars integer`.execute(trx);
+      },
+    },
     "202612230001_deciders_tuning_tables": {
       up: async (trx) => {
         await sql`

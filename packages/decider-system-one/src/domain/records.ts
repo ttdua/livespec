@@ -51,6 +51,10 @@ export type DecisionRecord = {
   readonly reason: string;
   readonly tier?: SessionTierBlock;
   readonly answeredBy?: string;
+  /** The rubric version a session decision was asked under; absent on older records. */
+  readonly rubricVersion?: number;
+  /** Length of the brief's JSON, 0 without one; the brief itself is never stored. */
+  readonly briefChars?: number;
   readonly effort?: {
     readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
     readonly score?: number;
