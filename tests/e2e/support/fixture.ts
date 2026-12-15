@@ -23,6 +23,7 @@ type RemoteArg =
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
   | { repo: string }
+  | { projectId: string }
   | { projectId: string; count: number; requirements: number }
   | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
   | { days: number }
@@ -38,7 +39,8 @@ type SeedArg =
   | { behaviour: string }
   | { modelId: string }
   | { count: number }
-  | { gitVersion: string | null };
+  | { gitVersion: string | null }
+  | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number };
 
 export type FixtureCounters = {
   ghCalls: number;
@@ -392,4 +394,44 @@ export async function seedSettings(
 /** Total read calls the settings services served since the last reset. */
 export async function settingsCalls(page: Page): Promise<number> {
   return v.parse(v.number(), await callRemote(page, REMOTE, "settingsCalls"));
+}
+
+const NOTIFICATIONS = "/src/lib/features/notifications/remote/notifications.remote.ts";
+
+export interface WaitingRow {
+  projectId: string;
+  requestId: string;
+  ask: string;
+  whyNow: string;
+  round?: number;
+}
+
+/** Stores a waiting request and announces it as opened. */
+export async function seedWaitingRequest(page: Page, row: WaitingRow): Promise<void> {
+  await seed(page, "seedWaitingRequest", row);
+}
+
+/** Whether the server holds an open newly-waiting feed for the project. */
+export async function feedActive(page: Page, projectId: string): Promise<boolean> {
+  return v.parse(v.boolean(), await seed(page, "feedActive", { projectId }));
+}
+
+/** Calls the `newlyWaiting` live query from the page; resolves to the rejection's status, if any. */
+export async function newlyWaitingStatus(page: Page, projectId: string): Promise<number> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; id: string }): Promise<number> => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown = Reflect.get(Object(loaded), "newlyWaiting");
+      if (typeof fn !== "function") throw new Error("newlyWaiting is not exported");
+      try {
+        await Reflect.apply(fn, undefined, [{ projectId: call.id, leaseId: "e2e-status" }]);
+        return 0;
+      } catch (cause) {
+        const status: unknown = Reflect.get(Object(cause), "status");
+        return typeof status === "number" ? status : -1;
+      }
+    },
+    { module: NOTIFICATIONS, id: projectId },
+  );
 }

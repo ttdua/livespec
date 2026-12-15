@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T04:04:37.006Z",
+  "createdAt": "2026-12-15T03:47:32.723Z",
   "payload": {
     "actions": [
       {
@@ -29,12 +29,12 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the requirement Per-IP cap. Its detail dialog is open and shows History entries for Per-IP cap version 2 by tighten-limits and version 1 by seed-docs.",
-    "startPath": "/projects/c4dc6683-8d39-4a90-b2ac-a80e4d58314c/specs?d=spec-capability%3Ac4dc6683-8d39-4a90-b2ac-a80e4d58314c%7E2c3d7c26-b4ba-4831-8e74-006c6d3bff83",
-    "endPath": "/projects/c4dc6683-8d39-4a90-b2ac-a80e4d58314c/specs?d=spec-capability%3Ac4dc6683-8d39-4a90-b2ac-a80e4d58314c%7E2c3d7c26-b4ba-4831-8e74-006c6d3bff83&d=spec-requirement%3Ac4dc6683-8d39-4a90-b2ac-a80e4d58314c%7E8fb31f8d-6be6-4596-bf26-f5d5f3804453",
+    "summary": "The Per-IP cap requirement dialog is open. Its History section shows Per-IP cap version 2 by tighten-limits and version 1 by seed-docs, confirming the requirement change names are visible.",
+    "startPath": "/projects/b5754391-713a-4935-9473-bc1db3b54afe/specs?d=spec-capability%3Ab5754391-713a-4935-9473-bc1db3b54afe%7E0f581f0b-e5c5-4f51-926f-50b7c8d78036",
+    "endPath": "/projects/b5754391-713a-4935-9473-bc1db3b54afe/specs?d=spec-capability%3Ab5754391-713a-4935-9473-bc1db3b54afe%7E0f581f0b-e5c5-4f51-926f-50b7c8d78036&d=spec-requirement%3Ab5754391-713a-4935-9473-bc1db3b54afe%7E54936626-0d2c-430d-a1a4-1743b2bf3ac7",
     "endAnchors": [
       {
-        "text": "untitled page"
+        "text": "livespec"
       },
       {
         "role": "heading",
@@ -96,7 +96,7 @@
         "name": "src/limits/**"
       }
     ],
-    "endWaitMs": 13282,
+    "endWaitMs": 10112,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

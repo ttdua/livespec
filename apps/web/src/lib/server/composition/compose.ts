@@ -3,6 +3,13 @@ import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import {
+  runCommand,
+  type CommandRunner,
+} from "#lib/features/notifications/server/command-runner.ts";
+import { desktopNotifierFor } from "#lib/features/notifications/server/desktop-notifier.ts";
+import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
+import { openBrowser, spawnDetached } from "../daemon/browser.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { changesMigrations } from "@livespec/changes";
 import type { AppConfig, ProcessInput } from "@livespec/config";
@@ -70,6 +77,7 @@ import {
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
+import { startNotifications } from "./wire-notifications.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
@@ -78,6 +86,7 @@ import { startSessions } from "./wire-sessions.ts";
 export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
   attention?: AttentionSource;
+  waitingRequests?: WaitingRequests;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
@@ -135,6 +144,8 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
+    /** Runs the desktop notifier commands; absent → `runCommand`. */
+    runCommand?: CommandRunner;
     ui?: UiAdapters;
   },
 ): Promise<Scope> {
@@ -233,6 +244,23 @@ export async function composeApp(
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
+      desktopNotifier: desktopNotifierFor({
+        enabled: config.notifications.desktop,
+        platform: deps.input.platform,
+        deps: {
+          run: deps.runCommand ?? runCommand,
+          open: (url) =>
+            openBrowser(url, {
+              command: config.server.browser,
+              spawn: spawnDetached,
+              log: (m) => logger.warn(m),
+            }),
+          logger,
+        },
+      }),
+      ...(deps.ui?.waitingRequests === undefined
+        ? {}
+        : { waitingRequests: deps.ui.waitingRequests }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
       ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
       ...(deps.ui?.decorateSettingsServices === undefined
@@ -255,6 +283,7 @@ export async function composeApp(
       await scope.resolve(VerifyRunnerToken).recover();
       startSessions(scope);
       startRequests(scope);
+      await startNotifications(scope);
       startTuning(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);
