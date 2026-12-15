@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add migration `202612260000_inputs_ack_line` (nullable `ack_line` on `inputs`) in `packages/inputs/src/store/migrations.ts`; map it to optional `ackLine` on `Input` in `rows.ts`; repository method to find a session's oldest `delivered`/`read` instruction and to acknowledge with a line
-- [ ] 3.2 Add `acknowledgeNext(sessionId, line)` to `InputQueue` (`packages/inputs/src/server/acknowledge.ts`, `input-queue.ts`): `invalid-input` for a bad line, `nothing-to-acknowledge` when none, otherwise acknowledge as `acknowledge` does (transition, `input.state-changed`) in one transaction, span `inputs.acknowledge`
-- [ ] 3.3 Tests: next instruction acknowledged in order with lines, nothing to acknowledge, invalid lines, acknowledge-by-id stores no line (`get` and `list`), line survives a reopen, migration test covers the new column
+- [x] 3.1 Add migration `202612260000_inputs_ack_line` (nullable `ack_line` on `inputs`) in `packages/inputs/src/store/migrations.ts`; map it to optional `ackLine` on `Input` in `rows.ts`; repository method to find a session's oldest `delivered`/`read` instruction and to acknowledge with a line
+- [x] 3.2 Add `acknowledgeNext(sessionId, line)` to `InputQueue` (`packages/inputs/src/server/acknowledge.ts`, `input-queue.ts`): `invalid-input` for a bad line, `nothing-to-acknowledge` when none, otherwise acknowledge as `acknowledge` does (transition, `input.state-changed`) in one transaction, span `inputs.acknowledge`
+- [x] 3.3 Tests: next instruction acknowledged in order with lines, nothing to acknowledge, invalid lines, acknowledge-by-id stores no line (`get` and `list`), line survives a reopen, migration test covers the new column
 
 ## 4. Questions about a Shaping (requests)
 
