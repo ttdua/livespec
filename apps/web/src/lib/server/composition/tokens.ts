@@ -36,6 +36,7 @@ import type { RepositorySearch } from "#lib/features/projects/server/repository-
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
@@ -168,3 +169,4 @@ export const DesktopNotifierToken = token<DesktopNotifier>("DesktopNotifier");
 export const DesktopNotificationsToken = token<{ ready: Promise<void>; stop(): void }>(
   "DesktopNotifications",
 );
+export const ProjectHoldersToken = token<ProjectHolders>("ProjectHolders");

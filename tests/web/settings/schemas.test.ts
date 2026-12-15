@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import * as v from "valibot";
 import { appConfigFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/app-config.schema.ts";
 import {
+  deleteProjectFormSchema,
   denialFormSchema,
   optInFormSchema,
   skillSettingFormSchema,
@@ -74,4 +75,10 @@ test("source and tab schemas", () => {
   expect(passes(sourceFormSchema, { kind: "folder", url: "x" })).toBe(false);
   expect(passes(settingsTabSchema, "mcp")).toBe(true);
   expect(passes(settingsTabSchema, "pools")).toBe(false);
+});
+
+test("deleteProjectFormSchema needs a project id", () => {
+  expect(passes(deleteProjectFormSchema, { projectId: "p1" })).toBe(true);
+  expect(passes(deleteProjectFormSchema, {})).toBe(false);
+  expect(passes(deleteProjectFormSchema, { projectId: "" })).toBe(false);
 });
