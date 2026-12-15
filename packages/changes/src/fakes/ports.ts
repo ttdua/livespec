@@ -8,14 +8,7 @@ import {
   type RequestId,
   type SessionId,
 } from "@livespec/contracts";
-import type {
-  Change,
-  ExitIssue,
-  Flow,
-  PackPin,
-  PhasePosition,
-  StatusReason,
-} from "../domain/change.ts";
+import type { ExitIssue, Flow, PackPin, StatusReason } from "../domain/change.ts";
 import type {
   GateStatus,
   InputSink,
@@ -203,7 +196,7 @@ export class FakePhaseEntries implements PhaseEntries {
   failNext(): void {
     this.failures += 1;
   }
-  async render(req: { change: Change; phase: PhasePosition }) {
+  async render(req: Parameters<PhaseEntries["render"]>[0]) {
     this.calls.push(req);
     if (this.failures > 0) {
       this.failures -= 1;
