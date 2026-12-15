@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the `notifications` section (`desktop`, boolean, default true, file key `desktop`, env `LIVESPEC_NOTIFICATIONS_DESKTOP`, field name `desktop`) to `packages/config/src/app-config.ts` (`AppConfig`, `Section`, `SECTIONS`), `defaults.ts`, `fields.ts` (`SETTING_NAMES`, `SPECS`); tests in `load.test.ts`/`fields.test.ts` for "Defaults when nothing is configured", "Desktop notifications from each source" and "The mapping is complete and unique"
-- [ ] 1.2 Update every exhaustive `AppConfig`/settings-view fixture that breaks (`packages/config/src/testing.ts`, `settings/service.test.ts`, web settings tests) and the settings table in `packages/config/README.md`
+- [x] 1.1 Add the `notifications` section (`desktop`, boolean, default true, file key `desktop`, env `LIVESPEC_NOTIFICATIONS_DESKTOP`, field name `desktop`) to `packages/config/src/app-config.ts` (`AppConfig`, `Section`, `SECTIONS`), `defaults.ts`, `fields.ts` (`SETTING_NAMES`, `SPECS`); tests in `load.test.ts`/`fields.test.ts` for "Defaults when nothing is configured", "Desktop notifications from each source" and "The mapping is complete and unique"
+- [x] 1.2 Update every exhaustive `AppConfig`/settings-view fixture that breaks (`packages/config/src/testing.ts`, `settings/service.test.ts`, web settings tests) and the settings table in `packages/config/README.md`
 
 ## 2. Notifications domain and server services
 
