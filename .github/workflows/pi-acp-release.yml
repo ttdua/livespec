@@ -78,6 +78,10 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: crates/pi-acp/pig-bridge/go.mod
+
       # Prebuilt `cross` (runs cargo inside a target toolchain container).
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
         if: matrix.use-cross
@@ -127,11 +131,28 @@ jobs:
               docker run --rm --platform linux/arm64 piacp-smoke --version ;;
           esac
 
+      # The PiG bridge is a standalone Go binary; CGO_ENABLED=0 keeps it static.
+      - name: build Go bridge
+        run: |
+          case "${{ matrix.target }}" in
+            aarch64-apple-darwin) goos=darwin goarch=arm64 ;;
+            x86_64-apple-darwin) goos=darwin goarch=amd64 ;;
+            x86_64-unknown-linux-musl) goos=linux goarch=amd64 ;;
+            aarch64-unknown-linux-musl) goos=linux goarch=arm64 ;;
+          esac
+          mkdir bridge
+          (cd crates/pi-acp/pig-bridge \
+            && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -o "$GITHUB_WORKSPACE/bridge/pi-acp-pig-bridge" .)
+          if [ "$goos" = linux ]; then
+            info=$(file bridge/pi-acp-pig-bridge); echo "$info"; grep -q 'statically linked' <<<"$info"
+          fi
+
       - name: package
         run: |
           dist="pi-acp-${GITHUB_REF_NAME#pi-acp-}-${{ matrix.target }}"
           mkdir "$dist"
           cp "target/${{ matrix.target }}/release/pi-acp" "$dist/"
+          cp bridge/pi-acp-pig-bridge "$dist/"
           cp crates/pi-acp/README.md "$dist/README.md"
           cp LICENSE.md "$dist/LICENSE.md"
           tar czf "$dist.tar.gz" "$dist"
