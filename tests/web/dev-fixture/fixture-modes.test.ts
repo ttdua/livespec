@@ -63,6 +63,8 @@ afterEach(async () => {
     await app?.dispose();
     app = undefined;
     current?.timer.mark("afterEach: rm");
+    // Phase entries materialise skills read-only; make them removable.
+    await Bun.$`chmod -R u+w ${dir}`.quiet().nothrow();
     await rm(dir, { recursive: true, force: true });
   } finally {
     const slow = current?.timer.report();

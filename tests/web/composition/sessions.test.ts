@@ -51,9 +51,12 @@ async function liveMainSession(w: SessionWorld, port: ScriptedAcpSessions) {
   const session = await mainSessionOf(app, changeId);
   if (session === undefined) throw new Error("no main session stored");
   // The change's context Input wakes the session; finish its turn so it is idle again.
-  await until(async () => port.delivered(session).length > 0, "context delivered");
+  await until(async () => port.delivered(session).length > 0, "context delivered", 2000);
   port.finishTurn(session);
-  await until(async () => (await stateOf(app, changeId, session)) === "idle", "idle session");
+  // Start also sends the first phase entry; it wakes the idle session for a second turn.
+  await until(async () => port.delivered(session).length > 1, "phase entry delivered", 2000);
+  port.finishTurn(session);
+  await until(async () => (await stateOf(app, changeId, session)) === "idle", "idle session", 2000);
   return { app, changeId, session };
 }
 

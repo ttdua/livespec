@@ -26,8 +26,6 @@ import { createBoardService, type BoardService } from "#lib/features/board/serve
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import {
-  domainError,
-  err,
   type Clock,
   type EventBus,
   type GitPort,
@@ -166,6 +164,7 @@ import {
   BoardStampsToken,
   BoardToken,
   SpecsServiceToken,
+  SessionPoolToken,
   SkillLibraryToken,
   StoreToken,
   TokenSourceToken,
@@ -181,6 +180,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
@@ -289,11 +289,6 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   systemOneTransport?: SystemOneTransport;
 }
 
-/** Placeholder until the pack-backed adapter is wired: every render is unavailable. */
-const unavailablePhaseEntries: PhaseEntries = {
-  render: async () => err(domainError("unavailable", "phase entries are not wired")),
-};
-
 /**
  * Binds the adapters and services. Disposal runs in reverse binding order: the store is bound first
  * so it is disposed last, and telemetry right after it so it flushes after every adapter that logs
@@ -344,8 +339,14 @@ export function wireApp(a: AppAdapters): Scope {
     // Spec order: the units exit check runs before the passed ones.
     exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
-    inputs: inputSinkOf(r.resolve(InputQueueToken)),
-    phaseEntries: a.phaseEntries ?? unavailablePhaseEntries,
+    inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
+    phaseEntries:
+      a.phaseEntries ??
+      phaseEntriesOf({
+        packs: packsRepo,
+        materialiser: createMaterialiser(a.skills.root),
+        codec: bunSkillCodec,
+      }),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),

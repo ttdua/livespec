@@ -33,6 +33,7 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { verifyMigrations } from "@livespec/repo-git";
 import { requestsMigrations } from "@livespec/requests";
 import { unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
@@ -74,6 +75,8 @@ export const SESSION_MODULES = [
   shapingsMigrations,
   requestsMigrations,
   unitsMigrations,
+  // The units exit check reads the Verify runs of a plan phase.
+  verifyMigrations,
 ];
 
 export const AGENT_ID = "pool-agent";
