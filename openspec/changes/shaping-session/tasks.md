@@ -19,10 +19,10 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `apps/web/src/lib/server/composition/shaping-session-request.ts`: `shapingSessionSource(deps)` reading `ShapingsService.get` and `ProjectService.get`; answers only for `active` Shapings of a readable project; request per spec (main clone cwd, role `shaping`, no pack, no priority, task id) (spec `composition-root` › Shaping session request)
-- [ ] 3.2 Work `{ kind: "shaping", sourceTags }` from the union of latest-source tags, first-seen order, omitted when empty (spec › Shaping session work)
-- [ ] 3.3 Brief via `workBrief({ kind: "shaping", ... })` with source labels and related lines (spec › Shaping session brief)
-- [ ] 3.4 Context text: title, sources with label, version, content cut to 8 000 characters, related issues, pointer line; deterministic (spec › Shaping session context text)
+- [x] 3.1 `apps/web/src/lib/server/composition/shaping-session-request.ts`: `shapingSessionSource(deps)` reading `ShapingsService.get` and `ProjectService.get`; answers only for `active` Shapings of a readable project; request per spec (main clone cwd, role `shaping`, no pack, no priority, task id) (spec `composition-root` › Shaping session request)
+- [x] 3.2 Work `{ kind: "shaping", sourceTags }` from the union of latest-source tags, first-seen order, omitted when empty (spec › Shaping session work)
+- [x] 3.3 Brief via `workBrief({ kind: "shaping", ... })` with source labels and related lines (spec › Shaping session brief)
+- [x] 3.4 Context text: title, sources with label, version, content cut to 8 000 characters, related issues, pointer line; deterministic (spec › Shaping session context text)
 
 ## 4. Wiring and start step (`apps/web` composition)
 
