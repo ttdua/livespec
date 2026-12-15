@@ -1,10 +1,10 @@
 import { getDialogStack } from "#lib/features/dialogs/index.ts";
 import { newlyWaiting } from "../remote/notifications.remote.ts";
-import { useNotificationPermission } from "./use-notification-permission.svelte.ts";
+import { getNotificationPermission } from "./use-notification-permission.svelte.ts";
 
 /** Shows a browser notification for each newly waiting request of the project; needs granted permission. */
 export function useBrowserNotifications(projectId: () => string): void {
-  const permission = useNotificationPermission();
+  const permission = getNotificationPermission();
   const stack = getDialogStack();
   const shown = new Set<string>();
   // The feed exists only while permission is granted; creating it registers the open tab.

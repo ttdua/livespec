@@ -12,7 +12,7 @@
 
 <header class="flex items-center gap-3">
   <h1 class="text-lg font-semibold">{name}</h1>
-  <WaitingBadge projectId={id} />
+  <WaitingBadge count={waiting.count} />
   <span class="ml-auto"><NotificationsToggle /></span>
   <a href={resolve("/projects/[project]/settings", { project: id })} class="text-sm">Settings</a>
 </header>
