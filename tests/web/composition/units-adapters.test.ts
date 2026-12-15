@@ -22,6 +22,7 @@ import type { ChangeRef, UnitRef, VerifyRun, VerifyRunRequest } from "@livespec/
 import type { SessionRecord } from "@livespec/session-pool";
 import type { PlanIssue, Unit } from "@livespec/units";
 import type { ChangeRefs } from "../../../apps/web/src/lib/server/composition/change-refs.ts";
+import { changeRefsOf } from "../../../apps/web/src/lib/server/composition/change-refs.ts";
 import { buildModeAdvisorOf } from "../../../apps/web/src/lib/server/composition/unit-advisor.ts";
 import { unitRequestsOf } from "../../../apps/web/src/lib/server/composition/unit-requests.ts";
 import {
@@ -958,5 +959,18 @@ describe("BuildModeAdvisor", () => {
       buildMode: "subagent",
       source: "rules",
     });
+  });
+});
+
+describe("ChangeRefs", () => {
+  test("builds the change ref from the clone path; unknown change or project is undefined", async () => {
+    const refs = changeRefsOf(changesOf(changeAt("build")), projectsOf());
+    expect(await refs(C1)).toEqual({
+      projectId: P1,
+      ref: { root: "/root", owner: "acme", repo: "api", change: "per-ip-cap" },
+    });
+    expect(await changeRefsOf(changesOf(undefined), projectsOf())(C1)).toBeUndefined();
+    const noProject = { get: async () => err(domainError("project-not-found", "p")) };
+    expect(await changeRefsOf(changesOf(changeAt("build")), noProject)(C1)).toBeUndefined();
   });
 });
