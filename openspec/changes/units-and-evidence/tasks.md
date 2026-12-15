@@ -9,10 +9,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Create `packages/units` from `packages/sample` with entries `.`, `./fakes`, `./testing` and the five allowed dependencies; add it to the root `package.json` devDependencies; add `tests/repo/units-entries.test.ts` and `tests/repo/units-guard.test.ts` (forbidden packages, pure domain) (Units package)
-- [ ] 2.2 Domain types in `packages/units/src/domain/`: plan, unit, contract, classification, receipt, amendment, status, error codes (design D2)
-- [ ] 2.3 Contract validation: `parsePlannedUnits` (valibot shape) in `src/validate/`, `checkContracts` in `src/domain/` for names, uniqueness within the plan, covers and scenarios against the change spec, files, one-line `Verify`, depends and cycles, every issue listed (Unit contract)
-- [ ] 2.4 Canonical contract form in the domain and `sha256Digest` in `src/server/`; tag inference table in the domain (Unit contract; Unit classification)
+- [x] 2.1 Create `packages/units` from `packages/sample` with entries `.`, `./fakes`, `./testing` and the five allowed dependencies; add it to the root `package.json` devDependencies; add `tests/repo/units-entries.test.ts` and `tests/repo/units-guard.test.ts` (forbidden packages, pure domain) (Units package)
+- [x] 2.2 Domain types in `packages/units/src/domain/`: plan, unit, contract, classification, receipt, amendment, status, error codes (design D2)
+- [x] 2.3 Contract validation: `parsePlannedUnits` (valibot shape) in `src/validate/`, `checkContracts` in `src/domain/` for names, uniqueness within the plan, covers and scenarios against the change spec, files, one-line `Verify`, depends and cycles, every issue listed (Unit contract)
+- [x] 2.4 Canonical contract form in the domain and `sha256Digest` in `src/server/`; tag inference table in the domain (Unit contract; Unit classification)
 
 ## 3. Domain decisions
 
