@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `shaping-session`
-**Iteration**: `1`
-**Applied at**: `2026-12-15 22:53`
+**Iteration**: `2`
+**Applied at**: `2026-12-15 23:20`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `a0802862..c2bbd274` (plus this receipt commit)
-- **Count**: `14` (including 2 lane merges)
+- **Range**: `a0802862..7157d9fa` (plus receipt commits)
+- **Count**: `16` (including 2 lane merges and the iteration 1 receipt)
 
 ---
 
@@ -50,6 +50,10 @@
 | Task 4 | `sequential` | `e015ec57..8a069cc5` | spec ✅, quality approved | — |
 
 Final whole-branch review over `a0802862..e80effe8`: approve with notes; fix wave `e80effe8..c2bbd274` (reuse `errorName`, design note on a manual close). `bun run check` green (6524 pass, 0 fail).
+
+Iteration 2 (owner-approved follow-up of the review minors): `1415fa45..7157d9fa` pins the request shape with `toEqual`, adds a log-payload test (`recordingLogger`; a mutation adding a field fails it) and merges duplicate test imports. Scoped re-review: spec ✅; its typecheck doubt checked: `bun run typecheck` 0 errors.
+
+Follow-ups tracked: #219 (replacement budget and backoff for Shaping sessions that keep exiting), #56 comment (manual new session calls `ShapingSessions.ensure`), #214, #215.
 
 Rulings:
 - Task 1 and Task 2 ran as parallel lanes (no shared files).
