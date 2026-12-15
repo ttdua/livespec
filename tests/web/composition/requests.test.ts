@@ -23,8 +23,10 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
+import { verifyMigrations } from "@livespec/repo-git";
 import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
+import { unitsMigrations } from "@livespec/units";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -64,6 +66,9 @@ const MODULES = [
   changesMigrations,
   requestsMigrations,
   shapingsMigrations,
+  unitsMigrations,
+  // The units exit check reads the Verify runs of a plan phase.
+  verifyMigrations,
 ];
 
 const S1 = idOf("session", "s-1");

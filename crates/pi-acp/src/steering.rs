@@ -122,6 +122,7 @@ impl SteeringGate {
 mod tests {
     use super::*;
     use crate::launch::SpawnSpec;
+    use crate::runtime_kind::Runtime;
     use std::time::Duration;
 
     fn parse(params: Value) -> Result<SteerRequest, AcpError> {
@@ -194,12 +195,13 @@ mod tests {
     /// A pi whose stdout is closed but whose stdin still accepts writes.
     async fn exited_runtime() -> PiRuntime {
         let spec = SpawnSpec {
+            runtime: Runtime::Pi,
             program: crate::test_scripts::path("closed-stdout.sh"),
             cwd: std::env::temp_dir(),
             session_id: "S".into(),
             meta: crate::session_meta::SessionMeta::default(),
             mcp: Vec::new(),
-            bridge_path: None,
+            bridge: None,
         };
         let (runtime, _events) = PiRuntime::spawn(&spec).unwrap();
         let deadline = std::time::Instant::now() + Duration::from_secs(5);

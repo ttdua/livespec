@@ -33,7 +33,13 @@ impl AdapterProcess {
     /// Spawn with a scrubbed environment: only `extra` vars are set and
     /// PATH points nowhere, so discovery can only see `PI_ACP_PI_BIN`.
     pub fn spawn(extra: &[(&str, &str)]) -> Self {
+        Self::spawn_with_args(&[], extra)
+    }
+
+    /// As [`spawn`](Self::spawn), with command-line `args` (e.g. `--runtime pig`).
+    pub fn spawn_with_args(args: &[&str], extra: &[(&str, &str)]) -> Self {
         let mut child = Command::new(ADAPTER_BIN)
+            .args(args)
             .env_clear()
             .env("PATH", "/nonexistent-pi-acp-test")
             // Test-only knob: skip /opt/homebrew and /usr/local probing.
@@ -328,6 +334,28 @@ pub fn spawn_initialized(
     let mut all = env_refs(&env);
     all.extend_from_slice(extra);
     let mut p = AdapterProcess::spawn(&all);
+    initialize(&mut p);
+    p
+}
+
+/// As [`spawn_initialized`], running `pi-acp --runtime pig` on the fake
+/// (`PI_ACP_PIG_BIN`), with a `servers-file-{pid}.log` report of the PiG
+/// server file each spawn saw.
+pub fn spawn_pig(dir: &std::path::Path, fixture: &str, extra: &[(&str, &str)]) -> AdapterProcess {
+    let mut env = fake_pi_env(dir, &fixture_path(fixture));
+    env.retain(|(k, _)| k != "PI_ACP_PI_BIN");
+    env.push((
+        "FAKE_PI_ENV_LOG".to_string(),
+        dir.join("env-{pid}.log").display().to_string(),
+    ));
+    env.push((
+        "FAKE_PI_SERVERS_FILE_LOG".to_string(),
+        dir.join("servers-file-{pid}.log").display().to_string(),
+    ));
+    let mut all = env_refs(&env);
+    all.push(("PI_ACP_PIG_BIN", FAKE_PI_BIN));
+    all.extend_from_slice(extra);
+    let mut p = AdapterProcess::spawn_with_args(&["--runtime", "pig"], &all);
     initialize(&mut p);
     p
 }

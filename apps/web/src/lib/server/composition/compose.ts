@@ -15,6 +15,7 @@ import {
   changesMigrations,
   type GateStatus,
   type MainSessions,
+  type PhaseExitCheck,
   type StatusSignalSource,
 } from "@livespec/changes";
 import type { AppConfig, ProcessInput } from "@livespec/config";
@@ -44,6 +45,7 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations, type ProjectService } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
@@ -58,6 +60,7 @@ import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
+import { unitsMigrations } from "@livespec/units";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -87,6 +90,8 @@ import { startNotifications } from "./wire-notifications.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+import { startUnits } from "./wire-units.ts";
+import { startOrchestrator } from "./wire-orchestrator.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
@@ -103,6 +108,8 @@ export type UiAdapters = {
   shapingSignals?: ShapingSignals;
   /** Gate approvals and escalations; absent → the requests service's gates. */
   gateStatus?: GateStatus;
+  /** Replaces the units exit check; absent → the units service's check. */
+  unitsExitCheck?: PhaseExitCheck;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Extra folders skill folder sources may read from, besides home. */
@@ -205,6 +212,8 @@ export async function composeApp(
       sessionsMigrations,
       shapingsMigrations,
       requestsMigrations,
+      unitsMigrations,
+      orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -243,6 +252,7 @@ export async function composeApp(
       },
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
+      orchestratorDbPath: join(config.dataDir, "orchestrator.db"),
       agentTelemetryEnv: piAcpEnv(settings),
       skills: {
         root: join(config.dataDir, "skills"),
@@ -288,6 +298,7 @@ export async function composeApp(
       ...(deps.ui?.statusSignals === undefined ? {} : { statusSignals: deps.ui.statusSignals }),
       ...(deps.ui?.shapingSignals === undefined ? {} : { shapingSignals: deps.ui.shapingSignals }),
       ...(deps.ui?.gateStatus === undefined ? {} : { gateStatus: deps.ui.gateStatus }),
+      ...(deps.ui?.unitsExitCheck === undefined ? {} : { unitsExitCheck: deps.ui.unitsExitCheck }),
       ...(deps.ui?.decorateBoardService === undefined
         ? {}
         : { decorateBoardService: deps.ui.decorateBoardService }),
@@ -303,8 +314,10 @@ export async function composeApp(
       await startEffects(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
+      await startOrchestrator(scope);
       startSessions(scope);
       startRequests(scope);
+      startUnits(scope);
       await startNotifications(scope);
       startTuning(scope);
     } catch (error) {

@@ -78,12 +78,14 @@ const boardSeams = ({
   statusSignals,
   shapingSignals,
   gateStatus,
+  unitsExitCheck,
   decorateBoardService,
 }: ReturnType<typeof devFixtureAdapters>) => ({
   ...(mainSessions === undefined ? {} : { mainSessions }),
   ...(statusSignals === undefined ? {} : { statusSignals }),
   ...(shapingSignals === undefined ? {} : { shapingSignals }),
   ...(gateStatus === undefined ? {} : { gateStatus }),
+  ...(unitsExitCheck === undefined ? {} : { unitsExitCheck }),
   ...(decorateBoardService === undefined ? {} : { decorateBoardService }),
 });
 
@@ -178,6 +180,7 @@ describe("fixture modes", () => {
       "skillFolderRoots",
       "specInit",
       "statusSignals",
+      "unitsExitCheck",
       "waitingRequests",
       "wrapProjects",
     ]);

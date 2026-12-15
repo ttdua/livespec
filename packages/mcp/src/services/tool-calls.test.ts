@@ -120,6 +120,36 @@ describe("createToolCalls", () => {
     expect(messageOf(a).replace("submit_finding", "x")).toBe(messageOf(b).replace("nope", "x"));
   });
 
+  test("Orchestrator calls in-process with a project subject", async () => {
+    const seen: SessionBinding[] = [];
+    const registry = createToolRegistry();
+    registry.register(
+      defineTool({
+        name: "who",
+        description: "d",
+        roles: ["orchestrator"],
+        args: v.strictObject({}),
+        run: async (ctx) => {
+          seen.push(ctx.binding);
+          return ok(null);
+        },
+      }),
+    );
+    const calls = createToolCalls({
+      registry,
+      audit: new RecordingAuditLog(),
+      logger: recordingLogger(),
+      tracer: recordingTracer(),
+      clock: new ManualClock(new Date(0)),
+    });
+    const b: SessionBinding = {
+      ...binding("orchestrator"),
+      subject: { kind: "project", id: idOf("project", "p1") },
+    };
+    expect(await calls.call(b, "who", {})).toEqual({ outcome: "ok", data: null });
+    expect(seen).toEqual([b]);
+  });
+
   test("missing arguments are an empty object", async () => {
     const { calls } = setup();
     expect((await calls.call(binding(), "empty", undefined)).outcome).toBe("ok");

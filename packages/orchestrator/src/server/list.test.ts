@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
+
+let current: OrchestratorTestbed | undefined;
+const setup = async () => (current = await setupOrchestrator());
+afterEach(() => current?.dispose());
+
+const must = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
+  if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
+  return r.value;
+};
+const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
+
+async function fill(s: OrchestratorTestbed, n: number) {
+  for (let i = 1; i <= n; i++) {
+    must(await s.service.postUserMessage({ projectId: P1, text: `m${i}`, key: `k${i}` }));
+  }
+}
+
+describe("chat list", () => {
+  test("Two pages", async () => {
+    const s = await setup();
+    await fill(s, 30);
+    const first = must(await s.service.listMessages(P1, { limit: 20 }));
+    expect(first.entries.map((e) => e.message.seq)).toEqual(
+      Array.from({ length: 20 }, (_, i) => 30 - i),
+    );
+    expect(first.next).toBeDefined();
+    const second = must(
+      await s.service.listMessages(P1, {
+        limit: 20,
+        ...(first.next === undefined ? {} : { cursor: first.next }),
+      }),
+    );
+    expect(second.entries.map((e) => e.message.seq)).toEqual(
+      Array.from({ length: 10 }, (_, i) => 10 - i),
+    );
+    expect(second.next).toBeUndefined();
+  });
+
+  test("A page that ends exactly at the oldest message has no cursor", async () => {
+    const s = await setup();
+    await fill(s, 3);
+    expect(must(await s.service.listMessages(P1, { limit: 3 })).next).toBeUndefined();
+    expect(must(await s.service.listMessages(P1, {})).entries).toHaveLength(3);
+  });
+
+  test("Routing in the list equals the routing log", async () => {
+    const s = await setup();
+    await fill(s, 2);
+    must(await s.service.routeFallback(P1, "msg-1", "r1"));
+    must(await s.routing.redirect(P1, "msg-1", { decision: "shape" }));
+    must(await s.service.postOrchestratorMessage({ projectId: P1, text: "o", key: "o1" }));
+    const page = must(await s.service.listMessages(P1, {}));
+    const byId = new Map(page.entries.map((e) => [e.message.id, e]));
+    expect(byId.get("msg-1")?.routing).toEqual(must(await s.routing.get(P1, "msg-1")));
+    expect(byId.get("msg-2")?.routing).toBeUndefined();
+    expect(byId.get("msg-3")?.routing).toBeUndefined();
+    expect(byId.get("msg-3")?.message.author).toBe("orchestrator");
+  });
+
+  test("Bad cursor and limit", async () => {
+    const s = await setup();
+    expect(code(await s.service.listMessages(P1, { cursor: "%%%" }))).toBe("invalid-cursor");
+    expect(code(await s.service.listMessages(P1, { limit: 0 }))).toBe("invalid-page");
+  });
+
+  test("Fixed number of queries", async () => {
+    const s = await setup();
+    await fill(s, 20);
+    for (let i = 1; i <= 20; i++) {
+      must(await s.service.routeFallback(P1, `msg-${i}`, "r"));
+    }
+    must(
+      await s.service.postOrchestratorMessage({
+        projectId: P1,
+        text: "w",
+        widgets: ["ref:change/c1@1"],
+        key: "o1",
+      }),
+    );
+    for (const limit of [1, 20]) {
+      s.storeQueries.reset();
+      must(await s.service.listMessages(P1, { limit }));
+      expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+    }
+    expect(s.tracer.spans.some((x) => x.name === "orchestrator.list-messages")).toBe(true);
+  });
+});

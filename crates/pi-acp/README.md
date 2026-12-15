@@ -25,7 +25,7 @@ pi-acp --version   # pi-acp <version>
 pi-acp --help
 ```
 
-Point your ACP client at the `pi-acp` executable (no arguments). stdout
+Point your ACP client at the `pi-acp` executable (no arguments for pi; `--runtime pig` or `--runtime=pig` for PiG). stdout
 carries protocol frames only; diagnostics go to stderr.
 
 ## pi discovery
@@ -39,6 +39,21 @@ Order: `PI_ACP_PI_BIN`, then `PATH`, well-known install directories, then
 | `PI_ACP_PI_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
 
 `initialize` runs `pi --version`; a missing or too-old pi fails there.
+
+## PiG discovery (`--runtime pig`)
+
+`pi-acp --runtime pig` drives `pig --mode rpc` instead. PiG never reads the
+`PI_ACP_PI_*` variables. Order: `PI_ACP_PIG_BIN`, then `PATH`, well-known
+install directories (`$HOME/.local/bin`, `/opt/homebrew/bin`,
+`/usr/local/bin`), then `PI_ACP_PIG_CANDIDATES`.
+
+| Variable                | Meaning                                                            |
+| ----------------------- | ------------------------------------------------------------------ |
+| `PI_ACP_PIG_BIN`        | Absolute path of the pig executable. Highest priority.             |
+| `PI_ACP_PIG_CANDIDATES` | Extra `:`-separated directories, probed after the well-known ones. |
+
+`pig --version` prints the Pi version PiG tracks, and the same floor
+(>= 1.0.4) applies. Any other argument exits 2 with the help text.
 
 ## `initialize` result
 
@@ -106,6 +121,28 @@ stdio and HTTP servers from `mcpServers` are exposed to pi through an embedded
 bridge extension (exposure `direct`), written to
 `${XDG_CACHE_HOME:-~/.cache}/pi-acp/<version>/pi-acp-bridge.ts`. SSE servers
 are rejected with `-32602`.
+
+### PiG (`--runtime pig`)
+
+PiG needs no Node. pi-acp writes the servers to a 0600 JSON file in a fresh
+0700 directory under `${XDG_CACHE_HOME:-~/.cache}/pi-acp/<version>/pig-mcp/`,
+passes its path in `PI_ACP_MCP_SERVERS_FILE` and loads the prebuilt Go
+extension `pi-acp-pig-bridge` with `-e`. The bridge reads and deletes the file,
+then registers each server with PiG (PiG >= 0.9.5; the version is not probed).
+The adapter also removes the file on close, on a failed start and before a
+respawn (which writes a fresh one); a file is left behind only if the adapter
+is killed with SIGKILL between write and read.
+
+The bridge ships in the release archive next to `pi-acp`. Build it with
+`go build -trimpath -o pi-acp-pig-bridge .` in `crates/pi-acp/pig-bridge`
+(`CGO_ENABLED=0`). `PI_ACP_PIG_BRIDGE` overrides its path; otherwise the
+adapter looks next to its own executable, then next to the canonical path of
+it (so a symlinked install such as Homebrew's still finds the bridge). A missing bridge
+fails `session/new` and `session/resume` with `-32005`, only when the request
+declares MCP servers.
+
+PiG uses its own agent directory unless `PIG_USE_PI_DIRS=1`, so a Node-free
+setup logs in there. TypeScript user extensions still need Node >= 22.13.
 
 MCP servers from the user's own pi configuration (`~/.pi/agent/mcp.json`,
 trusted project `.pi/mcp.json`) are still loaded by pi; pi-acp only guarantees
@@ -191,8 +228,9 @@ scrubbed environment and a scripted `fake-pi` binary (test-only, not shipped).
 `fake-pi` is configured by env vars: `FAKE_PI_VERSION`, `FAKE_PI_FIXTURE`
 (JSONL script), `FAKE_PI_EVENT_TRIGGER`, `FAKE_PI_ARGS_LOG`, `FAKE_PI_ENV_LOG`,
 `FAKE_PI_CWD_LOG`, `FAKE_PI_STDIN_LOG` (paths may contain `{pid}`),
-`FAKE_PI_EXIT_GATE`, `FAKE_PI_EXIT_CODE` and `FAKE_PI_FAIL_START_GATE`
-(one-shot startup failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
+`FAKE_PI_EXIT_GATE`, `FAKE_PI_EXIT_CODE`, `FAKE_PI_SERVERS_FILE_LOG` (state of
+the PiG server file at startup) and `FAKE_PI_FAIL_START_GATE` (one-shot startup
+failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
 
 `PI_ACP_TEST_RPC_TIMEOUT_MS` is a test-only knob on `pi-acp` itself: it
 shortens the 10 s pi RPC timeout (read once; absent, empty, zero or
@@ -215,3 +253,7 @@ checks the answer is `injected`, the turn ends with `end_turn` and the final
 answer contains the steered word.
 
 Without `PI_ACP_REAL_PI=1` the tests skip. Both tests run in a temp directory.
+
+`real_pig_mcp_tool_without_node` (`PI_ACP_REAL_PIG=1`, plus `PI_ACP_PIG_BRIDGE`
+and a `pig` on `PATH` or `PI_ACP_PIG_BIN`) runs the same MCP check through
+PiG with every `node` directory removed from `PATH`.

@@ -129,6 +129,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "project.clone-finished":
     case "project.clone-progress":
     case "project.settings-changed":
+    case "chat.message-posted":
     case "pull-request.checks-changed":
     case "session.created":
     case "session.activity":
@@ -139,6 +140,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "shaping.opened":
     case "shaping.step-recorded":
     case "specs.exported":
+    case "units.changed":
     case "verify.finished":
     case "verify.output":
     case "verify.started":

@@ -1,10 +1,11 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import {
   idOf,
   type CreateSessionRequest,
+  type McpServerSpec,
   type Logger,
   type SessionUpdate,
 } from "@livespec/contracts";
@@ -14,7 +15,13 @@ import { WRITE_TOOLS } from "../../domain/roles.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "../adapter.ts";
 import { nodePathResolver } from "../permissions.ts";
 import { bunSpawner } from "../process.ts";
-import { smokeAgent, tempWorktree, waitForTurnEnd, type SmokeName } from "./support.ts";
+import {
+  pathWithoutNode,
+  smokeAgent,
+  tempWorktree,
+  waitForTurnEnd,
+  type SmokeName,
+} from "./support.ts";
 
 const AGENT_ID = idOf("agent", "smoke");
 const TURN_MS = 240_000;
@@ -26,7 +33,15 @@ const silent: Logger = {
   child: () => silent,
 };
 
-function adapter(agent: { command: string; args: string[] }): AcpAgentSessions {
+const STUB_SERVER = resolve(
+  import.meta.dir,
+  "../../../../../crates/pi-acp/tests/support/stub_mcp_server.ts",
+);
+
+function adapter(
+  agent: { command: string; args: string[] },
+  env: Record<string, string | undefined> = process.env,
+): AcpAgentSessions {
   const worker: WorkerAgent = {
     id: AGENT_ID,
     ...agent,
@@ -37,7 +52,7 @@ function adapter(agent: { command: string; args: string[] }): AcpAgentSessions {
   return createAcpAgentSessions({
     agents: async () => worker,
     spawner: bunSpawner,
-    env: process.env,
+    env,
     telemetryEnv: {},
     propagator: { inject: () => ({}) },
     paths: nodePathResolver,
@@ -51,6 +66,7 @@ function request(
   cwd: string,
   model: string,
   role: CreateSessionRequest["role"],
+  mcpServers: readonly McpServerSpec[] = [],
 ): CreateSessionRequest {
   return {
     sessionId: idOf("session", id),
@@ -61,7 +77,7 @@ function request(
     role,
     tools: [],
     skillPaths: [],
-    mcpServers: [],
+    mcpServers,
   };
 }
 
@@ -88,7 +104,37 @@ async function turn(
 const endedUsage = (updates: SessionUpdate[]) =>
   updates.find((u) => u.kind === "turn-ended")?.usage.input ?? 0;
 
-const NAMES: readonly SmokeName[] = ["PI", "OPENCODE", "CLAUDE"];
+const NAMES: readonly SmokeName[] = ["PI", "PIG", "OPENCODE", "CLAUDE"];
+
+const ECHO_PROMPT = 'Call the echo tool with text "hi", then reply with the word ok.';
+
+/** PiG needs no Node: resolve every program before `PATH` loses Node, and pin the pig binary. */
+function pigSetup(
+  agent: { command: string; args: string[] },
+  stubLog: string,
+): {
+  agent: { command: string; args: string[] };
+  env: Record<string, string | undefined>;
+  stub: McpServerSpec;
+} {
+  const piAcp = Bun.which(agent.command) ?? agent.command;
+  const bun = Bun.which("bun") ?? "bun";
+  return {
+    agent: { ...agent, command: piAcp },
+    env: {
+      ...process.env,
+      PATH: pathWithoutNode(process.env.PATH ?? ""),
+      PI_ACP_PIG_BIN: Bun.which("pig") ?? "",
+    },
+    stub: {
+      transport: "stdio",
+      name: "stub",
+      command: bun,
+      args: [STUB_SERVER],
+      env: { STUB_LOG: stubLog },
+    },
+  };
+}
 
 describe("real ACP agents (opt-in)", () => {
   for (const name of NAMES) {
@@ -98,16 +144,32 @@ describe("real ACP agents (opt-in)", () => {
       async () => {
         if ("skip" in agent) return;
         const dir = await tempWorktree();
-        const first = adapter(agent);
+        const stubLog = join(dir, ".stub.log");
+        const pig = name === "PIG" ? pigSetup(agent, stubLog) : undefined;
+        const runAgent = pig?.agent ?? agent;
+        const env = pig?.env ?? process.env;
+        const first = adapter(runAgent, env);
         try {
-          const req = request("smoke-1", dir, agent.model, "implementer");
+          const req = request(
+            "smoke-1",
+            dir,
+            agent.model,
+            "implementer",
+            pig === undefined ? [] : [pig.stub],
+          );
           const created = await first.create(req);
           if (!created.ok) throw new Error(created.error.message);
-          const one = await turn(first, req, "Reply with the word ok.", "i1");
+          const one = await turn(
+            first,
+            req,
+            pig === undefined ? "Reply with the word ok." : ECHO_PROMPT,
+            "i1",
+          );
           expect(endedUsage(one)).toBeGreaterThan(0);
+          if (pig !== undefined) expect(readFileSync(stubLog, "utf8")).toContain("tools/call");
           await first.disposeAll();
 
-          const second = adapter(agent);
+          const second = adapter(runAgent, env);
           try {
             const resumed = await second.resume({
               ...req,

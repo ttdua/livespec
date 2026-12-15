@@ -1,4 +1,4 @@
-import type { GateStatus } from "@livespec/changes";
+import type { GateStatus, PhaseExitCheck } from "@livespec/changes";
 import type { ChangeId } from "@livespec/contracts";
 
 export type FixtureGates = GateStatus & { approve(changeId: ChangeId): void; clear(): void };
@@ -15,3 +15,9 @@ export function createFixtureGates(fallback: () => Promise<GateStatus>): Fixture
       (await fallback()).escalated(changeId, phaseId, iteration),
   };
 }
+
+/**
+ * The fixtures walk changes through every phase without units, as they approve gates; this check
+ * replaces the units exit check so a seeded change can leave its plan and build phases.
+ */
+export const noUnitIssues: PhaseExitCheck = { issues: async () => [] };

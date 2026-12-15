@@ -26,6 +26,7 @@ use tokio::time::timeout;
 
 use crate::launch::SpawnSpec;
 use crate::rpc::codes;
+use crate::runtime_kind::Runtime;
 
 /// Upper bound for one pi RPC command (write plus response).
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
@@ -87,14 +88,22 @@ impl PendingCalls {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RuntimeError {
-    #[error("failed to spawn pi: {0}")]
-    Spawn(String),
-    #[error("the pi process closed while `{command}` was in flight: {detail}")]
-    Closed { command: String, detail: String },
-    #[error("timed out waiting for pi to answer `{command}`")]
-    Timeout { command: String },
-    #[error("pi rejected `{command}`: {message}")]
-    CommandFailed { command: String, message: String },
+    #[error("failed to spawn {runtime}: {detail}")]
+    Spawn { runtime: Runtime, detail: String },
+    #[error("the {runtime} process closed while `{command}` was in flight: {detail}")]
+    Closed {
+        runtime: Runtime,
+        command: String,
+        detail: String,
+    },
+    #[error("timed out waiting for {runtime} to answer `{command}`")]
+    Timeout { runtime: Runtime, command: String },
+    #[error("{runtime} rejected `{command}`: {message}")]
+    CommandFailed {
+        runtime: Runtime,
+        command: String,
+        message: String,
+    },
 }
 
 impl From<RuntimeError> for AcpError {
@@ -110,6 +119,8 @@ pub struct PiRuntime {
 }
 
 struct RuntimeInner {
+    /// For error wording only.
+    kind: Runtime,
     /// Taken by `reap`, so a second call is a no-op.
     child: Mutex<Option<Child>>,
     /// `None` once `reap` closed it.
@@ -143,17 +154,18 @@ impl PiRuntime {
         }
         command.envs(env.set.iter().map(|(k, v)| (k, v)));
 
-        let mut child = command
-            .spawn()
-            .map_err(|e| RuntimeError::Spawn(format!("{}: {e}", spec.program.display())))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| RuntimeError::Spawn("stdin pipe missing".into()))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| RuntimeError::Spawn("stdout pipe missing".into()))?;
+        let mut child = command.spawn().map_err(|e| RuntimeError::Spawn {
+            runtime: spec.runtime,
+            detail: format!("{}: {e}", spec.program.display()),
+        })?;
+        let stdin = child.stdin.take().ok_or_else(|| RuntimeError::Spawn {
+            runtime: spec.runtime,
+            detail: "stdin pipe missing".into(),
+        })?;
+        let stdout = child.stdout.take().ok_or_else(|| RuntimeError::Spawn {
+            runtime: spec.runtime,
+            detail: "stdout pipe missing".into(),
+        })?;
 
         let pending = PendingCalls::open();
         let exited = Arc::new(AtomicBool::new(false));
@@ -166,6 +178,7 @@ impl PiRuntime {
         ));
         let runtime = PiRuntime {
             inner: Arc::new(RuntimeInner {
+                kind: spec.runtime,
                 child: Mutex::new(Some(child)),
                 stdin: AsyncMutex::new(Some(stdin)),
                 pending,
@@ -205,6 +218,7 @@ impl PiRuntime {
         let (tx, rx) = oneshot::channel();
         if !self.inner.pending.register(id.clone(), tx) {
             return Err(RuntimeError::Closed {
+                runtime: self.inner.kind,
                 command: command.to_owned(),
                 detail: "stdout closed".into(),
             });
@@ -213,6 +227,7 @@ impl PiRuntime {
             self.write(&command_frame(&id, command, fields), command)
                 .await?;
             rx.await.map_err(|_| RuntimeError::Closed {
+                runtime: self.inner.kind,
                 command: command.to_owned(),
                 detail: "stdout closed".into(),
             })
@@ -221,9 +236,10 @@ impl PiRuntime {
         // Drop the waiter on every failure path; a no-op on success.
         self.inner.pending.take(&id);
         let response = outcome.map_err(|_| RuntimeError::Timeout {
+            runtime: self.inner.kind,
             command: command.to_owned(),
         })??;
-        response_data(command, response)
+        response_data(self.inner.kind, command, response)
     }
 
     /// Send `command` without awaiting a response.
@@ -245,6 +261,7 @@ impl PiRuntime {
         timeout(rpc_timeout(), self.write(frame, command))
             .await
             .map_err(|_| RuntimeError::Timeout {
+                runtime: self.inner.kind,
                 command: command.to_owned(),
             })?
     }
@@ -275,6 +292,7 @@ impl PiRuntime {
 
     async fn write(&self, frame: &Value, command: &str) -> Result<(), RuntimeError> {
         let closed = |detail: String| RuntimeError::Closed {
+            runtime: self.inner.kind,
             command: command.to_owned(),
             detail,
         };
@@ -308,9 +326,10 @@ fn command_frame(id: &str, command: &str, fields: Value) -> Value {
     frame
 }
 
-fn response_data(command: &str, response: Value) -> Result<Value, RuntimeError> {
+fn response_data(runtime: Runtime, command: &str, response: Value) -> Result<Value, RuntimeError> {
     if response.get("success").and_then(Value::as_bool) == Some(false) {
         return Err(RuntimeError::CommandFailed {
+            runtime,
             command: command.to_owned(),
             message: response
                 .get("error")
@@ -416,6 +435,7 @@ mod tests {
     #[test]
     fn failed_response_maps_to_command_failed() {
         let err = response_data(
+            Runtime::Pi,
             "set_model",
             json!({"type": "response", "success": false, "error": "Model not found"}),
         )
@@ -423,13 +443,14 @@ mod tests {
         assert_eq!(
             err,
             RuntimeError::CommandFailed {
+                runtime: Runtime::Pi,
                 command: "set_model".into(),
                 message: "Model not found".into()
             }
         );
         assert_eq!(i32::from(AcpError::from(err).code), -32005);
         assert_eq!(
-            response_data("x", json!({"success": true})).unwrap(),
+            response_data(Runtime::Pi, "x", json!({"success": true})).unwrap(),
             Value::Null
         );
     }
@@ -477,17 +498,39 @@ mod tests {
         assert!(exited.load(Ordering::SeqCst));
     }
 
+    #[test]
+    fn spawn_errors_name_the_runtime() {
+        let missing = std::path::PathBuf::from("/nonexistent/pi-acp-test/bin");
+        for (runtime, name) in [(Runtime::Pi, "pi"), (Runtime::Pig, "pig")] {
+            let spec = SpawnSpec {
+                runtime,
+                program: missing.clone(),
+                cwd: std::env::temp_dir(),
+                session_id: "S".into(),
+                meta: crate::session_meta::SessionMeta::default(),
+                mcp: Vec::new(),
+                bridge: None,
+            };
+            let err = PiRuntime::spawn(&spec).err().unwrap().to_string();
+            assert!(
+                err.starts_with(&format!("failed to spawn {name}: ")),
+                "{err}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn call_after_stdout_closed_fails_fast() {
         // pi alive with stdout closed: stdin writes still succeed, so only
         // the pending map can tell the caller nobody will answer.
         let spec = SpawnSpec {
+            runtime: Runtime::Pi,
             program: crate::test_scripts::path("closed-stdout.sh"),
             cwd: std::env::temp_dir(),
             session_id: "S".into(),
             meta: crate::session_meta::SessionMeta::default(),
             mcp: Vec::new(),
-            bridge_path: None,
+            bridge: None,
         };
         let (runtime, _events) = PiRuntime::spawn(&spec).unwrap();
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
