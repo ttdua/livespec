@@ -30,9 +30,9 @@ Blocked by: 2
 
 Blocked by: 1
 
-- [ ] 4.1 `.github/workflows/ci.yml`: add a `go` path filter (`crates/pi-acp/pig-bridge/**`, `.github/**`), a `go` job (`actions/setup-go` pinned by SHA with `go-version-file`, `gofmt -l` empty, `go vet ./...`, `go test ./...`), and add it to `ci-ok` needs (design D4)
-- [ ] 4.2 `.github/workflows/pi-acp-release.yml`: per target, build `pi-acp-pig-bridge` with matching `GOOS`/`GOARCH`, `CGO_ENABLED=0`, `-trimpath`; copy it into the archive next to `pi-acp`; for Linux targets check with `file` that it is statically linked (spec pi-acp › Release binaries)
-- [ ] 4.3 TDD in `tests/repo/ci.test.ts`: first add a failing test "go job runs gofmt, vet and tests" (like "rust job runs fmt, clippy and tests") and one that the release build packs `pi-acp-pig-bridge`; the existing "ci gates are independent parallel jobs", "ci-ok needs every other job" and "all third-party actions are pinned" tests must pass with the new job; run `bun test tests/repo/ci.test.ts`
+- [x] 4.1 `.github/workflows/ci.yml`: add a `go` path filter (`crates/pi-acp/pig-bridge/**`, `.github/**`), a `go` job (`actions/setup-go` pinned by SHA with `go-version-file`, `gofmt -l` empty, `go vet ./...`, `go test ./...`), and add it to `ci-ok` needs (design D4)
+- [x] 4.2 `.github/workflows/pi-acp-release.yml`: per target, build `pi-acp-pig-bridge` with matching `GOOS`/`GOARCH`, `CGO_ENABLED=0`, `-trimpath`; copy it into the archive next to `pi-acp`; for Linux targets check with `file` that it is statically linked (spec pi-acp › Release binaries)
+- [x] 4.3 TDD in `tests/repo/ci.test.ts`: first add a failing test "go job runs gofmt, vet and tests" (like "rust job runs fmt, clippy and tests") and one that the release build packs `pi-acp-pig-bridge`; the existing "ci gates are independent parallel jobs", "ci-ok needs every other job" and "all third-party actions are pinned" tests must pass with the new job; run `bun test tests/repo/ci.test.ts`
 
 ## 5. Session-pool `pig` profile and catalog
 
