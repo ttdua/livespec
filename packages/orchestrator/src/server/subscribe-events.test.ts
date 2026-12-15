@@ -69,6 +69,74 @@ describe("event delivery", () => {
     expect(await s.chat.undelivered()).toEqual([]);
   });
 
+  test("A poison row is dropped after five failed redeliveries; later rows still go out", async () => {
+    const s = (current = await setupOrchestrator());
+    const poison = { ...s.conversation, relay: async () => Promise.reject(new Error("closed")) };
+    unsubscribe = subscribeOrchestratorEvents(s.bus, {
+      chat: s.chat,
+      conversation: poison,
+      logger: s.logger,
+    });
+    await s.bus.publish([merged("e1")]);
+    unsubscribe();
+    const failing = {
+      ...s.conversation,
+      relay: async (...args: Parameters<typeof s.conversation.relay>) =>
+        args[1].requestId === "relay:e1"
+          ? Promise.reject(new Error("closed"))
+          : s.conversation.relay(...args),
+    };
+    unsubscribe = subscribeOrchestratorEvents(s.bus, {
+      chat: s.chat,
+      conversation: failing,
+      logger: s.logger,
+    });
+    // A good row queued behind the poison one waits until the poison one is dropped.
+    await s.chat.rememberUndelivered(
+      P1,
+      "behind",
+      JSON.stringify({
+        kind: "relay",
+        relay: {
+          requestId: "relay:behind",
+          text: "t",
+          notice: { eventId: "behind", type: "change.merged", ids: {} },
+        },
+      }),
+    );
+    for (let i = 1; i <= 5; i++) await s.bus.publish([merged(`ok${i}`)]);
+    expect(s.conversation.relays.map((r) => r.relay.requestId)).not.toContain("relay:behind");
+    // e1 failed at publish, then five redeliveries; it is dropped after the fifth.
+    expect((await s.chat.undelivered()).map((u) => u.eventId)).toEqual(["behind"]);
+    expect(s.conversation.relays.map((r) => r.relay.requestId)).not.toContain("relay:e1");
+    await s.bus.publish([merged("late")]);
+    expect(s.conversation.relays.map((r) => r.relay.requestId)).toContain("relay:behind");
+    expect(s.conversation.relays.map((r) => r.relay.requestId)).toContain("relay:late");
+  });
+
+  test("Concurrent deliveries run one redelivery", async () => {
+    const s = (current = await setupOrchestrator());
+    await s.chat.rememberUndelivered(
+      P1,
+      "old",
+      JSON.stringify({
+        kind: "relay",
+        relay: {
+          requestId: "relay:old",
+          text: "t",
+          notice: { eventId: "old", type: "change.merged", ids: {} },
+        },
+      }),
+    );
+    unsubscribe = subscribeOrchestratorEvents(s.bus, {
+      chat: s.chat,
+      conversation: s.conversation,
+      logger: s.logger,
+    });
+    await s.bus.publish([merged("a"), merged("b")]);
+    expect(s.conversation.relays.filter((r) => r.relay.requestId === "relay:old")).toHaveLength(1);
+  });
+
   test("The log of a failed delivery carries ids only", async () => {
     const s = (current = await setupOrchestrator());
     const conversation = {

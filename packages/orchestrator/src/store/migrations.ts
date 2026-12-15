@@ -79,6 +79,7 @@ export const orchestratorMigrations: ModuleMigrations = {
             project_id text not null,
             event_id text not null,
             route text not null,
+            attempts integer not null default 0,
             unique (project_id, event_id)
           )
         `.execute(trx);

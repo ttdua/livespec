@@ -15,7 +15,8 @@ export function inMemoryChatStore(): ChatStore {
   const rows = new Map<ProjectId, Stored[]>();
   const conversations = new Map<ProjectId, { conversationId: string; wakes: number }>();
   const ownRequests = new Set<string>();
-  const undelivered: { projectId: ProjectId; eventId: string; route: string }[] = [];
+  const undelivered: { projectId: ProjectId; eventId: string; route: string; attempts: number }[] =
+    [];
   /** `<projectId>/<key>` → change id of a scope decision being opened. */
   const pendingScope = new Map<string, string>();
 
@@ -101,11 +102,19 @@ export function inMemoryChatStore(): ChatStore {
     },
     async rememberUndelivered(p, eventId, route) {
       if (!undelivered.some((u) => u.projectId === p && u.eventId === eventId)) {
-        undelivered.push({ projectId: p, eventId, route });
+        undelivered.push({ projectId: p, eventId, route, attempts: 0 });
       }
     },
     async undelivered(p) {
-      return undelivered.filter((u) => p === undefined || u.projectId === p);
+      return undelivered
+        .filter((u) => p === undefined || u.projectId === p)
+        .map(({ projectId, eventId, route }) => ({ projectId, eventId, route }));
+    },
+    async recordRedeliveryFailure(p, eventId) {
+      const row = undelivered.find((u) => u.projectId === p && u.eventId === eventId);
+      if (row === undefined) return 0;
+      row.attempts += 1;
+      return row.attempts;
     },
     async forgetUndelivered(p, eventId) {
       const at = undelivered.findIndex((u) => u.projectId === p && u.eventId === eventId);

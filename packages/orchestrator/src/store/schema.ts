@@ -57,6 +57,8 @@ export interface UndeliveredEventsTable {
   event_id: string;
   /** The serialized route (relay or notice) to deliver. */
   route: string;
+  /** Failed redeliveries so far. */
+  attempts: Generated<number>;
 }
 
 export interface OrchestratorTables {

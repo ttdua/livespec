@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { idOf, type Logger, type ProjectId } from "@livespec/contracts";
 import type { RoutingLog } from "@livespec/inputs";
-import { RUN_FAILED_REASON, runFailedText } from "../domain/texts.ts";
+import { RUN_FAILED_REASON, runFailedKey, runFailedText } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import { ProjectDoc } from "./project-doc.ts";
@@ -27,8 +27,6 @@ export type ReconcileDeps = Readonly<{
 type ProjectConversation = Readonly<{ id: ConversationId; projectId: ProjectId }>;
 
 const PAGE = 100;
-/** How many of the newest messages `failureAlreadyPosted` looks at. */
-const FAILURE_LOOKBACK = 50;
 const ctx = BACKGROUND_CONTEXT;
 
 async function projectConversations(harness: Harness): Promise<readonly ProjectConversation[]> {
@@ -51,24 +49,6 @@ async function projectConversations(harness: Harness): Promise<readonly ProjectC
 }
 
 /**
- * True when the run watch already posted the failure message of the run that dropped `messageId`:
- * a `run-failed` message stored after it. The two paths key their messages differently (the sweep
- * does not know the run), so a crash between the post and the routing would post a second one.
- */
-async function failureAlreadyPosted(
-  chat: ChatStore,
-  projectId: ProjectId,
-  messageId: string,
-): Promise<boolean> {
-  const orphan = await chat.get(projectId, messageId);
-  if (orphan === undefined) return false;
-  const recent = await chat.page(projectId, { limit: FAILURE_LOOKBACK });
-  return recent.some(
-    (m) => m.author === "orchestrator" && m.text === runFailedText && m.seq > orphan.seq,
-  );
-}
-
-/**
  * Routes `reply` (`orchestrator run failed`) the project's submitted, unrouted messages when its
  * conversation is idle: no run is left that could route them. They were handed to a run whose
  * failure was not handled before the process stopped, and a later run replaced `runFailure`.
@@ -84,19 +64,18 @@ export async function routeOrphans(deps: ReconcileDeps, c: ProjectConversation):
   );
   const first = orphans[0];
   if (first === undefined) return 0;
-  if (!(await failureAlreadyPosted(deps.chat, c.projectId, first))) {
-    // Keyed by the oldest orphan, so a restart between the message and the routing posts nothing new.
-    const posted = await deps.service.postOrchestratorMessage({
+  // The key the run watch uses for the same messages, so a crash between the message and the
+  // routing posts nothing new, whichever path handles the failure after the restart.
+  const posted = await deps.service.postOrchestratorMessage({
+    projectId: c.projectId,
+    text: runFailedText,
+    key: runFailedKey(c.projectId, first),
+  });
+  if (!posted.ok) {
+    deps.logger.warn("orchestrator failure message refused", {
       projectId: c.projectId,
-      text: runFailedText,
-      key: `orphaned:${c.projectId}:${first}`,
+      code: posted.error.code,
     });
-    if (!posted.ok) {
-      deps.logger.warn("orchestrator failure message refused", {
-        projectId: c.projectId,
-        code: posted.error.code,
-      });
-    }
   }
   for (const messageId of orphans) {
     const routed = await deps.service.routeFallback(c.projectId, messageId, RUN_FAILED_REASON);

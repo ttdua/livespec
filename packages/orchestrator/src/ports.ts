@@ -56,6 +56,8 @@ export interface ChatStore {
     p?: ProjectId,
   ): Promise<readonly { projectId: ProjectId; eventId: string; route: string }[]>;
   forgetUndelivered(p: ProjectId, eventId: string): Promise<void>;
+  /** Counts a failed redelivery of the event; returns the new count, 0 when it is not kept. */
+  recordRedeliveryFailure(p: ProjectId, eventId: string): Promise<number>;
   conversationOf(p: ProjectId): Promise<Conversation | undefined>;
   /** Keeps the first conversation of a project; returns the stored id. */
   saveConversation(p: ProjectId, conversationId: string): Promise<string>;

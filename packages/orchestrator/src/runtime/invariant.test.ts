@@ -217,6 +217,34 @@ describe("routing invariant", () => {
     expect(await orchestratorTexts(k)).toEqual([runFailedText]);
   });
 
+  test("a model-written message with the failure text does not suppress the failure message", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([modelError()]);
+    const { routeFallback, postOrchestratorMessage } = k.linked;
+    const crash = async () => Promise.reject(new Error("stopped"));
+    Object.assign(k.linked, { routeFallback: crash, postOrchestratorMessage: crash });
+    await k.post("first", "k1");
+    await settled(k);
+    Object.assign(k.linked, { routeFallback, postOrchestratorMessage });
+    await k.linked.postOrchestratorMessage({ projectId: P1, text: runFailedText, key: "model-1" });
+    await k.reopen();
+    await k.runtime.settled();
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText, runFailedText]);
+  });
+
+  test("failures of two runs post two messages", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([modelError(), modelError()]);
+    await k.post("first", "k1");
+    await settled(k);
+    await k.post("second", "k2");
+    await settled(k);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText, runFailedText]);
+  });
+
   test("a submitted thread reply orphaned on an idle conversation is routed after a restart", async () => {
     kit = await setupRuntime();
     const k = kit;

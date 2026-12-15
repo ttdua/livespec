@@ -29,25 +29,57 @@ async function deliverRoute(
   return deps.conversation.relay(projectId, route.relay);
 }
 
-/**
- * Delivers the routes a failed delivery left, oldest first. One that fails again stays (the bus
- * does not retry); a row this version cannot read is dropped with an error log.
- */
-export async function redeliverUndelivered(deps: EventSubscriptionDeps): Promise<void> {
+/** A route that failed this many redeliveries is dropped. */
+export const MAX_REDELIVERIES = 5;
+
+/** One redelivery at a time per dependency set, so concurrent triggers do not deliver twice. */
+const running = new WeakMap<object, Promise<void>>();
+
+async function redeliverAll(deps: EventSubscriptionDeps): Promise<void> {
   for (const { projectId, eventId, route } of await deps.chat.undelivered()) {
     const parsed = parseRoute(route);
     try {
-      if (parsed !== undefined) await deliverRoute(deps, projectId, parsed);
-      else deps.logger.error("undelivered event unreadable", { projectId, eventId });
+      if (parsed === undefined) {
+        deps.logger.error("undelivered event unreadable", { projectId, eventId });
+      } else {
+        await deliverRoute(deps, projectId, parsed);
+      }
       await deps.chat.forgetUndelivered(projectId, eventId);
     } catch (error) {
+      const attempts = await deps.chat.recordRedeliveryFailure(projectId, eventId);
       deps.logger.error("orchestrator event redelivery failed", {
         projectId,
         eventId,
+        attempts,
         code: errorName(error),
       });
+      if (attempts >= MAX_REDELIVERIES) {
+        deps.logger.error("orchestrator event dropped after failed redeliveries", {
+          projectId,
+          eventId,
+          attempts,
+        });
+        await deps.chat.forgetUndelivered(projectId, eventId);
+      }
+      // Oldest first and in order: stop here, the next trigger tries again.
+      return;
     }
   }
+}
+
+/**
+ * Delivers the routes a failed delivery left, oldest first, stopping at the first failure (a
+ * failed one counts an attempt and is dropped after `MAX_REDELIVERIES`). Calls overlapping an
+ * ongoing redelivery wait for it instead of running another.
+ */
+export function redeliverUndelivered(deps: EventSubscriptionDeps): Promise<void> {
+  const ongoing = running.get(deps.chat);
+  if (ongoing !== undefined) return ongoing;
+  const run = redeliverAll(deps).finally(() => {
+    running.delete(deps.chat);
+  });
+  running.set(deps.chat, run);
+  return run;
 }
 
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : "unknown");
@@ -84,7 +116,7 @@ export function subscribeOrchestratorEvents(
     try {
       await deliver(deps, event);
     } catch (error) {
-      deps.logger.error("orchestrator event handling failed", {
+      deps.logger.error("orchestrator event may be lost: handling failed", {
         projectId: event.projectId,
         eventId: event.id,
         type: event.type,

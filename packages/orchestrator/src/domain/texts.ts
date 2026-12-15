@@ -54,6 +54,13 @@ export function unavailableText(reason: ModelUnavailableReason): string {
   return `The orchestrator is unavailable: ${UNAVAILABLE[reason]}. Your messages are kept and handled once it is available.`;
 }
 
+/**
+ * Idempotency key of the failure message of the run that dropped these messages, from the oldest
+ * unrouted one: app-store ids are stable across a recreated pi file, so no epoch is needed.
+ */
+export const runFailedKey = (projectId: string, oldestMessageId: string): string =>
+  `run-failed:${projectId}:${oldestMessageId}`;
+
 export const runFailedText = "The orchestrator run failed. Your messages were answered without it.";
 
 /** Routing reason of a message a run answered without routing it. */

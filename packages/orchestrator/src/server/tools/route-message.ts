@@ -54,7 +54,7 @@ async function sameRouting(
   if (current.decision === "shape" && args.target !== undefined) {
     return (
       target?.kind === "shaping" &&
-      deps.shapings.holdsMessage(idOf("shaping", target.id), message.id)
+      (await deps.shapings.holdsMessage(message.projectId, idOf("shaping", target.id), message.id))
     );
   }
   return true;

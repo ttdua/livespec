@@ -216,6 +216,17 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       }));
     },
 
+    async recordRedeliveryFailure(p, eventId) {
+      const row = await db
+        .updateTable("orchestrator_undelivered_events")
+        .set({ attempts: sql<number>`attempts + 1` })
+        .where("project_id", "=", p)
+        .where("event_id", "=", eventId)
+        .returning("attempts")
+        .executeTakeFirst();
+      return row?.attempts ?? 0;
+    },
+
     async forgetUndelivered(p, eventId) {
       await db
         .deleteFrom("orchestrator_undelivered_events")

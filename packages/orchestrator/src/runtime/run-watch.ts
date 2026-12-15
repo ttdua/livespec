@@ -8,10 +8,9 @@ import {
 } from "@earendil-works/pi-durable";
 import type { Logger, ProjectId } from "@livespec/contracts";
 import type { RoutingLog } from "@livespec/inputs";
-import { RUN_FAILED_REASON, runFailedText } from "../domain/texts.ts";
+import { RUN_FAILED_REASON, runFailedKey, runFailedText } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
-import { ProjectDoc, taskScope } from "./project-doc.ts";
 import { ChatUserEntry, unroutedOf } from "./run-entries.ts";
 
 export type RunWatchDeps = Readonly<{
@@ -79,11 +78,10 @@ export function createRunWatch(deps: RunWatchDeps): RunWatch {
     const unrouted = await unroutedOf(deps, projectId, handled);
     if (unrouted.length === 0) return;
     // The message first: a crash before the routing leaves the messages unrouted, so a restart redoes both.
-    const doc = await deps.harness.snapshot(ProjectDoc, c, ctx);
     const posted = await deps.service.postOrchestratorMessage({
       projectId,
       text: runFailedText,
-      key: `run-failed:${taskScope(doc?.epoch ?? "", c, failure.taskId)}`,
+      key: runFailedKey(projectId, unrouted[0] ?? ""),
     });
     if (!posted.ok) {
       deps.logger.warn("orchestrator failure message refused", {

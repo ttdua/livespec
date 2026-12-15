@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { P1 } from "../../testing/testbed.ts";
+import { P1, P2 } from "../../testing/testbed.ts";
 import { setupTools, type ToolKit } from "../../testing/tool-kit.ts";
 
 let current: ToolKit | undefined;
@@ -53,6 +53,25 @@ describe("route_message shape", () => {
     expect((await s.call("route_message", args(first))).outcome).toBe("ok");
     expect(code(await s.call("route_message", args(other)))).toBe("already-routed");
     expect(s.shapings.sourcesOf(other).map((x) => x.messageId)).toEqual(["msg-0"]);
+  });
+
+  test("A replay aimed at a Shaping of another project is refused", async () => {
+    const s = await setup();
+    const open = async (projectId: typeof P1, key: string) => {
+      const opened = await s.shapings.open({
+        projectId,
+        title: key,
+        sources: [{ kind: "message", messageId: "msg-1", version: "1" }],
+        key,
+      });
+      return opened.ok ? opened.value.id : idOf("shaping", "none");
+    };
+    const mine = await open(P1, "one");
+    const foreign = await open(P2, "two");
+    await s.user("we need rate limits", "k1");
+    const args = (id: string) => shape("msg-1", { target: `ref:shaping/${id}@1` });
+    expect((await s.call("route_message", args(mine))).outcome).toBe("ok");
+    expect(code(await s.call("route_message", args(foreign)))).toBe("already-routed");
   });
 
   test("Add to an open Shaping", async () => {

@@ -131,10 +131,11 @@ export function shapingsPortOf(shapings: ShapingsService): ShapingsPort {
       const found = await shapings.get(id);
       return found.ok ? found.value : undefined;
     },
-    holdsMessage: async (id, messageId) => {
+    holdsMessage: async (projectId, id, messageId) => {
       const found = await shapings.get(id);
       return (
         found.ok &&
+        found.value.projectId === projectId &&
         found.value.sources.some((s) => s.kind === "message" && s.messageId === messageId)
       );
     },

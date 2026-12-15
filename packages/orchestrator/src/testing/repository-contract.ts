@@ -237,6 +237,15 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect((await store.undelivered()).map((u) => u.eventId)).toEqual(["e2", "e3"]);
     });
 
+    test("a failed redelivery is counted per undelivered event", async () => {
+      await store.rememberUndelivered(P1, "e1", "r1");
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(1);
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(2);
+      await store.rememberUndelivered(P1, "e1", "again");
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(3);
+      expect(await store.recordRedeliveryFailure(P1, "gone")).toBe(0);
+    });
+
     test("own requests are remembered once", async () => {
       expect(await store.isOwnRequest("rq1")).toBe(false);
       await store.rememberOwnRequest("rq1");
