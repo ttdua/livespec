@@ -49,9 +49,10 @@ export function createMaterialiser(root: string): Materialiser {
           renamed = true;
         } catch (error) {
           const code = errnoCode(error);
-          // A locked winner folder makes the rename fail with EACCES on some platforms.
-          const lostRace = code === "EEXIST" || code === "ENOTEMPTY" || code === "EACCES";
-          if (!lostRace || !(await exists(folder))) throw error;
+          // A locked winner folder can make the rename fail with EACCES instead.
+          const lostRace = code === "EEXIST" || code === "ENOTEMPTY";
+          const lockedWinner = code === "EACCES" && (await exists(join(versions, contentHash)));
+          if (!lostRace && !lockedWinner) throw error;
           // Another ensure won the race; its folder is the one to use.
           await lockTree(join(versions, contentHash));
           return folder;
