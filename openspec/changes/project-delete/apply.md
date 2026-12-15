@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `project-delete`
-**Iteration**: `1`
-**Applied at**: `2026-12-15 12:05` (UTC)
+**Iteration**: `2`
+**Applied at**: `2026-12-15 13:10` (UTC)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task and final reviews `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `4201f33f..d6c55535`. This apply receipt is committed on top of that range.
-- **Count**: `7`
+- **Range**: `4201f33f..99ea6553`. The first receipt (`d42defbd`) and its revision are committed inside and on top of that range.
+- **Count**: `12`
   - `daf7e8b4` feat(settings): add project delete use case and holders token
   - `9bdd1f4e` docs(openspec): tick project-delete task group 1
   - `211e05de` feat(settings): delete a project from the maintenance section
@@ -31,6 +31,11 @@
   - `12c705e1` test(journeys): project delete journeys with recorded cache
   - `0bcc4e70` docs(openspec): tick project-delete task group 3
   - `d6c55535` fix(settings): keep focus and describe the disabled delete button (final-review fix wave)
+  - `d42defbd` docs(openspec): add project-delete apply receipt
+  - `980d6541` docs(openspec): revise project-delete refresh and refusal behaviour after final review
+  - `7b773655` fix(settings): close the delete confirmation after a refusal and refresh the list when the project is gone
+  - `f391fb47` test(settings): tighten project delete tests
+  - `99ea6553` test(settings): prove the list refresh when the project is already gone
 
 ---
 
@@ -43,7 +48,9 @@
 
 ## Contract deviations
 
-None. The fix wave added an internal hook, `features/settings/hooks/use-delete-confirmation.svelte.ts`, to hold the confirmation and focus state. It is UI-internal and not listed in Contracts, and every Contracts entry is unchanged.
+- `deleteProject` (remote form, public): the `project-not-found` branch now also runs `void getProjects().refresh()` before `redirect(303, "/")`, so a second tab does not keep a stale list. The user approved this after the final review. The plan Contracts row and design Decision 4 were updated in `980d6541`.
+
+The fix wave also added an internal hook, `features/settings/hooks/use-delete-confirmation.svelte.ts`, to hold the confirmation and focus state. It is UI-internal and not listed in Contracts, and every Contracts entry is unchanged.
 
 ---
 
@@ -55,20 +62,24 @@ None. The fix wave added an internal hook, `features/settings/hooks/use-delete-c
 | Task 2 | sequential | `9bdd1f4e..211e05de` | spec ✅, quality approved | n/a (sequential) |
 | Task 3 | sequential | `d162a27d..12c705e1` | spec ✅, quality approved | n/a (sequential) |
 | Final fix wave | sequential | `0bcc4e70..d6c55535` | scoped re-review: fixed | n/a (sequential) |
+| Follow-up (user-approved) | sequential | `980d6541..99ea6553` | spec ✅, approved | n/a (sequential) |
 
 Final whole-branch review over `4201f33f..0bcc4e70`: ready to merge, with 0 Critical and 0 Important findings.
 
 Rulings made during apply:
 - Fixed final minors 2 (keyboard focus) and 3 (`aria-describedby` on the disabled button), because accessibility is not minimised.
-- Kept final minor 1 (the prompt stays open after a server refusal). The plan keeps `confirming` independent of holders, and the held e2e check relies on that.
-- Kept final minor 4 (no `getProjects` refresh on `project-not-found`). Design Decision 4 chose this.
-- Deferred minors: the data test uses a not-started change in place of the spec's "closed change"; region checks use `toContainText`; the event assertion in "removes a project without holders" could be tighter.
+- Follow-up, approved by the user after apply:
+  - The confirmation now closes after a server refusal, through the form's `enhance` result. Holders still do not reset `confirming`.
+  - The `project-not-found` branch refreshes `getProjects()`. "Already deleted project" now asserts that no extra `getProjects` request is made, and a mutation check showed it fails without the refresh.
+  - The tests are tighter: the data-kept test uses a closed (abandoned) change, the delete test asserts exactly one `project.removed`, and the journey region checks assert `toBeVisible`.
+- Open minor, not blocking: after a refusal on a held project, `Delete project` is disabled, so focus falls to `body`. A follow-up could focus the held message instead.
+- Not fixed and out of scope: a holder can appear between the holder check and the removal. The workflow pack guard has the same gap, and closing it needs a `ProjectService`/`project-settings` change.
 
-Validation, re-run by the parent at `d6c55535`:
+Validation, re-run by the parent at `99ea6553`:
 - `bun run check`: exit 0, 6141 pass.
 - `bun run test:e2e -- tests/e2e/settings.e2e.ts`: 10 passed.
 - `bun run test:journeys:replay`: 124 passed, with no REPLAY_STALE.
-- Mutation check: removing `getProjects().refresh()` makes "List refreshed in the same request" fail, so the request filter matches real remote URLs.
+- Mutation checks: removing `getProjects().refresh()` makes "List refreshed in the same request" fail, and removing it from the not-found branch makes "Already deleted project" fail.
 
 ---
 
