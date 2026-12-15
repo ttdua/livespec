@@ -208,4 +208,24 @@ describe("ProjectForge", () => {
     if (r.ok) throw new Error("expected failure");
     expect(r.error.code).toBe("invalid");
   });
+
+  test("Composed messages name only references and hosts", async () => {
+    const t = setup();
+    const messages: string[] = [];
+    const collect = async (id: ProjectId) => {
+      const r = await t.forge.forProject(id);
+      if (r.ok) throw new Error("expected failure");
+      messages.push(r.error.message);
+    };
+    await collect(idOf("project", "nope"));
+    t.setConnection(t.p1, "github:github.com:gone");
+    await collect(t.p1);
+    t.setConnection(t.p1, "github:ghe.example:octo");
+    await collect(t.p1);
+    expect(messages).toEqual([
+      "project nope not found",
+      "the project's connection github:github.com:gone is not connected",
+      "connection github:ghe.example:octo serves github:ghe.example, not the project's github:github.com",
+    ]);
+  });
 });
