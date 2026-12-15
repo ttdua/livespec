@@ -6,6 +6,12 @@ import { safeParse } from "valibot";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
+import {
+  setDevComposer,
+  resetAppScopeForTest,
+} from "../../../apps/web/src/lib/server/composition/app-scope.ts";
+import { seedBoardScenario } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed.ts";
+import { boardSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed-ports.ts";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   devFixtureAdapters,
@@ -19,6 +25,8 @@ import {
 } from "../../../apps/web/src/lib/features/dev-fixture/schemas/seed.ts";
 import {
   AppSettingsToken,
+  BoardToken,
+  ChangesToken,
   GitToken,
   GiteaForgeFactoryToken,
   GithubForgeFactoryToken,
@@ -44,6 +52,20 @@ afterEach(async () => {
 const config = () =>
   testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "livespec.db") } });
 
+const boardSeams = ({
+  mainSessions,
+  statusSignals,
+  shapingSignals,
+  gateStatus,
+  decorateBoardService,
+}: ReturnType<typeof devFixtureAdapters>) => ({
+  ...(mainSessions === undefined ? {} : { mainSessions }),
+  ...(statusSignals === undefined ? {} : { statusSignals }),
+  ...(shapingSignals === undefined ? {} : { shapingSignals }),
+  ...(gateStatus === undefined ? {} : { gateStatus }),
+  ...(decorateBoardService === undefined ? {} : { decorateBoardService }),
+});
+
 async function composeWith(env: Record<string, string>): Promise<Scope> {
   const adapters = devFixtureAdapters(env);
   const { dialogItemSources, attention } = adapters;
@@ -53,7 +75,7 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     home: "/home/u",
     env: {},
     keychain: new InMemoryKeychain(),
-    ui: { dialogItemSources, attention },
+    ui: { dialogItemSources, attention, ...boardSeams(adapters) },
     ...(forge === undefined ? {} : { forge }),
     ...(forgeFactories === undefined ? {} : { forgeFactories }),
     ...(git === undefined ? {} : { git }),
@@ -118,18 +140,23 @@ describe("fixture modes", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
       "attention",
+      "decorateBoardService",
       "decorateSettingsServices",
       "decorateUsageReports",
       "dialogItemSources",
       "environment",
       "forge",
       "forgeFactories",
+      "gateStatus",
       "git",
       "holderSources",
+      "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "shapingSignals",
       "skillFolderRoots",
       "specInit",
+      "statusSignals",
       "wrapProjects",
     ]);
   });
@@ -207,5 +234,31 @@ describe("fixture modes", () => {
     await scope.resolve(ProjectsToken).list();
     await scope.resolve(ProjectsToken).list();
     expect(handles.counters.snapshot().projectLists).toBe(2);
+  });
+
+  test("flag on: seedBoard drives the real services, counts reads and reset clears the board", async () => {
+    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+    const handles = fixtureHandles();
+    setDevComposer(async () => scope);
+    await resetFixtureState(scope, handles);
+    const seeded = await seedBoardScenario(boardSeedPorts(scope, handles), {
+      scenario: "missing-pack",
+    });
+    const board = scope.resolve(BoardToken);
+    expect(
+      (await board.read(seeded.projectId)).changes.flatMap((g) => g.rows).map((r) => r.name),
+    ).toEqual(["per-ip-cap"]);
+    expect(handles.board.current?.calls()).toEqual({ reads: 1, versions: 0 });
+    const flow = await seedBoardScenario(boardSeedPorts(scope, handles), {
+      scenario: "flow-order",
+    });
+    const labels = (await board.read(flow.projectId)).changes.map((g) => g.label);
+    expect(labels).toEqual(["Not started", "Define", "Build", "Closed"]);
+    for (const scenario of ["reasons", "shapings", "actions", "ordering", "count"] as const) {
+      await seedBoardScenario(boardSeedPorts(scope, handles), { scenario, count: 3 });
+    }
+    await resetFixtureState(scope, handles);
+    expect(await scope.resolve(ChangesToken).listChanges(flow.projectId)).toEqual([]);
+    resetAppScopeForTest();
   });
 });

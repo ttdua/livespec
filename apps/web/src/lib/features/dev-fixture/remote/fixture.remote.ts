@@ -28,6 +28,9 @@ import {
   RepositorySearchToken,
 } from "#lib/server/composition/tokens.ts";
 import {
+  addBoardChangeSchema,
+  seedBoardSchema,
+  setBoardSignalSchema,
   seedAccountsSchema,
   seedCloneSchema,
   seedConnectionSchema,
@@ -36,6 +39,8 @@ import {
   seedProjectsSchema,
   seedRepositoriesSchema,
 } from "../schemas/seed.ts";
+import { seedBoardScenario } from "../server/board-seed.ts";
+import { boardSeedPorts } from "../server/board-seed-ports.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
@@ -185,6 +190,57 @@ export const seedSettings = command(seedSettingsArgs, async (arg) => {
     ...(arg?.variant === undefined ? {} : { variant: arg.variant }),
   });
   return JSON.stringify(seeded);
+});
+
+/** Seeds a board scenario (design D10); returns the project id and the row ids by name. */
+export const seedBoard = command(seedBoardSchema, async (input) => {
+  const handles = requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const seeded = await seedBoardScenario(boardSeedPorts(scope, handles), {
+    scenario: input.scenario,
+    ...(input.count === undefined ? {} : { count: input.count }),
+  });
+  return { projectId: seeded.projectId, ids: seeded.ids };
+});
+
+/** Sets the status signals of one change or Shaping and wakes the board. */
+export const setBoardSignal = command(setBoardSignalSchema, async (input) => {
+  const handles = requireFixtures();
+  const changeId = input.changeId === undefined ? undefined : parseId("change", input.changeId);
+  const shapingId = input.shapingId === undefined ? undefined : parseId("shaping", input.shapingId);
+  if (changeId?.ok === false || shapingId?.ok === false) error(400, "Bad id");
+  await handles.signals.set({
+    projectId: projectIdOf(input.projectId),
+    ...(changeId?.ok ? { changeId: changeId.value } : {}),
+    ...(shapingId?.ok ? { shapingId: shapingId.value } : {}),
+    reasons: input.reasons.map((r) => ({
+      code: r.code,
+      ...(r.detail === undefined ? {} : { detail: r.detail }),
+    })),
+  });
+});
+
+/** Creates a not-started change with a unique key; returns its id. */
+export const addBoardChange = command(addBoardChangeSchema, async ({ projectId, name }) => {
+  requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const created = await scope.resolve(ChangesToken).create(
+    {
+      projectId: projectIdOf(projectId),
+      base: name,
+      key: `board:added:${scope.resolve(IdGeneratorToken).next("change")}`,
+      priority: "normal",
+      dependsOn: [],
+      context: { summary: `Fixture change ${name}`, references: [], notes: [] },
+    },
+    "user",
+  );
+  if (!created.ok) throw new Error(created.error.message);
+  return created.value.id;
+});
+
+export const boardCalls = command(async () => {
+  return fixtureHandles().board.current?.calls() ?? { reads: 0, versions: 0 };
 });
 
 export const settingsCalls = command(async () => fixtureHandles().settingsCounter.calls());

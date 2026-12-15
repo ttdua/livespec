@@ -4,7 +4,12 @@ import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import { changesMigrations } from "@livespec/changes";
+import {
+  changesMigrations,
+  type GateStatus,
+  type MainSessions,
+  type StatusSignalSource,
+} from "@livespec/changes";
 import type { AppConfig, ProcessInput } from "@livespec/config";
 import {
   createEventBus,
@@ -44,7 +49,7 @@ import type { McpProbe, SecretSource } from "@livespec/mcp-library";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
-import { shapingsMigrations } from "@livespec/shapings";
+import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
@@ -81,6 +86,14 @@ export type UiAdapters = {
   attention?: AttentionSource;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   decorateBoardService?: (service: BoardService) => BoardService;
+  /** Opens the main session of a change; absent → the session pool's main sessions. */
+  mainSessions?: MainSessions;
+  /** Status signal sources after the requests service's `open-request`; absent → none. */
+  statusSignals?: readonly StatusSignalSource[];
+  /** Shapings with a pending question or request; absent → none. */
+  shapingSignals?: ShapingSignals;
+  /** Gate approvals and escalations; absent → the requests service's gates. */
+  gateStatus?: GateStatus;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Extra folders skill folder sources may read from, besides home. */
@@ -243,6 +256,10 @@ export async function composeApp(
       ...(deps.ui?.decorateUsageReports === undefined
         ? {}
         : { decorateUsageReports: deps.ui.decorateUsageReports }),
+      ...(deps.ui?.mainSessions === undefined ? {} : { mainSessions: deps.ui.mainSessions }),
+      ...(deps.ui?.statusSignals === undefined ? {} : { statusSignals: deps.ui.statusSignals }),
+      ...(deps.ui?.shapingSignals === undefined ? {} : { shapingSignals: deps.ui.shapingSignals }),
+      ...(deps.ui?.gateStatus === undefined ? {} : { gateStatus: deps.ui.gateStatus }),
       ...(deps.ui?.decorateBoardService === undefined
         ? {}
         : { decorateBoardService: deps.ui.decorateBoardService }),

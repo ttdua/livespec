@@ -16,6 +16,14 @@ import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { UiAdapters } from "#lib/server/composition/compose.ts";
 import type { HolderSource } from "@livespec/packs";
 import type { UsageReports } from "@livespec/usage";
+import { systemIdGenerator } from "@livespec/contracts/system";
+import { appScope } from "#lib/server/composition/app-scope.ts";
+import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
+import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
+import { countingBoard, type CountingBoard } from "./board-counter.ts";
+import { createFixtureGates, type FixtureGates } from "./fixture-gates.ts";
+import { createFixtureSessions } from "./fixture-sessions.ts";
+import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
 import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
@@ -50,6 +58,10 @@ export type Handles = {
   specInit: FixtureSpecInit;
   settingsCounter: SettingsCounter;
   settingsLedger: SeedLedger;
+  /** Board fixtures: settable signals, gate approvals and the board call counter. */
+  signals: FixtureSignals;
+  gates: FixtureGates;
+  board: { current?: CountingBoard };
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -82,6 +94,12 @@ function createHandles(): Handles {
     specInit: createFixtureSpecInit(),
     settingsCounter: settingsCounters(),
     settingsLedger: { agent: false },
+    signals: createFixtureSignals(
+      async () => (await appScope()).resolve(EventBusToken),
+      systemIdGenerator,
+    ),
+    gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
+    board: {},
   };
 }
 
@@ -157,6 +175,14 @@ export function devFixtureAdapters(
     modelRegistry: models.registry,
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
+    mainSessions: createFixtureSessions(),
+    statusSignals: [handles.signals.changes],
+    shapingSignals: handles.signals.shapings,
+    gateStatus: handles.gates,
+    decorateBoardService: (service) => {
+      handles.board.current = countingBoard(service);
+      return handles.board.current;
+    },
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,
     decorateSettingsServices: settingsCounter.decorators,
