@@ -3,6 +3,7 @@ import type { Conversation, ConversationId, Extension, Harness } from "@earendil
 import type { ProjectId } from "@livespec/contracts";
 import type { ChatStore } from "../ports.ts";
 import { ProjectDoc } from "./project-doc.ts";
+import { serialByKey } from "./serial.ts";
 
 export type Conversations = Readonly<{
   /** The project's conversation, created on first use; concurrent first uses create one. */
@@ -16,20 +17,6 @@ function parseConversationId(stored: string): ConversationId {
   const n = Number(stored);
   if (!isConversationId(n)) throw new Error(`stored conversation id is not an id: ${stored}`);
   return n;
-}
-
-/** Runs `fn` after every earlier call for the same key has settled. */
-function serialByKey() {
-  const tails = new Map<string, Promise<unknown>>();
-  return <T>(key: string, fn: () => Promise<T>): Promise<T> => {
-    const run = (tails.get(key) ?? Promise.resolve()).then(fn, fn);
-    const tail = run.catch(() => undefined);
-    tails.set(key, tail);
-    void tail.finally(() => {
-      if (tails.get(key) === tail) tails.delete(key);
-    });
-    return run;
-  };
 }
 
 /**

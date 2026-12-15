@@ -246,7 +246,9 @@ export function fakeRequests(): FakeRequests {
 }
 
 export type FakeProjects = ProjectsPort & {
+  /** Adds the project, or replaces it (a model change). */
   add(projectId: ProjectId, repo?: RepoRef, model?: ModelRef): void;
+  remove(projectId: ProjectId): void;
 };
 
 export function fakeProjects(): FakeProjects {
@@ -258,6 +260,9 @@ export function fakeProjects(): FakeProjects {
         repo,
         orchestratorModel: model ?? { agentId: idOf("agent", "pi-ai"), modelId: "acme/router-1" },
       });
+    },
+    remove: (projectId) => {
+      rows.delete(projectId);
     },
     get: async (projectId) => rows.get(projectId),
   };

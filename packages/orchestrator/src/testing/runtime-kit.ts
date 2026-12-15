@@ -9,8 +9,13 @@ import {
   type ToolCalls,
 } from "@livespec/mcp";
 import { InMemoryStatusReader } from "@livespec/mcp/testing";
+import type { OrchestratorModelSource } from "../runtime/model-source.ts";
 import { openOrchestratorRuntime } from "../runtime/runtime.ts";
+import { createConversationLink } from "../server/conversation-link.ts";
+import { createOrchestratorService } from "../server/orchestrator-service.ts";
+import type { ConversationPort } from "../server/ports.ts";
 import { fauxModelSource, FAUX_PROVIDER } from "./faux-model-source.ts";
+import { P1 } from "./testbed.ts";
 import { setupTools } from "./tool-kit.ts";
 
 export const ROUTER_1 = "acme/router-1";
@@ -27,11 +32,21 @@ export type RecordedCall = Readonly<{
   args: unknown;
 }>;
 
+/** Relays and notices are dropped until the runtime implements them. */
+const offline: Omit<ConversationPort, "submitMessage"> = {
+  relay: async () => undefined,
+  notice: async () => undefined,
+};
+
 /**
  * The tool kit plus the shared read tools, a faux model source and a runtime opened on the
- * test store's file. Every `ToolCalls.call` is recorded in `toolCalls`.
+ * test store's file. Every `ToolCalls.call` is recorded in `toolCalls`. `linked` is a service
+ * whose conversation is the runtime (through a `ConversationLink`); `post` posts through it.
+ * `source` replaces the source the runtime checks (the faux models stay).
  */
-export async function setupRuntime(options: { script?: readonly FauxResponseStep[] } = {}) {
+export async function setupRuntime(
+  options: { script?: readonly FauxResponseStep[]; source?: OrchestratorModelSource } = {},
+) {
   const kit = await setupTools();
   for (const tool of createSharedReadTools({
     status: new InMemoryStatusReader(),
@@ -55,25 +70,41 @@ export async function setupRuntime(options: { script?: readonly FauxResponseStep
     },
   };
   const model = fauxModelSource({ models: [ROUTER_1, ROUTER_2], script: options.script ?? [] });
-  const open = () =>
-    openOrchestratorRuntime({
+  const link = createConversationLink();
+  const linked = createOrchestratorService({ ...kit.deps, conversation: link });
+  const open = async () => {
+    const opened = await openOrchestratorRuntime({
       storePath: kit.store.path,
-      source: model.source,
+      source: options.source ?? model.source,
       registry: kit.registry,
       calls,
       chat: kit.chat,
       routing: kit.routing,
-      service: kit.service,
+      service: linked,
       projects: kit.projects,
       clock: kit.clock,
       logger: kit.logger,
       tracer: kit.tracer,
     });
+    link.fill({ ...offline, submitMessage: opened.submitMessage });
+    return opened;
+  };
   let runtime = await open();
   return {
     ...kit,
     model,
     toolCalls,
+    linked,
+    /** Posts a user message through the linked service and returns it. */
+    async post(text: string, key: string, projectId: ProjectId = P1) {
+      const posted = await linked.postUserMessage({ projectId, text, key });
+      if (!posted.ok) throw new Error(`post refused: ${posted.error.code}`);
+      return posted.value;
+    },
+    /** Disconnects the linked service, as a process that stopped before submitting. */
+    unlink() {
+      link.fill({ ...offline, submitMessage: async () => undefined });
+    },
     get runtime() {
       return runtime;
     },

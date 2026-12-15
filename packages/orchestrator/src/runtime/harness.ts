@@ -20,6 +20,15 @@ export type OrchestratorHarness = Readonly<{
 /** pi-durable tables share the app store's file under this prefix. */
 export const PI_TABLE_PREFIX = "pi_";
 
+/**
+ * Resolves in a later macrotask. pi-durable (`node:sqlite`) holds `BEGIN IMMEDIATE` across the
+ * microtasks of a commit, and the app store (`bun:sqlite`) waits for the lock synchronously on the
+ * same thread, so an app write made in the middle of a harness commit blocks until `SQLITE_BUSY`.
+ * Await this between a harness call and an app write that follows it.
+ */
+export const afterHarnessCommits = (): Promise<void> =>
+  new Promise((resolve) => setImmediate(resolve));
+
 /** Reports carry the kind and task name only, never payloads. */
 const reportFields = (report: Report): Record<string, string> => {
   const task = "task" in report ? report.task : undefined;

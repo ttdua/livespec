@@ -4,13 +4,14 @@ import type { RoutingLog } from "@livespec/inputs";
 import type { ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
-import type { ProjectsPort } from "../server/ports.ts";
+import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
 import { createConversations, type Conversations } from "./conversations.ts";
 import { livespecExtension } from "./extension.ts";
 import { openOrchestratorHarness } from "./harness.ts";
 import type { OrchestratorModelSource } from "./model-source.ts";
 import { orchestratorPrompt } from "./prompt.ts";
 import { bridgeTools } from "./tool-bridge.ts";
+import { createWake } from "./wake.ts";
 
 export type OrchestratorRuntimeDeps = Readonly<{
   storePath: string;
@@ -31,6 +32,9 @@ export type OrchestratorRuntime = Readonly<{
   close(): Promise<void>;
 }>;
 
+/** The conversation port parts the runtime implements so far (relays and notices follow). */
+export type RuntimeConversation = Pick<ConversationPort, "submitMessage">;
+
 /** What later runtime parts and tests build on; not for the composition root. */
 export type RuntimeCore = Conversations & Readonly<{ harness: Harness; registry: RegistryReader }>;
 
@@ -40,7 +44,7 @@ export type RuntimeCore = Conversations & Readonly<{ harness: Harness; registry:
  */
 export async function openOrchestratorRuntime(
   deps: OrchestratorRuntimeDeps,
-): Promise<OrchestratorRuntime & RuntimeCore> {
+): Promise<OrchestratorRuntime & RuntimeCore & RuntimeConversation> {
   const extension = livespecExtension({
     prompt: orchestratorPrompt(),
     tools: bridgeTools({ registry: deps.registry, calls: deps.calls }),
@@ -56,7 +60,17 @@ export async function openOrchestratorRuntime(
     chat: deps.chat,
     extension,
   });
+  const wake = createWake({
+    source: deps.source,
+    projects: deps.projects,
+    chat: deps.chat,
+    service: deps.service,
+    conversations,
+    logger: deps.logger,
+    tracer: deps.tracer,
+  });
   return {
+    submitMessage: wake.submitMessage,
     harness: opened.harness,
     registry: opened.registry,
     conversationFor: conversations.conversationFor,
