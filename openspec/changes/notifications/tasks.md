@@ -42,9 +42,9 @@ Blocked by: 2, 4
 
 Blocked by: 4
 
-- [ ] 6.1 Fixture waiting-requests store in `features/dev-fixture/server/fixture-waiting.ts`; `seedWaitingRequest` command in `remote/fixture.remote.ts` (stores the row, publishes `request.opened`); fixture `WaitingRequests` and attention (explicit count, else fixture waiting rows) bound through the dev `ui` adapters; `resetFixture` clears it; tests in `tests/web/dev-fixture/`
-- [ ] 6.2 Add `seedWaitingRequest` to `tests/journeys/support/seed.ts` and to `SEED_ALLOWED` in `tests/repo/journeys-check.ts` ("Waiting requests are seeded through the fixture")
-- [ ] 6.3 Set `LIVESPEC_NOTIFICATIONS_DESKTOP=0` in `e2e.config.ts` (`app.command.env`) and `playwright.config.ts` (`webServer.env`)
+- [x] 6.1 Fixture waiting-requests store in `features/dev-fixture/server/fixture-waiting.ts`; `seedWaitingRequest` command in `remote/fixture.remote.ts` (stores the row, publishes `request.opened`); fixture `WaitingRequests` and attention (explicit count, else fixture waiting rows) bound through the dev `ui` adapters; `resetFixture` clears it; tests in `tests/web/dev-fixture/`
+- [x] 6.2 Add `seedWaitingRequest` to `tests/journeys/support/seed.ts` and to `SEED_ALLOWED` in `tests/repo/journeys-check.ts` ("Waiting requests are seeded through the fixture")
+- [x] 6.3 Set `LIVESPEC_NOTIFICATIONS_DESKTOP=0` in `e2e.config.ts` (`app.command.env`) and `playwright.config.ts` (`webServer.env`)
 
 ## 7. Technical checks (Playwright)
 
