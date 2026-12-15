@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `units-and-evidence`
-**Verified at**: `2026-12-15 15:50`
-**Iteration**: `2`
-**Verifier**: parent session (checks 1, 2, 4 test run, 6, cross-checks) with independent evidence from the `superspec.verifier` agent (checks 3, 4 mapping, 5)
+**Verified at**: `2026-12-15 16:31`
+**Iteration**: `3`
+**Verifier**: parent session; checks 3–5 rest on the `superspec.verifier` evidence of iteration 2 (code unchanged since except tests, re-confirmed by grep) plus the iteration 3 task review (W2 D12 audit spot-checked)
 
 ---
 
@@ -76,11 +76,11 @@ Paths relative to `packages/units/src/` unless stated.
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (one through an indirect test, see warning W1)
+- [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `bun run check` (cwd: worktree `/Users/naicoi/Projects/oss/livespec.units-and-evidence`, HEAD `1aa4b7b5`), started 2026-12-15 15:41
-**Result**: exit 0. typecheck (svelte-check 0 errors, 0 warnings), lint, format:check, `bun test`: 6108 pass, 0 fail (Ran 6111 tests across 662 files, 424.51 s), web build exit 0.
+**Test command**: `bun run check` (cwd: worktree `/Users/naicoi/Projects/oss/livespec.units-and-evidence`, HEAD `eca9c5a3`), started 2026-12-15 16:24
+**Result**: exit 0. typecheck (svelte-check 0 errors, 0 warnings), lint, format:check, `bun test`: 6110 pass, 0 fail (Ran 6113 tests across 662 files, 413.24 s), web build exit 0.
 
 Verifier also ran single files (exit 0): `evidence-commands.test.ts` 26 pass; `checks.test.ts` 19 pass; `catalog.test.ts` 13 pass; `tests/repo/units-guard.test.ts` 16 pass; `tests/web/composition/units.test.ts` 4 pass.
 
@@ -137,7 +137,7 @@ Verifier also ran single files (exit 0): `evidence-commands.test.ts` 26 pass; `c
 | Write publishes the version | `server/run-command.test.ts:249` |
 | Dropped unit is indexed closed | `server/item-source.test.ts:56` |
 | Restart keeps the evidence | `server/reads.test.ts:293` |
-| Refused finish is traced | Indirect: `server/run-command.test.ts:259` asserts `change.id`, `unit.id`, `error.code` on refused effect commands (`units.start` with `unit-running`) through the shared `runEffect` span; no test asserts the `units.finish` span with `dirty-worktree` (W1) |
+| Refused finish is traced | `server/evidence-commands.test.ts:455` (span `units.finish`, `change.id`, `unit.id`, `error.code: dirty-worktree`) |
 | Units changed event (domain-contracts) | `packages/contracts/src/events/catalog.test.ts:424` |
 | Catalog is closed and complete (domain-contracts) | `packages/contracts/src/events/catalog.test.ts:164-213` |
 | Data directory from before the units migrations | `tests/web/composition/compose.test.ts:742` |
@@ -152,7 +152,7 @@ Unchanged baseline scenarios of the two MODIFIED requirements keep their existin
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code (D1–D11 pass; D12 partially verified, see W2)
+- [x] Decisions in design.md match the code (D1–D12)
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 Contracts compared (file:line, `packages/units/src/` unless stated): `EventPayloads` `catalog.ts:169,230`; `UnitContract` `domain/unit.ts:15-21`; `UnitClassification` `:23-29`; `PlannedUnit` `:31-36`; `Unit` `:38-50`; `UnitPlan` `:52-59`; `VerifyResult` `:61-68` (runId optional, per apply deviation); `Receipt` `:70-87`; `Amendment` `:89-99`; `UnitStatusView` `:101-112`; `UnitsErrorCode` `:114-136`; `PlanIssue` `:138-155`; `CoverageRow` `:157-163`; `BaseRunView` `:174-177` (lifecycle union, per user decision); `UnitsView` `:179+`; ports `server/ports.ts:20-145` (`UnitRepository`, `ChangeFacts`, `ChangeSpec`, `PlanLimits`, `PlanGates`, `UnitWorkspace`, `VerifyRuns` with `VerifyRunListing` union, `BuildModeAdvisor`, `UnitRequests`, `UnitReviews`); `UnitsService` `server/units-service.ts:17-40`; `attachUnitsLifecycle` `server/lifecycle.ts:18`; `unitItemSource` `server/item-source.ts:34-36`; `unitsMigrations` `store/migrations.ts:4,7`; `runPlain`/`runEffect` `server/run-command.ts:21,23,211,288`; `UnitsServiceDeps` `server/deps.ts:29-47`; `UnitsToken`/`UnitsLifecycleToken` `apps/web/.../tokens.ts:150,152`; `AppAdapters.unitReviews` `wire.ts:258`; `AppDatabase & UnitsTables` `tokens.ts:87`. All match.
@@ -161,7 +161,7 @@ apply.md Contract deviations: each present in code (`BaseRunView`, `VerifyRunLis
 
 **Drift warnings** (non-blocking):
 
-- None in contracts. D12 adapter detail: see W2.
+- None. D12 audited point by point in iteration 3 (advisor defaults, request context, workspace walk and error mapping, Verify run mapping, base-run command matching with the runner's own `redactAndTail(…, Infinity)` at `packages/repo-git/src/verify/context.ts:41`, adapter defaults): no mismatch; `changeRefsOf` now tested (`tests/web/composition/units-adapters.test.ts`).
 
 ---
 
@@ -169,7 +169,7 @@ apply.md Contract deviations: each present in code (`BaseRunView`, `VerifyRunLis
 
 - [x] Working tree is clean (`git status --porcelain` → 0 lines before writing this file)
 
-**Commit range**: `c5b6f3c8..1aa4b7b5` (implementation `c5b6f3c8..01a31c9a`, plus receipt commits)
+**Commit range**: `c5b6f3c8..eca9c5a3` (implementation and tests `c5b6f3c8..bb295856`, plus receipt commits)
 
 ---
 
@@ -177,9 +177,7 @@ apply.md Contract deviations: each present in code (`BaseRunView`, `VerifyRunLis
 
 **CRITICAL**: none.
 
-**WARNING**
-- W1 — Scenario "Refused finish is traced" has no direct test: the `units.finish` span with `error.code` `dirty-worktree` is covered only through the shared `runEffect` span test (`packages/units/src/server/run-command.test.ts:259`, `units.start` / `unit-running`). Recommendation: add one test in `packages/units/src/server/evidence-commands.test.ts` that finishes a running unit with a dirty worktree through a recording tracer and asserts span `units.finish` with `change.id`, `unit.id` and `error.code: "dirty-worktree"`.
-- W2 — design.md D12 adapter mappings (advisor defaults, `UnitRequests` request context, workspace error mapping) were verified by the task reviews and `tests/web/composition/units-adapters.test.ts` (green in the fresh run), but not re-read line by line in this verify. Recommendation: none required before finalize; re-read `apps/web/src/lib/server/composition/unit-advisor.ts` and `unit-requests.ts` against D12 if the Plan gate UI (#54) relies on proposer values.
+**WARNING**: none. (W1 and W2 of iteration 2 resolved in iteration 3.)
 
 **SUGGESTION**
 - S1 — Split the 16 over-long requirement texts flagged by `openspec validate` when these specs are next touched (move edge cases into scenarios).
@@ -189,8 +187,8 @@ apply.md Contract deviations: each present in code (`BaseRunView`, `VerifyRunLis
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 (one scenario covered only indirectly) and W2 (D12 adapter detail not re-read in verify); no CRITICAL issue, fresh `bun run check` green.
+- [x] PASS: proceed with `/opsx-continue` to finalize (suggestions S1, S2 are accepted, non-blocking)
+- [ ] PASS_WITH_WARNINGS: proceed, noting: —
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 Any check recorded as Not verified caps the outcome at PASS_WITH_WARNINGS.
