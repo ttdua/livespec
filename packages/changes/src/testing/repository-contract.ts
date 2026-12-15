@@ -161,10 +161,9 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       await repo.appendSteps([step("b", 1, "created", 200)]);
       await repo.appendSteps([step("c", 1, "created", 900)]);
       const last = await repo.lastStepAt(P1);
-      expect([...last.entries()]).toEqual([
-        [id("a"), new Date(300)],
-        [id("b"), new Date(200)],
-      ]);
+      expect(last.size).toBe(2);
+      expect(last.get(id("a"))).toEqual(new Date(300));
+      expect(last.get(id("b"))).toEqual(new Date(200));
     });
 
     test("bumpBoard starts at 1 from 0", async () => {

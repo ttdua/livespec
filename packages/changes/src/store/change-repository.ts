@@ -91,7 +91,7 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
       const rows = await db
         .selectFrom("change_step")
         .innerJoin("change", "change.id", "change_step.change_id")
-        .select(["change_step.change_id", sql<number>`max(change_step.at)`.as("last_at")])
+        .select(["change_step.change_id", (eb) => eb.fn.max("change_step.at").as("last_at")])
         .where("change.project_id", "=", projectId)
         .groupBy("change_step.change_id")
         .execute();
