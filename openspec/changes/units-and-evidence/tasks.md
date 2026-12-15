@@ -53,8 +53,8 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 `requestAmendment` and the `request.answered` / `request.withdrawn` handlers for amendments and Stuck answers (Unit amendments; Fix-loop budget)
-- [ ] 7.2 `exitIssues` and `listUnits` with fixed repository and port-call counts; `unit` item source (Plan checks; Every unit done before leaving build; Unit list read; Unit reference items)
+- [x] 7.1 `requestAmendment` and the `request.answered` / `request.withdrawn` handlers for amendments and Stuck answers (Unit amendments; Fix-loop budget)
+- [x] 7.2 `exitIssues` and `listUnits` with fixed repository and port-call counts; `unit` item source (Plan checks; Every unit done before leaving build; Unit list read; Unit reference items)
 
 ## 8. Composition
 
