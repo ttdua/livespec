@@ -18,13 +18,13 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `decideWritePlan` (phase and lock refusals, match by name including dropped units, drop left-out units, base sha, proposer `main-agent` or advisor result) and `decideClassify` (Writing the plan; Unit classification)
-- [ ] 3.2 Plan checks as pure functions: `units-format`, `coverage` with the coverage matrix, `unit-classification`, `verify-red-on-base` over base-run facts, `size-limits` with the delta and waiver rules (Plan checks; Verify red on base; Size limits)
-- [ ] 3.3 Lock and unlock decisions; digest-scoped receipts (Plan lock)
-- [ ] 3.4 `deriveStatus` with reasons, round and budget arithmetic, Stuck trigger and budget restart (Derived unit status; Fix-loop budget)
-- [ ] 3.5 `decideStart` and `decideFinish` with the ordered refusals, trailer check over a first-parent commit list, receipt outcome from unit run, merge and change run (Start receipt; Clean worktree and unit trailer; Finish receipt and unit merge)
-- [ ] 3.6 Amendment decisions: request validation of the resulting plan (an `add` name against every stored unit), apply on approve, reject otherwise (Unit amendments)
-- [ ] 3.7 Build-side exit issues `unit-not-done` and `unit-not-merged` (Every unit done before leaving build)
+- [x] 3.1 `decideWritePlan` (phase and lock refusals, match by name including dropped units, drop left-out units, base sha, proposer `main-agent` or advisor result) and `decideClassify` (Writing the plan; Unit classification)
+- [x] 3.2 Plan checks as pure functions: `units-format`, `coverage` with the coverage matrix, `unit-classification`, `verify-red-on-base` over base-run facts, `size-limits` with the delta and waiver rules (Plan checks; Verify red on base; Size limits)
+- [x] 3.3 Lock and unlock decisions; digest-scoped receipts (Plan lock)
+- [x] 3.4 `deriveStatus` with reasons, round and budget arithmetic, Stuck trigger and budget restart (Derived unit status; Fix-loop budget)
+- [x] 3.5 `decideStart` and `decideFinish` with the ordered refusals, trailer check over a first-parent commit list, receipt outcome from unit run, merge and change run (Start receipt; Clean worktree and unit trailer; Finish receipt and unit merge)
+- [x] 3.6 Amendment decisions: request validation of the resulting plan (an `add` name against every stored unit), apply on approve, reject otherwise (Unit amendments)
+- [x] 3.7 Build-side exit issues `unit-not-done` and `unit-not-merged` (Every unit done before leaving build)
 
 ## 4. Ports, fakes and repositories
 
