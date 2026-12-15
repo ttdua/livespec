@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-15T03:53:11.135Z",
+  "createdAt": "2026-12-15T04:39:28.765Z",
   "payload": {
     "actions": [
       {
@@ -30,20 +30,20 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Pause for search-index. The board now shows search-index as paused.",
-    "startPath": "/projects/a695aa00-fa87-468c-be96-9a1af09f9966",
-    "endPath": "/projects/a695aa00-fa87-468c-be96-9a1af09f9966",
+    "summary": "Confirmed search-index is shown as paused on the board after the recorded Pause action.",
+    "startPath": "/projects/f81089af-dd0d-434b-9ec2-edcf498a43b1",
+    "endPath": "/projects/f81089af-dd0d-434b-9ec2-edcf498a43b1",
     "endAnchors": [
       {
-        "text": "paused · paused"
+        "text": "paused"
       },
       {
         "role": "listitem",
-        "name": "search-index paused · paused just now"
+        "name": "search-index paused just now"
       },
       {
         "role": "link",
-        "name": "search-index paused · paused just now"
+        "name": "search-index paused just now"
       }
     ],
     "goneAnchors": [
@@ -64,7 +64,7 @@
         "name": "search-index running · in progress just now"
       }
     ],
-    "endWaitMs": 12770,
+    "endWaitMs": 10110,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
