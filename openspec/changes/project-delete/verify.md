@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `project-delete`
-**Verified at**: `2026-12-15 14:40` (UTC)
+**Verified at**: `2026-12-15 14:54` (UTC)
 **Iteration**: `3`
-**Verifier**: the parent ran `bun run check`, `openspec validate`, the task count and the tree check, and spot-checked the cited code. `superspec.verifier` collected independent evidence for checks 1–6. All evidence was collected in this run, with the worktree `/Users/naicoi/Projects/oss/livespec.project-delete` as cwd, at HEAD `f2c4a596`.
+**Verifier**: the parent ran `bun run check`, `openspec validate`, the task count and the tree check, and spot-checked the cited code. `superspec.verifier` collected independent evidence for checks 1–6. All evidence was collected in this run, with the worktree `/Users/naicoi/Projects/oss/livespec.project-delete` as cwd, at HEAD `9bd31b4d`. That commit is documentation-only and follows the first iteration-3 receipt `c105af2b`. `git diff --stat c105af2b..9bd31b4d` touches only `plan.md` and `apply.md`.
 
 ---
 
@@ -64,8 +64,8 @@ All 10 boxes are ticked: the parent's `grep -c` and the verifier's count both gi
 |---|---|---|---|
 | `bun run check` (typecheck, lint, format:check, test, build) | 0 | 6141 pass, 0 fail (6144 tests in 681 files) | parent |
 | `bun test tests/web/settings tests/web/composition/wire.test.ts tests/repo/journeys.test.ts` | 0 | 134 pass, 0 fail | verifier |
-| `CHROME_HEADLESS_SHELL_PATH=… bun run test:e2e -- tests/e2e/settings.e2e.ts` | 0 | 10 passed, including the new `toBeFocused` assertion | verifier |
-| `CHROME_HEADLESS_SHELL_PATH=… bun run test:journeys:replay` | 0 | 21 files, 124 passed, 148 cache entries replayed, no REPLAY_STALE | verifier |
+| `CHROME_HEADLESS_SHELL_PATH=… bun run test:e2e -- tests/e2e/settings.e2e.ts` | 0 | 10 passed, including the new `toBeFocused` assertion | parent, re-run at `9bd31b4d` |
+| `CHROME_HEADLESS_SHELL_PATH=… bun run test:journeys:replay` | 0 | 124 passed, no REPLAY_STALE | parent, re-run at `9bd31b4d` |
 
 | Scenario | Test |
 |---|---|
@@ -85,7 +85,7 @@ All 10 boxes are ticked: the parent's `grep -c` and the verifier's count both gi
 ## 5. Design and Contract Coherence (warning only)
 
 - [x] Decisions in design.md match the code
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code, with one warning below
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 **Design decisions 1–6:** all matched.
 1. The check is a web-layer use case and `ProjectService` is untouched.
@@ -106,14 +106,16 @@ All 10 boxes are ticked: the parent's `grep -c` and the verifier's count both gi
 | `deleteProject` (remote form) | matched (revised row) | `project-settings.remote.ts:104-118` |
 | `ProjectSettingsView.project.clonePath` | matched | `project-settings.service.ts:16,66` |
 | `PROJECT_HELD`, `deleteProjectPrompt` | matched | `copy.ts:21-24` |
-| `useProjectDelete` | **warning** | The plan says `useProjectDelete(): { readonly form }`. The code is `useProjectDelete(onRefused: () => void): { form, enhanced }` (`hooks/use-project-delete.svelte.ts`), changed for the follow-up "close after refusal". This internal contract was changed without updating the plan row or `apply.md` "Contract deviations". |
+| `useProjectDelete` | matched (row updated in `9bd31b4d`) | `hooks/use-project-delete.svelte.ts:3-16`: takes `onRefused`, returns `{ form, enhanced }` |
+| `useDeleteConfirmation` | matched (row added in `9bd31b4d`) | `hooks/use-delete-confirmation.svelte.ts:10-39`: takes `held`, exposes `confirming`, `open`, `cancel` and the three attachments |
 
 **apply.md "Contract deviations":**
 - The `deleteProject` remote form refreshes on not-found. Matched (`project-settings.remote.ts:110-112`).
-- The internal hook `use-delete-confirmation.svelte.ts` exists, is used, and now also takes `held: () => boolean`. It is UI-internal.
+- `useProjectDelete` signature change: matched against the code.
+- `useDeleteConfirmation` (new, `held` parameter): matched against the code.
 
 **Drift warnings** (non-blocking):
-- `useProjectDelete` shape: see the table above.
+- None.
 
 ---
 
@@ -121,14 +123,14 @@ All 10 boxes are ticked: the parent's `grep -c` and the verifier's count both gi
 
 - [x] Working tree is clean (`git status --porcelain` was empty before this receipt)
 
-**Commit range**: `4201f33f..f2c4a596`, 17 commits. These are the implementation range `4201f33f..45cf3675` recorded in `apply.md` plus the iteration-3 receipt `f2c4a596`.
+**Commit range**: `4201f33f..9bd31b4d`, 19 commits. These are the implementation range `4201f33f..45cf3675` recorded in `apply.md` plus the receipt and documentation commits `f2c4a596`, `c105af2b` and `9bd31b4d`.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting the warnings below
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting the warnings below
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 ### Issues
@@ -139,14 +141,13 @@ The two warnings from iteration 2 are resolved:
 - The "Already deleted project" wording now matches its tests (`99b22d77`).
 - Focus no longer falls to `body` after a held refusal (`45cf3675`).
 
-**WARNING**
-- The plan's Contracts row for `useProjectDelete` is stale (`plan.md:48`), and `apply.md` does not list the change under "Contract deviations".
-  - Recommendation: update the row to `useProjectDelete(onRefused: () => void): { readonly form: typeof deleteProject; readonly enhanced: ReturnType<typeof deleteProject.enhance> }`, and add a deviation entry ("closes the confirmation after a refusal, user-approved follow-up"). Documentation only, with no code change. This can be done at the start of finalize.
+The `useProjectDelete` Contracts warning from the first iteration-3 run is also resolved: the rows and the deviations were updated in `9bd31b4d`.
 
-**SUGGESTION**
-- No test covers the `project-held` branch where the project disappears before the view is re-read (`project-settings.remote.ts:114-115`, redirect to `/`).
-  - Recommendation: if it is worth the cost, add a unit-level test once the remote form can be driven without a request event. Otherwise leave it; the branch is defensive and mirrors the not-found redirect.
-- A holder can appear between the holder check and `remove`, the same gap as the workflow pack guard (`delete-project.ts:18,29`). This is accepted in design.md and tracked in ttdua/livespec#216.
+**WARNING**: none.
+
+**Deferred, accepted and tracked outside this change** (does not lower the outcome):
+- A holder can appear between the holder check and `remove`, the same gap as the workflow pack guard (`delete-project.ts:18,29`). design.md accepts it, and ttdua/livespec#216 tracks it.
+- No test covers the `project-held` branch where the project disappears before the view is re-read (`project-settings.remote.ts:114-115`). That branch is defensive and mirrors the tested not-found redirect. It is deferred to the same issue, because moving the holder check into the transaction rewrites it; see the #216 comment on 2026-12-15.
 
 **Next step**:
 
