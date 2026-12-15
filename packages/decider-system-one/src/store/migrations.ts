@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const decidersMigrations: ModuleMigrations = {
   module: "deciders",
   migrations: {
-    "202612240000_deciders_decision_triggers": {
+    "202612250000_deciders_decision_triggers": {
       up: async (trx) => {
         await sql`
           create table decider_decision_triggers (
@@ -30,6 +30,12 @@ export const decidersMigrations: ModuleMigrations = {
         await sql`drop index decider_decisions_milestone`.execute(trx);
         await sql`alter table decider_decisions drop column milestone_id`.execute(trx);
         await sql`alter table decider_decisions drop column milestone_kind`.execute(trx);
+      },
+    },
+    "202612240000_deciders_rubric_columns": {
+      up: async (trx) => {
+        await sql`alter table decider_decisions add column rubric_version integer`.execute(trx);
+        await sql`alter table decider_decisions add column brief_chars integer`.execute(trx);
       },
     },
     "202612230001_deciders_tuning_tables": {

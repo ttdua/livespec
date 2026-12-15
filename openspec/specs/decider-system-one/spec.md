@@ -151,7 +151,7 @@ The System One client SHALL send one POST per entry per decision, with the entry
 - **THEN** the error message, the recorded failure and the span attributes contain none of them
 
 ### Requirement: Request context
-A session decision request SHALL carry the work profile (role, phase and tag needs), the project mode with its target mix, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers, `model` over the candidates, and `effort` over the offered efforts. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals and `reviewerIndependence` SHALL only be sent as context: a valid answer naming the implementer's model stays final whatever the setting. An effort decision request SHALL also carry the triggers of its batch, each with its kind and its text cut to 2000 characters, at most the latest 20 of the batch in trigger order; a session decision request MUST carry no trigger. Every trigger id of the batch SHALL still be recorded with the decision, including those not sent. A context whose triggers are malformed SHALL be read by the transport as having none; this affects only what is sent, never which trigger ids are recorded.
+A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, the fix round in words, persona, risk and priority), the work brief when the caller gives one, as a structured object, the project mode, whether frontier is allowed, risk signals, the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The System One state sent to an entry for a session request MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning; the effort request is not changed by this requirement. The request SHALL ask three questions, each answerable with probabilities over its options: `tier` over the offered tiers and `effort` over the offered efforts, as Score questions under "Session rubric", and `model` over the candidates, as a Choice question. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals and `reviewerIndependence` SHALL only be sent as context: a valid answer naming the implementer's model stays final whatever the setting. An effort decision request SHALL also carry the triggers of its batch, each with its kind and its text cut to 2000 characters, at most the latest 20 of the batch in trigger order; a session decision request MUST carry no trigger. Every trigger id of the batch SHALL still be recorded with the decision, including those not sent. A context whose triggers are malformed SHALL be read by the transport as having none; this affects only what is sent, never which trigger ids are recorded.
 
 #### Scenario: Offered efforts end at xhigh
 - **WHEN** a session request is built for a model that supports `low`, `high`, `xhigh` and `max`
@@ -163,7 +163,7 @@ A session decision request SHALL carry the work profile (role, phase and tag nee
 
 #### Scenario: Three questions are asked
 - **WHEN** a session request is sent to a System One entry for a project with frontier off
-- **THEN** it asks `tier` with options `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts
+- **THEN** it asks `tier` with levels `basic`, `broad` and `deep`, `model` with one option per candidate, and `effort` with the offered efforts as levels
 
 #### Scenario: Independence setting is sent as context
 - **WHEN** a reviewer session request is sent to a System One entry with `reviewerIndependence` on, and another with it off
@@ -178,8 +178,28 @@ A session decision request SHALL carry the work profile (role, phase and tag nee
 - **THEN** the implementer's model is chosen and the rules are not asked
 
 #### Scenario: Probabilities are read from the answer
-- **WHEN** a System One entry answers the three questions with a choice and probabilities each
+- **WHEN** a System One entry answers `tier` and `effort` with level probabilities and `model` with a choice and probabilities
 - **THEN** the decision answer holds the tier, model and effort probabilities
+
+#### Scenario: Brief and facts reach the entry
+- **WHEN** a session request with a work brief and difficulty `high` is sent to a System One entry
+- **THEN** the request state holds the brief as `work` and difficulty `high` in `facts`, next to the role, phase and needs in `workProfile`
+
+#### Scenario: No brief is sent as null
+- **WHEN** a session request without a work brief is sent to a System One entry
+- **THEN** the request state holds `work` as `null`
+
+#### Scenario: Files are capped
+- **WHEN** a session request with work facts holding 80 files is sent to a System One entry
+- **THEN** the request state's `facts` hold the first 50 files
+
+#### Scenario: Fix round sent in words
+- **WHEN** a session request with work facts holding fix round 2 is sent to a System One entry
+- **THEN** the request state's `facts` hold the fix round as words, not as a number
+
+#### Scenario: Target mix is not sent
+- **WHEN** a session request is sent to a System One entry in mode `budget`
+- **THEN** the request state holds the mode and no target mix
 
 #### Scenario: Effort request carries the batch
 - **WHEN** an effort decision is asked for a batch of a `chat` trigger with text "this turned out to be a security fix" and a `ci-failed` trigger with text "unit tests failed on main"
@@ -345,7 +365,7 @@ The service SHALL ask the list for a build mode per unit and for a model scoring
 - **THEN** the service returns the scoring and no pool value changes
 
 ### Requirement: Recorded decisions and events
-Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for a session or effort decision the project mode of its context; for a session decision the session role of its request; for an effort decision the kind and id of every trigger of its batch, in trigger order, stored in the same transaction as the record so that a trigger id is recorded once per session; for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error. The store SHALL read, for one mode, the latest session decisions up to a limit and the effort decisions of those sessions with their triggers, in a fixed number of queries, in time order. Effort decisions recorded before this change SHALL keep their milestone as their one trigger.
+Each decision SHALL be stored with its change (when it has one), kind (`session`, `effort`, `build-mode` or `scoring`), request id, instant, answering entry or `rules`, failed entries in the order tried, the answer and the reason; for a session or effort decision the project mode of its context; for a session decision the session role of its request, the rubric version it was asked under and the length in characters of its work brief's JSON (0 without one), never the brief; for an effort decision the kind and id of every trigger of its batch, in trigger order, stored in the same transaction as the record so that a trigger id is recorded once per session; for an effort decision the probabilities, score, cut points, margin and level used; and for a session decision the tier and effort data that `decider-tier-scoring` lists. After the record is stored the service SHALL publish one `decider.decided` event with `decision`, `entry` and `failedEntries`, the requested and used tier when a session decision moved to another tier, and the project id supplied by the caller. A failing bus MUST NOT fail the decision, and a failure to store the record MUST fail it with an error. The store SHALL read, for one mode, the latest session decisions up to a limit and the effort decisions of those sessions with their triggers, in a fixed number of queries, in time order. Effort decisions recorded before this change SHALL keep their milestone as their one trigger.
 
 #### Scenario: Decision recorded and published
 - **WHEN** entry B answers a session request after A timed out
@@ -383,6 +403,14 @@ Each decision SHALL be stored with its change (when it has one), kind (`session`
 - **WHEN** a session decision uses the tier it requested
 - **THEN** its `decider.decided` event carries no tier
 
+#### Scenario: Record without a brief
+- **WHEN** a session decision is made for a session without a work brief
+- **THEN** its record holds brief length 0
+
+#### Scenario: Record keeps the rubric version and brief length
+- **WHEN** a session decision is made under rubric version 1 with a work brief whose JSON is 812 characters
+- **THEN** its record holds rubric version 1 and brief length 812, and no record field holds the brief
+
 ### Requirement: Decider list reads
 The service SHALL provide `listDeciders()`, returning every entry (id, URL, model, key variable name, timeout, enabled, position) and the strategy in one call and one store read per table, and `listDecisions(changeId)`, returning the recorded decisions of a change in time order, each with kind, answering entry or `rules`, failed entries, request id and instant, in one call and one read per table. Neither read MUST return a key value, and the number of reads MUST NOT depend on the number of rows.
 
@@ -408,3 +436,68 @@ Each decision SHALL run inside a span of the injected `Tracer` named `deciders.<
 #### Scenario: Failed scoring span
 - **WHEN** a scoring fails with every entry
 - **THEN** the span `deciders.scoring` has attribute `error.code` equal to `unavailable`
+
+### Requirement: Session rubric
+The session questions SHALL be asked under a versioned rubric, version 1 in this change. The `tier` and `effort` questions SHALL be System One Score questions whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`) and a focus that states the axis (tier: the capability the work needs; effort: the care each step needs) and asks to judge the work in absolute terms, not against any distribution.
+
+#### Scenario: Tier and effort are Score questions
+- **WHEN** a session request is sent to a System One entry
+- **THEN** its `tier` and `effort` questions have type `score` and the structured instruction of rubric version 1, and its `model` question has type `choice`
+
+### Requirement: Rubric version
+Changing a session question's instruction or level MUST raise the rubric version. A repository test SHALL pin a fingerprint of the instructions and levels of each version and fail when they change without a new version.
+
+#### Scenario: Edit without a version bump fails
+- **WHEN** a level is edited and the rubric version is left at 1
+- **THEN** the rubric fingerprint test fails
+
+### Requirement: Session rubric levels
+The levels of the `tier` question SHALL be the offered tiers and those of `effort` the offered efforts, each in rank order (`basic`, `broad`, `deep`, `frontier`; `low`, `medium`, `high`, `xhigh`). Each level SHALL be an object with the same fields, `what`, `not_for` and `examples`, and its `what` SHALL be the anchor of its rubric version, as the scenario "Rubric version 1 anchors" lists.
+
+#### Scenario: Rubric version 1 anchors
+- **WHEN** the levels of rubric version 1 are read
+- **THEN** each level's `what` is:
+
+| Level | `what` |
+|---|---|
+| tier `basic` | follows a clear pattern already in the repository; mechanical edits |
+| tier `broad` | an ordinary feature or fix across a few modules, with precedent |
+| tier `deep` | new design, coordination across many modules, or non-trivial algorithms or concurrency |
+| tier `frontier` | no known solution path, large ambiguity, or correctness very hard to check |
+| effort `low` | mechanical change with immediate feedback; mistakes are cheap |
+| effort `medium` | routine work, checked by tests |
+| effort `high` | mistakes are costly or slow to notice: data, security, public API, wide blast radius |
+| effort `xhigh` | irreversible, or the work already failed before |
+
+#### Scenario: Levels are anchored and ordered
+- **WHEN** a session request offering `basic`, `broad` and `deep` and efforts `low` to `xhigh` is sent to a System One entry
+- **THEN** the `tier` levels are `basic`, `broad`, `deep` in that order and the `effort` levels `low` to `xhigh`, each with its `what` from the table, `not_for` and `examples`
+
+#### Scenario: Only offered levels are sent
+- **WHEN** a session request offering efforts `low`, `high` and `xhigh` and frontier on is sent
+- **THEN** the `effort` levels are `low`, `high`, `xhigh` and the `tier` levels end with `frontier`
+
+### Requirement: Score answers
+The answer to a Score question SHALL be read by its probability per level index: each index SHALL map back to the tier or effort sent at that position, giving the tier or effort probabilities of the decision, and the answered tier or effort SHALL be the level with the highest probability, the first on a tie. The answer's own `score` value MUST NOT be used.
+
+#### Scenario: Level indices map back to efforts
+- **WHEN** efforts `low`, `high` and `xhigh` were sent and the effort answer has probabilities `"0"` 0.1, `"1"` 0.6 and `"2"` 0.3 and score 1.2
+- **THEN** the decision holds effort probabilities `low` 0.1, `high` 0.6 and `xhigh` 0.3 and answered effort `high`
+
+### Requirement: Score answer validity
+A Score answer MUST carry probabilities; one whose probabilities do not name exactly the sent level indices, or hold a value outside 0 to 1, MUST be invalid, and the next entry is asked. An absent `tier` answer SHALL still be accepted, as an answer without a tier.
+
+#### Scenario: Missing level index is invalid
+- **WHEN** three tier levels were sent and the tier answer names only indices `"0"` and `"1"`
+- **THEN** the answer is invalid and the next entry is asked
+
+#### Scenario: Absent tier answer is accepted
+- **WHEN** a System One entry answers `model` and `effort` and gives no `tier` answer
+- **THEN** the decision answer holds no tier and is decided as an answer without a tier
+
+### Requirement: Single level questions
+A tier or effort question with exactly one offered level SHALL NOT be sent: its answer SHALL be that level with probability 1.
+
+#### Scenario: Single offered effort is not asked
+- **WHEN** a session request offers the effort `high` only
+- **THEN** no `effort` question is sent and the decision answer holds effort `high` with probability 1

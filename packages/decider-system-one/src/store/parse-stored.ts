@@ -95,6 +95,8 @@ const modeColumn = v.nullable(v.picklist(PROJECT_MODES, "not a project mode"));
 const roleColumn = v.nullable(v.picklist(SESSION_ROLES, "not a session role"));
 const triggerKindColumn = v.picklist(EFFORT_TRIGGER_KINDS, "not a trigger kind");
 
+const countColumn = v.nullable(finite);
+
 const kindSchema = v.picklist(KINDS, `must be one of ${KINDS.join(", ")}`);
 const failedEntriesJson = v.array(v.string(), "must be an array of strings");
 
@@ -174,6 +176,12 @@ export function parseStoredDecision(
     if (!parsed.success) throw corrupt(owner, describeIssues(parsed.issues, "triggers: "));
     return { kind: parsed.output, id: t.trigger_id };
   });
+  const rubricVersion = v.safeParse(countColumn, row.rubric_version);
+  if (!rubricVersion.success) {
+    throw corrupt(owner, describeIssues(rubricVersion.issues, "rubricVersion: "));
+  }
+  const briefChars = v.safeParse(countColumn, row.brief_chars);
+  if (!briefChars.success) throw corrupt(owner, describeIssues(briefChars.issues, "briefChars: "));
   const effort =
     row.effort === null ? undefined : parseStoredJson(effortJson, row.effort, `${owner}: effort`);
   const tier =
@@ -203,5 +211,7 @@ export function parseStoredDecision(
     ...(effort === undefined ? {} : { effort }),
     ...(tier === undefined ? {} : { tier }),
     ...(row.answered_by === null ? {} : { answeredBy: row.answered_by }),
+    ...(rubricVersion.output === null ? {} : { rubricVersion: rubricVersion.output }),
+    ...(briefChars.output === null ? {} : { briefChars: briefChars.output }),
   };
 }

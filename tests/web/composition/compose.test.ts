@@ -647,8 +647,8 @@ describe("composeApp", () => {
     ),
   };
 
-  // The effort trigger rename (202612240000) is newer than the shapings and requests tables, so older data dirs lack it.
-  const sessionsBeforeTriggers = {
+  // The work brief (202612240000) and effort trigger (202612250000) migrations are newer than the shapings and requests tables, so older directories lack them.
+  const sessionsBeforeBrief = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(
       Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202612240000"),
@@ -726,7 +726,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeTriggers,
+      sessionsBeforeBrief,
       requestsMigrations,
     ]);
     await store.destroy();
@@ -754,7 +754,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeTriggers,
+      sessionsBeforeBrief,
     ]);
     await store.destroy();
     app = await compose(config());

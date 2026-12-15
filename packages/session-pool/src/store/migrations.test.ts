@@ -26,7 +26,8 @@ test("The migration is named for the sessions module", () => {
   expect(sessionsMigrations.module).toBe("sessions");
   expect(Object.keys(sessionsMigrations.migrations)).toEqual([
     "202612200000_sessions_create_tables",
-    "202612240000_sessions_effort_triggers",
+    "202612240000_sessions_brief",
+    "202612250000_sessions_effort_triggers",
   ]);
 });
 
@@ -35,7 +36,7 @@ test("A milestone row becomes an effort trigger row", async () => {
     module: sessionsMigrations.module,
     migrations: Object.fromEntries(
       Object.entries(sessionsMigrations.migrations).filter(
-        ([name]) => name < "202612240000_sessions_effort_triggers",
+        ([name]) => name < "202612250000_sessions_effort_triggers",
       ),
     ),
   };

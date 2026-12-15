@@ -8,7 +8,7 @@ Tuning MUST NOT change the offered effort ceiling `xhigh`, the fix-loop round 5 
 - **THEN** the only stored values that differ are the effort cuts, tier cuts or `lowerMargin` of one mode
 
 ### Requirement: Effort window per phase segment
-The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode, keeping the latest `window` samples. A trigger decision is an effort decision recorded with at least one effort trigger. The segments of a session are defined as follows:
+The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0), keeping the latest `window` samples. A trigger decision is an effort decision recorded with at least one effort trigger. The segments of a session are defined as follows:
 - Segment 0 starts at the session's creation.
 - Each trigger decision whose batch holds a `phase` trigger starts the next segment, and its own decision belongs to that segment. A phase transition is known to tuning only through such a recorded decision; a session that records none (a subagent, or a model flagged `effort-change-breaks-cache`) has segment 0 only, as before this change, since no effort decision of its milestones was recorded either.
 
@@ -42,6 +42,10 @@ The sample's instant is that of the decision it comes from.
 #### Scenario: Kept level gives no sample
 - **WHEN** every entry fails at the phase milestone that starts a segment and no other trigger decision follows in it
 - **THEN** that segment gives no sample
+
+#### Scenario: Session of an older rubric gives no sample
+- **WHEN** a main session whose session decision has no rubric version has a scored gate milestone
+- **THEN** that session gives no effort sample
 
 ### Requirement: Quality guard on lowering
 The quality guard SHALL use the quality signals per builder effort for effort cuts, and per builder tier for tier cuts. It SHALL hold only when, for every pair of adjacent levels where the new cuts move share from the higher level to the lower one:
@@ -98,7 +102,7 @@ The tier window of a mode SHALL hold the tier scores Jev answered, never the tie
 - one sample per session decision of that mode with a tier score and an entry other than `rules`;
 - one sample per rules decision reached after `empty-tier` that carries `answeredBy` and a tier score.
 
-Decisions of every session role SHALL enter. A decision without a tier score MUST NOT enter. The window SHALL keep the latest `window` samples.
+Decisions of every session role SHALL enter. Only session decisions asked under the current rubric version SHALL enter; a record without a rubric version counts as version 0. A decision without a tier score MUST NOT enter. The window SHALL keep the latest `window` samples.
 
 #### Scenario: Reviewer decisions enter
 - **WHEN** a mode has 60 scored implementer decisions and 50 scored reviewer decisions
@@ -127,6 +131,10 @@ Decisions of every session role SHALL enter. A decision without a tier score MUS
 #### Scenario: Window keeps the latest samples
 - **WHEN** a mode has 620 scored session decisions, each session with 10 trigger decisions, and `window` is 500
 - **THEN** the tier window holds the latest 500 session decisions
+
+#### Scenario: Older rubric never enters
+- **WHEN** a mode has 80 scored session decisions under rubric version 0 and 30 under the current version 1
+- **THEN** the tier window of that mode holds 30 samples
 
 ### Requirement: Tuning overview
 `overview()` SHALL return, per mode, the tuning state in one call, with a number of store reads that does not depend on the number of rows:

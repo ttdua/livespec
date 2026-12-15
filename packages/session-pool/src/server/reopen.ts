@@ -24,6 +24,7 @@ export async function reopen(
       work: rec.work,
       phaseKind: rec.phaseKind,
       pack: rec.pack,
+      ...(rec.brief === undefined ? {} : { brief: rec.brief }),
       priority: current.priority,
       paused: current.paused,
       createdAt: deps.clock.now(),

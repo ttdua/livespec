@@ -43,6 +43,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           work: JSON.stringify(s.work),
           phase_kind: s.phaseKind,
           pack: s.pack === null ? null : JSON.stringify(s.pack),
+          brief: s.brief === undefined ? null : JSON.stringify(s.brief),
           priority: s.priority,
           paused: s.paused ? 1 : 0,
           state: "pending",

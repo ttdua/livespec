@@ -374,6 +374,19 @@ export function deciderStoreContract(setup: Setup): void {
         expect((await store.listDecisions(CHANGE_A))[0]).toEqual(record);
       });
 
+      test("a decision keeps its rubric version and brief length", async () => {
+        const record = decisionOf("d1", { rubricVersion: 1, briefChars: 812 });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+      });
+
+      test("a decision without them reads both absent", async () => {
+        await store.insertDecision(decisionOf("d1"));
+        const [found] = await store.listDecisions(CHANGE_A);
+        expect(found?.rubricVersion).toBeUndefined();
+        expect(found?.briefChars).toBeUndefined();
+      });
+
       test("a decision with no optional fields round trips", async () => {
         const record = decisionOf("d1", { entry: "rules", answer: "plain" });
         await store.insertDecision(record);

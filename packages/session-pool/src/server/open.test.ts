@@ -19,6 +19,21 @@ describe("open", () => {
     expect(await bed.pool.listSessions({ changeId: CHANGE })).toHaveLength(1);
   });
 
+  test("Brief is stored bounded", async () => {
+    const id = await openOk(
+      bed,
+      scoutRequest({ brief: { kind: "change-main", summary: "x".repeat(6000) } }),
+    );
+    const brief = (await bed.repo.find(id))?.brief;
+    expect(brief?.kind === "change-main" && brief.summary).toBe(`${"x".repeat(1999)}…`);
+    expect(brief?.truncated).toBe(true);
+  });
+
+  test("Open without a brief stores none", async () => {
+    const id = await openOk(bed, scoutRequest());
+    expect(await bed.repo.find(id)).not.toHaveProperty("brief");
+  });
+
   test("Orchestrator is refused", async () => {
     const r = await bed.pool.open({ ...scoutRequest(), role: "orchestrator" as never });
     expect(r.ok).toBe(false);

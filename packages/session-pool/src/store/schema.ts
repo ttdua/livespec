@@ -14,6 +14,8 @@ export interface SessionsTable {
   phase_kind: string | null;
   /** JSON `{versionId, phaseId}`. */
   pack: string | null;
+  /** JSON of a `WorkBrief`; null for sessions opened without one. */
+  brief: string | null;
   decision_id: string | null;
   priority: Generated<string>;
   paused: Generated<number>;

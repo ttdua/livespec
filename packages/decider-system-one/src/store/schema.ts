@@ -50,6 +50,8 @@ export interface DecisionsTable {
   answered_by: string | null;
   mode: string | null;
   role: string | null;
+  rubric_version: number | null;
+  brief_chars: number | null;
 }
 
 /** Row of `decider_decision_triggers`; unique on `(session_id, trigger_id)` when `session_id` is set. */

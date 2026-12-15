@@ -48,6 +48,26 @@ test("a sample knows whether frontier was offered and the role", () => {
   expect(tierSamples([record], 500)[0]).toMatchObject({ frontierOffered: true, role: "main" });
 });
 
+test("Older rubric never enters", () => {
+  const records = [
+    ...Array.from({ length: 80 }, () => sessionRecord({ tierScore: 1, rubricVersion: null })),
+    ...Array.from({ length: 30 }, () => sessionRecord({ tierScore: 1 })),
+  ];
+  expect(tierSamples(records, 500)).toHaveLength(30);
+});
+
+test("Session of an older rubric gives no sample", () => {
+  const session = sessionRecord({ effortScore: 1, rubricVersion: null });
+  const gate = milestoneRecord({ sessionId: session.sessionId ?? "", score: 2 });
+  expect(effortSamples([session, gate], 500)).toHaveLength(0);
+});
+
+test("Current rubric session keeps its milestone samples", () => {
+  const session = sessionRecord({ effortScore: 1 });
+  const gate = milestoneRecord({ sessionId: session.sessionId ?? "", score: 2 });
+  expect(effortSamples([session, gate], 500).map((s) => s.score)).toEqual([2]);
+});
+
 test("Window keeps the latest samples", () => {
   const records = Array.from({ length: 620 }, (_, i) => {
     const session = sessionRecord({ tierScore: i });

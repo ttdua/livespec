@@ -80,6 +80,22 @@ export function describeSessionRepositoryContract(
         expect((await repo.find(session.id))?.pack).toEqual(pack);
       }));
 
+    test("a brief is stored with the session and absent otherwise", () =>
+      withRepo(async (repo) => {
+        const brief = {
+          kind: "implementer",
+          title: "T",
+          files: ["a.ts"],
+          truncated: true,
+        } as const;
+        const a = await repo.insert(newSession({ brief }));
+        expect(a.session.brief).toEqual(brief);
+        expect((await repo.find(a.session.id))?.brief).toEqual(brief);
+        const b = await repo.insert(newSession({ role: "scout", generation: null }));
+        expect("brief" in b.session).toBe(false);
+        expect(await repo.find(b.session.id)).not.toHaveProperty("brief");
+      }));
+
     test("priority and paused are stored per subject and set for the whole subject", () =>
       withRepo(async (repo) => {
         const a = await repo.insert(newSession({ priority: "high" }));

@@ -60,6 +60,8 @@ export function decisionToRow(r: DecisionRecord): DecisionsTable {
     answered_by: r.answeredBy ?? null,
     mode: r.mode ?? null,
     role: r.role ?? null,
+    rubric_version: r.rubricVersion ?? null,
+    brief_chars: r.briefChars ?? null,
   };
 }
 
