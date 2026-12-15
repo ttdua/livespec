@@ -18,7 +18,7 @@ The workspace SHALL contain `@livespec/requests` at `packages/requests` with a r
 - **THEN** it finds no other import (in particular not `@livespec/references/server`) and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
 
 ### Requirement: Request kinds and subjects
-A request SHALL have one kind of `REQUEST_KINDS` and one subject: a change (optionally one of its units) or a Shaping. A request about a change SHALL carry its origin set by the application, not by the agent: the phase id, phase kind and iteration of the change when it was asked, and optionally the unit, attempt and asking session. The caller of the service (the MCP tool layer or a composition adapter) SHALL read the origin from the change; the package does not read changes itself. A Define gate, Plan gate and Ship gate request MUST have a change subject whose origin phase kind is `specify`, `plan` and `ship` respectively, and a Shaping review MUST have a Shaping subject; any other combination MUST be refused with `invalid-subject`.
+A request SHALL have one kind of `REQUEST_KINDS` and one subject: a change (optionally one of its units) or a Shaping. A request about a change SHALL carry its origin set by the application, not by the agent: the phase id, phase kind and iteration of the change when it was asked, and optionally the unit, attempt and asking session. The caller of the service (the MCP tool layer or a composition adapter) SHALL read the origin from the change; the package does not read changes itself. A Define gate, Plan gate and Ship gate request MUST have a change subject whose origin phase kind is `specify`, `plan` and `ship` respectively, a Shaping review MUST have a Shaping subject, and a question MAY have a Shaping subject, which needs no origin phase; any other combination MUST be refused with `invalid-subject`.
 
 #### Scenario: Plan gate outside a plan phase is refused
 - **WHEN** a Plan gate request is opened for a change whose origin phase kind is `build`
@@ -31,6 +31,14 @@ A request SHALL have one kind of `REQUEST_KINDS` and one subject: a change (opti
 #### Scenario: Question about a unit
 - **WHEN** a question is opened about unit `U3` of a change in `build` iteration 1, asked by session `s-1`
 - **THEN** the stored request has the change and unit as subject and origin `build`, iteration 1 and session `s-1`
+
+#### Scenario: Question about a Shaping
+- **WHEN** a question with two options is opened about Shaping `s-1`, asked by session `sess-4`, without an origin phase
+- **THEN** it is open with the Shaping as subject and asker `sess-4`, and `request.opened` names Shaping `s-1`
+
+#### Scenario: Other kinds about a Shaping are refused
+- **WHEN** a Stuck request and a Define gate are opened about a Shaping
+- **THEN** each result is `invalid-subject` and nothing is stored
 
 ### Requirement: Required context
 Opening a request SHALL require the ask (one non-empty line), why now, at least one evidence reference, the options (each with a unique id, a label and a consequence, at most one marked recommended) and what happens if not answered (whether it blocks, and what "answer later" does). Gate kinds (`shaping-review`, `define-gate`, `plan-gate`, `ship-gate`) MUST NOT take options from the caller: the application SHALL give them the single option `approve`; every other kind MUST have at least one option. A gate request MUST cite at least one evidence reference of a kind other than `change` and `session` (the spec items, units or documents it asks about), so that its content version can go stale. A request with any missing or invalid field MUST be refused with `incomplete-request` listing every missing field at once, storing nothing and publishing nothing.
