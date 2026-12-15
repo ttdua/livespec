@@ -145,6 +145,23 @@ describe("Shaping state check", () => {
     expect(s.ports.calls.findings).toEqual([]);
   });
 
+  test("Every refusing tool is refused during review", async () => {
+    const s = setup({ stage: "active", inReview: true });
+    const refusing = [
+      "record_findings",
+      "ask_question",
+      "submit_shaping_brief",
+      "dispatch_subagent",
+    ];
+    for (const name of refusing) {
+      expect({ name, r: await s.call(name, VALID_ARGS[name]) }).toEqual({
+        name,
+        r: { outcome: "refused", message: "the brief is in review" },
+      });
+    }
+    expect(s.writes()).toBe(0);
+  });
+
   test("Progress allowed during review", async () => {
     const s = setup({ stage: "active", inReview: true });
     expect(await s.call("report_progress", { text: "still here" })).toEqual({
@@ -287,6 +304,18 @@ describe("submit_shaping_brief", () => {
     expect(s.ports.calls.briefs[0]?.changes[0]?.priority).toBe("high");
     expect(Object.keys(s.ports.calls.briefs[0] ?? {})).not.toContain("noChangeReason");
   });
+
+  test("A no-change reason reaches the port", async () => {
+    const s = setup();
+    const noChange = { decisions: [], changes: [], amendments: [], noChangeReason: "dup" };
+    expect(await s.call("submit_shaping_brief", noChange)).toEqual({
+      outcome: "ok",
+      data: { round: 1, requestId: "rq-1" },
+    });
+    expect(s.ports.calls.briefs).toEqual([
+      { decisions: [], changes: [], amendments: [], noChangeReason: "dup" },
+    ]);
+  });
 });
 
 describe("ask_question", () => {
@@ -344,7 +373,7 @@ describe("ask_question", () => {
       evidence: ["ref:requirement/r1@1", "chg:c1"],
     });
     expect(r).toMatchObject({ outcome: "failed", code: "invalid-reference" });
-    if (r.outcome === "failed") expect(r.message).toStartWith("evidence.1: ");
+    if (r.outcome === "failed") expect(r.message).toBe("evidence.1: invalid reference chg:c1");
     expect(s.ports.calls.questions).toEqual([]);
   });
 

@@ -188,7 +188,7 @@ function parseEvidence(texts: readonly string[]) {
   for (const [i, t] of texts.entries()) {
     const parsed = parseReference(t);
     if (!parsed.ok) {
-      return err(domainError("invalid-reference", `evidence.${i}: ${parsed.error.message}`));
+      return err(domainError("invalid-reference", `evidence.${i}: ${parsed.error.message} ${t}`));
     }
     refs.push(parsed.value);
   }
