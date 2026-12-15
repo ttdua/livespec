@@ -7,6 +7,7 @@ import {
   RepositorySearchToken,
   StoreToken,
   TokenSourceToken,
+  type Store,
 } from "#lib/server/composition/tokens.ts";
 import type { Handles } from "./handles.ts";
 
@@ -20,7 +21,33 @@ async function stopWork(scope: Scope, handles: Handles): Promise<void> {
   scope.resolve(RepositorySearchToken).invalidateAll();
 }
 
-async function clearStoredData(scope: Scope): Promise<void> {
+/**
+ * Dev-only deletes through the store: changes and Shapings rows (children first), their board and
+ * version rows and the Shaping effects. Request and input rows of deleted changes have no foreign
+ * key and stay; no board read joins them.
+ */
+export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<void> {
+  for (const table of [
+    "change_step",
+    "change_dependency",
+    "change",
+    "change_board",
+    "shaping_source",
+    "shaping_related_issue",
+    "shaping_finding",
+    "shaping_step",
+    "shaping",
+    "shaping_board",
+  ] as const) {
+    await db.deleteFrom(table).execute();
+  }
+  await db.deleteFrom("store_effects").where("kind", "like", "shaping.%").execute();
+}
+
+async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
+  await clearBoardData(scope.resolve(StoreToken));
+  handles.signals.clear();
+  handles.gates.clear();
   const projects = scope.resolve(ProjectsToken);
   for (const project of await projects.list()) await projects.remove(project.id);
   const pools = scope.resolve(ModelPoolsToken);
@@ -50,7 +77,7 @@ export async function resetFixtureState(scope: Scope, handles: Handles): Promise
   handles.git.reset();
   handles.environment.reset();
   handles.models.reset();
-  await clearStoredData(scope);
+  await clearStoredData(scope, handles);
   await restoreProjectsRoot(scope);
   handles.counters.reset();
 }

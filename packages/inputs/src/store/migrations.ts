@@ -61,5 +61,10 @@ export const inputsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202612260000_inputs_ack_line": {
+      up: async (trx) => {
+        await sql`alter table inputs add column ack_line text`.execute(trx);
+      },
+    },
   },
 };

@@ -1,4 +1,11 @@
-import type { Async, ProjectId, ShapingId, Span, SpanAttributes } from "@livespec/contracts";
+import type {
+  Async,
+  ChangeId,
+  ProjectId,
+  ShapingId,
+  Span,
+  SpanAttributes,
+} from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { Actor, Shaping, ShapingErrorCode, ShapingStep } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
@@ -19,6 +26,7 @@ export type ShapingsService = {
   ): Async<Shaping, ShapingErrorCode>;
   recordFindings(id: ShapingId, findings: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
   submitBrief(id: ShapingId, brief: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
+  recordProgress(id: ShapingId, text: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   requestChanges(id: ShapingId, note: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   approve(id: ShapingId, actor: Actor): Async<Shaping, ShapingErrorCode>;
   decline(id: ShapingId, reason: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
@@ -27,6 +35,7 @@ export type ShapingsService = {
   listShapings(projectId: ProjectId): Promise<readonly reads.ShapingRow[]>;
   timeline(id: ShapingId): Promise<readonly ShapingStep[]>;
   shapingsVersion(projectId: ProjectId): Promise<number>;
+  changeIssues(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, readonly number[]>>;
 };
 
 export function createShapingsService<DB extends ShapingsDb>(
@@ -51,6 +60,8 @@ export function createShapingsService<DB extends ShapingsDb>(
       ),
     recordFindings: (id, findings, actor) =>
       command("recordFindings", id, (s) => commands.recordFindings(deps, s, id, findings, actor)),
+    recordProgress: (id, text, actor) =>
+      command("recordProgress", id, (s) => commands.recordProgress(deps, s, id, text, actor)),
     submitBrief: (id, brief, actor) =>
       command("submitBrief", id, (s) => commands.submitBrief(deps, s, id, brief, actor)),
     requestChanges: (id, note, actor) =>
@@ -63,6 +74,8 @@ export function createShapingsService<DB extends ShapingsDb>(
     listShapings: (projectId) =>
       read("listShapings", { "project.id": projectId }, () => reads.listShapings(deps, projectId)),
     timeline: (id) => read("timeline", { "shaping.id": id }, () => reads.timeline(deps, id)),
+    changeIssues: (projectId) =>
+      read("changeIssues", { "project.id": projectId }, () => reads.changeIssues(deps, projectId)),
     shapingsVersion: (projectId) =>
       read("shapingsVersion", { "project.id": projectId }, () =>
         reads.shapingsVersion(deps, projectId),

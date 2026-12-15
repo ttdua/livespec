@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-14T05:57:40.811Z",
+  "createdAt": "2026-12-15T04:03:53.283Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked github.com/acme/api in the project list. The project opened at /projects/6682dc27-2b31-40c9-84e5-2484ef78617d and shows the acme/api project views.",
+    "summary": "The project github.com/acme/api is open at /projects/8db65a39-0676-4e9c-bb0a-569af10ca0c8, showing its Shapings, Changes, Specs, and Settings views.",
     "startPath": "/",
-    "endPath": "/projects/6682dc27-2b31-40c9-84e5-2484ef78617d",
+    "endPath": "/projects/8db65a39-0676-4e9c-bb0a-569af10ca0c8",
     "endAnchors": [
       {
         "role": "heading",
@@ -49,7 +49,7 @@
         "name": "Specs"
       },
       {
-        "text": "Changes is not available yet."
+        "text": "No changes yet."
       },
       {
         "role": "navigation",
@@ -71,23 +71,24 @@
       },
       {
         "role": "link",
-        "name": "github.com/acme/api"
-      },
-      {
-        "text": "Connection: github:github.com:bob"
-      },
-      {
-        "text": "/home/u/ls_projects/acme/api"
+        "name": "Usage"
       },
       {
         "role": "link",
         "name": "github.com/acme/web"
       },
       {
+        "text": "Connection: github:github.com:bob"
+      },
+      {
         "text": "/home/u/ls_projects/acme/web"
+      },
+      {
+        "role": "link",
+        "name": "github.com/acme/api"
       }
     ],
-    "endWaitMs": 15777,
+    "endWaitMs": 10099,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

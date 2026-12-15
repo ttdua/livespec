@@ -166,6 +166,7 @@ export type EventPayloads = {
     readonly outcome: "succeeded" | "failed" | "cancelled";
   };
   "session.activity": { readonly sessionId: SessionId; readonly version: number };
+  "units.changed": { readonly changeId: ChangeId; readonly version: number };
   "chat.message-posted": { readonly messageId: string; readonly author: "user" | "orchestrator" };
 };
 
@@ -227,6 +228,7 @@ const EVENT_TYPE_KEYS = {
   "project.clone-progress": true,
   "project.clone-finished": true,
   "session.activity": true,
+  "units.changed": true,
   "chat.message-posted": true,
 } as const satisfies Record<EventType, true>;
 

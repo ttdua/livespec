@@ -20,8 +20,10 @@ import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.reposito
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
+import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
+import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
-import { noAttention, type AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type {
   Clock,
   EventBus,
@@ -104,6 +106,7 @@ import {
 } from "@livespec/skills/server";
 import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
+import { unitItemSource, type UnitReviews } from "@livespec/units";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -128,8 +131,8 @@ import {
 import {
   AccountDirectoryToken,
   AppSettingsToken,
-  AttentionSourceToken,
   ChangesToken,
+  ShapingsToken,
   CloneJobsToken,
   ClockToken,
   ConnectionsViewToken,
@@ -157,6 +160,8 @@ import {
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
+  BoardStampsToken,
+  BoardToken,
   SpecsServiceToken,
   SkillLibraryToken,
   StoreToken,
@@ -181,10 +186,12 @@ import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
+import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
+import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 
-export interface AppAdapters extends ShapingAdapters {
+export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
   clock: Clock;
   ids: IdGenerator;
@@ -249,13 +256,17 @@ export interface AppAdapters extends ShapingAdapters {
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
+  /** Replaces the units exit check (dev fixtures only); absent → the units service's check. */
+  unitsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
   /** Stuck requests; absent → the requests service's Stuck requests. */
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → no review ran. */
   reviewFindings?: ReviewFindings;
-  /** Absent → `noAttention`. */
+  /** Per-unit review state the unit statuses read; absent → no review ran. */
+  unitReviews?: UnitReviews;
+  /** Absent → the count of waiting requests. */
   attention?: AttentionSource;
   /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
   configSettings?: ConfigSettings;
@@ -265,6 +276,8 @@ export interface AppAdapters extends ShapingAdapters {
   decorateSettingsServices?: SettingsDecorators;
   /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  /** Dev seam wrapping the board service; absent (and absent in the binary) → the plain service. */
+  decorateBoardService?: (service: BoardService) => BoardService;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -287,7 +300,7 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, ...(a.referenceSources ?? [])],
+      [requestItemSource, unitItemSource, ...(a.referenceSources ?? [])],
       (index) => index,
     ),
     createUsageFactsProjector(),
@@ -318,7 +331,8 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    exitChecks: a.phaseExitChecks ?? [],
+    // Spec order: the units exit check runs before the passed ones.
+    exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken)),
     clock: r.resolve(ClockToken),
@@ -712,6 +726,24 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(
+      BoardStampsToken,
+      singleton((r) => createBoardStamps(r.resolve(EventBusToken), crypto.randomUUID()), {
+        dispose: (stamps) => stamps.dispose(),
+      }),
+    )
+    .bind(
+      BoardToken,
+      singleton((r) => {
+        const board = createBoardService({
+          changes: r.resolve(ChangesToken),
+          shapings: r.resolve(ShapingsToken),
+          packs: r.resolve(PacksToken),
+          stamps: r.resolve(BoardStampsToken),
+        });
+        return a.decorateBoardService === undefined ? board : a.decorateBoardService(board);
+      }),
+    )
+    .bind(
       DialogItemSourcesToken,
       singleton<DialogItemSources>(
         (r) =>
@@ -720,13 +752,18 @@ export function wireApp(a: AppAdapters): Scope {
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
           ]),
       ),
-    )
-    .bind(AttentionSourceToken, value(a.attention ?? noAttention));
+    );
   return bindOrchestrator(
-    bindShapings(
-      bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+    bindUnits(
+      bindNotifications(
+        bindShapings(
+          bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+          a,
+          changesDepsOf,
+        ),
+        a,
+      ),
       a,
-      changesDepsOf,
     ),
     a,
     changesDepsOf,

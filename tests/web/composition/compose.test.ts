@@ -26,6 +26,7 @@ import { inputsMigrations } from "@livespec/inputs";
 import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
+import { shapingsMigrations } from "@livespec/shapings";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -39,6 +40,8 @@ import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
+import { noSystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
+import { FakeWaiting, requestEvent, row as waitingRow, tick } from "../notifications/support.ts";
 import {
   composeApp,
   knownSecretsOf,
@@ -48,6 +51,11 @@ import {
   AgentSessionsToken,
   AppSettingsToken,
   AttentionSourceToken,
+  BrowserFeedsToken,
+  DesktopNotificationsToken,
+  DesktopNotifierToken,
+  SystemProblemFeedToken,
+  WaitingRequestsToken,
   DialogDraftsToken,
   DeciderListToken,
   DeciderStoreToken,
@@ -75,6 +83,7 @@ import {
   UsageToken,
   PacksToken,
   ChangesToken,
+  BoardToken,
   EffectDispatcherToken,
   ShapingsToken,
   ProjectsToken,
@@ -90,6 +99,7 @@ import {
   TracerToken,
   WebTelemetryToken,
   UserAnswersToken,
+  UnitsToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -129,12 +139,21 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   knownTokens,
 });
 // The forge module as an older data directory had it, before the scope report migration.
+// The ack-line migration (202612260000) is newer than the other modules' tables, so older directories lack it.
+const releasedInputs = {
+  ...inputsMigrations,
+  migrations: Object.fromEntries(
+    Object.entries(inputsMigrations.migrations).filter(([name]) => name < "202612260000"),
+  ),
+};
+
 const forgeBeforeScopeReport = {
   module: forgeMigrations.module,
   migrations: Object.fromEntries(
     Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
   ),
 };
+const P = idOf("project", "p");
 const processInput = (argv: string[] = []): ProcessInput => ({
   argv,
   env: { LIVESPEC_DATA_DIR: dir },
@@ -239,6 +258,7 @@ describe("composeApp", () => {
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     expect(await app.resolve(RequestsToken).listWaiting(idOf("project", "p"))).toEqual([]);
     app.resolve(UserAnswersToken);
+    expect((await app.resolve(UnitsToken).listUnits(idOf("change", "c"))).units).toEqual([]);
     expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
       entries: [],
       strategy: "ordered",
@@ -265,6 +285,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612170000_packs_create_tables");
     expect(applied).toContain("202612190000_changes_create_tables");
     expect(applied).toContain("202612200000_sessions_create_tables");
+    expect(applied).toContain("202612270000_units_create_tables");
     expect(
       await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
     ).toEqual([]);
@@ -289,6 +310,70 @@ describe("composeApp", () => {
     expect(await app.resolve(AttentionSourceToken).waitingCount(idOf("project", "project-1"))).toBe(
       0,
     );
+  });
+
+  test("Desktop notifications turned off", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: false } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual([]);
+    expect(await app.resolve(AttentionSourceToken).waitingCount(P)).toBe(1);
+  });
+
+  test("Desktop notifications off binds a silent notifier", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: false } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual([]);
+  });
+
+  test("Desktop notifications on runs the platform tool", async () => {
+    const calls: string[] = [];
+    const run = async (cmd: string) => {
+      calls.push(cmd);
+      return { code: 0, stdout: "" };
+    };
+    const waiting = new FakeWaiting();
+    app = await compose(config({ notifications: { desktop: true } }), {
+      runCommand: run,
+      ui: { waitingRequests: waiting },
+    });
+    app.resolve(McpOriginToken).set("http://o");
+    waiting.set(P, waitingRow("r1"));
+    await app.resolve(EventBusToken).publish([requestEvent("request.opened", P, "r1")]);
+    await tick();
+    expect(calls).toEqual(["notify-send"]);
+  });
+
+  test("Container from AppConfig resolves the notifications tokens", async () => {
+    app = await compose(config());
+    app.resolve(WaitingRequestsToken);
+    app.resolve(BrowserFeedsToken);
+    expect(app.resolve(SystemProblemFeedToken)).toBe(noSystemProblems);
+    app.resolve(DesktopNotifierToken);
+    app.resolve(DesktopNotificationsToken);
   });
 
   test("Durable docs service uses the app store", async () => {
@@ -433,6 +518,70 @@ describe("composeApp", () => {
     expect(text).not.toContain("quiet-info");
   });
 
+  test("passes ui session, signal, gate and board seams", async () => {
+    const calls: string[] = [];
+    const wrapped = {
+      read: async () => ({ version: "x", changes: [], shapings: [] }),
+      version: async () => "x",
+    };
+    app = await compose(config(), {
+      ui: {
+        mainSessions: {
+          open: async () => {
+            calls.push("open");
+            return { ok: true as const, value: idOf("session", "ui-session") };
+          },
+          replace: async () => ({ ok: true as const, value: idOf("session", "ui-session") }),
+          interrupt: async () => ({ ok: true as const, value: undefined }),
+          close: async () => {},
+        },
+        statusSignals: [
+          {
+            signals: async () => {
+              calls.push("signals");
+              return new Map();
+            },
+          },
+        ],
+        shapingSignals: {
+          pending: async () => {
+            calls.push("pending");
+            return new Set();
+          },
+        },
+        gateStatus: {
+          approved: async () => {
+            calls.push("approved");
+            return true;
+          },
+          escalated: async () => false,
+        },
+        decorateBoardService: () => wrapped,
+      },
+    });
+    expect(app.resolve(BoardToken)).toBe(wrapped);
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "ui-seams" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    const changes = app.resolve(ChangesToken);
+    const created = await changes.create(
+      { projectId: added.value.id, base: "seams", context: { summary: "s" } },
+      "user",
+    );
+    if (!created.ok) throw new Error(created.error.message);
+    const started = await changes.start(created.value.id, "user");
+    if (!started.ok) throw new Error(started.error.message);
+    const moved = await changes.nextPhase(created.value.id, "user");
+    if (!moved.ok) throw new Error(moved.error.message);
+    await changes.listChanges(added.value.id);
+    await app.resolve(ShapingsToken).listShapings(added.value.id);
+    expect(new Set(calls)).toEqual(new Set(["open", "signals", "pending", "approved"]));
+  });
+
   test("failed build closes what was opened", async () => {
     await writeFile(join(dir, "logs"), "not a directory");
     await expect(compose(config())).rejects.toThrow();
@@ -555,7 +704,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -568,6 +717,10 @@ describe("composeApp", () => {
     expect(await app.resolve(StoreToken).selectFrom("dialog_drafts").selectAll().execute()).toEqual(
       [],
     );
+    const columns = await app
+      .resolve(StoreToken)
+      .executeQuery(rawQuery("pragma table_info(inputs)"));
+    expect(columns.rows.map((c) => (c as { name: string }).name)).toContain("ack_line");
   });
 
   test("Data directory from before the mcplibrary migrations", async () => {
@@ -576,7 +729,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -599,7 +752,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -661,7 +814,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -687,7 +840,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -713,7 +866,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -735,13 +888,42 @@ describe("composeApp", () => {
     expect(rows).toEqual([]);
   });
 
-  test("Data directory from before the requests migrations", async () => {
+  test("Data directory from before the units migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
       inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+      shapingsMigrations,
+      requestsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("unit").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("Data directory from before the requests migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -768,7 +950,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -860,7 +1042,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -913,7 +1095,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,
@@ -946,7 +1128,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeBeforeScopeReport,
       projectsMigrations,
-      inputsMigrations,
+      releasedInputs,
       referencesMigrations,
       docsMigrations,
       poolsMigrations,

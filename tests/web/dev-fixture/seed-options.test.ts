@@ -17,7 +17,8 @@ import {
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import type { ProjectsTables } from "@livespec/projects";
-import { ok } from "@livespec/contracts";
+import { ok, type Clock, type IdGenerator } from "@livespec/contracts";
+import { systemClock, systemIdGenerator } from "@livespec/contracts/system";
 import {
   seedProjectsSchema,
   seedRepositoriesSchema,
@@ -100,7 +101,7 @@ describe("seedProjects.repositories", () => {
     for (const d of disposers.splice(0)) await d();
   });
 
-  async function projects() {
+  async function projects(over: { clock?: Clock; ids?: IdGenerator } = {}) {
     const store = await createTestStore<OutboxTables & ProjectsTables>({
       modules: [projectsMigrations],
     });
@@ -108,8 +109,8 @@ describe("seedProjects.repositories", () => {
     const deps = {
       db: store.db,
       repos: sqliteRepositories,
-      clock: new ManualClock(new Date(0)),
-      ids: new SequentialIdGenerator(),
+      clock: over.clock ?? new ManualClock(new Date(0)),
+      ids: over.ids ?? new SequentialIdGenerator(),
       bus: new InMemoryEventBus(),
       logger: noopLogger,
       tracer: noopTracer,
@@ -149,6 +150,20 @@ describe("seedProjects.repositories", () => {
       "github.com/acme/web",
     ]);
     expect(listed.every((p) => p.settings.value.connection === BOB)).toBe(true);
+  });
+
+  test("named repositories keep their order with random ids and a real clock", async () => {
+    for (let run = 0; run < 20; run++) {
+      const service = await projects({ clock: systemClock, ids: systemIdGenerator });
+      await seedProjectsOn(service, {
+        repositories: [
+          { name: "acme/api", connection: BOB },
+          { name: "acme/web", connection: BOB },
+          { name: "acme/cli", connection: BOB },
+        ],
+      });
+      expect((await service.list()).map((p) => p.repo.name)).toEqual(["api", "web", "cli"]);
+    }
   });
 
   test("an existing project is tolerated and count adds bulk projects", async () => {

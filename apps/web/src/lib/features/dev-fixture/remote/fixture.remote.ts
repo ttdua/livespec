@@ -21,6 +21,7 @@ import {
   ChangesToken,
   ConnectionsViewToken,
   DurableDocsToken,
+  BrowserFeedsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
@@ -28,6 +29,9 @@ import {
   RepositorySearchToken,
 } from "#lib/server/composition/tokens.ts";
 import {
+  addBoardChangeSchema,
+  seedBoardSchema,
+  setBoardSignalSchema,
   seedAccountsSchema,
   seedCloneSchema,
   seedConnectionSchema,
@@ -35,7 +39,10 @@ import {
   seedOrchestratorModelSchema,
   seedProjectsSchema,
   seedRepositoriesSchema,
+  seedWaitingRequestSchema,
 } from "../schemas/seed.ts";
+import { seedBoardScenario } from "../server/board-seed.ts";
+import { boardSeedPorts } from "../server/board-seed-ports.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
@@ -63,6 +70,8 @@ const attentionArgs = object({
   projectId: pipe(string(), minLength(1)),
   count: pipe(number(), integer(), minValue(0), maxValue(1000)),
 });
+
+const attentionProject = object({ projectId: pipe(string(), minLength(1)) });
 
 const relatedArgs = object({
   id: fixtureId,
@@ -120,10 +129,11 @@ export const seedProjects = command(seedProjectsSchema, async (input) => {
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
+  const { attention } = requireFixtures();
   const id = parseId("project", projectId);
   if (!id.ok) error(400, "Bad project id");
   const scope = getRequestEvent().locals.scope;
-  fixtureHandles().attention.set(id.value, count);
+  attention.set(id.value, count);
   await scope.resolve(EventBusToken).publish([
     {
       id: scope.resolve(IdGeneratorToken).next("event"),
@@ -133,6 +143,36 @@ export const setAttention = command(attentionArgs, async ({ projectId, count }) 
       payload: { requestId: scope.resolve(IdGeneratorToken).next("request"), kind: "question" },
     },
   ]);
+});
+
+/** Stores a waiting request and announces it as opened, like a real request would. */
+export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input) => {
+  const { waiting } = requireFixtures();
+  const projectId = projectIdOf(input.projectId);
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  waiting.add(projectId, {
+    id: requestId.value,
+    round: input.round ?? 1,
+    ask: input.ask,
+    whyNow: input.whyNow,
+  });
+  const scope = getRequestEvent().locals.scope;
+  await scope.resolve(EventBusToken).publish([
+    {
+      id: scope.resolve(IdGeneratorToken).next("event"),
+      type: "request.opened",
+      occurredAt: new Date(),
+      projectId,
+      payload: { requestId: requestId.value, kind: "question" },
+    },
+  ]);
+});
+
+/** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */
+export const feedActive = command(attentionProject, async ({ projectId }) => {
+  requireFixtures();
+  return getRequestEvent().locals.scope.resolve(BrowserFeedsToken).active(projectIdOf(projectId));
 });
 
 export const bumpFixture = command(fixtureId, async (id) => {
@@ -187,6 +227,57 @@ export const seedSettings = command(seedSettingsArgs, async (arg) => {
   return JSON.stringify(seeded);
 });
 
+/** Seeds a board scenario (design D10); returns the project id and the row ids by name. */
+export const seedBoard = command(seedBoardSchema, async (input) => {
+  const handles = requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const seeded = await seedBoardScenario(boardSeedPorts(scope, handles), {
+    scenario: input.scenario,
+    ...(input.count === undefined ? {} : { count: input.count }),
+  });
+  return { projectId: seeded.projectId, ids: seeded.ids };
+});
+
+/** Sets the status signals of one change or Shaping and wakes the board. */
+export const setBoardSignal = command(setBoardSignalSchema, async (input) => {
+  const handles = requireFixtures();
+  const changeId = input.changeId === undefined ? undefined : parseId("change", input.changeId);
+  const shapingId = input.shapingId === undefined ? undefined : parseId("shaping", input.shapingId);
+  if (changeId?.ok === false || shapingId?.ok === false) error(400, "Bad id");
+  await handles.signals.set({
+    projectId: projectIdOf(input.projectId),
+    ...(changeId?.ok ? { changeId: changeId.value } : {}),
+    ...(shapingId?.ok ? { shapingId: shapingId.value } : {}),
+    reasons: input.reasons.map((r) => ({
+      code: r.code,
+      ...(r.detail === undefined ? {} : { detail: r.detail }),
+    })),
+  });
+});
+
+/** Creates a not-started change with a unique key; returns its id. */
+export const addBoardChange = command(addBoardChangeSchema, async ({ projectId, name }) => {
+  requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const created = await scope.resolve(ChangesToken).create(
+    {
+      projectId: projectIdOf(projectId),
+      base: name,
+      key: `board:added:${scope.resolve(IdGeneratorToken).next("change")}`,
+      priority: "normal",
+      dependsOn: [],
+      context: { summary: `Fixture change ${name}`, references: [], notes: [] },
+    },
+    "user",
+  );
+  if (!created.ok) throw new Error(created.error.message);
+  return created.value.id;
+});
+
+export const boardCalls = command(async () => {
+  return requireFixtures().board.current?.calls() ?? { reads: 0, versions: 0 };
+});
+
 export const settingsCalls = command(async () => fixtureHandles().settingsCounter.calls());
 
 export const usageCalls = command(async () => fixtureHandles().counter.current?.calls() ?? 0);
@@ -194,6 +285,7 @@ export const usageCalls = command(async () => fixtureHandles().counter.current?.
 export const resetFixture = command(async () => {
   const handles = fixtureHandles();
   handles.source.reset();
+  handles.waiting.clear();
   handles.counter.current?.reset();
   const scope = getRequestEvent().locals.scope;
   const ports = usageSeedPorts(scope);

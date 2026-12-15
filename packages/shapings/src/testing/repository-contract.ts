@@ -269,5 +269,57 @@ export function describeShapingRepositoryContract(label: string, setup: Setup): 
       expect((await repo.queuedOldestFirst(2)).map((s) => s.id)).toEqual([id("a"), id("b")]);
       expect(await repo.queuedOldestFirst(0)).toEqual([]);
     });
+
+    test("approvedBriefs returns approved Shapings with a brief of the project, oldest first", async () => {
+      const approvedState = (n: number): Shaping["state"] => ({
+        stage: "approved",
+        activatedAt: new Date(2000),
+        closedAt: new Date(3000),
+        outcome: {
+          created: [{ id: idOf("change", `c${n}`), name: "rate-limit", index: 0 }],
+          amended: [],
+        },
+      });
+      await repo.insert(
+        shapingOf("b", { openedAt: new Date(20), brief: BRIEF, state: approvedState(2) }),
+        [],
+      );
+      await repo.insert(
+        shapingOf("a", { openedAt: new Date(10), brief: BRIEF, state: approvedState(1) }),
+        [],
+      );
+      await repo.insert(shapingOf("nobrief", { state: approvedState(3) }), []);
+      await repo.insert(
+        shapingOf("other", { projectId: P2, brief: BRIEF, state: approvedState(4) }),
+        [],
+      );
+      await repo.insert(shapingOf("active", { brief: BRIEF, state: ACTIVE }), []);
+      await repo.insert(shapingOf("queued", { brief: BRIEF }), []);
+      await repo.insert(
+        shapingOf("declined", {
+          brief: BRIEF,
+          state: { stage: "declined", closedAt: new Date(3000), reason: "no" },
+        }),
+        [],
+      );
+      expect(await repo.approvedBriefs(P1)).toEqual([
+        {
+          id: id("a"),
+          brief: BRIEF,
+          outcome: {
+            created: [{ id: idOf("change", "c1"), name: "rate-limit", index: 0 }],
+            amended: [],
+          },
+        },
+        {
+          id: id("b"),
+          brief: BRIEF,
+          outcome: {
+            created: [{ id: idOf("change", "c2"), name: "rate-limit", index: 0 }],
+            amended: [],
+          },
+        },
+      ]);
+    });
   });
 }

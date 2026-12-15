@@ -12,7 +12,17 @@ export function waitingCounts(
 ): AsyncGenerator<number> {
   return liveValue(
     () => attention.waitingCount(projectId),
-    watchEvents(bus, ["request.opened", "request.answered"], (e) => e.projectId === projectId),
+    watchEvents(
+      bus,
+      [
+        "request.opened",
+        "request.revised",
+        "request.changes-requested",
+        "request.answered",
+        "request.withdrawn",
+      ],
+      (e) => e.projectId === projectId,
+    ),
     abort,
   );
 }

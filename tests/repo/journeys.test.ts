@@ -111,3 +111,7 @@ test("the CI browser runs with --no-sandbox, the local one keeps its sandbox", a
   const config = await Bun.file(resolve(ROOT, "e2e.config.ts")).text();
   expect(config).toContain('chromeHeadless({ args: isCI() ? ["--no-sandbox"] : [] })');
 });
+
+test("checker accepts a seed helper calling seedWaitingRequest", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-waiting"), scenarios)).toEqual([]);
+});

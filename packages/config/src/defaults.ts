@@ -16,5 +16,6 @@ export function defaults(platform: NodeJS.Platform, dataDir: string): AppConfig 
     },
     log: { level: "info" },
     forge: { teaConfig: undefined, teaConfigPaths: [] },
+    notifications: { desktop: true },
   };
 }

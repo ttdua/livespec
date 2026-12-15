@@ -23,11 +23,15 @@ type RemoteArg =
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
   | { repo: string }
+  | { projectId: string }
   | { projectId: string; count: number; requirements: number }
   | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
   | { days: number }
   | { rows?: 1 | 20; variant?: SettingsVariant }
   | { window: string; timeZone: string; groupBy: string }
+  | { scenario: string; count?: number }
+  | { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] }
+  | { projectId: string; name: string }
   | SeedArg;
 
 /** Arguments of the connections and projects seed commands. */
@@ -38,7 +42,8 @@ type SeedArg =
   | { behaviour: string }
   | { modelId: string }
   | { count: number }
-  | { gitVersion: string | null };
+  | { gitVersion: string | null }
+  | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number };
 
 export type FixtureCounters = {
   ghCalls: number;
@@ -46,6 +51,20 @@ export type FixtureCounters = {
   tokenReads: number;
   projectLists: number;
 };
+
+type SignalReason = { code: string; detail?: string };
+
+export type BoardScenario =
+  | "flow-order"
+  | "phases-only"
+  | "closed"
+  | "ordering"
+  | "reasons"
+  | "actions"
+  | "shapings"
+  | "count"
+  | "missing-pack"
+  | "two-reviews";
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 
@@ -392,4 +411,135 @@ export async function seedSettings(
 /** Total read calls the settings services served since the last reset. */
 export async function settingsCalls(page: Page): Promise<number> {
   return v.parse(v.number(), await callRemote(page, REMOTE, "settingsCalls"));
+}
+
+const seededBoardSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededBoard = v.InferOutput<typeof seededBoardSchema>;
+
+export async function seedBoard(
+  page: Page,
+  scenario: BoardScenario,
+  count?: number,
+): Promise<SeededBoard> {
+  const arg = count === undefined ? { scenario } : { scenario, count };
+  return v.parse(seededBoardSchema, await callRemote(page, REMOTE, "seedBoard", arg));
+}
+
+export async function setBoardSignal(
+  page: Page,
+  target: { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] },
+): Promise<void> {
+  await callRemote(page, REMOTE, "setBoardSignal", target);
+}
+
+/** Creates a not-started change with a unique key; returns its id. */
+export async function addBoardChange(page: Page, projectId: string, name: string): Promise<string> {
+  return v.parse(v.string(), await callRemote(page, REMOTE, "addBoardChange", { projectId, name }));
+}
+
+export async function boardCalls(page: Page): Promise<{ reads: number; versions: number }> {
+  return v.parse(
+    v.object({ reads: v.number(), versions: v.number() }),
+    await callRemote(page, REMOTE, "boardCalls"),
+  );
+}
+
+const BOARD_REMOTE = "/src/lib/features/board/remote/board.remote.ts";
+
+const boardRowSchema = v.object({ name: v.string(), updatedAt: v.string() });
+const boardViewSchema = v.object({
+  changes: v.array(v.object({ rows: v.array(boardRowSchema) })),
+});
+
+/** The ISO `updatedAt` of the change row `name`, read through `getBoard` in the page. */
+export async function boardRowUpdatedAt(
+  page: Page,
+  projectId: string,
+  name: string,
+): Promise<string> {
+  const board = v.parse(
+    boardViewSchema,
+    await callRemote(page, BOARD_REMOTE, "getBoard", projectId),
+  );
+  const row = board.changes.flatMap((g) => g.rows).find((r) => r.name === name);
+  if (row === undefined) throw new Error(`no board row ${name}`);
+  return row.updatedAt;
+}
+
+/**
+ * Calls the board remote `name` (`getBoard`, `startChange`, `pauseChange`) from the page; resolves
+ * to the rejection's status and message, or null when the call succeeds.
+ */
+export async function boardFailure(
+  page: Page,
+  name: "getBoard" | "startChange" | "pauseChange",
+  arg: string | { projectId: string; changeId: string },
+): Promise<{ status: unknown; message: unknown } | null> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; name: string; arg: typeof arg }) => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, call.name)?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error(`missing ${call.name}`);
+      try {
+        await Reflect.apply(fn, undefined, [call.arg]);
+        return null;
+      } catch (e: unknown) {
+        const field = (source: unknown, key: string): unknown =>
+          typeof source === "object" && source !== null
+            ? Object.getOwnPropertyDescriptor(source, key)?.value
+            : undefined;
+        const body = field(e, "body");
+        return { status: field(e, "status"), message: field(body ?? e, "message") };
+      }
+    },
+    { module: BOARD_REMOTE, name, arg },
+  );
+}
+
+const NOTIFICATIONS = "/src/lib/features/notifications/remote/notifications.remote.ts";
+
+export interface WaitingRow {
+  projectId: string;
+  requestId: string;
+  ask: string;
+  whyNow: string;
+  round?: number;
+}
+
+/** Stores a waiting request and announces it as opened. */
+export async function seedWaitingRequest(page: Page, row: WaitingRow): Promise<void> {
+  await seed(page, "seedWaitingRequest", row);
+}
+
+/** Whether the server holds an open newly-waiting feed for the project. */
+export async function feedActive(page: Page, projectId: string): Promise<boolean> {
+  return v.parse(v.boolean(), await seed(page, "feedActive", { projectId }));
+}
+
+/** Calls the `newlyWaiting` live query from the page; resolves to the rejection's status, if any. */
+export async function newlyWaitingStatus(page: Page, projectId: string): Promise<number> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; id: string }): Promise<number> => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown = Reflect.get(Object(loaded), "newlyWaiting");
+      if (typeof fn !== "function") throw new Error("newlyWaiting is not exported");
+      try {
+        await Reflect.apply(fn, undefined, [{ projectId: call.id, leaseId: "e2e-status" }]);
+        return 0;
+      } catch (cause) {
+        const status: unknown = Reflect.get(Object(cause), "status");
+        return typeof status === "number" ? status : -1;
+      }
+    },
+    { module: NOTIFICATIONS, id: projectId },
+  );
 }

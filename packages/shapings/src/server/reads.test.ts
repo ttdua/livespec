@@ -6,7 +6,10 @@ import {
   countingRepos,
   inReview,
   must,
+  brief,
+  issue,
   open,
+  proposed,
   setupShapings,
   type Harness,
 } from "./test-support.ts";
@@ -121,5 +124,87 @@ describe("get and timeline", () => {
     const hh = (h = await setupShapings());
     const s = await inReview(hh);
     expect((await hh.service.timeline(s.id)).map((x) => x.seq)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("Change issues read", () => {
+  const approve = async (
+    hh: Harness,
+    b: Record<string, unknown>,
+    title: string,
+    numbers: number[] = [12],
+  ) => {
+    const s = await inReview(hh, b, { title, sources: numbers.map((n) => issue(n)) });
+    const approved = must(await hh.service.approve(s.id, "user"));
+    if (approved.state.stage !== "approved") throw new Error("expected approved");
+    return approved.state.outcome;
+  };
+
+  test("Change issues read / Created and amended changes carry their issues", async () => {
+    const hh = (h = await setupShapings({ limit: 10 }));
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: idOf("change", "c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    const outcome = await approve(
+      hh,
+      brief({
+        changes: [proposed("rate-limit", { covers: [12, 9] })],
+        amendments: [{ changeId: "c-1", note: "n", covers: [10] }],
+      }),
+      "a",
+      [9, 10, 12],
+    );
+    const created = outcome.created[0]?.id;
+    expect(created).toBeDefined();
+    const issues = await hh.service.changeIssues(P1);
+    expect(issues.get(created!)).toEqual([9, 12]);
+    expect(issues.get(idOf("change", "c-1"))).toEqual([10]);
+  });
+
+  test("Change issues read / Two Shapings cover one change", async () => {
+    const hh = (h = await setupShapings({ limit: 10 }));
+    const first = await approve(hh, brief(), "a");
+    const id = first.created[0]!.id;
+    await approve(
+      hh,
+      brief({
+        changes: [],
+        amendments: [{ changeId: id, note: "n", covers: [12, 14] }],
+      }),
+      "b",
+      [12, 14],
+    );
+    expect((await hh.service.changeIssues(P1)).get(id)).toEqual([12, 14]);
+  });
+
+  test("Change issues read / Open and declined Shapings do not count", async () => {
+    const hh = (h = await setupShapings({ limit: 10 }));
+    await inReview(hh, brief({ changes: [proposed("audit-log", { covers: [20] })] }), {
+      title: "open",
+      sources: [issue(20)],
+    });
+    const declined = await inReview(hh, undefined, { title: "gone" });
+    must(await hh.service.decline(declined.id, "no", "user"));
+    expect((await hh.service.changeIssues(P1)).size).toBe(0);
+  });
+
+  test("Change issues read / Fixed number of queries", async () => {
+    const counting = countingRepos();
+    const hh = (h = await setupShapings({ limit: 50, repos: counting.repos }));
+    const measure = async () => {
+      const before = counting.count();
+      await hh.service.changeIssues(P1);
+      return counting.count() - before;
+    };
+    await approve(hh, brief(), "s0");
+    const one = await measure();
+    for (let n = 1; n < 20; n++) {
+      await approve(hh, brief({ changes: [proposed(`c-${n}`, { covers: [n] })] }), `s${n}`, [n]);
+    }
+    expect(await measure()).toBe(one);
+    expect(one).toBe(1);
   });
 });

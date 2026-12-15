@@ -208,6 +208,23 @@ export function sqliteShapingRepository(db: Kysely<ShapingsDb>): ShapingReposito
         .execute();
       return rows.map(rowToStep);
     },
+    async approvedBriefs(projectId) {
+      const rows = await db
+        .selectFrom("shaping")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .where("stage", "=", "approved")
+        .where("brief", "is not", null)
+        .orderBy("opened_at", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return rows.flatMap((row) => {
+        const { brief, state } = rowToShaping(row);
+        return brief !== undefined && state.stage === "approved"
+          ? [{ id: storedId("shaping", "approved brief", row.id), brief, outcome: state.outcome }]
+          : [];
+      });
+    },
     async bumpVersion(projectId) {
       const row = await db
         .insertInto("shaping_board")

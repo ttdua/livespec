@@ -3,8 +3,21 @@ import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import {
+  runCommand,
+  type CommandRunner,
+} from "#lib/features/notifications/server/command-runner.ts";
+import { desktopNotifierFor } from "#lib/features/notifications/server/desktop-notifier.ts";
+import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
+import { openBrowser, spawnDetached } from "../daemon/browser.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import { changesMigrations } from "@livespec/changes";
+import {
+  changesMigrations,
+  type GateStatus,
+  type MainSessions,
+  type PhaseExitCheck,
+  type StatusSignalSource,
+} from "@livespec/changes";
 import type { AppConfig, ProcessInput } from "@livespec/config";
 import {
   createEventBus,
@@ -45,8 +58,9 @@ import type { McpProbe, SecretSource } from "@livespec/mcp-library";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
-import { shapingsMigrations } from "@livespec/shapings";
+import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
+import { unitsMigrations } from "@livespec/units";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -68,19 +82,34 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
+import { startNotifications } from "./wire-notifications.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+import { startUnits } from "./wire-units.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
   attention?: AttentionSource;
+  waitingRequests?: WaitingRequests;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  decorateBoardService?: (service: BoardService) => BoardService;
+  /** Opens the main session of a change; absent → the session pool's main sessions. */
+  mainSessions?: MainSessions;
+  /** Status signal sources after the requests service's `open-request`; absent → none. */
+  statusSignals?: readonly StatusSignalSource[];
+  /** Shapings with a pending question or request; absent → none. */
+  shapingSignals?: ShapingSignals;
+  /** Gate approvals and escalations; absent → the requests service's gates. */
+  gateStatus?: GateStatus;
+  /** Replaces the units exit check; absent → the units service's check. */
+  unitsExitCheck?: PhaseExitCheck;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Extra folders skill folder sources may read from, besides home. */
@@ -137,6 +166,8 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
+    /** Runs the desktop notifier commands; absent → `runCommand`. */
+    runCommand?: CommandRunner;
     ui?: UiAdapters;
   },
 ): Promise<Scope> {
@@ -181,6 +212,7 @@ export async function composeApp(
       sessionsMigrations,
       shapingsMigrations,
       requestsMigrations,
+      unitsMigrations,
       orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -237,6 +269,23 @@ export async function composeApp(
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
+      desktopNotifier: desktopNotifierFor({
+        enabled: config.notifications.desktop,
+        platform: deps.input.platform,
+        deps: {
+          run: deps.runCommand ?? runCommand,
+          open: (url) =>
+            openBrowser(url, {
+              command: config.server.browser,
+              spawn: spawnDetached,
+              log: (m) => logger.warn(m),
+            }),
+          logger,
+        },
+      }),
+      ...(deps.ui?.waitingRequests === undefined
+        ? {}
+        : { waitingRequests: deps.ui.waitingRequests }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
       ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
       ...(deps.ui?.decorateSettingsServices === undefined
@@ -245,6 +294,14 @@ export async function composeApp(
       ...(deps.ui?.decorateUsageReports === undefined
         ? {}
         : { decorateUsageReports: deps.ui.decorateUsageReports }),
+      ...(deps.ui?.mainSessions === undefined ? {} : { mainSessions: deps.ui.mainSessions }),
+      ...(deps.ui?.statusSignals === undefined ? {} : { statusSignals: deps.ui.statusSignals }),
+      ...(deps.ui?.shapingSignals === undefined ? {} : { shapingSignals: deps.ui.shapingSignals }),
+      ...(deps.ui?.gateStatus === undefined ? {} : { gateStatus: deps.ui.gateStatus }),
+      ...(deps.ui?.unitsExitCheck === undefined ? {} : { unitsExitCheck: deps.ui.unitsExitCheck }),
+      ...(deps.ui?.decorateBoardService === undefined
+        ? {}
+        : { decorateBoardService: deps.ui.decorateBoardService }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;
@@ -260,6 +317,8 @@ export async function composeApp(
       await startOrchestrator(scope);
       startSessions(scope);
       startRequests(scope);
+      startUnits(scope);
+      await startNotifications(scope);
       startTuning(scope);
     } catch (error) {
       await scope.dispose().catch(() => undefined);

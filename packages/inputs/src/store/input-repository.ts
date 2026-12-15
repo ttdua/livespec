@@ -28,7 +28,10 @@ export interface InputRepository {
   markDelivered(id: InputId, s: SessionId, r: DeliverResult, at: Date): Promise<boolean>;
   /** Only `delivered` Inputs of `s`; returns those marked. */
   markRead(ids: readonly InputId[], s: SessionId, at: Date): Promise<readonly InputRef[]>;
-  acknowledge(id: InputId, at: Date): Promise<void>;
+  /** Stores `line` with the acknowledgement when given. */
+  acknowledge(id: InputId, at: Date, line?: string): Promise<void>;
+  /** The `instruction` of `s` in state `delivered` or `read` with the lowest position. */
+  oldestUnacknowledged(s: SessionId): Promise<Input | undefined>;
   /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns refs in position order. */
   transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputRef[]>;
   /** Sets every `delivered` Input of `s` back to `queued`; returns refs in position order. */
@@ -168,7 +171,20 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
       return marked;
     },
 
-    async acknowledge(id, at) {
+    async oldestUnacknowledged(s) {
+      const row = await db
+        .selectFrom("inputs")
+        .selectAll()
+        .where("session_id", "=", s)
+        .where("class", "=", "instruction")
+        .where("state", "in", ["delivered", "read"])
+        .orderBy("position")
+        .limit(1)
+        .executeTakeFirst();
+      return row === undefined ? undefined : rowToInput(row);
+    },
+
+    async acknowledge(id, at, line) {
       const row = await db
         .selectFrom("inputs")
         .select("session_id")
@@ -177,7 +193,7 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
       if (row === undefined) return;
       const updated = await db
         .updateTable("inputs")
-        .set({ state: "acknowledged" })
+        .set({ state: "acknowledged", ...(line === undefined ? {} : { ack_line: line }) })
         .where("id", "=", id)
         .where("state", "in", ["delivered", "read"])
         .executeTakeFirst();

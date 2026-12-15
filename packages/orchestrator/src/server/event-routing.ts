@@ -111,6 +111,7 @@ export function routeEvent(event: DomainEvent): EventRoute {
     case "session.ended":
     case "session.activity":
     case "chat.message-posted":
+    case "units.changed":
       break;
   }
   return IGNORE;

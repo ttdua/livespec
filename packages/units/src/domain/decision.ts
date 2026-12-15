@@ -1,0 +1,80 @@
+import {
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type DomainEvent,
+  type RequestId,
+  type Result,
+  type UnitId,
+} from "@livespec/contracts";
+import type { ChangeInfo } from "./facts.ts";
+import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "./unit.ts";
+
+/** Work the service runs after the decision commits. */
+export type FollowUp =
+  | { readonly kind: "start-base"; readonly unit: string; readonly command: string }
+  | { readonly kind: "raise-stuck"; readonly unitId: UnitId; readonly rounds: number }
+  | {
+      readonly kind: "open-amendment";
+      readonly unitName: string;
+      readonly op: Amendment["op"];
+      readonly reason: string;
+      readonly unitId?: UnitId;
+      readonly requestId?: RequestId;
+    };
+
+/**
+ * What a decide function changed. `plan` is the next plan with its version
+ * already increased; `units` holds changed units only. The service adds the
+ * `units.changed` event.
+ */
+export type UnitsDecision = {
+  readonly plan?: UnitPlan;
+  readonly units: readonly Unit[];
+  readonly receipts: readonly Receipt[];
+  readonly amendments: readonly Amendment[];
+  readonly events: readonly DomainEvent[];
+  readonly followUps: readonly FollowUp[];
+};
+
+export type UnitsRefusal = DomainError<UnitsErrorCode>;
+export type Decided = Result<UnitsDecision, UnitsRefusal>;
+
+export const refuse = (
+  code: UnitsErrorCode,
+  message: string,
+  details?: Record<string, unknown>,
+): Result<never, UnitsRefusal> => err(domainError(code, message, details));
+
+export const decision = (patch: Partial<UnitsDecision> = {}): UnitsDecision => ({
+  units: [],
+  receipts: [],
+  amendments: [],
+  events: [],
+  followUps: [],
+  ...patch,
+});
+
+/** Nothing changed: no plan to save. */
+export const noChange = (): Decided => ok(decision());
+
+/** The next stored plan; every committed write increases the version by 1. */
+export const bump = (plan: UnitPlan, patch: Partial<Omit<UnitPlan, "version">> = {}): UnitPlan => ({
+  ...plan,
+  ...patch,
+  version: plan.version + 1,
+});
+
+export const withoutLock = ({ lock: _lock, ...rest }: UnitPlan): UnitPlan => rest;
+
+/** The first refusals every command shares: found, started, open, not paused. */
+export function requireActiveChange(
+  change: ChangeInfo | undefined,
+): Result<ChangeInfo, UnitsRefusal> {
+  if (!change) return refuse("change-not-found", "the change does not exist");
+  if (change.stage === "not-started") return refuse("not-started", "the change is not started");
+  if (change.stage === "closed") return refuse("change-closed", "the change is closed");
+  if (change.paused) return refuse("change-paused", "the change is paused");
+  return ok(change);
+}

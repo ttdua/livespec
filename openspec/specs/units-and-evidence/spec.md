@@ -1,0 +1,275 @@
+# units-and-evidence Specification
+
+## Purpose
+
+TBD
+
+## Requirements
+
+### Requirement: Units package
+The repository SHALL contain the workspace package `@livespec/units` at `packages/units`, following the workspace package conventions, with a root entry (domain types and decisions, service, ports, migrations, SQLite repository, item source), `@livespec/units/fakes` (in-memory repository and a fake of every port) and `@livespec/units/testing` (repository contract suite). Its runtime dependencies MUST be only `@livespec/contracts`, `@livespec/references` (for the item source types), `@livespec/store`, `kysely` and `valibot`; it MUST NOT import `@livespec/changes`, `@livespec/requests`, `@livespec/repo-git`, `@livespec/decider` or `@livespec/di`. Modules under `packages/units/src/domain/` MUST import only `@livespec/contracts` and other domain modules, and MUST NOT read the clock, generate ids or random values, hash, or call Bun or process APIs. Repository tests MUST enforce both rules.
+
+#### Scenario: Entries resolve
+- **WHEN** the repository tests import the root, `fakes` and `testing` entries
+- **THEN** each import succeeds and the package declares no runtime dependency outside the five allowed
+
+#### Scenario: Domain stays pure
+- **WHEN** the repository guard scans `packages/units/src/domain/`
+- **THEN** it finds no other import and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.` or `process.`
+
+### Requirement: Unit contract
+A unit SHALL have a name, the requirements it covers, the scenarios it covers, the files it touches, the names of the units it depends on, and exactly one `Verify` command line. The name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, be at most 41 characters, and be unique among the units of the change, dropped ones included. Covers MUST be non-empty and every covered requirement MUST be known to the change's spec, which is the living docs with the change's delta applied, so a requirement the delta removes is not known; every scenario MUST name a covered requirement and a scenario of that requirement; files MUST be non-empty relative paths without `..`; `Verify` MUST be one non-empty line; depends MUST name other units of the plan and MUST NOT form a cycle. A unit's digest SHALL be computed from its contract only (covers, scenarios, files, depends, `Verify`), so the same contract always has the same digest and difficulty, tags and build mode never change it.
+
+#### Scenario: Every invalid field is listed
+- **WHEN** a plan is written with a unit named `Form`, a unit with two `Verify` lines, a unit covering an unknown requirement and two units depending on each other
+- **THEN** the result is `invalid-plan` listing an issue at the name, the `Verify`, the covered requirement and the dependency cycle, and nothing is stored
+
+#### Scenario: Removed requirement cannot be covered
+- **WHEN** the change's delta removes requirement `Legacy login` and a plan is written with a unit covering it
+- **THEN** the result is `invalid-plan` with an issue at that unit's covered requirement
+
+#### Scenario: Classification does not change the digest
+- **WHEN** a unit's difficulty, tags and build mode are changed and its contract is not
+- **THEN** its digest is unchanged
+
+### Requirement: Unit classification
+Every unit SHALL have a difficulty (`low`, `medium`, `high`), tags (capability tags) and a build mode (`inline`, `subagent`) with who proposed it: `main-agent`, `decider`, `rules` or `user`. The tags SHALL be the given tags plus the tags inferred from the unit's files with the decider-rules inference table (`frontend`, `data`, `infrastructure`). A build mode given by the main agent SHALL stand with proposer `main-agent`; otherwise a rewritten unit whose build mode was set by `user` SHALL keep it, and for any other unit the `BuildModeAdvisor` port SHALL decide it and the proposer SHALL be the source it reports (`decider` or `rules`). `classify(changeId, unitName, { difficulty?, tags?, buildMode? })`, called for edits made on the Plan gate, SHALL replace the given fields, record proposer `user` when it sets the build mode, and SHALL be refused with `plan-locked` once the plan is locked and with `unit-not-found` for an unknown or dropped unit.
+
+#### Scenario: Proposer recorded
+- **WHEN** a plan of two units is written, one with build mode `inline` and one without, and the advisor fake answers `subagent` from `rules`
+- **THEN** the first unit has `inline` by `main-agent` and the second `subagent` by `rules`
+
+#### Scenario: Tags inferred from files
+- **WHEN** a unit with tags `[backend]` and files `web/Button.svelte` and `db/migrations/002.ts` is written
+- **THEN** its tags are `backend`, `frontend` and `data`
+
+#### Scenario: User edits the build mode
+- **WHEN** the user sets a unit's build mode to `inline` before the lock
+- **THEN** the unit has `inline` by `user` and its digest is unchanged, and a later `writePlan` that gives no build mode for it keeps `inline` by `user`
+
+### Requirement: Writing the plan
+`writePlan(changeId, units)` SHALL write the whole plan of a started, open, not paused change whose current phase is of kind `plan` and whose plan is unlocked; it MUST be refused with `change-not-found`, `not-started`, `change-closed`, `change-paused`, `wrong-phase` or `plan-locked` in those states, and with `invalid-plan` listing every issue when any unit is invalid. Units SHALL be matched to stored units by name, dropped ones included: a matched unit keeps its id and its receipts (a dropped one is restored), a new one gets a new id, and a stored unit left out SHALL be dropped. Units are never deleted. The plan SHALL record the change branch head as its base, and after commit SHALL start one `Verify` run on that base per unit not dropped.
+
+#### Scenario: Plan written in plan
+- **WHEN** a change in `plan` writes units `form` and `api`
+- **THEN** both are stored with ids, the plan's base is the change branch head, and two base runs were started on it
+
+#### Scenario: Plan outside a plan phase is refused
+- **WHEN** a change in `build` writes a plan
+- **THEN** the result is `wrong-phase` and nothing is stored
+
+#### Scenario: Rewrite keeps ids
+- **WHEN** a plan with `form` and `api` is written again with `form` changed and `api` left out
+- **THEN** `form` keeps its id with a new digest and `api` is dropped
+
+#### Scenario: Rewrite restores a dropped unit
+- **WHEN** the plan is written again with `form` and `api`
+- **THEN** `api` is restored with its earlier id
+
+### Requirement: Plan checks
+The service SHALL report, for a phase of kind `plan`, the issues of each core check the phase names, and only those: `units-format` (the plan has at least one unit and every stored unit is valid), `coverage` (every scenario of every requirement the change's delta adds or modifies is covered by a unit; a change without a delta has no gap), `unit-classification` (every unit has a difficulty, a build mode with a proposer and its inferred tags), `verify-red-on-base` and `size-limits`. Each issue SHALL carry the source `units`, a code, a message and the unit id as subject when it concerns one unit.
+
+#### Scenario: Coverage gap
+- **WHEN** the delta adds a requirement with scenarios `ok` and `expired` and the only unit covers `ok`
+- **THEN** `coverage` reports a `coverage-gap` issue naming the requirement and `expired`
+
+#### Scenario: Only named checks run
+- **WHEN** a phase of kind `plan` names only `units-format` and the plan has a coverage gap
+- **THEN** no coverage issue is reported
+
+### Requirement: Verify red on base
+`verify-red-on-base` SHALL require, for each unit not dropped, that its latest base run read from the Verify runs of the change (matched by unit name, the plan's base sha and the unit's current `Verify` command) finished `red`. A run that finished `green` SHALL report `green-on-base`; `cannot-run` SHALL report `base-run-cannot-run` and MUST NOT count as red; a run still running SHALL report `base-run-pending`; a unit without such a run SHALL report `base-run-missing`. Base runs are read from the runner, never stored with the unit. `checkBase(changeId)` SHALL start a new base run for every unit whose run is missing or could not run. The runs MUST NOT touch the change worktree.
+
+#### Scenario: Green on base fails the plan check
+- **WHEN** unit `api`'s `Verify` exits 0 on the base
+- **THEN** `verify-red-on-base` reports `green-on-base` for `api` and `nextPhase` from `plan` is refused with `phase-incomplete` listing it
+
+#### Scenario: Missing tool is not red
+- **WHEN** unit `form`'s base run cannot run with reason `not-found`
+- **THEN** the check reports `base-run-cannot-run` for `form`
+
+#### Scenario: Red on base passes
+- **WHEN** every unit's base run for its current digest finished `red`
+- **THEN** `verify-red-on-base` reports no issue
+
+### Requirement: Size limits
+When the change has a spec delta, `size-limits` SHALL report `too-many-units` when the plan has more units (dropped ones excluded) than the pinned pack's `limits.max_units` (8 when absent), and `too-many-capabilities` when the delta touches more capabilities than `limits.max_capabilities` (3 when absent); the capabilities a delta touches are the distinct capabilities of its capability operations and of the requirements its requirement operations add, modify or remove. It SHALL report nothing for a change without a spec delta, and nothing once `PlanGates` reports the gate of the current plan phase and iteration approved, which waives it.
+
+#### Scenario: Nine units with a delta
+- **WHEN** a change with a delta writes nine units under a pack without limits
+- **THEN** `size-limits` reports `too-many-units`
+
+#### Scenario: Fix without a spec change has no size limit
+- **WHEN** a change without a delta writes nine units
+- **THEN** `size-limits` reports nothing
+
+#### Scenario: Approved gate waives the limit
+- **WHEN** the Plan gate of the current iteration is approved for the nine-unit plan
+- **THEN** `size-limits` reports nothing
+
+### Requirement: Plan lock
+The plan SHALL lock when its change enters a phase after its plan phase: on `change.phase-entered` of a phase kind other than `specify` and `plan`, and, when that event was missed, on the next start, finish or amendment of the change. Locking SHALL record each unit's digest as its locked digest. A lock MUST refuse `writePlan` and classification edits with `plan-locked`. A return to a phase of kind `specify` or `plan` SHALL unlock the plan and keep every receipt; a unit whose contract is then rewritten gets a new digest, and receipts recorded for an earlier digest MUST NOT count for it.
+
+#### Scenario: Leaving plan locks it
+- **WHEN** a change moves from `plan` to `build`
+- **THEN** every unit's locked digest equals its digest and `writePlan` is refused with `plan-locked`
+
+#### Scenario: Missed event still locks
+- **WHEN** a change is in `build` with an unlocked plan because the `change.phase-entered` event was not handled, and a unit is started
+- **THEN** the plan is locked before the start is decided
+
+#### Scenario: Return unlocks
+- **WHEN** the same change returns to `plan` and rewrites unit `form`'s `Verify`
+- **THEN** the plan is unlocked, `form` has a new digest, and its earlier green receipt no longer makes it done
+
+### Requirement: Unit amendments
+After the lock, a change in a phase after its plan phase SHALL change its plan only through `requestAmendment` with an operation `edit` (a full replacement contract of an existing unit), `add` (a new unit with a name no unit of the change has) or `drop` (a unit not done), a reason and the asking session. An `edit` or `drop` of a stuck unit SHALL be allowed; it is the way out of a Stuck request answered `stop`, besides a return to an earlier phase. The whole resulting plan MUST pass the contract rules; dropping a done unit or a unit another remaining unit depends on, and a second pending amendment for the same unit name, MUST be refused with `invalid-amendment`. A valid amendment SHALL open one `amendment` request through the `UnitRequests` port, about the unit for an edit or a drop and about the change for an add, and store the amendment as pending, keyed by unit name. When that request is answered `approve`, the amendment SHALL be applied: an edit replaces the contract and its locked digest, an add creates a locked unit classified as in "Unit classification", a drop marks the unit dropped; an applied edit of a stuck unit SHALL restart its budget. Any other answer or a withdrawal SHALL record it rejected and change no unit.
+
+#### Scenario: Approved edit changes the lock
+- **WHEN** unit `form`'s `Verify` is amended in `build` and the amendment request is answered `approve`
+- **THEN** `form` has the new `Verify`, its locked digest equals its new digest, and its status is not done
+
+#### Scenario: Unapproved amendment changes nothing
+- **WHEN** an amendment to drop `api` is requested and the request is withdrawn
+- **THEN** `api` is still in the plan and the amendment is rejected
+
+#### Scenario: Dropping a dependency is refused
+- **WHEN** a drop of `api` is requested while `form` depends on `api`
+- **THEN** the result is `invalid-amendment` and no request is opened
+
+### Requirement: Start receipt
+`start(unitId)` SHALL be refused, checked in this order, with `change-not-found`, `not-started` or `change-closed`, `change-paused`, `wrong-phase` (the current phase is not of kind `build`; a unit reopened in a later phase is fixed after a return to the build phase), `plan-not-locked`, `unit-not-found`, `unit-dropped`, `unit-done`, `unit-running`, `unit-stuck`, `unit-blocked` (a dependency is not done) and, after the unit worktree is opened, `dirty-worktree` when it has uncommitted changes. Otherwise it SHALL run `Verify` in the unit worktree at its head and record a start receipt with that head sha, the run id, the outcome, the exit code and the redacted output tail. The first start for a digest MUST be `red`: `green` SHALL be refused with `green-at-start`. Any later start for the same digest (after a red finish, or of a reopened unit) SHALL record any outcome except `cannot-run`. `cannot-run` SHALL always be refused with `verify-cannot-run`, recording nothing.
+
+#### Scenario: Red start is recorded
+- **WHEN** unit `form` is ready, its worktree is clean and its `Verify` exits 1
+- **THEN** a start receipt with the unit worktree head and exit 1 is recorded and `form` is `running`
+
+#### Scenario: Green at start is refused
+- **WHEN** unit `form`'s `Verify` exits 0 at its first start
+- **THEN** the result is `green-at-start` and no receipt is recorded
+
+#### Scenario: Dependency not done
+- **WHEN** `form` depends on `api` and `api` is not done
+- **THEN** starting `form` is refused with `unit-blocked`
+
+#### Scenario: Restart after a red finish
+- **WHEN** `form` finished red and is started again while its `Verify` exits 0 at the unit worktree head
+- **THEN** a start receipt is recorded and `form` is `running`
+
+#### Scenario: Start outside build
+- **WHEN** a change in `review` starts a reopened unit
+- **THEN** the result is `wrong-phase`
+
+### Requirement: Clean worktree and unit trailer
+`finish(unitId)` SHALL be refused, before any `Verify` run and without counting a round, checked in this order, with the refusals of `start` up to `unit-dropped`, then `unit-stuck`, `unit-not-running` for a unit without a start receipt after its last finish, `dirty-worktree` when the unit worktree or the change worktree has uncommitted changes, `no-commits` when the unit worktree head is still the start sha, and `missing-trailer` when a non-merge commit on the first-parent chain from the start sha to the head lacks the trailer `Livespec-Unit: <change>/<unit>` or names another unit; that refusal SHALL name each such commit by short sha and the expected trailer. Merge commits SHALL be exempt, and commits a merge brings in SHALL NOT be checked or recorded as the unit's commits; a range holding only a merge (as after merging the change branch into the unit worktree to resolve a conflict) is not `no-commits`.
+
+#### Scenario: Finishing with uncommitted changes is refused
+- **WHEN** unit `form` is running and its worktree has an uncommitted file
+- **THEN** `finish` is refused with `dirty-worktree`, `Verify` is not run, and no round is counted
+
+#### Scenario: Missing trailer
+- **WHEN** `form`'s second commit `9f3e2a1` has no trailer
+- **THEN** `finish` is refused with `missing-trailer` naming `9f3e2a1` and `Livespec-Unit: add-login/form`
+
+#### Scenario: Merged-in commits are not the unit's
+- **WHEN** `form`'s range holds a merge of the change branch that brought commits without trailers, and every other commit has the trailer
+- **THEN** `finish` is not refused for trailers and the receipt lists only `form`'s own commits
+
+#### Scenario: Conflict resolved by a merge only
+- **WHEN** `form`'s previous finish was red with a merge conflict, it is started again, and its only new commit merges the change branch into the unit worktree
+- **THEN** `finish` is not refused, runs `Verify`, and merges `form` into the change branch
+
+### Requirement: Finish receipt and unit merge
+After the finish checks pass, the service SHALL run `Verify` in the unit worktree. `cannot-run` SHALL be refused with `verify-cannot-run` and SHALL NOT count a round. A `green` unit run SHALL trigger the unit merge: merge the unit branch into the change branch (skipped when the unit head is already an ancestor of the change branch head, as after a merge whose receipt was never recorded; the receipt then records the unit head as its merge commit), run `Verify` in the change worktree, and remove the unit worktree when that run is green. A merge commit stays on the change branch when the change run is red. The service SHALL record one finish receipt with the round number, the unit head sha, the unit's commits oldest first, the unit run (id, outcome, exit code, redacted output tail) and, when attempted, the merge result (merge commit sha, or the conflicting paths) and the change run. The receipt outcome SHALL be `green` only when the unit run, the merge and the change run are all green, and `red` otherwise. Receipts MUST NOT be changed or deleted.
+
+#### Scenario: Green finish merges the unit
+- **WHEN** running unit `form` with clean, trailered commits finishes with `Verify` exiting 0 in the unit worktree and in the change worktree
+- **THEN** a green receipt is recorded, the change branch head is the merge commit `Merge unit add-login--form`, and the unit worktree is removed
+
+#### Scenario: Merge conflict is a red round
+- **WHEN** `form`'s green unit run is followed by a merge conflict on `x.ts`
+- **THEN** a red receipt naming `x.ts` is recorded, the change branch is unchanged, and the unit worktree is kept
+
+#### Scenario: Red finish
+- **WHEN** `form`'s `Verify` exits 1 in the unit worktree at finish
+- **THEN** a red receipt is recorded, no merge is attempted, and `form` is not done
+
+### Requirement: Attempt events
+Every finish receipt SHALL publish, after commit, `unit.attempt-finished` with the change id, the unit id, the round number within the unit's current budget (it restarts at 1 after a budget restart and does not restart when the digest changes) and the receipt outcome, all set by the application from its own records. A refused finish MUST publish nothing.
+
+#### Scenario: Rounds numbered from 1
+- **WHEN** `form` finishes red and then green
+- **THEN** two `unit.attempt-finished` events are published with rounds 1 and 2 and outcomes `red` and `green`
+
+### Requirement: Fix-loop budget
+Each unit SHALL have a budget of fix rounds equal to the pinned pack's `loops.fix_rounds`, or 5 when absent; one round is one finish receipt, whether it fixes a failed `Verify` or a review finding. When a finish uses the last round and the unit is not done, the service SHALL raise one Stuck request about the unit through the `UnitRequests` port (idempotent per unit and budget), and the unit SHALL be `stuck`; its start and finish MUST be refused with `unit-stuck`. When that Stuck request is answered `continue`, the budget SHALL restart from the next finish; any other answer or a withdrawal MUST keep the unit stuck until an approved amendment edits or drops it (see "Unit amendments").
+
+#### Scenario: Five red rounds raise Stuck
+- **WHEN** a unit of a pack without `fix_rounds` finishes red five times
+- **THEN** one Stuck request is raised for it, it is `stuck`, and a sixth `start` is refused with `unit-stuck`
+
+#### Scenario: Continue restarts the budget
+- **WHEN** the Stuck request is answered `continue` and the unit finishes red once more
+- **THEN** the unit is not stuck and that receipt is round 1 of the new budget
+
+### Requirement: Derived unit status
+A unit's status SHALL be derived, never set, from its receipts, the lock, its dependencies and its review state read through the `UnitReviews` port, as the first that applies: `done` (its latest finish receipt for the current locked digest is green with a merge commit, its latest review round is clean or none ran, and none of its findings is open), `stuck` (budget used and not done), `running` (a start receipt after its last finish receipt), `reopened` (a green merged finish receipt for the current digest exists but it is not done), `blocked` (plan not locked, or a dependency not done) and `ready`. A status SHALL carry the reasons that produced it.
+
+#### Scenario: Done needs a merged green receipt
+- **WHEN** unit `form` has a red receipt only, and unit `api` has a green receipt whose merge commit is on the change branch
+- **THEN** `form` is not done and `api` is `done`
+
+#### Scenario: Open finding of any severity keeps a unit from done
+- **WHEN** `api` has a green merged receipt and the reviews fake reports one open `nit` finding on it
+- **THEN** `api` is `reopened` with reason `open-findings`
+
+#### Scenario: Fix of a finding is a round
+- **WHEN** the reopened `api` is started, fixed with a trailered commit and finished green, and the reviews fake then reports its findings closed and its latest round clean
+- **THEN** the receipt is the next round of `api`'s budget and `api` is `done`
+
+#### Scenario: Reopened unit being fixed is running
+- **WHEN** the reopened `api` is started
+- **THEN** `api` is `running`, and after a red finish it is `reopened` again
+
+### Requirement: Every unit done before leaving build
+For a phase of kind `build`, `review` or `ship`, the service SHALL report a `unit-not-done` issue for every unit not dropped whose status is not `done`, and a `unit-not-merged` issue for every done unit whose merge commit is not an ancestor of the change branch head. The composition SHALL bind these issues and the plan checks as one `PhaseExitCheck` of `nextPhase`.
+
+#### Scenario: Build exit waits for every unit
+- **WHEN** a change in `build` has `form` done and `api` running and calls `nextPhase`
+- **THEN** the result is `phase-incomplete` listing `unit-not-done` for `api`
+
+#### Scenario: Rewritten change branch is caught
+- **WHEN** `form` is done and the change branch is reset to a commit before `form`'s merge commit
+- **THEN** the build exit issues list `unit-not-merged` for `form`
+
+### Requirement: Unit list read
+`listUnits(changeId)` SHALL return, in one call, the plan (base, lock, version, budget) and every unit in plan order, dropped ones included, each with its contract, classification and proposer, digest and locked digest, status and reasons, current round and budget, every receipt, its base run outcome and pending amendment, plus the coverage matrix of the delta's requirements and scenarios with its gaps. It MUST make the same number of `UnitRepository` calls and call each foreign port at most once, whatever the number of units; an unknown change SHALL return an empty plan.
+
+#### Scenario: One call, every unit
+- **WHEN** a plan has 1 unit and then 20 units and `listUnits` is called each time
+- **THEN** each unit carries its status, receipts and coverage, and both calls make the same number of repository queries and port calls
+
+### Requirement: Units changed event
+Every transaction that writes a change's units (plan write, classification edit, lock, unlock, receipt, amendment, Stuck request id, budget restart) SHALL write in one transaction and increase the plan version by 1 and publish `units.changed` with the change id and the new version after commit. A refused command MUST NOT change the version or publish.
+
+#### Scenario: Write publishes the version
+- **WHEN** a plan is written in `plan`, the change moves to `build` and a unit starts
+- **THEN** three `units.changed` events with versions 1 (write), 2 (lock) and 3 (start) are published
+
+### Requirement: Unit reference items
+The package SHALL provide an item source of kind `unit` for the reference index that handles `units.changed` and indexes every unit of the change (units are never deleted) with its version, its name as title, its `Verify` and files as text, its state (`active` or `dropped`) and the open flag set while it is not dropped.
+
+#### Scenario: Dropped unit is indexed closed
+- **WHEN** an approved amendment drops unit `api`
+- **THEN** the index has `api` with state `dropped` and the open flag false
+
+### Requirement: Units persistence and tracing
+Plans, units, receipts and amendments SHALL be stored in the shared SQLite database through the migration set `units`, with optimistic concurrency on the plan version (a plain command that loses the race is re-decided once; a start or finish re-decides its record up to 3 times without repeating its Verify runs or merge), and events SHALL be published only after commit. The `fakes` entry's in-memory repository and the SQLite repository SHALL pass the same repository contract suite. Every command and read SHALL run in a span `units.<name>` with `change.id` and, when known, `unit.id`; a refused command SHALL set `error.code`. Logs MUST carry ids and codes only, never a `Verify` command or its output.
+
+#### Scenario: Restart keeps the evidence
+- **WHEN** a unit finishes green, the store is closed and reopened by a new service
+- **THEN** the plan, the lock, the unit and its receipts are read back unchanged
+
+#### Scenario: Refused finish is traced
+- **WHEN** `finish` is refused with `dirty-worktree`
+- **THEN** the span `units.finish` has `change.id`, `unit.id` and `error.code` `dirty-worktree`

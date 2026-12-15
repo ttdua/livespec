@@ -10,4 +10,9 @@ describe("@livespec/mcp entries", () => {
   test("testing entry is importable", async () => {
     expect(await import("@livespec/mcp/testing")).toBeDefined();
   });
+  test("Shaping agent tools and their fakes resolve", async () => {
+    expect(typeof (await import("@livespec/mcp")).createShapingAgentTools).toBe("function");
+    const testing = await import("@livespec/mcp/testing");
+    expect(typeof testing.createInMemoryShapingAgentPorts).toBe("function");
+  });
 });

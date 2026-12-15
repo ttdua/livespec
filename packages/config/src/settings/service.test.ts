@@ -44,6 +44,7 @@ describe("settings service", () => {
       ["logs", "telemetry.logs"],
       ["level", "log.level"],
       ["teaConfig", "forge.tea_config"],
+      ["desktop", "notifications.desktop"],
     ]);
     expect(
       Object.values(view)

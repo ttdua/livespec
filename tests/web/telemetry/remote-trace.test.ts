@@ -37,6 +37,18 @@ type Span = Readonly<Record<string, unknown>>;
 const spansOf = (payload: Record<string, unknown>): Span[] =>
   arrayAt(payload, "spans").filter(isRecord);
 const transactions = (items: Item[]) => items.filter((i) => i.type === "transaction");
+/**
+ * What the remote layer recorded: every transaction without its sub-spans, plus the sub-spans of
+ * the request and remote layers (`http.server*`). Domain spans (`requests.*`) are left out.
+ */
+const remoteLayerOf = (items: Item[]): string =>
+  transactions(items)
+    .flatMap((i) => [
+      { ...i.payload, spans: undefined },
+      ...spansOf(i.payload).filter((s) => String(s.op).startsWith("http.server")),
+    ])
+    .map((record) => JSON.stringify(record))
+    .join("\n");
 const requestTransaction = (items: Item[], name: string) =>
   transactions(items).find((i) => i.payload.transaction === name);
 
@@ -139,9 +151,13 @@ test("remote calls and live streams reach the ingest under their function names"
       (HOLD_MS * 0.8) / 1000,
     );
 
-    // Arguments never reach the ingest, in clear or as the encoded payload.
+    // Arguments never reach the ingest as the encoded payload. The remote layer never records the
+    // argument ("Remote call spans" / "Argument never recorded", observability), but a domain span
+    // `requests.<name>` carries the project id by design ("Requests are stored and traced").
     const raw = envelopes.map((e) => e.raw).join("\n");
-    expect(raw).not.toContain(PROJECT);
+    expect(remoteLayerOf(items)).not.toContain(PROJECT);
+    const logItems = items.filter((i) => i.type === "log").map((i) => JSON.stringify(i.payload));
+    expect(logItems.join("\n")).not.toContain(PROJECT);
     expect(raw).not.toContain(live.searchParams.get("payload") ?? "<none>");
     expect(raw).not.toContain(String(BAD_ARGUMENT));
 

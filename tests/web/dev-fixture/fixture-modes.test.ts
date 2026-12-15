@@ -3,9 +3,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { safeParse } from "valibot";
+import { idOf } from "@livespec/contracts";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
+import { createPhaseTimer, type PhaseTimer } from "./support.ts";
+import {
+  setDevComposer,
+  resetAppScopeForTest,
+} from "../../../apps/web/src/lib/server/composition/app-scope.ts";
+import { seedBoardScenario } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed.ts";
+import { boardSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed-ports.ts";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   devFixtureAdapters,
@@ -19,6 +27,8 @@ import {
 } from "../../../apps/web/src/lib/features/dev-fixture/schemas/seed.ts";
 import {
   AppSettingsToken,
+  BoardToken,
+  ChangesToken,
   GitToken,
   GiteaForgeFactoryToken,
   GithubForgeFactoryToken,
@@ -32,17 +42,52 @@ import {
 
 let dir = "";
 let app: Scope | undefined;
+/** Set by the compose-heavy tests: a run over 1 s logs its phases, so a CI timeout names the slow one (#198). */
+let timing: { readonly name: string; readonly timer: PhaseTimer } | undefined;
+const timePhases = (name: string): PhaseTimer => {
+  const timer = createPhaseTimer({ thresholdMs: 1000 });
+  timing = { name, timer };
+  return timer;
+};
+/** Generous against a loaded CI runner; a real hang still fails, with its phases logged. */
+const COMPOSE_HEAVY_TIMEOUT_MS = 10_000;
+
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "livespec-fixture-"));
 });
 afterEach(async () => {
-  await app?.dispose();
-  app = undefined;
-  await rm(dir, { recursive: true, force: true });
+  const current = timing;
+  timing = undefined;
+  try {
+    current?.timer.mark("afterEach: dispose");
+    await app?.dispose();
+    app = undefined;
+    current?.timer.mark("afterEach: rm");
+    await rm(dir, { recursive: true, force: true });
+  } finally {
+    const slow = current?.timer.report();
+    if (slow !== undefined) console.warn(`slow phases of "${current?.name}": ${slow}`);
+  }
 });
 
 const config = () =>
   testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "livespec.db") } });
+
+const boardSeams = ({
+  mainSessions,
+  statusSignals,
+  shapingSignals,
+  gateStatus,
+  unitsExitCheck,
+  decorateBoardService,
+}: ReturnType<typeof devFixtureAdapters>) => ({
+  ...(mainSessions === undefined ? {} : { mainSessions }),
+  ...(statusSignals === undefined ? {} : { statusSignals }),
+  ...(shapingSignals === undefined ? {} : { shapingSignals }),
+  ...(gateStatus === undefined ? {} : { gateStatus }),
+  ...(unitsExitCheck === undefined ? {} : { unitsExitCheck }),
+  ...(decorateBoardService === undefined ? {} : { decorateBoardService }),
+});
 
 async function composeWith(env: Record<string, string>): Promise<Scope> {
   const adapters = devFixtureAdapters(env);
@@ -53,7 +98,11 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     home: "/home/u",
     env: {},
     keychain: new InMemoryKeychain(),
-    ui: { dialogItemSources, attention },
+    ui: {
+      dialogItemSources,
+      ...(attention === undefined ? {} : { attention }),
+      ...boardSeams(adapters),
+    },
     ...(forge === undefined ? {} : { forge }),
     ...(forgeFactories === undefined ? {} : { forgeFactories }),
     ...(git === undefined ? {} : { git }),
@@ -75,12 +124,8 @@ const wait = async (probe: () => boolean | Promise<boolean>): Promise<void> => {
 describe("fixture modes", () => {
   test("flag off: only the dialog and usage fixtures, no adapter override", () => {
     const adapters = devFixtureAdapters({});
-    expect(Object.keys(adapters).toSorted()).toEqual([
-      "attention",
-      "decorateUsageReports",
-      "dialogItemSources",
-    ]);
-    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(3);
+    expect(Object.keys(adapters).toSorted()).toEqual(["decorateUsageReports", "dialogItemSources"]);
+    expect(Object.keys(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "0" })).length).toBe(2);
   });
 
   test("flag off: the composed app binds the real forge factories and git", async () => {
@@ -118,18 +163,25 @@ describe("fixture modes", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
       "attention",
+      "decorateBoardService",
       "decorateSettingsServices",
       "decorateUsageReports",
       "dialogItemSources",
       "environment",
       "forge",
       "forgeFactories",
+      "gateStatus",
       "git",
       "holderSources",
+      "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "shapingSignals",
       "skillFolderRoots",
       "specInit",
+      "statusSignals",
+      "unitsExitCheck",
+      "waitingRequests",
       "wrapProjects",
     ]);
   });
@@ -142,63 +194,76 @@ describe("fixture modes", () => {
     fixtureHandles().environment.reset();
   });
 
-  test("flag on: seeds drive the composed app and reset restores the fresh state", async () => {
-    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
-    const handles = fixtureHandles();
-    await resetFixtureState(scope, handles);
+  test(
+    "flag on: seeds drive the composed app and reset restores the fresh state",
+    async () => {
+      const phase = timePhases("seeds drive the composed app").mark;
+      phase("compose");
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      const handles = fixtureHandles();
+      phase("first reset");
+      await resetFixtureState(scope, handles);
+      phase("connect");
 
-    expect(await scope.resolve(EnvironmentProbeToken).gitVersion()).toBe("git version 2.45.1");
-    handles.forge.seedAccounts({ github: ["bob"], gitea: [] });
-    const ref = "github:github.com:bob";
-    const view = scope.resolve(ConnectionsViewToken);
-    const connected = await view.connect(ref);
-    expect(connected.ok).toBe(true);
-    handles.models.add("anthropic/claude-opus-5");
-    const model = await scope
-      .resolve(ModelPoolsToken)
-      .addOrchestratorModel("anthropic/claude-opus-5");
-    expect(model.ok).toBe(true);
-    for (const url of handles.forge.addRepositories(ref, [{ name: "acme/api" }])) {
-      handles.git.know(url);
-    }
-    handles.git.setBehaviour("pause-at:40");
+      expect(await scope.resolve(EnvironmentProbeToken).gitVersion()).toBe("git version 2.45.1");
+      handles.forge.seedAccounts({ github: ["bob"], gitea: [] });
+      const ref = "github:github.com:bob";
+      const view = scope.resolve(ConnectionsViewToken);
+      const connected = await view.connect(ref);
+      expect(connected.ok).toBe(true);
+      phase("add model");
+      handles.models.add("anthropic/claude-opus-5");
+      const model = await scope
+        .resolve(ModelPoolsToken)
+        .addOrchestratorModel("anthropic/claude-opus-5");
+      expect(model.ok).toBe(true);
+      for (const url of handles.forge.addRepositories(ref, [{ name: "acme/api" }])) {
+        handles.git.know(url);
+      }
+      handles.git.setBehaviour("pause-at:40");
 
-    const found = await scope
-      .resolve(RepositorySearchToken)
-      .search({ connection: ref, text: "api" });
-    expect(found.ok && found.value.length).toBe(1);
-    const added = await scope.resolve(ProjectsToken).add({
-      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
-      integrationBranch: "main",
-      connection: ref,
-      orchestratorModel: { agentId: "pi-ai", modelId: "anthropic/claude-opus-5" },
-    });
-    expect(added.ok).toBe(true);
-    if (!added.ok) return;
-    const connection = (await view.list()).connections.find((c) => c.ref === ref);
-    if (connection === undefined) throw new Error("connection vanished");
-    const jobs = scope.resolve(CloneJobsToken);
-    jobs.start(added.value, connection);
-    await wait(() => jobs.state(added.value.id)?.percent === 40);
-    expect(handles.counters.snapshot().tokenReads).toBeGreaterThan(0);
+      phase("search and add project");
+      const found = await scope
+        .resolve(RepositorySearchToken)
+        .search({ connection: ref, text: "api" });
+      expect(found.ok && found.value.length).toBe(1);
+      const added = await scope.resolve(ProjectsToken).add({
+        repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+        integrationBranch: "main",
+        connection: ref,
+        orchestratorModel: { agentId: "pi-ai", modelId: "anthropic/claude-opus-5" },
+      });
+      expect(added.ok).toBe(true);
+      if (!added.ok) return;
+      const connection = (await view.list()).connections.find((c) => c.ref === ref);
+      if (connection === undefined) throw new Error("connection vanished");
+      const jobs = scope.resolve(CloneJobsToken);
+      phase("clone to 40%");
+      jobs.start(added.value, connection);
+      await wait(() => jobs.state(added.value.id)?.percent === 40);
+      expect(handles.counters.snapshot().tokenReads).toBeGreaterThan(0);
 
-    await resetFixtureState(scope, handles);
-    expect(handles.counters.snapshot()).toEqual({
-      ghCalls: 0,
-      scopeChecks: 0,
-      tokenReads: 0,
-      projectLists: 0,
-    });
+      phase("second reset");
+      await resetFixtureState(scope, handles);
+      phase("fresh-state checks");
+      expect(handles.counters.snapshot()).toEqual({
+        ghCalls: 0,
+        scopeChecks: 0,
+        tokenReads: 0,
+        projectLists: 0,
+      });
 
-    expect(jobs.state(added.value.id)).toBeUndefined();
-    expect(await scope.resolve(ProjectsToken).list()).toEqual([]);
-    expect(await scope.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
-    expect((await view.list()).connections).toEqual([]);
-    expect((await view.accounts()).accounts).toEqual([]);
-    expect((await scope.resolve(AppSettingsToken).get()).value.projectsRoot).toBe(
-      "/home/u/ls_projects",
-    );
-  });
+      expect(jobs.state(added.value.id)).toBeUndefined();
+      expect(await scope.resolve(ProjectsToken).list()).toEqual([]);
+      expect(await scope.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
+      expect((await view.list()).connections).toEqual([]);
+      expect((await view.accounts()).accounts).toEqual([]);
+      expect((await scope.resolve(AppSettingsToken).get()).value.projectsRoot).toBe(
+        "/home/u/ls_projects",
+      );
+    },
+    COMPOSE_HEAVY_TIMEOUT_MS,
+  );
 
   test("projectLists counts ProjectService.list calls", async () => {
     const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
@@ -208,4 +273,49 @@ describe("fixture modes", () => {
     await scope.resolve(ProjectsToken).list();
     expect(handles.counters.snapshot().projectLists).toBe(2);
   });
+
+  test(
+    "flag on: seedBoard drives the real services, counts reads and reset clears the board",
+    async () => {
+      const phase = timePhases("seedBoard drives the real services").mark;
+      phase("compose");
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      const handles = fixtureHandles();
+      setDevComposer(async () => scope);
+      phase("first reset");
+      await resetFixtureState(scope, handles);
+      phase("seed missing-pack");
+      const seeded = await seedBoardScenario(boardSeedPorts(scope, handles), {
+        scenario: "missing-pack",
+      });
+      const board = scope.resolve(BoardToken);
+      expect(
+        (await board.read(seeded.projectId)).changes.flatMap((g) => g.rows).map((r) => r.name),
+      ).toEqual(["per-ip-cap"]);
+      expect(handles.board.current?.calls()).toEqual({ reads: 1, versions: 0 });
+      phase("seed flow-order");
+      const flow = await seedBoardScenario(boardSeedPorts(scope, handles), {
+        scenario: "flow-order",
+      });
+      const labels = (await board.read(flow.projectId)).changes.map((g) => g.label);
+      expect(labels).toEqual(["Not started", "Define", "Build", "Closed"]);
+      phase("seed the other scenarios");
+      for (const scenario of ["reasons", "shapings", "actions", "ordering", "count"] as const) {
+        await seedBoardScenario(boardSeedPorts(scope, handles), { scenario, count: 3 });
+      }
+      await handles.signals.set({
+        projectId: flow.projectId,
+        changeId: idOf("change", flow.ids["auth-refresh"] ?? ""),
+        reasons: [{ code: "open-request" }],
+      });
+      expect((await handles.signals.changes.signals(flow.projectId)).size).toBe(1);
+      phase("second reset");
+      await resetFixtureState(scope, handles);
+      phase("cleared-board checks");
+      expect((await handles.signals.changes.signals(flow.projectId)).size).toBe(0);
+      expect(await scope.resolve(ChangesToken).listChanges(flow.projectId)).toEqual([]);
+      resetAppScopeForTest();
+    },
+    COMPOSE_HEAVY_TIMEOUT_MS,
+  );
 });
