@@ -9,12 +9,12 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `apps/web/src/lib/features/notifications/domain/`: `newly-waiting.ts` (`<id>#<round>` keys, `newlyWaiting(seen, rows)`), `link.ts` (`notificationLink(origin, projectId, ref)`), `escape.ts` (markup escape for `notify-send`); `bun test` under `tests/web/notifications/`
-- [ ] 2.2 `server/ports.ts` (`WaitingRequests`, `DesktopNotifier`, `DesktopNotification`), `server/system-problems.ts` (`SystemProblemFeed`, `noSystemProblems`, `InMemorySystemProblems`), `server/browser-feeds.ts` (per-project listener count) with tests
-- [ ] 2.3 `server/desktop-notifier.ts`: `osascriptNotifier`, `notifySendNotifier`, `unsupportedNotifier`, `silentNotifier` over an injected command runner and `openBrowser`; tests for every macOS, Linux and fail-quietly scenario with a fake runner and a capturing `Logger`
-- [ ] 2.4 `server/request-notifier.ts`, `server/problem-notifier.ts` and `server/desktop-notifications.ts` composing them: the desktop notification service (start seeding per project, per-project serial processing, feed suppression with `seen` update, system problems by `<projectId>/<key>`, origin lookup, `stop()`); tests on `InMemoryEventBus` for "Only answers needed notify", "Nothing else notifies", "No double notification with an open tab" and "Blocking system problems"
-- [ ] 2.5 `server/newly-waiting-feed.ts`: async generator for the live feed (baseline, first `[]`, cumulative list of newly waiting rows, one read per project event, register/unregister in `BrowserFeeds`, abort) with tests for the "Newly-waiting live feed" scenarios except 404
-- [ ] 2.6 `server/attention.ts`: `waitingAttention(waiting)` implementing the shell's `AttentionSource` by count; `features/notifications/index.ts` exports for client-safe items only
+- [x] 2.1 `apps/web/src/lib/features/notifications/domain/`: `newly-waiting.ts` (`<id>#<round>` keys, `newlyWaiting(seen, rows)`), `link.ts` (`notificationLink(origin, projectId, ref)`), `escape.ts` (markup escape for `notify-send`); `bun test` under `tests/web/notifications/`
+- [x] 2.2 `server/ports.ts` (`WaitingRequests`, `DesktopNotifier`, `DesktopNotification`), `server/system-problems.ts` (`SystemProblemFeed`, `noSystemProblems`, `InMemorySystemProblems`), `server/browser-feeds.ts` (per-project listener count) with tests
+- [x] 2.3 `server/desktop-notifier.ts`: `osascriptNotifier`, `notifySendNotifier`, `unsupportedNotifier`, `silentNotifier` over an injected command runner and `openBrowser`; tests for every macOS, Linux and fail-quietly scenario with a fake runner and a capturing `Logger`
+- [x] 2.4 `server/request-notifier.ts`, `server/problem-notifier.ts` and `server/desktop-notifications.ts` composing them: the desktop notification service (start seeding per project, per-project serial processing, feed suppression with `seen` update, system problems by `<projectId>/<key>`, origin lookup, `stop()`); tests on `InMemoryEventBus` for "Only answers needed notify", "Nothing else notifies", "No double notification with an open tab" and "Blocking system problems"
+- [x] 2.5 `server/newly-waiting-feed.ts`: async generator for the live feed (baseline, first `[]`, cumulative list of newly waiting rows, one read per project event, register/unregister in `BrowserFeeds`, abort) with tests for the "Newly-waiting live feed" scenarios except 404
+- [x] 2.6 `server/attention.ts`: `waitingAttention(waiting)` implementing the shell's `AttentionSource` by count; `features/notifications/index.ts` exports for client-safe items only
 
 ## 3. Waiting-for-you badge listens to every request event
 
