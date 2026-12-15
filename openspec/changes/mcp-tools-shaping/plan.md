@@ -62,8 +62,9 @@
 | `ShapingAgentPorts` | new | `{ states: ShapingStates; writes: ShapingWrites; questions: ShapingQuestions; scouts: ScoutSessions; acknowledgements: MessageAcknowledgements }` | yes |
 | `createShapingAgentTools` | new | `(ports: ShapingAgentPorts) => readonly AnyTool[]` | yes |
 | `checkShapingState` (`packages/mcp/src/tools/shaping-state.ts`) | new | `(states: ShapingStates, binding: SessionBinding, opts: { allowInReview: boolean }) => Promise<Result<ShapingId, { message: string }>>` | yes (root export) |
-| `createInMemoryShapingAgentPorts` (`@livespec/mcp/testing`) | new | `() => ShapingAgentPorts & { setState(id, view): void; calls: { findings: FindingInput[][]; briefs: BriefInput[]; progress: string[]; questions: QuestionInput[]; scouts: unknown[]; acks: { session: SessionId; line: string }[] }; refuseNext(port: "findings" \| "brief" \| "progress" \| "question" \| "scout" \| "ack", error: PortError): void }` | yes |
+| `createInMemoryShapingAgentPorts` (`@livespec/mcp/testing`) | new | `() => ShapingAgentPorts & { setState(id, view): void; calls: { findings: FindingInput[][]; briefs: BriefInput[]; progress: string[]; questions: QuestionInput[]; scouts: ScoutStart[]; acks: { session: SessionId; line: string }[] }; refuseNext(port: "findings" \| "brief" \| "progress" \| "question" \| "scout" \| "ack", error: PortError): void }` | yes |
 | Tool argument schemas | new | see Task 5, step 3 | yes (MCP surface) |
+| `ScoutStart`, `FindingEvidenceInput`, `ProposedChangeInput`, `AmendmentInput`, `QuestionOptionInput` | new (apply deviation, internal) | named aliases of the inline shapes above, structure unchanged; `ScoutStart` = the `ScoutSessions.start` argument. Reason: readability and typed fake recordings (`calls.scouts`) | yes (exported names) |
 | `shapingAgentPortsOf` (`apps/web/src/lib/server/composition/shaping-agent-adapters.ts`) | new | `(r: Resolver) => ShapingAgentPorts` | no |
 | `openRequestShapingSignals` (same file) | new | `(requests: Pick<RequestsService, "listWaiting">) => ShapingSignals` | no |
 
