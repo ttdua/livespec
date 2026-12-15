@@ -9,10 +9,11 @@ import {
   type ShapingId,
 } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
-import { DeciderListToken } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { Scope } from "@livespec/di";
 import type { ProjectService } from "@livespec/projects";
 import {
+  AppSettingsToken,
+  DeciderListToken,
   EventBusToken,
   McpOriginToken,
   ProjectsToken,
@@ -169,9 +170,7 @@ describe("Shaping sessions composition", () => {
 
   test("queued Shaping gets its session on activation", async () => {
     const { app, projectId } = await seeded();
-    const settings = app.resolve(
-      (await import("../../../apps/web/src/lib/server/composition/tokens.ts")).AppSettingsToken,
-    );
+    const settings = app.resolve(AppSettingsToken);
     const current = await settings.get();
     const lowered = await settings.change(current.version, { limits: { shapingSessions: 1 } });
     if (!lowered.ok) throw new Error(lowered.error.code);

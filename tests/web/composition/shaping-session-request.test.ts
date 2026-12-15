@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { domainError, err, idOf, ok } from "@livespec/contracts";
+import { domainError, err, idOf, ok, type Logger } from "@livespec/contracts";
 import { noopLogger } from "@livespec/contracts/fakes";
 import { workBrief } from "@livespec/decider";
 import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
+import { recordingLogger } from "@livespec/session-pool/testing";
 import type { ShapingDetail } from "@livespec/shapings";
 import {
   shapingContextText,
@@ -55,7 +56,11 @@ const detail = (over: Partial<ShapingDetail> = {}): ShapingDetail => ({
   ...over,
 });
 
-function sourceFor(found: ShapingDetail | undefined, projectFails = false) {
+function sourceFor(
+  found: ShapingDetail | undefined,
+  projectFails = false,
+  logger: Logger = noopLogger,
+) {
   return shapingSessionSource({
     shapings: {
       get: async () =>
@@ -65,14 +70,16 @@ function sourceFor(found: ShapingDetail | undefined, projectFails = false) {
       get: async () =>
         projectFails ? err(domainError("project-not-found", "no project")) : ok(project),
     },
-    logger: noopLogger,
+    logger,
   });
 }
 
 describe("shapingSessionSource", () => {
   test("request from an active Shaping", async () => {
     const out = await sourceFor(detail()).read(SHAPING, 2);
-    expect(out?.request).toMatchObject({
+    const { brief, ...rest } = out?.request ?? {};
+    expect(brief?.kind).toBe("shaping");
+    expect(rest).toEqual({
       projectId: PROJECT,
       subject: { kind: "shaping", id: SHAPING },
       role: "shaping",
@@ -81,8 +88,18 @@ describe("shapingSessionSource", () => {
       generation: 2,
       taskId: `shaping:${SHAPING}`,
     });
-    expect(out?.request).not.toHaveProperty("pack");
-    expect(out?.request).not.toHaveProperty("priority");
+  });
+
+  test("a failed project lookup logs ids and the code only", async () => {
+    const logger = recordingLogger();
+    expect(await sourceFor(detail(), true, logger).read(SHAPING, 1)).toBeUndefined();
+    expect(logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "shaping project not read",
+        fields: { shapingId: SHAPING, code: "project-not-found" },
+      },
+    ]);
   });
 
   test("shaping without tags", async () => {
