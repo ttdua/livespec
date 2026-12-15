@@ -7,7 +7,7 @@
 
 **Change**: `pig-runtime`
 **Finalized at**: `2026-12-15 18:51`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/pig-runtime`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR existed at push time; see PR comment)
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/212` (opened at finalize step 11; title `feat(pi-acp): run PiG in the session pool through pi-acp --runtime pig (#175)`)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/212#issuecomment-7733978936)
 
 ---
 
@@ -49,4 +49,4 @@
 
 ## Next step
 
-Wait for PR code-review. After approval, run `/opsx-archive` on `change/pig-runtime` (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI); that single merge lands implementation and archive into main. Follow-ups: #211 (read-only roles can write through `bash`), and the Go port of pi-claude-code (separate change).
+Wait for PR review on #212. After approval, run `/opsx-archive` on `change/pig-runtime` (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI); that single merge lands implementation and archive into main. Follow-ups: #211 (read-only roles can write through `bash`), and the Go port of pi-claude-code (separate change).
