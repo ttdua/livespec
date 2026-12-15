@@ -188,6 +188,18 @@ describe("requests", () => {
     });
     expect(sent).toHaveLength(0);
   });
+  test("stop() drops jobs queued before it", async () => {
+    const svc = await start();
+    waiting.delay = true;
+    waiting.set(p, row("r1"));
+    const pending = bus.publish([requestEvent("request.opened", p, "r1")]);
+    for (let i = 0; i < 20 && waiting.reads < 2; i++) await Promise.resolve();
+    expect(waiting.reads).toBe(2);
+    svc.stop();
+    await pending;
+    await tick();
+    expect(sent).toHaveLength(0);
+  });
 });
 
 describe("system problems", () => {

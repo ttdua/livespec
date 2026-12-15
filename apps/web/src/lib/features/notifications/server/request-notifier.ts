@@ -1,8 +1,7 @@
 import type { Logger, ProjectId } from "@livespec/contracts";
 import { notificationLink } from "../domain/link.ts";
-import { newlyWaiting } from "../domain/newly-waiting.ts";
+import { newlyWaiting, waitingKey } from "../domain/newly-waiting.ts";
 import type { BrowserFeeds } from "./browser-feeds.ts";
-import { waitingKey } from "../domain/newly-waiting.ts";
 import type { DesktopNotifier, WaitingRequest, WaitingRequests } from "./ports.ts";
 
 export type RequestNotifierDeps = Readonly<{
