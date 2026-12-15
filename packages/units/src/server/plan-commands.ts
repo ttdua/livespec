@@ -1,4 +1,4 @@
-import { ok, type Async, type ChangeId } from "@livespec/contracts";
+import { ok, type Async, type ChangeId, type PhaseKind } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
 import { decideClassify, decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
@@ -8,26 +8,46 @@ import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { restartBaseRuns, startBaseRuns } from "./base-runs.ts";
 import { listUnits } from "./reads.ts";
 import { plainDecision, readState, runPlain, type UnitsState } from "./run-command.ts";
+import { cleanDoneWorktrees } from "./worktree-cleanup.ts";
 import { gatherWritePlan } from "./write-plan-facts.ts";
 
 /** Whether the change is back at or before its plan phase while its plan is locked. */
 const lockedBehindPlan = (state: UnitsState, change: ChangeInfo | undefined): boolean =>
   state.plan?.lock !== undefined && change !== undefined && !change.pastPlan;
 
-/** Locks the plan when the change is past its plan phase; else nothing. */
-export async function lock(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
+/** The phase a lock records: an event's id and kind; its iteration is the fresh one (see `lock`). */
+export type LockPhase = { readonly id: string; readonly kind: PhaseKind };
+
+/**
+ * Locks the plan when the change is past its plan phase; else nothing. The lock records the
+ * given phase (the handled event's) so a later phase never replaces it; the event carries no
+ * iteration, so the fresh facts' iteration is used (1 without a phase). Without a phase (the
+ * fallback for a missed event) the fresh phase is recorded.
+ */
+export async function lock(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+  eventPhase?: LockPhase,
+): Promise<void> {
   await runPlain(deps, changeId, {
     name: "lock",
     gather: async () => ok(await deps.changes.get(changeId)),
     decide: (state, change) => {
       if (change?.pastPlan !== true || change.phase === undefined) return plainDecision(noChange());
-      return plainDecision(decideLock(state.plan, state.units, change.phase, deps.clock.now()));
+      const phase = eventPhase
+        ? { id: eventPhase.id, iteration: change.phase.iteration }
+        : change.phase;
+      return plainDecision(decideLock(state.plan, state.units, phase, deps.clock.now()));
     },
   });
 }
 
-/** The fallback for a missed `change.phase-entered`: lock an unlocked plan (when past plan). */
+/**
+ * The fallback for a missed `change.phase-entered`: lock an unlocked plan (when past plan).
+ * Also the shared entry of `start` and `finish`, so it recovers leftover done-unit worktrees.
+ */
 export async function lockIfMissed(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
+  await cleanDoneWorktrees(deps, changeId);
   const plan = await readRepo(deps).plan(changeId);
   if (plan !== undefined && plan.lock === undefined) await lock(deps, changeId);
 }

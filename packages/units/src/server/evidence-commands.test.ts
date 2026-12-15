@@ -219,6 +219,38 @@ describe("finish receipts and the unit merge", () => {
     expect((await statusOf(form!))?.status).toBe("done");
   });
 
+  test("a done unit whose worktree removal failed is cleaned by the next start", async () => {
+    const [form, api] = await planAndLock("form", "api");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.verify.script(FORM, green);
+    const remove = h.workspace.remove.bind(h.workspace);
+    h.workspace.remove = async () => {
+      throw new Error("disk busy");
+    };
+    must(await h.service.finish(form!, {}));
+    expect(h.logger.logs.some((l) => l.fields?.["code"] === "worktree-remove-failed")).toBe(true);
+    h.workspace.remove = remove;
+    h.workspace.calls.length = 0;
+    await startAt(api!, "s1", "api");
+    expect(h.workspace.calls).toContain("remove form");
+  });
+
+  test("a failing cleanup is logged with ids and never fails the start", async () => {
+    const [form, api] = await planAndLock("form", "api");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.verify.script(FORM, green);
+    must(await h.service.finish(form!, {}));
+    h.workspace.remove = async () => {
+      throw new Error("secret message");
+    };
+    await startAt(api!, "s1", "api");
+    const warn = h.logger.logs.filter((l) => l.fields?.["code"] === "unit-worktree-cleanup-failed");
+    expect(warn.length).toBeGreaterThan(0);
+    expect(JSON.stringify(warn)).not.toContain("secret message");
+  });
+
   test("Merge conflict is a red round and keeps the worktree", async () => {
     const [form] = await planAndLock("form");
     await startAt(form!, "s0");
@@ -381,11 +413,11 @@ describe("attempt events and the budget", () => {
       throw new Error("down");
     };
     await fiveRedRounds(form!);
-    // The start itself reads the limits once; the re-raise after its refusal throws.
+    // The cleanup and the start read the limits once each; the re-raise after the refusal throws.
     const of = h.limits.of.bind(h.limits);
     let reads = 0;
     h.limits.of = async (changeId) => {
-      if ((reads += 1) > 1) throw new TypeError("limits down");
+      if ((reads += 1) > 2) throw new TypeError("limits down");
       return of(changeId);
     };
     expect(await h.service.start(form!, {})).toMatchObject({

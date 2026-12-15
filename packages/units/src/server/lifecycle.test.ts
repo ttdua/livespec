@@ -81,6 +81,26 @@ describe("attachUnitsLifecycle", () => {
     expect((await h.repo().plan(CHANGE))?.lock).toBeUndefined();
   });
 
+  test("the lock records the phase of the handled event, not a later one", async () => {
+    must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    h.setPhase("review"); // the change moved on before the build event was handled
+    await publish(entered("build"));
+    expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "build", iteration: 1 });
+  });
+
+  test("plan and specify entries never call lock", async () => {
+    const locks: ChangeId[] = [];
+    const spy = { lock: async (id: ChangeId) => void locks.push(id), unlock: async () => {} };
+    const bus = h.bus;
+    const stopSpy = attachUnitsLifecycle(bus, spy, h.deps);
+    h.setPhase("build");
+    await publish(entered("plan"));
+    await publish(entered("specify"));
+    stopSpy();
+    expect(await h.repo().plan(CHANGE)).toBeUndefined();
+    expect(locks).toEqual([]);
+  });
+
   test("Return unlocks: the rewrite gets a new digest and receipts stay", async () => {
     const first = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.setPhase("build");

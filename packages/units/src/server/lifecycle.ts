@@ -22,7 +22,8 @@ export function attachUnitsLifecycle(
 ): () => void {
   const stops = [
     bus.subscribe("change.phase-entered", async (event) => {
-      if (!isPlanSide(event.payload.phaseKind)) await service.lock(event.payload.changeId);
+      const { changeId, phaseId, phaseKind } = event.payload;
+      if (!isPlanSide(phaseKind)) await service.lock(changeId, { id: phaseId, kind: phaseKind });
     }),
     bus.subscribe("change.phase-returned", async (event) => {
       if (isPlanSide(event.payload.phaseKind)) await service.unlock(event.payload.changeId);

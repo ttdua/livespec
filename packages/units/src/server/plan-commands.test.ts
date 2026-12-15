@@ -108,6 +108,16 @@ describe("writePlan", () => {
     expect(unknown).toMatchObject({ ok: false, error: { code: "invalid-plan" } });
   });
 
+  test("Removed requirement cannot be covered", async () => {
+    // The preview no longer knows the requirement the delta removed (REQ_A of the default unit).
+    h.spec.set(CHANGE, { hasDelta: true, known: new Map(), delta: [], capabilities: 1 });
+    const r = await write(rawPlan("form"));
+    expect(r).toMatchObject({ ok: false, error: { code: "invalid-plan" } });
+    if (r.ok) throw new Error("expected a refusal");
+    const issues = r.error.details?.["issues"] as { path: string }[];
+    expect(issues.map((i) => i.path)).toContain("0.covers.0");
+  });
+
   test("a failing change branch read is workspace-failed", async () => {
     h.workspace.failWith("no clone");
     expect(await write(rawPlan("form"))).toMatchObject({
