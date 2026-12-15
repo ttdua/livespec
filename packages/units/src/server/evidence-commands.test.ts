@@ -450,3 +450,20 @@ describe("attempt events and the budget", () => {
     expect((await h.repo().unitById(form!))?.stuckRequestId).toBe(h.requests.stuck[0]!.id);
   });
 });
+
+describe("finish tracing", () => {
+  test("Refused finish is traced: units.finish span with change.id, unit.id and error.code", async () => {
+    const [form] = await planAndLock("form");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.workspace.setClean(CHANGE, "form", false);
+    const r = await h.service.finish(form!, {});
+    expect(r).toMatchObject({ ok: false, error: { code: "dirty-worktree" } });
+    const spans = h.tracer.spans.filter((s) => s.name === "units.finish");
+    expect(spans.at(-1)?.attributes).toEqual({
+      "change.id": CHANGE,
+      "unit.id": form!,
+      "error.code": "dirty-worktree",
+    });
+  });
+});
