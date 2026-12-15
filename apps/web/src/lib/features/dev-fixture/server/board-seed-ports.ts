@@ -4,10 +4,12 @@ import {
   AppSettingsToken,
   ChangesToken,
   ClockToken,
+  PacksToken,
   ProjectsToken,
   ShapingsToken,
   StoreToken,
 } from "#lib/server/composition/tokens.ts";
+import type { PackSource } from "@livespec/packs";
 import type { Handles } from "./handles.ts";
 import type { BoardSeedPorts } from "./board-seed-steps.ts";
 
@@ -42,6 +44,11 @@ async function setWorkflowPack(scope: Resolver, projectId: ProjectId, packId: st
   await db.updateTable("projects").set({ settings }).where("id", "=", projectId).execute();
 }
 
+async function installPack(scope: Resolver, source: PackSource): Promise<void> {
+  const installed = await scope.resolve(PacksToken).install(source);
+  if (!installed.ok) throw new Error(installed.error.message);
+}
+
 async function raiseShapingLimit(scope: Resolver, limit: number): Promise<void> {
   const settings = scope.resolve(AppSettingsToken);
   const current = await settings.get();
@@ -69,6 +76,7 @@ export function boardSeedPorts(scope: Resolver, handles: Pick<Handles, "gates" |
     gates: handles.gates,
     signals: handles.signals,
     setShapingLimit: (limit) => raiseShapingLimit(scope, limit),
+    installPack: (source) => installPack(scope, source),
     setWorkflowPack: (projectId, packId) => setWorkflowPack(scope, projectId, packId),
     tick: () => settle(scope),
   };

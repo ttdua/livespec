@@ -17,6 +17,7 @@ import {
 
 export type { BoardSeedPorts } from "./board-seed-steps.ts";
 
+import { TWO_REVIEWS_PACK, twoReviewsPackSource } from "./fixture-pack.ts";
 import type { BOARD_SCENARIOS } from "../schemas/seed.ts";
 
 export type BoardScenario = (typeof BOARD_SCENARIOS)[number];
@@ -146,6 +147,16 @@ async function missingPack(ctx: SeedContext): Promise<Ids> {
   return { "per-ip-cap": cap };
 }
 
+async function twoReviews(ctx: SeedContext): Promise<Ids> {
+  await ctx.ports.installPack(twoReviewsPackSource);
+  await ctx.ports.setWorkflowPack(ctx.projectId, TWO_REVIEWS_PACK);
+  const one = await createChange(ctx, "review-one");
+  const two = await createChange(ctx, "review-two");
+  await moveTo(ctx, one, "review-1");
+  await moveTo(ctx, two, "review-2");
+  return { "review-one": one, "review-two": two };
+}
+
 const SEEDS: Record<BoardScenario, Seed> = {
   "flow-order": flowOrder,
   "phases-only": phasesOnly,
@@ -156,6 +167,7 @@ const SEEDS: Record<BoardScenario, Seed> = {
   shapings,
   count,
   "missing-pack": missingPack,
+  "two-reviews": twoReviews,
 };
 
 /** Seeds one board scenario into the project `acme/board-<scenario>`; returns the row ids by name. */
