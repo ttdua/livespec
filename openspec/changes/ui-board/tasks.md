@@ -68,4 +68,4 @@ Blocked by: 5, 6
 - [x] 8.1 Journeys in `tests/journeys/board-changes.journey.ts`, one per user scenario, titled `<Requirement> / <Scenario>`, actions through `agent.act`, checks through `expect`, seeds through `seed.ts`: Groups in flow order; A change without a spec delta stays in its phase group; Empty groups are hidden; Closed is folded; Shipped and abandoned are told apart; Row shows every reason; Row opens the change page; Waiting rows come first; User starts a ready change; Blocked change offers no Start; User pauses a running change; A waiting change can be paused
 - [x] 8.2 Journeys in `tests/journeys/board-shapings.journey.ts`: Shapings grouped by status; Shaping row
 - [x] 8.3 Record with `bun run test:journeys --workers 1`, commit `.e2e/cache/` entries; `bun run test:journeys:replay` passes
-- [ ] 8.4 Add the scenario ↔ journey matrix to `apply.md`, and run the full gate `bun run check`
+- [x] 8.4 Add the scenario ↔ journey matrix to `apply.md`, and run the full gate `bun run check`
