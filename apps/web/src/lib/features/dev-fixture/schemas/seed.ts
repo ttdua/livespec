@@ -88,6 +88,7 @@ export const BOARD_SCENARIOS = [
   "shapings",
   "count",
   "missing-pack",
+  "two-reviews",
 ] as const;
 
 export const seedBoardSchema = object({

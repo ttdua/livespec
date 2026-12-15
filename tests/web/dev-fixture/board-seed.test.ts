@@ -25,7 +25,7 @@ import {
 import { createShapingsService, sqliteShapingRepositories } from "@livespec/shapings";
 import { FakePackPins, FakeShapingLimit } from "@livespec/shapings/fakes";
 import { createTestStore } from "@livespec/store/testing";
-import type { PackList, PacksService } from "@livespec/packs";
+import type { PackList, PacksService, PackSource } from "@livespec/packs";
 import { createBoardService } from "../../../apps/web/src/lib/features/board/server/board.service.ts";
 import { seedBoardScenario } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed.ts";
 import type { BoardSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed-steps.ts";
@@ -48,6 +48,31 @@ const BUNDLED: Flow = {
     { id: "ship", kind: "ship", gate: "human", checks: [] },
   ],
 };
+
+const TWO_PIN = { packId: "two-reviews", versionId: "tr1", number: 1 } as const;
+const TWO_REVIEWS: Flow = {
+  changeIterations: 3,
+  phases: [
+    { id: "define", kind: "specify", gate: "human", checks: [] },
+    { id: "build", kind: "build", gate: "self", checks: [] },
+    { id: "review-1", kind: "review", gate: "self", checks: [] },
+    { id: "review-2", kind: "review", gate: "self", checks: [] },
+    { id: "ship", kind: "ship", gate: "human", checks: [] },
+  ],
+};
+const twoReviewsList = {
+  pack: { id: "two-reviews", name: "two-reviews", source: { kind: "bundled" } },
+  currentVersionId: TWO_PIN.versionId,
+  versions: [
+    {
+      id: TWO_PIN.versionId,
+      number: TWO_PIN.number,
+      sourceRevision: "r1",
+      installedAt: new Date(0),
+      phases: TWO_REVIEWS.phases,
+    },
+  ],
+} satisfies PackList["packs"][number];
 
 /** The pinned version's flow as the packs service lists it. */
 const packList = {
@@ -84,9 +109,11 @@ async function setup() {
   const rules = new FakeProjectRules();
   const projectIds = new Map<string, ProjectId>();
   const setPacks: [ProjectId, string][] = [];
+  const installed: PackSource[] = [];
   const gates = createFixtureGates(async () => new FakeGateStatus());
   const signals = createFixtureSignals(async () => bus, ids);
   flows.setFlow(PIN.versionId, BUNDLED);
+  flows.setFlow(TWO_PIN.versionId, TWO_REVIEWS);
   const changeDeps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
@@ -144,11 +171,18 @@ async function setup() {
     gates,
     signals,
     setShapingLimit: async (n) => limit.set(n),
-    setWorkflowPack: async (projectId, packId) => void setPacks.push([projectId, packId]),
+    installPack: async (source) => void installed.push(source),
+    setWorkflowPack: async (projectId, packId) => {
+      setPacks.push([projectId, packId]);
+      if (packId === "two-reviews") {
+        flows.setPin(projectId, TWO_PIN);
+        pins.set(projectId, TWO_PIN);
+      }
+    },
     tick: async () => clock.advance(2),
   };
   const packs: Pick<PacksService, "list"> = {
-    list: async () => packList,
+    list: async () => ({ ...packList, packs: [...packList.packs, twoReviewsList] }),
   };
   const board = createBoardService({
     changes,
@@ -156,7 +190,7 @@ async function setup() {
     packs,
     stamps: { stamp: () => "0" },
   });
-  return { ports, changes, shapings, board, setPacks, signals, store };
+  return { ports, changes, shapings, board, setPacks, installed, signals, store };
 }
 
 type Group = { label: string; rows: readonly { name: string }[] };
@@ -268,6 +302,14 @@ describe("seedBoardScenario", () => {
     const seeded = await seedBoardScenario(t.ports, { scenario: "missing-pack" });
     expect(t.setPacks).toEqual([[seeded.projectId, "missing-pack"]]);
     expect((await byName(t, seeded.projectId)).get("per-ip-cap")?.status.status).toBe("ready");
+  });
+
+  test("two-reviews: one change per review phase", async () => {
+    const t = await setup();
+    const seeded = await seedBoardScenario(t.ports, { scenario: "two-reviews" });
+    expect(t.installed).toHaveLength(1);
+    expect(labels(await rowsOf(t, seeded.projectId))).toEqual(["Review 1", "Review 2"]);
+    expect(Object.keys(seeded.ids).toSorted()).toEqual(["review-one", "review-two"]);
   });
 
   test("seeding twice reuses the rows", async () => {

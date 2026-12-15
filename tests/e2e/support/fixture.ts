@@ -63,7 +63,8 @@ export type BoardScenario =
   | "actions"
   | "shapings"
   | "count"
-  | "missing-pack";
+  | "missing-pack"
+  | "two-reviews";
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 

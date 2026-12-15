@@ -19,6 +19,18 @@ test("Changes list groups / Groups in flow order", async ({ app, browser, screen
   ).toHaveText(["Not started (1)", "Define (1)", "Build (1)", "Closed (1)"]);
 });
 
+test("Changes list groups / Two phases of one kind are two groups", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  const board = await seedBoard(browser, "two-reviews");
+  await app.open(`/projects/${board.projectId}`);
+  await expect(
+    screen.getByText(/^(Not started|Define|Build|Review 1|Review 2|Ship|Closed) \(/),
+  ).toHaveText(["Review 1 (1)", "Review 2 (1)"]);
+});
+
 test("Changes list groups / A change without a spec delta stays in its phase group", async ({
   app,
   browser,

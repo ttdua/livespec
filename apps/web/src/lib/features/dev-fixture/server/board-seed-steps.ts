@@ -1,5 +1,6 @@
 import type { ChangesService } from "@livespec/changes";
 import type { ChangeId, ProjectId, Result, ShapingId } from "@livespec/contracts";
+import type { PackSource } from "@livespec/packs";
 import type { ShapingsService } from "@livespec/shapings";
 import type { FixtureGates } from "./fixture-gates.ts";
 import type { FixtureSignals, SignalReason } from "./fixture-signals.ts";
@@ -20,6 +21,8 @@ export type BoardSeedPorts = {
   signals: Pick<FixtureSignals, "set">;
   /** Raises the app's Shaping session limit (the total limit is raised along with it). */
   setShapingLimit(limit: number): Promise<void>;
+  /** Installs a workflow pack from memory. */
+  installPack(source: PackSource): Promise<void>;
   /** Dev-only store update: the project's `workflowPack` setting, which `changeSettings` refuses. */
   setWorkflowPack(projectId: ProjectId, packId: string): Promise<void>;
   /** Lets the clock move by at least 2 ms, so two rows never share an update time. */
