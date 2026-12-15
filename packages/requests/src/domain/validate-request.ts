@@ -62,6 +62,7 @@ function subjectProblem(
   if (kind === "shaping-review") {
     return subj.kind === "shaping" ? undefined : "a shaping review needs a shaping subject";
   }
+  if (kind === "question" && subj.kind === "shaping") return undefined;
   if (subj.kind === "shaping") return `${kind} needs a change subject`;
   if (org.phaseId === undefined || org.phaseKind === undefined || org.iteration === undefined) {
     return "a change subject needs origin phaseId, phaseKind and iteration";
