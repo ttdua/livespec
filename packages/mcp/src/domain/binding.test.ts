@@ -26,6 +26,11 @@ describe("validateBinding", () => {
   test("refuses orchestrator", () => {
     expect(code(binding({ role: "orchestrator" }))).toBe("invalid-binding");
   });
+  test("Worker binding with a project subject is refused", () => {
+    expect(code(binding({ subject: { kind: "project", id: idOf("project", "p1") } }))).toBe(
+      "invalid-binding",
+    );
+  });
   test("refuses empty and over-long task ids", () => {
     expect(code(binding({ taskId: "" }))).toBe("invalid-binding");
     expect(code(binding({ taskId: "x".repeat(201) }))).toBe("invalid-binding");
