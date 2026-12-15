@@ -30,7 +30,16 @@ const DOMAIN_PACKAGES = ["@livespec/contracts", "valibot", "@valibot/to-json-sch
 const isTest = (path: string) => path.endsWith(".test.ts");
 const isRelative = (spec: string) => spec.startsWith("./") || spec.startsWith("../");
 const allowedDomainImport = (spec: string) => DOMAIN_PACKAGES.includes(spec) || isRelative(spec);
+const WORKFLOW_PACKAGES = [
+  "@livespec/shapings",
+  "@livespec/requests",
+  "@livespec/inputs",
+  "@livespec/session-pool",
+];
+const isWorkflowPackage = (spec: string) =>
+  WORKFLOW_PACKAGES.some((pkg) => spec === pkg || spec.startsWith(`${pkg}/`));
 const forbiddenInRoot = (spec: string) =>
+  isWorkflowPackage(spec) ||
   spec === "kysely" ||
   spec === "bun:sqlite" ||
   spec === "@livespec/store" ||
@@ -116,6 +125,22 @@ describe("mcp guard", () => {
       const files = [
         { path: ENTRY, text: 'export * from "./server/x.ts";' },
         { path: `${SRC}server/x.ts`, text: `import { x } from "${spec}";` },
+      ];
+      expect(findMcpViolations(files).some((m) => m.includes(spec))).toBe(true);
+    }
+  });
+
+  test("the root entry reaching a workflow package is reported", () => {
+    for (const spec of [
+      "@livespec/shapings/fakes",
+      "@livespec/shapings",
+      "@livespec/requests",
+      "@livespec/inputs",
+      "@livespec/session-pool",
+    ]) {
+      const files = [
+        { path: ENTRY, text: 'export * from "./tools/x.ts";' },
+        { path: `${SRC}tools/x.ts`, text: `import { x } from "${spec}";` },
       ];
       expect(findMcpViolations(files).some((m) => m.includes(spec))).toBe(true);
     }

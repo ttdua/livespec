@@ -1,0 +1,126 @@
+import { domainError, err, idOf, ok, type SessionId, type ShapingId } from "@livespec/contracts";
+import type {
+  BriefInput,
+  FindingInput,
+  PortError,
+  PortIssue,
+  QuestionInput,
+  ScoutStart,
+  ShapingAgentPorts,
+  ShapingStateView,
+} from "../shaping-ports.ts";
+
+export type ShapingPortName = "findings" | "brief" | "progress" | "question" | "scout" | "ack";
+
+export type InMemoryShapingAgentPorts = ShapingAgentPorts & {
+  setState(id: ShapingId, view: ShapingStateView): void;
+  readonly calls: {
+    findings: FindingInput[][];
+    briefs: BriefInput[];
+    progress: string[];
+    questions: QuestionInput[];
+    scouts: ScoutStart[];
+    acks: { session: SessionId; line: string }[];
+  };
+  refuseNext(port: ShapingPortName, error: PortError): void;
+};
+
+const blank = (s: string) => s.trim() === "";
+
+/** Mirrors the Shapings finding rule: a claim must not be blank. */
+function findingIssues(item: FindingInput): readonly PortIssue[] {
+  return blank(item.claim) ? [{ path: "claim", message: "must not be blank" }] : [];
+}
+
+/** Mirrors the Shapings brief rule: a no-change reason is required when nothing is proposed. */
+function briefRefusal(brief: BriefInput): PortError | undefined {
+  const empty = brief.changes.length === 0 && brief.amendments.length === 0;
+  if (!empty || (brief.noChangeReason !== undefined && !blank(brief.noChangeReason))) {
+    return undefined;
+  }
+  const issue = {
+    path: "noChangeReason",
+    message: "is required when the brief proposes no change",
+  };
+  return domainError("invalid-brief", "the brief is invalid", { issues: [issue] });
+}
+
+/** Mirrors the requests rule: at most one recommended option. */
+function questionRefusal(q: QuestionInput): PortError | undefined {
+  if (q.options.filter((o) => o.recommended).length <= 1) return undefined;
+  return domainError("incomplete-request", "request is incomplete", { missing: ["options"] });
+}
+
+/** Mirrors the Input queue rule: an acknowledgement line must not be blank. */
+function ackRefusal(line: string): PortError | undefined {
+  return blank(line) ? domainError("invalid-input", "line must not be blank") : undefined;
+}
+
+export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
+  const states = new Map<ShapingId, ShapingStateView>();
+  const refusals = new Map<ShapingPortName, PortError>();
+  const calls: InMemoryShapingAgentPorts["calls"] = {
+    findings: [],
+    briefs: [],
+    progress: [],
+    questions: [],
+    scouts: [],
+    acks: [],
+  };
+  const refused = (port: ShapingPortName, rule?: PortError) => {
+    const next = refusals.get(port);
+    refusals.delete(port);
+    return next ?? rule;
+  };
+  return {
+    calls,
+    setState: (id, view) => void states.set(id, view),
+    refuseNext: (port, error) => void refusals.set(port, error),
+    states: { read: async (id) => states.get(id) },
+    writes: {
+      findingIssues,
+      async recordFindings(_id, items) {
+        const e = refused("findings");
+        if (e !== undefined) return err(e);
+        calls.findings.push([...items]);
+        return ok(undefined);
+      },
+      async submitBrief(_id, brief) {
+        const e = refused("brief", briefRefusal(brief));
+        if (e !== undefined) return err(e);
+        calls.briefs.push(brief);
+        return ok({ round: calls.briefs.length, requestId: `rq-${calls.briefs.length}` });
+      },
+      async recordProgress(_id, text) {
+        const e = refused("progress");
+        if (e !== undefined) return err(e);
+        calls.progress.push(text);
+        return ok(undefined);
+      },
+    },
+    questions: {
+      async ask(q) {
+        const e = refused("question", questionRefusal(q));
+        if (e !== undefined) return err(e);
+        calls.questions.push(q);
+        return ok({ requestId: `rq-q${calls.questions.length}` });
+      },
+    },
+    scouts: {
+      async start(r) {
+        const e = refused("scout");
+        if (e !== undefined) return err(e);
+        calls.scouts.push(r);
+        return ok({ sessionId: idOf("session", `scout-${calls.scouts.length}`) });
+      },
+    },
+    acknowledgements: {
+      async acknowledgeNext(session, line) {
+        const e = refused("ack", ackRefusal(line));
+        if (e !== undefined) return err(e);
+        calls.acks.push({ session, line });
+        return ok({ inputId: `in-${calls.acks.length}` });
+      },
+    },
+  };
+}
