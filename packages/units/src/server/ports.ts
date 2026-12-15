@@ -1,0 +1,142 @@
+import type {
+  Async,
+  BuildMode,
+  CapabilityTag,
+  ChangeId,
+  CommitInfo,
+  Difficulty,
+  ProjectId,
+  RequestId,
+  SessionId,
+  UnitId,
+  VerifyRunId,
+} from "@livespec/contracts";
+import type { Kysely } from "kysely";
+import type { ChangeInfo, SpecFacts } from "../domain/facts.ts";
+import type { Amendment, Receipt, Unit, UnitPlan, VerifyResult } from "../domain/unit.ts";
+import type { UnitsTables } from "../store/schema.ts";
+
+/** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
+export type UnitRepository = {
+  plan(changeId: ChangeId): Promise<UnitPlan | undefined>;
+  unitById(id: UnitId): Promise<Unit | undefined>;
+  /** In position order. */
+  units(changeId: ChangeId): Promise<readonly Unit[]>;
+  /** In `(unit, seq)` order. */
+  receipts(changeId: ChangeId): Promise<readonly Receipt[]>;
+  amendments(changeId: ChangeId): Promise<readonly Amendment[]>;
+  amendmentByRequest(requestId: RequestId): Promise<Amendment | undefined>;
+  unitByStuck(requestId: RequestId): Promise<Unit | undefined>;
+  /** Inserts the plan at version 1 when `expectedVersion` is 0; else writes `plan` if the stored version is `expectedVersion`. */
+  savePlan(plan: UnitPlan, expectedVersion: number): Promise<boolean>;
+  /** Inserts or replaces by unit id. */
+  putUnits(units: readonly Unit[]): Promise<void>;
+  appendReceipt(receipt: Receipt): Promise<void>;
+  /** Inserts or replaces by amendment id. */
+  putAmendment(amendment: Amendment): Promise<void>;
+};
+
+export type UnitRepositoryFactory = (db: Kysely<UnitsTables>) => UnitRepository;
+
+export type ChangeFacts = { get(changeId: ChangeId): Promise<ChangeInfo | undefined> };
+
+export type ChangeSpec = { of(changeId: ChangeId): Promise<SpecFacts> };
+
+export type PlanLimits = {
+  of(changeId: ChangeId): Promise<{ fixRounds: number; maxUnits: number; maxCapabilities: number }>;
+};
+
+export type PlanGates = {
+  approved(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
+};
+
+export type UnitWorkspace = {
+  open(changeId: ChangeId, unitName: string): Async<{ head: string }, "workspace-failed">;
+  status(
+    changeId: ChangeId,
+    unitName?: string,
+  ): Async<{ clean: boolean; head: string }, "workspace-failed">;
+  /** Non-merge first-parent commits after `fromSha`, oldest first, with trailers. */
+  commits(
+    changeId: ChangeId,
+    unitName: string,
+    fromSha: string,
+  ): Async<readonly CommitInfo[], "workspace-failed">;
+  merge(
+    changeId: ChangeId,
+    unitName: string,
+  ): Async<{ sha: string } | { conflict: readonly string[] }, "workspace-failed">;
+  /** Whether `sha` is an ancestor of the change branch head. */
+  isAncestor(changeId: ChangeId, sha: string): Async<boolean, "workspace-failed">;
+  remove(changeId: ChangeId, unitName: string): Promise<void>;
+  changeHead(changeId: ChangeId): Async<string, "workspace-failed">;
+};
+
+export type VerifyTarget = { kind: "unit"; unit: string } | { kind: "change" };
+
+export type VerifyRunListing = {
+  runId: VerifyRunId;
+  unit?: string;
+  kind: "unit" | "change" | "base";
+  baseSha?: string;
+  command: string;
+  state: "running" | "finished";
+  result?: VerifyResult;
+};
+
+export type VerifyRuns = {
+  run(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    target: VerifyTarget;
+    command: string;
+    signal?: AbortSignal;
+  }): Promise<VerifyResult>;
+  startBase(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    unit: string;
+    base: string;
+    command: string;
+  }): Promise<void>;
+  list(changeId: ChangeId): Promise<readonly VerifyRunListing[]>;
+};
+
+/** Never rejects; the adapter falls back to rules. */
+export type BuildModeAdvisor = {
+  decide(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    unitId: UnitId;
+    difficulty: Difficulty;
+    tags: readonly CapabilityTag[];
+    unitCount: number;
+  }): Promise<{ buildMode: BuildMode; source: "decider" | "rules" }>;
+};
+
+export type UnitRequests = {
+  openAmendment(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    unitId?: UnitId;
+    unitName: string;
+    op: "edit" | "add" | "drop";
+    reason: string;
+    sessionId?: SessionId;
+    key: string;
+  }): Async<RequestId, "invalid-request">;
+  raiseStuck(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    unitId: UnitId;
+    rounds: number;
+    key: string;
+  }): Promise<RequestId>;
+};
+
+/** An absent unit means no review ran. */
+export type UnitReviews = {
+  ofChange(
+    changeId: ChangeId,
+  ): Promise<ReadonlyMap<UnitId, { latestClean: boolean | undefined; openFindings: number }>>;
+};
