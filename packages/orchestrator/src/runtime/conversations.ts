@@ -44,7 +44,9 @@ export function createConversations(deps: {
         ownership: { kind: "ownerless" },
         agent: { extensions: [extension], tools: extension.tools ?? [] },
         init: async (tx, id) => {
-          (await tx.doc(ProjectDoc, id)).projectId = projectId;
+          const doc = await tx.doc(ProjectDoc, id);
+          doc.projectId = projectId;
+          doc.epoch = crypto.randomUUID();
         },
       },
       ctx,

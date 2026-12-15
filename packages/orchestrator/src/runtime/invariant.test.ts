@@ -187,6 +187,29 @@ describe("routing invariant", () => {
     expect(await orchestratorTexts(k)).toEqual([runFailedText]);
   });
 
+  test("a submitted thread reply orphaned on an idle conversation is routed after a restart", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    const c1 = idOf("change", "c1");
+    k.changes.add({ id: "c1", projectId: P1, stage: "closed" });
+    const stored = await k.chat.insert({
+      projectId: P1,
+      author: "user",
+      text: "one more thing",
+      references: [],
+      widgets: [],
+      thread: { kind: "change", id: c1 },
+      key: "k1",
+      at: new Date(1000),
+    });
+    // Handed to the conversation, then the process stopped before the run could route it.
+    await k.chat.markSubmitted(P1, stored.message.id, 1);
+    await k.runtime.conversationFor(P1);
+    await k.reopen();
+    await k.runtime.settled();
+    expect((await routingOf(k, stored.message.id)).reason).toBe(RUN_FAILED_REASON);
+  });
+
   test("reconcile leaves the messages of a live run to that run", async () => {
     kit = await setupRuntime();
     const k = kit;

@@ -62,7 +62,16 @@ async function openOwn(
     if (opened.ok) requestId = opened.value.id;
     return opened;
   } finally {
-    await deps.chat.resolveScopeDecision(request.projectId, request.key, requestId);
+    try {
+      await deps.chat.resolveScopeDecision(request.projectId, request.key, requestId);
+    } catch (error) {
+      // A failed resolve must not mask the open's result; start() clears a mark left behind.
+      deps.logger.warn("scope decision mark not resolved", {
+        projectId: request.projectId,
+        changeId: change.id,
+        code: error instanceof Error ? error.name : "unknown",
+      });
+    }
   }
 }
 

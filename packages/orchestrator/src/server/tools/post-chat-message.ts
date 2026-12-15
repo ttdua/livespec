@@ -52,11 +52,11 @@ export function postChatMessageTool(deps: OrchestratorDeps): AnyTool {
           }),
         );
       }
-      // The task id is stable across a replay, so it is the idempotency key.
+      // The task id (epoch:conversation:tool task) is stable across a replay and across a recreated pi file.
       const posted = await postOrchestratorMessage(deps, {
         projectId: ctx.binding.projectId,
         text: a.text,
-        key: ctx.binding.taskId,
+        key: `orch:${ctx.binding.taskId}`,
         ...(a.widgets === undefined ? {} : { widgets: a.widgets }),
         ...(a.replyTo === undefined ? {} : { replyTo: a.replyTo }),
         ...(thread === undefined ? {} : { thread }),

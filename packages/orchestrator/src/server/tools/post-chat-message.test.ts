@@ -40,6 +40,13 @@ describe("post_chat_message", () => {
     expect(t).toMatchObject({ outcome: "failed", code: "invalid-message" });
   });
 
+  test("two posts of one turn have distinct tool tasks and both store", async () => {
+    const s = await setup();
+    await s.call("post_chat_message", { text: "one" }, P1, "e1:1:7");
+    await s.call("post_chat_message", { text: "two" }, P1, "e1:1:8");
+    expect((await s.chat.page(P1, { limit: 10 })).length).toBe(2);
+  });
+
   test("Replayed post stores once", async () => {
     const s = await setup();
     const first = await s.call("post_chat_message", { text: "hello" }, P1, "task-1");

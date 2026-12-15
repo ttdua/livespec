@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { afterEach, describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -45,7 +46,8 @@ describe("tool bridge", () => {
       await conversation.entries({ order: "ascending" }, 100, undefined, ctx)
     ).items.filter((e) => ToolResultEntry.is(e));
     expect(results).toHaveLength(1);
-    expect(String(results[0]?.byTaskId)).toBe(taskId);
+    expect(taskId).toMatch(/^[0-9a-f-]{36}:\d+:\d+$/);
+    expect(taskId.endsWith(`:${String(results[0]?.byTaskId)}`)).toBe(true);
 
     expect(kit.audit.records).toHaveLength(1);
     expect(kit.audit.records[0]).toMatchObject({
@@ -56,6 +58,44 @@ describe("tool bridge", () => {
     });
     const routed = await kit.routing.get(P1, message.id);
     expect(routed.ok && routed.value.current.decision).toBe("reply");
+  });
+
+  test("a recreated pi file does not dedupe new posts against the old file's rows", async () => {
+    kit = await setupRuntime();
+    const post = (text: string) => [
+      fauxAssistantMessage(fauxToolCall("post_chat_message", { text }), { stopReason: "toolUse" }),
+      fauxAssistantMessage("done"),
+    ];
+    kit.model.faux.setResponses(post("first"));
+    await kit.wake(P1, "go");
+    await kit.runtime.close();
+    for (const suffix of ["", "-wal", "-shm"]) await rm(kit.piDbPath + suffix, { force: true });
+    // The mapping of the old file goes with it; chat rows stay in the app store.
+    await kit.db.deleteFrom("orchestrator_conversations").execute();
+    await kit.reopen();
+    kit.model.faux.setResponses(post("second"));
+    await kit.wake(P1, "go again");
+    const texts = (await kit.chat.page(P1, { limit: 10 })).map((m) => m.text);
+    expect(texts.toSorted()).toEqual(["first", "second"]);
+  });
+
+  test("two posts of one turn both store", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([
+      fauxAssistantMessage(
+        [
+          fauxToolCall("post_chat_message", { text: "one" }),
+          fauxToolCall("post_chat_message", { text: "two" }),
+        ],
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage("done"),
+    ]);
+    await kit.wake(P1, "go");
+    expect((await kit.chat.page(P1, { limit: 10 })).map((m) => m.text).toSorted()).toEqual([
+      "one",
+      "two",
+    ]);
   });
 
   test("parameters are the registry JSON Schema and every tool is replay-safe", async () => {

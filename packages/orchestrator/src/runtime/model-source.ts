@@ -9,7 +9,12 @@ import {
 } from "@livespec/contracts";
 import { isolatedAuthContext } from "./auth.ts";
 
-export type ModelUnavailableReason = "not-in-pool" | "unknown-provider" | "no-credential";
+export const MODEL_UNAVAILABLE_REASONS = [
+  "not-in-pool",
+  "unknown-provider",
+  "no-credential",
+] as const;
+export type ModelUnavailableReason = (typeof MODEL_UNAVAILABLE_REASONS)[number];
 
 export type ReadyModel = Readonly<{ provider: string; modelId: string }>;
 

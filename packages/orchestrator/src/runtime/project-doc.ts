@@ -1,12 +1,20 @@
 import { defineDoc } from "@earendil-works/pi-durable";
 
-/** The project a conversation belongs to, written in the commit that creates it. */
-export const ProjectDoc = defineDoc<{ projectId: string }>({
+/**
+ * The project a conversation belongs to and the epoch of its pi file, written in the commit that
+ * creates it. pi-durable ids are counters that restart with a recreated file, so idempotency keys
+ * built from them carry the epoch: a new file never collides with rows an old one left in the app store.
+ */
+export const ProjectDoc = defineDoc<{ projectId: string; epoch: string }>({
   kind: "livespec.project",
   version: 1,
   scope: "conversation",
   history: "latest",
   fork: "current",
-  initial: () => ({ projectId: "" }),
+  initial: () => ({ projectId: "", epoch: "" }),
   checkpointWhen: () => true,
 });
+
+/** `<epoch>:<conversationId>:<taskId>`: stable across a replay, unique across recreated files. */
+export const taskScope = (epoch: string, conversationId: number, taskId: number | string) =>
+  `${epoch}:${conversationId}:${taskId}`;

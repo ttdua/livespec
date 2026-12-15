@@ -89,6 +89,10 @@ export async function routeMessage(
     return fail("invalid-routing", "evidence must quote the message text");
   }
   const existing = await deps.routing.get(projectId, message.id);
+  // Only "no record" means not routed; any other failure of the log is not an answer.
+  // The log types only `routing-not-found`; a store failure still arrives as another code at runtime.
+  const code: string | undefined = existing.ok ? undefined : existing.error.code;
+  if (code !== undefined && code !== "routing-not-found") return existing;
   const record = existing.ok ? existing.value : undefined;
   const handedBack =
     record !== undefined &&

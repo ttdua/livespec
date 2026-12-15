@@ -1,6 +1,5 @@
 import { domainError, err, ok, type Async, type ChangeId, type InputId } from "@livespec/contracts";
-import { routingAttempt } from "../domain/attempt.ts";
-import { chatInputKey } from "../domain/attempt.ts";
+import { chatInputKey, routingAttempt } from "../domain/attempt.ts";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";

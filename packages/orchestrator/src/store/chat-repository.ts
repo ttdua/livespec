@@ -160,7 +160,6 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .select(["id", "submitted_attempt", "handed_back_attempt"])
         .where("project_id", "=", p)
         .where("author", "=", "user")
-        .where("thread_kind", "is", null)
         .where("submitted_attempt", ">", 0)
         .orderBy("seq")
         .execute();
@@ -256,6 +255,10 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
           .where("idempotency_key", "=", key)
           .execute();
       });
+    },
+
+    async clearPendingScopeDecisions() {
+      await db.deleteFrom("orchestrator_pending_scope_decisions").execute();
     },
 
     async hasPendingScopeDecision(p, changeId) {

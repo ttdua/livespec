@@ -80,11 +80,7 @@ export function inMemoryChatStore(): ChatStore {
         .filter(([project]) => project === p)
         .flatMap(([, list]) => list)
         .filter(
-          (s) =>
-            s.message.author === "user" &&
-            s.message.thread === undefined &&
-            s.submitted > 0 &&
-            s.submitted >= attemptOf(s),
+          (s) => s.message.author === "user" && s.submitted > 0 && s.submitted >= attemptOf(s),
         )
         .map((s) => ({ id: s.message.id, attempt: attemptOf(s) }));
     },
@@ -122,6 +118,9 @@ export function inMemoryChatStore(): ChatStore {
     async resolveScopeDecision(p, key, requestId) {
       if (requestId !== undefined) ownRequests.add(requestId);
       pendingScope.delete(`${p}/${key}`);
+    },
+    async clearPendingScopeDecisions() {
+      pendingScope.clear();
     },
     async hasPendingScopeDecision(p, changeId) {
       return [...pendingScope].some(([k, c]) => k.startsWith(`${p}/`) && c === changeId);

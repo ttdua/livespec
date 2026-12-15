@@ -80,6 +80,11 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
     projectStatus: (p) => span("project-status", p, () => projectStatus(deps, p)),
     routeFallback: (p, messageId, reason) =>
       span("route-fallback", p, () => routeFallback(deps, p, messageId, reason)),
-    start: () => deps.tracer.span("orchestrator.start", () => resumePending(deps)),
+    start: () =>
+      deps.tracer.span("orchestrator.start", async () => {
+        // No open is in flight at start, so a mark left by a crash would only suppress relays.
+        await deps.chat.clearPendingScopeDecisions();
+        await resumePending(deps);
+      }),
   };
 }

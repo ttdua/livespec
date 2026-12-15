@@ -2,21 +2,19 @@ import type { ProjectId } from "@livespec/contracts";
 import { unavailableText } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
-import type { ModelUnavailable, ModelUnavailableReason } from "./model-source.ts";
+import {
+  MODEL_UNAVAILABLE_REASONS,
+  type ModelUnavailable,
+  type ModelUnavailableReason,
+} from "./model-source.ts";
 
 export type UnavailableDeps = Readonly<{
   chat: ChatStore;
   service: Pick<OrchestratorService, "postOrchestratorMessage">;
 }>;
 
-const REASONS: readonly string[] = [
-  "not-in-pool",
-  "unknown-provider",
-  "no-credential",
-] satisfies readonly ModelUnavailableReason[];
-
 const isReason = (value: unknown): value is ModelUnavailableReason =>
-  typeof value === "string" && REASONS.includes(value);
+  MODEL_UNAVAILABLE_REASONS.some((r) => r === value);
 
 /** The reason in `details.reason`; an unknown value reads as `no-credential`. */
 export function unavailableReason(error: ModelUnavailable): ModelUnavailableReason {

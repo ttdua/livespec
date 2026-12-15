@@ -96,6 +96,26 @@ describe("request_scope_decision", () => {
     expect(await s.chat.isOwnRequest("request-1")).toBe(true);
   });
 
+  test("a failed resolve does not mask a successful open", async () => {
+    const s = await setup();
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    await s.user("fix it", "k1");
+    s.chat.resolveScopeDecision = async () => {
+      throw new Error("disk full");
+    };
+    expect((await s.call("request_scope_decision", args())).outcome).toBe("ok");
+    expect(s.requests.opened).toHaveLength(1);
+    expect(JSON.stringify(s.logger.logs)).toContain("scope decision mark not resolved");
+  });
+
+  test("a stale pending mark is cleared by start()", async () => {
+    const s = await setup();
+    const c1 = idOf("change", "c1");
+    await s.chat.markScopeDecisionPending(P1, c1, "scope:p1:msg-1");
+    await s.service.start();
+    expect(await s.chat.hasPendingScopeDecision(P1, c1)).toBe(false);
+  });
+
   test("Incomplete request is refused before any request exists", async () => {
     const s = await setup();
     s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });

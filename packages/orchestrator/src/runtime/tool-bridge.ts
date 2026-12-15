@@ -7,9 +7,9 @@ import type {
   ToolCalls,
   ToolRegistry,
 } from "@livespec/mcp";
-import { ProjectDoc } from "./project-doc.ts";
+import { ProjectDoc, taskScope } from "./project-doc.ts";
 
-/** The binding of an orchestrator tool call: the project as subject, the pi-durable task as task id. */
+/** The binding of an orchestrator tool call: the project as subject, the pi-durable tool task, scoped by the file epoch, as task id. */
 export function orchestratorBinding(projectId: ProjectId, taskId: string): SessionBinding {
   return {
     sessionId: idOf("session", `orchestrator:${projectId}`),
@@ -55,7 +55,8 @@ function bridgeTool(listed: ListedTool, calls: ToolCalls): ToolRegistration {
       if (project === undefined || project.projectId === "") {
         return toToolResult({ outcome: "unavailable", message: "conversation has no project" });
       }
-      const binding = orchestratorBinding(idOf("project", project.projectId), String(api.taskId));
+      const taskId = taskScope(project.epoch, api.conversationId, api.taskId);
+      const binding = orchestratorBinding(idOf("project", project.projectId), taskId);
       return toToolResult(await calls.call(binding, listed.name, args));
     },
   };

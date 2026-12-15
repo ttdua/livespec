@@ -296,7 +296,7 @@
 ### orchestrator
 - Entries resolve → `tests/repo/orchestrator-entries.test.ts`
 - Migrations create the tables → `packages/orchestrator/src/store/migrations.test.ts`
-- Guard holds → `tests/repo/orchestrator-guard.test.ts`
+- Guard holds → `tests/repo/orchestrator-guard.test.ts` ("invariant holds on the repository")
 - User message is stored with its chips → `src/domain/message.test.ts`
 - Invalid text is refused → `src/domain/message.test.ts`
 - Sequence numbers are per project → `src/testing/repository-contract.ts` (run by `src/store/chat-repository.test.ts`)
@@ -348,7 +348,7 @@
 - Orchestrator message cannot be routed → `src/server/tools/route-message.test.ts`
 - Different second routing is refused → `src/server/tools/route-message.test.ts`
 - Replay after a crash → `src/server/tools/route-message.test.ts`
-- Replay after the Input but before the routing → `src/server/tools/route-message.test.ts`
+- Replay after the Input but before the routing → `src/server/tools/route-attach.test.ts`
 - Attach records the Input → `src/server/tools/route-attach.test.ts`
 - Closed change is refused → `src/server/tools/route-attach.test.ts`
 - New Shaping from a message → `src/server/tools/route-shape.test.ts`
@@ -356,7 +356,7 @@
 - Pause asked by the user → `src/server/tools/run-user-command.test.ts`
 - Command without a user message is refused → `src/server/tools/run-user-command.test.ts`
 - Scope decision is opened once → `src/server/tools/request-scope-decision.test.ts`
-- Incomplete request is refused → `src/server/tools/request-scope-decision.test.ts`
+- Incomplete request is refused → `src/server/tools/request-scope-decision.test.ts` ("Incomplete request is refused before any request exists")
 - Message with a widget in a thread → `src/server/tools/post-chat-message.test.ts`
 - Invalid widget is refused → `src/server/tools/post-chat-message.test.ts`
 - Replayed post stores once → `src/server/tools/post-chat-message.test.ts`
@@ -370,7 +370,7 @@
 - Routing in the list equals the routing log → `src/server/list.test.ts`
 - Bad cursor and limit → `src/server/list.test.ts`
 - Fixed number of queries → `src/server/list.test.ts`
-- Repositories pass the contract → `src/store/chat-repository.test.ts` and `src/testing/memory-repository.test.ts`
+- Repositories pass the contract → `describeChatStoreContract` in `src/testing/repository-contract.ts`, run by `src/store/chat-repository.test.ts` ("chat store contract: sqlite") and `src/testing/memory-repository.test.ts`
 - Logs carry no text → `src/server/logs.test.ts`
 - Dispose closes the runtime → `tests/web/composition/wire-orchestrator.test.ts`
 

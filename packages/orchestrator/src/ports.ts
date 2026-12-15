@@ -25,7 +25,10 @@ export interface ChatStore {
   isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;
   /** Top-level user messages not yet submitted at their attempt, oldest first. */
   pendingSubmissions(p?: ProjectId): Promise<readonly { message: ChatMessage; attempt: number }[]>;
-  /** Top-level user messages submitted at their current attempt, oldest first. */
+  /**
+   * User messages submitted to the conversation at their current attempt, oldest first. A thread
+   * reply is in it only when it was handed to the conversation (never when the application routed it).
+   */
   submittedMessages(p: ProjectId): Promise<readonly { id: string; attempt: number }[]>;
   /** All user messages posted in a thread, oldest first; the service drops the ones already routed. */
   pendingThreadReplies(): Promise<readonly ChatMessage[]>;
@@ -46,6 +49,8 @@ export interface ChatStore {
    * (`isOwnRequest`); without one (a refused open), drops the mark.
    */
   resolveScopeDecision(p: ProjectId, key: string, requestId: string | undefined): Promise<void>;
+  /** Drops every unresolved mark: after a restart no open is in flight, so a mark is stale. */
+  clearPendingScopeDecisions(): Promise<void>;
   /** True while any scope decision on the change is being opened by the orchestrator. */
   hasPendingScopeDecision(p: ProjectId, changeId: ChangeId): Promise<boolean>;
 }

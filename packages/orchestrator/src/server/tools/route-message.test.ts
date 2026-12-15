@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { domainError, err, idOf } from "@livespec/contracts";
+import { routeMessage } from "./route-message.ts";
 import { setupTools, type ToolKit } from "../../testing/tool-kit.ts";
 import { P1 } from "../../testing/testbed.ts";
 
@@ -102,6 +104,37 @@ describe("route_message", () => {
     const stored = await s.routing.get(P1, "msg-4");
     expect(stored.ok && stored.value.redirects.map((x) => x.decision)).toEqual(["shape"]);
     expect(stored.ok && stored.value.current.decision).toBe("shape");
+  });
+
+  test("Replay after a crash", async () => {
+    const s = await setup();
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    await s.user("do the thing", "k1");
+    const args = { ...route("attach", ["thing"]), target: "ref:change/c1@1" };
+    const first = await s.call("route_message", args);
+    // The tool result was lost: the call runs again.
+    const again = await s.call("route_message", args);
+    expect(again).toEqual(first);
+    expect(await s.queue.list({ sessionId: idOf("session", "s1") })).toHaveLength(1);
+    const stored = await s.routing.get(P1, "msg-1");
+    expect(stored.ok && stored.value.redirects).toHaveLength(0);
+  });
+
+  test("a failing routing log is an error, not an unrouted message", async () => {
+    const s = await setup();
+    await s.user("a question", "k1");
+    const failing = {
+      ...s.deps,
+      routing: { ...s.deps.routing, get: async () => err(domainError("invalid-routing", "down")) },
+    } as unknown as typeof s.deps;
+    const r = await routeMessage(failing, P1, {
+      messageId: "msg-1",
+      decision: "reply",
+      reason: "r",
+      evidence: ["question"],
+    });
+    expect(r.ok === false && r.error.code).toBe("invalid-routing");
+    expect((await s.routing.get(P1, "msg-1")).ok).toBe(false);
   });
 
   test("Replay after the redirect routes nothing twice", async () => {

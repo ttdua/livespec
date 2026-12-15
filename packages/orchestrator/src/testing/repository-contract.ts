@@ -139,14 +139,15 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.pendingSubmissions(P1)).toEqual([]);
     });
 
-    test("submitted messages are top-level user messages submitted at their attempt", async () => {
+    test("submitted messages are user messages submitted at their attempt, thread replies included once handed over", async () => {
       const a = (await store.insert(newMessage("a"))).message;
       const b = (await store.insert(newMessage("b"))).message;
       const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
         .message;
       await store.insert(newMessage("o", { author: "orchestrator" }));
       const other = (await store.insert(newMessage("x", { projectId: P2 }))).message;
-      for (const m of [a, b, t]) await store.markSubmitted(P1, m.id, 1);
+      // `t` is a thread reply the application routed itself: never submitted, never listed.
+      for (const m of [a, b]) await store.markSubmitted(P1, m.id, 1);
       await store.markSubmitted(P2, other.id, 1);
       expect(await store.submittedMessages(P1)).toEqual([
         { id: a.id, attempt: 1 },
@@ -159,6 +160,10 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
         { id: a.id, attempt: 2 },
         { id: b.id, attempt: 1 },
       ]);
+      // A thread reply handed back and resubmitted is a submitted message.
+      await store.markHandedBack(P1, t.id, 2, new Date(6));
+      await store.markSubmitted(P1, t.id, 2);
+      expect((await store.submittedMessages(P1)).map((x) => x.id)).toEqual([a.id, b.id, t.id]);
     });
 
     test("pending thread replies are the user messages in a thread", async () => {
@@ -207,6 +212,16 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.hasPendingScopeDecision(P1, C1)).toBe(false);
       await store.resolveScopeDecision(P1, "scope:p1:msg-1", "rq1");
       expect(await store.isOwnRequest("rq1")).toBe(true);
+    });
+
+    test("clearing pending scope decisions drops every unresolved mark and keeps own requests", async () => {
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P2, C1, "scope:p2:msg-1");
+      await store.resolveScopeDecision(P1, "scope:p1:msg-0", "rq0");
+      await store.clearPendingScopeDecisions();
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(false);
+      expect(await store.hasPendingScopeDecision(P2, C1)).toBe(false);
+      expect(await store.isOwnRequest("rq0")).toBe(true);
     });
   });
 }
