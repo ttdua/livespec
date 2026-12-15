@@ -23,6 +23,13 @@ describe("knownRuntimes", () => {
     expect(runtimes).toEqual([
       { profile: "pi", label: "pi (pi-acp)", command: "pi-acp", args: [], skillDelivery: "flag" },
       {
+        profile: "pig",
+        label: "PiG (pi-acp)",
+        command: "pi-acp",
+        args: ["--runtime", "pig"],
+        skillDelivery: "flag",
+      },
+      {
         profile: "opencode",
         label: "opencode (opencode acp)",
         command: "opencode",

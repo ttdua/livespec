@@ -25,7 +25,9 @@ Notes:
 
 ## Smoke tests
 
-`bun run test:smoke` runs real-agent tests. Each agent runs only when `SMOKE_<AGENT>_COMMAND` (full command line) and `SMOKE_<AGENT>_MODEL` (model id as the agent advertises it) are set and the command is on `PATH`. `<AGENT>` is `PI`, `OPENCODE` or `CLAUDE`. Unset variables skip the test with the reason.
+`bun run test:smoke` runs real-agent tests. Each agent runs only when `SMOKE_<AGENT>_COMMAND` (full command line) and `SMOKE_<AGENT>_MODEL` (model id as the agent advertises it) are set and the command is on `PATH`. `<AGENT>` is `PI`, `PIG`, `OPENCODE` or `CLAUDE`. Unset variables skip the test with the reason.
+
+`PIG` runs PiG through `pi-acp --runtime pig`, with `PATH` stripped of Node and an echo MCP server delivered through the Go bridge. Build both first: `cargo build -p pi-acp`, then `CGO_ENABLED=0 go build -trimpath -o pi-acp-pig-bridge .` in `crates/pi-acp/pig-bridge`, and copy the bridge next to `target/debug/pi-acp` (or set `PI_ACP_PIG_BRIDGE`). PiG reads its own agent directory (`~/.pig/agent`), so configure there a provider built into PiG (not a TypeScript extension) and pass its model id, for example `SMOKE_PIG_COMMAND="$PWD/target/debug/pi-acp --runtime pig" SMOKE_PIG_MODEL=<provider/model> bun run test:smoke`.
 
 - Real turns cost tokens and need the agent's login, so CI does not run them.
 - The pi test needs a pi-acp that reports `_meta.piAcp.usage`: build this repo's `cargo build -p pi-acp`. An older installed pi-acp may report none, and the usage check fails.

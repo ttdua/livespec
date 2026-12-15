@@ -20,6 +20,10 @@
 //!   is deleted and the stub exits with `FAKE_PI_EXIT_CODE` (default 1).
 //! - `FAKE_PI_EXIT_CODE`: exit code at the gate and on stdin EOF (default 0
 //!   on EOF).
+//! - `FAKE_PI_SERVERS_FILE_LOG`: at startup, one JSON line
+//!   `{"path", "exists", "mode"}` for the file named by
+//!   `PI_ACP_MCP_SERVERS_FILE` (`mode` is octal text such as `"600"`);
+//!   `null` when the variable is unset.
 //! - `FAKE_PI_FAIL_START_GATE` (path): at startup, after the argv/env/cwd
 //!   logs, if the file exists it is deleted and the stub exits 1 before
 //!   reading stdin. One-shot across processes, so a respawn fails once.
@@ -225,6 +229,20 @@ fn write_log(var: &str, pid: &str, line: &str) {
     }
 }
 
+/// State of the PiG server file at startup, for the test harness.
+fn servers_file_report() -> Value {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(path) = std::env::var_os("PI_ACP_MCP_SERVERS_FILE") else {
+        return Value::Null;
+    };
+    let meta = std::fs::metadata(&path).ok();
+    json!({
+        "path": path.to_string_lossy(),
+        "exists": meta.is_some(),
+        "mode": meta.map(|m| format!("{:o}", m.permissions().mode() & 0o777)),
+    })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--version") {
@@ -246,6 +264,12 @@ fn main() {
         "FAKE_PI_ENV_LOG",
         &pid,
         &serde_json::to_string(&env).unwrap_or_default(),
+    );
+
+    write_log(
+        "FAKE_PI_SERVERS_FILE_LOG",
+        &pid,
+        &servers_file_report().to_string(),
     );
 
     let start_gate = std::env::var_os("FAKE_PI_FAIL_START_GATE").map(PathBuf::from);

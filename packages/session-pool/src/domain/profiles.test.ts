@@ -17,6 +17,7 @@ const req = (over: { excludeTools?: readonly string[]; skillPaths?: readonly str
 
 const agent = (command: string, ...args: string[]) => ({ command, args });
 const pi = profileFor(agent("pi-acp"));
+const pig = profileFor(agent("pi-acp", "--runtime", "pig"));
 const opencode = profileFor(agent("opencode", "acp"));
 const claude = profileFor(agent("claude-agent-acp"));
 const other = profileFor(agent("goose", "acp"));
@@ -31,6 +32,31 @@ describe("profileFor", () => {
     expect(profileFor(agent("bunx", "claude-agent-acp")).name).toBe("claude");
     expect(profileFor(agent("pnpx", "claude-agent-acp@1.0.0")).name).toBe("claude");
     expect(other.name).toBe("default");
+  });
+
+  test("pi-acp picks its profile from --runtime", () => {
+    expect(pig.name).toBe("pig");
+    expect(profileFor(agent("pi-acp", "--runtime=pig")).name).toBe("pig");
+    expect(profileFor(agent("pi-acp", "--runtime", "pi")).name).toBe("pi");
+    expect(profileFor(agent("pi-acp")).name).toBe("pi");
+    expect(profileFor(agent("pig-acp")).name).toBe("default");
+  });
+
+  test("pig profile values", () => {
+    expect(pig.reportedNames).toEqual(["pi-acp"]);
+    expect(pig.steering).toBe("ext");
+    expect(pig.usageSource).toBe("pi-meta");
+    expect(pig.skillDelivery).toBe("flag");
+    expect(pig.readOnly).toBe("exclude");
+    expect(pig.launch).toEqual({
+      label: "PiG (pi-acp)",
+      command: "pi-acp",
+      args: ["--runtime", "pig"],
+    });
+    expect(pig.mode("reviewer")).toBeUndefined();
+    expect(pig.env("reviewer")).toEqual({});
+    const r = req({ excludeTools: ["edit", "write"], skillPaths: ["/s/a"] });
+    expect(pig.sessionMeta(r)).toEqual(pi.sessionMeta(r));
   });
 
   test("pi profile values", () => {

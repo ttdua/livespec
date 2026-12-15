@@ -1,9 +1,9 @@
 import { mkdtemp, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import type { SessionUpdate } from "@livespec/contracts";
 
-export type SmokeName = "PI" | "OPENCODE" | "CLAUDE";
+export type SmokeName = "PI" | "PIG" | "OPENCODE" | "CLAUDE";
 export type SmokeAgent = { command: string; args: string[]; model: string } | { skip: string };
 
 /** The agent to smoke-test from `SMOKE_<NAME>_COMMAND` and `SMOKE_<NAME>_MODEL`, or why to skip. */
@@ -22,6 +22,14 @@ export function smokeAgent(
     return { skip: `${commandVar}: ${command ?? line} is not on PATH` };
   }
   return { command, args, model };
+}
+
+/** `path` without the directories that hold a `node` executable (proves a runtime needs no Node). */
+export function pathWithoutNode(path: string): string {
+  return path
+    .split(delimiter)
+    .filter((dir) => Bun.which("node", { PATH: dir }) === null)
+    .join(delimiter);
 }
 
 async function git(cwd: string, args: string[]): Promise<void> {

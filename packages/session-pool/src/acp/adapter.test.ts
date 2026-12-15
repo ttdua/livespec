@@ -199,6 +199,30 @@ describe("ACP adapter: creation", () => {
     expect(ws[0]).not.toContain("h3ader");
   });
 
+  test("a pig-acp agent without HTTP support receives only stdio servers", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, capabilities: { mcpHttp: false } },
+      { command: "pig-acp" },
+    );
+    await r.sessions.create(
+      r.request("s1", {
+        mcpServers: [
+          { transport: "stdio", name: "docs", command: "docs-mcp", args: [], env: {} },
+          { transport: "http", name: "livespec", url: "http://127.0.0.1/mcp" },
+        ],
+      }),
+    );
+    const [newSession] = r.received("session/new");
+    const servers = v.parse(
+      v.object({ mcpServers: v.array(v.object({ name: v.string() })) }),
+      newSession?.params,
+    ).mcpServers;
+    expect(servers.map((x) => x.name)).toEqual(["docs"]);
+    const ws = warnings(r.watch(idOf("session", "s1")));
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toContain("livespec");
+  });
+
   test("an HTTP-capable agent receives HTTP servers", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { mcpHttp: true } });
     await r.sessions.create(
@@ -464,6 +488,20 @@ describe("ACP adapter: profiles", () => {
 
   test("pi reviewer excludes write tools", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS }, { command: "pi-acp" });
+    await r.sessions.create(r.request("s1", { role: "reviewer", excludeTools: ["edit", "write"] }));
+    expect(r.received("session/new")[0]?.params).toMatchObject({
+      _meta: { piAcp: { excludeTools: ["edit", "write"] } },
+    });
+  });
+
+  test("pig reviewer excludes write tools", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      {
+        command: "pi-acp",
+        forAgent: () => profileFor({ command: "pi-acp", args: ["--runtime", "pig"] }),
+      },
+    );
     await r.sessions.create(r.request("s1", { role: "reviewer", excludeTools: ["edit", "write"] }));
     expect(r.received("session/new")[0]?.params).toMatchObject({
       _meta: { piAcp: { excludeTools: ["edit", "write"] } },

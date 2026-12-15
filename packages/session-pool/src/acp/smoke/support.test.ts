@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { smokeAgent } from "./support.ts";
+import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathWithoutNode, smokeAgent } from "./support.ts";
 
 describe("Agent smoke tests", () => {
   test("Smoke test without the agent", () => {
@@ -12,6 +15,23 @@ describe("Agent smoke tests", () => {
       "CLAUDE",
     );
     expect("skip" in missing && missing.skip).toContain("no-such-agent-binary");
+  });
+
+  test("PiG smoke test without the agent", () => {
+    expect(smokeAgent({}, "PIG")).toEqual({ skip: "SMOKE_PIG_COMMAND is not set" });
+  });
+
+  test("pathWithoutNode drops directories holding node and keeps the order", async () => {
+    const withNode = await mkdtemp(join(tmpdir(), "smoke-node-"));
+    try {
+      const node = join(withNode, "node");
+      await Bun.write(node, "#!/bin/sh\n");
+      await chmod(node, 0o755);
+      const path = ["/a/first", withNode, "/b/second"].join(":");
+      expect(pathWithoutNode(path)).toBe("/a/first:/b/second");
+    } finally {
+      await rm(withNode, { recursive: true, force: true });
+    }
   });
 
   test("a configured agent yields its split command and model", () => {
