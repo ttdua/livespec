@@ -321,6 +321,20 @@ fn no_servers_strip_inherited_mcp_env() {
     );
     assert!(env.get("PI_ACP_MCP_SERVERS").is_none(), "{env}");
     assert!(!argv.contains(&"-e".to_string()));
+
+    let pig = PigSession::open(
+        "launch-no-servers-pig",
+        json!([]),
+        &[
+            ("PI_ACP_MCP_SERVERS", "leak"),
+            ("PI_ACP_MCP_SERVERS_FILE", "/leak"),
+        ],
+    );
+    let env = pig.env();
+    assert!(env.get("PI_ACP_MCP_SERVERS").is_none(), "{env}");
+    assert!(env.get("PI_ACP_MCP_SERVERS_FILE").is_none(), "{env}");
+    assert!(pig.file_log().is_null());
+    assert!(!pig.argv().contains(&"-e".to_string()));
 }
 
 #[test]
@@ -400,4 +414,185 @@ fn pig_reviewer_has_no_write_tools_on_the_wire() {
     tools.sort_unstable();
     assert_eq!(tools, ["ask_user_question", "edit", "write"], "{argv:?}");
     assert!(!argv.iter().any(|a| a == "-e"), "{argv:?}");
+}
+
+/// An adapter running `--runtime pig` on the fake, with a private cache.
+struct PigSession {
+    dir: std::path::PathBuf,
+    cache: std::path::PathBuf,
+    /// Kept alive so the session stays open.
+    _adapter: AdapterProcess,
+    frame: Value,
+}
+
+impl PigSession {
+    fn open(tag: &str, servers: Value, extra: &[(&str, &str)]) -> Self {
+        let cache = temp_dir(&format!("{tag}-cache"));
+        let cache_str = cache.display().to_string();
+        let mut env = vec![("XDG_CACHE_HOME", cache_str.as_str())];
+        env.push(("PI_ACP_PIG_BRIDGE", common::FAKE_PI_BIN));
+        env.extend_from_slice(extra);
+        Self::open_in(tag, cache, servers, &env)
+    }
+
+    fn open_in(tag: &str, cache: std::path::PathBuf, servers: Value, env: &[(&str, &str)]) -> Self {
+        let dir = temp_dir(tag);
+        let mut adapter = common::spawn_pig(&dir, FIXTURE, env);
+        let frame = new_session(&mut adapter, &dir, json!({"mcpServers": servers}));
+        Self {
+            dir,
+            cache,
+            _adapter: adapter,
+            frame,
+        }
+    }
+
+    fn argv(&self) -> Vec<String> {
+        argv(&self.dir)
+    }
+
+    fn env(&self) -> Value {
+        json_line(&sole_log(&self.dir, "env-", ".log"))
+    }
+
+    fn file_log(&self) -> Value {
+        json_line(&sole_log(&self.dir, "servers-file-", ".log"))
+    }
+}
+
+#[test]
+fn pig_mcp_session_passes_go_bridge() {
+    let pig = PigSession::open("launch-pig-mcp", json!([stdio_server()]), &[]);
+    assert!(pig.frame.get("result").is_some(), "{}", pig.frame);
+    let argv = pig.argv();
+    assert_eq!(
+        flag_value(&argv, "-e").as_deref(),
+        Some(common::FAKE_PI_BIN)
+    );
+    assert!(!argv.iter().any(|a| a.ends_with(".ts")), "{argv:?}");
+    let env = pig.env();
+    assert!(env.get("PI_ACP_MCP_SERVERS").is_none(), "{env}");
+    let log = pig.file_log();
+    assert_eq!(log["exists"], json!(true), "{log}");
+    assert_eq!(log["mode"], json!("600"), "{log}");
+    assert_eq!(env["PI_ACP_MCP_SERVERS_FILE"], log["path"]);
+    assert!(
+        log["path"]
+            .as_str()
+            .is_some_and(|p| p.starts_with(&pig.cache.display().to_string())),
+        "{log}"
+    );
+}
+
+#[test]
+fn pig_bridge_override() {
+    let other = temp_dir("launch-pig-override").join("custom-bridge");
+    std::fs::copy(common::FAKE_PI_BIN, &other).expect("copy bridge");
+    let other_str = other.display().to_string();
+    let cache = temp_dir("launch-pig-override-cache");
+    let cache_str = cache.display().to_string();
+    let env = [
+        ("XDG_CACHE_HOME", cache_str.as_str()),
+        ("PI_ACP_PIG_BRIDGE", other_str.as_str()),
+    ];
+    let pig = PigSession::open_in(
+        "launch-pig-override-run",
+        cache,
+        json!([stdio_server()]),
+        &env,
+    );
+    assert!(pig.frame.get("result").is_some(), "{}", pig.frame);
+    assert_eq!(flag_value(&pig.argv(), "-e"), Some(other_str));
+}
+
+#[test]
+fn pig_bridge_missing_new() {
+    let missing = temp_dir("launch-pig-missing").join("nope");
+    let missing_str = missing.display().to_string();
+    let cache = temp_dir("launch-pig-missing-cache");
+    let cache_str = cache.display().to_string();
+    let env = [
+        ("XDG_CACHE_HOME", cache_str.as_str()),
+        ("PI_ACP_PIG_BRIDGE", missing_str.as_str()),
+    ];
+    let pig = PigSession::open_in(
+        "launch-pig-missing-run",
+        cache.clone(),
+        json!([stdio_server()]),
+        &env,
+    );
+    assert_eq!(error_code(&pig.frame), -32005, "{}", pig.frame);
+    let msg = pig.frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        msg.contains("PI_ACP_PIG_BRIDGE") && msg.contains(&missing_str),
+        "{msg}"
+    );
+    assert!(!has_log(&pig.dir, "args-"));
+    assert!(
+        !cache.join("pi-acp").exists(),
+        "no server file written first"
+    );
+}
+
+#[test]
+fn pig_without_mcp_needs_no_bridge() {
+    let missing = temp_dir("launch-pig-nobridge").join("nope");
+    let missing_str = missing.display().to_string();
+    let cache = temp_dir("launch-pig-nobridge-cache");
+    let cache_str = cache.display().to_string();
+    let env = [
+        ("XDG_CACHE_HOME", cache_str.as_str()),
+        ("PI_ACP_PIG_BRIDGE", missing_str.as_str()),
+    ];
+    let pig = PigSession::open_in("launch-pig-nobridge-run", cache, json!([]), &env);
+    assert!(pig.frame.get("result").is_some(), "{}", pig.frame);
+    assert!(!pig.argv().contains(&"-e".to_string()));
+}
+
+#[test]
+fn server_file_removed_when_pig_exits_before_bridge() {
+    let dir = temp_dir("launch-pig-exit-file");
+    let gate = dir.join("start.gate");
+    std::fs::write(&gate, b"fail\n").expect("arm gate");
+    let gate_str = gate.display().to_string();
+    let pig = PigSession::open(
+        "launch-pig-exit-file-run",
+        json!([stdio_server()]),
+        &[("FAKE_PI_FAIL_START_GATE", gate_str.as_str())],
+    );
+    assert_eq!(error_code(&pig.frame), -32005, "{}", pig.frame);
+    let log = pig.file_log();
+    assert_eq!(log["exists"], json!(true), "{log}");
+    let path = Path::new(log["path"].as_str().expect("path"));
+    assert!(!path.exists(), "server file left behind");
+    assert!(
+        !path.parent().expect("dir").exists(),
+        "server dir left behind"
+    );
+}
+
+#[test]
+fn server_file_unwritable() {
+    use std::os::unix::fs::PermissionsExt;
+    if effective_uid_is_root() {
+        return;
+    }
+    let cache = temp_dir("launch-pig-unwritable-cache");
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let cache_str = cache.display().to_string();
+    let env = [
+        ("XDG_CACHE_HOME", cache_str.as_str()),
+        ("PI_ACP_PIG_BRIDGE", common::FAKE_PI_BIN),
+    ];
+    let pig = PigSession::open_in(
+        "launch-pig-unwritable",
+        cache.clone(),
+        json!([stdio_server()]),
+        &env,
+    );
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(error_code(&pig.frame), -32005, "{}", pig.frame);
+    let msg = pig.frame["error"]["message"].as_str().unwrap_or_default();
+    assert!(msg.contains(&cache_str), "{msg}");
+    assert!(!has_log(&pig.dir, "args-"));
 }

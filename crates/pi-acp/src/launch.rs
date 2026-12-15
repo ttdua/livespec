@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::mcp_bridge::{BridgeEntry, MCP_SERVERS_ENV, serialize_env};
+use crate::mcp_bridge::{Bridge, BridgeEntry, MCP_SERVERS_ENV, SERVERS_FILE_ENV, serialize_env};
 use crate::runtime_kind::Runtime;
 use crate::session_meta::SessionMeta;
 use crate::telemetry;
@@ -28,7 +28,7 @@ pub struct SpawnSpec {
     pub session_id: String,
     pub meta: SessionMeta,
     pub mcp: Vec<BridgeEntry>,
-    pub bridge_path: Option<PathBuf>,
+    pub bridge: Option<Bridge>,
 }
 
 impl SpawnSpec {
@@ -57,27 +57,38 @@ impl SpawnSpec {
         for skill in &self.meta.skills {
             argv.extend(["--skill".into(), skill.into()]);
         }
-        if let Some(bridge) = &self.bridge_path {
-            argv.extend(["-e".into(), bridge.into()]);
+        match &self.bridge {
+            Some(Bridge::Ts { path }) => argv.extend(["-e".into(), path.into()]),
+            Some(Bridge::Go { exe, .. }) => argv.extend(["-e".into(), exe.into()]),
+            None => {}
         }
         argv
     }
 
-    /// The MCP bridge variable is set or removed; the adapter's own
+    /// The MCP bridge variables are set or removed; the adapter's own
     /// telemetry settings are always removed (pi never sees them).
     pub fn env_overrides(&self) -> EnvOverrides {
-        let servers = self
-            .bridge_path
-            .as_ref()
-            .and_then(|_| serialize_env(&self.mcp));
-        let mut overrides = match servers {
-            Some(json) => EnvOverrides {
-                set: vec![(MCP_SERVERS_ENV.to_string(), json)],
-                remove: Vec::new(),
+        let mut overrides = match &self.bridge {
+            Some(Bridge::Go { servers_file, .. }) => EnvOverrides {
+                set: vec![(
+                    SERVERS_FILE_ENV.to_string(),
+                    servers_file.path().display().to_string(),
+                )],
+                remove: vec![MCP_SERVERS_ENV.to_string()],
+            },
+            Some(Bridge::Ts { .. }) => match serialize_env(&self.mcp) {
+                Some(json) => EnvOverrides {
+                    set: vec![(MCP_SERVERS_ENV.to_string(), json)],
+                    remove: Vec::new(),
+                },
+                None => EnvOverrides {
+                    set: Vec::new(),
+                    remove: vec![MCP_SERVERS_ENV.to_string()],
+                },
             },
             None => EnvOverrides {
                 set: Vec::new(),
-                remove: vec![MCP_SERVERS_ENV.to_string()],
+                remove: vec![MCP_SERVERS_ENV.to_string(), SERVERS_FILE_ENV.to_string()],
             },
         };
         overrides
@@ -90,7 +101,7 @@ impl SpawnSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp_bridge::BridgeConfig;
+    use crate::mcp_bridge::{BridgeConfig, ServersFile};
     use std::collections::BTreeMap;
 
     fn spec() -> SpawnSpec {
@@ -101,7 +112,7 @@ mod tests {
             session_id: "S".into(),
             meta: SessionMeta::default(),
             mcp: vec![],
-            bridge_path: None,
+            bridge: None,
         }
     }
 
@@ -185,7 +196,9 @@ mod tests {
     fn bridge_adds_extension_flag_and_env() {
         let mut s = spec();
         s.mcp = vec![entry()];
-        s.bridge_path = Some("/c/pi-acp-bridge.ts".into());
+        s.bridge = Some(Bridge::Ts {
+            path: "/c/pi-acp-bridge.ts".into(),
+        });
         let a = args(&s);
         assert_eq!(a[a.len() - 2..], ["-e", "/c/pi-acp-bridge.ts"]);
         let env = s.env_overrides();
@@ -199,7 +212,9 @@ mod tests {
     fn telemetry_vars_never_reach_pi() {
         let mut with_bridge = spec();
         with_bridge.mcp = vec![entry()];
-        with_bridge.bridge_path = Some("/c/pi-acp-bridge.ts".into());
+        with_bridge.bridge = Some(Bridge::Ts {
+            path: "/c/pi-acp-bridge.ts".into(),
+        });
         for s in [spec(), with_bridge] {
             let env = s.env_overrides();
             for var in crate::telemetry::ENV_VARS {
@@ -216,5 +231,45 @@ mod tests {
         assert!(env.remove.contains(&MCP_SERVERS_ENV.to_string()));
         assert!(env.set.is_empty());
         assert!(!args(&s).contains(&"-e".to_string()));
+    }
+
+    fn go_spec() -> (SpawnSpec, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!("pi-acp-launch-{}", uuid::Uuid::new_v4()));
+        let file = ServersFile::write(&root, "S", &[entry()]).unwrap();
+        let mut s = spec();
+        s.runtime = Runtime::Pig;
+        s.mcp = vec![entry()];
+        s.bridge = Some(Bridge::Go {
+            exe: "/c/pi-acp-pig-bridge".into(),
+            servers_file: file,
+        });
+        (s, root)
+    }
+
+    #[test]
+    fn go_bridge_adds_extension_flag_and_servers_file_env() {
+        let (s, root) = go_spec();
+        let a = args(&s);
+        assert_eq!(a[a.len() - 2..], ["-e", "/c/pi-acp-pig-bridge"]);
+        let env = s.env_overrides();
+        let Some(Bridge::Go { servers_file, .. }) = &s.bridge else {
+            unreachable!()
+        };
+        assert_eq!(
+            env.set,
+            [(
+                SERVERS_FILE_ENV.to_string(),
+                servers_file.path().display().to_string()
+            )]
+        );
+        assert!(env.remove.contains(&MCP_SERVERS_ENV.to_string()));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn no_bridge_removes_both_mcp_variables() {
+        let env = spec().env_overrides();
+        assert!(env.remove.contains(&MCP_SERVERS_ENV.to_string()));
+        assert!(env.remove.contains(&SERVERS_FILE_ENV.to_string()));
     }
 }

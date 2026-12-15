@@ -284,3 +284,52 @@ fn assert_not_zombie(pid: u32) {
     let stat = String::from_utf8_lossy(&out.stdout).trim().to_string();
     assert!(!stat.starts_with('Z'), "pid {pid} is a zombie ({stat})");
 }
+
+#[test]
+fn pig_respawn_writes_fresh_server_file() {
+    let dir = temp_dir("pig-respawn-file");
+    let gate = dir.join("crash.gate");
+    let gate_str = gate.display().to_string();
+    let cache = dir.join("cache").display().to_string();
+    let mut adapter = common::spawn_pig(
+        &dir,
+        "crash-resume.jsonl",
+        &[
+            ("FAKE_PI_EXIT_GATE", gate_str.as_str()),
+            ("FAKE_PI_EXIT_CODE", "1"),
+            ("XDG_CACHE_HOME", cache.as_str()),
+            ("PI_ACP_PIG_BRIDGE", common::FAKE_PI_BIN),
+        ],
+    );
+    let created = call(
+        &mut adapter,
+        2,
+        "session/new",
+        json!({"cwd": dir, "mcpServers": [stdio_server()]}),
+    );
+    let session = created["result"]["sessionId"]
+        .as_str()
+        .expect("id")
+        .to_string();
+    std::fs::write(&gate, b"crash\n").expect("arm exit gate");
+    let (updates, _) = run_turn(&mut adapter, 3, &session, "hi");
+    assert_eq!(texts(&updates).last(), Some(&CRASH_NOTICE));
+    let (updates, response) = run_turn(&mut adapter, 4, &session, "hi");
+    assert_eq!(texts(&updates), ["before crash", "resumed reply"]);
+    assert_eq!(stop_reason(&response), &json!("end_turn"), "{response}");
+
+    let reports: Vec<Value> = logs_by_pid(&dir, "servers-file-", ".log")
+        .iter()
+        .map(|(_, log)| json_line(log))
+        .collect();
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    let old = PathBuf::from(reports[0]["path"].as_str().expect("old path"));
+    let new = PathBuf::from(reports[1]["path"].as_str().expect("new path"));
+    assert_ne!(old, new);
+    assert_eq!(reports[1]["exists"], json!(true), "{}", reports[1]);
+    assert!(
+        !old.parent().expect("dir").exists(),
+        "old directory is gone"
+    );
+    assert!(new.exists());
+}

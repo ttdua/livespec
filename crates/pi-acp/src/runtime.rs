@@ -499,7 +499,7 @@ mod tests {
             session_id: "S".into(),
             meta: crate::session_meta::SessionMeta::default(),
             mcp: Vec::new(),
-            bridge_path: None,
+            bridge: None,
         };
         let (runtime, _events) = PiRuntime::spawn(&spec).unwrap();
         let deadline = std::time::Instant::now() + Duration::from_secs(5);

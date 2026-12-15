@@ -210,3 +210,101 @@ fn resume_with_id_pi_would_reject_is_invalid_params() {
         assert!(!has_log(&dir, "args-"), "{id}");
     }
 }
+
+fn pig_stdio_server() -> Value {
+    json!({"name": "fs", "command": "/bin/mcp-fs", "args": [], "env": []})
+}
+
+/// Pig adapter on the fake with a private cache and a stand-in bridge.
+fn pig_adapter(dir: &std::path::Path, fixture: &str) -> common::AdapterProcess {
+    let cache = dir.join("cache").display().to_string();
+    common::spawn_pig(
+        dir,
+        fixture,
+        &[
+            ("XDG_CACHE_HOME", cache.as_str()),
+            ("PI_ACP_PIG_BRIDGE", common::FAKE_PI_BIN),
+        ],
+    )
+}
+
+/// `(pid, report)` of every server-file report, by pid.
+fn file_reports(dir: &std::path::Path) -> Vec<(u32, Value)> {
+    logs_by_pid(dir, "servers-file-", ".log")
+        .into_iter()
+        .map(|(pid, log)| (pid, json_line(&log)))
+        .collect()
+}
+
+fn report_path(report: &Value) -> std::path::PathBuf {
+    std::path::PathBuf::from(report["path"].as_str().expect("server file path"))
+}
+
+#[test]
+fn pig_resume_bridge_missing() {
+    let dir = temp_dir("pig-resume-missing");
+    let cache = dir.join("cache").display().to_string();
+    let missing = dir.join("nope").display().to_string();
+    let mut p = common::spawn_pig(
+        &dir,
+        "session-resume-existing.jsonl",
+        &[
+            ("XDG_CACHE_HOME", cache.as_str()),
+            ("PI_ACP_PIG_BRIDGE", missing.as_str()),
+        ],
+    );
+    let frame = call(
+        &mut p,
+        2,
+        "session/resume",
+        json!({"sessionId": "S1", "cwd": dir, "mcpServers": [pig_stdio_server()]}),
+    );
+    assert_eq!(frame["error"]["code"], json!(-32005), "{frame}");
+    assert!(!has_log(&dir, "args-"));
+}
+
+#[test]
+fn pig_resume_writes_fresh_server_file() {
+    let dir = temp_dir("pig-resume-fresh");
+    let mut p = pig_adapter(&dir, "session-resume-existing.jsonl");
+    let params =
+        |id: &str| json!({"sessionId": id, "cwd": dir, "mcpServers": [pig_stdio_server()]});
+    let first = call(&mut p, 2, "session/resume", params("S1"));
+    assert!(first.get("result").is_some(), "{first}");
+    let closed = call(&mut p, 3, "session/close", json!({"sessionId": "S1"}));
+    assert_eq!(closed["result"], json!({}), "{closed}");
+    let second = call(&mut p, 4, "session/resume", params("S1"));
+    assert!(second.get("result").is_some(), "{second}");
+
+    let reports = file_reports(&dir);
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    assert_ne!(report_path(&reports[0].1), report_path(&reports[1].1));
+    for (_, report) in &reports {
+        assert_eq!(report["exists"], json!(true), "{report}");
+    }
+}
+
+#[test]
+fn pig_close_removes_server_file() {
+    let dir = temp_dir("pig-close-file");
+    let mut p = pig_adapter(&dir, "session-basic.jsonl");
+    let created = call(
+        &mut p,
+        2,
+        "session/new",
+        json!({"cwd": dir, "mcpServers": [pig_stdio_server()]}),
+    );
+    let session_id = created["result"]["sessionId"].clone();
+    let report = file_reports(&dir).remove(0).1;
+    let path = report_path(&report);
+    assert_eq!(report["exists"], json!(true), "{report}");
+    assert!(
+        path.exists(),
+        "fake pi never deletes it, adapter owns cleanup"
+    );
+
+    let closed = call(&mut p, 3, "session/close", json!({"sessionId": session_id}));
+    assert_eq!(closed["result"], json!({}), "{closed}");
+    assert!(!path.exists());
+    assert!(!path.parent().expect("dir").exists());
+}

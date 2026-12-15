@@ -183,9 +183,14 @@ impl Adapter {
     async fn validated_spec(&mut self, request: OpenRequest<'_>) -> Result<SpawnSpec, AcpError> {
         // Request validation first: pi is only checked (and `pi --version`
         // only run, when `initialize` was skipped) for a valid request.
-        let validated = session::validate_open(request, |k| std::env::var(k).ok())?;
-        let program = self.ensure_supported_pi().await?;
-        Ok(validated.into_spec(self.runtime, program))
+        let validated = session::validate_open(request, self.runtime, |k| std::env::var(k).ok())?;
+        match self.ensure_supported_pi().await {
+            Ok(program) => Ok(validated.into_spec(self.runtime, program)),
+            Err(e) => {
+                validated.discard();
+                Err(e.into())
+            }
+        }
     }
 
     async fn spawn_session(&self, session_id: &str, spec: SpawnSpec) -> Result<Session, AcpError> {

@@ -11,7 +11,10 @@ use serde_json::{Map, Value, json};
 use crate::config_options;
 use crate::event_tap::{EventHub, spawn_idle_drain};
 use crate::launch::SpawnSpec;
-use crate::mcp_bridge::{BridgeEntry, cache_root, materialize_extension, to_bridge_entries};
+use crate::mcp_bridge::{
+    Bridge, BridgeEntry, ServersFile, cache_root, locate_pig_bridge, materialize_extension,
+    to_bridge_entries,
+};
 use crate::rpc::codes;
 use crate::runtime::PiRuntime;
 use crate::runtime_kind::Runtime;
@@ -49,11 +52,18 @@ impl Session {
     /// # Errors
     /// `-32005` when pi cannot be spawned or does not answer.
     pub async fn open(spec: SpawnSpec, sink: SessionSink) -> Result<Session, AcpError> {
-        let (runtime, events_rx) = PiRuntime::spawn(&spec)?;
+        let (runtime, events_rx) = match PiRuntime::spawn(&spec) {
+            Ok(spawned) => spawned,
+            Err(e) => {
+                remove_servers_file(&spec);
+                return Err(e.into());
+            }
+        };
         let (config_options, state) = match config_options::refresh(&runtime).await {
             Ok(refreshed) => refreshed,
             Err(e) => {
                 runtime.reap().await;
+                remove_servers_file(&spec);
                 return Err(e.into());
             }
         };
@@ -102,12 +112,19 @@ impl Session {
     /// spawned or does not answer.
     pub async fn respawn(&mut self) -> Result<(), AcpError> {
         self.runtime.reap().await;
-        restore_bridge(&self.spec)?;
-        let (runtime, events_rx) = PiRuntime::spawn(&self.spec)?;
+        restore_bridge(&mut self.spec)?;
+        let (runtime, events_rx) = match PiRuntime::spawn(&self.spec) {
+            Ok(spawned) => spawned,
+            Err(e) => {
+                remove_servers_file(&self.spec);
+                return Err(e.into());
+            }
+        };
         let (config_options, state) = match config_options::refresh(&runtime).await {
             Ok(refreshed) => refreshed,
             Err(e) => {
                 runtime.reap().await;
+                remove_servers_file(&self.spec);
                 return Err(e.into());
             }
         };
@@ -133,15 +150,40 @@ impl Session {
     pub async fn close(&self) {
         self.sink.close();
         self.runtime.reap().await;
+        remove_servers_file(&self.spec);
     }
 }
 
-/// Write the bridge extension again when its file disappeared (for
-/// example a cleaned cache), at the path the argv already names.
-fn restore_bridge(spec: &SpawnSpec) -> Result<(), AcpError> {
-    let Some(path) = &spec.bridge_path else {
-        return Ok(());
-    };
+/// Delete the PiG server file of `spec`, if any (idempotent).
+pub fn remove_servers_file(spec: &SpawnSpec) {
+    if let Some(Bridge::Go { servers_file, .. }) = &spec.bridge {
+        servers_file.remove();
+    }
+}
+
+/// Prepare the bridge for a respawn: pi's extension file is written
+/// again when it disappeared (for example a cleaned cache), at the path
+/// the argv already names; PiG's server file was deleted by the bridge,
+/// so a fresh one replaces the previous.
+fn restore_bridge(spec: &mut SpawnSpec) -> Result<(), AcpError> {
+    match &spec.bridge {
+        None => Ok(()),
+        Some(Bridge::Ts { path }) => restore_ts_bridge(path),
+        Some(Bridge::Go { exe, servers_file }) => {
+            servers_file.remove();
+            let exe = exe.clone();
+            let root = servers_file.cache_root().map(Path::to_path_buf);
+            let fresh = write_servers_file(root.as_deref(), &spec.session_id, &spec.mcp)?;
+            spec.bridge = Some(Bridge::Go {
+                exe,
+                servers_file: fresh,
+            });
+            Ok(())
+        }
+    }
+}
+
+fn restore_ts_bridge(path: &Path) -> Result<(), AcpError> {
     let root = path.parent().ok_or_else(|| {
         AcpError::new(
             codes::RUNTIME_FAILURE,
@@ -168,13 +210,32 @@ fn restore_bridge(spec: &SpawnSpec) -> Result<(), AcpError> {
     Ok(())
 }
 
+fn write_servers_file(
+    root: Option<&Path>,
+    session_id: &str,
+    mcp: &[BridgeEntry],
+) -> Result<ServersFile, AcpError> {
+    let root = root.ok_or_else(|| {
+        AcpError::new(
+            codes::RUNTIME_FAILURE,
+            "cannot write MCP server file: no cache directory (set XDG_CACHE_HOME or HOME)",
+        )
+    })?;
+    ServersFile::write(root, session_id, mcp).map_err(|e| {
+        AcpError::new(
+            codes::RUNTIME_FAILURE,
+            format!("cannot write MCP server file under {}: {e}", root.display()),
+        )
+    })
+}
+
 /// A validated new/resume request; only the pi program is missing.
 pub struct ValidatedOpen {
     cwd: PathBuf,
     session_id: String,
     meta: SessionMeta,
     mcp: Vec<BridgeEntry>,
-    bridge_path: Option<PathBuf>,
+    bridge: Option<Bridge>,
 }
 
 impl ValidatedOpen {
@@ -186,36 +247,45 @@ impl ValidatedOpen {
             session_id: self.session_id,
             meta: self.meta,
             mcp: self.mcp,
-            bridge_path: self.bridge_path,
+            bridge: self.bridge,
+        }
+    }
+
+    /// Drop a request that will not be spawned, deleting its server file.
+    pub fn discard(self) {
+        if let Some(Bridge::Go { servers_file, .. }) = &self.bridge {
+            servers_file.remove();
         }
     }
 }
 
 /// Validate a new/resume request, in order: absolute `cwd`,
 /// `_meta.piAcp`, MCP transports, then (only with MCP servers) the
-/// bridge extension file. Nothing is spawned here.
+/// bridge: pi's extension file, or for PiG the bridge executable and then
+/// a private server file. Nothing is spawned here.
 ///
 /// # Errors
 /// `-32602` for invalid input; `-32005` when the bridge cannot be written.
 pub fn validate_open(
     request: OpenRequest<'_>,
+    runtime: Runtime,
     get_env: impl Fn(&str) -> Option<String>,
 ) -> Result<ValidatedOpen, AcpError> {
     ensure_absolute_cwd(request.cwd)?;
     ensure_pi_session_id(&request.session_id)?;
     let meta = SessionMeta::parse(request.meta)?;
     let mcp = to_bridge_entries(request.mcp_servers)?;
-    let bridge_path = if mcp.is_empty() {
+    let bridge = if mcp.is_empty() {
         None
     } else {
-        Some(write_bridge(&get_env)?)
+        Some(build_bridge(runtime, &request.session_id, &mcp, &get_env)?)
     };
     Ok(ValidatedOpen {
         cwd: request.cwd.to_path_buf(),
         session_id: request.session_id,
         meta,
         mcp,
-        bridge_path,
+        bridge,
     })
 }
 
@@ -244,6 +314,25 @@ fn ensure_absolute_cwd(cwd: &Path) -> Result<(), AcpError> {
         codes::INVALID_PARAMS,
         format!("cwd must be an absolute path, got `{}`", cwd.display()),
     ))
+}
+
+fn build_bridge(
+    runtime: Runtime,
+    session_id: &str,
+    mcp: &[BridgeEntry],
+    get_env: &impl Fn(&str) -> Option<String>,
+) -> Result<Bridge, AcpError> {
+    match runtime {
+        Runtime::Pi => Ok(Bridge::Ts {
+            path: write_bridge(get_env)?,
+        }),
+        Runtime::Pig => {
+            let exe = locate_pig_bridge(get_env, std::env::current_exe)?;
+            let root = cache_root(get_env);
+            let servers_file = write_servers_file(root.as_deref(), session_id, mcp)?;
+            Ok(Bridge::Go { exe, servers_file })
+        }
+    }
 }
 
 fn write_bridge(get_env: &impl Fn(&str) -> Option<String>) -> Result<PathBuf, AcpError> {
@@ -293,7 +382,7 @@ mod tests {
         request: OpenRequest<'_>,
         get_env: impl Fn(&str) -> Option<String>,
     ) -> Result<SpawnSpec, AcpError> {
-        validate_open(request, get_env).map(|v| v.into_spec(Runtime::Pi, program))
+        validate_open(request, Runtime::Pi, get_env).map(|v| v.into_spec(Runtime::Pi, program))
     }
 
     #[test]
@@ -343,7 +432,7 @@ mod tests {
     #[test]
     fn no_servers_skip_the_bridge() {
         let spec = build_spawn_spec("/pi".into(), request(Path::new("/w"), &[]), |_| None).unwrap();
-        assert_eq!(spec.bridge_path, None);
+        assert_eq!(spec.bridge, None);
         assert_eq!(spec.session_id, "S");
         assert_eq!(spec.cwd, PathBuf::from("/w"));
     }

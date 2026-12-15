@@ -338,6 +338,28 @@ pub fn spawn_initialized(
     p
 }
 
+/// As [`spawn_initialized`], running `pi-acp --runtime pig` on the fake
+/// (`PI_ACP_PIG_BIN`), with a `servers-file-{pid}.log` report of the PiG
+/// server file each spawn saw.
+pub fn spawn_pig(dir: &std::path::Path, fixture: &str, extra: &[(&str, &str)]) -> AdapterProcess {
+    let mut env = fake_pi_env(dir, &fixture_path(fixture));
+    env.retain(|(k, _)| k != "PI_ACP_PI_BIN");
+    env.push((
+        "FAKE_PI_ENV_LOG".to_string(),
+        dir.join("env-{pid}.log").display().to_string(),
+    ));
+    env.push((
+        "FAKE_PI_SERVERS_FILE_LOG".to_string(),
+        dir.join("servers-file-{pid}.log").display().to_string(),
+    ));
+    let mut all = env_refs(&env);
+    all.push(("PI_ACP_PIG_BIN", FAKE_PI_BIN));
+    all.extend_from_slice(extra);
+    let mut p = AdapterProcess::spawn_with_args(&["--runtime", "pig"], &all);
+    initialize(&mut p);
+    p
+}
+
 /// Send one request and return its response frame (asserting the id).
 pub fn call(p: &mut AdapterProcess, id: u64, method: &str, params: Value) -> Value {
     p.send_json(&request(id, method, params));

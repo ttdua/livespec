@@ -1,8 +1,8 @@
 //! ACP MCP servers → `PI_ACP_MCP_SERVERS` entries and the embedded pi extension.
 
 use std::collections::BTreeMap;
-use std::io;
-use std::os::unix::fs::PermissionsExt;
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -143,6 +143,115 @@ pub fn materialize_extension(cache_root: &Path) -> io::Result<PathBuf> {
         let _ = std::fs::remove_file(&temp);
     }
     finish.map(|()| target)
+}
+
+/// Env var naming the 0600 file the PiG bridge reads its servers from.
+pub const SERVERS_FILE_ENV: &str = "PI_ACP_MCP_SERVERS_FILE";
+/// Env var overriding the PiG bridge executable path.
+pub const PIG_BRIDGE_ENV: &str = "PI_ACP_PIG_BRIDGE";
+const PIG_BRIDGE_FILE: &str = "pi-acp-pig-bridge";
+const SERVERS_DIR: &str = "pig-mcp";
+
+/// How MCP servers reach the agent process.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Bridge {
+    /// pi: the embedded TypeScript extension reads `PI_ACP_MCP_SERVERS`.
+    Ts { path: PathBuf },
+    /// PiG: the Go extension reads and deletes a server file.
+    Go {
+        exe: PathBuf,
+        servers_file: ServersFile,
+    },
+}
+
+/// A 0600 server file inside its own 0700 directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServersFile {
+    dir: PathBuf,
+    path: PathBuf,
+}
+
+impl ServersFile {
+    /// Write `entries` under `<cache_root>/pig-mcp/<session_id>-<pid>-<counter>/`.
+    pub fn write(
+        cache_root: &Path,
+        session_id: &str,
+        entries: &[BridgeEntry],
+    ) -> io::Result<ServersFile> {
+        static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+        let base = cache_root.join(SERVERS_DIR);
+        std::fs::create_dir_all(&base)?;
+        let dir = base.join(format!(
+            "{session_id}-{}-{}",
+            std::process::id(),
+            NEXT_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
+        let path = dir.join("servers.json");
+        let file = ServersFile { dir, path };
+        if let Err(e) = file.create_private(entries) {
+            file.remove();
+            return Err(e);
+        }
+        Ok(file)
+    }
+
+    fn create_private(&self, entries: &[BridgeEntry]) -> io::Result<()> {
+        let json = serde_json::to_string(entries).map_err(io::Error::other)?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&self.path)?;
+        file.write_all(json.as_bytes())
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The cache root this file was written under.
+    pub fn cache_root(&self) -> Option<&Path> {
+        self.dir.parent()?.parent()
+    }
+
+    /// Delete the file and its directory; a no-op when already gone.
+    pub fn remove(&self) {
+        let _ = std::fs::remove_file(&self.path);
+        let _ = std::fs::remove_dir(&self.dir);
+    }
+}
+
+/// Path of the PiG bridge: `PI_ACP_PIG_BRIDGE`, else next to the adapter.
+///
+/// # Errors
+/// `-32005` naming the path and `PI_ACP_PIG_BRIDGE` when it is not an executable file.
+pub fn locate_pig_bridge(
+    get_env: impl Fn(&str) -> Option<String>,
+    current_exe: impl Fn() -> io::Result<PathBuf>,
+) -> Result<PathBuf, AcpError> {
+    let fail = |detail: String| {
+        AcpError::new(
+            -32005,
+            format!("cannot find the PiG MCP bridge: {detail}; set {PIG_BRIDGE_ENV} to its path"),
+        )
+    };
+    let path = match get_env(PIG_BRIDGE_ENV).filter(|v| !v.is_empty()) {
+        Some(value) => PathBuf::from(value),
+        None => current_exe()
+            .map_err(|e| fail(format!("current executable unknown ({e})")))?
+            .with_file_name(PIG_BRIDGE_FILE),
+    };
+    let executable =
+        std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
+    if executable {
+        Ok(path)
+    } else {
+        Err(fail(format!(
+            "{} is not an executable file",
+            path.display()
+        )))
+    }
 }
 
 #[cfg(test)]
@@ -299,5 +408,88 @@ mod tests {
         let catch_at = body.find("catch").unwrap();
         assert!(try_at < reg_at && reg_at < catch_at);
         assert!(body[catch_at..].contains("report("));
+    }
+
+    fn temp_root() -> PathBuf {
+        std::env::temp_dir().join(format!("pi-acp-mb-{}", uuid::Uuid::new_v4()))
+    }
+
+    fn sample_entries() -> Vec<BridgeEntry> {
+        let server = McpServer::Stdio(McpServerStdio::new("fs", "/bin/mcp"));
+        to_bridge_entries(&[server]).unwrap()
+    }
+
+    #[test]
+    fn servers_file_is_private_and_holds_serialized_entries() {
+        let root = temp_root();
+        let entries = sample_entries();
+        let file = ServersFile::write(&root, "S", &entries).unwrap();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(file.path()), 0o600);
+        let dir = file.path().parent().unwrap();
+        assert_eq!(mode(dir), 0o700);
+        assert_eq!(dir.parent().unwrap(), root.join("pig-mcp"));
+        assert_eq!(file.cache_root(), Some(root.as_path()));
+        assert_eq!(
+            std::fs::read_to_string(file.path()).unwrap(),
+            serialize_env(&entries).unwrap()
+        );
+        let other = ServersFile::write(&root, "S", &entries).unwrap();
+        assert_ne!(other.path(), file.path());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn servers_file_remove_deletes_dir_and_is_idempotent() {
+        let root = temp_root();
+        let file = ServersFile::write(&root, "S", &sample_entries()).unwrap();
+        let dir = file.path().parent().unwrap().to_path_buf();
+        file.remove();
+        assert!(!file.path().exists() && !dir.exists());
+        file.remove();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    fn make_exe(dir: &Path, name: &str, mode: u32) -> PathBuf {
+        std::fs::create_dir_all(dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, b"x").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        path
+    }
+
+    #[test]
+    fn pig_bridge_prefers_env_then_current_exe_dir() {
+        let root = temp_root();
+        let env_exe = make_exe(&root.join("a"), "custom", 0o755);
+        let beside = make_exe(&root.join("b"), "pi-acp-pig-bridge", 0o755);
+        let adapter = root.join("b").join("pi-acp");
+        let located = locate_pig_bridge(
+            |k| (k == "PI_ACP_PIG_BRIDGE").then(|| env_exe.display().to_string()),
+            || Ok(adapter.clone()),
+        );
+        assert_eq!(located.unwrap(), env_exe);
+        assert_eq!(
+            locate_pig_bridge(|_| None, || Ok(adapter.clone())).unwrap(),
+            beside
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn pig_bridge_errors_when_not_an_executable_file() {
+        let root = temp_root();
+        let plain = make_exe(&root, "plain", 0o644);
+        let from_env = locate_pig_bridge(
+            |_| Some(plain.display().to_string()),
+            || Ok(root.join("pi-acp")),
+        )
+        .unwrap_err();
+        assert_eq!(i32::from(from_env.code), -32005);
+        assert!(from_env.message.contains("PI_ACP_PIG_BRIDGE"));
+        assert!(from_env.message.contains(&plain.display().to_string()));
+        let beside = locate_pig_bridge(|_| None, || Ok(root.join("pi-acp"))).unwrap_err();
+        assert!(beside.message.contains("pi-acp-pig-bridge"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
