@@ -38,6 +38,7 @@ jobs:
               - ".github/**"
             rust:
               - "crates/**"
+              - "packages/session-pool/src/testing/fixtures/pi-acp-steering.json"
               - "Cargo.toml"
               - "Cargo.lock"
               - ".github/**"

@@ -238,6 +238,8 @@ mod tests {
         move |k| map.get(k).cloned()
     }
 
+    /// Only for path resolution, which stats the file: never exec the
+    /// result (use `crate::test_scripts`, see its doc).
     fn touch_exec(dir: &Path, name: &str) -> PathBuf {
         fs::create_dir_all(dir).unwrap();
         let p = dir.join(name);
@@ -301,10 +303,7 @@ mod tests {
 
     #[tokio::test]
     async fn nonzero_exit_is_unparseable() {
-        let dir = scratch("exit");
-        let bin = dir.join("pi-fail");
-        fs::write(&bin, "#!/bin/sh\necho 'pi 1.8.0'\nexit 3\n").unwrap();
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let bin = crate::test_scripts::path("pi-fail.sh");
         let err = check_version(&bin).await.unwrap_err();
         assert!(
             matches!(&err, DiscoveryError::Unparseable { output } if output.contains("pi 1.8.0"))

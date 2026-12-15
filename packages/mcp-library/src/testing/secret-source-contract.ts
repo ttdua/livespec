@@ -8,7 +8,9 @@ export function describeSecretSourceContract(
 ): void {
   describe(`Secret sources behave alike: ${label}`, () => {
     test("a known name returns its value", async () => {
-      expect(await make({ DOCS_TOKEN: "v1" }).get("DOCS_TOKEN")).toBe("v1");
+      const found = await make({ DOCS_TOKEN: "v1" }).get("DOCS_TOKEN");
+      expect(found?.value).toBe("v1");
+      expect(found?.origin === "environment" || found?.origin === "keychain").toBe(true);
     });
 
     test("an unknown name returns undefined", async () => {

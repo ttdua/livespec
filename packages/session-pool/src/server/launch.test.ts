@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, idOf, type ModelRef } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  idOf,
+  type ModelRef,
+  type SessionDecisionRequest,
+} from "@livespec/contracts";
 import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
+import { decodeDeciderContext } from "@livespec/decider-system-one";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
 import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
@@ -288,5 +295,73 @@ describe("launch eligibility", () => {
     );
     await until(idle(id));
     expect(bed.port.requestOf(id)?.model.agentId).toBe(idOf("agent", "goose"));
+  });
+});
+
+describe("reviewer independence setting", () => {
+  const CLAUDE = [{ id: "agent-a", command: "claude-agent-acp" }];
+  const reviewer = () =>
+    scoutRequest({
+      role: "reviewer",
+      work: { kind: "reviewer", implementerModel: modelRef("model-a") },
+    });
+  const independenceSent = () =>
+    (bed.decider.requests as readonly SessionDecisionRequest[]).map(
+      (r) => decodeDeciderContext(r.context).reviewerIndependence,
+    );
+
+  test("Next decision uses the changed independence setting", async () => {
+    bed = await createBed({
+      agents: CLAUDE,
+      tier: "broad",
+      models: [{ id: "model-a" }, { id: "model-b" }],
+      reviewerIndependence: false,
+    });
+    bed.decider.stallNext("session");
+    const first = await openOk(bed, reviewer());
+    await until(idle(first));
+    const stored = (await bed.repo.find(first))?.model;
+    bed.setReviewerIndependence(true);
+    bed.decider.stallNext("session");
+    const second = await openOk(bed, reviewer());
+    await until(idle(second));
+    expect(independenceSent()).toEqual([false, true]);
+    expect((await bed.repo.find(first))?.model).toEqual(stored);
+  });
+
+  test("Failed setting read counts as off", async () => {
+    bed = await createBed({
+      agents: CLAUDE,
+      tier: "broad",
+      models: [{ id: "model-a" }],
+      reviewerIndependence: async () => {
+        throw new Error("settings unavailable");
+      },
+    });
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    expect(independenceSent()).toEqual([false]);
+    expect(
+      bed.logger.logs.some((l) => l.level === "warn" && l.msg.includes("reviewer independence")),
+    ).toBe(true);
+  });
+
+  test("Rules fallback honours the setting", async () => {
+    const seen: SessionRulesInput[] = [];
+    bed = await createBed({
+      agents: CLAUDE,
+      tier: "broad",
+      models: [{ id: "model-a" }, { id: "model-b" }],
+      reviewerIndependence: true,
+      sessionRules: (input) => {
+        seen.push(input);
+        return decideSessionByRules(input);
+      },
+    });
+    bed.decider.stallNext("session");
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
+    expect(seen.map((i) => i.reviewerIndependence)).toEqual([true]);
   });
 });

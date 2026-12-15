@@ -7,6 +7,8 @@ import type {
   SessionRole,
 } from "@livespec/contracts";
 
+export type SecretOrigin = "environment" | "keychain";
+
 export type ServerTransport =
   | { kind: "stdio"; command: string; args: readonly string[] }
   | { kind: "http"; url: string; headers: Readonly<Record<string, string>> };
@@ -19,10 +21,12 @@ export type ServerDefinition = {
 
 export type { CheckOutcome } from "./check-outcomes.ts";
 export type ToolInfo = { name: string; description: string };
+export type VariableResolution = { name: string; resolution: SecretOrigin | "missing" };
 export type ServerCheck = {
   outcome: CheckOutcome;
   message: string;
   missing: readonly string[];
+  variables: readonly VariableResolution[];
   tools: readonly ToolInfo[];
   checkedAt: string;
 };

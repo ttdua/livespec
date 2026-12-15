@@ -35,7 +35,7 @@ describe("profileFor", () => {
 
   test("pi profile values", () => {
     expect(pi.reportedNames).toEqual(["pi-acp"]);
-    expect(pi.steering).toBe("hold");
+    expect(pi.steering).toBe("ext");
     expect(pi.usageSource).toBe("pi-meta");
     expect(pi.skillDelivery).toBe("flag");
     expect(pi.readOnly).toBe("exclude");
@@ -77,9 +77,15 @@ describe("profileFor", () => {
     }
   });
 
+  test("codex-acp selects the default profile, which holds", () => {
+    const codex = profileFor(agent("/usr/local/bin/codex-acp"));
+    expect(codex.name).toBe("default");
+    expect(codex.steering).toBe("hold");
+  });
+
   test("default profile values", () => {
     expect(other.reportedNames).toBe("any");
-    expect(other.steering).toBe("ext");
+    expect(other.steering).toBe("hold");
     expect(other.usageSource).toBe("usage");
     expect(other.skillDelivery).toBeUndefined();
     expect(other.readOnly).toBe("none");

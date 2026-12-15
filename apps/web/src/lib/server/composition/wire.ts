@@ -175,7 +175,10 @@ import {
 } from "./tokens.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
+import type { ConfigSettings } from "@livespec/config";
+import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
+import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
@@ -215,6 +218,8 @@ export interface AppAdapters extends ShapingAdapters {
   skills: {
     root: string;
     home: string;
+    /** Extra folders folder sources may read from, besides `home`. */
+    folderRoots?: readonly string[];
     fetcher?: SourceFetcher;
     pack?: PackSkills;
     scanner?: AgentSkillScanner;
@@ -249,6 +254,12 @@ export interface AppAdapters extends ShapingAdapters {
   reviewFindings?: ReviewFindings;
   /** Absent → `noAttention`. */
   attention?: AttentionSource;
+  /** The `config.toml` settings service; absent → resolving `ConfigSettingsToken` fails. */
+  configSettings?: ConfigSettings;
+  /** Absent → `unavailableSpecInit`. */
+  specInit?: SpecInit;
+  /** Dev seam wrapping settings services (call counters); absent (and absent in the binary) → the plain services. */
+  decorateSettingsServices?: SettingsDecorators;
   /** Dev seam wrapping the usage reports; absent (and absent in the binary) → the plain reports. */
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Process environment that decider entries read their keys from; absent → empty. */
@@ -338,27 +349,33 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: r.resolve(TracerToken),
           packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
         });
-        return a.wrapProjects?.(projects) ?? projects;
+        return decorated(
+          a.decorateSettingsServices?.projects,
+          a.wrapProjects?.(projects) ?? projects,
+        );
       }),
     )
     .bind(
       PacksToken,
       singleton((r) =>
-        createPacksService({
-          repo: packsRepo,
-          fetcher: a.skills.fetcher ?? createSourceFetcher(),
-          codec: bunSkillCodec,
-          projects: {
-            workflowPackOf: async (id) => {
-              const found = await r.resolve(ProjectsToken).get(id);
-              return found.ok ? found.value.settings.value.workflowPack : undefined;
+        decorated(
+          a.decorateSettingsServices?.packs,
+          createPacksService({
+            repo: packsRepo,
+            fetcher: a.skills.fetcher ?? createSourceFetcher(),
+            codec: bunSkillCodec,
+            projects: {
+              workflowPackOf: async (id) => {
+                const found = await r.resolve(ProjectsToken).get(id);
+                return found.ok ? found.value.settings.value.workflowPack : undefined;
+              },
             },
-          },
-          holderSources,
-          clock: r.resolve(ClockToken),
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
+            holderSources,
+            clock: r.resolve(ClockToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
+        ),
       ),
     )
     .bind(
@@ -633,39 +650,49 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       SkillLibraryToken,
       singleton((r) =>
-        createSkillLibrary({
-          db: r.resolve(StoreToken),
-          fetcher: a.skills.fetcher ?? createSourceFetcher(),
-          materialiser: createMaterialiser(a.skills.root),
-          links: fsSkillLinks(a.skills.root),
-          excludes: gitLinkExcludes(r.resolve(GitToken)),
-          scanner:
-            a.skills.scanner ??
-            fsAgentSkillScanner({
-              home: a.skills.home,
-              skillsRoot: a.skills.root,
-              codec: bunSkillCodec,
-            }),
-          pack: a.skills.pack ?? createPackSkills(packsRepo),
-          codec: bunSkillCodec,
-          clock: r.resolve(ClockToken),
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
+        decorated(
+          a.decorateSettingsServices?.skills,
+          createSkillLibrary({
+            db: r.resolve(StoreToken),
+            fetcher:
+              a.skills.fetcher ??
+              createSourceFetcher({
+                folderRoots: [a.skills.home, ...(a.skills.folderRoots ?? [])],
+              }),
+            materialiser: createMaterialiser(a.skills.root),
+            links: fsSkillLinks(a.skills.root),
+            excludes: gitLinkExcludes(r.resolve(GitToken)),
+            scanner:
+              a.skills.scanner ??
+              fsAgentSkillScanner({
+                home: a.skills.home,
+                skillsRoot: a.skills.root,
+                codec: bunSkillCodec,
+              }),
+            pack: a.skills.pack ?? createPackSkills(packsRepo),
+            codec: bunSkillCodec,
+            clock: r.resolve(ClockToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
+        ),
       ),
     )
     .bind(
       McpLibraryToken,
       singleton((r) =>
-        createMcpLibrary({
-          db: r.resolve(StoreToken),
-          secrets: a.mcpLibrary?.secrets ?? new InMemorySecretSource({}),
-          probe: a.mcpLibrary?.probe ?? sdkMcpProbe(),
-          projects: { exists: async (id) => (await r.resolve(ProjectsToken).get(id)).ok },
-          clock: r.resolve(ClockToken),
-          logger: r.resolve(LoggerToken),
-          tracer: r.resolve(TracerToken),
-        }),
+        decorated(
+          a.decorateSettingsServices?.mcp,
+          createMcpLibrary({
+            db: r.resolve(StoreToken),
+            secrets: a.mcpLibrary?.secrets ?? new InMemorySecretSource({}),
+            probe: a.mcpLibrary?.probe ?? sdkMcpProbe(),
+            projects: { exists: async (id) => (await r.resolve(ProjectsToken).get(id)).ok },
+            clock: r.resolve(ClockToken),
+            logger: r.resolve(LoggerToken),
+            tracer: r.resolve(TracerToken),
+          }),
+        ),
       ),
     )
     .bind(
@@ -693,7 +720,7 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(AttentionSourceToken, value(a.attention ?? noAttention));
   return bindShapings(
-    bindRequests(bindSessions(registry, a, inputsDeps), a),
+    bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
     a,
     changesDepsOf,
   ).build();

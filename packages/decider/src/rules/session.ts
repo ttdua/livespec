@@ -25,6 +25,7 @@ export type SessionRulesInput = {
   /** Oldest first. */
   readonly recentScores: readonly number[];
   readonly allowTierDown: boolean;
+  readonly reviewerIndependence: boolean;
 };
 
 export type RulesSessionDecision = SessionDecision & {
@@ -56,7 +57,9 @@ function chooseFor(
     return { choice, offered: shared.length > 0 ? shared : own };
   }
   const avoid =
-    work.kind === "reviewer" || work.kind === "verifier" ? work.implementerModel : undefined;
+    input.reviewerIndependence && (work.kind === "reviewer" || work.kind === "verifier")
+      ? work.implementerModel
+      : undefined;
   const choice = chooseModel({
     candidates: input.candidates,
     needs,

@@ -12,7 +12,7 @@ import { serveOptions } from "#lib/server/daemon/serve-options.ts";
 const start: Entry = ({ handler, setOrigin }) => {
   const input = readProcessInput();
   return runDaemon({
-    compose: (config) => composeApp(config, { home: input.home, env: input.env }),
+    compose: (config) => composeApp(config, { home: input.home, env: input.env, input }),
     loadConfig: () => loadAppConfig(input),
     pid: process.pid,
     handler,

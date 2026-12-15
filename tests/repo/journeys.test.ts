@@ -98,6 +98,10 @@ test("checker accepts a seed helper calling seedUsage", async () => {
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-usage"), scenarios)).toEqual([]);
 });
 
+test("checker accepts a seed helper calling seedSettings", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-settings"), scenarios)).toEqual([]);
+});
+
 test("checker rejects seed helpers calling other fixture functions", async () => {
   const found = await checkJourneys(resolve(FIXTURES, "bad-seed"), scenarios);
   expect(found).toContain("support/seed.ts: references fixture function bumpFixture");

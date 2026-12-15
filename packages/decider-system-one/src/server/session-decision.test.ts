@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { domainError, err, type ModelCandidate, type WorkBrief } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  isRecord,
+  type ModelCandidate,
+  type WorkBrief,
+} from "@livespec/contracts";
+import { decodeDeciderContext } from "../domain/context.ts";
 import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import type { DeciderStore } from "./ports.ts";
@@ -61,6 +68,30 @@ describe("session decision from probabilities", () => {
       noop: false,
     });
     expect(rec?.effort?.params).toMatchObject({ highMax: 1.83 });
+  });
+
+  test("an answer whose top model probability is the implementer's model stays final with independence on", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const second = { ...m3, model: ref("m5") };
+    const req = sessionRequest({
+      role: "reviewer",
+      implementerModel: ref("m3"),
+      candidates: [m3, second],
+    });
+    k.decider("A").answerNext(
+      "session",
+      answer({ model: ref("m3"), modelProbabilities: [0.9, 0.1], tierProbabilities: BROAD_P }),
+    );
+    let calls = 0;
+    const r = await k.list.decideSession(req, context({ reviewerIndependence: true }), () => {
+      calls++;
+      return rulesSession();
+    });
+    expect(calls).toBe(0);
+    expect(r.ok && [r.value.value.model, r.value.source]).toEqual([ref("m3"), "decider"]);
+    const sent = k.decider("A").requests[0];
+    if (!isRecord(sent)) throw new Error("no request recorded");
+    expect(decodeDeciderContext(String(sent["context"])).reviewerIndependence).toBe(true);
   });
 
   test("the model is the highest probability inside the tier", async () => {

@@ -35,6 +35,7 @@ const input = (work: Work, over: Partial<SessionRulesInput> = {}): SessionRulesI
   frontierAllowed: false,
   recentScores: [],
   allowTierDown: false,
+  reviewerIndependence: false,
   ...over,
 });
 function decide(i: SessionRulesInput) {
@@ -116,10 +117,63 @@ describe("decideSessionByRules", () => {
     expect(d.rule).toBe("cut");
   });
 
-  test("reviewer avoids the implementer's model", () => {
+  test("reviewer avoids the implementer's model when independence is on", () => {
+    const set = [cand("b1", "broad", 0.9), cand("b2", "broad", 0.7)];
+    const d = decide(
+      input(
+        { kind: "reviewer", implementerModel: ref("b1") },
+        { candidates: set, reviewerIndependence: true },
+      ),
+    );
+    expect(d.model.modelId).toBe("b2");
+  });
+
+  test("verifier avoids the implementer's model even below the threshold", () => {
+    const set = [
+      cand("b1", "basic", 0.9, ALL, { verification: 0.9 }),
+      cand("b2", "basic", 0.4, ALL, { verification: 0.4 }),
+    ];
+    const d = decide(
+      input(
+        { kind: "verifier", implementerModel: ref("b1") },
+        { candidates: set, reviewerIndependence: true },
+      ),
+    );
+    expect(d.model.modelId).toBe("b2");
+    expect(d.rule).toBe("below-threshold");
+  });
+
+  test("reviewer keeps the only model", () => {
+    const set = [cand("b1", "broad", 0.9)];
+    const d = decide(
+      input(
+        { kind: "reviewer", implementerModel: ref("b1") },
+        { candidates: set, reviewerIndependence: true },
+      ),
+    );
+    expect(d.model.modelId).toBe("b1");
+  });
+
+  test("reviewer may use the implementer's model when independence is off", () => {
     const set = [cand("b1", "broad", 0.9), cand("b2", "broad", 0.7)];
     const d = decide(input({ kind: "reviewer", implementerModel: ref("b1") }, { candidates: set }));
-    expect(d.model.modelId).toBe("b2");
+    expect(d.model.modelId).toBe("b1");
+  });
+
+  test("verifier may use the implementer's model when independence is off", () => {
+    const set = [
+      cand("b1", "basic", 0.9, ALL, { verification: 0.9 }),
+      cand("b2", "basic", 0.4, ALL, { verification: 0.4 }),
+    ];
+    const d = decide(input({ kind: "verifier", implementerModel: ref("b1") }, { candidates: set }));
+    expect(d.model.modelId).toBe("b1");
+    expect(d.rule).toBe("cut");
+  });
+
+  test("other roles ignore the setting", () => {
+    const on = decide(input(unit(), { reviewerIndependence: true }));
+    const off = decide(input(unit(), { reviewerIndependence: false }));
+    expect(on.model).toEqual(off.model);
   });
 
   test("tier move is reported", () => {

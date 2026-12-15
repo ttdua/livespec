@@ -14,10 +14,16 @@ import type {
   ConfigOption,
   PermissionAsk,
   SessionModes,
+  SteeringOutcome,
 } from "../protocol.ts";
 
 const steeringMeta = v.object({ steering: v.object({ supported: v.literal(true) }) });
-const steeringAnswer = v.object({ outcome: v.picklist(["steered", "prompt-required"]) });
+/** `reason` is accepted and not interpreted (design D1): a new reason must not turn steering off. */
+const steeringAnswer = v.variant("outcome", [
+  v.object({ outcome: v.literal("injected") }),
+  v.object({ outcome: v.literal("promptRequired"), reason: v.optional(v.string()) }),
+  v.object({ outcome: v.literal("startedNewTurn") }),
+]);
 
 export function agentInfoOf(init: InitializeResponse): AgentInfo {
   const caps = init.agentCapabilities;
@@ -31,10 +37,16 @@ export function agentInfoOf(init: InitializeResponse): AgentInfo {
   };
 }
 
+const WIRE_TO_OUTCOME = {
+  injected: "steered",
+  promptRequired: "prompt-required",
+  startedNewTurn: "started-new-turn",
+} as const satisfies Record<string, SteeringOutcome>;
+
 /** Decodes the untyped `_session/steering` answer; anything else is a protocol error. */
-export function steeringOutcome(answer: unknown): "steered" | "prompt-required" | undefined {
+export function steeringOutcome(answer: unknown): SteeringOutcome | undefined {
   const parsed = v.safeParse(steeringAnswer, answer);
-  return parsed.success ? parsed.output.outcome : undefined;
+  return parsed.success ? WIRE_TO_OUTCOME[parsed.output.outcome] : undefined;
 }
 
 export function configOptionsOf(

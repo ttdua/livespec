@@ -193,14 +193,8 @@ mod tests {
 
     /// A pi whose stdout is closed but whose stdin still accepts writes.
     async fn exited_runtime() -> PiRuntime {
-        let dir = std::env::temp_dir().join(format!("pi-acp-gate-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let script = dir.join("closed-stdout.sh");
-        std::fs::write(&script, "#!/bin/sh\nexec >&-\nexec sleep 30\n").unwrap();
-        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-            .unwrap();
         let spec = SpawnSpec {
-            program: script,
+            program: crate::test_scripts::path("closed-stdout.sh"),
             cwd: std::env::temp_dir(),
             session_id: "S".into(),
             meta: crate::session_meta::SessionMeta::default(),

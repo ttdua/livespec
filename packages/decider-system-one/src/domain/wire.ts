@@ -164,6 +164,7 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       implementerModel: r.implementerModel === undefined ? null : modelId(r.implementerModel),
       candidates: r.candidates.map(candidateState),
       riskSignals: context.riskSignals,
+      reviewerIndependence: context.reviewerIndependence,
     },
     questions: scoreQuestions(r),
   };

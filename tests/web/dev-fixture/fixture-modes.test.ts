@@ -45,13 +45,21 @@ const config = () =>
   testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "livespec.db") } });
 
 async function composeWith(env: Record<string, string>): Promise<Scope> {
-  const { dialogItemSources, attention, ...overrides } = devFixtureAdapters(env);
+  const adapters = devFixtureAdapters(env);
+  const { dialogItemSources, attention } = adapters;
+  const { forge, forgeFactories, git, environment, modelRegistry, wrapProjects } = adapters;
   app = await composeApp(config(), {
+    input: { argv: [], env: {}, platform: process.platform, home: "/home/u" },
     home: "/home/u",
     env: {},
     keychain: new InMemoryKeychain(),
     ui: { dialogItemSources, attention },
-    ...overrides,
+    ...(forge === undefined ? {} : { forge }),
+    ...(forgeFactories === undefined ? {} : { forgeFactories }),
+    ...(git === undefined ? {} : { git }),
+    ...(environment === undefined ? {} : { environment }),
+    ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
   return app;
 }
@@ -110,13 +118,18 @@ describe("fixture modes", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
       "attention",
+      "decorateSettingsServices",
       "decorateUsageReports",
       "dialogItemSources",
       "environment",
       "forge",
       "forgeFactories",
       "git",
+      "holderSources",
+      "mcpLibrary",
       "modelRegistry",
+      "skillFolderRoots",
+      "specInit",
       "wrapProjects",
     ]);
   });

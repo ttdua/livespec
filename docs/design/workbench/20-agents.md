@@ -425,11 +425,11 @@ contract between livespec and the adapters.
 
 | Agent | Steering | Notes | Handling |
 |---|---|---|---|
-| pi-acp | yes (v1), after #157 | keeps the `injected` meaning: a late steer stays in pi's queue for the next run | native |
+| pi-acp | yes (v1) | keeps the `injected` meaning: a late steer stays in pi's queue for the next run; wire checked by a recorded exchange in CI (#162) | native |
 | opencode v2.5.1 | yes | a late steer stays in its inbox; `resume: false` | native |
 | claude-agent-acp v0.117.1 | yes | holds the turn until the steered work ran (`Turn.steeredEchoes`); the default idle answer is `startedNewTurn`, so livespec sends the opt-in | native |
-| codex-acp | yes (v1, lossy) | drops a steer silently if the turn completes before Codex records it (`trackSteerLanding`), which breaks `injected` | profile `hold` on v1; steer via ACP v2 (#159) |
-| pig-acp, Gemini CLI, agy | none or unverified | | `hold` |
+| codex-acp | yes (v1, lossy) | drops a steer silently if the turn completes before Codex records it (`trackSteerLanding`), which breaks `injected` | `hold` on v1 (the `default` profile until #176); steer via ACP v2 (#159) |
+| pig-acp, Gemini CLI, agy | none or unverified | | `hold` (the `default` profile holds) |
 
 A profile expresses a deviation as one semantic flag
 (`steering: "ext" | "hold"`), never as agent-specific code.
@@ -449,13 +449,13 @@ A profile expresses a deviation as one semantic flag
 
 ### Roadmap
 
-1. #162 `session-pool-steering-wire`. The merged session-pool decodes
-   `steered` / `prompt-required`, which no real adapter sends, and sends no
-   `idleBehavior`. It must decode `injected` / `promptRequired` and send the
-   opt-in.
-   - The pi profile stays `hold` until then, then moves to `ext`.
-   - codex-acp v1 stays `hold`.
-   - #42 is closed; #162 is its follow-up.
+1. #162 `session-pool-steering-wire` (done). The session pool decodes
+   `injected` / `promptRequired` / `startedNewTurn` and sends the
+   `idleBehavior` opt-in on every steering request.
+   - The pi profile is `ext`.
+   - The `default` profile is `hold`, so unverified agents (codex-acp v1
+     included) hold Inputs to the turn boundary.
+   - #42 is closed; #162 was its follow-up.
 2. #158 agent-profiles.
 3. #159 acp-v2: exact read via `messageId`; codex and claude steering via v2.
 4. Follow ACP PR #1261; when merged, switch to the standard method and keep the
@@ -846,10 +846,12 @@ Jev answers: **model** (one of the candidates) and **effort** (`low` … `max`).
 Code then checks the answer (candidate valid, slot free) and records model,
 effort and Jev's confidence on the step.
 
-Hard rules applied in code regardless of Jev: a reviewer or verifier never uses
-the model that implemented the work when another candidate exists; a fallback
-never goes to `frontier`; user overrides (model or effort on a change, unit or
-launch) win.
+Hard rules applied in code: when the app setting `reviewerIndependence` is on
+(off by default), the rules fallback keeps a reviewer or verifier off the
+implementer's model when another candidate exists. When a decider answers, its
+valid answer stands; the setting reaches it only as context. A fallback never
+goes to `frontier`; user overrides (model or effort on a change, unit or launch)
+win.
 
 **Without Jev** (no key, timeout, error): rules pick the candidate with the best
 score on the needed tags at the lowest sufficient tier, and effort from unit
@@ -1082,7 +1084,8 @@ Change-level mode override is dropped (decided).
 1. Candidates: enabled, a free slot, tier allowed by the project (below),
    `fit` ≥ threshold.
 2. The mode's **tier policy** picks among candidates (below).
-3. Peers: least busy, then least recently used; reviewer ≠ implementer model.
+3. Peers: least busy, then least recently used; with `reviewerIndependence` on,
+   reviewer ≠ implementer model.
 
 **Choosing the effort (proposal):** from the work's care factors only.
 
@@ -1156,15 +1159,15 @@ raise, cap or replace its answer.
 |---|---|---|
 | Eligibility (code, facts only) | models that exist, are enabled, have a free slot, and are allowed by the project's frontier switch | same |
 | Context | everything else is **context in the request**: work profile and tags, mode and its target mix, recent mix, risk signals, attempt history, models already tried, which model implemented the work under review, each candidate's tier, tag scores and cost, the allowed effort options (`low` … `xhigh`) | — |
-| Decision | the decider picks **model** and **effort** | rules: `fit`, mode tier policy, effort from the work profile, risk floor, reviewer ≠ implementer |
+| Decision | the decider picks **model** and **effort** | rules: `fit`, mode tier policy, effort from the work profile, risk floor, reviewer ≠ implementer when `reviewerIndependence` is on |
 | Validation (code) | the answer must name an offered candidate and an offered effort; otherwise the next decider is asked, then rules | — |
 | After | the user's explicit override on a change, unit or launch wins | same |
 
 - The effort ceiling `xhigh` is expressed by **offering** only `low` … `xhigh`
   to the decider, not by clamping its answer. Clamping to the model's supported
   range happens only if the model cannot run the level, and is recorded.
-- Mode, frontier policy and reviewer ≠ implementer reach the decider as
-  context; it may weigh them.
+- Mode, frontier policy, reviewer ≠ implementer and the `reviewerIndependence`
+  setting reach the decider as context; it may weigh them.
 - Every decision records the decider, its answer, and, for the rules fallback,
   the rule that decided.
 

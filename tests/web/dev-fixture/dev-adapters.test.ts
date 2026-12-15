@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import {
+  devFixtureAdapters,
+  fixtureFolders,
+} from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
+
+describe("dev adapters", () => {
+  test("with the fixture flag the dev shape carries the settings fixtures", () => {
+    const a = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data", LIVESPEC_DEV_FIXTURE: "1" });
+    expect(a.holderSources).toHaveLength(1);
+    expect(a.mcpLibrary?.secrets).toBeDefined();
+    expect(a.mcpLibrary?.probe).toBeDefined();
+    expect(a.skillFolderRoots).toEqual([join("/data", "fixture-skills")]);
+    expect(a.specInit).toBeDefined();
+    expect(Object.keys(a.decorateSettingsServices ?? {}).toSorted()).toEqual([
+      "mcp",
+      "packs",
+      "projects",
+      "skills",
+    ]);
+  });
+
+  test("without the fixture flag no settings fixture replaces a real adapter", () => {
+    const a = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data" });
+    expect(a.holderSources).toBeUndefined();
+    expect(a.mcpLibrary).toBeUndefined();
+    expect(a.skillFolderRoots).toBeUndefined();
+    expect(a.specInit).toBeUndefined();
+    expect(a.decorateSettingsServices).toBeUndefined();
+  });
+
+  test("a flagged dev server without a data dir keeps the fixture folder in the tmp dir", () => {
+    expect(devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" }).skillFolderRoots).toEqual([
+      join(tmpdir(), "livespec-dev-fixture", "fixture-skills"),
+    ]);
+  });
+
+  test("the fixture commands read the folders chosen at composition", () => {
+    devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data2" });
+    expect(fixtureFolders().pair).toBe(join("/data2", "fixture-skills", "pair"));
+  });
+});

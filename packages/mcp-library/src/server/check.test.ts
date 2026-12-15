@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
 import { join } from "node:path";
+import type { VariableResolution } from "../domain/values.ts";
 import type { McpProbe } from "../ports.ts";
 import { createMcpLibrary } from "./mcp-library.ts";
 import { sdkMcpProbe } from "../adapters/sdk-probe.ts";
@@ -68,6 +69,7 @@ describe("check", () => {
         outcome: "ok",
         message: "",
         missing: [],
+        variables: [],
         tools: [{ name: "search", description: "Find" }],
         checkedAt: clock.now().toISOString(),
       }),
@@ -81,8 +83,35 @@ describe("check", () => {
     const r = await library.checkServer("docs");
     expect(r.ok && r.value.outcome).toBe("missing-variable");
     expect(r.ok && r.value.missing).toEqual(["DOCS_TOKEN", "DOCS_URL"]);
+    expect(r.ok && r.value.variables).toEqual([
+      { name: "DOCS_TOKEN", resolution: "missing" },
+      { name: "DOCS_URL", resolution: "missing" },
+    ]);
     expect(r.ok && r.value.tools).toEqual([]);
     expect(probe.calls).toEqual([]);
+  });
+
+  test("Check records variable resolutions", async () => {
+    const { library, probe } = await setup({
+      values: { DOCS_TOKEN: "t", DOCS_URL: { value: "u", origin: "keychain" } },
+    });
+    await library.addServer(stdioServer("docs", ["DOCS_TOKEN", "DOCS_URL"]));
+    probe.script("docs", ok([]));
+    const r = await library.checkServer("docs");
+    const expected: VariableResolution[] = [
+      { name: "DOCS_TOKEN", resolution: "environment" },
+      { name: "DOCS_URL", resolution: "keychain" },
+    ];
+    expect(r.ok && r.value.variables).toEqual(expected);
+    expect((await library.listServers())[0]?.check?.variables).toEqual(expected);
+  });
+
+  test("A failed probe still records resolutions", async () => {
+    const { library, probe } = await setup({ values: { DOCS_TOKEN: "t" } });
+    await library.addServer(stdioServer("docs", ["DOCS_TOKEN"]));
+    probe.script("docs", err(domainError("timeout", "slow")));
+    const r = await library.checkServer("docs");
+    expect(r.ok && r.value.variables).toEqual([{ name: "DOCS_TOKEN", resolution: "environment" }]);
   });
 
   test("Probe receives the resolved spec and the default timeout", async () => {

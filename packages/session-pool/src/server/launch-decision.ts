@@ -15,6 +15,7 @@ import {
   type RuleCandidate,
 } from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
+import { errorName } from "../error-name.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
@@ -97,25 +98,43 @@ async function eligible(
   return { kept, leftOut };
 }
 
+/** A rejected read counts as off, so the session still launches. */
+async function independenceOf(core: PoolCore): Promise<boolean> {
+  try {
+    return await core.deps.appSettings.reviewerIndependence();
+  } catch (error) {
+    core.deps.logger.warn("reviewer independence unavailable, using false", {
+      error: errorName(error),
+    });
+    return false;
+  }
+}
+
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
   const settings = await deps.projects.settings(r.projectId);
   const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
   const { kept: raw, leftOut } = await eligible(core, r.role, all);
-  const decided = await decideAmong(core, r, settings, raw);
+  const reviewerIndependence = await independenceOf(core);
+  const decided = await decideAmong(core, r, { ...settings, reviewerIndependence }, raw);
   return { decided, leftOut };
 }
 
 async function decideAmong(
   core: PoolCore,
   r: SessionRecord,
-  settings: { mode: ProjectMode; frontier: boolean; allowTierDown: boolean },
+  settings: {
+    mode: ProjectMode;
+    frontier: boolean;
+    allowTierDown: boolean;
+    reviewerIndependence: boolean;
+  },
   raw: readonly ModelCandidate[],
 ): Promise<Decided | undefined> {
   const { deps } = core;
   if (raw.length === 0) return undefined;
   const candidates = await withEfforts(core, raw);
-  const { allowTierDown } = settings;
+  const { allowTierDown, reviewerIndependence } = settings;
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
       work: r.work,
@@ -124,6 +143,7 @@ async function decideAmong(
       frontierAllowed: settings.frontier,
       recentScores: [],
       allowTierDown,
+      reviewerIndependence,
     });
   const req = request(r, settings, candidates);
   const ctx: DecisionContext = {
@@ -138,6 +158,7 @@ async function decideAmong(
     current: "medium",
     highest: "max",
     allowTierDown,
+    reviewerIndependence,
   };
   const decided = await deps.deciders.decideSession(req, ctx, rules);
   if (decided.ok) return clamped(core, decided.value.value, decisionIdOf(decided.value.recordId));

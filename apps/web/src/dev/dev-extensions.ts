@@ -10,9 +10,8 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogKind } from "#lib/features/dialogs/index.ts";
-import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
-import type { UsageReports } from "@livespec/usage";
-import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { UiAdapters } from "#lib/server/composition/compose.ts";
+import type { HolderSource } from "@livespec/packs";
 
 /** Development dialog kinds; client-safe, chosen at build time through `#dev-extensions`. */
 export interface DevExtensions {
@@ -22,10 +21,9 @@ export interface DevExtensions {
 /** Development adapters for the dev composer; server-only, chosen through `#dev-adapters`. */
 export interface DevAdapters {
   /** `env` is the process environment as the config loader read it. */
-  adapters(env: Readonly<Record<string, string | undefined>>): {
-    dialogItemSources?: DialogItemSources;
-    attention?: AttentionSource;
-    decorateUsageReports?: (reports: UsageReports) => UsageReports;
+  adapters(env: Readonly<Record<string, string | undefined>>): UiAdapters & {
+    /** Work that holds a project's workflow pack; goes to `composeApp`'s `holderSources`. */
+    holderSources?: readonly HolderSource[];
     /** The remaining members are `composeApp` overrides; they are present only with `LIVESPEC_DEV_FIXTURE=1`. */
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
     forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };

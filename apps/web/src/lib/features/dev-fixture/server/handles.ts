@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { GitPort } from "@livespec/contracts";
 import type { AppConfig } from "@livespec/config";
 import type {
@@ -11,15 +13,23 @@ import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { UiAdapters } from "#lib/server/composition/compose.ts";
+import type { HolderSource } from "@livespec/packs";
 import type { UsageReports } from "@livespec/usage";
 import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
+import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts";
+import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
+import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
 import { createFixtureSource, type FixtureSource } from "./fixture-source.ts";
+import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init.ts";
 import { createForgeFixture, type ForgeFixture } from "./forge-fixture.ts";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 import { createModelsFixture, type ModelsFixture } from "./models-fixture.ts";
+import type { SeedLedger } from "./settings-seed.ts";
+import { settingsCounters, type SettingsCounter } from "./settings-counters.ts";
 
 type Attention = ReturnType<typeof createFixtureAttention>;
 type Counter = ReturnType<typeof countingReports>;
@@ -35,6 +45,13 @@ export type Handles = {
   models: ModelsFixture;
   /** Whether the last `devFixtureAdapters` call found the flag on; the seed commands need it. */
   active: boolean;
+  holders: FixtureHolders;
+  mcp: FixtureMcp;
+  specInit: FixtureSpecInit;
+  settingsCounter: SettingsCounter;
+  settingsLedger: SeedLedger;
+  /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
+  paths?: FixturePaths;
 };
 
 declare global {
@@ -60,6 +77,11 @@ function createHandles(): Handles {
     environment: createEnvironmentFixture(),
     models: createModelsFixture(),
     active: false,
+    holders: createFixtureHolders(),
+    mcp: createFixtureMcp(),
+    specInit: createFixtureSpecInit(),
+    settingsCounter: settingsCounters(),
+    settingsLedger: { agent: false },
   };
 }
 
@@ -69,11 +91,33 @@ export function fixtureHandles(): Handles {
   return globalThis.__livespecDevFixture;
 }
 
-/** What the dev composer takes from the fixture; the keys after `decorateUsageReports` are `composeApp` overrides. */
-export type FixtureAdapters = {
+/**
+ * The fixture folders: under `LIVESPEC_DATA_DIR`, which the journey and e2e scripts always set;
+ * a bare dev server falls back to a fixed tmp folder.
+ */
+function foldersOf(env: Readonly<Record<string, string | undefined>>): FixturePaths {
+  const dataDir = env.LIVESPEC_DATA_DIR;
+  return fixturePaths(
+    dataDir === undefined || dataDir === "" ? join(tmpdir(), "livespec-dev-fixture") : dataDir,
+  );
+}
+
+/** The fixture folders chosen when the dev adapters were built. */
+export function fixtureFolders(): FixturePaths {
+  const { paths } = fixtureHandles();
+  if (paths === undefined) throw new Error("the dev fixture adapters are not composed");
+  return paths;
+}
+
+/**
+ * What the dev composer takes from the fixture: `UiAdapters` go to `composeApp`'s `ui`, the other
+ * keys are `composeApp` overrides.
+ */
+export type FixtureAdapters = UiAdapters & {
   dialogItemSources: DialogItemSources;
   attention: AttentionSource;
   decorateUsageReports: (reports: UsageReports) => UsageReports;
+  holderSources?: readonly HolderSource[];
   forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
   forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
   git?: GitPort;
@@ -84,7 +128,7 @@ export type FixtureAdapters = {
 
 /**
  * `ui` adapters for the dev composer: the fixture source, attention and the usage call counter
- * always (they predate the flag), the forge, git, environment and model fakes only with
+ * always (they predate the flag), the forge, git, environment, model and settings fakes only with
  * `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters.
  */
 export function devFixtureAdapters(
@@ -92,7 +136,9 @@ export function devFixtureAdapters(
 ): FixtureAdapters {
   const handles = fixtureHandles();
   const { source, attention, counter, counters, forge, git, environment, models } = handles;
+  const { holders, mcp, specInit, settingsCounter } = handles;
   handles.active = fixturesOn(env);
+  handles.paths = foldersOf(env);
   const ui = {
     dialogItemSources: new Map([["fixture", source]]),
     attention: attention.source,
@@ -110,5 +156,10 @@ export function devFixtureAdapters(
     environment: environment.probe,
     modelRegistry: models.registry,
     wrapProjects: (service) => counters.wrapProjects(service),
+    holderSources: [holders.source],
+    mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
+    specInit: specInit.port,
+    decorateSettingsServices: settingsCounter.decorators,
+    skillFolderRoots: [handles.paths.skillsRoot],
   };
 }

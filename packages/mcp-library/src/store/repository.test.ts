@@ -28,6 +28,7 @@ const check: ServerCheck = {
   outcome: "ok",
   message: "ok",
   missing: [],
+  variables: [{ name: "TOKEN", resolution: "keychain" }],
   tools: [{ name: "t", description: "d" }],
   checkedAt: "2026-12-15T00:00:00.000Z",
 };
@@ -142,4 +143,11 @@ test("an opt-in with an unknown role or phase kind throws naming the record", as
   await expect(repo.optIns.optInsFor("p1")).rejects.toThrow(
     /project_mcp_servers p1\/a phase_kinds/,
   );
+});
+
+test("Check stored before resolutions were recorded", async () => {
+  await repo.servers.insertServer(def("a"));
+  await repo.servers.saveCheck("a", check);
+  await sql`update mcp_servers set check_variables = null where name = 'a'`.execute(store.db);
+  expect((await repo.servers.serverByName("a"))?.check?.variables).toEqual([]);
 });
