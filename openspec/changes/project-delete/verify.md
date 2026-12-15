@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `project-delete`
-**Verified at**: `2026-12-15 14:16` (UTC)
-**Iteration**: `2`
-**Verifier**: the parent session ran `bun run check` and spot-checked the cited evidence; `superspec.verifier` collected independent evidence for checks 1–6. All evidence comes from this run, with cwd `/Users/naicoi/Projects/oss/livespec.project-delete`.
+**Verified at**: `2026-12-15 14:40` (UTC)
+**Iteration**: `3`
+**Verifier**: the parent ran `bun run check`, `openspec validate`, the task count and the tree check, and spot-checked the cited code. `superspec.verifier` collected independent evidence for checks 1–6. All evidence was collected in this run, with the worktree `/Users/naicoi/Projects/oss/livespec.project-delete` as cwd, at HEAD `f2c4a596`.
 
 ---
 
@@ -29,7 +29,7 @@ Change 'project-delete' is valid        (exit 0)
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-10 of 10 boxes are ticked (`grep -c "- [x]"` gives 10, and the apply instruction reports `progress {total:10, complete:10}`).
+All 10 boxes are ticked: the parent's `grep -c` and the verifier's count both give 10.
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -40,16 +40,16 @@ Change 'project-delete' is valid        (exit 0)
 ## 3. Requirement Evidence
 
 - [x] ADDED / MODIFIED: implementation evidence (file / line)
-- [x] REMOVED: not applicable (none in the delta)
-- [x] RENAMED: not applicable (none in the delta)
+- [x] REMOVED: not applicable (the delta has none)
+- [x] RENAMED: not applicable (the delta has none)
 
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
-| Delete project action | ADDED | Pass | `MaintenanceSection.svelte:36` renders `ProjectDeleteForm` after Init specs. `ProjectDeleteForm.svelte:44-54` is the trigger, which only opens the confirmation. `ProjectDeleteForm.svelte:24-41` holds the prompt (`role="alert"`) with `Confirm delete` and `Cancel`. The prompt text is `copy.ts:23-24`. The view gains `clonePath` at `project-settings.service.ts:16,66`. |
-| Deleting a project | ADDED | Pass | `delete-project.ts:29` calls `ProjectService.remove`. The `form` is `project-settings.remote.ts:104-118` with `deleteProjectFormSchema` (`project-settings.schema.ts:53`). Success and `project-not-found` both run `void getProjects().refresh(); redirect(303, "/")` at `:110-113`. |
-| Work in progress blocks the delete | ADDED | Pass | The button is disabled while holders exist (`ProjectDeleteForm.svelte:48`). The `PROJECT_HELD` paragraph and holder list are at `ProjectDeleteForm.svelte:57-63` and `copy.ts:21`. `ProjectHoldersToken` is bound to the pack guard's `holderSources` at `wire.ts:289-292,368-371`; the guard uses it at `wire.ts:359`. |
-| Server refuses a held delete | ADDED | Pass | `delete-project.ts:18-27` refuses with `project-held` and the message "The project cannot be deleted while work is in progress: <kind> <title or id>, …" before any `remove`. The form re-sets the view and refuses at `project-settings.remote.ts:114-117`. |
-| Delete keeps files and other data | ADDED | Pass | The use case only calls `ProjectService.remove`, whose spec forbids touching disk. `git diff --stat 4201f33f..HEAD -- packages openspec/specs` is empty, so there is no cascade and no file-system code. |
+| Delete project action | ADDED | Pass | `MaintenanceSection.svelte:36` renders `ProjectDeleteForm` after Init specs. `ProjectDeleteForm.svelte` contains the trigger, the `role="alert"` prompt, `Confirm delete` and `Cancel`. The prompt text is in `copy.ts:23-24`, and `clonePath` is at `project-settings.service.ts:16,66`. |
+| Deleting a project | ADDED | Pass | The `form` with `deleteProjectFormSchema` is at `project-settings.remote.ts:104-118`, with the schema at `project-settings.schema.ts:53`. When the delete succeeds or returns `project-not-found`, it calls `void getProjects().refresh(); redirect(303, "/")` (`:110-113`). The use case calls `ProjectService.remove` (`delete-project.ts:29`). |
+| Work in progress blocks the delete | ADDED | Pass | The button is disabled while holders exist. `PROJECT_HELD` (`copy.ts:21`) is shown with the `kind: title ?? id` list. Holders come from `view.packs.holders`. `ProjectHoldersToken` merges the pack guard's `holderSources` (`wire.ts:368-372`, `tokens.ts:172`). |
+| Server refuses a held delete | ADDED | Pass | `delete-project.ts:18-28` refuses with `project-held` and the message "…in progress: <kind> <title or id>, …" before any `remove`. The form re-sets the view and refuses at `project-settings.remote.ts:114-117`. |
+| Delete keeps files and other data | ADDED | Pass | The only call is `ProjectService.remove`. `git diff --stat 4201f33f..HEAD -- packages openspec/specs` is empty, so there is no cascade and no file-system code. |
 
 ---
 
@@ -58,13 +58,13 @@ Change 'project-delete' is valid        (exit 0)
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test commands and results** (cwd: the worktree, run fresh):
+**Test commands and results**, each run fresh in the worktree:
 
 | Command | Exit | Result | Run by |
 |---|---|---|---|
-| `bun run check` (typecheck, lint, format:check, test, build) | 0 | 6141 pass, 0 fail, 6144 tests across 681 files | parent |
+| `bun run check` (typecheck, lint, format:check, test, build) | 0 | 6141 pass, 0 fail (6144 tests in 681 files) | parent |
 | `bun test tests/web/settings tests/web/composition/wire.test.ts tests/repo/journeys.test.ts` | 0 | 134 pass, 0 fail | verifier |
-| `CHROME_HEADLESS_SHELL_PATH=… bun run test:e2e -- tests/e2e/settings.e2e.ts` | 0 | 10 passed | verifier |
+| `CHROME_HEADLESS_SHELL_PATH=… bun run test:e2e -- tests/e2e/settings.e2e.ts` | 0 | 10 passed, including the new `toBeFocused` assertion | verifier |
 | `CHROME_HEADLESS_SHELL_PATH=… bun run test:journeys:replay` | 0 | 21 files, 124 passed, 148 cache entries replayed, no REPLAY_STALE | verifier |
 
 | Scenario | Test |
@@ -73,7 +73,7 @@ Change 'project-delete' is valid        (exit 0)
 | Delete project action / Cancel keeps the project | `tests/journeys/project-delete.journey.ts:26` |
 | Deleting a project / Deleted project leaves the list | `tests/journeys/project-delete.journey.ts:42`; `tests/web/settings/delete-project.test.ts:66` |
 | Deleting a project / List refreshed in the same request | `tests/e2e/settings.e2e.ts:161` |
-| Deleting a project / Already deleted project | `tests/e2e/settings.e2e.ts:197`; `tests/web/settings/delete-project.test.ts:108` |
+| Deleting a project / Already deleted project (now worded as two tabs) | `tests/e2e/settings.e2e.ts:201` covers the redirect, the absence of errors and the refreshed list. `tests/web/settings/delete-project.test.ts:108` "deleting twice publishes one event" covers the single event. |
 | Work in progress blocks the delete / Held project cannot be deleted | `tests/journeys/project-delete.journey.ts:55`; `tests/web/composition/wire.test.ts:336` |
 | Server refuses a held delete / Server refuses a held project | `tests/e2e/settings.e2e.ts:181`; `tests/web/settings/delete-project.test.ts:75,93` |
 | Delete keeps files and other data / Clone folder survives | `tests/web/settings/delete-project.test.ts:117` |
@@ -85,45 +85,43 @@ Change 'project-delete' is valid        (exit 0)
 ## 5. Design and Contract Coherence (warning only)
 
 - [x] Decisions in design.md match the code
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code, with one warning below
 
-**Design decisions:**
-
-1. The holder check is a web-layer use case, and `ProjectService` is untouched (`delete-project.ts`; no diff under `packages/`). Matched.
-2. `ProjectHoldersToken` merges the same `holderSources` (`wire.ts:368-371`). Matched.
-3. The view only gains `clonePath`, and holders come from `view.packs.holders`. Matched.
-4. The branch order follows the revised Decision 4: success and not-found refresh and redirect; held re-sets the view and refuses; the confirmation closes after a refusal through `use-project-delete.svelte.ts`. Matched.
-5. The confirmation is inline with `role="alert"`. Matched.
-6. Copy lives in `copy.ts`. Matched.
+**Design decisions 1–6:** all matched.
+1. The check is a web-layer use case and `ProjectService` is untouched.
+2. `ProjectHoldersToken` merges `holderSources`.
+3. The view only gains `clonePath`.
+4. The remote form branches follow the revised Decision 4: refresh and redirect on success or not-found, re-set and refuse on held, and close the confirmation after a refusal.
+5. The confirmation is inline.
+6. Copy lives in `copy.ts`.
 
 **Contracts (plan.md):**
 
 | Entry | Result | Compared with |
 |---|---|---|
 | `ProjectHolders` | matched | `delete-project.ts` |
-| `deleteProject` (use case) | matched | `delete-project.ts:14-29` |
-| `ProjectHoldersToken` | matched | `tokens.ts:172`, `wire.ts:368-371` |
+| `deleteProject` (use case) | matched | `delete-project.ts:14-33` |
+| `ProjectHoldersToken` | matched | `tokens.ts:172`, `wire.ts:368-372` |
 | `deleteProjectFormSchema` | matched | `project-settings.schema.ts:53` |
 | `deleteProject` (remote form) | matched (revised row) | `project-settings.remote.ts:104-118` |
 | `ProjectSettingsView.project.clonePath` | matched | `project-settings.service.ts:16,66` |
 | `PROJECT_HELD`, `deleteProjectPrompt` | matched | `copy.ts:21-24` |
-| `useProjectDelete` | matched | `hooks/use-project-delete.svelte.ts` |
+| `useProjectDelete` | **warning** | The plan says `useProjectDelete(): { readonly form }`. The code is `useProjectDelete(onRefused: () => void): { form, enhanced }` (`hooks/use-project-delete.svelte.ts`), changed for the follow-up "close after refusal". This internal contract was changed without updating the plan row or `apply.md` "Contract deviations". |
 
 **apply.md "Contract deviations":**
-- The `deleteProject` remote form refreshes on `project-not-found` (approved by the user). This matches `project-settings.remote.ts:110-111`.
-- The internal hook `use-delete-confirmation.svelte.ts` exists and is UI-internal. Matched.
+- The `deleteProject` remote form refreshes on not-found. Matched (`project-settings.remote.ts:110-112`).
+- The internal hook `use-delete-confirmation.svelte.ts` exists, is used, and now also takes `held: () => boolean`. It is UI-internal.
 
 **Drift warnings** (non-blocking):
-
-- None in the code.
+- `useProjectDelete` shape: see the table above.
 
 ---
 
 ## 6. Clean Tree and Commit Range
 
-- [x] Working tree is clean (`git status --porcelain` is empty before this receipt)
+- [x] Working tree is clean (`git status --porcelain` was empty before this receipt)
 
-**Commit range**: `4201f33f..67512efa`. That is the 13 commits from `4201f33f..HEAD`: the implementation range `4201f33f..99ea6553` from `apply.md` plus the receipt commit `67512efa`.
+**Commit range**: `4201f33f..f2c4a596`, 17 commits. These are the implementation range `4201f33f..45cf3675` recorded in `apply.md` plus the iteration-3 receipt `f2c4a596`.
 
 ---
 
@@ -137,15 +135,18 @@ Change 'project-delete' is valid        (exit 0)
 
 **CRITICAL**: none.
 
+The two warnings from iteration 2 are resolved:
+- The "Already deleted project" wording now matches its tests (`99b22d77`).
+- Focus no longer falls to `body` after a held refusal (`45cf3675`).
+
 **WARNING**
-- The "Already deleted project" e2e (`tests/e2e/settings.e2e.ts:197`) deletes through a second page, which approximates the spec's `ProjectService.remove`. The use-case test `delete-project.test.ts:108` covers the "no event" half.
-  - Recommendation: accept it as documented in plan.md. Replace it only if a dev-fixture `removeProject` command is added later.
-- After a server refusal on a held project, `Delete project` is disabled, so keyboard focus falls to `body` (`use-delete-confirmation.svelte.ts`, `cancel()`).
-  - Recommendation: give the `PROJECT_HELD` paragraph `tabindex="-1"` and focus it when the trigger is disabled. This is a small follow-up and does not block.
+- The plan's Contracts row for `useProjectDelete` is stale (`plan.md:48`), and `apply.md` does not list the change under "Contract deviations".
+  - Recommendation: update the row to `useProjectDelete(onRefused: () => void): { readonly form: typeof deleteProject; readonly enhanced: ReturnType<typeof deleteProject.enhance> }`, and add a deviation entry ("closes the confirmation after a refusal, user-approved follow-up"). Documentation only, with no code change. This can be done at the start of finalize.
 
 **SUGGESTION**
-- A holder can appear between the holder check and `remove` (`delete-project.ts:18,29`). The workflow pack guard has the same gap, and design.md accepts it.
-  - Recommendation: if it ever matters, open a separate change that moves both checks into the `ProjectService` transaction, which also changes the `project-settings` spec.
+- No test covers the `project-held` branch where the project disappears before the view is re-read (`project-settings.remote.ts:114-115`, redirect to `/`).
+  - Recommendation: if it is worth the cost, add a unit-level test once the remote form can be driven without a request event. Otherwise leave it; the branch is defensive and mirrors the not-found redirect.
+- A holder can appear between the holder check and `remove`, the same gap as the workflow pack guard (`delete-project.ts:18,29`). This is accepted in design.md and tracked in ttdua/livespec#216.
 
 **Next step**:
 
