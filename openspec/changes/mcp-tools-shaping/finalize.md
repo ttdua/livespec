@@ -11,7 +11,7 @@
 - **Branch**: `change/mcp-tools-shaping`
 - **Base branch**: `main`
 - **Final state**: `pr-updated` (fast-forward merge of `mcp-tools-shaping` into the feature branch; pushed)
-- **PR URL**: `N/A` until a PR is opened (see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/197`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: pending the PR prompt
+- **PR comment status**: `posted`
 
 ---
 
