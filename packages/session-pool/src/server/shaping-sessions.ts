@@ -1,5 +1,6 @@
 import type { Logger, SessionId, ShapingId } from "@livespec/contracts";
 import type { InputQueue } from "@livespec/inputs";
+import { errorName } from "../error-name.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import type { OpenSessionRequest, SessionPool } from "./deps.ts";
 
@@ -53,8 +54,6 @@ async function settle(p: Promise<void>): Promise<void> {
     // the caller of `serial` sees the failure; the chain only waits
   }
 }
-
-const errorName = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
 /** Shaping sessions over the pool; `ensure` and `close` run one at a time per Shaping. */
 export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSessions {

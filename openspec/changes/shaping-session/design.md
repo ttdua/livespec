@@ -47,6 +47,7 @@ Concurrent paths converge: the unique key makes a recovery reopen and an `ensure
 - [Context Input comes after moved Inputs] → the handoff instruction already names the previous session; acceptable, documented.
 - [Main clone missing or not cloned] → the launch fails, counts toward the cap, and logs; no special path.
 - [Sources without content until #215] → the brief holds titles only; the session still opens.
+- [A Shaping session closed by hand while the Shaping is active (`session.ended` reason `closed`)] → not replaced; the Shaping gets a session again at the next start. Accepted: a deliberate close is not a failure.
 - [Large content in the store] → bounded at 20 000 characters per source version.
 
 ## Migration Plan
