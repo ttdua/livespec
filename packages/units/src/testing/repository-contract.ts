@@ -76,6 +76,10 @@ export function describeUnitRepositoryContract(label: string, setup: Setup): voi
       await expect(repo.putUnits([unitOf("a", { id: idOf("unit", "u-other") })])).rejects.toThrow();
     });
 
+    test("appending a receipt of an unknown unit rejects", async () => {
+      await expect(repo.appendReceipt(receiptOf(unitOf("ghost")))).rejects.toThrow();
+    });
+
     test("receipts append and read by change in unit and seq order", async () => {
       const a = unitOf("a");
       const b = unitOf("b");

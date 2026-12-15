@@ -56,6 +56,7 @@ export function inMemoryUnitRepositories(): () => UnitRepository {
       }
     },
     async appendReceipt(receipt) {
+      if (!units.has(receipt.unitId)) throw new Error(`unknown unit ${receipt.unitId}`);
       if (receipts.some((r) => r.unitId === receipt.unitId && r.seq === receipt.seq)) {
         throw new Error(`duplicate receipt ${receipt.unitId}/${receipt.seq}`);
       }
