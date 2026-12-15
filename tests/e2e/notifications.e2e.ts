@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { stubNotification } from "./support/notification-stub.ts";
 import {
+  feedActive,
+  navigateInApp,
   newlyWaitingStatus,
   resetFixture,
   seedProject,
@@ -129,4 +131,15 @@ test("No prefix at zero", async ({ page }) => {
 test("Unknown project feed", async ({ page }) => {
   await page.goto("/");
   expect(await newlyWaitingStatus(page, "bad id")).toBe(404);
+});
+
+test("Leaving the project screen hands back at once", async ({ page }) => {
+  await stubNotification(page, "granted");
+  const id = await seedProject(page);
+  await page.goto(`/projects/${id}`);
+  await expect(page.getByText("Notifications on")).toBeVisible();
+  await expect.poll(() => feedActive(page, id)).toBe(true);
+  await navigateInApp(page, "/settings");
+  await expect(page).toHaveURL(/\/settings/);
+  await expect.poll(() => feedActive(page, id), { timeout: 3000 }).toBe(false);
 });

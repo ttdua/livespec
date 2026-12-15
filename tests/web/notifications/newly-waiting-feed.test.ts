@@ -116,3 +116,14 @@ test("Two quick opens are both kept", async () => {
   expect((await it.next()).value).toEqual([row("a"), row("b")]);
   ac.abort();
 });
+
+test("Releasing the lease hands back while the stream stays open", async () => {
+  const it = newlyWaitingStream({ waiting, bus, feeds }, p, ac.signal, "lease-1");
+  await it.next();
+  expect(feeds.active(p)).toBe(true);
+  feeds.release("lease-1");
+  expect(feeds.active(p)).toBe(false);
+  ac.abort();
+  await it.next();
+  expect(feeds.active(p)).toBe(false);
+});

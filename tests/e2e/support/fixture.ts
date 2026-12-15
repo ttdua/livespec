@@ -214,7 +214,7 @@ export async function getSpecsFailure(
           : undefined;
       if (typeof fn !== "function") throw new Error("missing getSpecs");
       try {
-        await Reflect.apply(fn, undefined, [call.id]);
+        await Reflect.apply(fn, undefined, [{ projectId: call.id, leaseId: "e2e-status" }]);
         return null;
       } catch (e: unknown) {
         const field = (name: string): unknown =>
@@ -408,6 +408,11 @@ export interface WaitingRow {
 /** Stores a waiting request and announces it as opened. */
 export async function seedWaitingRequest(page: Page, row: WaitingRow): Promise<void> {
   await seed(page, "seedWaitingRequest", row);
+}
+
+/** Whether the server holds an open newly-waiting feed for the project. */
+export async function feedActive(page: Page, projectId: string): Promise<boolean> {
+  return v.parse(v.boolean(), await seed(page, "feedActive", { projectId }));
 }
 
 /** Calls the `newlyWaiting` live query from the page; resolves to the rejection's status, if any. */

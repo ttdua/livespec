@@ -21,6 +21,7 @@ import {
   ChangesToken,
   ConnectionsViewToken,
   DurableDocsToken,
+  BrowserFeedsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
@@ -64,6 +65,8 @@ const attentionArgs = object({
   projectId: pipe(string(), minLength(1)),
   count: pipe(number(), integer(), minValue(0), maxValue(1000)),
 });
+
+const attentionProject = object({ projectId: pipe(string(), minLength(1)) });
 
 const relatedArgs = object({
   id: fixtureId,
@@ -159,6 +162,12 @@ export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input
       payload: { requestId: requestId.value, kind: "question" },
     },
   ]);
+});
+
+/** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */
+export const feedActive = command(attentionProject, async ({ projectId }) => {
+  requireFixtures();
+  return getRequestEvent().locals.scope.resolve(BrowserFeedsToken).active(projectIdOf(projectId));
 });
 
 export const bumpFixture = command(fixtureId, async (id) => {
