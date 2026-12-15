@@ -1,4 +1,4 @@
-import { ok, type Async, type ChangeId, type PhaseKind } from "@livespec/contracts";
+import { ok, type Async, type ChangeId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
 import { decideClassify, decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
@@ -15,29 +15,18 @@ import { gatherWritePlan } from "./write-plan-facts.ts";
 const lockedBehindPlan = (state: UnitsState, change: ChangeInfo | undefined): boolean =>
   state.plan?.lock !== undefined && change !== undefined && !change.pastPlan;
 
-/** The phase a lock records: an event's id and kind; its iteration is the fresh one (see `lock`). */
-export type LockPhase = { readonly id: string; readonly kind: PhaseKind };
-
 /**
  * Locks the plan when the change is past its plan phase; else nothing. The lock records the
- * given phase (the handled event's) so a later phase never replaces it; the event carries no
- * iteration, so the fresh facts' iteration is used (1 without a phase). Without a phase (the
- * fallback for a missed event) the fresh phase is recorded.
+ * fresh phase, id and iteration together, never a mismatched pair: a `change.phase-entered`
+ * event carries no iteration, so the event's phase cannot be recorded when the change moved on.
  */
-export async function lock(
-  deps: UnitsServiceDeps,
-  changeId: ChangeId,
-  eventPhase?: LockPhase,
-): Promise<void> {
+export async function lock(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
   await runPlain(deps, changeId, {
     name: "lock",
     gather: async () => ok(await deps.changes.get(changeId)),
     decide: (state, change) => {
       if (change?.pastPlan !== true || change.phase === undefined) return plainDecision(noChange());
-      const phase = eventPhase
-        ? { id: eventPhase.id, iteration: change.phase.iteration }
-        : change.phase;
-      return plainDecision(decideLock(state.plan, state.units, phase, deps.clock.now()));
+      return plainDecision(decideLock(state.plan, state.units, change.phase, deps.clock.now()));
     },
   });
 }

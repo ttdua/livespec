@@ -6,7 +6,7 @@ import {
   type PhaseKind,
   type UnitId,
 } from "@livespec/contracts";
-import { CHANGE, PROJECT, rawUnit } from "../testing/builders.ts";
+import { CHANGE, PROJECT, changeInfo, rawUnit } from "../testing/builders.ts";
 import { merged } from "../testing/evidence.ts";
 import { attachUnitsLifecycle } from "./lifecycle.ts";
 import {
@@ -81,11 +81,20 @@ describe("attachUnitsLifecycle", () => {
     expect((await h.repo().plan(CHANGE))?.lock).toBeUndefined();
   });
 
-  test("the lock records the phase of the handled event, not a later one", async () => {
+  test("a change that moved on records its fresh phase and iteration", async () => {
     must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.setPhase("review"); // the change moved on before the build event was handled
     await publish(entered("build"));
-    expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "build", iteration: 1 });
+    expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "review", iteration: 1 });
+  });
+
+  test("the same phase records the fresh iteration", async () => {
+    must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    h.setChange(
+      changeInfo({ phase: { id: "build", kind: "build", iteration: 2 }, pastPlan: true }),
+    );
+    await publish(entered("build"));
+    expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "build", iteration: 2 });
   });
 
   test("plan and specify entries never call lock", async () => {

@@ -216,7 +216,7 @@ describe("ChangeSpec", () => {
     expect(spec.capabilities).toBe(2);
   });
 
-  test("a requirement removed by the delta is not known; untouched ones stay", async () => {
+  test("known comes from the docs with the delta applied: a removed requirement is not known", async () => {
     const living = [
       requirement({ id: LIVING, capabilityId: CAP_A, scenarios: [scenario("a")] }),
       requirement({ id: MODIFIED, capabilityId: CAP_A, scenarios: [scenario("m")] }),

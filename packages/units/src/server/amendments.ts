@@ -104,6 +104,7 @@ export async function requestAmendment(
   }
   await lockIfMissed(deps, changeId);
   const r = parsed.value;
+  // A retried gather opens again: only the last opened request id is warned about.
   let opened: RequestId | undefined;
   const committed = await runPlain(deps, changeId, {
     name: "requestAmendment",

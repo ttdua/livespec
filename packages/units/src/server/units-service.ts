@@ -6,7 +6,6 @@ import type { UnitsServiceDeps } from "./deps.ts";
 import * as evidence from "./evidence-commands.ts";
 import type { EvidenceContext } from "./evidence-commands.ts";
 import * as plan from "./plan-commands.ts";
-import type { LockPhase } from "./plan-commands.ts";
 import { exitIssues, listUnits, type ExitQuery } from "./reads.ts";
 
 export type WritePlanContext = {
@@ -27,7 +26,7 @@ export type UnitsService = {
     patch: ClassifyPatch,
   ): Async<UnitsView, UnitsErrorCode>;
   checkBase(changeId: ChangeId): Promise<void>;
-  lock(changeId: ChangeId, phase?: LockPhase): Promise<void>;
+  lock(changeId: ChangeId): Promise<void>;
   unlock(changeId: ChangeId): Promise<void>;
   start(unitId: UnitId, ctx: EvidenceContext): Async<Receipt, UnitsErrorCode>;
   finish(unitId: UnitId, ctx: EvidenceContext): Async<Receipt, UnitsErrorCode>;
@@ -46,7 +45,7 @@ export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
     writePlan: (changeId, raw) => plan.writePlan(deps, changeId, raw),
     classify: (changeId, unitName, patch) => plan.classify(deps, changeId, unitName, patch),
     checkBase: (changeId) => plan.checkBase(deps, changeId),
-    lock: (changeId, phase) => plan.lock(deps, changeId, phase),
+    lock: (changeId) => plan.lock(deps, changeId),
     unlock: (changeId) => plan.unlock(deps, changeId),
     start: (unitId, ctx) => evidence.start(deps, unitId, ctx),
     finish: (unitId, ctx) => evidence.finish(deps, unitId, ctx),
