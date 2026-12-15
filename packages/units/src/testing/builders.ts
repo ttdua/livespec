@@ -1,5 +1,6 @@
-import { idOf, type DocId } from "@livespec/contracts";
-import type { UnitContract } from "../domain/unit.ts";
+import { idOf, type DocId, type UnitId } from "@livespec/contracts";
+import type { ChangeInfo } from "../domain/facts.ts";
+import type { Receipt, Unit, UnitContract, UnitPlan, VerifyResult } from "../domain/unit.ts";
 
 export const REQ_A: DocId = idOf("doc", "req-a");
 export const REQ_B: DocId = idOf("doc", "req-b");
@@ -31,5 +32,58 @@ export const rawUnit = (
   files: ["src/a.ts"],
   depends: [],
   verify: "bun test src/a.test.ts",
+  ...patch,
+});
+
+export const CHANGE = idOf("change", "chg-1");
+export const PROJECT = idOf("project", "prj-1");
+export const unitId = (n: string): UnitId => idOf("unit", n);
+export const verifyRun = (
+  outcome: VerifyResult["outcome"],
+  patch: Partial<VerifyResult> = {},
+): VerifyResult => ({ runId: idOf("verify-run", "run-1"), outcome, outputTail: "", ...patch });
+
+export const changeInfo = (patch: Partial<ChangeInfo> = {}): ChangeInfo => ({
+  projectId: PROJECT,
+  name: "add-login",
+  stage: "started",
+  paused: false,
+  phase: { id: "plan", kind: "plan", iteration: 1 },
+  pastPlan: false,
+  ...patch,
+});
+
+export const unitOf = (name: string, patch: Partial<Unit> = {}): Unit => ({
+  id: unitId(`u-${name}`),
+  changeId: CHANGE,
+  name,
+  position: 0,
+  contract: contractOf(),
+  classification: { difficulty: "low", tags: [], buildMode: "inline", buildModeBy: "rules" },
+  digest: `d-${name}`,
+  dropped: false,
+  budgetFrom: 0,
+  ...patch,
+});
+
+export const planOf = (patch: Partial<UnitPlan> = {}): UnitPlan => ({
+  changeId: CHANGE,
+  projectId: PROJECT,
+  changeName: "add-login",
+  version: 1,
+  baseSha: "base1",
+  ...patch,
+});
+
+export const receiptOf = (unit: Unit, patch: Partial<Receipt> = {}): Receipt => ({
+  unitId: unit.id,
+  seq: 1,
+  kind: "start",
+  digest: unit.digest,
+  sha: "sha0",
+  run: verifyRun("red"),
+  outcome: "red",
+  actor: "agent",
+  at: new Date(0),
   ...patch,
 });

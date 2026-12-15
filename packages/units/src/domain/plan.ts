@@ -1,0 +1,163 @@
+import { ok, type UnitId } from "@livespec/contracts";
+import { classificationOf, mergeTags, type AdvisedBuildMode } from "./classification.ts";
+import { checkContracts } from "./contract.ts";
+import {
+  bump,
+  decision,
+  noChange,
+  refuse,
+  requireActiveChange,
+  withoutLock,
+  type Decided,
+  type FollowUp,
+} from "./decision.ts";
+import type { ChangeInfo, SpecFacts } from "./facts.ts";
+import type { PlannedUnit, Unit, UnitPlan } from "./unit.ts";
+
+export type WritePlanFacts = {
+  readonly changeId: Unit["changeId"];
+  readonly change: ChangeInfo | undefined;
+  readonly spec: SpecFacts;
+  readonly advisor: ReadonlyMap<string, AdvisedBuildMode>;
+  readonly digests: ReadonlyMap<string, string>;
+  readonly newIds: readonly UnitId[];
+  readonly baseSha: string;
+};
+
+const sameUnit = (a: Unit, b: Unit): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function matchUnits(
+  stored: readonly Unit[],
+  planned: readonly PlannedUnit[],
+  f: WritePlanFacts,
+): readonly Unit[] {
+  const byName = new Map(stored.map((u) => [u.name, u]));
+  let fresh = 0;
+  const kept = planned.map((p, position): Unit => {
+    const old = byName.get(p.name);
+    const id = old?.id ?? f.newIds[fresh++];
+    if (id === undefined) throw new Error("decideWritePlan: not enough new unit ids");
+    return {
+      id,
+      changeId: f.changeId,
+      name: p.name,
+      position,
+      contract: {
+        covers: p.covers,
+        scenarios: p.scenarios,
+        files: p.files,
+        depends: p.depends,
+        verify: p.verify,
+      },
+      classification: classificationOf(p, old, f.advisor.get(p.name)),
+      digest: f.digests.get(p.name) ?? "",
+      ...(old?.lockedDigest === undefined ? {} : { lockedDigest: old.lockedDigest }),
+      dropped: false,
+      budgetFrom: old?.budgetFrom ?? 0,
+      ...(old?.stuckRequestId === undefined ? {} : { stuckRequestId: old.stuckRequestId }),
+    };
+  });
+  const names = new Set(planned.map((p) => p.name));
+  const dropped = stored
+    .filter((u) => !names.has(u.name))
+    .map((u, i): Unit => ({ ...u, position: kept.length + i, dropped: true }));
+  return [...kept, ...dropped];
+}
+
+/** Write the whole plan; matched by name, dropped units restored, left-out units dropped. */
+export function decideWritePlan(
+  plan: UnitPlan | undefined,
+  stored: readonly Unit[],
+  planned: readonly PlannedUnit[],
+  f: WritePlanFacts,
+): Decided {
+  const active = requireActiveChange(f.change);
+  if (!active.ok) return active;
+  const change = active.value;
+  if (change.phase?.kind !== "plan") {
+    return refuse("wrong-phase", "the plan is written in a phase of kind plan");
+  }
+  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
+  const issues = checkContracts(
+    planned.map((p) => ({ name: p.name, contract: p })),
+    { known: f.spec.known },
+  );
+  if (issues.length > 0) return refuse("invalid-plan", "the plan is invalid", { issues });
+
+  const units = matchUnits(stored, planned, f);
+  const base: UnitPlan = plan ?? {
+    changeId: f.changeId,
+    projectId: change.projectId,
+    changeName: change.name,
+    version: 0,
+  };
+  const old = new Map(stored.map((u) => [u.id, u]));
+  const followUps: FollowUp[] = units
+    .filter((u) => !u.dropped)
+    .map((u) => ({ kind: "start-base", unit: u.name, command: u.contract.verify }));
+  return ok(
+    decision({
+      plan: bump(base, { baseSha: f.baseSha }),
+      units: units.filter((u) => {
+        const before = old.get(u.id);
+        return before === undefined || !sameUnit(before, u);
+      }),
+      followUps,
+    }),
+  );
+}
+
+export type ClassifyPatch = {
+  readonly difficulty?: Unit["classification"]["difficulty"];
+  readonly tags?: Unit["classification"]["tags"];
+  readonly buildMode?: Unit["classification"]["buildMode"];
+};
+
+/** Replace the given classification fields; a build mode edit is by `user`. */
+export function decideClassify(
+  plan: UnitPlan | undefined,
+  units: readonly Unit[],
+  name: string,
+  patch: ClassifyPatch,
+  f: { readonly change: ChangeInfo | undefined },
+): Decided {
+  const active = requireActiveChange(f.change);
+  if (!active.ok) return active;
+  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
+  const unit = units.find((u) => u.name === name && !u.dropped);
+  if (!plan || !unit) return refuse("unit-not-found", `no unit "${name}" in the plan`);
+  const c = unit.classification;
+  const next: Unit = {
+    ...unit,
+    classification: {
+      difficulty: patch.difficulty ?? c.difficulty,
+      tags: patch.tags ? mergeTags(patch.tags, unit.contract.files) : c.tags,
+      buildMode: patch.buildMode ?? c.buildMode,
+      buildModeBy: patch.buildMode ? "user" : c.buildModeBy,
+    },
+  };
+  return ok(decision({ plan: bump(plan), units: [next] }));
+}
+
+/** Lock on the first phase after plan: copy each digest to its locked digest. */
+export function decideLock(
+  plan: UnitPlan | undefined,
+  units: readonly Unit[],
+  phase: { readonly id: string; readonly iteration: number },
+  at: Date,
+): Decided {
+  if (!plan || plan.lock) return noChange();
+  const locked = units.map((u): Unit => ({ ...u, lockedDigest: u.digest }));
+  return ok(
+    decision({
+      plan: bump(plan, { lock: { at, phaseId: phase.id, iteration: phase.iteration } }),
+      units: locked.filter((u, i) => u.lockedDigest !== units[i]?.lockedDigest),
+    }),
+  );
+}
+
+/** A return to specify or plan unlocks; receipts and locked digests stay. */
+export function decideUnlock(plan: UnitPlan | undefined): Decided {
+  if (!plan?.lock) return noChange();
+  return ok(decision({ plan: bump(withoutLock(plan)) }));
+}
