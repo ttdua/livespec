@@ -87,10 +87,7 @@ test("Board live stream / Disconnect releases the subscription", async ({ browse
   expect(await boardCalls(page)).toEqual(settled);
 });
 
-// Known product defect (task 7 report): after the command's response the board still makes two
-// separate `getBoard` GETs (the reconnected `watchBoard` first token differs from the previous one,
-// so `isStale` refreshes). Remove `test.fail` once the hook skips that refresh.
-test.fail("Board actions / Single-flight refresh", async ({ page }) => {
+test("Board actions / Single-flight refresh", async ({ page }) => {
   await page.goto("/");
   await resetFixture(page);
   const { projectId } = await seedBoard(page, "phases-only");

@@ -40,3 +40,9 @@ test("isStale: later, any change of token is stale", () => {
   expect(isStale("3.4", "3.4#1", "3.4#0")).toBe(true);
   expect(isStale("3.4", "3.4#1", "3.4#1")).toBe(false);
 });
+
+test("isStale: a tick-0 token of a reconnected stream compares only versions", () => {
+  expect(isStale("7.2", "7.2#0", "6.2#3")).toBe(false);
+  expect(isStale("7.2", "8.2#0", "7.2#3")).toBe(true);
+  expect(isStale("7.2", "7.2#4", "7.2#3")).toBe(true);
+});

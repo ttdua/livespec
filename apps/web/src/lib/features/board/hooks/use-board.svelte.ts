@@ -21,6 +21,8 @@ class BoardState implements BoardHook {
   readonly #view: ReturnType<typeof getBoard>;
   readonly #live: ReturnType<typeof watchBoard>;
   #previous: string | undefined;
+  /** The running command, if any: its single-flight response refreshes the board itself. */
+  #inflight: Promise<void> | undefined;
   #now = $state(Date.now());
   #errors = $state<Readonly<Record<string, string>>>({});
 
@@ -49,16 +51,28 @@ class BoardState implements BoardHook {
 
   error = (changeId: string): string | undefined => this.#errors[changeId];
 
-  start = (changeId: string): Promise<void> => this.#run(changeId, "start");
+  start = (changeId: string): Promise<void> => this.#track(this.#run(changeId, "start"));
 
-  pause = (changeId: string): Promise<void> => this.#run(changeId, "pause");
+  pause = (changeId: string): Promise<void> => this.#track(this.#run(changeId, "pause"));
+
+  #track(run: Promise<void>): Promise<void> {
+    this.#inflight = run;
+    void run.finally(() => {
+      if (this.#inflight === run) this.#inflight = undefined;
+    });
+    return run;
+  }
 
   async #refreshIfStale(query: ReturnType<typeof getBoard>, token: string): Promise<void> {
     const previous = this.#previous;
     this.#previous = token;
+    const covered = this.#inflight;
     try {
+      await covered;
       const board = await query;
-      if (isStale(board.version, token, previous)) await query.refresh();
+      // A token that arrived during a command and shows the version the command read is covered.
+      const sameVersion = covered !== undefined && token.split("#")[0] === board.version;
+      if (!sameVersion && isStale(board.version, token, previous)) await query.refresh();
     } catch {
       // An unknown project rejects `loaded()` already; nothing to refresh.
     }
