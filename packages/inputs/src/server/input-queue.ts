@@ -14,7 +14,7 @@ import {
   type InputState,
   type InputTransition,
 } from "../domain/values.ts";
-import { acknowledge } from "./acknowledge.ts";
+import { acknowledge, acknowledgeNext } from "./acknowledge.ts";
 import type { InputsDeps } from "./deps.ts";
 import { enqueue } from "./enqueue.ts";
 import { traced } from "@livespec/contracts/app";
@@ -34,6 +34,11 @@ export type InputQueue = {
   acknowledge(
     id: InputId,
   ): Async<Input, "input-not-found" | "not-an-instruction" | "not-delivered">;
+  /** Acknowledges the session's oldest delivered or read instruction, storing `line`. */
+  acknowledgeNext(
+    s: SessionId,
+    line: string,
+  ): Async<Input, "invalid-input" | "nothing-to-acknowledge">;
 };
 
 const notFound = (id: InputId) =>
@@ -73,6 +78,10 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
       );
     },
     hasWakingInput: (s) => read().hasQueuedWaking(s),
+    acknowledgeNext: (s, line) =>
+      traced(deps.tracer, "inputs.acknowledge", { "session.id": s }, () =>
+        acknowledgeNext(deps, s, line),
+      ),
     acknowledge: (id) =>
       traced(deps.tracer, "inputs.acknowledge", { "input.id": id }, () => acknowledge(deps, id)),
   };

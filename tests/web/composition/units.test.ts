@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { PhaseExitCheck } from "@livespec/changes";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import {
   idOf,
@@ -88,7 +89,7 @@ type World = {
   dispose(): Promise<void>;
 };
 
-async function setup(): Promise<World> {
+async function setup(opts: { unitsExitCheck?: PhaseExitCheck } = {}): Promise<World> {
   const ts = await createTestStore<AppDatabase>({
     modules: [...MODULES, sessionsMigrations, verifyMigrations],
   });
@@ -108,6 +109,7 @@ async function setup(): Promise<World> {
     verify,
     skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     mainSessions: new FakeMainSessions(),
+    ...opts,
   });
   startRequests(app);
   startUnits(app);
@@ -278,6 +280,27 @@ describe("units composition", () => {
       ]);
     } finally {
       await w.dispose();
+    }
+  }, 10_000);
+
+  test("Units exit check can be replaced", async () => {
+    const passing = await setup({ unitsExitCheck: { issues: async () => [] } });
+    const real = await setup();
+    try {
+      for (const [w, expected] of [
+        [passing, true],
+        [real, false],
+      ] as const) {
+        w.verify.outcome = "green";
+        const { changeId, requirementId } = await changeInPlan(w);
+        await writeForm(w, changeId, requirementId);
+        const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
+        expect(moved.ok).toBe(expected);
+        if (!moved.ok) expect(moved.error.code).toBe("phase-incomplete");
+      }
+    } finally {
+      await passing.dispose();
+      await real.dispose();
     }
   }, 10_000);
 

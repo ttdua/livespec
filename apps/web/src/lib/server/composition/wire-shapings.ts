@@ -10,9 +10,9 @@ import {
   type ShapingSignals,
 } from "@livespec/shapings";
 import { createEffectDispatcher } from "@livespec/store";
+import { openRequestShapingSignals } from "./shaping-agent-adapters.ts";
 import {
   changeCreatorOf,
-  noShapingSignals,
   packPinsOf,
   shapingForgeOf,
   shapingLimitOf,
@@ -27,6 +27,7 @@ import {
   IdGeneratorToken,
   LoggerToken,
   PacksToken,
+  RequestsToken,
   ShapingsToken,
   StoreToken,
   TracerToken,
@@ -101,7 +102,7 @@ export function bindShapings(
             limit: shapingLimitOf(r.resolve(AppSettingsToken)),
             unitOf: (x) => x,
             reviews: a.shapingReviews ?? statelessShapingReviews,
-            signals: a.shapingSignals ?? noShapingSignals,
+            signals: a.shapingSignals ?? openRequestShapingSignals(r.resolve(RequestsToken)),
             changes: changeCreatorOf(changesDepsOf(r)),
             clock: r.resolve(ClockToken),
             ids: r.resolve(IdGeneratorToken),

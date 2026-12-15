@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { sql } from "kysely";
 import { idOf } from "@livespec/contracts";
 import { EFFORT_SEED } from "../domain/effort-params.ts";
 import {
@@ -11,7 +12,7 @@ import {
   entryOf,
   historyOf,
 } from "../testing/store-contract.ts";
-import { decisionToRow } from "./rows.ts";
+import { decisionToRow, triggerRows } from "./rows.ts";
 import { POLICY_SEED } from "../domain/tuning/policy.ts";
 import { decidersMigrations } from "./migrations.ts";
 import { sqliteDeciderStore } from "./sqlite-store.ts";
@@ -33,12 +34,52 @@ describe("sqlite decider store specifics", () => {
   });
   afterEach(() => store.dispose());
 
-  test("two queries regardless of rows", async () => {
+  test("reads bind a fixed number of parameters whatever the row count", async () => {
+    await sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 300)
+      insert into decider_decisions
+        (id, project_id, change_id, session_id, kind, request_id, occurred_at, entry,
+         failed_entries, answer, reason, effort, mode)
+      select 'e' || i, 'project-1', 'change-a', 's' || (i % 3), 'effort', 'r' || i,
+        '2026-12-11T10:00:00.000Z', 'one', '[]', null, 'r', null, 'standard' from n
+    `.execute(store.db);
+    await sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 300)
+      insert into decider_decision_triggers (decision_id, session_id, trigger_id, kind, position)
+      select 'e' || i, 's' || (i % 3), 't' || i, 'gate', 0 from n
+    `.execute(store.db);
+    await sql`
+      insert into decider_decisions
+        (id, project_id, change_id, session_id, kind, request_id, occurred_at, entry,
+         failed_entries, answer, reason, effort, mode)
+      values ('s0', 'project-1', 'change-a', 's0', 'session', 'q0',
+        '2026-12-11T09:00:00.000Z', 'one', '[]', null, 'r', null, 'standard')
+    `.execute(store.db);
+    const parameterCounts: number[] = [];
+    const counted = store.db.withPlugin({
+      transformQuery: (args) => {
+        parameterCounts.push(
+          store.db.getExecutor().compileQuery(args.node, args.queryId).parameters.length,
+        );
+        return args.node;
+      },
+      transformResult: async (args) => args.result,
+    });
+    const sqlite = sqliteDeciderStore(counted);
+    const listed = await sqlite.listDecisions(CHANGE_A);
+    expect(listed).toHaveLength(301);
+    expect(listed.find((r) => r.id === "e300")?.triggers).toEqual([{ kind: "gate", id: "t300" }]);
+    const tuning = await sqlite.listTuningDecisions("standard", 500);
+    expect(tuning.find((r) => r.id === "e3")?.triggers).toEqual([{ kind: "gate", id: "t3" }]);
+    expect(Math.max(...parameterCounts)).toBeLessThanOrEqual(10);
+  });
+
+  test("three queries regardless of rows", async () => {
     const countFor = async (sessions: number) => {
       const queries: string[] = [];
       const t = await createTestStore<Db>({ modules: [decidersMigrations] });
       try {
-        const rows = Array.from({ length: sessions }, (_, i) => i).flatMap((i) => {
+        const records = Array.from({ length: sessions }, (_, i) => i).flatMap((i) => {
           const sessionId = idOf("session", `s-${i}`);
           const at = new Date(Date.UTC(2026, 11, 1) + i * 1000);
           return [
@@ -46,17 +87,32 @@ describe("sqlite decider store specifics", () => {
             ...Array.from({ length: 10 }, (_, j) =>
               decisionOf(
                 `e${i}-${j}`,
-                { kind: "effort", mode: "standard", sessionId, milestoneId: `m${j}` },
+                {
+                  kind: "effort",
+                  mode: "standard",
+                  sessionId,
+                  triggers: [{ kind: "gate", id: `m${j}` }],
+                },
                 at.toISOString(),
               ),
             ),
-          ].map(decisionToRow);
+          ];
         });
+        const rows = records.map(decisionToRow);
         await t.db.transaction().execute(async (trx) => {
           for (let i = 0; i < rows.length; i += 50) {
             await trx
               .insertInto("decider_decisions")
               .values(rows.slice(i, i + 50))
+              .execute();
+          }
+        });
+        const triggers = records.flatMap(triggerRows);
+        await t.db.transaction().execute(async (trx) => {
+          for (let i = 0; i < triggers.length; i += 50) {
+            await trx
+              .insertInto("decider_decision_triggers")
+              .values(triggers.slice(i, i + 50))
               .execute();
           }
         });
@@ -74,15 +130,16 @@ describe("sqlite decider store specifics", () => {
         await t.dispose();
       }
     };
-    expect(await countFor(10)).toBe(2);
-    expect(await countFor(2000)).toBe(2);
+    expect(await countFor(10)).toBe(3);
+    expect(await countFor(2000)).toBe(3);
   });
 
-  test("a milestone row written outside the store maps to decision-exists", async () => {
+  test("a trigger reused in the same session maps to decision-exists", async () => {
     const sqlite = sqliteDeciderStore(store.db);
-    await sqlite.insertDecision(decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" }));
+    const triggers = [{ kind: "gate" as const, id: "m1" }];
+    await sqlite.insertDecision(decisionOf("d1", { sessionId: SESSION_1, triggers }));
     const result = await sqlite.insertDecision(
-      decisionOf("d2", { sessionId: SESSION_1, milestoneId: "m1" }),
+      decisionOf("d2", { sessionId: SESSION_1, triggers }),
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("decision-exists");

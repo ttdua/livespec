@@ -75,16 +75,20 @@ async function seedTuning(
       await add(`eff-${i}-${j}`, {
         kind: "effort",
         mode: "standard",
-        milestoneKind: "phase",
         sessionId,
-        milestoneId: `m-${j}`,
+        triggers: [{ kind: "phase", id: `m-${j}` }],
       });
     }
   }
   for (let i = 0; i < n.budget; i++) {
     const sessionId = idOf("session", `b-${i}`);
     await add(`bud-${i}`, { kind: "session", mode: "budget", role: "implementer", sessionId });
-    await add(`bud-eff-${i}`, { kind: "effort", mode: "budget", sessionId, milestoneId: "m" });
+    await add(`bud-eff-${i}`, {
+      kind: "effort",
+      mode: "budget",
+      sessionId,
+      triggers: [{ kind: "gate", id: "m" }],
+    });
   }
 }
 
@@ -323,7 +327,6 @@ export function deciderStoreContract(setup: Setup): void {
         });
         await store.insertDecision(record);
         expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
-        expect(await store.findDecisionByMilestone(SESSION_1, "x")).toBeUndefined();
       });
 
       test("a minimal tier block round trips", async () => {
@@ -351,7 +354,7 @@ export function deciderStoreContract(setup: Setup): void {
       test("a decision round trips with dates, effort block, failed entries and answer", async () => {
         const record = decisionOf("d1", {
           sessionId: SESSION_1,
-          milestoneId: "phase:build",
+          triggers: [{ kind: "phase", id: "phase:build" }],
           kind: "effort",
           entry: "two",
           failedEntries: ["zeta", "alpha", "mid"],
@@ -365,7 +368,7 @@ export function deciderStoreContract(setup: Setup): void {
           },
         });
         expect(await store.insertDecision(record)).toEqual({ ok: true, value: undefined });
-        const found = await store.findDecisionByMilestone(SESSION_1, "phase:build");
+        const found = (await store.findDecisionsByTriggers(SESSION_1, ["phase:build"])).latest;
         expect(found).toEqual(record);
         expect(found?.occurredAt).toBeInstanceOf(Date);
         expect((await store.listDecisions(CHANGE_A))[0]).toEqual(record);
@@ -407,27 +410,100 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
       });
 
-      test("a second insert for the same session milestone is decision-exists", async () => {
-        const first = decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" });
+      test("an effort record with two triggers round trips in trigger order", async () => {
+        const record = decisionOf("d1", {
+          sessionId: SESSION_1,
+          kind: "effort",
+          triggers: [
+            { kind: "chat", id: "t-b" },
+            { kind: "ci-failed", id: "t-a" },
+          ],
+        });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+        const found = await store.findDecisionsByTriggers(SESSION_1, ["t-a"]);
+        expect(found.latest).toEqual(record);
+      });
+
+      test("a second record reusing one trigger id of the session is decision-exists and stores nothing", async () => {
+        const first = decisionOf("d1", {
+          sessionId: SESSION_1,
+          triggers: [{ kind: "gate", id: "m1" }],
+        });
         await store.insertDecision(first);
         const second = await store.insertDecision(
-          decisionOf("d2", { sessionId: SESSION_1, milestoneId: "m1", entry: "other" }),
+          decisionOf("d2", {
+            sessionId: SESSION_1,
+            triggers: [
+              { kind: "chat", id: "fresh" },
+              { kind: "gate", id: "m1" },
+            ],
+          }),
         );
         expect(second.ok).toBe(false);
         if (!second.ok) expect(second.error.code).toBe("decision-exists");
-        expect(await store.findDecisionByMilestone(SESSION_1, "m1")).toEqual(first);
+        const found = await store.findDecisionsByTriggers(SESSION_1, ["m1", "fresh"]);
+        expect(found.latest).toEqual(first);
+        expect([...found.decided]).toEqual(["m1"]);
         expect(await store.listDecisions(CHANGE_A)).toEqual([first]);
       });
 
-      test("the same milestone in another session, or another milestone, is allowed", async () => {
-        await store.insertDecision(decisionOf("d1", { sessionId: SESSION_1, milestoneId: "m1" }));
-        const other = (s: SessionId, m: string, id: string) =>
-          store.insertDecision(decisionOf(id, { sessionId: s, milestoneId: m }));
-        expect((await other(SESSION_2, "m1", "d2")).ok).toBe(true);
-        expect((await other(SESSION_1, "m2", "d3")).ok).toBe(true);
+      test("a record repeating one trigger id is decision-exists and stores nothing", async () => {
+        const result = await store.insertDecision(
+          decisionOf("d1", {
+            sessionId: SESSION_1,
+            triggers: [
+              { kind: "chat", id: "dup" },
+              { kind: "chat", id: "dup" },
+            ],
+          }),
+        );
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe("decision-exists");
+        expect(await store.listDecisions(CHANGE_A)).toEqual([]);
       });
 
-      test("decisions without a milestone are never deduplicated", async () => {
+      test("the same trigger id in two sessions is allowed", async () => {
+        const at = (id: string, s: SessionId) =>
+          store.insertDecision(
+            decisionOf(id, { sessionId: s, triggers: [{ kind: "gate", id: "m1" }] }),
+          );
+        expect((await at("d1", SESSION_1)).ok).toBe(true);
+        expect((await at("d2", SESSION_2)).ok).toBe(true);
+      });
+
+      test("findDecisionsByTriggers returns the latest decision and the decided ids", async () => {
+        const one = decisionOf(
+          "d1",
+          { sessionId: SESSION_1, triggers: [{ kind: "gate", id: "a" }] },
+          "2026-12-11T10:00:01.000Z",
+        );
+        const two = decisionOf(
+          "d2",
+          {
+            sessionId: SESSION_1,
+            triggers: [
+              { kind: "chat", id: "b" },
+              { kind: "chat", id: "c" },
+            ],
+          },
+          "2026-12-11T10:00:02.000Z",
+        );
+        await store.insertDecision(one);
+        await store.insertDecision(two);
+        const found = await store.findDecisionsByTriggers(SESSION_1, ["a", "c", "zzz"]);
+        expect(found.latest).toEqual(two);
+        expect([...found.decided].toSorted()).toEqual(["a", "c"]);
+      });
+
+      test("unknown ids give no latest and an empty set", async () => {
+        const found = await store.findDecisionsByTriggers(SESSION_1, ["nope"]);
+        expect(found.latest).toBeUndefined();
+        expect(found.decided.size).toBe(0);
+        expect((await store.findDecisionsByTriggers(SESSION_1, [])).decided.size).toBe(0);
+      });
+
+      test("decisions without triggers are never deduplicated", async () => {
         expect((await store.insertDecision(decisionOf("d1", { sessionId: SESSION_1 }))).ok).toBe(
           true,
         );
@@ -441,10 +517,6 @@ export function deciderStoreContract(setup: Setup): void {
         const again = await store.insertDecision(decisionOf("d1", { reason: "again" }));
         expect(again.ok).toBe(false);
         if (!again.ok) expect(again.error.code).toBe("decision-exists");
-      });
-
-      test("findDecisionByMilestone is undefined when none is recorded", async () => {
-        expect(await store.findDecisionByMilestone(SESSION_1, "nope")).toBeUndefined();
       });
 
       test("listDecisions returns only the change's rows in time order, ties by insertion", async () => {

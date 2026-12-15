@@ -1,4 +1,4 @@
-import { ok } from "@livespec/contracts";
+import { err, ok } from "@livespec/contracts";
 import {
   advance,
   makeEvent,
@@ -8,6 +8,7 @@ import {
   type Decision,
   type Facts,
 } from "./decision.ts";
+import { invalidShaping } from "./issues.ts";
 import { checkRecording } from "./review-guard.ts";
 import type { Finding, RelatedIssue, Shaping, ShapingSource } from "./shaping.ts";
 import type { NewFinding } from "./validate-findings.ts";
@@ -104,4 +105,37 @@ export function decideRecordFindings(
       }),
     ],
   });
+}
+
+export const MAX_PROGRESS_LENGTH = 200;
+
+/** Progress is allowed in review, so it has its own state check (queued, closed refused). */
+function checkProgressState(shaping: Shaping): Decision | undefined {
+  const { stage } = shaping.state;
+  if (stage === "queued") return refuse("shaping-queued", "the shaping is queued");
+  if (stage !== "active") return refuse("shaping-closed", "the shaping is closed");
+  return undefined;
+}
+
+const progressProblem = (trimmed: string): string | undefined =>
+  trimmed === ""
+    ? "must be a non-empty string"
+    : /[\r\n]/.test(trimmed)
+      ? "must be one line"
+      : trimmed.length > MAX_PROGRESS_LENGTH
+        ? `must be at most ${MAX_PROGRESS_LENGTH} characters`
+        : undefined;
+
+const invalidProgress = (message: string): Decision =>
+  err(invalidShaping([{ path: "text", message }]));
+
+/** One-line progress note an agent leaves on the timeline; allowed while the brief is in review. */
+export function decideRecordProgress(shaping: Shaping, text: string, f: Facts): Decision {
+  const refused = checkProgressState(shaping);
+  if (refused !== undefined) return refused;
+  const trimmed = text.trim();
+  const problem = progressProblem(trimmed);
+  if (problem !== undefined) return invalidProgress(problem);
+  const next = advance(shaping, f, {});
+  return ok({ shaping: next, steps: [makeStep(next, "progress", f, trimmed)], events: [] });
 }

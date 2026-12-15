@@ -13,11 +13,13 @@ import { traced } from "@livespec/contracts/app";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import { effortLevel } from "../domain/effort-level.ts";
 import { effortScore } from "../domain/effort-score.ts";
-import { decideRedecision } from "../domain/redecision.ts";
+import { decideRedecision, type RedecisionOutcome } from "../domain/redecision.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import type { EffortTrigger } from "../domain/triggers.ts";
 import type { AskEntries } from "./ask-entries.ts";
 import type { DecisionRecorder } from "./decision-events.ts";
 import { answeredDraft, outcomeOfRecord, ruledDraft } from "./effort-record.ts";
+import { inFlightKey, pendingTriggers } from "./effort-dedupe.ts";
 import type { DeciderStore } from "./ports.ts";
 import { effortRequestFor } from "./requests.ts";
 import type {
@@ -30,13 +32,41 @@ import type {
 
 type Deps = { store: DeciderStore; ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
 type Outcome = Result<DecisionOutcome<EffortChoice>, DecisionError>;
+type Draft = Parameters<DecisionRecorder["commit"]>[0];
+
+/** A `decision-exists` conflict re-filters; this bounds a store that keeps reporting one. */
+const MAX_REFILTERS = 3;
 
 const storeFailed = (): DomainError<"store-failed"> =>
   domainError("store-failed", "the effort parameters are not available");
 
+const keptOutcome = (level: EffortChoice["level"], reason: string): Outcome => {
+  const kept: EffortChoice = { level, noop: true, reason };
+  return ok({ value: kept, source: "kept", entry: "rules", failedEntries: [], recordId: "" });
+};
+
 export function createEffortDecision(deps: Deps) {
   const { store, ask, recorder, tracer } = deps;
-  const inFlight = new Map<string, Promise<Outcome>>();
+  const running = new Map<string, Promise<Outcome>>();
+
+  /**
+   * One decision per key at a time; a later caller waits, then re-filters its ids. Without a
+   * session the key is the ids themselves and the store cannot dedupe, so the caller shares the
+   * running decision.
+   */
+  async function exclusive(ctx: DecisionContext, run: () => Promise<Outcome>): Promise<Outcome> {
+    if (ctx.sessionId === undefined && ctx.triggers.length === 0) return run();
+    const key = inFlightKey(ctx);
+    const previous = running.get(key);
+    if (ctx.sessionId === undefined && previous !== undefined) return previous;
+    const mine = (previous ?? Promise.resolve()).then(run, run);
+    running.set(key, mine);
+    try {
+      return await mine;
+    } finally {
+      if (running.get(key) === mine) running.delete(key);
+    }
+  }
 
   async function parametersOf(ctx: DecisionContext): Promise<EffortParameters | undefined> {
     const stored = await store.getParameters(ctx.mode);
@@ -45,12 +75,25 @@ export function createEffortDecision(deps: Deps) {
     return store.getParameters(ctx.mode);
   }
 
-  /** Commits; a `decision-exists` conflict returns the record that won. */
-  async function commit(
+  /** What the store already knows of the batch: the latest record and the ids still to decide. */
+  async function recordedOutcome(
     ctx: DecisionContext,
-    draft: Parameters<DecisionRecorder["commit"]>[0],
+  ): Promise<{ readonly latest?: DecisionRecord; readonly pending: readonly EffortTrigger[] }> {
+    if (ctx.sessionId === undefined || ctx.triggers.length === 0) {
+      return { pending: ctx.triggers };
+    }
+    const ids = ctx.triggers.map((t) => t.id);
+    const found = await store.findDecisionsByTriggers(ctx.sessionId, ids);
+    const pending = pendingTriggers(found.decided, ctx.triggers);
+    return found.latest === undefined ? { pending } : { latest: found.latest, pending };
+  }
+
+  /** Commits; a `decision-exists` conflict re-filters through `again`. */
+  async function commitBatch(
+    draft: Draft,
     choice: EffortChoice,
     source: DecisionOutcome<EffortChoice>["source"],
+    again: () => Promise<Outcome>,
   ): Promise<Outcome> {
     const stored = await recorder.commit(draft);
     if (stored.ok) {
@@ -63,23 +106,15 @@ export function createEffortDecision(deps: Deps) {
       };
       return ok(outcome);
     }
-    if (stored.error.code === "decision-exists") {
-      const existing = await recorded(ctx);
-      if (existing !== undefined) return ok(outcomeOfRecord(existing));
-    }
+    if (stored.error.code === "decision-exists") return again();
     return err(domainError("store-failed", stored.error.message));
   }
 
-  function recorded(ctx: DecisionContext): Promise<DecisionRecord | undefined> {
-    if (ctx.sessionId === undefined || ctx.milestone === undefined)
-      return Promise.resolve(undefined);
-    return store.findDecisionByMilestone(ctx.sessionId, ctx.milestone.id);
-  }
-
-  async function walkEntries(
+  async function askBatch(
     req: EffortDecisionRequest,
     ctx: DecisionContext,
     params: EffortParameters,
+    again: () => Promise<Outcome>,
   ): Promise<Outcome> {
     const request = effortRequestFor(req, ctx);
     const base = { ctx, requestId: req.requestId, params };
@@ -92,7 +127,7 @@ export function createEffortDecision(deps: Deps) {
         noop: true,
         reason: "every decider entry failed; the current level is kept",
       };
-      return commit(ctx, ruledDraft(base, w.failed, kept, false), kept, "kept");
+      return commitBatch(ruledDraft(base, w.failed, kept, false), kept, "kept", again);
     }
     const answer: EffortDecision = w.value;
     const offered = request.offeredEfforts;
@@ -113,54 +148,52 @@ export function createEffortDecision(deps: Deps) {
     };
     if (w.entry === undefined) throw new Error("walk answered without naming an entry");
     const draft = answeredDraft(base, w.entry, w.failed, answer, choice);
-    return commit(ctx, draft, choice, "decider");
+    return commitBatch(draft, choice, "decider", again);
   }
 
-  async function decide(req: EffortDecisionRequest, ctx: DecisionContext): Promise<Outcome> {
-    const policy = decideRedecision(ctx);
-    if (policy.action === "keep") {
-      const kept: EffortChoice = { level: ctx.current, noop: true, reason: policy.reason };
-      return ok({ value: kept, source: "kept", entry: "rules", failedEntries: [], recordId: "" });
-    }
-    const existing = await recorded(ctx);
-    if (existing !== undefined) return ok(outcomeOfRecord(existing));
+  async function fixedBatch(
+    req: EffortDecisionRequest,
+    ctx: DecisionContext,
+    params: EffortParameters,
+    level: EffortChoice["level"],
+    again: () => Promise<Outcome>,
+  ): Promise<Outcome> {
+    const choice: EffortChoice = {
+      level,
+      noop: level === ctx.current,
+      reason: "fix round 5 uses the highest supported level",
+    };
+    const draft = ruledDraft({ ctx, requestId: req.requestId, params }, [], choice, true);
+    return commitBatch(draft, choice, "rules", again);
+  }
+
+  /** Decides the ids of the batch the store does not know; the latest record when none is left. */
+  async function decideBatch(
+    req: EffortDecisionRequest,
+    ctx: DecisionContext,
+    policy: Exclude<RedecisionOutcome, { action: "keep" }>,
+    attempt: number,
+  ): Promise<Outcome> {
+    const { latest, pending } = await recordedOutcome(ctx);
+    if (pending.length === 0 && latest !== undefined)
+      return ok({ ...outcomeOfRecord(latest), replayed: true });
+    if (attempt >= MAX_REFILTERS) return err(storeFailed());
     const params = await parametersOf(ctx);
     if (params === undefined) return err(storeFailed());
-    if (policy.action === "fixed") {
-      const choice: EffortChoice = {
-        level: policy.level,
-        noop: policy.level === ctx.current,
-        reason: "fix round 5 uses the highest supported level",
-      };
-      const draft = ruledDraft({ ctx, requestId: req.requestId, params }, [], choice, true);
-      return commit(ctx, draft, choice, "rules");
-    }
-    return walkEntries(req, ctx, params);
+    const batch: DecisionContext = { ...ctx, triggers: pending };
+    const again = () => decideBatch(req, ctx, policy, attempt + 1);
+    return policy.action === "fixed"
+      ? fixedBatch(req, batch, params, policy.level, again)
+      : askBatch(req, batch, params, again);
   }
-
-  // Without a session id the key is the bare milestone id and this in-flight map is the
-  // only dedupe guard: the unique milestone index does not cover NULL session ids.
-  const keyOf = (ctx: DecisionContext): string | undefined =>
-    ctx.milestone === undefined
-      ? undefined
-      : ctx.sessionId === undefined
-        ? ctx.milestone.id
-        : `${ctx.sessionId}:${ctx.milestone.id}`;
 
   return (req: EffortDecisionRequest, ctx: DecisionContext): DecisionResult<EffortChoice> =>
     traced(tracer, "deciders.effort", {}, async (span) => {
-      const key = keyOf(ctx);
-      const pending = key === undefined ? undefined : inFlight.get(key);
-      const run = pending ?? decide(req, ctx);
-      if (pending === undefined && key !== undefined) {
-        inFlight.set(key, run);
-        void run
-          .finally(() => {
-            inFlight.delete(key);
-          })
-          .catch(() => undefined);
-      }
-      const result = await run;
+      const policy = decideRedecision(ctx);
+      const result =
+        policy.action === "keep"
+          ? keptOutcome(ctx.current, policy.reason)
+          : await exclusive(ctx, () => decideBatch(req, ctx, policy, 0));
       if (result.ok) span.setAttribute("decider.entry", result.value.entry);
       return result;
     });

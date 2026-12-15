@@ -14,7 +14,7 @@
 - Bun only; exact versions; English code/docs/commits; TDD (failing test first); follow `coding-standards` and `ddd-standards`.
 - `domain/` is pure: imports only `@livespec/contracts` and relative paths; no `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.`, `process.`.
 - Runtime dependencies: exactly `@livespec/contracts`, `@livespec/references`, `@livespec/store` (`workspace:*`), `kysely` `0.29.9`, `valibot` `1.6.0`; never `@livespec/changes`, `@livespec/requests`, `@livespec/repo-git`, `@livespec/decider`, `@livespec/di`.
-- Migration `202612250000_units_create_tables`, module `units` (later than `202612240000_*`).
+- Migration `202612270000_units_create_tables`, module `units` (later than `202612240000_*`).
 - Defaults: `loops.fix_rounds` 5, `limits.max_units` 8, `limits.max_capabilities` 3; Verify timeout 600 000 ms (composition).
 - Trailer key `Livespec-Unit`, value `<change name>/<unit name>`.
 - Logs carry ids and codes only; never a `Verify` command or output.
@@ -67,7 +67,7 @@
 | `runPlain` / `runEffect` | new | `runPlain<F, V>(deps, changeId, cmd: { name; gather(): Promise<Result<F>>; decide(state, facts: F): Decision<V> })`; `runEffect<P, E, V>(deps, unitId, cmd: { name; pre(state, facts): Result<P>; effects(p: P, signal?: AbortSignal): Promise<E>; record(state, p: P, e: E): Decision<V> })`; plain commands re-decide once (`MAX_PLAIN_REDECIDES = 1`), effect records up to 3 times (`MAX_RECORD_REDECIDES = 3`) without re-running effects; one in-process mutex per unit id for `runEffect` | no |
 | `UnitsServiceDeps` | new | `{ db: Kysely<OutboxTables & UnitsTables>; repos; changes: ChangeFacts; spec: ChangeSpec; limits: PlanLimits; gates: PlanGates; workspace: UnitWorkspace; verify: VerifyRuns; advisor: BuildModeAdvisor; requests: UnitRequests; reviews: UnitReviews; digest: (c: UnitContract) => string; clock; ids; bus; logger; tracer }` | no |
 | `UnitsToken` (web) | new | `token<UnitsService>("Units")`; `UnitsLifecycleToken = token<{ stop(): void }>("UnitsLifecycle")` started with the app | no |
-| `AppAdapters` (web) | modified | adds optional `unitReviews?: UnitReviews` | no |
+| `AppAdapters` (web) | modified | adds optional `unitReviews?: UnitReviews` and `unitsExitCheck?: PhaseExitCheck` (replaces the units exit check; dev fixtures pass one that reports no issue; added while merging main, user decision) | no |
 | `AppDatabase` (web) | modified | `& UnitsTables` | no |
 
 ---
@@ -132,7 +132,7 @@
 
 - [ ] **Step 1:** Write `repository-contract.ts` (`unitById` for a stored and an unknown id, plan insert and optimistic save returns false on a stale version, units put and read in position order, unique name, receipts append and read by change in `(unit, seq)` order, amendments by request id, unit by Stuck request id); run against the in-memory repository in `fakes/` → FAIL → implement fakes → PASS.
 - [ ] **Step 2:** `ports.test.ts` for the fakes' control hooks (idempotent Stuck key, scripted Verify results, workspace call log).
-- [ ] **Step 3:** `repositories.test.ts` runs the same suite against SQLite with `unitsMigrations` (migration `202612250000_units_create_tables`, tables per Contracts) → FAIL → implement `store/` → PASS.
+- [ ] **Step 3:** `repositories.test.ts` runs the same suite against SQLite with `unitsMigrations` (migration `202612270000_units_create_tables`, tables per Contracts) → FAIL → implement `store/` → PASS.
 - [ ] **Step 4:** `bun run typecheck && bun run lint && bun test packages/units` → PASS. Commit `feat(units): ports, fakes and SQLite repository`.
 
 ## Task 5: Units service: commands and plan — implements 5

@@ -1,6 +1,10 @@
 import { isOneOf, SESSION_ROLES, type SessionRole } from "@livespec/contracts";
 import { toJsonSchema } from "@valibot/to-json-schema";
-import { forbiddenParameter, type JsonSchema } from "../domain/parameter-rules.ts";
+import {
+  forbiddenParameter,
+  lenientObjectPath,
+  type JsonSchema,
+} from "../domain/parameter-rules.ts";
 import type { AnyTool } from "../domain/tool.ts";
 
 export class ToolRegistrationError extends Error {
@@ -43,6 +47,8 @@ function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): Object
   }
   const { $schema: _omit, ...inputSchema } = toJsonSchema(tool.args, { errorMode: "ignore" });
   if (inputSchema["type"] !== "object") refuse(name, "args must be an object schema");
+  const lenient = lenientObjectPath(inputSchema);
+  if (lenient !== undefined) refuse(name, `args must refuse unknown keys at ${lenient}`);
   const bad = forbiddenParameter(inputSchema);
   if (bad) refuse(name, `${bad.rule} parameter ${bad.key}`);
   return { ...inputSchema, type: "object" };

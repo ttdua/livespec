@@ -1,4 +1,5 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
+import { storedId } from "@livespec/store";
 import { sql, type Kysely } from "kysely";
 import type { ChangeRepository } from "../server/ports.ts";
 import { changeToRow, rowToChange, rowToStep, stepToRow } from "./rows.ts";
@@ -85,6 +86,21 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
       if (updated.numUpdatedRows === 0n) return false;
       await writeDependencies(change.id, change.dependsOn);
       return true;
+    },
+    async lastStepAt(projectId) {
+      const rows = await db
+        .selectFrom("change_step")
+        .innerJoin("change", "change.id", "change_step.change_id")
+        .select(["change_step.change_id", (eb) => eb.fn.max("change_step.at").as("last_at")])
+        .where("change.project_id", "=", projectId)
+        .groupBy("change_step.change_id")
+        .execute();
+      return new Map(
+        rows.map((r) => [
+          storedId("change", `project ${projectId}`, r.change_id),
+          new Date(r.last_at),
+        ]),
+      );
     },
     async appendSteps(steps) {
       if (steps.length === 0) return;

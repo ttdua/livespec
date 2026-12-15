@@ -31,11 +31,11 @@ export interface SessionsTable {
   end_reason: string | null;
 }
 
-export interface SessionMilestonesTable {
+export interface SessionEffortTriggersTable {
   input_id: string;
   session_id: string;
   kind: string;
-  milestone_id: string;
+  trigger_id: string;
   outcome: string | null;
   decision_id: string | null;
   decided_at: string | null;
@@ -51,6 +51,6 @@ export interface SessionActivityTable {
 
 export interface SessionsTables {
   sessions: SessionsTable;
-  session_milestones: SessionMilestonesTable;
+  session_effort_triggers: SessionEffortTriggersTable;
   session_activity: SessionActivityTable;
 }

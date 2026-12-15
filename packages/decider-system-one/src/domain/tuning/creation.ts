@@ -1,3 +1,4 @@
+import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import { effortBand } from "../effort-level.ts";
 import { EFFORT_RANK, type RankedEffort } from "../effort-score.ts";
@@ -49,10 +50,7 @@ function pairOf(
 
 /** Main and Shaping sessions with a scored creation and a scored first milestone. */
 export function creationPairs(records: readonly DecisionRecord[]): readonly CreationPair[] {
-  const milestonesOf = Map.groupBy(
-    records.filter((r) => r.kind === "effort"),
-    (r) => r.sessionId,
-  );
+  const milestonesOf = Map.groupBy(records.filter(isTriggered), (r) => r.sessionId);
   return records
     .filter(
       (r) =>

@@ -1,9 +1,10 @@
 import type { OutboxTables } from "@livespec/store";
+import { MILESTONE_KINDS } from "@livespec/decider-system-one";
 import { sql, type Kysely } from "kysely";
 import { isLive } from "../domain/session.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
 import type { SessionRepository } from "./records.ts";
-import { rowToActivity, rowToMilestone, rowToSession, toIso } from "./rows.ts";
+import { rowToActivity, rowToTrigger, rowToSession, toIso } from "./rows.ts";
 import type { SessionsTables } from "./schema.ts";
 
 export type SessionsDb = OutboxTables & SessionsTables;
@@ -202,46 +203,60 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
       return rows.map(rowToActivity);
     },
 
-    async saveMilestone(m) {
+    async saveTrigger(t) {
       await db
-        .insertInto("session_milestones")
+        .insertInto("session_effort_triggers")
         .values({
-          input_id: m.inputId,
-          session_id: m.sessionId,
-          kind: m.milestone.kind,
-          milestone_id: m.milestone.id,
+          input_id: t.inputId,
+          session_id: t.sessionId,
+          kind: t.trigger.kind,
+          trigger_id: t.trigger.id,
         })
         .onConflict((oc) => oc.doNothing())
         .execute();
     },
 
-    async decideMilestone(inputId, outcome, at, decisionId) {
+    async decideTriggers(inputIds, outcome, at, decisionId) {
+      if (inputIds.length === 0) return;
       await db
-        .updateTable("session_milestones")
+        .updateTable("session_effort_triggers")
         .set({ outcome, decided_at: toIso(at), decision_id: decisionId })
-        .where("input_id", "=", inputId)
+        .where("input_id", "in", inputIds)
         .execute();
     },
 
-    async milestoneOf(inputId) {
+    async triggerOf(inputId) {
       const r = await db
-        .selectFrom("session_milestones")
+        .selectFrom("session_effort_triggers")
         .selectAll()
         .where("input_id", "=", inputId)
         .executeTakeFirst();
-      return r === undefined ? undefined : rowToMilestone(r);
+      return r === undefined ? undefined : rowToTrigger(r);
+    },
+
+    async undecidedTriggers(sessionId) {
+      const rows = await db
+        .selectFrom("session_effort_triggers")
+        .selectAll()
+        .where("session_id", "=", sessionId)
+        .where("outcome", "is", null)
+        .where("kind", "not in", MILESTONE_KINDS)
+        .orderBy(sql`rowid`)
+        .execute();
+      return rows.map(rowToTrigger);
     },
 
     async pendingMilestone(sessionId) {
       const r = await db
-        .selectFrom("session_milestones")
+        .selectFrom("session_effort_triggers")
         .selectAll()
         .where("session_id", "=", sessionId)
         .where("outcome", "is", null)
+        .where("kind", "in", MILESTONE_KINDS)
         .orderBy(sql`rowid`)
         .limit(1)
         .executeTakeFirst();
-      return r === undefined ? undefined : rowToMilestone(r);
+      return r === undefined ? undefined : rowToTrigger(r);
     },
   };
 }

@@ -63,3 +63,8 @@ test("the window keeps the latest decisions; share after an instant counts later
   const cut = records[2]?.occurredAt ?? new Date(0);
   expect(flipFlopShareAfter(records, cut).count).toBe(3);
 });
+
+test("an effort record without triggers is ignored", () => {
+  const bare = milestoneRecord({ sessionId: "x", level: "low", triggers: [] });
+  expect(flipFlopShare([bare], 500).count).toBe(0);
+});

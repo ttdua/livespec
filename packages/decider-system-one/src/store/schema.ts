@@ -38,7 +38,6 @@ export interface DecisionsTable {
   project_id: string;
   change_id: string | null;
   session_id: string | null;
-  milestone_id: string | null;
   kind: string;
   request_id: string;
   occurred_at: string;
@@ -51,9 +50,17 @@ export interface DecisionsTable {
   answered_by: string | null;
   mode: string | null;
   role: string | null;
-  milestone_kind: string | null;
   rubric_version: number | null;
   brief_chars: number | null;
+}
+
+/** Row of `decider_decision_triggers`; unique on `(session_id, trigger_id)` when `session_id` is set. */
+export interface DecisionTriggersTable {
+  decision_id: string;
+  session_id: string | null;
+  trigger_id: string;
+  kind: string;
+  position: number;
 }
 
 export interface DecidersTables {
@@ -62,6 +69,7 @@ export interface DecidersTables {
   decider_effort_params: EffortParamsTable;
   decider_tier_params: TierParamsTable;
   decider_decisions: DecisionsTable;
+  decider_decision_triggers: DecisionTriggersTable;
   decider_tuning_targets: TuningTargetsTable;
   decider_tuning_policy: TuningPolicyTable;
   decider_tuning_state: TuningStateTable;

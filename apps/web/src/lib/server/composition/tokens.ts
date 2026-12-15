@@ -37,8 +37,13 @@ import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repositor
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
+import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
+import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { BrowserFeeds } from "#lib/features/notifications/server/browser-feeds.ts";
+import type { DesktopNotifier, WaitingRequests } from "#lib/features/notifications/server/ports.ts";
+import type { SystemProblemFeed } from "#lib/features/notifications/server/system-problems.ts";
 import type { ConfigSettings } from "@livespec/config";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
@@ -158,3 +163,13 @@ export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void
   "TuningLifecycle",
 );
 export const SpecsServiceToken = token<SpecsService>("SpecsService");
+export const BoardStampsToken = token<BoardStamps>("BoardStamps");
+export const BoardToken = token<BoardService>("Board");
+export const WaitingRequestsToken = token<WaitingRequests>("WaitingRequests");
+export const BrowserFeedsToken = token<BrowserFeeds>("BrowserFeeds");
+export const SystemProblemFeedToken = token<SystemProblemFeed>("SystemProblemFeed");
+export const DesktopNotifierToken = token<DesktopNotifier>("DesktopNotifier");
+/** The desktop notification service; `ready` resolves once its start-up seed is done, disposal stops it. */
+export const DesktopNotificationsToken = token<{ ready: Promise<void>; stop(): void }>(
+  "DesktopNotifications",
+);

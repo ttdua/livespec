@@ -90,6 +90,25 @@ describe("validateNewRequest", () => {
     expect(code({ ...base, kind: "shaping-review" })).toBe("invalid-subject");
   });
 
+  test("a question about a shaping needs no origin", () => {
+    const raw = {
+      projectId: "p1",
+      kind: "question",
+      subject: { kind: "shaping", shapingId: "s-1" },
+      asker: "sess-4",
+      content: base.content,
+    };
+    expect(code(raw)).toBe("ok");
+  });
+
+  test("stuck and define gate about a shaping are invalid-subject", () => {
+    const shaping = { kind: "shaping", shapingId: "s-1" };
+    expect(code(withContent({}, { kind: "stuck", subject: shaping }))).toBe("invalid-subject");
+    expect(code(withContent({}, { kind: "define-gate", subject: shaping }))).toBe(
+      "invalid-subject",
+    );
+  });
+
   test("define gate citing only a change lists evidence", () => {
     const raw = withContent(
       { evidence: [chg], options: [] },

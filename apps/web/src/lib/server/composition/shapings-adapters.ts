@@ -15,7 +15,6 @@ import type {
   ShapingForge,
   ShapingLimit,
   ShapingReviews,
-  ShapingSignals,
 } from "@livespec/shapings";
 import type { UnitOfWork } from "@livespec/store";
 import type { AppDatabase } from "./tokens.ts";
@@ -73,8 +72,4 @@ export function shapingForgeOf(projectForge: ProjectForge): ShapingForge {
 /** Answers a deterministic request id per key and stores nothing: idempotent, nothing to roll back. */
 export const statelessShapingReviews: ShapingReviews<AppUnit> = {
   open: async (_unit, req) => ok(idOf("request", req.key)),
-};
-
-export const noShapingSignals: ShapingSignals = {
-  pending: async () => new Set(),
 };

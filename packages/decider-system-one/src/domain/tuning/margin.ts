@@ -1,13 +1,14 @@
+import { isTriggered } from "./triggered.ts";
 import type { DecisionRecord } from "../records.ts";
 import { roundTo } from "./round.ts";
 import type { TuningPolicy } from "./types.ts";
 
 export type FlipFlop = { readonly share: number; readonly count: number };
 
-/** Milestone effort decisions an entry answered, oldest first. */
+/** Trigger effort decisions an entry answered, oldest first. */
 function answeredMilestones(records: readonly DecisionRecord[]): readonly DecisionRecord[] {
   return records
-    .filter((r) => r.kind === "effort" && r.entry !== "rules" && r.effort !== undefined)
+    .filter((r) => isTriggered(r) && r.entry !== "rules" && r.effort !== undefined)
     .toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
 }
 

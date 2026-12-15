@@ -42,3 +42,20 @@ describe("dev adapters", () => {
     expect(fixtureFolders().pair).toBe(join("/data2", "fixture-skills", "pair"));
   });
 });
+
+describe("dev adapters, board seams", () => {
+  test("board fakes only with LIVESPEC_DEV_FIXTURE=1", () => {
+    const on = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data", LIVESPEC_DEV_FIXTURE: "1" });
+    expect(on.mainSessions).toBeDefined();
+    expect(on.statusSignals).toHaveLength(1);
+    expect(on.shapingSignals).toBeDefined();
+    expect(on.gateStatus).toBeDefined();
+    expect(on.decorateBoardService).toBeDefined();
+    const off = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data" });
+    expect(off.mainSessions).toBeUndefined();
+    expect(off.statusSignals).toBeUndefined();
+    expect(off.shapingSignals).toBeUndefined();
+    expect(off.gateStatus).toBeUndefined();
+    expect(off.decorateBoardService).toBeUndefined();
+  });
+});

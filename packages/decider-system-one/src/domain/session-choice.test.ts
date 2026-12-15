@@ -249,6 +249,7 @@ test("reviewer answer stays final with independence on", () => {
           targetMix: MODE_TARGETS.standard,
           riskSignals: [],
           reviewerIndependence: true,
+          triggers: [],
         }),
       },
     ),

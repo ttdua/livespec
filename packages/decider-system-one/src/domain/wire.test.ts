@@ -36,6 +36,7 @@ const session: SessionDecisionRequest = {
     targetMix: MODE_TARGETS.standard,
     riskSignals: ["payments"],
     reviewerIndependence: false,
+    triggers: [],
   }),
 };
 
@@ -229,12 +230,46 @@ describe("toQuestions", () => {
         targetMix: MODE_TARGETS.standard,
         riskSignals: [],
         reviewerIndependence: false,
+        triggers: [],
       }),
     };
     const a = toQuestions("session", session);
     const b = toQuestions("session", other);
     expect(a.questions).toEqual(b.questions);
     expect(a.state).not.toEqual(b.state);
+  });
+
+  test("Effort request carries the batch", () => {
+    const triggers = [
+      { kind: "chat" as const, text: "this turned out to be a security fix" },
+      { kind: "ci-failed" as const, text: "unit tests failed on main" },
+    ];
+    const w = toQuestions("effort", {
+      ...effort,
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        reviewerIndependence: false,
+        triggers,
+      }),
+    });
+    expect(w.state["triggers"]).toEqual([
+      { kind: "chat", text: "this turned out to be a security fix" },
+      { kind: "ci-failed", text: "unit tests failed on main" },
+    ]);
+  });
+
+  test("session state carries no triggers", () => {
+    const { state } = toQuestions("session", {
+      ...session,
+      context: encodeDeciderContext({
+        targetMix: MODE_TARGETS.standard,
+        riskSignals: [],
+        reviewerIndependence: false,
+        triggers: [{ kind: "chat", text: "x" }],
+      }),
+    });
+    expect(state).not.toHaveProperty("triggers");
   });
 
   test("effort wire keeps targetMix and a choice question", () => {
@@ -251,6 +286,7 @@ describe("toQuestions", () => {
           targetMix: MODE_TARGETS.standard,
           riskSignals: ["payments"],
           reviewerIndependence,
+          triggers: [],
         }),
       });
     const on = withFlag(true);

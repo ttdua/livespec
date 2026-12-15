@@ -1,5 +1,6 @@
 import { idOf, type SessionId } from "@livespec/contracts";
-import type { Milestone, OpenSessionRequest } from "../server/deps.ts";
+import type { TriggerRef } from "../trigger-ref.ts";
+import type { OpenSessionRequest } from "../server/deps.ts";
 import { PROJECT, type Bed } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");
@@ -59,12 +60,12 @@ export async function enqueueOk(
   s: SessionId,
   cls: "answer" | "instruction" | "signal" | "notice",
   text: string,
-  milestone?: Milestone,
+  trigger?: TriggerRef,
 ) {
   const queued = await bed.pool.enqueue(
     s,
     { projectId: PROJECT, class: cls, text, idempotencyKey: `${text}-${Math.random()}` },
-    milestone,
+    trigger,
   );
   if (!queued.ok) throw new Error(`enqueue failed: ${queued.error.code}`);
   return queued.value;

@@ -61,6 +61,7 @@ async function contextOf(
     supportedEfforts: offered,
     sessionKind: "main",
     breaksCache: false,
+    triggers: [],
     current: offered[0] ?? "medium",
     highest: offered.at(-1) ?? "max",
   };

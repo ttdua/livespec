@@ -16,10 +16,19 @@ import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { UiAdapters } from "#lib/server/composition/compose.ts";
 import type { HolderSource } from "@livespec/packs";
 import type { UsageReports } from "@livespec/usage";
+import { systemIdGenerator } from "@livespec/contracts/system";
+import { appScope } from "#lib/server/composition/app-scope.ts";
+import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
+import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
+import { countingBoard, type CountingBoard } from "./board-counter.ts";
+import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
+import { createFixtureSessions } from "./fixture-sessions.ts";
+import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
 import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
+import { createFixtureWaiting, type FixtureWaiting } from "./fixture-waiting.ts";
 import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts";
 import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
@@ -36,6 +45,8 @@ type Counter = ReturnType<typeof countingReports>;
 export type Handles = {
   source: FixtureSource;
   attention: Attention;
+  /** Waiting requests the journeys seed; the notifications and the attention count read them. */
+  waiting: FixtureWaiting;
   counters: FixtureCounters;
   /** The usage reports call counter (`decorateUsageReports`); always on, like the dialog fixtures. */
   counter: { current?: Counter };
@@ -50,6 +61,10 @@ export type Handles = {
   specInit: FixtureSpecInit;
   settingsCounter: SettingsCounter;
   settingsLedger: SeedLedger;
+  /** Board fixtures: settable signals, gate approvals and the board call counter. */
+  signals: FixtureSignals;
+  gates: FixtureGates;
+  board: { current?: CountingBoard };
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -67,9 +82,11 @@ export const fixturesOn = (env: Readonly<Record<string, string | undefined>>): b
 
 function createHandles(): Handles {
   const counters = createFixtureCounters();
+  const waiting = createFixtureWaiting();
   return {
     source: createFixtureSource(),
-    attention: createFixtureAttention(),
+    attention: createFixtureAttention(waiting.source),
+    waiting,
     counters,
     counter: {},
     forge: createForgeFixture(counters),
@@ -82,6 +99,12 @@ function createHandles(): Handles {
     specInit: createFixtureSpecInit(),
     settingsCounter: settingsCounters(),
     settingsLedger: { agent: false },
+    signals: createFixtureSignals(
+      async () => (await appScope()).resolve(EventBusToken),
+      systemIdGenerator,
+    ),
+    gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
+    board: {},
   };
 }
 
@@ -115,7 +138,7 @@ export function fixtureFolders(): FixturePaths {
  */
 export type FixtureAdapters = UiAdapters & {
   dialogItemSources: DialogItemSources;
-  attention: AttentionSource;
+  attention?: AttentionSource;
   decorateUsageReports: (reports: UsageReports) => UsageReports;
   holderSources?: readonly HolderSource[];
   forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
@@ -127,9 +150,10 @@ export type FixtureAdapters = UiAdapters & {
 };
 
 /**
- * `ui` adapters for the dev composer: the fixture source, attention and the usage call counter
- * always (they predate the flag), the forge, git, environment, model and settings fakes only with
- * `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters.
+ * `ui` adapters for the dev composer: the fixture source and the usage call counter always (they
+ * predate the flag); the waiting requests, attention, forge, git, environment, model and settings
+ * fakes only with `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters
+ * (requests-backed waiting counts and notifications).
  */
 export function devFixtureAdapters(
   env: Readonly<Record<string, string | undefined>>,
@@ -141,7 +165,6 @@ export function devFixtureAdapters(
   handles.paths = foldersOf(env);
   const ui = {
     dialogItemSources: new Map([["fixture", source]]),
-    attention: attention.source,
     decorateUsageReports: (reports: UsageReports) => {
       counter.current = countingReports(reports);
       return counter.current;
@@ -150,6 +173,8 @@ export function devFixtureAdapters(
   if (!handles.active) return ui;
   return {
     ...ui,
+    attention: attention.source,
+    waitingRequests: handles.waiting.source,
     forge: () => forge.adapters,
     forgeFactories: forge.factories,
     git: git.git,
@@ -157,6 +182,15 @@ export function devFixtureAdapters(
     modelRegistry: models.registry,
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
+    mainSessions: createFixtureSessions(),
+    statusSignals: [handles.signals.changes],
+    shapingSignals: handles.signals.shapings,
+    gateStatus: handles.gates,
+    unitsExitCheck: noUnitIssues,
+    decorateBoardService: (service) => {
+      handles.board.current = countingBoard(service);
+      return handles.board.current;
+    },
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,
     decorateSettingsServices: settingsCounter.decorators,

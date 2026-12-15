@@ -23,7 +23,7 @@ Defines the bounded automatic tuning of the decider's stored parameters in `@liv
 - **THEN** it reports no impure call and no import other than `@livespec/contracts`, `@livespec/decider` and relative paths
 
 ### Requirement: Never tuned automatically
-Tuning MUST NOT change the offered effort ceiling `xhigh`, the fix-loop round 5 `max`, the closed milestone list, or a user override on a change, unit or launch. Such overrides do not pass through the decider and MUST NOT enter a window.
+Tuning MUST NOT change the offered effort ceiling `xhigh`, the fix-loop round 5 `max`, the effort trigger kinds fixed by `decider-system-one`, or a user override on a change, unit or launch. Such overrides do not pass through the decider and MUST NOT enter a window.
 
 #### Scenario: Only stored parameters change
 - **WHEN** a tuning step applies a change
@@ -61,7 +61,7 @@ Decisions of every session role SHALL enter. Only session decisions asked under 
 - **THEN** the `standard` tier window holds 120 samples and the `budget` window 30
 
 #### Scenario: Window keeps the latest samples
-- **WHEN** a mode has 620 scored session decisions, each session with 10 milestone decisions, and `window` is 500
+- **WHEN** a mode has 620 scored session decisions, each session with 10 trigger decisions, and `window` is 500
 - **THEN** the tier window holds the latest 500 session decisions
 
 #### Scenario: Older rubric never enters
@@ -69,12 +69,12 @@ Decisions of every session role SHALL enter. Only session decisions asked under 
 - **THEN** the tier window of that mode holds 30 samples
 
 ### Requirement: Effort window per phase segment
-The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0), keeping the latest `window` samples. The segments of a session are defined as follows:
+The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0), keeping the latest `window` samples. A trigger decision is an effort decision recorded with at least one effort trigger. The segments of a session are defined as follows:
 - Segment 0 starts at the session's creation.
-- Each `phase` milestone starts the next segment, and its own decision belongs to that segment.
+- Each trigger decision whose batch holds a `phase` trigger starts the next segment, and its own decision belongs to that segment. A phase transition is known to tuning only through such a recorded decision; a session that records none (a subagent, or a model flagged `effort-change-breaks-cache`) has segment 0 only, as before this change, since no effort decision of its milestones was recorded either.
 
 A sample SHALL come from a scored decision, meaning an entry other than `rules` with an effort score:
-- the sample of a segment is the first scored effort decision of a milestone inside it;
+- the sample of a segment is the first scored trigger decision inside it;
 - when segment 0 has none, its sample is the creation score;
 - a later segment without one gives no sample.
 
@@ -92,8 +92,16 @@ The sample's instant is that of the decision it comes from.
 - **WHEN** a main session has three scored gate milestones, then a phase milestone scored 1.0, then an answer milestone scored 2.0
 - **THEN** the session gives two samples: the first gate score and 1.0
 
+#### Scenario: Chat decision counts as a trigger decision
+- **WHEN** a main session is created with effort score 0.2 and its first decision in that phase is a scored batch of one `chat` trigger with score 1.1
+- **THEN** segment 0 of that session gives the sample 1.1
+
+#### Scenario: Batch with a phase trigger starts a segment
+- **WHEN** a main session has a scored `chat` decision 0.9, then a scored decision 1.6 of a batch holding a `phase` and a `chat` trigger
+- **THEN** the session gives two samples: 0.9 and 1.6
+
 #### Scenario: Kept level gives no sample
-- **WHEN** every entry fails at the phase milestone that starts a segment and no other milestone follows in it
+- **WHEN** every entry fails at the phase milestone that starts a segment and no other trigger decision follows in it
 - **THEN** that segment gives no sample
 
 #### Scenario: Session of an older rubric gives no sample
@@ -265,7 +273,7 @@ The quality guard SHALL use the quality signals per builder effort for effort cu
 - the lower level's first-attempt green rate is at least the higher level's minus `qualityGap` points;
 - the lower level's rounds per unit are at most the higher level's plus `roundsGap`.
 
-For effort cuts, the raised share SHALL also be at most `raisedMax` percent: over the window's main and Shaping sessions that have both a scored creation decision and a scored first milestone decision, the share whose first milestone level is above the creation level. A change that moves no share to a lower level needs no pair check. The guard values SHALL be recorded with the change.
+For effort cuts, the raised share SHALL also be at most `raisedMax` percent: over the window's main and Shaping sessions that have both a scored creation decision and a scored first trigger decision, the share whose first trigger decision level is above the creation level. A change that moves no share to a lower level needs no pair check. The guard values SHALL be recorded with the change.
 
 A change whose cuts move some shares up and others down is classified by its mean level rank alone.
 
@@ -317,7 +325,7 @@ Recording a pending lowering or a drift state SHALL NOT count as the step's chan
 - **THEN** the effort cuts of `budget` do not change
 
 ### Requirement: Lowering margin tuned on flip-flops
-The flip-flop share of a mode SHALL be computed over its latest `window` effort decisions of milestones with an entry other than `rules`:
+The flip-flop share of a mode SHALL be computed over its latest `window` trigger decisions (effort decisions recorded with at least one effort trigger) with an entry other than `rules`:
 - the decisions are ordered per session;
 - among consecutive triples of one session's levels, the share that go A→B→A with A ≠ B.
 
@@ -328,12 +336,12 @@ The margin SHALL rise when at least `minWindow` such decisions exist and the sha
 The margin MUST NOT be lowered automatically.
 
 Revert and cooldown:
-- At the first step with at least `minWindow` milestone decisions after a rise, the flip-flop share over the decisions after the rise SHALL be compared with the share at the rise. A share not lower SHALL revert the rise with cause `revert`.
+- At the first step with at least `minWindow` trigger decisions after a rise, the flip-flop share over the decisions after the rise SHALL be compared with the share at the rise. A share not lower SHALL revert the rise with cause `revert`.
 - A reverted value MUST NOT be tried again until an effort target edit or an owner edit of that mode.
-- The margin's cooldown is counted in milestone decisions.
+- The margin's cooldown is counted in trigger decisions.
 
 #### Scenario: Flip-flops raise the margin
-- **WHEN** 120 milestone decisions of `standard` give a flip-flop share of 14% and `lowerMargin` is 0.1
+- **WHEN** 120 trigger decisions of `standard` give a flip-flop share of 14% and `lowerMargin` is 0.1
 - **THEN** `lowerMargin` of `standard` becomes 0.15
 
 #### Scenario: Margin cap
@@ -341,7 +349,7 @@ Revert and cooldown:
 - **THEN** `lowerMargin` stays 0.3
 
 #### Scenario: No improvement reverts
-- **WHEN** a rise to 0.15 was made at a 14% share and the 100 milestone decisions after it give a share of 15%
+- **WHEN** a rise to 0.15 was made at a 14% share and the 100 trigger decisions after it give a share of 15%
 - **THEN** `lowerMargin` returns to 0.1 with cause `revert`, and 0.15 is not tried again
 
 ### Requirement: Tuning history
@@ -420,11 +428,15 @@ The display line SHALL read `decider tune: <mode> <parameter> <from> → <to> (<
 `overview()` SHALL return, per mode, the tuning state in one call, with a number of store reads that does not depend on the number of rows:
 - **Parameters:** the effort and tier parameters, the targets, the window sizes and the realised mixes (the tier mix also per session role).
 - **States:** the pending, block and drift states, each with its reason.
-- **Decider shares:** the rules-fallback and no-op shares, the flip-flop share, the shares of creation efforts raised and lowered at the next milestone, and the mean gap per role between a session's creation effort score and its first milestone score.
+- **Decider shares:** the rules-fallback and no-op shares, the flip-flop share, the shares of creation efforts raised and lowered at the next trigger decision, and the mean gap per role between a session's creation effort score and its first trigger decision score.
 
 #### Scenario: Overview of a mode
 - **WHEN** `standard` has 150 tier samples, a pending effort lowering blocked by too few units, and a creation-to-milestone gap of 0.6 for `main`
 - **THEN** the overview of `standard` holds the tier mix, the pending lowering with reason `too few units`, and the gap 0.6 for `main`
+
+#### Scenario: Chat decision counts in the creation gap
+- **WHEN** a main session is created with effort score 0.4 and its first trigger decision is a scored `chat` batch with score 1.4, and no other main session is in the window
+- **THEN** the overview of its mode shows the gap 1.0 for `main`
 
 ### Requirement: Shown quality metrics
 `overview()` SHALL also return the quality signals of the windows' time span:

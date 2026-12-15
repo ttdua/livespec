@@ -144,6 +144,8 @@ one.
 (example layout)
 ttdua/livespec                     [Board | Chat]            ● 2 waiting for you
 
+▾ Not started (1)
+    audit-log           ready                                  1d
 ▾ Define (1)
   ● per-ip-cap    #12   🚦 Define gate to review               3h
 ▾ Build (1)
@@ -152,13 +154,15 @@ ttdua/livespec                     [Board | Chat]            ● 2 waiting for y
     search-index  #18   ⚙ reviewer running                    5m
 ▾ Ship (1)
     rate-headers  #9    ⏳ CI running on PR #30               12m
-▸ Fixes (1)
 ▸ Closed (5)
 ```
 
-Groups follow the flow pack's phases in order (shape, define, plan, build,
-review, ship); an empty phase is hidden. Then **Fixes** (small-fix lane) and
-**Closed** (closed and abandoned changes, folded by default).
+**Not started** comes first (changes not started yet; Start lives there). Then
+one group per phase kind of the pinned flow, in order (define, plan, build,
+review, ship); an empty group is hidden. Then **Closed** (merged and abandoned
+changes, folded by default), where each row shows its outcome, **Shipped** or
+**Abandoned**. There is no separate Fixes group: a fix is a change without a
+spec delta and moves through the same phases. Shapings have their own list.
 
 Row: a dot when something waits for the user, change name, linked issues, one
 status line (every pending item: what waits for the user, running workers, unit

@@ -52,7 +52,7 @@ describe("milestones", () => {
     answer("high");
     const input = await enqueueOk(bed, id, "instruction", "linked", { kind: "phase", id: "m-5" });
     await until(() => bed.port.delivered(id).length === 1);
-    const stored = await bed.repo.milestoneOf(input.id);
+    const stored = await bed.repo.triggerOf(input.id);
     const decision = (await bed.deciderStore.listDecisions(CHANGE)).find(
       (d) => d.kind === "effort",
     );
@@ -65,7 +65,7 @@ describe("milestones", () => {
     const id = await mainOn({ models: [{ id: "model-a", breaksCache: true }] });
     const input = await enqueueOk(bed, id, "instruction", "gate", { kind: "gate", id: "g-2" });
     await until(() => bed.port.delivered(id).length === 1);
-    const stored = await bed.repo.milestoneOf(input.id);
+    const stored = await bed.repo.triggerOf(input.id);
     expect(stored?.outcome).toBe("kept");
     expect(stored?.decisionId).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("milestones", () => {
     const id = await openIdle(bed, scoutRequest());
     await enqueueOk(bed, id, "instruction", "x", { kind: "phase", id: "m-9" });
     await until(() => bed.port.delivered(id).length === 1);
-    expect(effortRequests()).toBeLessThanOrEqual(0);
+    expect(effortRequests()).toBe(0);
   });
 
   test("Same effort sends nothing", async () => {
@@ -147,5 +147,53 @@ describe("milestones", () => {
       "effort medium → high",
       "effort high → xhigh",
     ]);
+  });
+
+  test("Milestone absorbs pending triggers", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    const c = await enqueueOk(bed, id, "instruction", "chat text", { kind: "chat", id: "chat:1" });
+    const m = await enqueueOk(bed, id, "instruction", "phase text", { kind: "phase", id: "m-7" });
+    answer("high");
+    bed.port.finishTurn(id, USAGE);
+    await until(() => bed.port.delivered(id).length === 3);
+    expect(effortRequests()).toBe(1);
+    const stored = [await bed.repo.triggerOf(c.id), await bed.repo.triggerOf(m.id)];
+    expect(stored.map((t) => t?.outcome)).toEqual(["changed", "changed"]);
+    expect(stored[0]?.decisionId).not.toBeNull();
+    expect(stored[0]?.decisionId).toBe(stored[1]?.decisionId ?? "missing");
+  });
+
+  test("milestone awaits a running batch", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    const release = bed.holdEffort();
+    answer("high");
+    const c = await enqueueOk(bed, id, "instruction", "chat text", { kind: "chat", id: "chat:1" });
+    bed.port.emit(id, { kind: "tool-call", name: "t", status: "completed" });
+    await Bun.sleep(30);
+    const m = await enqueueOk(bed, id, "instruction", "phase text", { kind: "phase", id: "m-8" });
+    answer("xhigh");
+    bed.port.finishTurn(id, USAGE);
+    await Bun.sleep(30);
+    expect(bed.port.delivered(id).map((d) => d.text)).not.toContain("phase text");
+    release();
+    await until(() =>
+      bed.port
+        .delivered(id)
+        .map((d) => d.text)
+        .includes("phase text"),
+    );
+    expect((await bed.repo.triggerOf(c.id))?.outcome).toBe("changed");
+    expect((await bed.repo.triggerOf(m.id))?.outcome).toBe("changed");
+    expect((await bed.repo.find(id))?.effort).toBe("xhigh");
+    const rows = await bed.pool.activity(id, { after: 0, limit: 20 });
+    expect(rows.filter((r) => r.kind === "effort").map((r) => r.text)).toEqual([
+      "effort medium → high",
+      "effort high → xhigh",
+    ]);
+    expect(effortRequests()).toBe(2);
   });
 });

@@ -100,6 +100,25 @@ describe("open", () => {
     expect(h.tracer.spans[0]?.attributes["error.code"]).toBe("unresolved-evidence");
   });
 
+  test("Question about a Shaping is stored open with its shaping id and no origin", async () => {
+    const shapingId = idOf("shaping", "s-1");
+    const r = must(
+      await h.service.open({
+        projectId: P1,
+        kind: "question",
+        subject: { kind: "shaping", shapingId },
+        asker: idOf("session", "sess-4"),
+        content: question().content,
+      }),
+    );
+    expect(r.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.bus.published[0]).toMatchObject({
+      type: "request.opened",
+      payload: { requestId: r.id, kind: "question", shapingId },
+    });
+  });
+
   test("a changed reference counts as resolved", async () => {
     h.evidence.set(doc(), "changed", 4);
     expect((await h.service.open(question())).ok).toBe(true);

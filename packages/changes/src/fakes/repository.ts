@@ -52,6 +52,15 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
       changes.set(change.id, change);
       return true;
     },
+    async lastStepAt(projectId) {
+      const last = new Map<ChangeId, Date>();
+      for (const s of steps) {
+        if (changes.get(s.changeId)?.projectId !== projectId) continue;
+        const seen = last.get(s.changeId);
+        if (seen === undefined || s.at > seen) last.set(s.changeId, s.at);
+      }
+      return last;
+    },
     async appendSteps(added) {
       for (const step of added) {
         if (steps.some((s) => s.changeId === step.changeId && s.seq === step.seq)) {

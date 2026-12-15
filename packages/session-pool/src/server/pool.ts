@@ -63,12 +63,12 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
             return result;
           }),
       ),
-    enqueue: (s, input, milestone) =>
+    enqueue: (s, input, trigger) =>
       tracedCommand(
         deps.tracer,
         "enqueue",
-        { "session.id": s, "input.class": input.class, "milestone.set": milestone !== undefined },
-        () => enqueueInput(core, s, input, milestone),
+        { "session.id": s, "input.class": input.class, "trigger.set": trigger !== undefined },
+        () => enqueueInput(core, s, input, trigger),
       ),
     interrupt: (s) =>
       tracedCommand(deps.tracer, "interrupt", { "session.id": s }, () => interruptSession(core, s)),

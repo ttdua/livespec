@@ -26,6 +26,8 @@ export type ChangeRepository = {
   save(change: Change, expectedVersion: number): Promise<boolean>;
   appendSteps(steps: readonly TimelineStep[]): Promise<void>;
   timeline(changeId: ChangeId): Promise<readonly TimelineStep[]>;
+  /** Latest step time per change of the project; changes without steps are absent. */
+  lastStepAt(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, Date>>;
   stepsOfKind(projectId: ProjectId, kind: StepKind): Promise<readonly TimelineStep[]>;
   bumpBoard(projectId: ProjectId): Promise<number>;
   board(projectId: ProjectId): Promise<number>;

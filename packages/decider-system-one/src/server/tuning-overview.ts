@@ -1,3 +1,4 @@
+import { isTriggered } from "../domain/tuning/triggered.ts";
 import { PROJECT_MODES, type SessionRole } from "@livespec/contracts";
 import {
   creationGapByRole,
@@ -93,7 +94,7 @@ function stateViews(
   const times = (parameter: string): readonly Date[] => {
     if (parameter === "effort-cuts") return efforts.map((s) => s.at);
     if (parameter === "tier-cuts") return tiers.map((s) => s.at);
-    return m.decisions.filter((r) => r.kind === "effort").map((r) => r.occurredAt);
+    return m.decisions.filter(isTriggered).map((r) => r.occurredAt);
   };
   return input.states
     .filter((s) => s.mode === m.mode)

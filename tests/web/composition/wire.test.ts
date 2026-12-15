@@ -91,6 +91,9 @@ import {
   TokenSourceToken,
   ToolCallsToken,
   ToolRegistryToken,
+  RequestsToken,
+  SessionPoolToken,
+  StoreToken,
   TracePropagatorToken,
   TracerToken,
   UsagePricesToken,
@@ -100,6 +103,7 @@ import {
   VerifyRunnerToken,
   SkillLibraryToken,
   SpecInitToken,
+  BoardToken,
   SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
@@ -108,7 +112,19 @@ import {
 import { unavailableSpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
 import type { SpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.ts";
 import { startTuning } from "../../../apps/web/src/lib/server/composition/wire-deciders.ts";
-import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import {
+  startEffects,
+  wireApp,
+  type AppAdapters,
+} from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { sqliteInputsRepositories } from "@livespec/inputs";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import {
+  createWorld,
+  ScriptedAcpSessions,
+  seedProject,
+  wireSessions,
+} from "../support/sessions.ts";
 
 const unused = (): never => {
   throw new Error("unused");
@@ -266,7 +282,7 @@ describe("wireApp", () => {
         supportedEfforts: ["low", "high"],
         sessionKind: "main",
         breaksCache: false,
-        milestone: { kind: "phase", id: "m-1" },
+        triggers: [{ kind: "phase", id: "m-1", text: "" }],
         current: "low",
         highest: "high",
       },
@@ -718,6 +734,53 @@ limits: {}
     const specsExport = app.resolve(SpecsExportToken);
     expect(specsExport).toBeInstanceOf(SpecsExport);
     expect(app.resolve(SpecsExportToken)).toBe(specsExport);
+    await app.dispose();
+  });
+
+  test("resolves the board service from the app scope", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const board = app.resolve(BoardToken);
+    expect(typeof board.read).toBe("function");
+    expect(app.resolve(BoardToken)).toBe(board);
+    await app.dispose();
+  });
+
+  test("decorateBoardService wraps the board service", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const wrapped = {
+      read: async () => ({ version: "x", changes: [], shapings: [] }),
+      version: async () => "x",
+    };
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      decorateBoardService: () => wrapped,
+    });
+    expect(app.resolve(BoardToken)).toBe(wrapped);
     await app.dispose();
   });
 
@@ -1631,5 +1694,269 @@ describe("wireApp skill folder roots", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Shaping agent tools in the app", () => {
+  const TEXTS = {
+    intent: "INTENT-SECRET-1",
+    claim: "CLAIM-SECRET-2",
+    question: "QUESTION-SECRET-3?",
+    progress: "PROGRESS-SECRET-4",
+    ack: "ACK-SECRET-5",
+  };
+  const FILE = [{ kind: "file", path: "a.ts", line: 3 }];
+
+  const start = async (extra: Partial<AppAdapters> = {}, port = new ScriptedAcpSessions()) => {
+    const world = await createWorld();
+    const app = wireSessions(world, { agentSessions: port, extra });
+    const { projectId } = await seedProject(world, app);
+    const opened = await app.resolve(ShapingsToken).open(
+      {
+        projectId,
+        title: "Cap",
+        sources: [{ kind: "issue", number: 12, version: "v1", title: "x" }],
+      },
+      "user",
+    );
+    if (!opened.ok) throw new Error(opened.error.code);
+    const shapingId = opened.value.id;
+    const binding = {
+      sessionId: idOf("session", "s-shaping"),
+      projectId,
+      subject: { kind: "shaping", id: shapingId },
+      role: "shaping",
+      taskId: `shaping:${shapingId}`,
+    } as const;
+    const call = (name: string, args: unknown, b: typeof binding = binding) =>
+      app.resolve(ToolCallsToken).call(b, name, args);
+    const done = async () => {
+      await app.dispose();
+      await world.dispose();
+    };
+    return { app, world, projectId, shapingId, binding, call, port, done };
+  };
+
+  test("Shaping session lists its tools in the app", async () => {
+    const t = await start();
+    const registry = t.app.resolve(ToolRegistryToken);
+    expect(registry.list("shaping").map((x) => x.name)).toHaveLength(10);
+    expect(registry.list("main").map((x) => x.name)).toHaveLength(4);
+    await t.done();
+  });
+
+  test("Findings and brief through the app", async () => {
+    const t = await start();
+    const found = await t.call("record_findings", {
+      findings: [{ claim: TEXTS.claim, status: "confirmed", evidence: FILE }],
+    });
+    expect(found).toMatchObject({ outcome: "ok", data: { recorded: [0], rejected: [] } });
+    const brief = await t.call("submit_shaping_brief", {
+      decisions: ["d"],
+      changes: [
+        {
+          base: "per-ip-cap",
+          intent: TEXTS.intent,
+          scope: "api",
+          outOfScope: "ui",
+          affected: [],
+          constraints: [],
+          openQuestions: [],
+          dependsOn: [],
+          tags: [],
+          covers: [12],
+        },
+      ],
+      amendments: [],
+    });
+    expect(brief).toMatchObject({ outcome: "ok", data: { round: 1 } });
+    const shapings = t.app.resolve(ShapingsToken);
+    const detail = await shapings.get(t.shapingId);
+    if (!detail.ok) throw new Error("missing");
+    expect(detail.value.findings).toHaveLength(1);
+    expect(detail.value.status).toBe("waiting-for-you");
+    const kinds = (await shapings.timeline(t.shapingId)).map((s) => s.kind);
+    expect(kinds.filter((k) => k === "findings-recorded")).toHaveLength(1);
+    await t.done();
+  });
+
+  test("Pending question shows waiting for you", async () => {
+    const t = await start();
+    const other = await t.app.resolve(ShapingsToken).open(
+      {
+        projectId: t.projectId,
+        title: "Other",
+        sources: [{ kind: "issue", number: 13, version: "v1", title: "y" }],
+      },
+      "user",
+    );
+    if (!other.ok) throw new Error(other.error.code);
+    const created = await t.app
+      .resolve(ChangesToken)
+      .create({ projectId: t.projectId, base: "per-ip-cap", context: { summary: "Cap" } }, "user");
+    if (!created.ok) throw new Error(created.error.code);
+    const changeId = created.value.id;
+    const unrelated = await t.app.resolve(RequestsToken).open({
+      projectId: t.projectId,
+      kind: "question",
+      subject: { kind: "change", changeId },
+      origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+      asker: idOf("session", "s-other"),
+      content: {
+        ask: "Socket?",
+        whyNow: "needed",
+        evidence: [{ kind: "change", id: changeId, version: 1 }],
+        options: [
+          { id: "a", label: "A", consequence: "a", recommended: true },
+          { id: "b", label: "B", consequence: "b", recommended: false },
+        ],
+        ifNotAnswered: { blocking: false, onLater: "wait" },
+      },
+    });
+    if (!unrelated.ok) throw new Error(JSON.stringify(unrelated.error));
+    const asked = await t.call("ask_question", {
+      question: TEXTS.question,
+      whyNow: "needed",
+      candidates: [
+        { label: "A", consequence: "a", recommended: true },
+        { label: "B", consequence: "b" },
+      ],
+      evidence: [`ref:change/${changeId}@1`],
+      ifLater: "keep going",
+    });
+    expect(asked).toMatchObject({ outcome: "ok" });
+    const rows = await t.app.resolve(ShapingsToken).listShapings(t.projectId);
+    const waiting = rows.filter((r) => r.status === "waiting-for-you").map((r) => r.id);
+    expect(waiting).toEqual([t.shapingId]);
+    await t.done();
+  });
+
+  test("Tool calls are audited without their arguments", async () => {
+    const t = await start();
+    await t.call("submit_shaping_brief", {
+      decisions: [],
+      changes: [],
+      amendments: [],
+      noChangeReason: TEXTS.intent,
+    });
+    const rows = await t.app.resolve(StoreToken).selectFrom("mcp_tool_calls").selectAll().execute();
+    expect(rows.filter((r) => r.tool === "submit_shaping_brief")).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(TEXTS.intent);
+    await t.done();
+  });
+
+  test("Progress through the app", async () => {
+    const t = await start();
+    expect(await t.call("report_progress", { text: TEXTS.progress })).toMatchObject({
+      outcome: "ok",
+    });
+    const kinds = (await t.app.resolve(ShapingsToken).timeline(t.shapingId)).map((s) => s.kind);
+    expect(kinds.at(-1)).toBe("progress");
+    await t.done();
+  });
+
+  test("Acknowledge through the app", async () => {
+    const t = await start();
+    const queue = t.app.resolve(InputQueueToken);
+    const repo = sqliteInputsRepositories(t.app.resolve(StoreToken));
+    for (const key of ["k1", "k2"]) {
+      const queued = await queue.enqueue({
+        projectId: t.projectId,
+        sessionId: t.binding.sessionId,
+        class: "instruction",
+        text: `do ${key}`,
+        idempotencyKey: key,
+      });
+      if (!queued.ok) throw new Error(queued.error.code);
+      await repo.inputs.markDelivered(
+        queued.value.input.id,
+        t.binding.sessionId,
+        "started",
+        new Date(),
+      );
+    }
+    const first = await t.call("acknowledge_message", { line: TEXTS.ack });
+    const second = await t.call("acknowledge_message", { line: "second" });
+    const third = await t.call("acknowledge_message", { line: "third" });
+    expect(first).toMatchObject({ outcome: "ok" });
+    expect(second).toMatchObject({ outcome: "ok" });
+    expect(third).toMatchObject({ outcome: "failed", code: "nothing-to-acknowledge" });
+    const firstId = first.outcome === "ok" ? (first.data as { inputId: string }).inputId : "";
+    const stored = await queue.get(idOf("input", firstId));
+    expect(stored.ok && stored.value.ackLine).toBe(TEXTS.ack);
+    await t.done();
+  });
+
+  test("Scout through the app", async () => {
+    const t = await start();
+    const pool = t.app.resolve(SessionPoolToken);
+    const caller = await pool.open({
+      role: "shaping",
+      subject: { kind: "shaping", id: t.shapingId },
+      cwd: "/w",
+      work: { kind: "shaping" },
+      generation: 1,
+      taskId: `shaping:${t.shapingId}`,
+      projectId: t.projectId,
+    });
+    if (!caller.ok) throw new Error(caller.error.code);
+    const bound = { ...t.binding, sessionId: caller.value };
+    const started = await t.call("dispatch_subagent", { task: "look at x" }, bound);
+    if (started.outcome !== "ok") throw new Error(JSON.stringify(started));
+    const scoutId = idOf("session", (started.data as { sessionId: string }).sessionId);
+    const record = await sqliteSessionRepository(t.app.resolve(StoreToken)).find(scoutId);
+    expect(record).toMatchObject({
+      role: "scout",
+      cwd: "/w",
+      subject: { kind: "shaping", id: t.shapingId },
+    });
+    const listed = await t.app.resolve(InputQueueToken).list({ sessionId: scoutId });
+    expect(listed.map((i) => [i.class, i.text])).toEqual([["instruction", "look at x"]]);
+    const missing = await t.call("dispatch_subagent", { task: "x" }, t.binding);
+    expect(missing).toMatchObject({ outcome: "failed", code: "session-not-found" });
+    await t.done();
+  });
+
+  test("Scout enqueue failure closes the scout", async () => {
+    const t = await start();
+    const pool = t.app.resolve(SessionPoolToken);
+    const caller = await pool.open({
+      role: "shaping",
+      subject: { kind: "shaping", id: t.shapingId },
+      cwd: "/w",
+      work: { kind: "shaping" },
+      generation: 1,
+      taskId: `shaping:${t.shapingId}`,
+      projectId: t.projectId,
+    });
+    if (!caller.ok) throw new Error(caller.error.code);
+    const bound = { ...t.binding, sessionId: caller.value };
+    // A blank task passes the tool schema but the input queue refuses it.
+    const failed = await t.call("dispatch_subagent", { task: "   " }, bound);
+    expect(failed).toMatchObject({ outcome: "failed", code: "invalid-input" });
+    const scouts = (
+      await sqliteSessionRepository(t.app.resolve(StoreToken)).listByStates(["closed"])
+    ).filter((s) => s.role === "scout");
+    expect(scouts).toHaveLength(1);
+    await t.done();
+  });
+
+  test("No tool text in logs", async () => {
+    const logger = recordingLogger();
+    const t = await start({ logger });
+    await t.call("record_findings", {
+      findings: [{ claim: TEXTS.claim, status: "confirmed", evidence: FILE }],
+    });
+    await t.call("report_progress", { text: TEXTS.progress });
+    await t.call("acknowledge_message", { line: TEXTS.ack });
+    await t.call("submit_shaping_brief", {
+      decisions: [],
+      changes: [],
+      amendments: [],
+      noChangeReason: TEXTS.intent,
+    });
+    const logged = JSON.stringify(logger.logs);
+    for (const text of Object.values(TEXTS)) expect(logged).not.toContain(text);
+    await t.done();
   });
 });

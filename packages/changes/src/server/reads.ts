@@ -50,9 +50,9 @@ async function signalsOf(deps: ChangesServiceDeps, projectId: ProjectId) {
   return merged;
 }
 
-const toRow = (change: Change, ctx: StatusContext): ChangeRow => {
+const toRow = (change: Change, ctx: StatusContext, updatedAt: Date): ChangeRow => {
   const { context: _context, ...fields } = change;
-  return { ...fields, status: deriveStatus(change, ctx) };
+  return { ...fields, status: deriveStatus(change, ctx), updatedAt };
 };
 
 /** Fixed number of repository queries and one call per signal source, whatever the count. */
@@ -67,13 +67,18 @@ export async function listChanges(
   const signals = await signalsOf(deps, projectId);
   const rules = await deps.projects.rules(projectId);
   const dependencyBlock = rules?.dependencyBlock ?? "start";
+  const lastStep = await repo.lastStepAt(projectId);
   return changes.map((change) =>
-    toRow(change, {
-      dependencies,
-      dependencyBlock,
-      waitingForDeps: isWaiting(change, waiting),
-      signals: signals.get(change.id) ?? [],
-    }),
+    toRow(
+      change,
+      {
+        dependencies,
+        dependencyBlock,
+        waitingForDeps: isWaiting(change, waiting),
+        signals: signals.get(change.id) ?? [],
+      },
+      lastStep.get(change.id) ?? change.createdAt,
+    ),
   );
 }
 

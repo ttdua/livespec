@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const unitsMigrations: ModuleMigrations = {
   module: "units",
   migrations: {
-    "202612250000_units_create_tables": {
+    "202612270000_units_create_tables": {
       up: async (trx) => {
         await sql`
           create table unit_plan (

@@ -26,6 +26,15 @@ describe("input delivery", () => {
     expect(head.ok && head.value.state).toBe("read");
   });
 
+  test("Trigger is recorded with the Input", async () => {
+    bed = await createBed({ tier: "deep" });
+    const id = await openIdle(bed, mainRequest());
+    const input = await enqueueOk(bed, id, "instruction", "chat", { kind: "chat", id: "chat:m-1" });
+    const stored = await bed.repo.triggerOf(input.id);
+    expect(stored?.trigger).toEqual({ kind: "chat", id: "chat:m-1" });
+    expect(stored?.outcome).toBeNull();
+  });
+
   test("An Input for an unknown session is refused", async () => {
     bed = await createBed();
     const r = await bed.pool.enqueue("session-nope" as never, {
