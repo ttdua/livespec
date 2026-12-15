@@ -380,3 +380,24 @@ fn pig_exits_at_startup() {
     let msg = frame["error"]["message"].as_str().unwrap_or_default();
     assert!(msg.contains("pig process closed"), "{msg}");
 }
+
+#[test]
+fn pig_reviewer_has_no_write_tools_on_the_wire() {
+    let dir = temp_dir("launch-pig-reviewer");
+    let mut env = common::fake_pi_env(&dir, &common::fixture_path(FIXTURE));
+    env.retain(|(k, _)| k != "PI_ACP_PI_BIN");
+    let mut all: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    all.extend(pig_env());
+    let mut p = AdapterProcess::spawn_with_args(&["--runtime", "pig"], &all);
+    common::initialize(&mut p);
+    let meta = json!({"_meta": {"piAcp": {"excludeTools": ["edit", "write"]}}});
+    let frame = new_session(&mut p, &dir, meta);
+    assert!(frame.get("result").is_some(), "{frame}");
+
+    let argv = argv(&dir);
+    let excluded = flag_value(&argv, "--exclude-tools").expect("--exclude-tools");
+    let mut tools: Vec<&str> = excluded.split(',').collect();
+    tools.sort_unstable();
+    assert_eq!(tools, ["ask_user_question", "edit", "write"], "{argv:?}");
+    assert!(!argv.iter().any(|a| a == "-e"), "{argv:?}");
+}

@@ -119,5 +119,8 @@ fn pig_too_old() {
     ]);
     assert_eq!(frame["error"]["code"], json!(-32004));
     let msg = frame["error"]["message"].as_str().unwrap_or_default();
-    assert!(msg.contains("pig") && msg.contains("1.0.4"), "{msg}");
+    assert!(
+        msg.contains("pig") && msg.contains("1.0.4") && msg.contains("1.0.3"),
+        "{msg}"
+    );
 }

@@ -451,7 +451,10 @@ mod pig_tests {
             found: (1, 0, 3),
         }
         .to_string();
-        assert!(msg.contains("pig") && msg.contains("1.0.4"), "{msg}");
+        assert!(
+            msg.contains("pig") && msg.contains("1.0.4") && msg.contains("1.0.3"),
+            "{msg}"
+        );
     }
 
     #[test]
