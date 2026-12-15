@@ -12,11 +12,15 @@ The repository SHALL contain the workspace package `@livespec/units` at `package
 - **THEN** it finds no other import and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.` or `process.`
 
 ### Requirement: Unit contract
-A unit SHALL have a name, the requirements it covers, the scenarios it covers, the files it touches, the names of the units it depends on, and exactly one `Verify` command line. The name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, be at most 41 characters, and be unique among the units of the change, dropped ones included. Covers MUST be non-empty and every covered requirement MUST be known to the change's spec (the living docs or the change's delta); every scenario MUST name a covered requirement and a scenario of that requirement; files MUST be non-empty relative paths without `..`; `Verify` MUST be one non-empty line; depends MUST name other units of the plan and MUST NOT form a cycle. A unit's digest SHALL be computed from its contract only (covers, scenarios, files, depends, `Verify`), so the same contract always has the same digest and difficulty, tags and build mode never change it.
+A unit SHALL have a name, the requirements it covers, the scenarios it covers, the files it touches, the names of the units it depends on, and exactly one `Verify` command line. The name MUST match `^[a-z0-9]+(-[a-z0-9]+)*$`, be at most 41 characters, and be unique among the units of the change, dropped ones included. Covers MUST be non-empty and every covered requirement MUST be known to the change's spec, which is the living docs with the change's delta applied, so a requirement the delta removes is not known; every scenario MUST name a covered requirement and a scenario of that requirement; files MUST be non-empty relative paths without `..`; `Verify` MUST be one non-empty line; depends MUST name other units of the plan and MUST NOT form a cycle. A unit's digest SHALL be computed from its contract only (covers, scenarios, files, depends, `Verify`), so the same contract always has the same digest and difficulty, tags and build mode never change it.
 
 #### Scenario: Every invalid field is listed
 - **WHEN** a plan is written with a unit named `Form`, a unit with two `Verify` lines, a unit covering an unknown requirement and two units depending on each other
 - **THEN** the result is `invalid-plan` listing an issue at the name, the `Verify`, the covered requirement and the dependency cycle, and nothing is stored
+
+#### Scenario: Removed requirement cannot be covered
+- **WHEN** the change's delta removes requirement `Legacy login` and a plan is written with a unit covering it
+- **THEN** the result is `invalid-plan` with an issue at that unit's covered requirement
 
 #### Scenario: Classification does not change the digest
 - **WHEN** a unit's difficulty, tags and build mode are changed and its contract is not
