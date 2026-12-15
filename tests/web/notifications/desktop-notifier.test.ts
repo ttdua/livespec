@@ -36,6 +36,25 @@ const replying =
   (stdout: string, code: number | null = 0): CommandRunner =>
   async () => ({ code, stdout });
 
+describe("link failure", () => {
+  test("A throwing open is logged once at warn", async () => {
+    const t = setup(replying("button returned:Open, gave up:false\n"));
+    const deps: NotifierDeps = {
+      ...t.deps,
+      open: () => {
+        throw new Error("no browser");
+      },
+    };
+    const n = osascriptNotifier(deps);
+    n.notify(note("a"));
+    await tick();
+    expect(t.lines.filter((l) => l.msg === "desktop notification link failed")).toEqual([
+      { level: "warn", msg: "desktop notification link failed", fields: { tool: "osascript" } },
+    ]);
+    expect(t.lines.some((l) => l.msg === "desktop notification tool failed")).toBe(false);
+  });
+});
+
 describe("macOS", () => {
   test("Open opens the dialog's link", async () => {
     const t = setup(replying("button returned:Open, gave up:false\n"));

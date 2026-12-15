@@ -29,13 +29,20 @@ function toolNotifier(
     warned = true;
     deps.logger.warn("desktop notification tool failed", { tool });
   };
+  const openLink = (url: string): void => {
+    try {
+      deps.open(url);
+    } catch {
+      deps.logger.warn("desktop notification link failed", { tool });
+    }
+  };
   return {
     notify(n) {
       void deps
         .run(tool, args(n))
         .then(({ code, stdout }) => {
           if (code !== 0) warnOnce();
-          else if (chosen(stdout)) deps.open(n.url);
+          else if (chosen(stdout)) openLink(n.url);
           return undefined;
         })
         .catch(warnOnce);
