@@ -5,7 +5,10 @@ import { decideApplyAmendment, decideRequestAmendment, type AmendmentFacts } fro
 import type { Amendment, Unit } from "./unit.ts";
 
 const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
-const build = changeInfo({ phase: { id: "build", kind: "build", iteration: 1 } });
+const build = changeInfo({
+  phase: { id: "build", kind: "build", iteration: 1 },
+  pastPlan: true,
+});
 const form = unitOf("form", { lockedDigest: "d-form" });
 const api = unitOf("api", { position: 1, lockedDigest: "d-api" });
 const req = idOf("request", "r1");
@@ -98,6 +101,8 @@ const apply = (
   const r = decideApplyAmendment(a, answer, {
     plan: planOf({ lock }),
     units: [form, api],
+    doneNames: new Set<string>(),
+    known: knownSpec(),
     digest: "d-new",
     ...f,
   });
@@ -141,6 +146,26 @@ describe("applying an amendment", () => {
       dropped: false,
       classification: { difficulty: "high", buildMode: "subagent", buildModeBy: "rules" },
     });
+  });
+  test("approved drop of a unit that became done is rejected", () => {
+    const d = apply(pending({ unitName: "api", op: "drop" }), "approve", {
+      doneNames: new Set(["api"]),
+    });
+    expect(d.units).toEqual([]);
+    expect(d.amendments[0]?.state).toBe("rejected");
+  });
+  test("approved drop of a unit that gained a dependent is rejected", () => {
+    const dep = unitOf("form", { contract: contractOf({ depends: ["api"] }) });
+    const d = apply(pending({ unitName: "api", op: "drop" }), "approve", { units: [dep, api] });
+    expect(d.units).toEqual([]);
+    expect(d.amendments[0]?.state).toBe("rejected");
+  });
+  test("approved add whose name now exists is rejected", () => {
+    const d = apply(pending({ unitName: "api", op: "add" }), "approve", {
+      newId: idOf("unit", "n9"),
+    });
+    expect(d.units).toEqual([]);
+    expect(d.amendments[0]?.state).toBe("rejected");
   });
   test("an amendment that is not pending changes nothing", () => {
     const d = apply(pending({ state: "applied" }), "approve");

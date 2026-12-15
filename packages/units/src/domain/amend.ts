@@ -30,7 +30,7 @@ function pendingFor(f: AmendmentFacts, name: string): boolean {
 }
 
 /** The plan as it would be after the amendment, in plan order. */
-function resulting(f: AmendmentFacts, r: AmendmentRequest) {
+function resulting(f: Pick<AmendmentFacts, "units">, r: AmendmentRequest) {
   const live = f.units.filter((u) => !u.dropped && !(r.op === "drop" && u.name === r.unitName));
   const named = live.map((u) =>
     r.op === "edit" && u.name === r.unitName && r.contract
@@ -42,7 +42,7 @@ function resulting(f: AmendmentFacts, r: AmendmentRequest) {
     : named;
 }
 
-function shapeRefusal(f: AmendmentFacts, r: AmendmentRequest) {
+function shapeRefusal(f: Pick<AmendmentFacts, "units" | "doneNames">, r: AmendmentRequest) {
   const existing = f.units.find((u) => u.name === r.unitName);
   if (r.op === "add" && existing) return bad(`a unit named "${r.unitName}" exists`);
   if (r.op !== "add" && (!existing || existing.dropped)) {
@@ -64,7 +64,7 @@ export function checkAmendment(f: AmendmentFacts, r: AmendmentRequest): Decided 
   const active = requireActiveChange(f.change);
   if (!active.ok) return active;
   if (!f.plan?.lock) return refuse("plan-not-locked", "the plan is not locked");
-  if (active.value.phase?.kind === "specify" || active.value.phase?.kind === "plan") {
+  if (!active.value.pastPlan) {
     return refuse("wrong-phase", "amendments are requested in a phase after plan");
   }
   if (pendingFor(f, r.unitName)) return bad(`an amendment of "${r.unitName}" is pending`);
@@ -103,6 +103,9 @@ export function decideRequestAmendment(
 export type ApplyFacts = {
   readonly plan: UnitPlan | undefined;
   readonly units: readonly Unit[];
+  /** Current state at apply time: the amendment is validated again. */
+  readonly doneNames: ReadonlySet<string>;
+  readonly known: SpecFacts["known"];
   /** Digest of the amendment's contract, computed by the caller. */
   readonly digest?: string;
   readonly newId?: UnitId;
@@ -147,6 +150,19 @@ function applied(f: ApplyFacts, a: Amendment): Unit | undefined {
   };
 }
 
+/** The shape and contract rules fail against the plan as it is now. */
+function staleAtApply(f: ApplyFacts, a: Amendment): boolean {
+  const asked: AmendmentRequest = {
+    op: a.op,
+    unitName: a.unitName,
+    reason: a.reason,
+    ...(a.contract ? { contract: a.contract } : {}),
+  };
+  const now = { units: f.units, doneNames: f.doneNames };
+  if (shapeRefusal(now, asked)) return true;
+  return checkContracts(resulting(now, asked), { known: f.known }).length > 0;
+}
+
 /** Apply on `approve`; any other answer or a withdrawal records `rejected`. */
 export function decideApplyAmendment(
   amendment: Amendment,
@@ -155,6 +171,9 @@ export function decideApplyAmendment(
 ): Decided {
   if (amendment.state !== "pending" || !f.plan) return noChange();
   if (answer !== "approve") {
+    return ok(decision({ plan: bump(f.plan), amendments: [{ ...amendment, state: "rejected" }] }));
+  }
+  if (staleAtApply(f, amendment)) {
     return ok(decision({ plan: bump(f.plan), amendments: [{ ...amendment, state: "rejected" }] }));
   }
   const unit = applied(f, amendment);

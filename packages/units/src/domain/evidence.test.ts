@@ -116,8 +116,12 @@ describe("decideStart", () => {
   });
   test("cannot-run is refused at start", () => {
     expect(code(start(verifyRun("cannot-run", { reason: "not-found" })))).toBe("verify-cannot-run");
-    expect(code(start(verifyRun("cannot-run"), state({ receipts: [merged(form, 1)] })))).toBe(
-      "unit-done",
+    const afterRed = [
+      receiptOf(form, { seq: 1 }),
+      receiptOf(form, { seq: 2, kind: "finish", outcome: "red", round: 1 }),
+    ];
+    expect(code(start(verifyRun("cannot-run"), state({ receipts: afterRed })))).toBe(
+      "verify-cannot-run",
     );
   });
   test("Start outside build", () => {

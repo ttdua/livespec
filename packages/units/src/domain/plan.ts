@@ -1,6 +1,6 @@
 import { ok, type UnitId } from "@livespec/contracts";
 import { classificationOf, mergeTags, type AdvisedBuildMode } from "./classification.ts";
-import { checkContracts } from "./contract.ts";
+import { canonicalContract, checkContracts } from "./contract.ts";
 import {
   bump,
   decision,
@@ -24,7 +24,25 @@ export type WritePlanFacts = {
   readonly baseSha: string;
 };
 
-const sameUnit = (a: Unit, b: Unit): boolean => JSON.stringify(a) === JSON.stringify(b);
+function sameUnit(a: Unit, b: Unit): boolean {
+  const ca = a.classification;
+  const cb = b.classification;
+  return (
+    a.id === b.id &&
+    a.position === b.position &&
+    a.digest === b.digest &&
+    a.dropped === b.dropped &&
+    a.lockedDigest === b.lockedDigest &&
+    a.budgetFrom === b.budgetFrom &&
+    a.stuckRequestId === b.stuckRequestId &&
+    canonicalContract(a.contract) === canonicalContract(b.contract) &&
+    ca.difficulty === cb.difficulty &&
+    ca.buildMode === cb.buildMode &&
+    ca.buildModeBy === cb.buildModeBy &&
+    ca.tags.length === cb.tags.length &&
+    ca.tags.every((t, i) => t === cb.tags[i])
+  );
+}
 
 function matchUnits(
   stored: readonly Unit[],
@@ -37,6 +55,8 @@ function matchUnits(
     const old = byName.get(p.name);
     const id = old?.id ?? f.newIds[fresh++];
     if (id === undefined) throw new Error("decideWritePlan: not enough new unit ids");
+    const digest = f.digests.get(p.name);
+    if (digest === undefined) throw new Error(`decideWritePlan: no digest for unit ${p.name}`);
     return {
       id,
       changeId: f.changeId,
@@ -50,7 +70,7 @@ function matchUnits(
         verify: p.verify,
       },
       classification: classificationOf(p, old, f.advisor.get(p.name)),
-      digest: f.digests.get(p.name) ?? "",
+      digest,
       ...(old?.lockedDigest === undefined ? {} : { lockedDigest: old.lockedDigest }),
       dropped: false,
       budgetFrom: old?.budgetFrom ?? 0,
