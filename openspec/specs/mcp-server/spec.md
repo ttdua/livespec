@@ -69,7 +69,7 @@ A tool SHALL act only on the scope of the calling session's binding, and no tool
 - **THEN** it is registered
 
 ### Requirement: Session bindings
-A session binding SHALL hold one session id, one project, one subject (a Shaping or a change), one role and one task id. Issuing a token MUST be refused with error code `invalid-binding` when the role is `orchestrator`, which uses the registry in-process, or when the task id is not 1 to 200 characters.
+A session binding SHALL hold one session id, one project, one subject, one role and one task id. The subject SHALL be the bound project when the role is `orchestrator`, and a Shaping or a change for every other role. Issuing a token MUST be refused with error code `invalid-binding` when the role is `orchestrator`, which uses the registry in-process, when the task id is not 1 to 200 characters, or when the subject is a project.
 
 #### Scenario: Orchestrator gets no token
 - **WHEN** a token is requested for role `orchestrator`
@@ -78,6 +78,14 @@ A session binding SHALL hold one session id, one project, one subject (a Shaping
 #### Scenario: Empty task id is refused
 - **WHEN** a token is requested for role `main` with task id `""`
 - **THEN** it is refused with `invalid-binding`
+
+#### Scenario: Worker binding with a project subject is refused
+- **WHEN** a token is requested for role `main` with the project `p1` as subject
+- **THEN** it is refused with `invalid-binding`
+
+#### Scenario: Orchestrator calls in-process with a project subject
+- **WHEN** a tool allowed for role `orchestrator` is called through the dispatcher with a binding of role `orchestrator` whose subject is project `p1`
+- **THEN** the handler runs with that binding
 
 ### Requirement: Session tokens
 The application SHALL issue a session token for a valid binding. A token MUST hold at least 256 random bits encoded as base64url, and only its SHA-256 digest SHALL be kept, in memory. Resolving a token SHALL return its binding; an unknown, revoked or replaced token, or a token from a previous run, MUST resolve to nothing. Revoking a session SHALL invalidate its token, and issuing a new token for a session SHALL revoke its previous one. Clearing the service SHALL invalidate every issued token; the composition root MUST clear it when the container is disposed.
@@ -197,7 +205,7 @@ The package SHALL provide the tools `get_status`, `read_item`, `search_project` 
 - **THEN** `read_item` answers `ok` with status `missing`, and `search_project` answers `ok` with no result for it
 
 ### Requirement: Status tool
-`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now. A port error MUST be answered as `failed` with its code.
+`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now. For a project subject the status SHALL hold the project as subject, an empty phase and status, its open requests, and as units its changes that are not closed and its open Shapings with their derived statuses. A port error MUST be answered as `failed` with its code.
 
 #### Scenario: Status of the bound subject
 - **WHEN** a `main` session bound to change `c1` calls `get_status` and the in-memory status reader holds a status for `c1`
@@ -206,6 +214,10 @@ The package SHALL provide the tools `get_status`, `read_item`, `search_project` 
 #### Scenario: Status port error
 - **WHEN** the status reader answers `not-found` for the bound subject
 - **THEN** the result of `get_status` is `failed` with code `not-found`
+
+#### Scenario: Status of a project subject
+- **WHEN** an `orchestrator` binding for project `p1` calls `get_status` and the in-memory status reader holds a project status for `p1`
+- **THEN** the result is `ok` with subject kind `project` and that status
 
 ### Requirement: Item reading tool
 `read_item` SHALL take `reference`, a reference text, and SHALL return its resolution in the bound project: `current`, `changed` with the referenced version, or `missing`, with the item when it exists. Text that does not parse as a reference MUST be answered as `failed` with `invalid-reference`.

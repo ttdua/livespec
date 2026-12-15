@@ -1,0 +1,28 @@
+{
+  "name": "@livespec/orchestrator",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0",
+    "@livespec/changes": "workspace:*",
+    "@livespec/contracts": "workspace:*",
+    "@livespec/inputs": "workspace:*",
+    "@livespec/mcp": "workspace:*",
+    "@livespec/prompts": "workspace:*",
+    "@livespec/references": "workspace:*",
+    "@livespec/requests": "workspace:*",
+    "@livespec/shapings": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "kysely": "0.29.9",
+    "valibot": "1.6.0"
+  }
+}

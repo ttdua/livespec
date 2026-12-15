@@ -10,6 +10,8 @@ import { transact } from "@livespec/store";
 import { validateRecord, validateRouting } from "../domain/routing.ts";
 import type { Routing, RoutingRecord } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
+
+export type { InputsUnit };
 import { publishAfterCommit, traced } from "@livespec/contracts/app";
 
 export type RoutingLog = {
@@ -27,7 +29,10 @@ export type RoutingLog = {
   ): Promise<readonly (RoutingRecord | undefined)[]>;
 };
 
-type RoutingDeps = Pick<InputsDeps, "db" | "repos" | "clock" | "ids" | "bus" | "logger" | "tracer">;
+export type RoutingDeps = Pick<
+  InputsDeps,
+  "db" | "repos" | "clock" | "ids" | "bus" | "logger" | "tracer"
+>;
 
 const messageRouted = (
   deps: RoutingDeps,
@@ -50,30 +55,61 @@ const notFound = (p: ProjectId, m: string) =>
     }),
   );
 
-async function record(
+/** Stores a routing record inside the caller's unit; the caller publishes the unit's events after commit. */
+export async function recordInUnit(
   deps: RoutingDeps,
+  unit: InputsUnit,
   raw: unknown,
 ): Async<RoutingRecord, "invalid-routing" | "already-routed"> {
   const valid = validateRecord(raw);
   if (!valid.ok) return err(valid.error);
   const { projectId, messageId } = valid.value;
-  const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
-    const { routing } = reposFor(deps.repos, uow);
-    const added = await routing.insert({ ...valid.value, at: deps.clock.now() });
-    if (!added) {
-      return err(
-        domainError("already-routed", `message ${messageId} is already routed`, {
-          messageId,
-          projectId,
-        }),
-      );
-    }
-    uow.recordEvent(messageRouted(deps, projectId, messageId, valid.value.routing));
-    const stored = await routing.find(projectId, messageId);
-    if (stored === undefined)
-      throw new Error(`routing ${projectId}/${messageId} vanished after insert`);
-    return ok(stored);
-  });
+  const { routing } = reposFor(deps.repos, unit);
+  const added = await routing.insert({ ...valid.value, at: deps.clock.now() });
+  if (!added) {
+    return err(
+      domainError("already-routed", `message ${messageId} is already routed`, {
+        messageId,
+        projectId,
+      }),
+    );
+  }
+  unit.recordEvent(messageRouted(deps, projectId, messageId, valid.value.routing));
+  const stored = await routing.find(projectId, messageId);
+  if (stored === undefined)
+    throw new Error(`routing ${projectId}/${messageId} vanished after insert`);
+  return ok(stored);
+}
+
+/** Appends a redirect inside the caller's unit; the caller publishes the unit's events after commit. */
+export async function redirectInUnit(
+  deps: RoutingDeps,
+  unit: InputsUnit,
+  projectId: ProjectId,
+  messageId: string,
+  raw: unknown,
+): Async<RoutingRecord, "invalid-routing" | "routing-not-found"> {
+  const valid = validateRouting(raw);
+  if (!valid.ok) return err(valid.error);
+  const { routing } = reposFor(deps.repos, unit);
+  if (!(await routing.appendRedirect(projectId, messageId, valid.value, deps.clock.now()))) {
+    return notFound(projectId, messageId);
+  }
+  unit.recordEvent(messageRouted(deps, projectId, messageId, valid.value));
+  const stored = await routing.find(projectId, messageId);
+  if (stored === undefined) {
+    throw new Error(`routing ${projectId}/${messageId} vanished after redirect`);
+  }
+  return ok(stored);
+}
+
+async function record(
+  deps: RoutingDeps,
+  raw: unknown,
+): Async<RoutingRecord, "invalid-routing" | "already-routed"> {
+  const { value, events } = await transact(deps.db, deps.clock, (unit: InputsUnit) =>
+    recordInUnit(deps, unit, raw),
+  );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
@@ -84,16 +120,9 @@ async function redirect(
   m: string,
   raw: unknown,
 ): Async<RoutingRecord, "invalid-routing" | "routing-not-found"> {
-  const valid = validateRouting(raw);
-  if (!valid.ok) return err(valid.error);
-  const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
-    const { routing } = reposFor(deps.repos, uow);
-    if (!(await routing.appendRedirect(p, m, valid.value, deps.clock.now()))) return notFound(p, m);
-    uow.recordEvent(messageRouted(deps, p, m, valid.value));
-    const stored = await routing.find(p, m);
-    if (stored === undefined) throw new Error(`routing ${p}/${m} vanished after redirect`);
-    return ok(stored);
-  });
+  const { value, events } = await transact(deps.db, deps.clock, (unit: InputsUnit) =>
+    redirectInUnit(deps, unit, p, m, raw),
+  );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
