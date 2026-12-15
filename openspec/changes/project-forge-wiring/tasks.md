@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Extract the factory dispatch by forge kind from `repository-search.ts` into `apps/web/src/lib/features/projects/server/forge-of.ts` and use it there; `tests/web/projects/repository-search.test.ts` stays green
-- [ ] 1.2 Add the pure rule `connectionServes(repo, connection)` in `apps/web/src/lib/features/projects/server/connection-serves.ts` with tests for same forge and host, other host, other forge kind
-- [ ] 1.3 Add `createProjectForge({ projects, connections, factories })` in `apps/web/src/lib/features/projects/server/project-forge.ts` implementing `ProjectForge`, test-first in `tests/web/projects/project-forge.test.ts` for every `project-forge` scenario (connected GitHub, connected Gitea, changed connection applies next call, connection not connected, other host, other forge kind, unknown project, factory failure keeps its code, composed messages name only references and hosts)
+- [x] 1.1 Extract the factory dispatch by forge kind from `repository-search.ts` into `apps/web/src/lib/features/projects/server/forge-of.ts` and use it there; `tests/web/projects/repository-search.test.ts` stays green
+- [x] 1.2 Add the pure rule `connectionServes(repo, connection)` in `apps/web/src/lib/features/projects/server/connection-serves.ts` with tests for same forge and host, other host, other forge kind
+- [x] 1.3 Add `createProjectForge({ projects, connections, factories })` in `apps/web/src/lib/features/projects/server/project-forge.ts` implementing `ProjectForge`, test-first in `tests/web/projects/project-forge.test.ts` for every `project-forge` scenario (connected GitHub, connected Gitea, changed connection applies next call, connection not connected, other host, other forge kind, unknown project, factory failure keeps its code, composed messages name only references and hosts)
 
 ## 2. Composition root binds the project forge
 
