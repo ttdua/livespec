@@ -17,19 +17,16 @@ export const BOARD_EVENTS: readonly EventType[] = [
   ...EXTRA,
 ];
 
-/** `"<version>#<tick>"`: the tick makes every signal a new token, even at an equal version. */
+/** The board's event stamp as a string; it yields only when the stamp changed. */
 export async function* boardTokens(
   service: Pick<BoardService, "version">,
   bus: EventBus,
   projectId: ProjectId,
   abort: AbortSignal,
 ): AsyncGenerator<string> {
-  let tick = 0;
-  const stream = liveValue(
-    async () => `${await service.version(projectId)}#${tick++}`,
+  yield* liveValue(
+    () => service.version(projectId),
     watchEvents(bus, BOARD_EVENTS, (e) => e.projectId === projectId),
     abort,
-    () => false,
   );
-  yield* stream;
 }

@@ -50,11 +50,12 @@
 | `BoardAction` | new | `"start" \| "pause"` | no |
 | `BoardRow` | new | `{ kind: "change" \| "shaping"; id: string; name: string; refs: readonly string[]; waiting: boolean; status: string; reasons: readonly string[]; updatedAt: string /* ISO */; outcome?: "Shipped" \| "Abandoned"; actions: readonly BoardAction[]; pending?: "Starting…" \| "Pausing…" }` | no (remote payload) |
 | `BoardGroup` | new | `{ key: string; label: string; folded: boolean; rows: readonly BoardRow[] }` | no |
-| `Board` | new | `{ version: string /* "<boardVersion>.<shapingsVersion>" */; changes: readonly BoardGroup[]; shapings: readonly BoardGroup[] }` | no |
-| `BoardService` | new | `{ read(projectId: ProjectId): Promise<Board>; version(projectId: ProjectId): Promise<string> }`, built by `createBoardService({ changes: Pick<ChangesService,"listChanges"\|"boardVersion">, shapings: Pick<ShapingsService,"listShapings"\|"shapingsVersion"\|"changeIssues"> })` | no |
+| `Board` | new | `{ version: string /* event stamp of the project, read before the lists (internal deviation, D3) */; changes: readonly BoardGroup[]; shapings: readonly BoardGroup[] }` | no |
+| `BoardService` | new | `{ read(projectId: ProjectId): Promise<Board>; version(projectId: ProjectId): Promise<string> }`, built by `createBoardService({ changes: Pick<ChangesService,"listChanges">, shapings: Pick<ShapingsService,"listShapings"\|"changeIssues">, stamps: Pick<BoardStamps,"stamp"> })` (internal deviation: stamp instead of package versions) | no |
 | `BOARD_EVENTS` | new | `readonly EventType[]`: every `change.*`, `shaping.*`, `request.*` type, plus `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished` | no |
 | `runBoardAction` | new | `runBoardAction(deps: { projects: Pick<ProjectService,"get">; changes: Pick<ChangesService,"get"\|"start"\|"pause"> }, raw: { projectId: string; changeId: string }, action: BoardAction): Promise<Result<ProjectId, { status: 404 \| 409; message: string }>>` | no |
-| `boardTokens` | new | `boardTokens(service: Pick<BoardService,"version">, bus: EventBus, projectId: ProjectId, abort: AbortSignal): AsyncGenerator<string>`, yielding `"<version>#<tick>"` | no |
+| `BoardStamps` / `BoardStampsToken` | new | `createBoardStamps(bus: EventBus, epoch: string): { stamp(projectId): string /* "<epoch>.<count>" */; dispose(): void }`, a singleton counting `BOARD_EVENTS` per project; the epoch is a per-process nonce, so a restart cannot collide with a held stamp; one counter both `getBoard` and the live token read (internal deviation, replaces the per-stream tick) | no |
+| `boardTokens` | new | `boardTokens(service: Pick<BoardService,"version">, bus: EventBus, projectId: ProjectId, abort: AbortSignal): AsyncGenerator<string>`, yielding the stamp string, only when it changed (internal deviation: no tick) | no |
 | `boardActionSchema` | new | Valibot `v.object({ projectId: v.string(), changeId: v.string() })` (ids parsed with `parseId` in the remote file) | no |
 | Remote `getBoard` | new | `query(projectIdSchema) → Board` | no (app-internal remote) |
 | Remote `watchBoard` | new | `query.live(projectIdSchema) → string` token | no |
@@ -137,7 +138,7 @@
   - `formatSince(updatedAt: string, now: number): string`;
   - `statusLine(reasons: readonly StatusReason[]): string[]` (one entry per reason: the detail when present, else the code in words);
   - `markPending(board: Board, changeId: string, action: BoardAction): Board`;
-  - `isStale(boardVersion: string, token: string, previous: string | undefined): boolean`.
+  - `isStale(boardVersion: string, token: string): boolean` (`token !== boardVersion`; internal deviation: no `previous`, no tick).
 
 - [ ] **Step 1:** `change-groups.test.ts`, with one test per scenario plus extras:
   - "Groups in flow order" expects labels `["Not started","Define","Build","Closed"]` and counts of 1;
@@ -157,7 +158,7 @@
 - [ ] **Step 2:** Implement `changeGroups` with a kind → label map `{ specify: "Define", plan: "Plan", build: "Build", review: "Review", ship: "Ship" }`. Rows are ordered by `orderRows`; `waiting` is `status === "waiting-for-you"`; `reasons` come from `statusLine`. Expect a PASS.
 - [ ] **Step 3:** `shaping-groups.test.ts`: "Shapings grouped by status" (order, with `Declined` and `Approved` folded) and "Shaping row" (refs `["#12","chat"]`, status `investigating`, no actions). Implement `shapingGroups`. Expect a PASS.
 - [ ] **Step 4:** `order.test.ts`: "Waiting rows come first" (`beta`, `gamma`, `alpha`) and "ties fall back to name". Implement `orderRows`. Expect a PASS.
-- [ ] **Step 5:** `format.test.ts`: `formatSince` returns `just now` at 59 s, `59m` at 59 m 59 s, `1h` at 60 m, `23h` at 23 h 59 m and `1d` at 24 h. `pending.test.ts`: `markPending` sets `pending` to `Starting…` or `Pausing…` and clears `actions` on that row only. A further test covers `isStale`: on the first value it compares the version part of the token with `boardVersion`; later, any change of the token is stale. Implement all three. Expect a PASS.
+- [ ] **Step 5:** `format.test.ts`: `formatSince` returns `just now` at 59 s, `59m` at 59 m 59 s, `1h` at 60 m, `23h` at 23 h 59 m and `1d` at 24 h. `pending.test.ts`: `markPending` sets `pending` to `Starting…` or `Pausing…` and clears `actions` on that row only. A further test covers `isStale`: a token is stale when it differs from the board's stamp (internal deviation: no tick, no `previous`). Implement all three. Expect a PASS.
 - [ ] **Step 6:** Commit `feat(web): board grouping, ordering and row formatting`.
 
 ---
@@ -179,12 +180,12 @@
 
 - [ ] **Step 1:** `board-service.test.ts` builds the real `createChangesService` and `createShapingsService` over their in-memory fakes (`@livespec/changes/fakes`, `@livespec/shapings/fakes`), with spies counting `listChanges`, `listShapings` and `changeIssues`. Tests:
   - "Board read / One and twenty rows": 1 and 20 rows give one call each;
-  - `read` returns `version` `"<boardVersion>.<shapingsVersion>"`.
+  - `read` returns `version`, the project's stamp `"<epoch>.<count>"` read before the lists (internal deviation, D3); the stamp is read before any list.
 
   Expect a FAIL. Implement `createBoardService` (the three reads in `Promise.all`, then `changeGroups` and `shapingGroups`). Expect a PASS.
 - [ ] **Step 2:** `board-tokens.test.ts` uses `InMemoryEventBus` (`@livespec/contracts/fakes`) and a `version` spy, following `tests/web/specs/watch-specs.test.ts`:
-  - the first token is `"<version>#0"`;
-  - a `request.opened` of the project yields `#1`;
+  - the first token is the current stamp;
+  - a `request.opened` of the project yields the next stamp, already counted; an event of another project yields nothing;
   - "Board live stream / Other project ignored": an event of another project makes no `version` read;
   - "Board live stream / Disconnect releases the subscription": after abort, publishing a project event makes no `version` read.
 
@@ -229,7 +230,7 @@
 - [ ] **Step 1:** Read `svelte-coding-standards` and run the `svelte-code-writer` CLI checks on each new component.
 - [ ] **Step 2:** Write `use-board.svelte.ts`, modelled on `use-specs.svelte.ts`.
   - It holds `$derived(getBoard(id()))` and `$derived(watchBoard(id()))`.
-  - An `$effect` calls `getBoard(id()).refresh()` when `isStale(view.version, token, previous)`.
+  - An `$effect` calls `getBoard(id()).refresh()` when `isStale(view.version, token)`.
   - It runs one `setInterval(60_000)` that updates `now`, cleared in the effect teardown.
   - `start` and `pause` call `startChange(...)` or `pauseChange(...)` with `.updates(getBoard(id()).withOverride(b => markPending(b, changeId, action)), watchBoard(id()))`, and store `error.message` per row on a rejection.
 - [ ] **Step 3:** Write the components.

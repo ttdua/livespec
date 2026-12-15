@@ -126,7 +126,7 @@ async function setup() {
     setWorkflowPack: async (projectId, packId) => void setPacks.push([projectId, packId]),
     tick: async () => clock.advance(2),
   };
-  const board = createBoardService({ changes, shapings });
+  const board = createBoardService({ changes, shapings, stamps: { stamp: () => "0" } });
   return { ports, changes, shapings, board, setPacks, signals, store };
 }
 

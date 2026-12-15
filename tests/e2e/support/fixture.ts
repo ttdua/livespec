@@ -444,3 +444,59 @@ export async function boardCalls(page: Page): Promise<{ reads: number; versions:
     await callRemote(page, REMOTE, "boardCalls"),
   );
 }
+
+const BOARD_REMOTE = "/src/lib/features/board/remote/board.remote.ts";
+
+const boardRowSchema = v.object({ name: v.string(), updatedAt: v.string() });
+const boardViewSchema = v.object({
+  changes: v.array(v.object({ rows: v.array(boardRowSchema) })),
+});
+
+/** The ISO `updatedAt` of the change row `name`, read through `getBoard` in the page. */
+export async function boardRowUpdatedAt(
+  page: Page,
+  projectId: string,
+  name: string,
+): Promise<string> {
+  const board = v.parse(
+    boardViewSchema,
+    await callRemote(page, BOARD_REMOTE, "getBoard", projectId),
+  );
+  const row = board.changes.flatMap((g) => g.rows).find((r) => r.name === name);
+  if (row === undefined) throw new Error(`no board row ${name}`);
+  return row.updatedAt;
+}
+
+/**
+ * Calls the board remote `name` (`getBoard`, `startChange`, `pauseChange`) from the page; resolves
+ * to the rejection's status and message, or null when the call succeeds.
+ */
+export async function boardFailure(
+  page: Page,
+  name: "getBoard" | "startChange" | "pauseChange",
+  arg: string | { projectId: string; changeId: string },
+): Promise<{ status: unknown; message: unknown } | null> {
+  await whenHydrated(page);
+  return page.evaluate(
+    async (call: { module: string; name: string; arg: typeof arg }) => {
+      const loaded: unknown = await import(call.module);
+      const fn: unknown =
+        typeof loaded === "object" && loaded !== null
+          ? Object.getOwnPropertyDescriptor(loaded, call.name)?.value
+          : undefined;
+      if (typeof fn !== "function") throw new Error(`missing ${call.name}`);
+      try {
+        await Reflect.apply(fn, undefined, [call.arg]);
+        return null;
+      } catch (e: unknown) {
+        const field = (source: unknown, key: string): unknown =>
+          typeof source === "object" && source !== null
+            ? Object.getOwnPropertyDescriptor(source, key)?.value
+            : undefined;
+        const body = field(e, "body");
+        return { status: field(e, "status"), message: field(body ?? e, "message") };
+      }
+    },
+    { module: BOARD_REMOTE, name, arg },
+  );
+}

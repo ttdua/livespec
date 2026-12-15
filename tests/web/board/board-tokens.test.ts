@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EVENT_TYPES, idOf, type ProjectId } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import { createBoardStamps } from "../../../apps/web/src/lib/features/board/server/board-stamps.ts";
 import {
   BOARD_EVENTS,
   boardTokens,
@@ -12,14 +13,15 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 
 function setup() {
   const bus = new InMemoryEventBus();
+  const stamps = createBoardStamps(bus, "e");
   const reads = { n: 0 };
   const service = {
-    version: async () => {
+    version: async (p: ProjectId) => {
       reads.n++;
-      return `v${reads.n}`;
+      return stamps.stamp(p);
     },
   };
-  return { bus, reads, service };
+  return { bus, reads, service, stamps };
 }
 
 const publish = (bus: InMemoryEventBus, projectId: ProjectId) =>
@@ -33,21 +35,21 @@ const publish = (bus: InMemoryEventBus, projectId: ProjectId) =>
     },
   ]);
 
-test("the first token is <version>#0", async () => {
+test("the first token is the current stamp", async () => {
   const s = setup();
   const abort = new AbortController();
   const stream = boardTokens(s.service, s.bus, P, abort.signal);
-  expect((await stream.next()).value).toBe("v1#0");
+  expect((await stream.next()).value).toBe("e.0");
   abort.abort();
 });
 
-test("a shaping.opened of the project yields #1", async () => {
+test("a shaping.opened of the project yields the next stamp, already counted", async () => {
   const s = setup();
   const abort = new AbortController();
   const stream = boardTokens(s.service, s.bus, P, abort.signal);
   await stream.next();
   await publish(s.bus, P);
-  expect((await stream.next()).value).toBe("v2#1");
+  expect((await stream.next()).value).toBe("e.1");
   abort.abort();
 });
 
@@ -106,6 +108,18 @@ test("a request.opened of the project yields a new token", async () => {
       payload: { requestId: idOf("request", "r1"), kind: "question" },
     },
   ]);
-  expect((await stream.next()).value).toBe("v2#1");
+  expect((await stream.next()).value).toBe("e.1");
+  abort.abort();
+});
+
+test("a signal for another project yields no token", async () => {
+  const s = setup();
+  const abort = new AbortController();
+  const stream = boardTokens(s.service, s.bus, P, abort.signal);
+  expect((await stream.next()).value).toBe("e.0");
+  const next = stream.next();
+  await publish(s.bus, OTHER);
+  await publish(s.bus, P);
+  expect((await next).value).toBe("e.1");
   abort.abort();
 });

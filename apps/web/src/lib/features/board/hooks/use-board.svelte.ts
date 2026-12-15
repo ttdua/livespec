@@ -20,7 +20,9 @@ class BoardState implements BoardHook {
   readonly #id: () => string;
   readonly #view: ReturnType<typeof getBoard>;
   readonly #live: ReturnType<typeof watchBoard>;
-  #previous: string | undefined;
+  /** Commands running now: their single-flight response refreshes the board itself. */
+  #running = 0;
+  #latest: { id: string; token: string } | undefined;
   #now = $state(Date.now());
   #errors = $state<Readonly<Record<string, string>>>({});
 
@@ -31,7 +33,8 @@ class BoardState implements BoardHook {
     $effect(() => {
       const token = this.#live.current;
       if (token === undefined) return;
-      void this.#refreshIfStale(getBoard(id()), token);
+      this.#latest = { id: id(), token };
+      if (this.#running === 0) void this.#check(token);
     });
     $effect(() => {
       const timer = setInterval(() => {
@@ -53,14 +56,14 @@ class BoardState implements BoardHook {
 
   pause = (changeId: string): Promise<void> => this.#run(changeId, "pause");
 
-  async #refreshIfStale(query: ReturnType<typeof getBoard>, token: string): Promise<void> {
-    const previous = this.#previous;
-    this.#previous = token;
+  /** Re-reads the board when `token` shows it is behind; the stamp is the same on both sides. */
+  async #check(token: string): Promise<void> {
+    const query = getBoard(this.#id());
     try {
       const board = await query;
-      if (isStale(board.version, token, previous)) await query.refresh();
+      if (isStale(board.version, token)) await query.refresh();
     } catch {
-      // An unknown project rejects `loaded()` already; nothing to refresh.
+      // An unknown project rejects `loaded()` already; a failed refresh retries on the next token.
     }
   }
 
@@ -70,6 +73,7 @@ class BoardState implements BoardHook {
       Object.entries(this.#errors).filter(([key]) => key !== changeId),
     );
     const call = action === "start" ? startChange : pauseChange;
+    this.#running++;
     try {
       await call({ projectId: id, changeId }).updates(
         getBoard(id).withOverride((board) => markPending(board, changeId, action)),
@@ -78,6 +82,10 @@ class BoardState implements BoardHook {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       this.#errors = { ...this.#errors, [changeId]: message };
+    } finally {
+      this.#running--;
+      const latest = this.#latest;
+      if (this.#running === 0 && latest?.id === this.#id()) void this.#check(latest.token);
     }
   }
 }

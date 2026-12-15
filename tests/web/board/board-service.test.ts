@@ -1,6 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
+import type { ProjectId } from "@livespec/contracts";
 import type { ChangesService } from "@livespec/changes";
 import type { ShapingsService } from "@livespec/shapings";
+import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import { createBoardStamps } from "../../../apps/web/src/lib/features/board/server/board-stamps.ts";
 import { createBoardService } from "../../../apps/web/src/lib/features/board/server/board.service.ts";
 import {
   P1,
@@ -29,32 +32,32 @@ async function build(rows: number) {
   for (let i = 0; i < rows; i++) await create(ch, `change-${i}`);
   const calls = { listChanges: 0, listShapings: 0, changeIssues: 0 };
   const log: string[] = [];
-  const changes: Pick<ChangesService, "listChanges" | "boardVersion"> = {
+  const changes: Pick<ChangesService, "listChanges"> = {
     listChanges: (p) => {
       calls.listChanges++;
       log.push("listChanges");
       return ch!.service.listChanges(p);
     },
-    boardVersion: (p) => {
-      log.push("boardVersion");
-      return ch!.service.boardVersion(p);
-    },
   };
-  const shapings: Pick<ShapingsService, "listShapings" | "shapingsVersion" | "changeIssues"> = {
+  const shapings: Pick<ShapingsService, "listShapings" | "changeIssues"> = {
     listShapings: (p) => {
       calls.listShapings++;
       return sh!.service.listShapings(p);
-    },
-    shapingsVersion: (p) => {
-      log.push("shapingsVersion");
-      return sh!.service.shapingsVersion(p);
     },
     changeIssues: (p) => {
       calls.changeIssues++;
       return sh!.service.changeIssues(p);
     },
   };
-  return { service: createBoardService({ changes, shapings }), calls, log };
+  const bus = new InMemoryEventBus();
+  const stamps = createBoardStamps(bus, "e");
+  const stamped = {
+    stamp: (p: ProjectId) => {
+      log.push("stamp");
+      return stamps.stamp(p);
+    },
+  };
+  return { service: createBoardService({ changes, shapings, stamps: stamped }), calls, log, bus };
 }
 
 for (const rows of [1, 20]) {
@@ -66,19 +69,15 @@ for (const rows of [1, 20]) {
   });
 }
 
-test("read carries the combined version", async () => {
+test("read carries the event stamp of the project", async () => {
   const { service } = await build(1);
   const board = await service.read(P1);
-  const expected = `${await ch!.service.boardVersion(P1)}.${await sh!.service.shapingsVersion(P1)}`;
-  expect(board.version).toBe(expected);
-  expect(await service.version(P1)).toBe(expected);
+  expect(board.version).toBe("e.0");
+  expect(await service.version(P1)).toBe("e.0");
 });
 
-test("the version is read before any list", async () => {
+test("the stamp is read before any list", async () => {
   const { service, log } = await build(1);
   await service.read(P1);
-  const lists = log.filter((x) => x === "listChanges").length;
-  expect(lists).toBe(1);
-  expect(log.indexOf("listChanges")).toBeGreaterThan(log.lastIndexOf("shapingsVersion"));
-  expect(log.indexOf("listChanges")).toBeGreaterThan(log.lastIndexOf("boardVersion"));
+  expect(log.indexOf("stamp")).toBeLessThan(log.indexOf("listChanges"));
 });

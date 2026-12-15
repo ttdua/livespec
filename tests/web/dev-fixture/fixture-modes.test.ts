@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { safeParse } from "valibot";
+import { idOf } from "@livespec/contracts";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -257,7 +258,14 @@ describe("fixture modes", () => {
     for (const scenario of ["reasons", "shapings", "actions", "ordering", "count"] as const) {
       await seedBoardScenario(boardSeedPorts(scope, handles), { scenario, count: 3 });
     }
+    await handles.signals.set({
+      projectId: flow.projectId,
+      changeId: idOf("change", flow.ids["auth-refresh"] ?? ""),
+      reasons: [{ code: "open-request" }],
+    });
+    expect((await handles.signals.changes.signals(flow.projectId)).size).toBe(1);
     await resetFixtureState(scope, handles);
+    expect((await handles.signals.changes.signals(flow.projectId)).size).toBe(0);
     expect(await scope.resolve(ChangesToken).listChanges(flow.projectId)).toEqual([]);
     resetAppScopeForTest();
   });

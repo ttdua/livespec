@@ -31,12 +31,7 @@ test("markPending sets Starting… or Pausing… and clears actions on that row 
   expect(board.changes[0]?.rows[0]?.pending).toBeUndefined();
 });
 
-test("isStale: first value compares the version part with boardVersion", () => {
-  expect(isStale("3.4", "3.4#0", undefined)).toBe(false);
-  expect(isStale("3.4", "3.5#0", undefined)).toBe(true);
-});
-
-test("isStale: later, any change of token is stale", () => {
-  expect(isStale("3.4", "3.4#1", "3.4#0")).toBe(true);
-  expect(isStale("3.4", "3.4#1", "3.4#1")).toBe(false);
+test("isStale: a token differing from the board's stamp is stale", () => {
+  expect(isStale("3", "4")).toBe(true);
+  expect(isStale("3", "3")).toBe(false);
 });
