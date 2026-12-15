@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-15T03:41:00.439Z",
+  "createdAt": "2026-12-15T03:58:23.637Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the dialog’s Close control; the request dialog closed and the project page remains open without it.",
-    "startPath": "/projects/8aa7142b-97b9-4e9a-a8f5-c720d5a39fe2?d=request:r-a",
-    "endPath": "/projects/8aa7142b-97b9-4e9a-a8f5-c720d5a39fe2",
+    "summary": "Closed the request dialog using its Close control. The dialog is gone and the project page is visible.",
+    "startPath": "/projects/9c1724eb-cce2-4589-8311-a232d0bc1cbe?d=request:r-a",
+    "endPath": "/projects/9c1724eb-cce2-4589-8311-a232d0bc1cbe",
     "goneAnchors": [
       {
         "role": "heading",
@@ -63,7 +63,7 @@
         "name": "breadcrumb"
       }
     ],
-    "endWaitMs": 13159,
+    "endWaitMs": 12733,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

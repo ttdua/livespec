@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-15T03:41:15.581Z",
+  "createdAt": "2026-12-15T03:58:41.702Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Settings link in the project header; the Settings page is now open and the document title reads “(1) Project settings”.",
-    "startPath": "/projects/59e51ce9-3c31-4608-b016-999028c6fcd9",
-    "endPath": "/projects/59e51ce9-3c31-4608-b016-999028c6fcd9/settings",
+    "summary": "Clicked the project header Settings link; the Settings page opened at /projects/84fc95c2-b4d0-4967-931f-d35d4708115e/settings and the document title is “(1) Project settings”. The title retains its “(1)” badge.",
+    "startPath": "/projects/84fc95c2-b4d0-4967-931f-d35d4708115e",
+    "endPath": "/projects/84fc95c2-b4d0-4967-931f-d35d4708115e/settings",
     "endAnchors": [
       {
         "role": "heading",
@@ -72,7 +72,7 @@
         "name": "(1) livespec"
       }
     ],
-    "endWaitMs": 12623,
+    "endWaitMs": 12920,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
