@@ -1,5 +1,5 @@
 import type { SessionId } from "@livespec/contracts";
-import type { PlannedInput } from "../domain/decision.ts";
+import { triggerOf, type PlannedInput } from "../domain/decision.ts";
 import type { Request, ThreadMessage } from "../domain/request.ts";
 import type { RequestsServiceDeps } from "./deps.ts";
 
@@ -51,6 +51,7 @@ async function enqueueInputs(
         class: input.class,
         key: keyOf(input, message),
         text: input.text,
+        ...triggerOf(input.trigger),
       });
       if (!queued.ok) {
         deps.logger.warn("request input not queued", {
