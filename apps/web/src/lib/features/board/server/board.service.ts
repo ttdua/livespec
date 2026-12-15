@@ -19,7 +19,7 @@ export type BoardServiceDeps = {
 
 /** The board of a project from a fixed number of reads, whatever the row count. */
 export function createBoardService({ changes, shapings, stamps }: BoardServiceDeps): BoardService {
-  const version = async (projectId: ProjectId): Promise<string> => String(stamps.stamp(projectId));
+  const version = async (projectId: ProjectId): Promise<string> => stamps.stamp(projectId);
   return {
     version,
     async read(projectId) {

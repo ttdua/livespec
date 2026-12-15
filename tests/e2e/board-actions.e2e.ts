@@ -78,12 +78,23 @@ test("Board actions / Signal during a refused start still shows", async ({ page 
   await page.goto(`/projects/${projectId}`);
   const row = page.getByRole("listitem").filter({ hasText: "per-ip-cap" });
   await whenHydrated(page);
+  // Hold the command's response so the signal lands while the command is in flight.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let intercepted = false;
+  await page.route("**/_app/remote/*/startChange", async (route) => {
+    intercepted = true;
+    await held;
+    await route.continue();
+  });
   await row.getByRole("button", { name: "Start per-ip-cap" }).click();
+  await expect.poll(() => intercepted).toBe(true);
   await setBoardSignal(page, {
     projectId,
     changeId: ids["per-ip-cap"] ?? "",
     reasons: [{ code: "open-request" }],
   });
+  release();
   await expect(row.getByRole("alert")).toBeVisible();
   await expect(row.getByRole("img", { name: "Waiting for you" })).toBeVisible();
 });

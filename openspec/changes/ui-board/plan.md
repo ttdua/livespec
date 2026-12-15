@@ -54,7 +54,7 @@
 | `BoardService` | new | `{ read(projectId: ProjectId): Promise<Board>; version(projectId: ProjectId): Promise<string> }`, built by `createBoardService({ changes: Pick<ChangesService,"listChanges">, shapings: Pick<ShapingsService,"listShapings"\|"changeIssues">, stamps: Pick<BoardStamps,"stamp"> })` (internal deviation: stamp instead of package versions) | no |
 | `BOARD_EVENTS` | new | `readonly EventType[]`: every `change.*`, `shaping.*`, `request.*` type, plus `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished` | no |
 | `runBoardAction` | new | `runBoardAction(deps: { projects: Pick<ProjectService,"get">; changes: Pick<ChangesService,"get"\|"start"\|"pause"> }, raw: { projectId: string; changeId: string }, action: BoardAction): Promise<Result<ProjectId, { status: 404 \| 409; message: string }>>` | no |
-| `BoardStamps` / `BoardStampsToken` | new | `createBoardStamps(bus: EventBus): { stamp(projectId): number; dispose(): void }`, a singleton counting `BOARD_EVENTS` per project; one counter both `getBoard` and the live token read (internal deviation, replaces the per-stream tick) | no |
+| `BoardStamps` / `BoardStampsToken` | new | `createBoardStamps(bus: EventBus, epoch: string): { stamp(projectId): string /* "<epoch>.<count>" */; dispose(): void }`, a singleton counting `BOARD_EVENTS` per project; the epoch is a per-process nonce, so a restart cannot collide with a held stamp; one counter both `getBoard` and the live token read (internal deviation, replaces the per-stream tick) | no |
 | `boardTokens` | new | `boardTokens(service: Pick<BoardService,"version">, bus: EventBus, projectId: ProjectId, abort: AbortSignal): AsyncGenerator<string>`, yielding the stamp string, only when it changed (internal deviation: no tick) | no |
 | `boardActionSchema` | new | Valibot `v.object({ projectId: v.string(), changeId: v.string() })` (ids parsed with `parseId` in the remote file) | no |
 | Remote `getBoard` | new | `query(projectIdSchema) → Board` | no (app-internal remote) |
@@ -158,7 +158,7 @@
 - [ ] **Step 2:** Implement `changeGroups` with a kind → label map `{ specify: "Define", plan: "Plan", build: "Build", review: "Review", ship: "Ship" }`. Rows are ordered by `orderRows`; `waiting` is `status === "waiting-for-you"`; `reasons` come from `statusLine`. Expect a PASS.
 - [ ] **Step 3:** `shaping-groups.test.ts`: "Shapings grouped by status" (order, with `Declined` and `Approved` folded) and "Shaping row" (refs `["#12","chat"]`, status `investigating`, no actions). Implement `shapingGroups`. Expect a PASS.
 - [ ] **Step 4:** `order.test.ts`: "Waiting rows come first" (`beta`, `gamma`, `alpha`) and "ties fall back to name". Implement `orderRows`. Expect a PASS.
-- [ ] **Step 5:** `format.test.ts`: `formatSince` returns `just now` at 59 s, `59m` at 59 m 59 s, `1h` at 60 m, `23h` at 23 h 59 m and `1d` at 24 h. `pending.test.ts`: `markPending` sets `pending` to `Starting…` or `Pausing…` and clears `actions` on that row only. A further test covers `isStale`: on the first value it compares the version part of the token with `boardVersion`; later, any change of the token is stale. Implement all three. Expect a PASS.
+- [ ] **Step 5:** `format.test.ts`: `formatSince` returns `just now` at 59 s, `59m` at 59 m 59 s, `1h` at 60 m, `23h` at 23 h 59 m and `1d` at 24 h. `pending.test.ts`: `markPending` sets `pending` to `Starting…` or `Pausing…` and clears `actions` on that row only. A further test covers `isStale`: a token is stale when it differs from the board's stamp (internal deviation: no tick, no `previous`). Implement all three. Expect a PASS.
 - [ ] **Step 6:** Commit `feat(web): board grouping, ordering and row formatting`.
 
 ---
@@ -180,12 +180,12 @@
 
 - [ ] **Step 1:** `board-service.test.ts` builds the real `createChangesService` and `createShapingsService` over their in-memory fakes (`@livespec/changes/fakes`, `@livespec/shapings/fakes`), with spies counting `listChanges`, `listShapings` and `changeIssues`. Tests:
   - "Board read / One and twenty rows": 1 and 20 rows give one call each;
-  - `read` returns `version` `"<boardVersion>.<shapingsVersion>"`.
+  - `read` returns `version`, the project's stamp `"<epoch>.<count>"` read before the lists (internal deviation, D3); the stamp is read before any list.
 
   Expect a FAIL. Implement `createBoardService` (the three reads in `Promise.all`, then `changeGroups` and `shapingGroups`). Expect a PASS.
 - [ ] **Step 2:** `board-tokens.test.ts` uses `InMemoryEventBus` (`@livespec/contracts/fakes`) and a `version` spy, following `tests/web/specs/watch-specs.test.ts`:
-  - the first token is `"<version>#0"`;
-  - a `request.opened` of the project yields `#1`;
+  - the first token is the current stamp;
+  - a `request.opened` of the project yields the next stamp, already counted; an event of another project yields nothing;
   - "Board live stream / Other project ignored": an event of another project makes no `version` read;
   - "Board live stream / Disconnect releases the subscription": after abort, publishing a project event makes no `version` read.
 

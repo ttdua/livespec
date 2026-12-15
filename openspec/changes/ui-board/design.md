@@ -37,7 +37,7 @@
 - Alternative rejected: grouping on the client. That would duplicate the rules and change the payload shape whenever a group rule changes.
 
 **D3. Live token.** Rejected: only `boardVersion`, which misses signal-driven reasons; and streaming the rows, which the platform rules forbid. The design:
-- `watchBoard(projectId)` is a `query.live` over `liveValue`. Its token is the project's event stamp as a string (internal deviation: it replaces `"<boardVersion>.<shapingsVersion>#<tick>"`, because a per-stream tick cannot be compared with what `getBoard` read). `BoardStamps` (`createBoardStamps(bus)`, `BoardStampsToken`, a singleton disposed with the scope) subscribes once to every board event (`change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished`) and counts them per project.
+- `watchBoard(projectId)` is a `query.live` over `liveValue`. Its token is the project's event stamp as a string (internal deviation: it replaces `"<boardVersion>.<shapingsVersion>#<tick>"`, because a per-stream tick cannot be compared with what `getBoard` read). `BoardStamps` (`createBoardStamps(bus, epoch)`, stamp `<epoch>.<count>` with a per-process epoch, `BoardStampsToken`, a singleton disposed with the scope) subscribes once to every board event (`change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished`) and counts them per project.
 - The stream yields only when the stamp changed (default equality). The singleton is created before any stream subscribes, so bus delivery order makes a stream re-read see the bumped stamp.
 - `getBoard` returns `version`, the stamp read before any list. The hook refreshes when `isStale(board.version, token)`, i.e. `token !== board.version`. While a command runs, the hook only remembers the latest token; when the last command settles (success or failure) it checks that token once, so a single-flight read at the same stamp causes no extra read and a moved stamp does.
 - Session and request events are matched on `event.projectId`, which every `EventOf` carries.
@@ -100,7 +100,7 @@
 
 ## Risks / Trade-offs
 
-- [The tick-based token can refresh the board for events that changed nothing visible] → The refresh is one `getBoard` call, and spurious refreshes are bounded by the project's event rate. This is acceptable compared with stale rows.
+- [The stamp token can refresh the board for events that changed nothing visible] → The refresh is one `getBoard` call, and spurious refreshes are bounded by the project's event rate. This is acceptable compared with stale rows. The stamp is `<epoch>.<count>`, with one random epoch per process, so a restart (counter back at 0) never collides with a stamp a client still holds.
 - [Phase groups keyed by kind hide differing phase ids across packs] → Packs in v1 have one phase per kind in practice. If a pack ever has two phases of one kind, grouping by phase id becomes a follow-up.
 - [`changeIssues` parses every approved brief per read] → One query per read. The number of approved Shapings per project is small. Revisit with a stored projection if it grows.
 - [Start in dev needs a fake main session] → It is bound only with the dev fixture flag. Production keeps the session pool.

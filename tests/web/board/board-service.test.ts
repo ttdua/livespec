@@ -50,7 +50,7 @@ async function build(rows: number) {
     },
   };
   const bus = new InMemoryEventBus();
-  const stamps = createBoardStamps(bus);
+  const stamps = createBoardStamps(bus, "e");
   const stamped = {
     stamp: (p: ProjectId) => {
       log.push("stamp");
@@ -72,8 +72,8 @@ for (const rows of [1, 20]) {
 test("read carries the event stamp of the project", async () => {
   const { service } = await build(1);
   const board = await service.read(P1);
-  expect(board.version).toBe("0");
-  expect(await service.version(P1)).toBe("0");
+  expect(board.version).toBe("e.0");
+  expect(await service.version(P1)).toBe("e.0");
 });
 
 test("the stamp is read before any list", async () => {

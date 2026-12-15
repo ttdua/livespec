@@ -22,7 +22,7 @@ class BoardState implements BoardHook {
   readonly #live: ReturnType<typeof watchBoard>;
   /** Commands running now: their single-flight response refreshes the board itself. */
   #running = 0;
-  #latest: string | undefined;
+  #latest: { id: string; token: string } | undefined;
   #now = $state(Date.now());
   #errors = $state<Readonly<Record<string, string>>>({});
 
@@ -33,8 +33,8 @@ class BoardState implements BoardHook {
     $effect(() => {
       const token = this.#live.current;
       if (token === undefined) return;
-      this.#latest = token;
-      if (this.#running === 0) this.#check(token);
+      this.#latest = { id: id(), token };
+      if (this.#running === 0) void this.#check(token);
     });
     $effect(() => {
       const timer = setInterval(() => {
@@ -57,13 +57,14 @@ class BoardState implements BoardHook {
   pause = (changeId: string): Promise<void> => this.#run(changeId, "pause");
 
   /** Re-reads the board when `token` shows it is behind; the stamp is the same on both sides. */
-  #check(token: string): void {
+  async #check(token: string): Promise<void> {
     const query = getBoard(this.#id());
-    query.then(
-      (board) => (isStale(board.version, token) ? query.refresh() : undefined),
-      // An unknown project rejects `loaded()` already; nothing to refresh.
-      () => undefined,
-    );
+    try {
+      const board = await query;
+      if (isStale(board.version, token)) await query.refresh();
+    } catch {
+      // An unknown project rejects `loaded()` already; a failed refresh retries on the next token.
+    }
   }
 
   async #run(changeId: string, action: BoardAction): Promise<void> {
@@ -83,7 +84,8 @@ class BoardState implements BoardHook {
       this.#errors = { ...this.#errors, [changeId]: message };
     } finally {
       this.#running--;
-      if (this.#running === 0 && this.#latest !== undefined) this.#check(this.#latest);
+      const latest = this.#latest;
+      if (this.#running === 0 && latest?.id === this.#id()) void this.#check(latest.token);
     }
   }
 }

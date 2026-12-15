@@ -19,16 +19,16 @@ const shapingOpened = (bus: InMemoryEventBus, projectId: typeof P, n: number) =>
 
 test("a board event bumps only the stamp of its project", async () => {
   const bus = new InMemoryEventBus();
-  const stamps = createBoardStamps(bus);
-  expect([stamps.stamp(P), stamps.stamp(Q)]).toEqual([0, 0]);
+  const stamps = createBoardStamps(bus, "e");
+  expect([stamps.stamp(P), stamps.stamp(Q)]).toEqual(["e.0", "e.0"]);
   await shapingOpened(bus, P, 1);
   await shapingOpened(bus, P, 2);
-  expect([stamps.stamp(P), stamps.stamp(Q)]).toEqual([2, 0]);
+  expect([stamps.stamp(P), stamps.stamp(Q)]).toEqual(["e.2", "e.0"]);
 });
 
 test("a non-board event does not bump the stamp", async () => {
   const bus = new InMemoryEventBus();
-  const stamps = createBoardStamps(bus);
+  const stamps = createBoardStamps(bus, "e");
   await bus.publish([
     {
       id: idOf("event", "e1"),
@@ -38,13 +38,18 @@ test("a non-board event does not bump the stamp", async () => {
       payload: { changeId: idOf("change", "c1") },
     },
   ]);
-  expect(stamps.stamp(P)).toBe(0);
+  expect(stamps.stamp(P)).toBe("e.0");
 });
 
 test("dispose stops counting", async () => {
   const bus = new InMemoryEventBus();
-  const stamps = createBoardStamps(bus);
+  const stamps = createBoardStamps(bus, "e");
   stamps.dispose();
   await shapingOpened(bus, P, 1);
-  expect(stamps.stamp(P)).toBe(0);
+  expect(stamps.stamp(P)).toBe("e.0");
+});
+
+test("two epochs give different stamps at count 0", () => {
+  const bus = new InMemoryEventBus();
+  expect(createBoardStamps(bus, "a").stamp(P)).not.toBe(createBoardStamps(bus, "b").stamp(P));
 });

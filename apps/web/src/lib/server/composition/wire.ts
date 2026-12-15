@@ -717,7 +717,7 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       BoardStampsToken,
-      singleton((r) => createBoardStamps(r.resolve(EventBusToken)), {
+      singleton((r) => createBoardStamps(r.resolve(EventBusToken), crypto.randomUUID()), {
         dispose: (stamps) => stamps.dispose(),
       }),
     )
