@@ -206,11 +206,19 @@ test("Already deleted project", async ({ page, context }) => {
   await expect(other).toHaveURL(/\/$/);
 
   const failures: number[] = [];
+  const listCalls: string[] = [];
   page.on("response", (response) => {
     if (response.status() >= 500) failures.push(response.status());
+  });
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.includes("/_app/remote/") && url.includes("getProjects")) listCalls.push(url);
   });
   await confirmDelete(page);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("github.com/acme/settings-a")).toHaveCount(0);
+  await untilQuiet(() => listCalls.length);
+  // The list comes with the form response, as on a successful delete.
+  expect(listCalls).toEqual([]);
   expect(failures).toEqual([]);
 });
