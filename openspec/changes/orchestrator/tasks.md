@@ -58,9 +58,9 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 Wake: `check` the project model, configure model, `thinkingLevel: "low"`, `maxTurns: 20`; submit pending messages with `whenBusy: "steer"` and request id `chat:<projectId>:<messageId>:<n>`; removed project → nothing
-- [ ] 7.2 Unavailable → one deduplicated chat message per reason, messages stay pending, submitted on the next available wake
-- [ ] 7.3 Tests: model and effort, two projects with different models, model change, idle starts a run, busy steer, pending after restart, unavailable flow, removed project
+- [x] 7.1 Wake: `check` the project model, configure model, `thinkingLevel: "low"`, `maxTurns: 20`; submit pending messages with `whenBusy: "steer"` and request id `chat:<projectId>:<messageId>:<n>`; removed project → nothing
+- [x] 7.2 Unavailable → one deduplicated chat message per reason, messages stay pending, submitted on the next available wake
+- [x] 7.3 Tests: model and effort, two projects with different models, model change, idle starts a run, busy steer, pending after restart, unavailable flow, removed project
 
 ## 8. Runtime routing invariant
 
