@@ -29,7 +29,7 @@ export interface AuditLog {
 }
 
 export type SubjectStatus = Readonly<{
-  subject: { kind: "shaping" | "change"; id: string; title: string };
+  subject: { kind: "shaping" | "change" | "project"; id: string; title: string };
   phase: string;
   status: string;
   openRequests: readonly { id: string; kind: string; title: string }[];

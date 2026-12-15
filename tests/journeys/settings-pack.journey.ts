@@ -25,7 +25,9 @@ test("Workflow pack switch / Switch disabled while work is in progress", async (
   screen,
 }) => {
   await app.open(`/projects/${heldProjectId}/settings`);
-  await expect(screen.getByText("The pack cannot change while work is in progress.")).toBeVisible();
-  await expect(screen.getByText(/Rate limit/)).toBeVisible();
+  const pack = screen.getByRole("region", "Workflow pack");
+  await expect(pack).toBeVisible();
+  await expect(pack).toContainText("The pack cannot change while work is in progress.");
+  await expect(pack).toContainText("Rate limit");
   await expect(screen.getByRole("button", "Switch pack")).toBeDisabled();
 });

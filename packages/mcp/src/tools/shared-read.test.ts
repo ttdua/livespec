@@ -148,6 +148,24 @@ describe("shared read tools", () => {
     expect(await s.calls.call(bind(), "get_status", {})).toEqual({ outcome: "ok", data: status });
   });
 
+  test("Status of a project subject", async () => {
+    const s = await setup();
+    const projectStatus: SubjectStatus = {
+      subject: { kind: "project", id: "p1", title: "P" },
+      phase: "",
+      status: "",
+      openRequests: [],
+      units: [{ id: "c1", title: "C", status: "active" }],
+      allowedActions: [],
+    };
+    s.statuses.set("p1", projectStatus);
+    const b: SessionBinding = {
+      ...bind("orchestrator"),
+      subject: { kind: "project", id: idOf("project", "p1") },
+    };
+    expect(await s.calls.call(b, "get_status", {})).toEqual({ outcome: "ok", data: projectStatus });
+  });
+
   test("Status port error", async () => {
     const s = await setup();
     s.statuses.set("c1", domainError("not-found", "x"));

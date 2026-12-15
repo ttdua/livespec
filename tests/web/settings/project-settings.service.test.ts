@@ -16,6 +16,7 @@ function sources(rows: number, holders: readonly Holder[] = []) {
         calls.push("get");
         return ok({
           repo: { owner: "acme", name: "demo" },
+          clonePath: "/home/u/ls_projects/acme/demo",
           settings: { version: 3, value: { workflowPack: "agent-skills" } },
         } as never);
       },
@@ -111,6 +112,7 @@ test("call counts are equal for 1 and 20 rows with 2 agents", async () => {
     name: "acme/demo",
     settingsVersion: 3,
     workflowPack: "agent-skills",
+    clonePath: "/home/u/ls_projects/acme/demo",
   });
 });
 

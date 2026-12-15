@@ -81,6 +81,7 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
+  ProjectHoldersToken,
   ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -332,6 +333,33 @@ describe("wireApp", () => {
     expect(planned.ok && planned.value.skipped).toEqual([
       { name: "docs", reason: "missing-variable", variables: ["DOCS_TOKEN"] },
     ]);
+    await app.dispose();
+  });
+
+  test("project holders merge the pack guard's holder sources", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const holders = new InMemoryHolderSource();
+    holders.add(idOf("project", "p1"), { kind: "shaping", id: "s1", title: "Spike" });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      holderSources: [holders],
+    });
+    const token = app.resolve(ProjectHoldersToken);
+    expect(await token.holders(idOf("project", "p1"))).toEqual([
+      { kind: "shaping", id: "s1", title: "Spike" },
+    ]);
+    expect(await token.holders(idOf("project", "p2"))).toEqual([]);
     await app.dispose();
   });
 

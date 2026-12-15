@@ -154,6 +154,7 @@ import {
   ModelPoolsToken,
   PacksToken,
   ProjectForgeToken,
+  ProjectHoldersToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -182,6 +183,7 @@ import {
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
+import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
@@ -190,6 +192,7 @@ import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
+import { bindOrchestrator } from "./wire-orchestrator.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -214,8 +217,10 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
-  /** Absent → `unavailable` answers from `get_status`. */
+  /** Status of change and Shaping subjects; absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
+  /** The orchestrator's pi-durable file, `<dataDir>/orchestrator.db`; absent → `startOrchestrator` fails. */
+  orchestratorDbPath?: string;
   /** Absent → the production project forge over the project's connection. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
@@ -368,6 +373,12 @@ export function wireApp(a: AppAdapters): Scope {
           a.decorateSettingsServices?.projects,
           a.wrapProjects?.(projects) ?? projects,
         );
+      }),
+    )
+    .bind(
+      ProjectHoldersToken,
+      value<ProjectHolders>({
+        holders: async (id) => (await Promise.all(holderSources.map((s) => s.holders(id)))).flat(),
       }),
     )
     .bind(
@@ -766,16 +777,21 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  return bindUnits(
-    bindNotifications(
-      bindShapings(
-        bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+  return bindOrchestrator(
+    bindUnits(
+      bindNotifications(
+        bindShapings(
+          bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+          a,
+          changesDepsOf,
+        ),
         a,
-        changesDepsOf,
       ),
       a,
     ),
     a,
+    changesDepsOf,
+    inputsDeps,
   ).build();
 }
 

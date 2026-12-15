@@ -13,6 +13,7 @@ export type ProjectSettingsView = {
     readonly name: string;
     readonly settingsVersion: number;
     readonly workflowPack: string;
+    readonly clonePath: string;
   };
   readonly packs: PackList;
   readonly skills: readonly { skill: SkillRecord; setting: ProjectSkillSetting }[];
@@ -62,6 +63,7 @@ export async function projectSettingsView(
       name: `${repo.owner}/${repo.name}`,
       settingsVersion: projectSettings.version,
       workflowPack: projectSettings.value.workflowPack,
+      clonePath: project.value.clonePath,
     },
     packs,
     skills: skills.flatMap((skill) => {

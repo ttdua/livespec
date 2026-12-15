@@ -49,3 +49,5 @@ export const packSwitchFormSchema = v.object({
 });
 
 export const initSpecsFormSchema = v.object({ projectId: projectIdSchema });
+
+export const deleteProjectFormSchema = v.object({ projectId: projectIdSchema });

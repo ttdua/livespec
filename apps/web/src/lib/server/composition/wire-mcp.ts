@@ -7,12 +7,14 @@ import {
   unavailableStatusReader,
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
+import { createOrchestratorTools } from "@livespec/orchestrator/server";
 import { singleton, type Registry } from "@livespec/di";
 import { shapingAgentPortsOf } from "./shaping-agent-adapters.ts";
 import {
   ClockToken,
   LoggerToken,
   McpHandlerToken,
+  OrchestratorToken,
   ProjectForgeToken,
   ReferenceSearchToken,
   SessionTokensToken,
@@ -21,20 +23,33 @@ import {
   ToolRegistryToken,
   TracerToken,
 } from "./tokens.ts";
+import { statusReaderBySubject } from "./orchestrator-adapters.ts";
+import { OrchestratorDepsToken } from "./wire-orchestrator.ts";
 import type { AppAdapters } from "./wire.ts";
 
-/** Binds the MCP services; an unwired status reader answers `unavailable`. */
+/**
+ * Binds the MCP services: the shared read tools and the four orchestrator tools. `get_status` of a
+ * project subject answers the orchestrator's project status; an unwired status reader (other
+ * subjects) answers `unavailable`. `read_forge` uses the bound project forge. Resolving the
+ * registry never opens the harness.
+ */
 export function bindMcp(registry: Registry, a: Pick<AppAdapters, "statusReader">): Registry {
   return registry
     .bind(
       ToolRegistryToken,
       singleton((r) => {
         const tools = createToolRegistry();
-        for (const tool of createSharedReadTools({
-          status: a.statusReader ?? unavailableStatusReader,
-          references: r.resolve(ReferenceSearchToken),
-          projectForge: r.resolve(ProjectForgeToken),
-        })) {
+        for (const tool of [
+          ...createSharedReadTools({
+            status: statusReaderBySubject(
+              r.resolve(OrchestratorToken),
+              a.statusReader ?? unavailableStatusReader,
+            ),
+            references: r.resolve(ReferenceSearchToken),
+            projectForge: r.resolve(ProjectForgeToken),
+          }),
+          ...createOrchestratorTools(r.resolve(OrchestratorDepsToken)),
+        ]) {
           tools.register(tool);
         }
         for (const tool of createShapingAgentTools(shapingAgentPortsOf(r))) {
