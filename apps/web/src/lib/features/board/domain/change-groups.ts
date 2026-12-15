@@ -42,7 +42,11 @@ function groupKey(row: ChangeRow): string {
   return state.stage === "closed" ? "closed" : `phase:${state.phase.phaseId}`;
 }
 
-/** Changes grouped as Not started, the phase ids in `order`, then Closed; empty groups are omitted. */
+/**
+ * Changes grouped as Not started, the phase ids in `order`, then Closed; empty groups are omitted.
+ * `order` must hold the phase id of every started row (as `phaseOrder` returns it): a started row
+ * whose phase id is missing from `order` is in no group.
+ */
 export function changeGroups(
   rows: readonly ChangeRow[],
   issues: ReadonlyMap<ChangeId, readonly number[]>,
