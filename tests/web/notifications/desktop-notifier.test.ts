@@ -57,9 +57,11 @@ describe("macOS", () => {
   });
   test("Request text cannot change the script", async () => {
     const t = setup(replying(""));
-    osascriptNotifier(t.deps).notify(note('- "x" & <b>', "body"));
+    osascriptNotifier(t.deps).notify(note('-e - "x" & <b>', "body"));
     await tick();
-    expect(t.calls).toEqual([{ cmd: "osascript", args: ["-e", SCRIPT, '- "x" & <b>', "body"] }]);
+    expect(t.calls).toEqual([
+      { cmd: "osascript", args: ["-e", SCRIPT, "--", '-e - "x" & <b>', "body"] },
+    ]);
   });
   test("Failing osascript is logged once", async () => {
     const t = setup(replying("", 1));

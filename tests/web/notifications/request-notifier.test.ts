@@ -20,7 +20,7 @@ function setup() {
 test("a project without a seed starts empty, so its first request notifies", async () => {
   const t = setup();
   t.waiting.set(p, row("r1"));
-  await t.notifier.notifyNew(p, "e1");
+  await t.notifier.notifyNew(p, "e1", "r1");
   expect(t.sent.map((n) => n.id)).toEqual(["r1"]);
 });
 
@@ -28,7 +28,7 @@ test("seed marks waiting rows as seen without notifying", async () => {
   const t = setup();
   t.waiting.set(p, row("r1"));
   await t.notifier.seed(p);
-  await t.notifier.notifyNew(p, "e1");
+  await t.notifier.notifyNew(p, "e1", "r1");
   expect(t.sent).toEqual([]);
 });
 
@@ -36,10 +36,10 @@ test("track updates seen without notifying; a read failure is logged, not thrown
   const t = setup();
   t.waiting.set(p, row("r1"));
   await t.notifier.track(p, "e1");
-  await t.notifier.notifyNew(p, "e2");
+  await t.notifier.notifyNew(p, "e2", "r1");
   expect(t.sent).toEqual([]);
   t.waiting.list = async () => {
     throw new Error("boom");
   };
-  await t.notifier.notifyNew(p, "e3");
+  await t.notifier.notifyNew(p, "e3", "r1");
 });

@@ -76,3 +76,30 @@ export function capturingLogger(lines: LogLine[]): Logger {
 }
 
 export const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
+
+const cid = idOf("change", "c1");
+/** One real, valid event of each non-request type that must never notify. */
+export function unrelatedEvents(projectId: ProjectId): DomainEvent[] {
+  const base = () => ({ id: idOf("event", `u${++seq}`), occurredAt: new Date(0), projectId });
+  const sessionId = idOf("session", "s1");
+  const runId = idOf("verify-run", "v1");
+  return [
+    { ...base(), type: "session.ended", payload: { sessionId, reason: "closed" } },
+    ...(["green", "red", "cannot-run"] as const).map((outcome) => ({
+      ...base(),
+      type: "verify.finished" as const,
+      payload: { runId, changeId: cid, outcome },
+    })),
+    {
+      ...base(),
+      type: "unit.attempt-finished",
+      payload: { changeId: cid, unitId: idOf("unit", "u1"), round: 1, outcome: "green" },
+    },
+    ...(["success", "failure", "pending"] as const).map((state) => ({
+      ...base(),
+      type: "pull-request.checks-changed" as const,
+      payload: { changeId: cid, number: 1, state },
+    })),
+    { ...base(), type: "change.merged", payload: { changeId: cid, sha: "abc" } },
+  ];
+}

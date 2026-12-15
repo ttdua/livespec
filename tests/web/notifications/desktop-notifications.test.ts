@@ -7,6 +7,7 @@ import type { DesktopNotification } from "../../../apps/web/src/lib/features/not
 import { InMemorySystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
 import {
   FakeWaiting,
+  unrelatedEvents,
   capturingLogger,
   p,
   q,
@@ -15,7 +16,6 @@ import {
   tick,
   type LogLine,
 } from "./support.ts";
-import { idOf } from "@livespec/contracts";
 
 let bus: InMemoryEventBus;
 let waiting: FakeWaiting;
@@ -92,28 +92,15 @@ describe("requests", () => {
   });
   test("Finished work and passing CI never notify", async () => {
     await start();
-    waiting.set(p, row("r1"));
-    const others = [
-      "change.completed",
-      "change.started",
-      "verify.started",
-      "verify.passed",
-      "verify.failed",
-    ] as const;
-    const events = others.map(
-      (type, i) =>
-        ({
-          id: idOf("event", `o${i}`),
-          type,
-          occurredAt: new Date(0),
-          projectId: p,
-          payload: {},
-        }) as unknown as DomainEvent,
-    );
-    for (const e of events) await bus.publish([e]);
+    waiting.set(p, row("extra"));
+    for (const e of unrelatedEvents(p)) await bus.publish([e]);
     await tick();
     expect(sent).toHaveLength(0);
     expect(waiting.reads).toBe(1);
+    await bus.publish([requestEvent("request.answered", p, "extra")]);
+    await bus.publish([requestEvent("request.withdrawn", p, "extra")]);
+    await tick();
+    expect(sent).toHaveLength(0);
   });
   test("Requests waiting at start are not replayed", async () => {
     waiting.set(p, row("r1"), row("r2"));
@@ -124,11 +111,29 @@ describe("requests", () => {
   test("Back-to-back requests both notify", async () => {
     await start();
     waiting.delay = true;
+    waiting.set(p, row("r1"));
+    const first = bus.publish([requestEvent("request.opened", p, "r1")]);
     waiting.set(p, row("r1"), row("r2"));
-    await bus.publish([requestEvent("request.opened", p, "r1")]);
-    await bus.publish([requestEvent("request.opened", p, "r2")]);
+    const second = bus.publish([requestEvent("request.opened", p, "r2")]);
+    await Promise.all([first, second]);
     await tick();
-    expect(sent.map((n) => n.id).toSorted()).toEqual(["r1", "r2"]);
+    expect(sent.map((n) => n.id)).toEqual(["r1", "r2"]);
+  });
+  test("Failed seed re-seeds on the next trigger without replaying", async () => {
+    waiting.set(p, row("old"));
+    let failing = true;
+    const list = waiting.list.bind(waiting);
+    waiting.list = async (id) => {
+      if (failing) throw new Error("boom");
+      return list(id);
+    };
+    await start();
+    expect(lines.filter((l) => l.level === "warn")).toHaveLength(1);
+    failing = false;
+    waiting.set(p, row("old"), row("new"));
+    await bus.publish([requestEvent("request.opened", p, "new")]);
+    await tick();
+    expect(sent.map((n) => n.id)).toEqual(["new"]);
   });
   test("Open tab takes over", async () => {
     await start();

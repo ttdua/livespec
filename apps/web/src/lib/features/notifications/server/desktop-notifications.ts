@@ -31,7 +31,14 @@ function on<T extends EventType>(
 export async function startDesktopNotifications(
   deps: DesktopNotificationsDeps,
 ): Promise<{ stop(): void }> {
-  const requests = requestNotifier(deps);
+  let stopped = false;
+  const notifier: DesktopNotifier = {
+    notify: (n) => {
+      if (!stopped) deps.notifier.notify(n);
+    },
+  };
+  const guarded = { ...deps, notifier };
+  const requests = requestNotifier(guarded);
   const offs: (() => void)[] = [];
   let ready: Promise<void> = Promise.resolve();
   const afterReady = (run: () => void): void => {
@@ -40,7 +47,7 @@ export async function startDesktopNotifications(
 
   offs.push(
     ...on(deps.bus, TRIGGERS, (e) => {
-      afterReady(() => void requests.notifyNew(e.projectId, e.id));
+      afterReady(() => void requests.notifyNew(e.projectId, e.id, e.payload.requestId));
     }),
     ...on(deps.bus, LOWERING, (e) => {
       afterReady(() => void requests.track(e.projectId, e.id));
@@ -50,13 +57,14 @@ export async function startDesktopNotifications(
         requests.forget(e.projectId);
       });
     }),
-    deps.problems.subscribe(problemNotifier(deps)),
+    deps.problems.subscribe(problemNotifier(guarded)),
   );
 
   ready = seedAll(deps, (id) => requests.seed(id));
   await ready;
   return {
     stop() {
+      stopped = true;
       for (const off of offs) off();
     },
   };

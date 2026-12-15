@@ -25,7 +25,7 @@ export async function* newlyWaitingStream(
   projectId: ProjectId,
   abort: AbortSignal,
 ): AsyncGenerator<readonly WaitingRequest[]> {
-  const release = deps.feeds.add(projectId);
+  const release = abort.aborted ? () => {} : deps.feeds.add(projectId);
   abort.addEventListener("abort", release, { once: true });
   const signals = signalStream(
     watchEvents(deps.bus, REQUEST_EVENTS, (e) => e.projectId === projectId),

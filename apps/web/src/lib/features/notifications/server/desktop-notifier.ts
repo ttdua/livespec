@@ -47,7 +47,7 @@ export function osascriptNotifier(deps: NotifierDeps): DesktopNotifier {
   return toolNotifier(
     "osascript",
     deps,
-    (n) => ["-e", SCRIPT, n.title, n.body],
+    (n) => ["-e", SCRIPT, "--", n.title, n.body],
     (stdout) => /button returned:Open, gave up:false/.test(stdout),
   );
 }
