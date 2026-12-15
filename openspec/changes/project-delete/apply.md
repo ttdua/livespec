@@ -54,7 +54,8 @@
 
 - `deleteProject` (remote form, public): the `project-not-found` branch now also runs `void getProjects().refresh()` before `redirect(303, "/")`, so a second tab does not keep a stale list. The user approved this after the final review. The plan Contracts row and design Decision 4 were updated in `980d6541`.
 
-The fix wave also added an internal hook, `features/settings/hooks/use-delete-confirmation.svelte.ts`, to hold the confirmation and focus state. It is UI-internal and not listed in Contracts, and every Contracts entry is unchanged.
+- `useProjectDelete` (internal): the signature is now `useProjectDelete(onRefused: () => void): { form, enhanced }`, where it was `(): { form }`. The change lets the confirmation close after a server refusal (the user-approved follow-up, `7b773655`). The plan Contracts row was updated after verify iteration 3.
+- `useDeleteConfirmation` (internal, new): the final-review fix wave (`d6c55535`) added this hook to hold the confirmation and focus state. Iteration 3 (`45cf3675`) gave it `held: () => boolean`. It is now listed in the plan Contracts.
 
 ---
 
