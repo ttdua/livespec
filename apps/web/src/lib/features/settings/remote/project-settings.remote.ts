@@ -1,8 +1,10 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { form, getRequestEvent, query } from "$app/server";
 import { ok, parseId, type Async, type ProjectId } from "@livespec/contracts";
+import { getProjects } from "#lib/features/projects/index.ts";
 import {
   McpLibraryToken,
+  ProjectHoldersToken,
   ProjectsToken,
   SkillLibraryToken,
   SpecInitToken,
@@ -10,12 +12,14 @@ import {
 import { invalidFromDomain } from "#lib/server/remote/domain-error.ts";
 import { projectIdSchema } from "../schemas/project-id.schema.ts";
 import {
+  deleteProjectFormSchema,
   denialFormSchema,
   initSpecsFormSchema,
   optInFormSchema,
   packSwitchFormSchema,
   skillSettingFormSchema,
 } from "../schemas/project-settings.schema.ts";
+import { deleteProject as removeProject } from "../server/delete-project.ts";
 import { projectSettingsView } from "../server/project-settings.service.ts";
 import { projectSettingsSources } from "../server/scope-sources.ts";
 
@@ -95,4 +99,20 @@ export const initSpecs = form(initSpecsFormSchema, async ({ projectId }) => {
   const id = projectOf(projectId);
   const started = await edit(projectId, scope().resolve(SpecInitToken).start(id));
   return { started };
+});
+
+export const deleteProject = form(deleteProjectFormSchema, async ({ projectId }) => {
+  const id = projectOf(projectId);
+  const result = await removeProject(
+    { projects: scope().resolve(ProjectsToken), holders: scope().resolve(ProjectHoldersToken) },
+    id,
+  );
+  if (result.ok || result.error.code === "project-not-found") {
+    void getProjects().refresh();
+    redirect(303, "/");
+  }
+  const view = await projectSettingsView(projectSettingsSources(scope()), projectId);
+  if (!view.ok) redirect(303, "/");
+  getProjectSettings(projectId).set(view.value);
+  invalidFromDomain(result.error);
 });

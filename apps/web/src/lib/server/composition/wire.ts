@@ -153,6 +153,7 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
+  ProjectHoldersToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -181,6 +182,7 @@ import {
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
+import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
@@ -370,6 +372,12 @@ export function wireApp(a: AppAdapters): Scope {
           a.decorateSettingsServices?.projects,
           a.wrapProjects?.(projects) ?? projects,
         );
+      }),
+    )
+    .bind(
+      ProjectHoldersToken,
+      value<ProjectHolders>({
+        holders: async (id) => (await Promise.all(holderSources.map((s) => s.holders(id)))).flat(),
       }),
     )
     .bind(

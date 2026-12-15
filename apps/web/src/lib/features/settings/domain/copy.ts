@@ -17,3 +17,8 @@ export const CLEAR_DSN = "Clear DSN";
 
 export const removeServerPrompt = (name: string): string =>
   `Remove ${name}? Projects that use it lose it.`;
+
+export const PROJECT_HELD = "The project cannot be deleted while work is in progress.";
+
+export const deleteProjectPrompt = (name: string, clonePath: string): string =>
+  `Delete ${name}? The clone folder ${clonePath} stays on disk.`;
