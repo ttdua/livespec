@@ -19,9 +19,8 @@ export function useBrowserNotifications(projectId: () => string): void {
 
   $effect(() => {
     const leaving = args;
-    if (leaving === undefined) return;
     return () => {
-      void leaveNewlyWaiting(leaving).catch(() => {});
+      if (leaving !== undefined) void leaveNewlyWaiting(leaving).catch(() => {});
     };
   });
 

@@ -22,7 +22,9 @@ export interface RequestNotifier {
   forget(projectId: ProjectId): void;
 }
 
-type ProjectState = { seen: ReadonlySet<string>; chain: Promise<void>;
+type ProjectState = {
+  seen: ReadonlySet<string>;
+  chain: Promise<void>;
   seedFailed: boolean;
   /** Request ids passed to `notifyNew` not yet read after a seed; the re-seed leaves them unseen. */
   pending: Set<string>;
@@ -34,7 +36,10 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
   const stateOf = (projectId: ProjectId): ProjectState => {
     const existing = states.get(projectId);
     if (existing !== undefined) return existing;
-    const created: ProjectState = { seen: new Set(), chain: Promise.resolve(), seedFailed: false,
+    const created: ProjectState = {
+      seen: new Set(),
+      chain: Promise.resolve(),
+      seedFailed: false,
       pending: new Set(),
     };
     states.set(projectId, created);
@@ -80,10 +85,7 @@ export function requestNotifier(deps: RequestNotifierDeps): RequestNotifier {
   };
 
   /** After a failed seed read, re-seed with every current row except the triggering request. */
-  const reseed = (
-    state: ProjectState,
-    rows: readonly WaitingRequest[],
-  ): void => {
+  const reseed = (state: ProjectState, rows: readonly WaitingRequest[]): void => {
     if (!state.seedFailed) {
       state.pending.clear();
       return;

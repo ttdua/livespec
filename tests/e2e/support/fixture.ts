@@ -23,6 +23,7 @@ type RemoteArg =
   | { projectId: string; count: number }
   | { key: string; value: DraftValue }
   | { repo: string }
+  | { projectId: string }
   | { projectId: string; count: number; requirements: number }
   | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
   | { days: number }
