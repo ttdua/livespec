@@ -2,17 +2,17 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `lastStepAt(projectId)` to `ChangeRepository` (`packages/changes/src/server/ports.ts`) with a failing case in the repository contract suite (`packages/changes/src/testing/repository-contract.ts`): one `max(at)` per change of the project
-- [ ] 1.2 Implement it in the SQLite repository (`packages/changes/src/store/change-repository.ts`) and the in-memory fake (`packages/changes/src/fakes/repository.ts`); both pass the contract suite
-- [ ] 1.3 Add `updatedAt` to `ChangeRow` and set it in `listChanges` (`packages/changes/src/server/reads.ts`), falling back to `createdAt`; tests for scenario "Last update time" and the unchanged query count of "One call, every status"
+- [x] 1.1 Add `lastStepAt(projectId)` to `ChangeRepository` (`packages/changes/src/server/ports.ts`) with a failing case in the repository contract suite (`packages/changes/src/testing/repository-contract.ts`): one `max(at)` per change of the project
+- [x] 1.2 Implement it in the SQLite repository (`packages/changes/src/store/change-repository.ts`) and the in-memory fake (`packages/changes/src/fakes/repository.ts`); both pass the contract suite
+- [x] 1.3 Add `updatedAt` to `ChangeRow` and set it in `listChanges` (`packages/changes/src/server/reads.ts`), falling back to `createdAt`; tests for scenario "Last update time" and the unchanged query count of "One call, every status"
 
 ## 2. Change issues read (`shaping`)
 
 Blocked by: none
 
-- [ ] 2.1 Pure `issuesByChange(entries)` (each entry a brief and its outcome) in `packages/shapings/src/domain/` with tests: created via `index`, amended via `changeId`, skipped brief entries, merged, distinct, sorted
-- [ ] 2.2 Add `approvedBriefs(projectId)` to `ShapingRepository`, the SQLite repository and the in-memory fake, covered by the repository contract suite
-- [ ] 2.3 Add `changeIssues(projectId)` to `ShapingsService` (traced `shapings.changeIssues`) with tests for the scenarios of "Change issues read": created and amended, two Shapings, open and declined do not count, fixed number of queries
+- [x] 2.1 Pure `issuesByChange(entries)` (each entry a brief and its outcome) in `packages/shapings/src/domain/` with tests: created via `index`, amended via `changeId`, skipped brief entries, merged, distinct, sorted
+- [x] 2.2 Add `approvedBriefs(projectId)` to `ShapingRepository`, the SQLite repository and the in-memory fake, covered by the repository contract suite
+- [x] 2.3 Add `changeIssues(projectId)` to `ShapingsService` (traced `shapings.changeIssues`) with tests for the scenarios of "Change issues read": created and amended, two Shapings, open and declined do not count, fixed number of queries
 
 ## 3. Board domain (pure)
 
