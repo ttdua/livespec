@@ -1,3 +1,7 @@
+## Purpose
+
+Defines how the user deletes a project of the livespec workbench from its settings page. A `Delete project` action in the `Maintenance` section has an inline confirmation that names the repository and says that the clone folder stays on disk. The delete is refused while the project has work in progress (started changes, queued or active Shapings, the same holders as the workflow pack guard), both in the UI and on the server. The `deleteProject` form removes the project through `ProjectService.remove`, refreshes the project list in the same request and redirects to it. The delete keeps files on disk and data owned by other modules.
+
 ## ADDED Requirements
 
 ### Requirement: Delete project action
