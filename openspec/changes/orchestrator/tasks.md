@@ -75,9 +75,9 @@ Blocked by: 7
 
 Blocked by: 7
 
-- [ ] 9.1 Relays (`request.opened` except own requests, `change.merged`, `change.abandoned`, `relay()` reports) as waking input with `relay:` request ids; relays become notices while unavailable
-- [ ] 9.2 Notices (`livespec.notice` write entries, no run), creating the conversation when missing; `orchestrator_own_requests` written by `request_scope_decision`
-- [ ] 9.3 Tests: request relay, repeated relay, report relay, relay while unavailable, own scope decision, notice does not wake, notice creates the conversation
+- [x] 9.1 Relays (`request.opened` except own requests, `change.merged`, `change.abandoned`, `relay()` reports) as waking input with `relay:` request ids; relays become notices while unavailable
+- [x] 9.2 Notices (`livespec.notice` write entries, no run), creating the conversation when missing; `orchestrator_own_requests` written by `request_scope_decision`
+- [x] 9.3 Tests: request relay, repeated relay, report relay, relay while unavailable, own scope decision, notice does not wake, notice creates the conversation
 
 ## 10. Composition root wiring
 
