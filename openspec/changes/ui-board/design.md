@@ -101,10 +101,13 @@
 ## Risks / Trade-offs
 
 - [The stamp token can refresh the board for events that changed nothing visible] → The refresh is one `getBoard` call, and spurious refreshes are bounded by the project's event rate. This is acceptable compared with stale rows. The stamp is `<epoch>.<count>`, with one random epoch per process, so a restart (counter back at 0) never collides with a stamp a client still holds.
-- [Phase groups keyed by kind hide differing phase ids across packs] → Packs in v1 have one phase per kind in practice. If a pack ever has two phases of one kind, grouping by phase id becomes a follow-up.
-- [`changeIssues` parses every approved brief per read] → One query per read. The number of approved Shapings per project is small. Revisit with a stored projection if it grows.
+- [Phase groups keyed by kind hide differing phase ids across packs] → Packs in v1 have one phase per kind in practice. If a pack ever has two phases of one kind, grouping by phase id becomes a follow-up: tracked in #201.
+- [`changeIssues` parses every approved brief per read] → One query per read. The number of approved Shapings per project is small. Revisit with a stored projection if it grows: tracked in #200.
 - [Start in dev needs a fake main session] → It is bound only with the dev fixture flag. Production keeps the session pool.
-- [Placeholder routes for the change and Shaping pages may conflict with `ui-timelines`] → They are single-file placeholders that `ui-timelines` replaces in place. The paths follow the design's navigation.
+- [Placeholder routes for the change and Shaping pages may conflict with `ui-timelines`] → They are single-file placeholders that `ui-timelines` replaces in place. The paths follow the design's navigation. Noted on #56.
+
+- [Fixed test ports (4399 Playwright, 4410 journeys) block parallel worktrees] → Test infrastructure, not this change: tracked in #199.
+- [The compose-heavy `seedBoard` fixture test adds to the CI-load timeout risk of `fixture-modes.test.ts`] → Same cause as #198; noted there.
 
 ## Migration Plan
 
