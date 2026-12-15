@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Reference } from "@livespec/references";
+import type { NewChatMessage } from "../domain/message.ts";
+import type { ChatStore } from "../ports.ts";
+
+type Setup = () => Promise<{ store: ChatStore; dispose: () => Promise<void> }>;
+
+const P1 = idOf("project", "p1");
+const P2 = idOf("project", "p2");
+const C1 = idOf("change", "c1");
+
+export function newMessage(key: string, over: Partial<NewChatMessage> = {}): NewChatMessage {
+  return {
+    projectId: P1,
+    author: "user",
+    text: `text ${key}`,
+    references: [],
+    widgets: [],
+    key,
+    at: new Date(1000),
+    ...over,
+  };
+}
+
+export function describeChatStoreContract(label: string, setup: Setup): void {
+  describe(`chat store contract: ${label}`, () => {
+    let store: ChatStore;
+    let dispose: () => Promise<void>;
+    beforeEach(async () => {
+      ({ store, dispose } = await setup());
+    });
+    afterEach(() => dispose());
+
+    test("Sequence numbers are per project", async () => {
+      const a = await store.insert(newMessage("a"));
+      const b = await store.insert(newMessage("b"));
+      const c = await store.insert(newMessage("c", { projectId: P2 }));
+      expect([a.message.id, b.message.id, c.message.id]).toEqual(["msg-1", "msg-2", "msg-1"]);
+      expect([a.message.seq, b.message.seq, c.message.seq]).toEqual([1, 2, 1]);
+    });
+
+    test("the same key returns the same message", async () => {
+      const first = await store.insert(newMessage("a"));
+      const again = await store.insert(newMessage("a", { text: "other" }));
+      expect(first.added).toBe(true);
+      expect(again).toEqual({ message: first.message, added: false });
+      expect(await store.page(P1, { limit: 10 })).toHaveLength(1);
+      expect((await store.insert(newMessage("a", { projectId: P2 }))).added).toBe(true);
+    });
+
+    test("references and widgets are kept in order", async () => {
+      const chips: Reference[] = [
+        { kind: "change", id: "c1", version: 5 },
+        { kind: "request", id: "r1", version: 1 },
+      ];
+      const widgets: Reference[] = [
+        { kind: "document", id: "d1", version: 2 },
+        { kind: "change", id: "c1", version: 5 },
+      ];
+      const { message } = await store.insert(
+        newMessage("a", {
+          author: "orchestrator",
+          references: chips,
+          widgets,
+          thread: { kind: "change", id: C1 },
+          replyTo: "msg-1",
+        }),
+      );
+      expect(await store.get(P1, message.id)).toEqual(message);
+      expect(message.references).toEqual(chips);
+      expect(message.widgets).toEqual(widgets);
+      expect(message.thread).toEqual({ kind: "change", id: C1 });
+      expect(message.replyTo).toBe("msg-1");
+      expect(message.at).toEqual(new Date(1000));
+    });
+
+    test("get of an unknown message is undefined", async () => {
+      expect(await store.get(P1, "msg-9")).toBeUndefined();
+    });
+
+    test("Two pages", async () => {
+      for (let i = 1; i <= 30; i++) {
+        await store.insert(
+          newMessage(`k${i}`, { references: [{ kind: "change", id: `c${i}`, version: 1 }] }),
+        );
+      }
+      const first = await store.page(P1, { limit: 20 });
+      expect(first.map((m) => m.seq)).toEqual(Array.from({ length: 20 }, (_, i) => 30 - i));
+      expect(first[0]?.references).toEqual([{ kind: "change", id: "c30", version: 1 }]);
+      const last = first.at(-1);
+      const second = await store.page(P1, { beforeSeq: last?.seq ?? 0, limit: 20 });
+      expect(second.map((m) => m.seq)).toEqual(Array.from({ length: 10 }, (_, i) => 10 - i));
+      expect(await store.page(P2, { limit: 20 })).toEqual([]);
+    });
+
+    test("hand-back mark holds only at its attempt", async () => {
+      const { message } = await store.insert(newMessage("a"));
+      expect(await store.isHandedBack(P1, message.id, 2)).toBe(false);
+      await store.markHandedBack(P1, message.id, 2, new Date(5));
+      expect(await store.isHandedBack(P1, message.id, 2)).toBe(true);
+      expect(await store.isHandedBack(P1, message.id, 3)).toBe(false);
+    });
+
+    test("pending submissions follow the attempt", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } }));
+      await store.insert(newMessage("o", { author: "orchestrator" }));
+      const b = (await store.insert(newMessage("b", { projectId: P2 }))).message;
+      expect(
+        (await store.pendingSubmissions()).map((x) => [
+          x.message.projectId,
+          x.message.id,
+          x.attempt,
+        ]),
+      ).toEqual([
+        [P1, a.id, 1],
+        [P2, b.id, 1],
+      ]);
+      expect((await store.pendingSubmissions(P2)).map((x) => x.message.id)).toEqual([b.id]);
+      await store.markSubmitted(P1, a.id, 1);
+      expect((await store.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([]);
+      await store.markHandedBack(P1, a.id, 2, new Date(5));
+      expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 2],
+      ]);
+      await store.markSubmitted(P1, a.id, 2);
+      await store.markSubmitted(P1, a.id, 1);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+    });
+
+    test("pending thread replies are the user messages in a thread", async () => {
+      await store.insert(newMessage("a"));
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.insert(
+        newMessage("o", { author: "orchestrator", thread: { kind: "change", id: C1 } }),
+      );
+      expect((await store.pendingThreadReplies()).map((m) => m.id)).toEqual([t.id]);
+    });
+
+    test("the conversation mapping is unique per project and counts wakes", async () => {
+      expect(await store.conversationOf(P1)).toBeUndefined();
+      expect(await store.recordWake(P1)).toBe(0);
+      expect(await store.saveConversation(P1, "conv-1")).toBe("conv-1");
+      expect(await store.saveConversation(P1, "conv-2")).toBe("conv-1");
+      expect(await store.saveConversation(P2, "conv-3")).toBe("conv-3");
+      expect(await store.recordWake(P1)).toBe(1);
+      expect(await store.recordWake(P1)).toBe(2);
+      expect(await store.conversationOf(P1)).toEqual({ conversationId: "conv-1", wakes: 2 });
+      expect(await store.conversationOf(P2)).toEqual({ conversationId: "conv-3", wakes: 0 });
+    });
+
+    test("own requests are remembered once", async () => {
+      expect(await store.isOwnRequest("rq1")).toBe(false);
+      await store.rememberOwnRequest("rq1");
+      await store.rememberOwnRequest("rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+      expect(await store.isOwnRequest("rq2")).toBe(false);
+    });
+  });
+}

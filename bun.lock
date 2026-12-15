@@ -20,6 +20,7 @@
         "@livespec/mcp": "workspace:*",
         "@livespec/mcp-library": "workspace:*",
         "@livespec/model-pools": "workspace:*",
+        "@livespec/orchestrator": "workspace:*",
         "@livespec/packs": "workspace:*",
         "@livespec/projects": "workspace:*",
         "@livespec/prompts": "workspace:*",
@@ -211,6 +212,18 @@
         "kysely": "0.29.9",
         "valibot": "1.6.0",
         "zod": "4.6.7",
+      },
+    },
+    "packages/orchestrator": {
+      "name": "@livespec/orchestrator",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/inputs": "workspace:*",
+        "@livespec/mcp": "workspace:*",
+        "@livespec/references": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/packs": {
@@ -478,6 +491,8 @@
     "@livespec/mcp-library": ["@livespec/mcp-library@workspace:packages/mcp-library"],
 
     "@livespec/model-pools": ["@livespec/model-pools@workspace:packages/model-pools"],
+
+    "@livespec/orchestrator": ["@livespec/orchestrator@workspace:packages/orchestrator"],
 
     "@livespec/packs": ["@livespec/packs@workspace:packages/packs"],
 

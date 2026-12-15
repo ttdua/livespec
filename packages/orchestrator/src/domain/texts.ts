@@ -1,0 +1,44 @@
+/** Texts written by the application. They carry ids, kinds and reasons only, never user text. */
+
+export type ModelUnavailableReason = "not-in-pool" | "unknown-provider" | "no-credential";
+
+export type RelayKind =
+  | "request-opened"
+  | "change-merged"
+  | "change-abandoned"
+  | "report-ready"
+  | "report-blocked"
+  | "report-failed";
+
+export type RelayFacts = Readonly<{
+  kind: RelayKind;
+  changeId?: string;
+  requestId?: string;
+  reportId?: string;
+}>;
+
+export function relayText(facts: RelayFacts): string {
+  const ids = [
+    facts.changeId === undefined ? undefined : `change ${facts.changeId}`,
+    facts.requestId === undefined ? undefined : `request ${facts.requestId}`,
+    facts.reportId === undefined ? undefined : `report ${facts.reportId}`,
+  ].filter((part) => part !== undefined);
+  return `Relay ${facts.kind}${ids.length === 0 ? "" : `: ${ids.join(", ")}`}.`;
+}
+
+export function noticeText(type: string, ids: Readonly<Record<string, string>>): string {
+  const parts = Object.entries(ids).map(([name, id]) => `${name} ${id}`);
+  return `Notice ${type}${parts.length === 0 ? "" : `: ${parts.join(", ")}`}.`;
+}
+
+const UNAVAILABLE: Readonly<Record<ModelUnavailableReason, string>> = {
+  "not-in-pool": "its model is not in the model pool",
+  "unknown-provider": "its model provider is unknown",
+  "no-credential": "its model provider has no credential",
+};
+
+export function unavailableText(reason: ModelUnavailableReason): string {
+  return `The orchestrator is unavailable: ${UNAVAILABLE[reason]}. Your messages are kept and handled once it is available.`;
+}
+
+export const runFailedText = "The orchestrator run failed. Your messages were answered without it.";

@@ -1,0 +1,33 @@
+import type { ProjectId } from "@livespec/contracts";
+import type { RoutingRecord } from "@livespec/inputs";
+import type { ChatMessage, NewChatMessage } from "./domain/message.ts";
+
+export type ChatEntry = Readonly<{ message: ChatMessage; routing?: RoutingRecord }>;
+export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
+
+export type Conversation = Readonly<{ conversationId: string; wakes: number }>;
+
+/** Storage of chat messages and the conversation bookkeeping. Messages are never changed or deleted. */
+export interface ChatStore {
+  /** `added` is `false` when the project already holds a message with `m.key`. */
+  insert(m: NewChatMessage): Promise<{ message: ChatMessage; added: boolean }>;
+  get(p: ProjectId, id: string): Promise<ChatMessage | undefined>;
+  /** Newest first, messages older than `beforeSeq` when given; references and widgets included. */
+  page(p: ProjectId, opts: { beforeSeq?: number; limit: number }): Promise<readonly ChatMessage[]>;
+  /** Raises the submitted attempt of a message; never lowers it. */
+  markSubmitted(p: ProjectId, id: string, attempt: number): Promise<void>;
+  markHandedBack(p: ProjectId, id: string, attempt: number, at: Date): Promise<void>;
+  /** True while the mark was made at `currentAttempt`; a redirect raises the attempt and so clears it. */
+  isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;
+  /** Top-level user messages not yet submitted at their attempt, oldest first. */
+  pendingSubmissions(p?: ProjectId): Promise<readonly { message: ChatMessage; attempt: number }[]>;
+  /** All user messages posted in a thread, oldest first; the service drops the ones already routed. */
+  pendingThreadReplies(): Promise<readonly ChatMessage[]>;
+  conversationOf(p: ProjectId): Promise<Conversation | undefined>;
+  /** Keeps the first conversation of a project; returns the stored id. */
+  saveConversation(p: ProjectId, conversationId: string): Promise<string>;
+  /** Counts one successful wake; returns the new count, 0 without a conversation. */
+  recordWake(p: ProjectId): Promise<number>;
+  rememberOwnRequest(requestId: string): Promise<void>;
+  isOwnRequest(requestId: string): Promise<boolean>;
+}
