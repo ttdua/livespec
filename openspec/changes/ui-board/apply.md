@@ -19,7 +19,7 @@
 ## Commits
 
 - **Range**: `02ba77e0..HEAD` on `ui-board` (HEAD is the commit that adds this receipt)
-- **Count**: 33, including lane merges and this receipt
+- **Count**: 35, including lane merges, this receipt and its update
 
 ---
 
@@ -53,6 +53,7 @@
 | 7 | `ui-board--task-7` | `934f776c..da8b53ca` | Approved after 3 fix rounds (live token redesign) | `229b0f2e` |
 | 8 | `ui-board--task-8` | `934f776c..7b044835` | Approved | `956e3537` |
 | Final review | sequential | `b7679011..15aa985d` | With fixes, then Ready to merge (scoped re-review) | n/a |
+| Follow-up (user-approved) | sequential | `a593fa88..11f02ac8` | `boardActionSchema` now validates the id shape (the same rule as `parseId`, strict object); 4 unit tests; board Playwright 11/11 and board journeys 14/14 re-run | n/a |
 
 ---
 
