@@ -137,7 +137,10 @@ describe("hand-back", () => {
       s.service.handBack(P1, m.id, "first"),
       s.service.handBack(P1, m.id, "second"),
     ]);
-    expect(results.map(code).toSorted()).toEqual(["not-attached", "ok"]);
+    expect(results.map(code).toSorted((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      "not-attached",
+      "ok",
+    ]);
     expect(s.conversation.submissions.filter((x) => x.attempt === 2)).toHaveLength(1);
   });
 
