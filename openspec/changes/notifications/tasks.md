@@ -57,8 +57,8 @@ Blocked by: 5, 6
 
 Blocked by: 5, 6
 
-- [ ] 8.1 `tests/journeys/notifications.journey.ts`: one journey per user scenario of the matrix in `plan.md`
-- [ ] 8.2 Record with `bun run test:journeys --workers 1` (model from the shell), replay with `bun run test:journeys:replay`, review and commit the new `.e2e/cache/` entries
+- [x] 8.1 `tests/journeys/notifications.journey.ts`: one journey per user scenario of the matrix in `plan.md`
+- [x] 8.2 Record with `bun run test:journeys --workers 1` (model from the shell), replay with `bun run test:journeys:replay`, review and commit the new `.e2e/cache/` entries
 
 ## 9. Full gate
 
