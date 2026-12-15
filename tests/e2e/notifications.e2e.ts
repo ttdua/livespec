@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stubNotification } from "./support/notification-stub.ts";
 import {
   newlyWaitingStatus,
   resetFixture,
@@ -13,49 +14,9 @@ interface Note {
   tag: string;
 }
 
-type Permission = "granted" | "denied" | "default" | "unsupported";
-
 test.beforeEach(async ({ page }) => {
   await resetFixture(page);
 });
-
-/** Replaces `Notification` (and the permissions query) with a recorder before the app loads. */
-async function stubNotification(page: Page, permission: Permission): Promise<void> {
-  await page.addInitScript((initial: Permission) => {
-    const w: Record<string, unknown> = Object.assign(window);
-    if (initial === "unsupported") {
-      Reflect.deleteProperty(window, "Notification");
-      return;
-    }
-    const notes: unknown[] = [];
-    w.__notes = notes;
-    const state = { permission: initial };
-    class FakeNotification {
-      static get permission() {
-        return state.permission;
-      }
-      static requestPermission() {
-        state.permission = "granted";
-        return Promise.resolve("granted");
-      }
-      title: string;
-      body: string;
-      tag: string;
-      onclick: (() => void) | null = null;
-      constructor(title: string, options?: { body?: string; tag?: string }) {
-        this.title = title;
-        this.body = options?.body ?? "";
-        this.tag = options?.tag ?? "";
-        notes.push(this);
-      }
-    }
-    Object.defineProperty(window, "Notification", { value: FakeNotification, configurable: true });
-    Object.defineProperty(navigator, "permissions", {
-      value: { query: () => Promise.reject(new Error("stubbed")) },
-      configurable: true,
-    });
-  }, permission);
-}
 
 const notes = (page: Page): Promise<Note[]> =>
   page.evaluate(() => {
@@ -97,7 +58,7 @@ test("Clicking a browser notification opens the dialog", async ({ page }) => {
     first?.onclick?.();
   });
   await expect.poll(() => new URL(page.url()).searchParams.getAll("d").at(-1)).toBe("request:r2");
-  expect(new URL(page.url()).searchParams.getAll("d")).toHaveLength(before + 1);
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("d").length).toBe(before + 1);
 });
 
 test("Asking for permission", async ({ page }) => {
@@ -110,21 +71,33 @@ test("Asking for permission", async ({ page }) => {
   await expect.poll(async () => (await notes(page)).map((n) => n.tag)).toEqual(["request:r3:1"]);
 });
 
+const feedRequests = (urls: string[]) => urls.filter((u) => u.includes("newlyWaiting"));
+
+test("Feed requests are observable with granted permission", async ({ page }) => {
+  await stubNotification(page, "granted");
+  const urls: string[] = [];
+  page.on("request", (r) => urls.push(r.url()));
+  const id = await seedProject(page);
+  await page.goto(`/projects/${id}`);
+  await expect.poll(() => feedRequests(urls).length).toBeGreaterThan(0);
+});
+
 for (const permission of ["denied", "default"] as const) {
   test(`No permission, no feed (${permission})`, async ({ page }) => {
     await stubNotification(page, permission);
     const urls: string[] = [];
     page.on("request", (r) => urls.push(r.url()));
     const id = await seedProject(page);
+    await seedWaitingRequest(page, row(id, "r4"));
     await page.goto(`/projects/${id}`);
     await expect(
-      page.getByText(
-        permission === "denied" ? "Notifications blocked by the browser" : "Turn on notifications",
-      ),
+      permission === "denied"
+        ? page.getByText("Notifications blocked by the browser")
+        : page.getByRole("button", { name: "Turn on notifications" }),
     ).toBeVisible();
-    await seedWaitingRequest(page, row(id, "r4"));
-    await page.waitForTimeout(1000);
-    expect(urls.filter((u) => u.includes("newlyWaiting"))).toEqual([]);
+    await expect(page.getByText("1 waiting for you")).toBeVisible();
+    await expect(page).toHaveTitle(/^\(1\) /);
+    expect(feedRequests(urls)).toEqual([]);
     expect(await notes(page)).toEqual([]);
   });
 }
@@ -133,6 +106,7 @@ test("No notification support", async ({ page }) => {
   await stubNotification(page, "unsupported");
   const id = await seedProject(page);
   await page.goto(`/projects/${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   for (const text of [
     "Turn on notifications",
     "Notifications on",

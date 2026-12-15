@@ -4,10 +4,10 @@ import {
   resetFixture,
   seedProject,
   seedWaitingRequest,
-  setAttention,
   setRelatedRows,
 } from "./support/fixture.ts";
-import { measureRequests } from "./support/request-count.ts";
+import { stubNotification } from "./support/notification-stub.ts";
+import { measureRequests, untilQuiet } from "./support/request-count.ts";
 
 const ID = "rc";
 
@@ -47,18 +47,25 @@ test("Waiting requests do not add calls", async ({ browser, page }) => {
         whyNow: `Why ${i}`,
       });
     }
-    await setAttention(page, id, count);
-    const { requests } = await measureRequests(browser, page, {
-      path: `/projects/${id}`,
-      ready: async (p) => {
-        await expect(p.getByText(`${count} waiting for you`)).toBeVisible();
-      },
-      serviceCalls: fixtureLoads,
-    });
-    return requests;
+    const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+    try {
+      await stubNotification(context, "granted");
+      const probe = await context.newPage();
+      const urls: string[] = [];
+      probe.on("request", (r) => {
+        if (r.url().includes("/_app/remote/")) urls.push(r.url());
+      });
+      await probe.goto(`/projects/${id}`);
+      await expect(probe).toHaveTitle(new RegExp(`^\\(${count}\\) `));
+      await expect(probe.getByText("Notifications on")).toBeVisible();
+      await untilQuiet(() => urls.length);
+      return { total: urls.length, feed: urls.filter((u) => u.includes("newlyWaiting")).length };
+    } finally {
+      await context.close();
+    }
   };
   const one = await measure(1);
   const ten = await measure(10);
-  expect(one).toBeGreaterThan(0);
-  expect(ten).toBe(one);
+  expect(one.feed).toBeGreaterThan(0);
+  expect(ten).toEqual(one);
 });

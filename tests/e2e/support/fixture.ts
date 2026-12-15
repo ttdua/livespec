@@ -416,19 +416,13 @@ export async function newlyWaitingStatus(page: Page, projectId: string): Promise
   return page.evaluate(
     async (call: { module: string; id: string }): Promise<number> => {
       const loaded: unknown = await import(call.module);
-      const fn: unknown =
-        typeof loaded === "object" && loaded !== null
-          ? Object.getOwnPropertyDescriptor(loaded, "newlyWaiting")?.value
-          : undefined;
+      const fn: unknown = Reflect.get(Object(loaded), "newlyWaiting");
       if (typeof fn !== "function") throw new Error("newlyWaiting is not exported");
       try {
         await Reflect.apply(fn, undefined, [call.id]);
         return 0;
       } catch (cause) {
-        const status: unknown =
-          typeof cause === "object" && cause !== null
-            ? Object.getOwnPropertyDescriptor(cause, "status")?.value
-            : undefined;
+        const status: unknown = Reflect.get(Object(cause), "status");
         return typeof status === "number" ? status : -1;
       }
     },
