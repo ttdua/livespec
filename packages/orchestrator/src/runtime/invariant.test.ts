@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  type FauxResponseStep,
+} from "@earendil-works/pi-ai/providers/faux";
+import { LiveDoc, type Conversation, type EntryRecord } from "@earendil-works/pi-durable";
+import { idOf } from "@livespec/contracts";
+import { routingAttempt } from "../domain/attempt.ts";
+import { NOT_ROUTED_REASON, RUN_FAILED_REASON, runFailedText } from "../domain/texts.ts";
+import { P1 } from "../testing/testbed.ts";
+import { setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
+import { ROUTE_NUDGE_ENTRY } from "./run-entries.ts";
+
+let kit: RuntimeKit | undefined;
+afterEach(async () => {
+  await kit?.dispose();
+  kit = undefined;
+});
+
+const answer = (text = "ok") => fauxAssistantMessage(text);
+const toolTurn = (name: string, args: Parameters<typeof fauxToolCall>[1]) =>
+  fauxAssistantMessage(fauxToolCall(name, args), { stopReason: "toolUse" });
+const routeReply = (messageId: string, quote: string) =>
+  toolTurn("route_message", {
+    messageId,
+    decision: "reply",
+    reason: "a question",
+    evidence: [quote],
+  });
+/** A provider error pi-durable does not retry, so the run fails at once. */
+const modelError = () =>
+  fauxAssistantMessage("", { stopReason: "error", errorMessage: "bad request" });
+
+/** Waits for the conversation to be idle and for the failures it left to be handled. */
+async function settled(k: RuntimeKit): Promise<Conversation> {
+  const c = await k.runtime.conversationFor(P1);
+  await c.waitForIdle(ctx);
+  await k.runtime.settled();
+  return c;
+}
+
+async function entries(c: Conversation): Promise<readonly EntryRecord[]> {
+  return (await c.entries({ order: "ascending" }, 500, undefined, ctx)).items;
+}
+
+async function routingOf(k: RuntimeKit, messageId: string) {
+  const found = await k.routing.get(P1, messageId);
+  if (!found.ok) throw new Error(`no routing for ${messageId}`);
+  return found.value;
+}
+
+async function orchestratorTexts(k: RuntimeKit): Promise<string[]> {
+  const page = await k.chat.page(P1, { limit: 50 });
+  return page.filter((m) => m.author === "orchestrator").map((m) => m.text);
+}
+
+describe("routing invariant", () => {
+  test("Model routes the message", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([routeReply("msg-1", "hello"), answer("done")]);
+    await kit.post("hello there", "k1");
+    const c = await settled(kit);
+    const record = await routingOf(kit, "msg-1");
+    expect(record.current.decision).toBe("reply");
+    expect(record.reason).toBe("a question");
+    expect(record.redirects).toEqual([]);
+    expect(kit.model.faux.state.callCount).toBe(2);
+    expect((await entries(c)).some((e) => e.kind === ROUTE_NUDGE_ENTRY)).toBe(false);
+  });
+
+  test("Model forgets to route", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([answer("first"), answer("second")]);
+    await kit.post("hello there", "k1");
+    const c = await settled(kit);
+    const nudges = (await entries(c)).filter((e) => e.kind === ROUTE_NUDGE_ENTRY);
+    expect(nudges.map((e) => e.data)).toEqual([{ messageIds: ["msg-1"] }]);
+    expect(kit.model.faux.state.callCount).toBe(2);
+    const record = await routingOf(kit, "msg-1");
+    expect(record.current.decision).toBe("reply");
+    expect(record.reason).toBe(NOT_ROUTED_REASON);
+    expect(await orchestratorTexts(kit)).toEqual([]);
+  });
+
+  test("Run fails", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([routeReply("msg-1", "one"), answer(), modelError()]);
+    await kit.post("one", "k1");
+    await settled(kit);
+    await kit.post("two", "k2");
+    await settled(kit);
+    const record = await routingOf(kit, "msg-2");
+    expect(record.current.decision).toBe("reply");
+    expect(record.reason).toBe(RUN_FAILED_REASON);
+    expect((await routingOf(kit, "msg-1")).reason).toBe("a question");
+    expect(await orchestratorTexts(kit)).toEqual([runFailedText]);
+  });
+
+  test("the watcher routes a failed run as it ends, without a drain", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([modelError()]);
+    await kit.post("two", "k2");
+    await (await kit.runtime.conversationFor(P1)).waitForIdle(ctx);
+    const k = kit;
+    const deadline = Date.now() + 2000;
+    while (!(await k.routing.get(P1, "msg-1")).ok && Date.now() < deadline) {
+      await Bun.sleep(10);
+    }
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+  });
+
+  test("Run fails, then the reopened runtime routes its messages once", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([modelError()]);
+    // The process stops before the failure is handled: both app writes fail.
+    const { routeFallback, postOrchestratorMessage } = k.linked;
+    const crash = async () => Promise.reject(new Error("stopped"));
+    Object.assign(k.linked, { routeFallback: crash, postOrchestratorMessage: crash });
+    await k.post("two", "k2");
+    await settled(k);
+    expect((await k.routing.get(P1, "msg-1")).ok).toBe(false);
+    Object.assign(k.linked, { routeFallback, postOrchestratorMessage });
+
+    await k.reopen();
+    await k.runtime.settled();
+    await k.reopen();
+    await k.runtime.settled();
+    const record = await routingOf(k, "msg-1");
+    expect(record.reason).toBe(RUN_FAILED_REASON);
+    expect(record.redirects).toEqual([]);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+  });
+
+  test("Steered message behind a failed run is not failed", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("second", "k2");
+        return modelError();
+      },
+      routeReply("msg-2", "second"),
+      answer("done"),
+    ]);
+    await k.post("first", "k1");
+    await settled(k);
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    const second = await routingOf(k, "msg-2");
+    expect(second.reason).toBe("a question");
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+  });
+
+  test("Handed-back message left unrouted", async () => {
+    kit = await setupRuntime();
+    kit.model.faux.setResponses([answer("first"), answer("second")]);
+    const c1 = kit.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const stored = await kit.chat.insert({
+      projectId: P1,
+      author: "user",
+      text: "fix the cap",
+      references: [],
+      widgets: [],
+      key: "k1",
+      at: new Date(1000),
+    });
+    const id = stored.message.id;
+    await kit.chat.markSubmitted(P1, id, 1);
+    await kit.routing.record({
+      projectId: P1,
+      messageId: id,
+      routing: { decision: "attach", changeId: c1 },
+      reason: "r",
+      evidence: ["fix the cap"],
+    });
+    const handed = await kit.linked.handBack(P1, id, "not for this change");
+    expect(handed.ok).toBe(true);
+    await settled(kit);
+    const record = await routingOf(kit, id);
+    expect(record.routing).toMatchObject({ decision: "attach", changeId: idOf("change", "c1") });
+    expect(record.redirects.map((r) => r.decision)).toEqual(["reply"]);
+    expect(await kit.chat.isHandedBack(P1, id, routingAttempt(record))).toBe(false);
+  });
+
+  test("Turn limit", async () => {
+    kit = await setupRuntime();
+    const loop: FauxResponseStep[] = Array.from({ length: 25 }, () => toolTurn("get_status", {}));
+    kit.model.faux.setResponses(loop);
+    await kit.post("keep going", "k1");
+    const c = await settled(kit);
+    expect(kit.model.faux.state.callCount).toBe(20);
+    const live = await kit.runtime.harness.snapshot(LiveDoc, c.id, ctx);
+    expect(live?.runFailure?.reason).toBe("turn_limit");
+    expect((await routingOf(kit, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    expect(await orchestratorTexts(kit)).toEqual([runFailedText]);
+  });
+});

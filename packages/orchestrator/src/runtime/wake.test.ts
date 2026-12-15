@@ -93,7 +93,7 @@ describe("model and effort", () => {
 
 describe("waking on user messages", () => {
   test("Idle conversation starts a run", async () => {
-    kit = await setupRuntime({ script: answers(1) });
+    kit = await setupRuntime({ script: answers(2) });
     const posted = await kit.post("Please look at @[c1](ref:chg/c1@1)", "k1");
     const c = await conversationOf(kit);
     const list = await entries(c);
@@ -121,6 +121,8 @@ describe("waking on user messages", () => {
         second = (await k.post("second", "k2")).id;
         return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
       },
+      // An answer that leaves messages unrouted gets one nudge; a second answer ends the run.
+      fauxAssistantMessage("done"),
       fauxAssistantMessage("done"),
     ]);
     const first = await k.post("first", "k1");
@@ -129,7 +131,7 @@ describe("waking on user messages", () => {
       { messageId: first.id, attempt: 1 },
       { messageId: second, attempt: 1 },
     ]);
-    expect(k.model.faux.state.callCount).toBe(2);
+    expect(k.model.faux.state.callCount).toBe(3);
     const records = await c.commit(
       async (tx) => [
         await tx.submissionByRequest(c.id, chatRequestId(P1, first.id, 1)),

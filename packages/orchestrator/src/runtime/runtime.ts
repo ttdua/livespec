@@ -10,6 +10,9 @@ import { livespecExtension } from "./extension.ts";
 import { openOrchestratorHarness } from "./harness.ts";
 import type { OrchestratorModelSource } from "./model-source.ts";
 import { orchestratorPrompt } from "./prompt.ts";
+import { reconcileFailures } from "./reconcile.ts";
+import { routingHooks } from "./routing-hooks.ts";
+import { createRunWatch, type RunWatch } from "./run-watch.ts";
 import { bridgeTools } from "./tool-bridge.ts";
 import { createWake } from "./wake.ts";
 
@@ -31,13 +34,21 @@ export type OrchestratorRuntimeDeps = Readonly<{
 export type OrchestratorRuntime = Readonly<{
   /** Closes the harness, then its storage. */
   close(): Promise<void>;
+  /** Watches every project conversation and routes the messages of runs that failed meanwhile. */
+  reconcile(): Promise<void>;
 }>;
 
 /** The conversation port parts the runtime implements so far (relays and notices follow). */
 export type RuntimeConversation = Pick<ConversationPort, "submitMessage">;
 
 /** What later runtime parts and tests build on; not for the composition root. */
-export type RuntimeCore = Conversations & Readonly<{ harness: Harness; registry: RegistryReader }>;
+export type RuntimeCore = Conversations &
+  Readonly<{
+    harness: Harness;
+    registry: RegistryReader;
+    /** Resolves once every run failure seen so far is handled (tests and shutdown). */
+    settled(): Promise<void>;
+  }>;
 
 /**
  * Opens the harness on its own file and composes the runtime parts over it. The tools are
@@ -46,9 +57,11 @@ export type RuntimeCore = Conversations & Readonly<{ harness: Harness; registry:
 export async function openOrchestratorRuntime(
   deps: OrchestratorRuntimeDeps,
 ): Promise<OrchestratorRuntime & RuntimeCore & RuntimeConversation> {
+  const routing = routingHooks(deps);
   const extension = livespecExtension({
     prompt: orchestratorPrompt(),
     tools: bridgeTools({ registry: deps.registry, calls: deps.calls }),
+    ...routing,
   });
   const opened = await openOrchestratorHarness({
     piDbPath: deps.piDbPath,
@@ -56,11 +69,19 @@ export async function openOrchestratorRuntime(
     extension,
     logger: deps.logger,
   });
-  const conversations = createConversations({
-    harness: opened.harness,
-    chat: deps.chat,
-    extension,
-  });
+  const runWatch = createRunWatch({ ...deps, harness: opened.harness });
+  const conversations = watchedConversations(
+    createConversations({ harness: opened.harness, chat: deps.chat, extension }),
+    runWatch,
+  );
+  const reconcile = () => reconcileFailures({ ...deps, harness: opened.harness, runWatch });
+  try {
+    await reconcile();
+  } catch (error) {
+    await runWatch.close();
+    await opened.close();
+    throw error;
+  }
   const wake = createWake({
     source: deps.source,
     projects: deps.projects,
@@ -75,6 +96,22 @@ export async function openOrchestratorRuntime(
     harness: opened.harness,
     registry: opened.registry,
     conversationFor: conversations.conversationFor,
-    close: opened.close,
+    reconcile,
+    settled: runWatch.drain,
+    async close() {
+      await runWatch.close();
+      await opened.close();
+    },
+  };
+}
+
+/** Every conversation handed out is watched for failed runs. */
+function watchedConversations(inner: Conversations, runWatch: RunWatch): Conversations {
+  return {
+    async conversationFor(projectId) {
+      const conversation = await inner.conversationFor(projectId);
+      await runWatch.watch(conversation.id, projectId);
+      return conversation;
+    },
   };
 }
