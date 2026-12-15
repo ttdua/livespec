@@ -10,6 +10,6 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add the `two-reviews` pack source to `apps/web/src/lib/features/dev-fixture/server/fixture-pack.ts`, `installPack` to `BoardSeedPorts` (`board-seed-steps.ts`, `board-seed-ports.ts`), and the `two-reviews` board scenario (`board-seed.ts`, `BOARD_SCENARIOS` in `dev-fixture/schemas/seed.ts`, the `BoardScenario` unions in `tests/journeys/support/seed.ts` and `tests/e2e/support/fixture.ts`) with one change in `review-1` and one in `review-2`; cover it in `tests/web/dev-fixture/board-seed.test.ts` (design D4)
-- [ ] 2.2 Add the journey `Changes list groups / Two phases of one kind are two groups` to `tests/journeys/board-changes.journey.ts`, record it (`bun run test:journeys --workers 1`) and commit any new `.e2e/cache/` entries; confirm the full `bun run test:journeys:replay` passes, including `settings-pack.journey.ts` run after the new journey (the `two-reviews` pack stays installed in the shared dev store)
-- [ ] 2.3 Run `bun run check`
+- [x] 2.1 Add the `two-reviews` pack source to `apps/web/src/lib/features/dev-fixture/server/fixture-pack.ts`, `installPack` to `BoardSeedPorts` (`board-seed-steps.ts`, `board-seed-ports.ts`), and the `two-reviews` board scenario (`board-seed.ts`, `BOARD_SCENARIOS` in `dev-fixture/schemas/seed.ts`, the `BoardScenario` unions in `tests/journeys/support/seed.ts` and `tests/e2e/support/fixture.ts`) with one change in `review-1` and one in `review-2`; cover it in `tests/web/dev-fixture/board-seed.test.ts` (design D4)
+- [x] 2.2 Add the journey `Changes list groups / Two phases of one kind are two groups` to `tests/journeys/board-changes.journey.ts`, record it (`bun run test:journeys --workers 1`) and commit any new `.e2e/cache/` entries; confirm the full `bun run test:journeys:replay` passes, including `settings-pack.journey.ts` run after the new journey (the `two-reviews` pack stays installed in the shared dev store)
+- [x] 2.3 Run `bun run check`
