@@ -20,7 +20,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Extend the watched events in `apps/web/src/lib/features/shell/server/attention.service.ts` to `request.opened`, `request.revised`, `request.changes-requested`, `request.answered`, `request.withdrawn`; test "Badge drops when a request stops waiting" in `tests/web/shell/attention.service.test.ts`
+- [x] 3.1 Extend the watched events in `apps/web/src/lib/features/shell/server/attention.service.ts` to `request.opened`, `request.revised`, `request.changes-requested`, `request.answered`, `request.withdrawn`; test "Badge drops when a request stops waiting" in `tests/web/shell/attention.service.test.ts`
 
 ## 4. Composition wiring
 
