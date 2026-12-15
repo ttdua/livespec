@@ -17,14 +17,9 @@ type Source = ShapingDetail["sources"][number];
 type Related = ShapingDetail["related"][number];
 
 function sourceLabel(s: Source): string {
-  switch (s.kind) {
-    case "issue":
-      return `#${s.number} ${s.title}`;
-    case "message":
-      return `message ${s.messageId}`;
-    default:
-      return s.ref;
-  }
+  if (s.kind === "issue") return `#${s.number} ${s.title}`;
+  if (s.kind === "message") return `message ${s.messageId}`;
+  return s.ref;
 }
 
 /** The tags of all sources, each once, in order of first appearance. */
