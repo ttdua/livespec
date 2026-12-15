@@ -23,13 +23,13 @@
 ## Commits
 
 - **Range**: `bd3066f4..HEAD` (`bd3066f4` is the step 0 artifacts commit on `change/notifications`; HEAD is this receipt's commit)
-- **Count**: `27` before this receipt, plus the receipt commit
+- **Count**: `28` including this receipt commit
 
 ---
 
 ## Tasks
 
-- **Completed**: `24 of 24` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `23 of 23` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
 
 Fresh validation at `4a933fff`: `bun run check` (5916 pass, 0 fail; typecheck, lint, format, build OK) was run at `ce8545d5`; after the final fix wave, the fixer ran unit tests (574 pass), typecheck, lint, format, `bun run test:e2e` (113 passed) and `bun run test:journeys:replay` (105 passed, 139 replayed). macOS smoke: the real `osascript` script with `--` and an ask starting with `-e` shows the dialog; the give-up path prints `button returned:, gave up:true`. Not exercised: a human clicking `Open`, Linux `notify-send` against real daemons.
