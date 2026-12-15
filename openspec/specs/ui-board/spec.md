@@ -1,0 +1,153 @@
+# ui-board Specification
+
+## Purpose
+
+Defines the project board: the Changes list grouped by phase (Not started, the phase kinds, Closed with Shipped or Abandoned) and the Shapings list grouped by status, the row content and order, Start and Pause from a row, live updates through one per-project stamp, and its remote functions and request budget.
+
+## Requirements
+
+### Requirement: Changes list groups
+The Changes view at `/projects/<id>` SHALL list every change of the project in groups, in this order:
+1. `Not started`: changes that are not started.
+2. One group per phase kind in flow order: `Define` (`specify`), `Plan`, `Build`, `Review` and `Ship`. Each holds the started, open changes whose current phase has that kind.
+3. `Closed`: every merged or abandoned change.
+
+There SHALL be no separate group for changes without a spec delta.
+
+#### Scenario: Groups in flow order
+- **WHEN** the user opens the Changes view of a project with a not-started change, a change in `build`, a change in `define` and a merged change
+- **THEN** the groups shown are `Not started (1)`, `Define (1)`, `Build (1)` and `Closed (1)` in that order
+
+#### Scenario: A change without a spec delta stays in its phase group
+- **WHEN** the user opens the Changes view and a started change with no spec delta is in phase `build`
+- **THEN** it is listed in the `Build` group
+
+### Requirement: Board group display
+On both board views, a group with no row MUST NOT be shown, and each group header SHALL show its label and row count. `Closed`, `Approved` and `Declined` SHALL be folded by default and every other group open. The board MUST NOT offer drag and drop or any way to move a row between groups. An empty view SHALL say "No changes yet." or "No Shapings yet.".
+
+#### Scenario: Empty groups are hidden
+- **WHEN** the user opens the Changes view of a project whose only changes are in `define` and `build`
+- **THEN** only the groups `Define` and `Build` are shown
+
+#### Scenario: Closed is folded
+- **WHEN** the user opens the Changes view of a project with a merged change `old-cache`
+- **THEN** the `Closed (1)` group is folded and `old-cache` is not visible until the user unfolds `Closed`
+
+### Requirement: Closed outcome
+Each row in the `Closed` group SHALL show its outcome: `Shipped` for a merged change and `Abandoned` for an abandoned change. The outcome does not change the row order.
+
+#### Scenario: Shipped and abandoned are told apart
+- **WHEN** the user unfolds `Closed` in a project with merged change `old-cache` and abandoned change `dead-end`
+- **THEN** the row of `old-cache` shows `Shipped` and the row of `dead-end` shows `Abandoned`
+
+### Requirement: Shapings list groups
+The Shapings view at `/projects/<id>/shapings` SHALL list every Shaping of the project in groups by derived status, in this order: `Waiting for you` (`waiting-for-you`), `Investigating`, `Discussing`, `Queued`, `Approved`, `Declined`.
+
+#### Scenario: Shapings grouped by status
+- **WHEN** the user opens the Shapings view of a project with an investigating Shaping, a Shaping in review and a declined Shaping
+- **THEN** the groups shown are `Waiting for you (1)`, `Investigating (1)` and `Declined (1)` in that order, and `Declined` is folded
+
+### Requirement: Board row content
+Every row SHALL show, in one row: a dot labelled "Waiting for you" when its status is `waiting-for-you` (no dot otherwise), its name, its references, one status line, and the time since its last update. A Shaping row SHALL show the Shaping title, its sources as references (`#<n>` for an issue, `chat` for a message, the reference text otherwise) and its status as the status line.
+
+#### Scenario: Shaping row
+- **WHEN** the user opens the Shapings view and investigating Shaping `Rate limits` has issue source #12 and a chat message source
+- **THEN** its row shows no dot, `Rate limits`, `#12`, `chat` and the status `investigating`
+
+### Requirement: Change row details
+A change row SHALL show the change name, the issue numbers covered by the change in the Shapings that created or amended it (none for a change outside any Shaping), and a status line that lists every status reason of the change with its detail.
+
+#### Scenario: Row shows every reason
+- **WHEN** the user opens the Changes view and a started, paused change `auth-refresh` covering issue #15 has an open request "Define gate to review" and an external wait "CI running"
+- **THEN** its row shows the waiting dot, `auth-refresh`, `#15` and a status line with the open request, `paused` and the external wait
+
+### Requirement: Time since the last update
+A row SHALL show the time since its last update: `just now` under 1 minute, else whole minutes rounded down as `<n>m` under 60 minutes, else whole hours rounded down as `<n>h` under 24 hours, else whole days rounded down as `<n>d`. The shown time SHALL advance while the view stays open, without a request to the server.
+
+#### Scenario: Time advances without a request
+- **WHEN** a change's latest timeline row is 59 minutes old when the Changes view opens, and the view stays open for 1 more minute
+- **THEN** its row first shows `59m`, then `1h`, and no remote request is made for the clock
+
+### Requirement: Board row links
+A row SHALL link to its page: `/projects/<id>/changes/<change id>` for a change and `/projects/<id>/shapings/<shaping id>` for a Shaping. Until those pages exist, they SHALL show a placeholder.
+
+#### Scenario: Row opens the change page
+- **WHEN** the user clicks the row of change `auth-refresh`
+- **THEN** the URL becomes `/projects/<id>/changes/<id of auth-refresh>`
+
+### Requirement: Board row order
+Within every group, rows whose status is `waiting-for-you` SHALL come first, then rows by most recent update first, then by name.
+
+#### Scenario: Waiting rows come first
+- **WHEN** the user opens the Changes view of a project with started changes in `Define`: `alpha` updated first, `beta` updated second and waiting for the user, `gamma` updated last
+- **THEN** the `Define` group lists `beta`, `gamma`, `alpha` in that order
+
+### Requirement: Start from the board
+A row whose change has status `ready` SHALL offer `Start`. Clicking it SHALL start the change as the user and show the row as `Starting…` until the board refreshes. A refusal SHALL show its message on the row and keep the row as it was. Rows that are not `ready` MUST NOT offer `Start`.
+
+#### Scenario: User starts a ready change
+- **WHEN** the user clicks `Start` on not-started change `per-ip-cap` with no dependency, in a project on the bundled pack
+- **THEN** `per-ip-cap` leaves `Not started` and appears in `Define`, without a page reload
+
+#### Scenario: Blocked change offers no Start
+- **WHEN** the user opens the Changes view and not-started change `audit-log` depends on an unmerged change in a project with `dependencyBlock` `start`
+- **THEN** the row of `audit-log` shows `blocked` with the dependency reason and offers no `Start`
+
+#### Scenario: Refused start keeps the row
+- **WHEN** a Start from the board is refused with `pack-not-installed`
+- **THEN** the row shows the refusal message and stays in `Not started`
+
+### Requirement: Pause from the board
+A row whose change is started, open and not paused SHALL offer `Pause`, whatever its status. Clicking it SHALL pause the change as the user and show the row as `Pausing…` until the board refreshes. Paused, not-started and closed rows MUST NOT offer `Pause`. The board MUST NOT offer Resume or any other lifecycle action.
+
+#### Scenario: User pauses a running change
+- **WHEN** the user clicks `Pause` on started change `search-index`
+- **THEN** the status line of `search-index` lists `paused`, and the row no longer offers `Pause`
+
+#### Scenario: A waiting change can be paused
+- **WHEN** the user opens the Changes view and started change `auth-refresh` waits for the user
+- **THEN** its row offers `Pause` and no `Start`
+
+### Requirement: Board updates live
+While a board view is open, its rows SHALL update without a reload or polling after any event of the project of these types: `change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished` and `unit.attempt-finished`.
+
+#### Scenario: New waiting reason appears live
+- **WHEN** the Changes view is open and a request for change `auth-refresh` is opened on the server
+- **THEN** the row of `auth-refresh` gains the waiting dot and moves to the top of its group without a reload
+
+#### Scenario: Created change appears live
+- **WHEN** the Changes view is open and a change is created in the project on the server
+- **THEN** it appears in `Not started` without a reload
+
+### Requirement: Board read
+The board SHALL read through one `query` `getBoard(projectId)`. It returns every change row and every Shaping row of the project, already grouped and ordered, with their reasons, references, outcome, update times and allowed actions, and the versions it was read at. It SHALL be built from a fixed number of service reads, with no read per row. An unknown or malformed project id SHALL give a 404 "Project not found".
+
+#### Scenario: One and twenty rows
+- **WHEN** the Changes view and then the Shapings view are rendered for a project with 1 change and 1 Shaping, and again for a project with 20 changes and 20 Shapings
+- **THEN** each view makes the same number of remote requests for both projects
+
+#### Scenario: Unknown project
+- **WHEN** `getBoard` is called with an id that is not a project
+- **THEN** it fails with 404 "Project not found"
+
+### Requirement: Board actions
+`Start` and `Pause` SHALL be `command`s taking a project id and a change id, validated by a Valibot schema. A change that is not in that project MUST be refused with 404. A refusal of the lifecycle service SHALL fail with status 409 and its message. Each command SHALL refresh `getBoard(projectId)` and reconnect `watchBoard(projectId)` in the same request, and the client SHALL apply an optimistic override to the clicked row only.
+
+#### Scenario: Change of another project
+- **WHEN** `Start` is called with a project id and the id of a change of another project
+- **THEN** it fails with 404 and the change is not started
+
+#### Scenario: Single-flight refresh
+- **WHEN** `Pause` is called from the board on a started change
+- **THEN** the board shows the paused row after the command's response, with no separate `getBoard` request
+
+### Requirement: Board live stream
+The board SHALL hold one `query.live` per project, `watchBoard(projectId)`, which yields a short token and yields a new token after every event listed in "Board updates live". The view SHALL refresh `getBoard` when the token shows the board is stale. The stream MUST NOT stream rows, MUST ignore other projects' events, MUST resolve its services from the app scope, MUST stay open while idle and MUST stop listening when the client disconnects.
+
+#### Scenario: Other project ignored
+- **WHEN** a change event of another project is published while the board is open
+- **THEN** the open board is not read again
+
+#### Scenario: Disconnect releases the subscription
+- **WHEN** the client of a `watchBoard` stream disconnects
+- **THEN** the stream's event subscriptions are removed
