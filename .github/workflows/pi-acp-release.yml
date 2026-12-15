@@ -139,6 +139,7 @@ jobs:
             x86_64-apple-darwin) goos=darwin goarch=amd64 ;;
             x86_64-unknown-linux-musl) goos=linux goarch=amd64 ;;
             aarch64-unknown-linux-musl) goos=linux goarch=arm64 ;;
+            *) echo "unknown target ${{ matrix.target }}"; exit 1 ;;
           esac
           mkdir bridge
           (cd crates/pi-acp/pig-bridge \
