@@ -257,6 +257,23 @@ describe("request answers", () => {
     expect((await unitNamed("form"))?.status).not.toBe("stuck");
   });
 
+  test("a continue answer for a unit no longer stuck does not restart the budget", async () => {
+    await stuckForm();
+    const stuckId = h.requests.stuck[0]!.id;
+    // An edit amendment restarts the unit between the gather and the decision.
+    const of = h.limits.of.bind(h.limits);
+    h.limits.of = async (changeId) => {
+      const [unit] = await h.repo().units(CHANGE);
+      await h.repo().putUnits([{ ...unit!, budgetFrom: 77 }]);
+      return of(changeId);
+    };
+    const versions = h.unitsChanged().length;
+    await publish(answered(stuckId, "continue"));
+    const form = await h.repo().units(CHANGE);
+    expect(form[0]?.budgetFrom).toBe(77);
+    expect(h.unitsChanged()).toHaveLength(versions);
+  });
+
   test("stop and a withdrawal keep the unit stuck", async () => {
     await stuckForm();
     const stuckId = h.requests.stuck[0]!.id;

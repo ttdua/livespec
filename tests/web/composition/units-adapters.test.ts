@@ -587,6 +587,41 @@ describe("VerifyRuns", () => {
     expect(await pending).toMatchObject({ outcome: "cannot-run", reason: "cancelled" });
   });
 
+  test("a rejecting cancel is logged with the run id and does not reject the run", async () => {
+    const r = runner(async () => ok(runOf({ state: "running" })));
+    r.runner.cancel = async () => {
+      throw new Error("cancel down");
+    };
+    const warns: { msg: string; fields?: unknown }[] = [];
+    const logger = {
+      ...noopLogger,
+      warn: (msg: string, fields?: unknown) => void warns.push({ msg, fields }),
+    };
+    const runs = verifyRunsOf({
+      refs,
+      runner: r.runner,
+      units: noUnits,
+      knownSecrets: () => [],
+      logger,
+    });
+    const controller = new AbortController();
+    const pending = runs.run({
+      projectId: P1,
+      changeId: C1,
+      target: { kind: "change" },
+      command: "c",
+      signal: controller.signal,
+    });
+    await Bun.sleep(0);
+    controller.abort();
+    await Bun.sleep(0);
+    r.finish(runOf({ outcome: "cannot-run", reason: "cancelled", outputTail: "" }));
+    expect(await pending).toMatchObject({ outcome: "cannot-run", reason: "cancelled" });
+    expect(warns).toEqual([
+      { msg: "verify run cancel failed", fields: { runId: RUN, errorName: "Error" } },
+    ]);
+  });
+
   test("startBase starts a base run; busy counts as started, other refusals reject", async () => {
     const busy = runner(async () => err(domainError("busy", "busy")));
     const runs = verifyRunsOf({

@@ -112,6 +112,27 @@ describe("requestAmendment", () => {
     expect(h.requests.amendments).toEqual([]);
   });
 
+  test("a refusal after the request opened warns once about the orphaned request", async () => {
+    await planInBuild(h, "form");
+    const open = h.requests.openAmendment.bind(h.requests);
+    h.requests.openAmendment = async (req) => {
+      const opened = await open(req);
+      // Another pending amendment of the unit lands before the decision: the decide refuses.
+      const other = {
+        ...edit,
+        id: "other",
+        changeId: CHANGE,
+        requestId: opened.ok ? opened.value : "x",
+      };
+      await h.repo().putAmendment({ ...other, state: "pending" } as never);
+      return opened;
+    };
+    expect(await ask(edit)).toMatchObject({ ok: false, error: { code: "invalid-amendment" } });
+    const warns = h.logger.logs.filter((l) => l.fields?.["code"] === "amendment-request-orphaned");
+    expect(warns).toHaveLength(1);
+    expect(warns[0]?.fields).toMatchObject({ changeId: CHANGE });
+  });
+
   test("a missed phase-entered event locks the plan first", async () => {
     must(await h.service.writePlan(CHANGE, [rawUnit("form")], { actor: "agent" }));
     h.setPhase("build");

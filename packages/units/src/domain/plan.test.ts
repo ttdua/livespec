@@ -37,6 +37,10 @@ const value = <T>(r: { ok: boolean; value?: T; error?: unknown }): T => {
 };
 
 describe("decideWritePlan", () => {
+  test("a unit without a digest throws", () => {
+    expect(() => write([planned("form")], { digests: new Map() })).toThrow(/no digest/);
+  });
+
   test("Plan written in plan", () => {
     const d = value(write([planned("form"), planned("api")]));
     expect(d.units.map((u) => u.id)).toEqual([idOf("unit", "n1"), idOf("unit", "n2")]);

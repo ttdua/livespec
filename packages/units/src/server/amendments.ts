@@ -104,23 +104,20 @@ export async function requestAmendment(
   }
   await lockIfMissed(deps, changeId);
   const r = parsed.value;
+  let opened: RequestId | undefined;
   const committed = await runPlain(deps, changeId, {
     name: "requestAmendment",
-    gather: (state) => gatherRequest(deps, changeId, r, ctx, state),
+    gather: async (state) => {
+      const g = await gatherRequest(deps, changeId, r, ctx, state);
+      if (g.ok) opened = g.value.requestId;
+      return g;
+    },
     decide: (state, g) => {
       const decision = decideRequestAmendment(
         { ...g.f, plan: state.plan, units: state.units, amendments: state.amendments },
         r,
         { amendmentId: g.key, requestId: g.requestId },
       );
-      if (!decision.ok) {
-        // The request was opened while gathering; a later refusal leaves it without an amendment.
-        deps.logger.warn("units amendment request orphaned", {
-          changeId,
-          requestId: g.requestId,
-          code: "amendment-request-orphaned",
-        });
-      }
       return decided(decision, (d) => {
         const amendment = d.amendments[0];
         if (!amendment) throw new Error("an amendment decision stored no amendment");
@@ -128,6 +125,15 @@ export async function requestAmendment(
       });
     },
   });
+  if (!committed.ok && opened !== undefined) {
+    // The request was opened while gathering; a refusal after that leaves it without an
+    // amendment. Logged here, once, because a lost plan version decides the command twice.
+    deps.logger.warn("units amendment request orphaned", {
+      changeId,
+      requestId: opened,
+      code: "amendment-request-orphaned",
+    });
+  }
   return committed.ok ? ok(committed.value.value) : committed;
 }
 
