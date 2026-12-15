@@ -3,6 +3,7 @@ import { decideOpen } from "../domain/open.ts";
 import {
   decideAddSources,
   decideRecordFindings,
+  decideRecordProgress,
   decideRecordRelated,
   freshSources,
   toFindings,
@@ -146,6 +147,17 @@ export const recordFindings = <DB extends ShapingsDb>(
       write: (r) => r.addFindings(rows.map((row) => ({ ...row, shapingId: id }))),
     });
   });
+
+export const recordProgress = <DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  span: Span,
+  id: ShapingId,
+  text: string,
+  actor: Actor,
+) =>
+  runCommand(deps, span, id, actor, async ({ f }, before) =>
+    prepared(decideRecordProgress(before, text, f), {}),
+  );
 
 async function coverable<DB extends ShapingsDb>(ctx: UnitCtx<DB>, id: ShapingId) {
   const numbers = new Set<number>();
