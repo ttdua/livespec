@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Failing tests: argument parsing in `crates/pi-acp/src/main.rs` (`--runtime pig`, `--runtime=pig`, default `pi`, missing value, unknown value exit 2), and `tests/initialize.rs` cases for PiG found through `PI_ACP_PIG_BIN`, PiG missing (`-32001` naming `pig` and `PI_ACP_PIG_BIN`, even when `PI_ACP_PI_BIN` is valid), PiG too old (`-32004` naming `pig`) (spec pi-acp › Runtime selection; › Initialize and pi discovery)
-- [ ] 2.2 Add a `Runtime` enum (new `src/runtime_kind.rs` or inside `discovery.rs`) holding binary name, bin and candidate variables, well-known directories, display name and install hint; thread it from `main.rs` through `Adapter::new` and `discovery::resolve_*`; update `help_text()` and the README discovery section (design D1, D2)
-- [ ] 2.3 Use the runtime's display name in runtime errors (`src/runtime.rs` `the pi process closed …`) and add `tests/session_launch.rs` case "PiG exits at startup" with a fake that exits at once (spec pi-acp › Runtime selection › PiG exits at startup)
-- [ ] 2.4 `tests/session_launch.rs`: `--runtime pig` spawns the fake runtime (the `fake-pi` binary reached through `PI_ACP_PIG_BIN`) with `--mode rpc`, `--session-id`, and `--exclude-tools edit,write,ask_user_question` without `-e` (spec pi-acp › Runtime selection › PiG runtime; › PiG reviewer has no write tools on the wire)
+- [x] 2.1 Failing tests: argument parsing in `crates/pi-acp/src/main.rs` (`--runtime pig`, `--runtime=pig`, default `pi`, missing value, unknown value exit 2), and `tests/initialize.rs` cases for PiG found through `PI_ACP_PIG_BIN`, PiG missing (`-32001` naming `pig` and `PI_ACP_PIG_BIN`, even when `PI_ACP_PI_BIN` is valid), PiG too old (`-32004` naming `pig`) (spec pi-acp › Runtime selection; › Initialize and pi discovery)
+- [x] 2.2 Add a `Runtime` enum (new `src/runtime_kind.rs` or inside `discovery.rs`) holding binary name, bin and candidate variables, well-known directories, display name and install hint; thread it from `main.rs` through `Adapter::new` and `discovery::resolve_*`; update `help_text()` and the README discovery section (design D1, D2)
+- [x] 2.3 Use the runtime's display name in runtime errors (`src/runtime.rs` `the pi process closed …`) and add `tests/session_launch.rs` case "PiG exits at startup" with a fake that exits at once (spec pi-acp › Runtime selection › PiG exits at startup)
+- [x] 2.4 `tests/session_launch.rs`: `--runtime pig` spawns the fake runtime (the `fake-pi` binary reached through `PI_ACP_PIG_BIN`) with `--mode rpc`, `--session-id`, and `--exclude-tools edit,write,ask_user_question` without `-e` (spec pi-acp › Runtime selection › PiG runtime; › PiG reviewer has no write tools on the wire)
 
 ## 3. pi-acp Go bridge delivery
 
