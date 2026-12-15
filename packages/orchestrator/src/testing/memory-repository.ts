@@ -73,6 +73,19 @@ export function inMemoryChatStore(): ChatStore {
         )
         .map((s) => ({ message: s.message, attempt: attemptOf(s) }));
     },
+    async submittedMessages(p) {
+      return all()
+        .filter(([project]) => project === p)
+        .flatMap(([, list]) => list)
+        .filter(
+          (s) =>
+            s.message.author === "user" &&
+            s.message.thread === undefined &&
+            s.submitted > 0 &&
+            s.submitted >= attemptOf(s),
+        )
+        .map((s) => ({ id: s.message.id, attempt: attemptOf(s) }));
+    },
     async pendingThreadReplies() {
       return all()
         .flatMap(([, list]) => list)

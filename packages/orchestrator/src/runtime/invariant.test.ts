@@ -134,6 +134,82 @@ describe("routing invariant", () => {
     expect(await orchestratorTexts(k)).toEqual([runFailedText]);
   });
 
+  test("a fallback that fails once is retried in the same process", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([modelError()]);
+    const { routeFallback } = k.linked;
+    let failures = 1;
+    Object.assign(k.linked, {
+      routeFallback: async (...args: Parameters<typeof routeFallback>) => {
+        if (failures-- > 0) throw new Error("transient");
+        return routeFallback(...args);
+      },
+    });
+    await k.post("two", "k2");
+    await settled(k);
+    await k.runtime.settled();
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+  });
+
+  test("Message of a failed run is routed after a restart though later runs answered", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("second", "k2");
+        return modelError();
+      },
+      routeReply("msg-2", "second"),
+      answer("done"),
+      routeReply("msg-3", "third"),
+      answer("done"),
+    ]);
+    // The process stops before the in-process fallback finishes: its app writes fail.
+    const { routeFallback, postOrchestratorMessage } = k.linked;
+    const crash = async () => Promise.reject(new Error("stopped"));
+    Object.assign(k.linked, { routeFallback: crash, postOrchestratorMessage: crash });
+    await k.post("first", "k1");
+    await settled(k);
+    // A later run replaces the failure the next open would have read.
+    await k.post("third", "k3");
+    const c = await settled(k);
+    expect((await k.runtime.harness.snapshot(LiveDoc, c.id, ctx))?.runFailure).toBeUndefined();
+    expect((await k.routing.get(P1, "msg-1")).ok).toBe(false);
+    Object.assign(k.linked, { routeFallback, postOrchestratorMessage });
+
+    await k.reopen();
+    await k.runtime.settled();
+    expect((await routingOf(k, "msg-1")).reason).toBe(RUN_FAILED_REASON);
+    expect((await routingOf(k, "msg-2")).reason).toBe("a question");
+    expect((await routingOf(k, "msg-3")).reason).toBe("a question");
+    expect(await orchestratorTexts(k)).toEqual([runFailedText]);
+  });
+
+  test("reconcile leaves the messages of a live run to that run", async () => {
+    kit = await setupRuntime();
+    const k = kit;
+    const gate = Promise.withResolvers<undefined>();
+    const reached = Promise.withResolvers<undefined>();
+    k.model.faux.setResponses([
+      async () => {
+        reached.resolve(undefined);
+        await gate.promise;
+        return routeReply("msg-1", "hello");
+      },
+      answer("done"),
+    ]);
+    await k.post("hello", "k1");
+    await reached.promise;
+    await k.runtime.reconcile();
+    expect((await k.routing.get(P1, "msg-1")).ok).toBe(false);
+    gate.resolve(undefined);
+    await settled(k);
+    expect((await routingOf(k, "msg-1")).reason).toBe("a question");
+    expect(await orchestratorTexts(k)).toEqual([]);
+  });
+
   test("Steered message behind a failed run is not failed", async () => {
     kit = await setupRuntime();
     const k = kit;
@@ -177,7 +253,8 @@ describe("routing invariant", () => {
     });
     const handed = await kit.linked.handBack(P1, id, "not for this change");
     expect(handed.ok).toBe(true);
-    await settled(kit);
+    const c = await settled(kit);
+    expect((await entries(c)).filter((e) => e.kind === ROUTE_NUDGE_ENTRY)).toHaveLength(1);
     const record = await routingOf(kit, id);
     expect(record.routing).toMatchObject({ decision: "attach", changeId: idOf("change", "c1") });
     expect(record.redirects.map((r) => r.decision)).toEqual(["reply"]);

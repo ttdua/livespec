@@ -34,7 +34,10 @@ export type RunWatch = Readonly<{
     projectId: ProjectId,
     failure: RunFailure,
   ): Promise<void>;
-  /** Handles the current failure of every watched conversation and waits for all handling. */
+  /**
+   * Handles the current failure of every watched conversation and waits for all handling,
+   * retrying a failure whose handling failed before.
+   */
   drain(): Promise<void>;
   /** Stops every watch and waits for the failures being handled. */
   close(): Promise<void>;
@@ -68,6 +71,7 @@ export function createRunWatch(deps: RunWatchDeps): RunWatch {
     { projectId: ProjectId; observation?: Observation<unknown> }
   >();
   const lastFailure = new Map<ConversationId, { taskId: number; done: Promise<void> }>();
+  let closed = false;
 
   async function fallback(c: ConversationId, projectId: ProjectId, failure: RunFailure) {
     const handled = await failedRunMessages(deps.harness, failure);
@@ -103,9 +107,12 @@ export function createRunWatch(deps: RunWatchDeps): RunWatch {
   }
 
   function handleFailure(c: ConversationId, projectId: ProjectId, failure: RunFailure) {
+    if (closed) return Promise.resolve();
     const last = lastFailure.get(c);
     if (last?.taskId === failure.taskId) return last.done;
     const done = fallback(c, projectId, failure).catch((error: unknown) => {
+      // Forget the failure so the next drain, observer call or open retries it.
+      if (lastFailure.get(c)?.taskId === failure.taskId) lastFailure.delete(c);
       deps.logger.error("orchestrator run failure not routed", {
         projectId,
         code: error instanceof Error ? error.name : "unknown",
@@ -135,7 +142,10 @@ export function createRunWatch(deps: RunWatchDeps): RunWatch {
       },
       ctx,
     );
-    if (observation === undefined) return;
+    if (observation === undefined) {
+      watches.delete(c);
+      return;
+    }
     entry.observation = observation;
     seen(observation.value.runFailure);
   }
@@ -153,6 +163,7 @@ export function createRunWatch(deps: RunWatchDeps): RunWatch {
     handleFailure,
     drain,
     async close() {
+      closed = true;
       for (const w of watches.values()) w.observation?.detach();
       watches.clear();
       await Promise.all([...lastFailure.values()].map((f) => f.done));

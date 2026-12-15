@@ -154,6 +154,21 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       }));
     },
 
+    async submittedMessages(p) {
+      const rows = await db
+        .selectFrom("orchestrator_chat_messages")
+        .select(["id", "submitted_attempt", "handed_back_attempt"])
+        .where("project_id", "=", p)
+        .where("author", "=", "user")
+        .where("thread_kind", "is", null)
+        .where("submitted_attempt", ">", 0)
+        .orderBy("seq")
+        .execute();
+      return rows
+        .filter((r) => r.submitted_attempt >= (r.handed_back_attempt ?? 1))
+        .map((r) => ({ id: r.id, attempt: r.handed_back_attempt ?? 1 }));
+    },
+
     async pendingThreadReplies() {
       const rows = await db
         .selectFrom("orchestrator_chat_messages")

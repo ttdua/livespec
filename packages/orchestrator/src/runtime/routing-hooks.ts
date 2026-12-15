@@ -40,7 +40,8 @@ async function projectOf(api: HookApi, context: Context): Promise<ProjectId | un
 
 /**
  * Writes the nudge entry and asks pi-durable to continue the run with the nudge text. The entry
- * is the marker a later yield of the run reads, so a run is nudged once per message.
+ * is the marker a later yield of the run reads, so a run is nudged once per message. The marker
+ * is written even when pi-durable drops the continuation because a user message was queued.
  */
 function routeNudgeTask() {
   return defineTask<Unrouted, { phase: "nudge" }, YieldDecision>({

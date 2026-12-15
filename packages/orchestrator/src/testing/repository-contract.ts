@@ -139,6 +139,28 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.pendingSubmissions(P1)).toEqual([]);
     });
 
+    test("submitted messages are top-level user messages submitted at their attempt", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      const b = (await store.insert(newMessage("b"))).message;
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.insert(newMessage("o", { author: "orchestrator" }));
+      const other = (await store.insert(newMessage("x", { projectId: P2 }))).message;
+      for (const m of [a, b, t]) await store.markSubmitted(P1, m.id, 1);
+      await store.markSubmitted(P2, other.id, 1);
+      expect(await store.submittedMessages(P1)).toEqual([
+        { id: a.id, attempt: 1 },
+        { id: b.id, attempt: 1 },
+      ]);
+      await store.markHandedBack(P1, a.id, 2, new Date(5));
+      expect(await store.submittedMessages(P1)).toEqual([{ id: b.id, attempt: 1 }]);
+      await store.markSubmitted(P1, a.id, 2);
+      expect(await store.submittedMessages(P1)).toEqual([
+        { id: a.id, attempt: 2 },
+        { id: b.id, attempt: 1 },
+      ]);
+    });
+
     test("pending thread replies are the user messages in a thread", async () => {
       await store.insert(newMessage("a"));
       const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))

@@ -25,6 +25,8 @@ export interface ChatStore {
   isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;
   /** Top-level user messages not yet submitted at their attempt, oldest first. */
   pendingSubmissions(p?: ProjectId): Promise<readonly { message: ChatMessage; attempt: number }[]>;
+  /** Top-level user messages submitted at their current attempt, oldest first. */
+  submittedMessages(p: ProjectId): Promise<readonly { id: string; attempt: number }[]>;
   /** All user messages posted in a thread, oldest first; the service drops the ones already routed. */
   pendingThreadReplies(): Promise<readonly ChatMessage[]>;
   conversationOf(p: ProjectId): Promise<Conversation | undefined>;
