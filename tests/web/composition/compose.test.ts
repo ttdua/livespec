@@ -647,7 +647,7 @@ describe("composeApp", () => {
     ),
   };
 
-  // The work brief migration is newer than the shapings and requests tables, so older directories lack it.
+  // The work brief (202612240000) and effort trigger (202612250000) migrations are newer than the shapings and requests tables, so older directories lack them.
   const sessionsBeforeBrief = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(

@@ -1,3 +1,4 @@
+import type { EffortTriggerKind } from "../domain/triggers.ts";
 import {
   idOf,
   type Effort,
@@ -71,7 +72,8 @@ export function sessionRecord(o: SessionOptions = {}): DecisionRecord {
 export type MilestoneOptions = {
   readonly mode?: ProjectMode;
   readonly sessionId: string;
-  readonly kind?: "phase" | "gate" | "answer";
+  readonly kind?: EffortTriggerKind;
+  readonly triggers?: readonly { kind: EffortTriggerKind; id: string }[];
   readonly entry?: string;
   readonly score?: number;
   readonly level?: Effort;
@@ -86,10 +88,13 @@ export function milestoneRecord(o: MilestoneOptions): DecisionRecord {
     id,
     projectId: PROJECT,
     sessionId: idOf("session", o.sessionId),
-    milestoneId: id,
     kind: "effort",
     mode,
-    milestoneKind: o.kind ?? "gate",
+    ...(o.triggers === undefined
+      ? { triggers: [{ kind: o.kind ?? "gate", id }] }
+      : o.triggers.length === 0
+        ? {}
+        : { triggers: o.triggers }),
     requestId: id,
     occurredAt: o.at ?? nextInstant(),
     entry: o.entry ?? "A",

@@ -30,10 +30,11 @@ export function memoryDeciderStore(): DeciderStore {
   const stateKey = (t: Pick<TuningState, "parameter" | "mode">) =>
     JSON.stringify([t.parameter, t.mode]);
 
-  const milestoneKey = (r: Pick<DecisionRecord, "sessionId" | "milestoneId">) =>
-    r.sessionId === undefined || r.milestoneId === undefined
-      ? undefined
-      : JSON.stringify([r.sessionId, r.milestoneId]);
+  /** The `(session, trigger)` keys a record holds; none without a session. */
+  const triggerKeys = (r: Pick<DecisionRecord, "sessionId" | "triggers">): string[] =>
+    r.sessionId === undefined
+      ? []
+      : (r.triggers ?? []).map((t) => JSON.stringify([r.sessionId, t.id]));
 
   return {
     async listEntries() {
@@ -96,19 +97,29 @@ export function memoryDeciderStore(): DeciderStore {
       policy ??= copy(POLICY_SEED);
     },
     async insertDecision(r) {
-      const key = milestoneKey(r);
+      const own = triggerKeys(r);
+      const keys = new Set(own);
       const taken =
+        keys.size < own.length ||
         decisions.some((d) => d.id === r.id) ||
-        (key !== undefined && decisions.some((d) => milestoneKey(d) === key));
+        decisions.some((d) => triggerKeys(d).some((k) => keys.has(k)));
       if (taken) return err(domainError("decision-exists", `decision ${r.id} already recorded`));
       decisions.push(copy(r));
       return ok(undefined);
     },
-    async findDecisionByMilestone(sessionId, milestoneId) {
-      const found = decisions.find(
-        (d) => d.sessionId === sessionId && d.milestoneId === milestoneId,
+    async findDecisionsByTriggers(sessionId, ids) {
+      const wanted = new Set(ids);
+      const hits = decisions.filter(
+        (d) => d.sessionId === sessionId && d.triggers?.some((t) => wanted.has(t.id)),
       );
-      return found === undefined ? undefined : copy(found);
+      const decided = new Set(
+        hits.flatMap((d) => (d.triggers ?? []).map((t) => t.id).filter((id) => wanted.has(id))),
+      );
+      // Stable sort: ties on time keep insertion order, the last one is the latest.
+      const latest = hits
+        .toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+        .at(-1);
+      return latest === undefined ? { decided } : { latest: copy(latest), decided };
     },
     async listDecisions(changeId: ChangeId) {
       const rows = decisions.filter((d) => d.changeId === changeId);

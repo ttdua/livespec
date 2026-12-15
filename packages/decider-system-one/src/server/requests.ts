@@ -9,11 +9,12 @@ import { offerableEfforts } from "../domain/offered.ts";
 import type { DecisionContext } from "./types.ts";
 
 /** The decider-facing context string: target mix of the mode and the risk signals. */
-export function contextString(ctx: DecisionContext): string {
+export function contextString(ctx: DecisionContext, withTriggers = false): string {
   return encodeDeciderContext({
     targetMix: MODE_TARGETS[ctx.mode],
     riskSignals: ctx.riskSignals,
     reviewerIndependence: ctx.reviewerIndependence ?? false,
+    triggers: withTriggers ? ctx.triggers.map((t) => ({ kind: t.kind, text: t.text })) : [],
   });
 }
 
@@ -37,6 +38,6 @@ export function effortRequestFor(
   return {
     ...req,
     offeredEfforts: offerableEfforts(ctx.supportedEfforts),
-    context: contextString(ctx),
+    context: contextString(ctx, true),
   };
 }

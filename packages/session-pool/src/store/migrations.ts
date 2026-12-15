@@ -70,5 +70,17 @@ export const sessionsMigrations: ModuleMigrations = {
         await sql`alter table sessions add column brief text`.execute(trx);
       },
     },
+    "202612250000_sessions_effort_triggers": {
+      up: async (trx) => {
+        await sql`alter table session_milestones rename to session_effort_triggers`.execute(trx);
+        await sql`
+          alter table session_effort_triggers rename column milestone_id to trigger_id
+        `.execute(trx);
+        await sql`drop index session_milestones_session`.execute(trx);
+        await sql`
+          create index session_effort_triggers_session on session_effort_triggers (session_id)
+        `.execute(trx);
+      },
+    },
   },
 };

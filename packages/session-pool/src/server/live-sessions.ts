@@ -1,4 +1,16 @@
 import type { SessionId } from "@livespec/contracts";
+import type { StoredTrigger } from "../store/index.ts";
+import type { Asked } from "./effort-ask.ts";
+
+/** The claim of one session on its undecided triggers; the promise covers only the decider call. */
+export type EffortBatch = {
+  readonly decision: Promise<{
+    readonly triggers: readonly StoredTrigger[];
+    readonly asked: Asked;
+  }>;
+  /** Set by whoever applies the decision first; the other skips. */
+  applied: boolean;
+};
 
 /** What the pool remembers about one watched session between its updates. */
 export type LiveSession = {
@@ -14,6 +26,8 @@ export type LiveSession = {
   lastCacheRead: number | undefined;
   /** An effort change was sent and the next turn has not ended yet. */
   effortChanged: boolean;
+  /** The running effort batch of the session, if any. */
+  effortBatch: EffortBatch | undefined;
 };
 
 /** The only owner of the in-memory map of watched sessions. */
@@ -38,6 +52,7 @@ export function createLiveSessions(): LiveSessions {
         lastRowTurn: undefined,
         lastCacheRead: undefined,
         effortChanged: false,
+        effortBatch: undefined,
       };
       sessions.set(s, live);
       return live;

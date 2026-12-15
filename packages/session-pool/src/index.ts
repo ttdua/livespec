@@ -7,14 +7,15 @@ export * from "./domain/session.ts";
 export * from "./domain/stop-reason.ts";
 export * from "./domain/usage-map.ts";
 export * from "./domain/values.ts";
+export * from "./trigger-ref.ts";
 export type {
   LaunchFacts,
-  MilestoneOutcome,
+  TriggerOutcome,
   NewSession,
   SessionRecord,
   SessionRepository,
   StatePatch,
-  StoredMilestone,
+  StoredTrigger,
 } from "./store/records.ts";
 export type { KnownRuntime } from "./domain/runtimes.ts";
 export type { SessionsTables } from "./store/schema.ts";

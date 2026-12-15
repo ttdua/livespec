@@ -9,6 +9,7 @@ import type {
 } from "@livespec/contracts";
 import type { ModelRule } from "@livespec/decider";
 import type { EffortParameters } from "./effort-params.ts";
+import type { EffortTriggerKind } from "./triggers.ts";
 import type { TierParameters } from "./tier-params.ts";
 
 /** How the decider path got its tier. */
@@ -34,14 +35,13 @@ export type DecisionRecord = {
   readonly projectId: ProjectId;
   readonly changeId?: ChangeId;
   readonly sessionId?: SessionId;
-  readonly milestoneId?: string;
   readonly kind: DecisionKind;
   /** The project mode the decision was made in; absent for build-mode and scoring records. */
   readonly mode?: ProjectMode;
   /** The session role; set on session records only. */
   readonly role?: SessionRole;
-  /** The milestone kind; set on effort records only. */
-  readonly milestoneKind?: "phase" | "gate" | "answer";
+  /** The triggers an effort decision answered, in order; set on effort records only. */
+  readonly triggers?: readonly { readonly kind: EffortTriggerKind; readonly id: string }[];
   readonly requestId: string;
   readonly occurredAt: Date;
   /** An entry id or `"rules"`. */

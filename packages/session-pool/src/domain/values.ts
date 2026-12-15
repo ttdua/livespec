@@ -15,8 +15,6 @@ export type SessionSubject =
   | { readonly kind: "shaping"; readonly id: ShapingId }
   | { readonly kind: "change"; readonly id: ChangeId };
 
-export type Milestone = { readonly kind: "phase" | "gate" | "answer"; readonly id: string };
-
 export const ACTIVITY_KINDS = ["message", "tool-call", "warning", "permission", "effort"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 

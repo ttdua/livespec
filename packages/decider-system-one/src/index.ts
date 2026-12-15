@@ -10,6 +10,13 @@ export {
 export type { EffortParameters } from "./domain/effort-params.ts";
 export type { DecisionKind, DecisionRecord } from "./domain/records.ts";
 export {
+  EFFORT_TRIGGER_KINDS,
+  MILESTONE_KINDS,
+  isMilestoneKind,
+  type EffortTrigger,
+  type EffortTriggerKind,
+} from "./domain/triggers.ts";
+export {
   decodeDeciderContext,
   encodeDeciderContext,
   type DeciderContext,

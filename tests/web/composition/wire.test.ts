@@ -264,7 +264,7 @@ describe("wireApp", () => {
         supportedEfforts: ["low", "high"],
         sessionKind: "main",
         breaksCache: false,
-        milestone: { kind: "phase", id: "m-1" },
+        triggers: [{ kind: "phase", id: "m-1", text: "" }],
         current: "low",
         highest: "high",
       },

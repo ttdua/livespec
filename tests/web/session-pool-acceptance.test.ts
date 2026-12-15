@@ -230,9 +230,9 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     expect(levelSets()).toBe(before);
     const decisions = await app
       .resolve(StoreToken)
-      .selectFrom("decider_decisions")
-      .select(["kind", "milestone_id"])
+      .selectFrom("decider_decision_triggers")
+      .select(["kind", "trigger_id"])
       .execute();
-    expect(decisions.filter((d) => d.milestone_id === "gate-1")).toEqual([]);
+    expect(decisions.filter((d) => d.trigger_id === "gate-1")).toEqual([]);
   }, 20_000);
 });

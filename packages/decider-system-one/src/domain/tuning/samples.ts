@@ -1,3 +1,4 @@
+import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import { RUBRIC_VERSION } from "../rubric.ts";
 import type { DecisionRecord } from "../records.ts";
@@ -64,7 +65,7 @@ function segmentSamples(sessionId: string, milestones: readonly DecisionRecord[]
   const firstPerSegment = new Map<number, EffortSample>();
   let segment = 0;
   for (const r of milestones.toSorted(byTime)) {
-    if (r.milestoneKind === "phase") segment += 1;
+    if (r.triggers?.some((t) => t.kind === "phase") === true) segment += 1;
     const score = scoredEffort(r);
     if (score === undefined || firstPerSegment.has(segment)) continue;
     firstPerSegment.set(segment, { score, sessionId, segment, at: r.occurredAt });
@@ -101,7 +102,7 @@ export function effortSamples(
     window,
   );
   const milestonesOf = Map.groupBy(
-    records.filter((r) => r.kind === "effort" && r.sessionId !== undefined),
+    records.filter((r) => isTriggered(r) && r.sessionId !== undefined),
     (r) => r.sessionId,
   );
   const samples = sessions

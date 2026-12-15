@@ -14,10 +14,11 @@ function baseDraft({
     projectId: ctx.projectId,
     ...(ctx.changeId === undefined ? {} : { changeId: ctx.changeId }),
     ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
-    ...(ctx.milestone === undefined ? {} : { milestoneId: ctx.milestone.id }),
     kind: "effort",
     mode: ctx.mode,
-    ...(ctx.milestone === undefined ? {} : { milestoneKind: ctx.milestone.kind }),
+    ...(ctx.triggers.length === 0
+      ? {}
+      : { triggers: ctx.triggers.map((t) => ({ kind: t.kind, id: t.id })) }),
     requestId,
   };
 }
@@ -63,7 +64,7 @@ export function ruledDraft(
   };
 }
 
-/** The outcome a recorded decision stands for (a repeated milestone id). */
+/** The outcome a recorded decision stands for (a repeated trigger id). */
 export function outcomeOfRecord(record: DecisionRecord): DecisionOutcome<EffortChoice> {
   const effort = record.effort;
   if (effort === undefined) throw new Error(`effort record ${record.id} has no effort payload`);

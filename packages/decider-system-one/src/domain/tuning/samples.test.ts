@@ -135,3 +135,23 @@ test("the first scored milestone of a segment is kept when an earlier one is a r
   ];
   expect(effortSamples(records, 500).map((s) => s.score)).toEqual([1.1]);
 });
+
+test("Chat decision counts as a trigger decision", () => {
+  const session = sessionRecord({ sessionId: "x", effortScore: 0.2 });
+  const chat = milestoneRecord({ sessionId: "x", kind: "chat", score: 1.1 });
+  expect(effortSamples([session, chat], 500).map((s) => s.score)).toEqual([1.1]);
+});
+
+test("Batch with a phase trigger starts a segment", () => {
+  const session = sessionRecord({ sessionId: "x" });
+  const first = milestoneRecord({ sessionId: "x", kind: "chat", score: 0.9 });
+  const batch = milestoneRecord({
+    sessionId: "x",
+    triggers: [
+      { kind: "phase", id: "p1" },
+      { kind: "chat", id: "c1" },
+    ],
+    score: 1.6,
+  });
+  expect(effortSamples([session, first, batch], 500).map((s) => s.score)).toEqual([0.9, 1.6]);
+});

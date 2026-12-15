@@ -199,4 +199,24 @@ describe("recovery", () => {
     await until(async () => (await stateOf(next, id)) !== "running");
     expect(await stateOf(next, id)).toBe("idle");
   });
+
+  test("Undecided trigger after a restart", async () => {
+    const { bed, id } = await started();
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    const input = await enqueueOk(bed, id, "instruction", "ci broke", {
+      kind: "ci-failed",
+      id: "ci:1",
+    });
+    expect((await bed.repo.triggerOf(input.id))?.outcome).toBeNull();
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    await until(() => next.port.delivered(id).length === 1);
+    const before = (await next.repo.find(id))?.effort;
+    const target = before === "xhigh" ? "low" : "xhigh";
+    next.decider.answerNext("effort", { effort: target, reason: "ci" });
+    next.port.emit(id, { kind: "tool-call", name: "t", status: "completed" });
+    await until(async () => (await next.repo.triggerOf(input.id))?.outcome === "changed");
+    expect((await next.repo.find(id))?.effort).toBe(target);
+  });
 });

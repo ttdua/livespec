@@ -5,10 +5,12 @@ import * as v from "valibot";
 import type { DeciderEntry } from "../domain/entry.ts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionKind, DecisionRecord, SessionTierRule } from "../domain/records.ts";
+import { EFFORT_TRIGGER_KINDS } from "../domain/triggers.ts";
 import type { TierParameters } from "../domain/tier-params.ts";
 import type {
   DeciderEntriesTable,
   DecisionsTable,
+  DecisionTriggersTable,
   EffortParamsTable,
   TierParamsTable,
 } from "./schema.ts";
@@ -89,10 +91,9 @@ const tierJson = v.strictObject({
   modelProbabilities: v.exactOptional(v.array(finite)),
 });
 
-const MILESTONE_KINDS = ["phase", "gate", "answer"] as const;
 const modeColumn = v.nullable(v.picklist(PROJECT_MODES, "not a project mode"));
 const roleColumn = v.nullable(v.picklist(SESSION_ROLES, "not a session role"));
-const milestoneKindColumn = v.nullable(v.picklist(MILESTONE_KINDS, "not a milestone kind"));
+const triggerKindColumn = v.picklist(EFFORT_TRIGGER_KINDS, "not a trigger kind");
 
 const countColumn = v.nullable(finite);
 
@@ -157,7 +158,10 @@ export function parseStoredTierParameters(row: TierParamsTable): TierParameters 
 }
 
 /** Parses a stored decision row; throws `corrupt decision <id>: …` on the first defect. */
-export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
+export function parseStoredDecision(
+  row: DecisionsTable,
+  storedTriggers: readonly DecisionTriggersTable[],
+): DecisionRecord {
   const owner = `decision ${row.id}`;
   const occurredAt = new Date(row.occurred_at);
   if (Number.isNaN(occurredAt.getTime())) throw corrupt(owner, ["occurredAt: must be an ISO date"]);
@@ -167,10 +171,11 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
   if (!mode.success) throw corrupt(owner, describeIssues(mode.issues, "mode: "));
   const role = v.safeParse(roleColumn, row.role);
   if (!role.success) throw corrupt(owner, describeIssues(role.issues, "role: "));
-  const milestoneKind = v.safeParse(milestoneKindColumn, row.milestone_kind);
-  if (!milestoneKind.success) {
-    throw corrupt(owner, describeIssues(milestoneKind.issues, "milestoneKind: "));
-  }
+  const triggers = storedTriggers.map((t) => {
+    const parsed = v.safeParse(triggerKindColumn, t.kind);
+    if (!parsed.success) throw corrupt(owner, describeIssues(parsed.issues, "triggers: "));
+    return { kind: parsed.output, id: t.trigger_id };
+  });
   const rubricVersion = v.safeParse(countColumn, row.rubric_version);
   if (!rubricVersion.success) {
     throw corrupt(owner, describeIssues(rubricVersion.issues, "rubricVersion: "));
@@ -186,11 +191,10 @@ export function parseStoredDecision(row: DecisionsTable): DecisionRecord {
     projectId: storedId("project", owner, row.project_id),
     ...(row.change_id === null ? {} : { changeId: storedId("change", owner, row.change_id) }),
     ...(row.session_id === null ? {} : { sessionId: storedId("session", owner, row.session_id) }),
-    ...(row.milestone_id === null ? {} : { milestoneId: row.milestone_id }),
     kind: kind.output,
     ...(mode.output === null ? {} : { mode: mode.output }),
     ...(role.output === null ? {} : { role: role.output }),
-    ...(milestoneKind.output === null ? {} : { milestoneKind: milestoneKind.output }),
+    ...(triggers.length === 0 ? {} : { triggers }),
     requestId: row.request_id,
     occurredAt,
     entry: row.entry,
