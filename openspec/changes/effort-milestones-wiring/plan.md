@@ -99,6 +99,7 @@
 | `requestInputsOf` (`composition/requests-adapters.ts`) | modified | `(queue: Pick<InputQueue, "enqueue">, pool: () => Pick<SessionPool, "enqueue">) => RequestInputs` | no |
 : bundled → `addyosmani/agent-skills`; git (https or ssh) → last two segments of the URL path split on `/` or `:`, `.git` stripped; otherwise or folder → `local/<pack name>`; every char outside `[A-Za-z0-9._-]` in a segment → `-` | no |
 | `AppAdapters.phaseEntries` (`composition/wire.ts`) | new optional | `phaseEntries?: PhaseEntries` (test override; absent → `phaseEntriesOf`) | no |
+| `createMaterialiser` lost-race rule (`packages/skills/src/adapters/materialiser.ts`) | modified (deviation, Task 3) | a rename failing with `EACCES` while `<root>/v/<hash>` exists is a lost race, like `EEXIST`/`ENOTEMPTY`. Reason: phase entries materialise several pack skills; on macOS a rename onto an already locked winner folder fails with `EACCES`, so the second skill of a hash failed. Covered by `materialiser.test.ts` "a rename onto a locked winner folder returns the existing path" | no |
 
 ---
 
