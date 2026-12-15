@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Create `crates/pi-acp/pig-bridge/` (`go.mod` module `github.com/ttdua/livespec/crates/pi-acp/pig-bridge`, `go 1.26`, require `github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5`, committed `go.sum`) with a failing `servers_test.go` for the server-file reader: valid list, malformed JSON, malformed entry, missing file, file deleted after read (spec pi-acp › PiG MCP server file › Server file removed after loading)
-- [ ] 1.2 Implement `main.go`: read `PI_ACP_MCP_SERVERS_FILE`, delete the file, register each entry with `RegisterMcpServer`, report bad input on stderr, `sdk.New("pi-acp-pig-bridge")`, `Run()` (design D3); keep the reader a pure function so the tests need no PiG
-- [ ] 1.3 `gofmt -l`, `go vet ./...`, `go test ./...` pass; `CGO_ENABLED=0 go build -trimpath` succeeds for darwin/arm64, darwin/amd64, linux/amd64, linux/arm64
+- [x] 1.1 Create `crates/pi-acp/pig-bridge/` (`go.mod` module `github.com/ttdua/livespec/crates/pi-acp/pig-bridge`, `go 1.26`, require `github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5`, committed `go.sum`) with a failing `servers_test.go` for the server-file reader: valid list, malformed JSON, malformed entry, missing file, file deleted after read (spec pi-acp › PiG MCP server file › Server file removed after loading)
+- [x] 1.2 Implement `main.go`: read `PI_ACP_MCP_SERVERS_FILE`, delete the file, register each entry with `RegisterMcpServer`, report bad input on stderr, `sdk.New("pi-acp-pig-bridge")`, `Run()` (design D3); keep the reader a pure function so the tests need no PiG
+- [x] 1.3 `gofmt -l`, `go vet ./...`, `go test ./...` pass; `CGO_ENABLED=0 go build -trimpath` succeeds for darwin/arm64, darwin/amd64, linux/amd64, linux/arm64
 
 ## 2. pi-acp runtime selection and discovery
 
