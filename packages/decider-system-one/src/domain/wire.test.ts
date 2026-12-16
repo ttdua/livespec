@@ -10,6 +10,7 @@ import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
 import { MODE_TARGETS, RISK_SIGNAL_MEANINGS } from "@livespec/decider";
 import { encodeDeciderContext } from "./context.ts";
 import { SESSION_RUBRIC } from "./rubric.ts";
+import type { ModelQuestion } from "./model-question.ts";
 import { fromAnswers, toQuestions } from "./wire.ts";
 import { defined } from "../testing/defined.ts";
 
@@ -279,6 +280,9 @@ describe("toQuestions", () => {
       tier: "broad",
       scores: { backend: 0.8 },
       costPerMTokens: 3,
+      scoresSource: null,
+      fit: 0.8,
+      efforts: null,
     });
   });
 
@@ -604,5 +608,153 @@ describe("fromAnswers", () => {
   test("answers not an object", () => {
     const r = fromAnswers("effort", effort, null);
     expect(!r.ok && r.error.code).toBe("invalid-answer");
+  });
+});
+
+const modelOf = (r: SessionDecisionRequest): ModelQuestion =>
+  toQuestions("session", r).questions["model"] as ModelQuestion;
+const candidatesOf = (r: SessionDecisionRequest) =>
+  toQuestions("session", r).state["candidates"] as Record<string, unknown>[];
+
+describe("session model question facts", () => {
+  test("Candidate facts are sent", () => {
+    const r: SessionDecisionRequest = {
+      ...session,
+      needs: [
+        { tag: "backend", weight: "core" },
+        { tag: "speed", weight: "useful" },
+      ],
+      candidates: [
+        {
+          model: A,
+          tier: "broad",
+          scores: { backend: 0.9, speed: 0.3 },
+          scoresSource: "user",
+          costPerMTokens: 6,
+          efforts: ["low", "high", "xhigh", "max"],
+        },
+        { model: B, tier: "deep", scores: {}, efforts: ["max"] },
+      ],
+    };
+    const [a, b] = candidatesOf(r);
+    expect(a).toMatchObject({
+      scoresSource: "user",
+      costPerMTokens: 6,
+      fit: 0.7,
+      efforts: ["low", "high", "xhigh"],
+    });
+    expect(b?.["efforts"]).toEqual([]);
+  });
+
+  test("Unknown facts are sent as null", () => {
+    const [a] = candidatesOf({ ...session, needs: [] });
+    expect(a).toMatchObject({ scoresSource: null, efforts: null, fit: 0 });
+  });
+
+  test("Candidates pass through unchanged", () => {
+    const C = { agentId: idOf("agent", "agent-c"), modelId: "m-c" };
+    const r: SessionDecisionRequest = {
+      ...session,
+      candidates: [
+        { model: A, tier: "broad", scores: { backend: 0.8 }, costPerMTokens: 3 },
+        { model: B, tier: "deep", scores: { backend: 0.9 }, scoresSource: "user" },
+        { model: C, tier: "basic", scores: {}, efforts: ["low", "high"] },
+      ],
+    };
+    expect(candidatesOf(r)).toEqual([
+      {
+        id: "agent-a/m-a",
+        tier: "broad",
+        scores: { backend: 0.8 },
+        costPerMTokens: 3,
+        scoresSource: null,
+        fit: 0.8,
+        efforts: null,
+      },
+      {
+        id: "agent-b/m-b",
+        tier: "deep",
+        scores: { backend: 0.9 },
+        scoresSource: "user",
+        fit: 0.9,
+        efforts: null,
+      },
+      {
+        id: "agent-c/m-c",
+        tier: "basic",
+        scores: {},
+        scoresSource: null,
+        fit: 0,
+        efforts: ["low", "high"],
+      },
+    ]);
+  });
+
+  test("Fit does not reorder the candidates", () => {
+    const r: SessionDecisionRequest = {
+      ...session,
+      candidates: [
+        { model: A, tier: "broad", scores: { backend: 0.4 } },
+        { model: B, tier: "broad", scores: { backend: 0.9 } },
+      ],
+    };
+    expect(candidatesOf(r).map((c) => c["id"])).toEqual(["agent-a/m-a", "agent-b/m-b"]);
+    expect(Object.keys(modelOf(r).criteria)).toEqual(["agent-a/m-a", "agent-b/m-b"]);
+  });
+
+  test("Tag meanings are sent", () => {
+    expect(toQuestions("session", session).state["tags"]).toEqual(SESSION_RUBRIC.tags);
+  });
+
+  test("Model question is structured", () => {
+    expect(modelOf(session).instructions).toEqual({
+      ...SESSION_RUBRIC.modelInstruction,
+      policy: SESSION_RUBRIC.modePolicies.standard,
+    });
+  });
+
+  test.each(["budget", "standard", "premium"] as const)("Policy follows the mode %s", (mode) => {
+    expect(modelOf({ ...session, mode }).instructions.policy).toBe(
+      SESSION_RUBRIC.modePolicies[mode],
+    );
+  });
+
+  test("Option describes the candidate", () => {
+    const r: SessionDecisionRequest = {
+      ...session,
+      needs: [
+        { tag: "data", weight: "core" },
+        { tag: "frontend", weight: "core" },
+      ],
+      candidates: [
+        {
+          model: A,
+          tier: "broad",
+          costPerMTokens: 6,
+          scores: { data: 0.98, backend: 0.8, testing: 0.8, frontend: 0.5, speed: 1 },
+        },
+        { model: B, tier: "deep", scores: {} },
+      ],
+    };
+    const { criteria } = modelOf(r);
+    expect(criteria["agent-a/m-a"]).toEqual({
+      tier: "broad",
+      costPerMTokens: 6,
+      fit: 0.74,
+      strongest: ["data", "backend", "testing"],
+    });
+    expect(criteria["agent-b/m-b"]).toEqual({
+      tier: "deep",
+      costPerMTokens: null,
+      fit: 0,
+      strongest: [],
+    });
+  });
+
+  test("Unknown cost", () => {
+    const { state } = toQuestions("session", session);
+    const second = (state["candidates"] as Record<string, unknown>[])[1];
+    expect(second !== undefined && "costPerMTokens" in second).toBe(false);
+    expect(modelOf(session).criteria["agent-b/m-b"]?.costPerMTokens).toBeNull();
   });
 });

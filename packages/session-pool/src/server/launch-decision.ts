@@ -70,7 +70,7 @@ function request(
     attempt: 1,
     triedModels: [],
     ...(implementerModel === undefined ? {} : { implementerModel }),
-    candidates: candidates.map(({ efforts: _efforts, ...c }) => c),
+    candidates,
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
     offeredTiers: offeredTiersFor(settings.frontier),
     ...(r.brief === undefined ? {} : { brief: r.brief }),

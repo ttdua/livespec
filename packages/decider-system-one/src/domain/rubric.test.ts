@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
 import { RUBRIC_VERSION, SESSION_RUBRIC } from "./rubric.ts";
 
 const WHAT = {
@@ -91,6 +92,7 @@ const sha = (value: unknown): string =>
 const FINGERPRINTS: Record<number, string> = {
   1: "5d91e58894582adab109f12b5330b9c60b8142f2da12ebd6a65928e31936b26b",
   2: "9667061376d63bd19edfe73b6468441f1198c1e0d153ab4138fc2ca161f678a2",
+  3: "d6d4bd7fbe5508cf542e54868be84dd9ef495e0aafb33da64e4e1ab49180600c",
 };
 
 const ANCHORS = {
@@ -105,16 +107,16 @@ const ANCHORS = {
 } as const;
 
 describe("session rubric", () => {
-  test("version is 2", () => {
-    expect(RUBRIC_VERSION).toBe(2);
-    expect(SESSION_RUBRIC.version).toBe(2);
+  test("version is 3", () => {
+    expect(RUBRIC_VERSION).toBe(3);
+    expect(SESSION_RUBRIC.version).toBe(3);
   });
 
   test("version 1 fingerprint stays pinned", () => {
     expect(sha(RUBRIC_V1)).toBe(FINGERPRINTS[1] ?? "");
   });
 
-  test("version 2 keeps the version 1 levels and instructions text", () => {
+  test("versions 2 and 3 keep the version 1 levels and instructions text", () => {
     expect(SESSION_RUBRIC.tiers).toEqual(RUBRIC_V1.tiers);
     expect(SESSION_RUBRIC.efforts).toEqual(RUBRIC_V1.efforts);
     expect(SESSION_RUBRIC.tierInstruction).toEqual(RUBRIC_V1.tierInstruction);
@@ -136,6 +138,37 @@ describe("session rubric", () => {
     expect(
       Object.fromEntries(Object.entries(SESSION_RUBRIC.risks).map(([k, r]) => [k, r.criteria])),
     ).toEqual(ANCHORS);
+  });
+
+  test("tag meanings cover every tag and trait", () => {
+    expect(Object.keys(SESSION_RUBRIC.tags).toSorted()).toEqual(
+      [...CAPABILITY_TAGS, ...OPERATING_TRAITS].toSorted(),
+    );
+    expect(SESSION_RUBRIC.tags.data).toBe("schemas, migrations, data transformation");
+  });
+
+  test("mode policies", () => {
+    expect(SESSION_RUBRIC.modePolicies).toEqual({
+      budget: "the cheapest candidate whose fit covers the work's needs",
+      standard: "the best fit; between close fits, the cheaper",
+      premium: "the best fit, whatever the cost",
+    });
+  });
+
+  test("model instruction", () => {
+    const { inspect, focus } = SESSION_RUBRIC.modelInstruction;
+    expect(inspect).toEqual(["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"]);
+    for (const text of [
+      "workProfile.needs",
+      "`work`",
+      "`tags`",
+      "within each tier",
+      "implementerModel",
+      "reviewerIndependence",
+      "not a rule",
+    ]) {
+      expect(focus).toContain(text);
+    }
   });
 
   test("level what texts are the specified ones", () => {
