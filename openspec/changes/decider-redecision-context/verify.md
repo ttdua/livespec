@@ -6,11 +6,11 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `decider-redecision-context`
-**Verified at**: `2026-12-16 20:45`
-**Iteration**: `2`
+**Verified at**: `2026-12-16 22:20`
+**Iteration**: `3`
 **Verifier**: parent agent (fresh `bun run check`, structural, task, tree and scenario-map checks) with independent evidence from `superspec.verifier` (requirement evidence, scenario-to-test grep, design/contract comparison, focused test runs)
 
-All evidence below was collected in this run, in the worktree `/Users/naicoi/Projects/oss/livespec.decider-redecision-context` (branch `decider-redecision-context`, HEAD `f6f6cc38`).
+All evidence below was collected in this run, in the worktree `/Users/naicoi/Projects/oss/livespec.decider-redecision-context` (branch `decider-redecision-context`, HEAD `f6f6cc38`) for iteration 2; iteration 3 (merge of `origin/main`, HEAD `e566cba1`) is checked in the section "Iteration 3: merge of origin/main" below, and sections 1-6 hold for it with the updates noted there.
 
 ---
 
@@ -118,10 +118,25 @@ Contract deviations (apply.md): `changeProgressOf` narrow reads, no clock (`chan
 
 ---
 
+## Iteration 3: merge of origin/main
+
+Scope: merge commit `4d0f366d` (`origin/main` `a4c07311`: #182 decider-needs-fit, #225 adapter-bun) and receipt `e566cba1`. Both branches had raised the rubric to version 3; the merge makes it version 4.
+
+- **Structural**: `openspec validate decider-redecision-context --strict` → `Change 'decider-redecision-context' is valid`, exit 0.
+- **Full gate** (parent): `bun run check` on `4d0f366d` → exit 0; `Ran 7032 tests across 763 files`: 7028 pass, 4 skip, 0 fail; build exit 0.
+- **Focused** (`superspec.verifier`): `bun test packages/decider-system-one` → 694 pass, 0 fail.
+- **Rubric**: `rubric.ts:4` `RUBRIC_VERSION = 4`; against main's `rubric.ts` only the version and `effortInstruction` (`timeline`, `triggers`, focus sentence) differ. `RUBRIC_V3` in `rubric.test.ts` hashes to main's pinned `d6d4bd7f…`; fingerprints 1 and 2 unchanged; version 4 pinned as `ecd40a25…`.
+- **wire.ts**: the session request uses main's `modelQuestion(r)` (`wire.ts:169`) and this change's `effortQuestion(r)` (`wire.ts:170`); nothing from either side is lost.
+- **Delta spec vs main spec**: *Request context*, *Session rubric*, *Session rubric levels* and *Rubric version* carry every sentence and scenario of main's #182 text, with version 3 renamed to 4 where it meant this change. The one edit to main's text is this change's intended one: the target-mix sentence covers session and effort requests and drops "apart from its risk signals, the effort request is not changed by this requirement". `session-pool` (ADDED only) and `model-pools` (untouched) cannot drop main's text.
+- **Scenarios from #182**: tested in `wire.test.ts:666-800` and `system-one-session.test.ts:28`; "Edited tag meaning without a version bump fails" is covered by `rubric.test.ts` "an edit without a version bump changes the fingerprint" (it hashes the tags), under another title.
+- **Clean tree**: `git status --porcelain` empty at `e566cba1`. Commit range `195c939a..e566cba1`.
+
+---
+
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: all six checks pass on fresh evidence with no CRITICAL issue; two documentation-level warnings remain (scenario map in plan.md, paraphrased test titles).
+- [x] PASS_WITH_WARNINGS: proceed, noting: all six checks pass on fresh evidence with no CRITICAL issue; two documentation-level warnings remain (scenario map in plan.md, paraphrased test titles); iteration 3 adds one of the same kind (the #182 scenario "Edited tag meaning without a version bump fails" is tested under another title) and an archive note (main's target-mix sentence is edited on purpose).
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 ### Issues
