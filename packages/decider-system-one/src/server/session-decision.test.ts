@@ -326,7 +326,7 @@ describe("rubric version and brief length in the record", () => {
     await k.list.decideSession(sessionRequest({ brief: brief() }), context(), () => rulesSession());
     const [rec] = await k.store.listDecisions(CHANGE);
     expect(rec?.entry).toBe("rules");
-    expect(rec?.rubricVersion).toBe(2);
+    expect(rec?.rubricVersion).toBe(RUBRIC_VERSION);
     expect(rec?.briefChars).toBe(JSON.stringify(brief()).length);
   });
 });
