@@ -39,10 +39,10 @@ async function guarded<T>(
   const { timers, logger } = core.deps;
   let timer: { cancel(): void } | undefined;
   // Once the race is over (timeout won or read answered), a later failure is not logged again.
-  let settled = false;
+  const race = { settled: false };
   const late = new Promise<typeof FAILED>((resolve) => {
     timer = timers.after(WORK_CONTEXT_TIMEOUT_MS, () => {
-      settled = true;
+      race.settled = true;
       logger.warn("work context read timed out, deciding without it", {
         sessionId: rec.id,
         part,
@@ -55,7 +55,7 @@ async function guarded<T>(
     try {
       return await read();
     } catch (error) {
-      if (!settled)
+      if (!race.settled)
         logger.warn("work context read failed, deciding without it", {
           sessionId: rec.id,
           part,
@@ -67,7 +67,7 @@ async function guarded<T>(
   try {
     return await Promise.race([answered, late]);
   } finally {
-    settled = true;
+    race.settled = true;
     timer?.cancel();
   }
 }
