@@ -9,8 +9,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add optional `riskProbabilities: { irreversible?: number; security?: number }` to `SessionDecision` in `packages/contracts/src/ports/decider/port.ts`
-- [ ] 2.2 Validate it in `validate.ts` (known keys only, finite 0..1) and return it as a copy from the scripted fake (`domain-contracts` › "Decider decisions", "Decider answer validation")
+- [x] 2.1 Add optional `riskProbabilities: { irreversible?: number; security?: number }` to `SessionDecision` in `packages/contracts/src/ports/decider/port.ts`
+- [x] 2.2 Validate it in `validate.ts` (known keys only, finite 0..1) and return it as a copy from the scripted fake (`domain-contracts` › "Decider decisions", "Decider answer validation")
 
 ## 3. Rubric v2 and the risk wire (decider-system-one)
 
