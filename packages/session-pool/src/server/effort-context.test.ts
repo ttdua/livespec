@@ -262,8 +262,8 @@ describe("effortContextOf", () => {
     bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
     await pending;
     release(new Error("late failure"));
-    await Promise.resolve();
-    await Promise.resolve();
+    // Enough turns for the rejection to reach the read's catch.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(timeoutWarnings().map((l) => l.fields?.["error"])).toEqual(["timeout"]);
   });
 });
