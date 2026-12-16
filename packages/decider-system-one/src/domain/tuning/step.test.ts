@@ -12,6 +12,7 @@ import {
 } from "../../testing/tuning-windows.ts";
 import { planCutSet } from "./candidate.ts";
 import { RUBRIC_VERSION } from "../rubric.ts";
+import { POLICY_SEED } from "./policy.ts";
 import { planStep } from "./step.ts";
 
 /** Effort mix 18/30/36/16 (distance 8) against 10/30/40/20. */
@@ -352,8 +353,8 @@ test("no quality read is requested once a revert is chosen", () => {
   expect(plan.needQuality).toBe(false);
 });
 
-/** `count` main-session pairs created low and first decided high, at the given rubric version. */
-const raisedPairs = (count: number, rubricVersion: number | null) =>
+/** `count` main-session pairs created low; the first `raised` are first decided high, the rest stay low. */
+const raisedPairs = (count: number, rubricVersion: number | null, raised = count) =>
   Array.from({ length: count }, (_, k) => [
     sessionRecord({
       mode: "budget",
@@ -366,7 +367,7 @@ const raisedPairs = (count: number, rubricVersion: number | null) =>
     milestoneRecord({
       mode: "budget",
       sessionId: `pair-${k}`,
-      score: 1.4,
+      score: k < raised ? 1.4 : 0.2,
       at: instantOf(2000 + k),
       rubricVersion,
     }),
@@ -384,9 +385,11 @@ test("older rubric pairs do not count in the raise guard", () => {
 });
 
 test("current rubric pairs count in the raise guard", () => {
-  const records = [...sessions("budget", HIGH_HEAVY, []), ...raisedPairs(10, RUBRIC_VERSION)];
+  // 10 current-version pairs, 4 raised: share 40 exceeds raisedMax 30.
+  const records = [...sessions("budget", HIGH_HEAVY, []), ...raisedPairs(10, RUBRIC_VERSION, 4)];
   const plan = planStep(
     stepInput([modeInput("budget", records)], {
+      policy: { ...POLICY_SEED, raisedMax: 30 },
       states: [pendingState("effort-cuts", "budget")],
       quality: { guard: goodQuality, revert: {} },
     }),
