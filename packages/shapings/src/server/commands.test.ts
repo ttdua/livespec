@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { shapingFakesMigrations, type FakeDb } from "../fakes/index.ts";
+import type { ShapingSource } from "../domain/shaping.ts";
 import { shapingsMigrations } from "../store/index.ts";
 import { failOn } from "../testing/fail-on.ts";
 import {
@@ -211,6 +212,43 @@ describe("recording", () => {
     const detail = must(await hh.service.get(s.id));
     expect(detail.sources.map((x) => x.version)).toEqual(["v2"]);
     expect(await hh.repo().sources(s.id)).toHaveLength(2);
+  });
+
+  test("source content and tags are kept", async () => {
+    const hh = await setup();
+    const extras = { content: "Limit requests per IP", tags: ["backend"] };
+    const s = await open(hh, { sources: [{ ...issue(12), ...extras }] });
+    expect(must(await hh.service.get(s.id)).sources[0]).toMatchObject(extras);
+  });
+  test("invalid content and tags are refused and nothing is stored", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    const bad = { ...issue(13), content: "", tags: ["cooking"] };
+    expect(codeOf(await hh.service.addSources(s.id, [bad], "agent"))).toBe("invalid-shaping");
+    expect(await hh.repo().sources(s.id)).toHaveLength(1);
+  });
+  test("same version with other content is skipped", async () => {
+    const hh = await setup();
+    const s = await open(hh, { sources: [{ ...issue(12), content: "first" }] });
+    must(await hh.service.addSources(s.id, [{ ...issue(12), content: "second" }], "agent"));
+    expect(await hh.repo().sources(s.id)).toHaveLength(1);
+    expect(must(await hh.service.get(s.id)).sources[0]).toMatchObject({ content: "first" });
+  });
+  test("a new version brings its own content", async () => {
+    const hh = await setup();
+    const s = await open(hh, { sources: [{ ...issue(12), content: "first" }] });
+    must(
+      await hh.service.addSources(
+        s.id,
+        [{ ...issue(12, "v2"), content: "second", tags: ["data"] }],
+        "agent",
+      ),
+    );
+    expect(must(await hh.service.get(s.id)).sources[0]).toMatchObject({
+      version: "v2",
+      content: "second",
+      tags: ["data"],
+    });
   });
 
   test("related issues are kept apart from sources", async () => {
@@ -565,7 +603,15 @@ describe("version, rows and rollback", () => {
   });
   test("restart keeps the Shaping", async () => {
     const hh = await setup();
-    const s = await open(hh, { key: "k" });
+    const source: ShapingSource = {
+      kind: "issue",
+      number: 12,
+      version: "v1",
+      title: "Issue 12",
+      content: "Limit requests per IP",
+      tags: ["backend", "data"],
+    };
+    const s = await open(hh, { key: "k", sources: [source] });
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
     must(await hh.service.recordProgress(s.id, "surveyed", "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
@@ -583,7 +629,9 @@ describe("version, rows and rollback", () => {
         shapingFakesMigrations,
       ]);
       const service = createShapingsService({ ...hh.deps, db: reopened });
-      expect(await snapshot(service)).toEqual(before);
+      const after = await snapshot(service);
+      expect(after).toEqual(before);
+      expect(after.detail.sources).toEqual([source]);
     } finally {
       await reopened.destroy();
     }

@@ -9,6 +9,7 @@ import {
   type ChangeId,
   type CreateSessionRequest,
   type ProjectId,
+  type ShapingId,
 } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -49,10 +50,13 @@ import {
   ModelPoolsToken,
   PacksToken,
   ProjectsToken,
+  SessionPoolToken,
+  ShapingsToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { startSessions } from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
+import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
 import { wireApp, type AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "../composition/verify-fakes.ts";
 
@@ -162,8 +166,49 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
   });
   startSessions(app);
   startRequests(app);
+  const started = startShapingSessions(app);
+  // A start pass failing is not this helper's concern; callers wait for the result with `shapingStartOf`.
+  started.catch(() => undefined);
+  shapingStarts.set(app, started);
   return app;
 }
+
+const shapingStarts = new WeakMap<Scope, Promise<void>>();
+
+/** Resolves when the Shaping start step of `wireSessions` has finished. */
+export const shapingStartOf = (app: Scope): Promise<void> =>
+  shapingStarts.get(app) ?? Promise.resolve();
+
+/** Opens a Shaping with one issue source; returns its id. */
+export async function openShaping(
+  app: Scope,
+  projectId: ProjectId,
+  input: { title?: string; number?: number; content?: string; tags?: readonly string[] } = {},
+): Promise<ShapingId> {
+  const opened = await app.resolve(ShapingsToken).open(
+    {
+      projectId,
+      title: input.title ?? "Cap",
+      sources: [
+        {
+          kind: "issue",
+          number: input.number ?? 12,
+          version: "v1",
+          title: "Per-IP cap",
+          ...(input.content === undefined ? {} : { content: input.content }),
+          ...(input.tags === undefined ? {} : { tags: input.tags }),
+        },
+      ],
+    },
+    "user",
+  );
+  if (!opened.ok) throw new Error(`open shaping: ${opened.error.code}`);
+  return opened.value.id;
+}
+
+/** The sessions the pool lists for the Shaping, creation order. */
+export const shapingSessionsOf = (app: Scope, shapingId: ShapingId) =>
+  app.resolve(SessionPoolToken).listSessions({ shapingId });
 
 /**
  * Seeds app settings, the bundled pack, one project whose clone exists, and a checked pool agent

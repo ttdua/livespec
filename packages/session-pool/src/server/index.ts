@@ -3,6 +3,12 @@ export { createMcpOrigin } from "./origin.ts";
 export { systemTimers } from "./timers.ts";
 export { sqliteSessionRepository } from "../store/index.ts";
 export { poolMainSessions, type MainSessionsPort } from "./main-sessions.ts";
+export {
+  createShapingSessions,
+  type ShapingSessions,
+  type ShapingSessionSource,
+} from "./shaping-sessions.ts";
+export type { SessionRepository } from "../store/index.ts";
 export type {
   CoreSkillPaths,
   McpOrigin,

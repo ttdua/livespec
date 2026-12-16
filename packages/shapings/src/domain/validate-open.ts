@@ -1,4 +1,13 @@
-import { err, isRecord, ok, parseId, type Result } from "@livespec/contracts";
+import {
+  CAPABILITY_TAGS,
+  err,
+  isOneOf,
+  isRecord,
+  ok,
+  parseId,
+  type CapabilityTag,
+  type Result,
+} from "@livespec/contracts";
 import {
   CONTROL,
   finish,
@@ -11,6 +20,39 @@ import {
 import type { InvalidShaping, OpenShaping, ShapingIssue, ShapingSource } from "./shaping.ts";
 
 const OPEN_KNOWN = ["projectId", "title", "sources", "key"];
+export const SOURCE_CONTENT_MAX = 20_000;
+const EXTRA_FIELDS = ["content", "tags"];
+
+function optionalContent(raw: unknown, path: string, issues: ShapingIssue[]): string | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw === "string" && raw !== "" && raw.length <= SOURCE_CONTENT_MAX) return raw;
+  issues.push({
+    path,
+    message: `must be a non-empty string of at most ${SOURCE_CONTENT_MAX} characters`,
+  });
+  return undefined;
+}
+
+function optionalTags(
+  raw: unknown,
+  path: string,
+  issues: ShapingIssue[],
+): readonly CapabilityTag[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    issues.push({ path, message: "must be a list of capability tags" });
+    return undefined;
+  }
+  const out: CapabilityTag[] = [];
+  raw.forEach((tag, i) => {
+    const at = joinPath(path, i);
+    if (!isOneOf(CAPABILITY_TAGS, tag))
+      issues.push({ path: at, message: "must be a capability tag" });
+    else if (out.includes(tag)) issues.push({ path: at, message: "must not repeat a tag" });
+    else out.push(tag);
+  });
+  return out;
+}
 
 function oneSource(raw: unknown, path: string, issues: ShapingIssue[]): ShapingSource | undefined {
   if (!isRecord(raw)) {
@@ -18,24 +60,36 @@ function oneSource(raw: unknown, path: string, issues: ShapingIssue[]): ShapingS
     return undefined;
   }
   const version = text(raw.version, joinPath(path, "version"), issues);
+  const content = optionalContent(raw.content, joinPath(path, "content"), issues);
+  const tags = optionalTags(raw.tags, joinPath(path, "tags"), issues);
+  const extras = {
+    ...(content === undefined ? {} : { content }),
+    ...(tags === undefined ? {} : { tags }),
+  };
   switch (raw.kind) {
     case "issue": {
-      unknownFields(raw, ["kind", "number", "version", "title"], path, issues);
+      unknownFields(raw, ["kind", "number", "version", "title", ...EXTRA_FIELDS], path, issues);
       const number = issueNumber(raw.number, joinPath(path, "number"), issues);
       const title = text(raw.title, joinPath(path, "title"), issues);
-      return { kind: "issue", number, version, title };
+      return { kind: "issue", number, version, title, ...extras };
     }
     case "message": {
-      unknownFields(raw, ["kind", "messageId", "version"], path, issues);
+      unknownFields(raw, ["kind", "messageId", "version", ...EXTRA_FIELDS], path, issues);
       return {
         kind: "message",
         messageId: text(raw.messageId, joinPath(path, "messageId"), issues),
         version,
+        ...extras,
       };
     }
     case "reference": {
-      unknownFields(raw, ["kind", "ref", "version"], path, issues);
-      return { kind: "reference", ref: text(raw.ref, joinPath(path, "ref"), issues), version };
+      unknownFields(raw, ["kind", "ref", "version", ...EXTRA_FIELDS], path, issues);
+      return {
+        kind: "reference",
+        ref: text(raw.ref, joinPath(path, "ref"), issues),
+        version,
+        ...extras,
+      };
     }
     default:
       issues.push({ path: joinPath(path, "kind"), message: "must be issue, message or reference" });

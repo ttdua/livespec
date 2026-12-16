@@ -1,0 +1,365 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  err,
+  domainError,
+  idOf,
+  type LogFields,
+  type Logger,
+  type ProjectId,
+  type ShapingId,
+} from "@livespec/contracts";
+import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import type { Scope } from "@livespec/di";
+import type { ProjectService } from "@livespec/projects";
+import {
+  AppSettingsToken,
+  DeciderListToken,
+  EventBusToken,
+  McpOriginToken,
+  ProjectsToken,
+  SessionPoolToken,
+  ShapingsToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
+import {
+  createWorld,
+  openShaping,
+  ScriptedAcpSessions,
+  seedProject,
+  shapingSessionsOf,
+  shapingStartOf,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "../support/sessions.ts";
+
+const ORIGIN = "http://127.0.0.1:4321";
+const briefFor = (issue: number) => ({
+  decisions: ["cap it"],
+  changes: [{ base: "per-ip-cap", intent: "Cap", scope: "api", outOfScope: "ui", covers: [issue] }],
+});
+
+let world: SessionWorld | undefined;
+const apps: Scope[] = [];
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
+  await world?.dispose();
+  world = undefined;
+});
+
+type Line = { msg: string; fields: LogFields | undefined };
+function recordingLogger(errors: Line[]): Logger {
+  const logger: Logger = {
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: (msg, fields) => void errors.push({ msg, fields }),
+    child: () => logger,
+  };
+  return logger;
+}
+
+/** `get` calls from number `failAfter` on fail as `failure` says; a gate delays every call. */
+type Knobs = {
+  calls: number;
+  failAfter: number;
+  failure: "not-found" | "throw";
+  gate: Promise<void> | undefined;
+};
+const newKnobs = (): Knobs => ({
+  calls: 0,
+  failAfter: Number.POSITIVE_INFINITY,
+  failure: "not-found",
+  gate: undefined,
+});
+
+async function setup(opts: { port?: ScriptedAcpSessions; logs?: Line[]; knobs?: Knobs } = {}) {
+  world ??= await createWorld();
+  const port = opts.port ?? new ScriptedAcpSessions();
+  const knobs = opts.knobs ?? newKnobs();
+  const bus = new InMemoryEventBus();
+  const app = wireSessions(world, {
+    agentSessions: port,
+    bus,
+    extra: {
+      ...(opts.logs === undefined ? {} : { logger: recordingLogger(opts.logs) }),
+      wrapProjects: (s: ProjectService): ProjectService => ({
+        ...s,
+        get: async (id) => {
+          knobs.calls += 1;
+          await knobs.gate;
+          if (knobs.calls <= knobs.failAfter) return s.get(id);
+          if (knobs.failure === "throw") throw new Error("boom");
+          return err(domainError("project-not-found", "gone"));
+        },
+      }),
+    },
+  });
+  apps.push(app);
+  return { app, port, bus, knobs, world };
+}
+
+async function seeded(opts: Parameters<typeof setup>[0] = {}) {
+  const s = await setup(opts);
+  const { projectId } = await seedProject(s.world, s.app, { command: "claude-agent-acp" });
+  s.app.resolve(McpOriginToken).set(ORIGIN);
+  return { ...s, projectId };
+}
+
+const shapingRolesOf = async (app: Scope, id: ShapingId) =>
+  (await shapingSessionsOf(app, id)).filter((s) => s.role === "shaping");
+
+/** The session's id once the scripted adapter has launched it. */
+async function launched(app: Scope, port: ScriptedAcpSessions, id: ShapingId) {
+  await until(async () => (await shapingSessionsOf(app, id)).length >= 1, "session");
+  const [first] = await shapingSessionsOf(app, id);
+  if (first === undefined) throw new Error("no session");
+  await until(() => port.requestOf(first.id) !== undefined, "session launched");
+  return first.id;
+}
+
+async function decliner(app: Scope, id: ShapingId) {
+  const declined = await app.resolve(ShapingsToken).decline(id, "no", "user");
+  if (!declined.ok) throw new Error(declined.error.code);
+}
+
+describe("Shaping sessions composition", () => {
+  test("activating a Shaping opens its session", async () => {
+    const payloads: string[] = [];
+    const s = await setup({});
+    world = s.world;
+    // The decider records its requests; its failure leaves the policy in charge.
+    const extraApp = wireSessions(s.world, {
+      agentSessions: s.port,
+      extra: {
+        env: { DECIDER_KEY: "key" },
+        systemOneTransport: {
+          fetch: async (_url, init) => {
+            payloads.push(typeof init.body === "string" ? init.body : "");
+            return new Response("{}", { status: 500 });
+          },
+        },
+      },
+    });
+    apps.push(extraApp);
+    await s.app.dispose();
+    apps.splice(apps.indexOf(s.app), 1);
+    const { projectId } = await seedProject(s.world, extraApp, { command: "claude-agent-acp" });
+    extraApp.resolve(McpOriginToken).set(ORIGIN);
+    await extraApp.resolve(DeciderListToken).addEntry({
+      id: "e1",
+      url: "https://decider.example.test/v1",
+      model: "m",
+      keyEnv: "DECIDER_KEY",
+      timeoutMs: 1000,
+    });
+    const id = await openShaping(extraApp, projectId, { content: "Cap by IP", tags: ["backend"] });
+    await until(async () => (await shapingSessionsOf(extraApp, id)).length === 1, "session");
+    const [session] = await shapingSessionsOf(extraApp, id);
+    if (session === undefined) throw new Error("no session");
+    expect(session.role).toBe("shaping");
+    await until(() => s.port.requestOf(session.id) !== undefined, "launched");
+    expect(s.port.requestOf(session.id)?.cwd).toContain("ls_projects");
+    await until(() => s.port.delivered(session.id).length > 0, "context delivered");
+    expect(JSON.stringify(s.port.delivered(session.id)[0])).toContain("Cap by IP");
+    await until(() => payloads.length > 0, "decider call");
+    expect(payloads[0]).toContain("shaping");
+    expect(payloads[0]).toContain("Cap by IP");
+    expect(payloads[0]).toContain("backend");
+  });
+
+  test("queued Shaping gets its session on activation", async () => {
+    const { app, projectId } = await seeded();
+    const settings = app.resolve(AppSettingsToken);
+    const current = await settings.get();
+    const lowered = await settings.change(current.version, { limits: { shapingSessions: 1 } });
+    if (!lowered.ok) throw new Error(lowered.error.code);
+    const one = await openShaping(app, projectId, { title: "A", number: 1 });
+    const two = await openShaping(app, projectId, { title: "B", number: 2 });
+    await until(async () => (await shapingSessionsOf(app, one)).length === 1, "first session");
+    expect(await shapingSessionsOf(app, two)).toHaveLength(0);
+    await decliner(app, one);
+    await until(async () => (await shapingSessionsOf(app, two)).length === 1, "second session");
+  });
+
+  test("approving or declining closes the session", async () => {
+    const { app, projectId } = await seeded();
+    const declined = await openShaping(app, projectId, { title: "A", number: 1 });
+    const approved = await openShaping(app, projectId, { title: "B", number: 2 });
+    for (const id of [declined, approved])
+      await until(async () => (await shapingSessionsOf(app, id)).length === 1, "session");
+    const shapings = app.resolve(ShapingsToken);
+    const brief = await shapings.submitBrief(approved, briefFor(2), "agent");
+    if (!brief.ok) throw new Error(brief.error.code);
+    await decliner(app, declined);
+    const done = await shapings.approve(approved, "user");
+    if (!done.ok) throw new Error(done.error.code);
+    for (const id of [declined, approved])
+      await until(
+        async () => (await shapingSessionsOf(app, id)).every((s) => s.state === "closed"),
+        "closed",
+      );
+  });
+
+  test("a failed Shaping session is replaced", async () => {
+    const { app, port, projectId } = await seeded();
+    const id = await openShaping(app, projectId);
+    const first = await launched(app, port, id);
+    port.emit(first, { kind: "exited", code: 1 });
+    await until(async () => (await shapingRolesOf(app, id)).length === 2, "replacement");
+  });
+
+  test("scout exit does not reopen", async () => {
+    const { app, port, projectId } = await seeded();
+    const id = await openShaping(app, projectId);
+    await launched(app, port, id);
+    const project = (await app.resolve(ProjectsToken).list())[0];
+    if (project === undefined) throw new Error("no project");
+    const opened = await app.resolve(SessionPoolToken).open({
+      projectId,
+      subject: { kind: "shaping", id },
+      role: "scout",
+      cwd: project.clonePath,
+      work: { kind: "scout" },
+      taskId: "scout-1",
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    // The scout stays pending (no basic model); its end event alone must not reopen anything.
+    await app.resolve(EventBusToken).publish([
+      {
+        id: idOf("event", "scout-ended"),
+        occurredAt: new Date(0),
+        projectId,
+        type: "session.ended",
+        payload: { sessionId: opened.value, reason: "exited" },
+      },
+    ]);
+    await Bun.sleep(100);
+    expect(await shapingRolesOf(app, id)).toHaveLength(1);
+  });
+
+  test("a restart opens no second session", async () => {
+    const first = await seeded();
+    const id = await openShaping(first.app, first.projectId);
+    await launched(first.app, first.port, id);
+    apps.splice(apps.indexOf(first.app), 1);
+    await first.app.dispose();
+    // A real agent resumes its stored session; the scripted adapter starts empty, so it opens one.
+    const resumable = new ScriptedAcpSessions();
+    resumable.resume = (req) => resumable.create(req);
+    const second = await setup({ port: resumable });
+    second.app.resolve(McpOriginToken).set(ORIGIN);
+    await shapingStartOf(second.app);
+    await Bun.sleep(100);
+    expect(await shapingRolesOf(second.app, id)).toHaveLength(1);
+  });
+
+  test("start opens the missing session", async () => {
+    const knobs = newKnobs();
+    const first = await seeded({ knobs });
+    // The project lookup fails from the activation on, so the handler opens nothing.
+    first.app.resolve(EventBusToken).subscribe("shaping.activated", () => {
+      knobs.failAfter = knobs.calls;
+    });
+    const id = await openShaping(first.app, first.projectId);
+    await Bun.sleep(50);
+    expect(await shapingSessionsOf(first.app, id)).toHaveLength(0);
+    apps.splice(apps.indexOf(first.app), 1);
+    await first.app.dispose();
+    const second = await setup({ port: new ScriptedAcpSessions() });
+    second.app.resolve(McpOriginToken).set(ORIGIN);
+    await shapingStartOf(second.app);
+    await until(async () => (await shapingRolesOf(second.app, id)).length === 1, "session");
+  });
+
+  test("start pass continues past a failing Shaping", async () => {
+    const logs: Line[] = [];
+    const { app, projectId } = await seeded({ logs });
+    const id = await openShaping(app, projectId);
+    await until(async () => (await shapingSessionsOf(app, id)).length === 1, "session");
+    const broken = idOf("project", "broken") as ProjectId;
+    const real = app.resolve(ProjectsToken);
+    const shapings = app.resolve(ShapingsToken);
+    const resolver = {
+      resolve: ((t: unknown) => {
+        if (t === ProjectsToken)
+          return {
+            ...real,
+            list: async () => [{ ...(await real.list())[0], id: broken }, ...(await real.list())],
+          };
+        if (t === ShapingsToken)
+          return {
+            ...shapings,
+            listShapings: (p: ProjectId) =>
+              p === broken ? Promise.reject(new Error("boom")) : shapings.listShapings(p),
+          };
+        return app.resolve(t as never);
+      }) as Scope["resolve"],
+    };
+    await startShapingSessions(resolver);
+    expect(logs.map((l) => l.msg)).toContain("shaping sessions start: shapings not listed");
+    expect(await shapingRolesOf(app, id)).toHaveLength(1);
+  });
+
+  test("session.ended publish does not wait for ensure", async () => {
+    const knobs = newKnobs();
+    const { app, port, projectId } = await seeded({ knobs });
+    const id = await openShaping(app, projectId);
+    const first = await launched(app, port, id);
+    let release: () => void = () => {};
+    knobs.gate = new Promise<void>((resolve) => (release = resolve));
+    const publish = app.resolve(EventBusToken).publish([
+      {
+        id: idOf("event", "ended-1"),
+        occurredAt: new Date(0),
+        projectId,
+        type: "session.ended",
+        payload: { sessionId: first, reason: "exited" },
+      },
+    ]);
+    // The handler's `ensure` is stuck on the gated source read; the publish still returns.
+    const winner = await Promise.race([
+      publish.then(() => "published"),
+      Bun.sleep(1000).then(() => "stuck"),
+    ]);
+    release();
+    expect(winner).toBe("published");
+    await publish;
+  });
+
+  test("a failing handler is logged", async () => {
+    const logs: Line[] = [];
+    const knobs = newKnobs();
+    const { app, projectId } = await seeded({ logs, knobs });
+    knobs.failAfter = knobs.calls + 1;
+    knobs.failure = "throw";
+    const first = await openShaping(app, projectId, { title: "A", number: 1 });
+    await until(() => logs.some((l) => l.msg === "shaping session handler failed"), "log");
+    const line = logs.find((l) => l.msg === "shaping session handler failed");
+    expect(line?.fields).toMatchObject({ shapingId: first, error: "Error" });
+    knobs.failAfter = Number.POSITIVE_INFINITY;
+    const second = await openShaping(app, projectId, { title: "B", number: 2 });
+    await until(async () => (await shapingSessionsOf(app, second)).length === 1, "second session");
+  });
+
+  test("disposed container ignores Shaping events", async () => {
+    const knobs = newKnobs();
+    const { app, bus, projectId } = await seeded({ knobs });
+    const id = await openShaping(app, projectId);
+    await until(async () => (await shapingSessionsOf(app, id)).length === 1, "session");
+    await app.dispose();
+    apps.splice(apps.indexOf(app), 1);
+    const reads = knobs.calls;
+    await bus.publish([
+      {
+        id: idOf("event", "e-1"),
+        occurredAt: new Date(0),
+        projectId,
+        type: "shaping.activated",
+        payload: { shapingId: id },
+      },
+    ]);
+    await Bun.sleep(50);
+    expect(knobs.calls).toBe(reads);
+  });
+});

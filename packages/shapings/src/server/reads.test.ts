@@ -47,6 +47,21 @@ describe("Shaping list read", () => {
     expect(twenty.rows.every((r) => !("brief" in r))).toBe(true);
   });
 
+  test("the list leaves content out", async () => {
+    const hh = (h = await setupShapings({ limit: 5 }));
+    await open(hh, { sources: [{ ...issue(12), content: "secret text", tags: ["backend"] }] });
+    const [row] = await hh.service.listShapings(P1);
+    const source = row?.sources[0];
+    expect(source).toEqual({
+      kind: "issue",
+      number: 12,
+      version: "v1",
+      title: "Issue 12",
+      tags: ["backend"],
+    });
+    if (source?.kind === "issue") expect(source.number).toBe(12);
+  });
+
   test("Each status from its facts", async () => {
     const hh = (h = await setupShapings({ limit: 6 }));
     const investigating = await open(hh, { title: "a" });

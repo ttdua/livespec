@@ -60,7 +60,7 @@ import type { UnitsService, UnitsTables } from "@livespec/units";
 import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
-import type { McpOrigin, SessionPool } from "@livespec/session-pool/server";
+import type { McpOrigin, SessionPool, ShapingSessions } from "@livespec/session-pool/server";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
 import type { EffectDispatcher, openStore, OutboxTables } from "@livespec/store";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
@@ -153,6 +153,7 @@ export const InputDeliveryToken = token<InputDelivery>("InputDelivery");
 export const AgentSessionsToken = token<AcpAgentSessions>("AgentSessions");
 export const McpOriginToken = token<McpOrigin>("McpOrigin");
 export const SessionPoolToken = token<SessionPool>("SessionPool");
+export const ShapingSessionsToken = token<ShapingSessions>("ShapingSessions");
 export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
