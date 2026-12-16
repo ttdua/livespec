@@ -601,3 +601,69 @@ describe("effort decision timeline and record", () => {
     expect(r.ok && r.value.value.level).toBe("high");
   });
 });
+
+describe("single offerable effort", () => {
+  test("single offered effort makes no call", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const ctx = context({ current: "high", supportedEfforts: ["high", "max"] });
+    const chat = { triggers: [{ kind: "chat" as const, id: "c-1", text: "x" }] };
+    const r = await k.list.decideEffort(req, { ...ctx, ...chat });
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(r.ok && [r.value.entry, r.value.value.level, r.value.value.noop]).toEqual([
+      "rules",
+      "high",
+      true,
+    ]);
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.entry).toBe("rules");
+    expect(rec?.answer).toEqual({ effort: "high", reason: "single offered level" });
+    expect(rec?.triggers).toEqual([{ kind: "chat", id: "c-1" }]);
+    const again = await k.list.decideEffort(req, { ...ctx, ...chat });
+    expect(again.ok && [again.value.replayed, again.value.recordId]).toEqual([
+      true,
+      r.ok ? r.value.recordId : "",
+    ]);
+    expect(k.decider("A").requests).toHaveLength(0);
+  });
+
+  test("single offered effort below the current level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({
+        current: "xhigh",
+        supportedEfforts: ["medium"],
+        riskSignals: ["migration"],
+        triggers: [{ kind: "gate", id: "g-1", text: "" }],
+      }),
+    );
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["medium", false]);
+  });
+
+  test("no offerable effort keeps the level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({ current: "high", supportedEfforts: ["max"] }),
+    );
+    expect(r.ok && [r.value.source, r.value.recordId, r.value.value.level]).toEqual([
+      "kept",
+      "",
+      "high",
+    ]);
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(await k.store.listDecisions(CHANGE)).toHaveLength(0);
+  });
+
+  test("fix round five wins over a single offered level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({ current: "high", fixRound: 5, supportedEfforts: ["high", "max"] }),
+    );
+    expect(r.ok && r.value.value.level).toBe("max");
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.reason).toBe("fix round 5 uses the highest supported level");
+  });
+});

@@ -16,6 +16,7 @@ import { traced } from "@livespec/contracts/app";
 import { knownSignals } from "@livespec/decider";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import { effortLevel } from "../domain/effort-level.ts";
+import { offerableEfforts } from "../domain/offered.ts";
 import { effortScore } from "../domain/effort-score.ts";
 import { riskFloor } from "../domain/risk-floor.ts";
 import { SESSION_RUBRIC } from "../domain/rubric.ts";
@@ -195,13 +196,10 @@ export function createEffortDecision(deps: Deps) {
     ctx: DecisionContext,
     params: EffortParameters,
     level: EffortChoice["level"],
+    reason: string,
     again: () => Promise<Outcome>,
   ): Promise<Outcome> {
-    const choice: EffortChoice = {
-      level,
-      noop: level === ctx.current,
-      reason: "fix round 5 uses the highest supported level",
-    };
+    const choice: EffortChoice = { level, noop: level === ctx.current, reason };
     const draft = ruledDraft({ ctx, requestId: req.requestId, params }, [], choice, true);
     return commitBatch(draft, choice, "rules", again);
   }
@@ -222,13 +220,16 @@ export function createEffortDecision(deps: Deps) {
     const batch: DecisionContext = { ...ctx, triggers: pending };
     const again = () => decideBatch(req, ctx, policy, attempt + 1);
     return policy.action === "fixed"
-      ? fixedBatch(req, batch, params, policy.level, again)
+      ? fixedBatch(req, batch, params, policy.level, policy.reason, again)
       : askBatch(req, batch, params, again);
   }
 
   return (req: EffortDecisionRequest, ctx: DecisionContext): DecisionResult<EffortChoice> =>
     traced(tracer, "deciders.effort", {}, async (span) => {
-      const policy = decideRedecision(ctx);
+      const policy = decideRedecision({
+        ...ctx,
+        offered: offerableEfforts(ctx.supportedEfforts),
+      });
       const result =
         policy.action === "keep"
           ? keptOutcome(ctx.current, policy.reason)

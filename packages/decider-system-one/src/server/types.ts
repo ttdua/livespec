@@ -28,7 +28,7 @@ import type { DeciderStore } from "./ports.ts";
 import type { RedecisionInput } from "../domain/redecision.ts";
 
 /** What the caller knows about the decision; `triggers` and the rest come from `RedecisionInput`. */
-export type DecisionContext = RedecisionInput & {
+export type DecisionContext = Omit<RedecisionInput, "offered"> & {
   readonly projectId: ProjectId;
   readonly changeId?: ChangeId;
   readonly sessionId?: SessionId;
