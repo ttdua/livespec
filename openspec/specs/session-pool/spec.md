@@ -188,7 +188,7 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **THEN** the stored session holds the brief with its summary cut to the work brief bound and `truncated: true`
 
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -241,6 +241,14 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Launch without a brief
 - **WHEN** a session opened without a work brief is launched
 - **THEN** the session request holds no brief and the launch proceeds as before
+
+#### Scenario: Launch sends the derived signal
+- **WHEN** the main session of a change whose plan holds an active inline unit with file `db/migrations/002_add.ts` is launched
+- **THEN** the decision context sent to the decider list holds the risk signal `migration`
+
+#### Scenario: Rules fallback sees the risk
+- **WHEN** every decider entry times out for the launch of an implementer session of difficulty `low` whose files derive the risk signal `migration`, on a model offering `low` to `xhigh`
+- **THEN** the session is created with effort `high` by rule `risk-floor`
 
 ### Requirement: Session assembly
 Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. Until the daemon's origin is known, a launch SHALL wait in `pending`.
@@ -619,3 +627,37 @@ An agent whose command is the upstream `pig-acp` SHALL get the `default` profile
 #### Scenario: pig-acp gets no HTTP MCP server
 - **WHEN** a session on a `pig-acp` agent that does not advertise `mcpCapabilities.http` is created with a stdio server `docs` and an HTTP server `livespec`
 - **THEN** `session/new` carries only `docs`, and subscribers receive a warning naming `livespec`
+
+### Requirement: Session risk signals
+The pool SHALL derive a session's risk signals with `decider-rules` › "Risk signals from files" from an implementer work's own files, from the files of a change main session's units that are not dropped and have build mode `inline` (read through an injected port), and from no files otherwise. They SHALL be derived again at each launch and effort decision, never stored, and sent in the decision context instead of an empty list.
+
+#### Scenario: Implementer signals from its files
+- **WHEN** an implementer session whose work holds file `db/migrations/004.sql` is launched
+- **THEN** the decision context holds the risk signal `migration`
+
+#### Scenario: Main session before a plan
+- **WHEN** the main session of a change with no plan is launched
+- **THEN** the decision context holds no risk signal
+
+#### Scenario: Subagent units are not counted
+- **WHEN** the change's only unit touching `db/migrations/002_add.ts` has build mode `subagent`
+- **THEN** the main session's decision context holds no risk signal
+
+#### Scenario: Dropped unit is not counted
+- **WHEN** the change's only inline unit touching `schema.sql` is dropped
+- **THEN** the main session's decision context holds no risk signal
+
+#### Scenario: Re-decision sees the plan written after Start
+- **WHEN** a main session was launched before its plan, the plan then adds an inline unit with file `db/migrations/003.ts`, and a phase milestone is decided
+- **THEN** the effort decision context holds the risk signal `migration`
+
+### Requirement: Failed risk file read
+A failed read of a session's unit files SHALL count as no files and log a warning, and MUST NOT block or fail the decision.
+
+#### Scenario: Failed unit read does not block
+- **WHEN** reading the change's units fails while a main session is launched
+- **THEN** the session is decided with no risk signal and a warning is logged
+
+#### Scenario: Failed unit read on a re-decision
+- **WHEN** reading the change's units fails while a milestone of a main session is decided
+- **THEN** the effort decision is asked with no risk signal and a warning is logged

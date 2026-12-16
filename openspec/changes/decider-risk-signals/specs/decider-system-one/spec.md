@@ -271,7 +271,7 @@ After the cut points (and an effort decision's lowering check), an entry's effor
 - **THEN** the effort becomes `medium`
 
 ### Requirement: Risk block
-The effort data of each session or effort decision answered by an entry SHALL hold a risk block: the signals sent, the risk probabilities answered, the threshold, and, only when the floor raised the effort, the level before it and the cause (`signal`, `answer` or `signal-and-answer`). The recorded effort score MUST stay the score before the floor. A rules decision reached after an answer holds no risk block.
+The effort data of each session or effort decision answered by an entry SHALL hold a risk block: the signals sent, the risk probabilities answered, the threshold, and, only when the floor raised the effort, the level before it and the cause (`signal`, `answer` or `signal-and-answer`). The recorded effort score MUST stay the score before the floor. A rules decision reached after an answer holds no risk block. A stored signal name that is not in `RISK_SIGNALS` SHALL be dropped on read.
 
 #### Scenario: Floor cause from both
 - **WHEN** a session request carries the signal `migration` and the answer maps to `low` with `risk:security` 0.9
@@ -280,6 +280,10 @@ The effort data of each session or effort decision answered by an entry SHALL ho
 #### Scenario: Block without a floor
 - **WHEN** a session request carries no signal and the answer maps to `medium` with both risk answers 0.2
 - **THEN** the risk block holds no signal, both probabilities, threshold 0.7 and no floor
+
+#### Scenario: Retired signal name is dropped on read
+- **WHEN** a stored decision's risk block holds the signals `retired-signal` and `migration`
+- **THEN** it reads back with the signals `["migration"]`
 
 #### Scenario: Rules after an empty tier hold no risk block
 - **WHEN** entry A answers a session request carrying the signal `migration`, its requested tier has no candidate with `allowTierDown` off, and the rules decide
