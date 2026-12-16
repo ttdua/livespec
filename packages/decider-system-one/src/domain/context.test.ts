@@ -19,7 +19,7 @@ describe("decider context", () => {
   test("round-trips", () => {
     const c = {
       targetMix: MODE_TARGETS.standard,
-      riskSignals: ["payments", "auth"],
+      riskSignals: ["migration", "auth"],
       reviewerIndependence: false,
       triggers: [],
     };

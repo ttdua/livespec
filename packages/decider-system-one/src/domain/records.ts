@@ -7,7 +7,7 @@ import type {
   SessionId,
   SessionRole,
 } from "@livespec/contracts";
-import type { ModelRule } from "@livespec/decider";
+import type { ModelRule, RiskSignal } from "@livespec/decider";
 import type { EffortParameters } from "./effort-params.ts";
 import type { EffortTriggerKind } from "./triggers.ts";
 import type { TierParameters } from "./tier-params.ts";
@@ -26,6 +26,17 @@ export type SessionTierBlock = {
   readonly used?: ModelTier;
   readonly rule: SessionTierRule | ModelRule;
   readonly modelProbabilities?: readonly number[];
+};
+
+/** The risk data an effort decision saw and how it moved the level; stored inside `effort`. */
+export type RiskBlock = {
+  readonly signals: readonly RiskSignal[];
+  readonly probabilities?: Readonly<{ irreversible?: number; security?: number }>;
+  readonly threshold: number;
+  readonly floor?: {
+    readonly from: Effort;
+    readonly cause: "signal" | "answer" | "signal-and-answer";
+  };
 };
 
 export type DecisionKind = "session" | "effort" | "build-mode" | "scoring";
@@ -61,5 +72,6 @@ export type DecisionRecord = {
     readonly params: EffortParameters;
     readonly level: Effort;
     readonly noop: boolean;
+    readonly risk?: RiskBlock;
   };
 };

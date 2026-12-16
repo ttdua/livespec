@@ -171,6 +171,8 @@ export type BedOptions = {
   readonly reviewerIndependence?: boolean | (() => Promise<boolean>);
   /** Replaces the rules called on a launch (see `SessionPoolDeps.sessionRules`). */
   readonly sessionRules?: SessionPoolDeps["sessionRules"];
+  /** Files the main session's risk signals come from; defaults to none. */
+  readonly riskFiles?: SessionPoolDeps["riskFiles"];
   readonly sqlite?: boolean;
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
   readonly continueFrom?: Shared;
@@ -354,6 +356,7 @@ export async function createBed(options: BedOptions = {}) {
       reviewerIndependence: async () =>
         typeof independence === "function" ? independence() : independence,
     },
+    riskFiles: options.riskFiles ?? (async () => []),
     ...(options.sessionRules === undefined ? {} : { sessionRules: options.sessionRules }),
     queue,
     delivery,

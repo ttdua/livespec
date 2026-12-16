@@ -1,4 +1,4 @@
-import type { ModelRule } from "@livespec/decider";
+import { knownSignals, type ModelRule } from "@livespec/decider";
 import { EFFORTS, MODEL_TIERS, PROJECT_MODES, SESSION_ROLES } from "@livespec/contracts";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
@@ -46,12 +46,34 @@ const paramsJson = v.object({
   lowerMargin: finite,
 });
 
+const riskJson = v.object({
+  /** Lenient: a retired signal name is dropped on read instead of corrupting the row. */
+  signals: v.pipe(
+    v.array(v.string()),
+    v.transform((names) => knownSignals(names)),
+  ),
+  probabilities: v.exactOptional(
+    v.object({
+      irreversible: v.exactOptional(finite),
+      security: v.exactOptional(finite),
+    }),
+  ),
+  threshold: finite,
+  floor: v.exactOptional(
+    v.object({
+      from: v.picklist(EFFORTS),
+      cause: v.picklist(["signal", "answer", "signal-and-answer"]),
+    }),
+  ),
+});
+
 const effortJson = v.object({
   params: paramsJson,
   level: v.picklist(EFFORTS),
   noop: v.boolean(),
   probabilities: v.exactOptional(v.record(v.picklist(EFFORTS), finite)),
   score: v.exactOptional(finite),
+  risk: v.exactOptional(riskJson),
 });
 
 const tierParamsRow = v.object({

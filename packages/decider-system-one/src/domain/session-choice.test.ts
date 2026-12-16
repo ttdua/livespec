@@ -60,6 +60,7 @@ function run(
   });
 }
 
+const NO_RISK = { signals: [], threshold: 0.7 };
 const chosen = (c: SessionChoice) => {
   if (c.kind !== "chosen") throw new Error(`expected chosen, got ${c.kind}`);
   return c;
@@ -270,11 +271,12 @@ test("effort from probabilities at the cut points", () => {
     level: "medium",
     score: 0.9,
     probabilities: { low: 0.1, medium: 0.9 },
+    risk: NO_RISK,
   });
 });
 test("effort answered when there are no probabilities", () => {
   const c = chosen(run({ tier: "basic", effort: "xhigh" }));
-  expect(c.effort).toEqual({ level: "xhigh" });
+  expect(c.effort).toEqual({ level: "xhigh", risk: NO_RISK });
 });
 test("a session effort has no lowering margin", () => {
   const c = chosen(
@@ -296,5 +298,8 @@ test("an edited effort cut point is used at creation", () => {
   expect(c.effort).toMatchObject({ level: "high", score: 2 });
 });
 test("effort medium without probabilities stays medium", () => {
-  expect(chosen(run({ tier: "basic", effort: "medium" })).effort).toEqual({ level: "medium" });
+  expect(chosen(run({ tier: "basic", effort: "medium" })).effort).toEqual({
+    level: "medium",
+    risk: NO_RISK,
+  });
 });

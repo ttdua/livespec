@@ -4,6 +4,7 @@ import { milestoneEligible } from "../domain/milestone.ts";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { sessionRiskSignals } from "./risk-signals.ts";
 
 /** The new level when the decision changes it, and the record of the decision when one was made. */
 export type Asked = { readonly level?: Effort; readonly decisionId: string | null };
@@ -51,7 +52,7 @@ export async function askEffort(
     ...(rec.subject.kind === "change" ? { changeId: rec.subject.id } : {}),
     sessionId: rec.id,
     mode: (await deps.projects.settings(rec.projectId)).mode,
-    riskSignals: [],
+    riskSignals: await sessionRiskSignals(core, rec),
     supportedEfforts: offered,
     sessionKind: rec.role === "shaping" ? "shaping" : "main",
     breaksCache: false,

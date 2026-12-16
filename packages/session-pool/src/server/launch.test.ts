@@ -313,6 +313,100 @@ describe("launch eligibility", () => {
   });
 });
 
+describe("risk signals at launch", () => {
+  const MIGRATION = "db/migrations/002_add.ts";
+  const sent = () =>
+    (bed.decider.requests as readonly SessionDecisionRequest[]).map((r) => ({
+      signals: decodeDeciderContext(r.context).riskSignals,
+      risky: r.facts?.risky,
+    }));
+
+  const answerSession = () =>
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "fits",
+    });
+
+  test("Launch sends the derived signal", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], riskFiles: async () => [MIGRATION] });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]).toEqual({ signals: ["migration"], risky: true });
+  });
+
+  test("Main session before a plan", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], riskFiles: async () => [] });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]?.signals).toEqual([]);
+    expect(sent()[0]?.risky).not.toBe(true);
+  });
+
+  /** Launches a low-difficulty implementer on a model that fits it, the decider failing. */
+  async function rulesLaunch(files: readonly string[]) {
+    const results: ReturnType<typeof decideSessionByRules>[] = [];
+    bed = await createBed({
+      models: [],
+      sessionRules: (input) => {
+        const result = decideSessionByRules(input);
+        results.push(result);
+        return result;
+      },
+    });
+    await bed.poolsRepo.saveModels([
+      {
+        ref: modelRef("model-a"),
+        enabled: true,
+        available: true,
+        thinkingLevels: ["low", "medium", "high", "xhigh"],
+        tier: "basic",
+        scores: { backend: 0.9, data: 0.9, testing: 0.9, infrastructure: 0.9, frontend: 0.9 },
+        cost: { input: 1, output: 4 },
+      },
+    ]);
+    bed.decider.failNext("session", "unavailable");
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "low", tags: [], files, fixRound: 0 },
+      }),
+    );
+    await until(idle(id));
+    const first = results[0];
+    return { effort: (await bed.repo.find(id))?.effort, rule: first?.ok ? first.value : undefined };
+  }
+
+  test("Rules fallback sees the risk", async () => {
+    const run = await rulesLaunch(["db/migrations/004.sql"]);
+    expect(run.rule?.effortRule).toBe("risk-floor");
+    expect(run.effort).toBe("high");
+  });
+
+  test("Rules fallback without a migration file is not floored", async () => {
+    const run = await rulesLaunch(["src/a.ts"]);
+    expect(run.rule?.effortRule).toBe("work");
+    expect(run.effort).toBe("medium");
+  });
+
+  test("Failed unit read does not block", async () => {
+    bed = await createBed({
+      models: [{ id: "model-a" }],
+      riskFiles: async () => {
+        throw new Error("db down");
+      },
+    });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]?.signals).toEqual([]);
+    expect(bed.logger.logs.some((l) => l.level === "warn")).toBe(true);
+  });
+});
+
 describe("reviewer independence setting", () => {
   const CLAUDE = [{ id: "agent-a", command: "claude-agent-acp" }];
   const reviewer = () =>

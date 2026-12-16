@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { decodeDeciderContext } from "@livespec/decider-system-one";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
   CHANGE,
@@ -30,7 +31,37 @@ async function mainOn(models: Parameters<typeof createBed>[0]) {
   return openIdle(bed, mainRequest());
 }
 
+const effortSignals = () =>
+  (bed.decider.requests as readonly { context: string }[])
+    .slice(1)
+    .map((r) => decodeDeciderContext(r.context).riskSignals);
+
 const effortRequests = () => bed.decider.requests.length - 1;
+
+describe("milestones risk signals", () => {
+  test("Re-decision sees the plan written after Start", async () => {
+    let files: readonly string[] = [];
+    const id = await mainOn({ riskFiles: async () => files });
+    files = ["db/migrations/002_add.ts"];
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "phase two", { kind: "phase", id: "m-1" });
+    await until(() => effortRequests() === 1);
+    expect(effortSignals()).toEqual([["migration"]]);
+  });
+
+  test("Failed unit read on a re-decision", async () => {
+    const id = await mainOn({
+      riskFiles: async () => {
+        throw new Error("db down");
+      },
+    });
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "phase two", { kind: "phase", id: "m-1" });
+    await until(() => effortRequests() === 1);
+    expect(effortSignals()).toEqual([[]]);
+    expect(bed.logger.logs.some((l) => l.level === "warn")).toBe(true);
+  });
+});
 
 describe("milestones", () => {
   test("Milestone waits for the turn boundary", async () => {

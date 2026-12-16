@@ -1,10 +1,13 @@
 import { sameModel, type Effort, type ModelRef, type ModelTier } from "@livespec/contracts";
 import type { SessionDecision, SessionDecisionRequest } from "@livespec/contracts";
-import { tierOf, type CutPoints } from "@livespec/decider";
+import { knownSignals, tierOf, type CutPoints } from "@livespec/decider";
+import { decodeDeciderContext } from "./context.ts";
 import type { EffortParameters } from "./effort-params.ts";
 import { effortLevel } from "./effort-level.ts";
 import { effortScore } from "./effort-score.ts";
-import type { SessionTierBlock, SessionTierRule } from "./records.ts";
+import type { RiskBlock, SessionTierBlock, SessionTierRule } from "./records.ts";
+import { riskFloor } from "./risk-floor.ts";
+import { SESSION_RUBRIC } from "./rubric.ts";
 import type { TierParameters } from "./tier-params.ts";
 import { tierScore } from "./tier-score.ts";
 
@@ -12,6 +15,7 @@ export type EffortChoiceData = {
   readonly level: Effort;
   readonly score?: number;
   readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
+  readonly risk?: RiskBlock;
 };
 
 export type SessionChoiceInput = {
@@ -124,8 +128,16 @@ function effortAtCreation(i: SessionChoiceInput): EffortChoiceData {
     params: effortParams,
     offered: request.offeredEfforts,
   });
-  return {
+  const floored = riskFloor({
     level,
+    offered: request.offeredEfforts,
+    signals: knownSignals(decodeDeciderContext(request.context).riskSignals),
+    probabilities: answer.riskProbabilities,
+    threshold: SESSION_RUBRIC.riskThreshold,
+  });
+  return {
+    level: floored.level,
+    risk: floored.block,
     ...(score === undefined ? {} : { score }),
     ...(answer.effortProbabilities === undefined
       ? {}

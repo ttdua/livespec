@@ -29,7 +29,14 @@ export {
   roundFourOffer,
 } from "./rules/fix-loop.ts";
 export { knowledgeScore } from "./rules/knowledge.ts";
-export { inferUnitTags, workProfile } from "./rules/profile.ts";
+export { inferUnitTags, isDataFile, workProfile } from "./rules/profile.ts";
+export {
+  knownSignals,
+  RISK_SIGNAL_MEANINGS,
+  RISK_SIGNALS,
+  type RiskSignal,
+  riskSignalsOf,
+} from "./rules/risk.ts";
 export {
   decideSessionByRules,
   type RulesSessionDecision,

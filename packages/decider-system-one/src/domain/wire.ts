@@ -22,11 +22,12 @@ import {
   type SessionDecisionRequest,
   type WorkFacts,
 } from "@livespec/contracts";
+import { RISK_SIGNAL_MEANINGS, knownSignals } from "@livespec/decider";
 import { inUnit, invalid, type Answers, type Invalid } from "./answers.ts";
 import { decodeDeciderContext } from "./context.ts";
 import { offerableEfforts } from "./offered.ts";
 import { recordOrNull } from "./record-or-null.ts";
-import { SESSION_RUBRIC, type Instruction, type Level } from "./rubric.ts";
+import { SESSION_RUBRIC, type Instruction, type Level, type RiskQuestion } from "./rubric.ts";
 import { readLevels } from "./score-answer.ts";
 
 export type WireKind = "session" | "effort" | "build-mode" | "scoring";
@@ -78,6 +79,22 @@ function noul(instructions: string, tag: string): NoulQuestion {
     instructions,
     criteria: { true: `${tag} applies`, false: `${tag} does not apply` },
   };
+}
+
+const RISK_QUESTIONS = ["irreversible", "security"] as const satisfies readonly RiskQuestion[];
+
+/** Known signal names with their meanings; unknown names never reach the decider. */
+function riskSignalState(names: readonly string[]) {
+  return knownSignals(names).map((signal) => ({ signal, means: RISK_SIGNAL_MEANINGS[signal] }));
+}
+
+function riskQuestions(): Record<string, Question> {
+  return Object.fromEntries(
+    RISK_QUESTIONS.map((key) => {
+      const { instructions, criteria } = SESSION_RUBRIC.risks[key];
+      return [`risk:${key}`, { type: "noul", instructions, criteria } satisfies NoulQuestion];
+    }),
+  );
 }
 
 function candidateState(c: ModelCandidate) {
@@ -147,6 +164,7 @@ function scoreQuestions(r: SessionDecisionRequest): Record<string, Question> {
             criteria: efforts.map((e) => SESSION_RUBRIC.efforts[e]),
           } satisfies ScoreQuestion,
         }),
+    ...riskQuestions(),
   };
 }
 
@@ -163,7 +181,7 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       triedModels: r.triedModels.map(modelId),
       implementerModel: r.implementerModel === undefined ? null : modelId(r.implementerModel),
       candidates: r.candidates.map(candidateState),
-      riskSignals: context.riskSignals,
+      riskSignals: riskSignalState(context.riskSignals),
       reviewerIndependence: context.reviewerIndependence,
     },
     questions: scoreQuestions(r),
@@ -177,7 +195,7 @@ function effortWire(r: EffortDecisionRequest): WireRequest {
       sessionId: r.sessionId,
       currentEffort: r.currentEffort,
       targetMix: context.targetMix,
-      riskSignals: context.riskSignals,
+      riskSignals: riskSignalState(context.riskSignals),
       triggers: context.triggers,
     },
     questions: {
@@ -270,6 +288,20 @@ function readNoul(answers: Answers, key: string): Result<number, Invalid> {
   return { ok: true, value: v };
 }
 
+type RiskProbabilities = NonNullable<SessionDecision["riskProbabilities"]>;
+
+/** Absent risk answers are accepted; a present one must be a noul in [0,1]. */
+function readRisks(answers: Answers): Result<RiskProbabilities, Invalid> {
+  const out: { irreversible?: number; security?: number } = {};
+  for (const key of RISK_QUESTIONS) {
+    if (answers[`risk:${key}`] === undefined) continue;
+    const v = readNoul(answers, `risk:${key}`);
+    if (!v.ok) return v;
+    out[key] = v.value;
+  }
+  return { ok: true, value: out };
+}
+
 function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
   const ids = r.candidates.map((c) => modelId(c.model));
   const model = readChoice(answers, "model", ids);
@@ -282,6 +314,8 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
       ? undefined
       : readLevels(answers, "tier", tiers);
   if (tier !== undefined && !tier.ok) return tier;
+  const risks = readRisks(answers);
+  if (!risks.ok) return risks;
   const candidate = r.candidates[ids.indexOf(model.value.choice)];
   if (candidate === undefined) return invalid("model choice was not offered");
   const modelProbabilities = model.value.probabilities;
@@ -295,6 +329,7 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
       ? {}
       : { modelProbabilities: ids.map((id) => modelProbabilities[id]) }),
     effortProbabilities: effort.value.probabilities,
+    ...(Object.keys(risks.value).length === 0 ? {} : { riskProbabilities: risks.value }),
   });
 }
 

@@ -10,9 +10,12 @@ import {
   type Tracer,
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
+import { knownSignals } from "@livespec/decider";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import { effortLevel } from "../domain/effort-level.ts";
 import { effortScore } from "../domain/effort-score.ts";
+import { riskFloor } from "../domain/risk-floor.ts";
+import { SESSION_RUBRIC } from "../domain/rubric.ts";
 import { decideRedecision, type RedecisionOutcome } from "../domain/redecision.ts";
 import type { DecisionRecord } from "../domain/records.ts";
 import type { EffortTrigger } from "../domain/triggers.ts";
@@ -139,9 +142,17 @@ export function createEffortDecision(deps: Deps) {
       offered,
       current: ctx.current,
     });
-    const choice: EffortChoice = {
+    const floored = riskFloor({
       level: mapped.level,
-      noop: mapped.level === ctx.current,
+      offered,
+      signals: knownSignals(ctx.riskSignals),
+      probabilities: undefined,
+      threshold: SESSION_RUBRIC.riskThreshold,
+    });
+    const choice: EffortChoice = {
+      level: floored.level,
+      noop: floored.level === ctx.current,
+      risk: floored.block,
       reason: answer.reason,
       ...(mapped.score === undefined ? {} : { score: mapped.score }),
       ...(answer.probabilities === undefined ? {} : { probabilities: answer.probabilities }),

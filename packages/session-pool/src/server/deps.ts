@@ -131,6 +131,8 @@ export type SessionPoolDeps = {
   readonly sessionRules?: (
     input: SessionRulesInput,
   ) => Result<RulesSessionDecision, DomainError<"no-candidate">>;
+  /** Files of a change's units, read at each decision of its main session; may reject. */
+  readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;
   readonly delivery: Pick<InputDeliveryService, "deliver" | "requeue" | "watch" | "transfer">;
   readonly mcp: Pick<McpLibrary, "reportRuntimeTools" | "planSession">;

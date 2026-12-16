@@ -12,7 +12,9 @@ import {
   decideSessionByRules,
   workFactsOf,
   workProfile,
+  type RiskSignal,
   type RuleCandidate,
+  type Work,
 } from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { errorName } from "../error-name.ts";
@@ -20,6 +22,7 @@ import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
 import type { Decided } from "./launch-decisions.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
@@ -51,16 +54,17 @@ async function withEfforts(
 
 function request(
   r: SessionRecord,
+  work: Work,
   settings: { mode: ProjectMode; frontier: boolean },
   candidates: readonly RuleCandidate[],
 ): SessionDecisionRequest {
   const implementerModel =
-    r.work.kind === "reviewer" || r.work.kind === "verifier" ? r.work.implementerModel : undefined;
+    work.kind === "reviewer" || work.kind === "verifier" ? work.implementerModel : undefined;
   return {
     requestId: `session:${r.id}:launch`,
     role: r.role,
     ...(r.phaseKind === null ? {} : { phaseKind: r.phaseKind }),
-    needs: workProfile(r.work),
+    needs: workProfile(work),
     mode: settings.mode,
     frontierAllowed: settings.frontier,
     attempt: 1,
@@ -70,7 +74,7 @@ function request(
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
     offeredTiers: offeredTiersFor(settings.frontier),
     ...(r.brief === undefined ? {} : { brief: r.brief }),
-    facts: workFactsOf(r.work, r.priority),
+    facts: workFactsOf(work, r.priority),
   };
 }
 
@@ -116,13 +120,24 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
   const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
   const { kept: raw, leftOut } = await eligible(core, r.role, all);
   const reviewerIndependence = await independenceOf(core);
-  const decided = await decideAmong(core, r, { ...settings, reviewerIndependence }, raw);
+  const signals = raw.length === 0 ? [] : await sessionRiskSignals(core, r);
+  const work = withRisk(r.work, signals);
+  const decided = await decideAmong(
+    core,
+    r,
+    work,
+    signals,
+    { ...settings, reviewerIndependence },
+    raw,
+  );
   return { decided, leftOut };
 }
 
 async function decideAmong(
   core: PoolCore,
   r: SessionRecord,
+  work: Work,
+  signals: readonly RiskSignal[],
   settings: {
     mode: ProjectMode;
     frontier: boolean;
@@ -137,7 +152,7 @@ async function decideAmong(
   const { allowTierDown, reviewerIndependence } = settings;
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
-      work: r.work,
+      work,
       candidates,
       mode: settings.mode,
       frontierAllowed: settings.frontier,
@@ -145,13 +160,13 @@ async function decideAmong(
       allowTierDown,
       reviewerIndependence,
     });
-  const req = request(r, settings, candidates);
+  const req = request(r, work, settings, candidates);
   const ctx: DecisionContext = {
     projectId: r.projectId,
     ...(r.subject.kind === "change" ? { changeId: r.subject.id } : {}),
     sessionId: r.id,
     mode: settings.mode,
-    riskSignals: [],
+    riskSignals: signals,
     supportedEfforts: req.offeredEfforts,
     sessionKind: sessionKind(r),
     breaksCache: false,

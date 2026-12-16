@@ -96,6 +96,8 @@ export type SessionDecision = {
   /** Aligned with `request.candidates`. */
   readonly modelProbabilities?: readonly number[];
   readonly effortProbabilities?: Readonly<Partial<Record<Effort, number>>>;
+  /** Probability per risk question; keys among `irreversible` and `security`. */
+  readonly riskProbabilities?: Readonly<{ irreversible?: number; security?: number }>;
 };
 
 export type EffortDecisionRequest = {

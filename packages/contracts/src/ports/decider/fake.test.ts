@@ -124,6 +124,35 @@ describe("ScriptedDecider", () => {
     expect(result.value.effortProbabilities).toEqual(arranged.effortProbabilities);
   });
 
+  test("fake returns the risk probabilities", async () => {
+    const decider = new ScriptedDecider();
+    const req: SessionDecisionRequest = {
+      requestId: "r",
+      role: "implementer",
+      needs: [],
+      mode: "standard",
+      frontierAllowed: false,
+      attempt: 1,
+      triedModels: [],
+      candidates: [
+        { model: { agentId: idOf("agent", "a"), modelId: "m" }, tier: "deep", scores: {} },
+      ],
+      offeredEfforts: ["low", "high"],
+      offeredTiers: ["basic", "broad", "deep"],
+    };
+    const arranged = {
+      model: { agentId: "a", modelId: "m" },
+      effort: "low",
+      reason: "x",
+      riskProbabilities: { irreversible: 0.8, security: 0.1 },
+    };
+    decider.answerNext("session", arranged);
+    const result = await decider.decideSession(req);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.value.riskProbabilities).toEqual(arranged.riskProbabilities);
+    expect(result.value.riskProbabilities).not.toBe(arranged.riskProbabilities);
+  });
+
   test("a returned effort decision carries probabilities as a copy", async () => {
     const decider = new ScriptedDecider();
     const arranged = {
