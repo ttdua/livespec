@@ -313,6 +313,82 @@ describe("launch eligibility", () => {
   });
 });
 
+describe("risk signals at launch", () => {
+  const MIGRATION = "db/migrations/002_add.ts";
+  const sent = () =>
+    (bed.decider.requests as readonly SessionDecisionRequest[]).map((r) => ({
+      signals: decodeDeciderContext(r.context).riskSignals,
+      risky: r.facts?.risky,
+    }));
+
+  const answerSession = () =>
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "fits",
+    });
+
+  test("Launch sends the derived signal", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], riskFiles: async () => [MIGRATION] });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]).toEqual({ signals: ["migration"], risky: true });
+  });
+
+  test("Main session before a plan", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], riskFiles: async () => [] });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]?.signals).toEqual([]);
+    expect(sent()[0]?.risky).not.toBe(true);
+  });
+
+  test("Rules fallback sees the risk", async () => {
+    const seen: SessionRulesInput[] = [];
+    bed = await createBed({
+      models: [{ id: "model-a", tier: "basic" }],
+      sessionRules: (input) => {
+        seen.push(input);
+        return decideSessionByRules(input);
+      },
+    });
+    bed.decider.failNext("session", "unavailable");
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: {
+          kind: "implementer",
+          difficulty: "low",
+          tags: [],
+          files: ["db/migrations/004.sql"],
+          fixRound: 0,
+        },
+      }),
+    );
+    await until(idle(id));
+    expect(seen.map((i) => i.work.risky)).toEqual([true]);
+    // The testbed model fits the work poorly, so the fallback move may lift it past the floor.
+    expect(["high", "xhigh"]).toContain((await bed.repo.find(id))?.effort ?? "");
+  });
+
+  test("Failed unit read does not block", async () => {
+    bed = await createBed({
+      models: [{ id: "model-a" }],
+      riskFiles: async () => {
+        throw new Error("db down");
+      },
+    });
+    answerSession();
+    const id = await openOk(bed, mainRequest());
+    await until(idle(id));
+    expect(sent()[0]?.signals).toEqual([]);
+    expect(bed.logger.logs.some((l) => l.level === "warn")).toBe(true);
+  });
+});
+
 describe("reviewer independence setting", () => {
   const CLAUDE = [{ id: "agent-a", command: "claude-agent-acp" }];
   const reviewer = () =>

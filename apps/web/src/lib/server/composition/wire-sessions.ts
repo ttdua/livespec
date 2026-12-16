@@ -99,6 +99,8 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },
     appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
+    // Temporary until the units-backed implementation replaces it.
+    riskFiles: async () => [],
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),

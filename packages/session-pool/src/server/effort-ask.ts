@@ -4,6 +4,7 @@ import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { milestoneEligible } from "../domain/milestone.ts";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
+import { sessionRiskSignals } from "./risk-signals.ts";
 import { decisionIdOf } from "./decision-id.ts";
 
 /** The new level when the decision changes it, and the record of the decision when one was made. */
@@ -52,7 +53,7 @@ export async function askEffort(
     ...(rec.subject.kind === "change" ? { changeId: rec.subject.id } : {}),
     sessionId: rec.id,
     mode: (await deps.projects.settings(rec.projectId)).mode,
-    riskSignals: [],
+    riskSignals: await sessionRiskSignals(core, rec),
     supportedEfforts: offered,
     sessionKind: rec.role === "shaping" ? "shaping" : "main",
     breaksCache: false,
