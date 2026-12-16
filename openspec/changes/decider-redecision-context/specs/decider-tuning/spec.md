@@ -79,3 +79,35 @@ On revert it SHALL store the previous cut set, record an entry with cause `rever
 #### Scenario: No current-version pairs cause no revert
 - **WHEN** a lowering was applied, quality is unchanged 100 samples later, and the window holds no pair asked under the current rubric version
 - **THEN** the cuts stay
+
+### Requirement: Lowering margin tuned on flip-flops
+The flip-flop share of a mode SHALL be computed over its latest `window` trigger decisions (effort decisions recorded with at least one effort trigger) with an entry other than `rules`:
+- the decisions are ordered per session;
+- among consecutive triples of one session's levels, the share that go A→B→A with A ≠ B.
+
+The margin SHALL rise when at least `minWindow` such decisions exist and the share exceeds `flipFlopMax` percent:
+- by `marginStep`, rounded to 2 decimals, up to `marginMax`;
+- with the cuts unchanged.
+
+The margin MUST NOT be lowered automatically.
+
+Revert and cooldown:
+- At the first step with at least `minWindow` trigger decisions after a rise, the flip-flop share over the decisions after the rise SHALL be compared with the share at the rise. A share not lower SHALL revert the rise with cause `revert`.
+- A reverted value MUST NOT be tried again until an effort target edit or an owner edit of that mode.
+- The margin's cooldown is counted in trigger decisions, including those made by policy with no call (fix round 5, a single offered level): they are excluded from the shares, not from the cooldown count.
+
+#### Scenario: Flip-flops raise the margin
+- **WHEN** 120 trigger decisions of `standard` give a flip-flop share of 14% and `lowerMargin` is 0.1
+- **THEN** `lowerMargin` of `standard` becomes 0.15
+
+#### Scenario: Margin cap
+- **WHEN** `lowerMargin` is 0.3 and the flip-flop share is 20%
+- **THEN** `lowerMargin` stays 0.3
+
+#### Scenario: No improvement reverts
+- **WHEN** a rise to 0.15 was made at a 14% share and the 100 trigger decisions after it give a share of 15%
+- **THEN** `lowerMargin` returns to 0.1 with cause `revert`, and 0.15 is not tried again
+
+#### Scenario: Policy decisions count toward the margin cooldown
+- **WHEN** the margin of `standard` rose and, after it, 60 answered trigger decisions and 40 single-offered-level decisions with a trigger were recorded, with `cooldown` 100
+- **THEN** the margin's cooldown is over
