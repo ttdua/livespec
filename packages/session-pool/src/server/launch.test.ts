@@ -3,6 +3,7 @@ import {
   domainError,
   err,
   idOf,
+  type Effort,
   type ModelRef,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
@@ -231,8 +232,8 @@ describe("launch", () => {
     const id = await openOk(bed, scoutRequest());
     await until(idle(id));
     const request = bed.decider.requests[0] as {
-      candidates: { efforts?: string[] }[];
-      offeredEfforts: string[];
+      candidates: { efforts?: readonly Effort[] }[];
+      offeredEfforts: readonly Effort[];
     };
     expect(request.candidates.map((c) => c.efforts)).toEqual([
       ["low", "high"],

@@ -73,4 +73,5 @@ test("Migration brief reaches the entry with the data scores", async () => {
   ]);
   expect(state.candidates.map((c: { fit: number }) => c.fit)).toEqual([0, 0]);
   expect(r.ok && r.value.value.model).toEqual(B);
+  expect(r.ok && r.value.value.tier).toBe("broad");
 });

@@ -1,6 +1,5 @@
 import type { CapabilityTag, ModelTier, SessionDecisionRequest } from "@livespec/contracts";
-import { fit } from "@livespec/decider";
-import { modelId, strongestTags } from "./candidate-facts.ts";
+import { candidateState, strongestTags } from "./candidate-facts.ts";
 import { SESSION_RUBRIC, type Instruction } from "./rubric.ts";
 
 export type ModelOption = {
@@ -25,15 +24,16 @@ export function modelQuestion(r: SessionDecisionRequest): ModelQuestion {
       policy: SESSION_RUBRIC.modePolicies[r.mode],
     },
     criteria: Object.fromEntries(
-      r.candidates.map((c) => [
-        modelId(c.model),
-        {
-          tier: c.tier,
-          costPerMTokens: c.costPerMTokens ?? null,
-          fit: fit(c.scores, r.needs),
+      r.candidates.map((c) => {
+        const facts = candidateState(c, r.needs);
+        const option: ModelOption = {
+          tier: facts.tier,
+          costPerMTokens: facts.costPerMTokens ?? null,
+          fit: facts.fit,
           strongest: strongestTags(c.scores),
-        },
-      ]),
+        };
+        return [facts.id, option];
+      }),
     ),
   };
 }

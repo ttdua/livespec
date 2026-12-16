@@ -651,6 +651,45 @@ describe("session model question facts", () => {
     expect(a).toMatchObject({ scoresSource: null, efforts: null, fit: 0 });
   });
 
+  test("Candidates pass through unchanged", () => {
+    const C = { agentId: idOf("agent", "agent-c"), modelId: "m-c" };
+    const r: SessionDecisionRequest = {
+      ...session,
+      candidates: [
+        { model: A, tier: "broad", scores: { backend: 0.8 }, costPerMTokens: 3 },
+        { model: B, tier: "deep", scores: { backend: 0.9 }, scoresSource: "user" },
+        { model: C, tier: "basic", scores: {}, efforts: ["low", "high"] },
+      ],
+    };
+    expect(candidatesOf(r)).toEqual([
+      {
+        id: "agent-a/m-a",
+        tier: "broad",
+        scores: { backend: 0.8 },
+        costPerMTokens: 3,
+        scoresSource: null,
+        fit: 0.8,
+        efforts: null,
+      },
+      {
+        id: "agent-b/m-b",
+        tier: "deep",
+        scores: { backend: 0.9 },
+        scoresSource: "user",
+        fit: 0.9,
+        efforts: null,
+      },
+      {
+        id: "agent-c/m-c",
+        tier: "basic",
+        scores: {},
+        scoresSource: null,
+        fit: 0,
+        efforts: ["low", "high"],
+      },
+    ]);
+  });
+
   test("Fit does not reorder the candidates", () => {
     const r: SessionDecisionRequest = {
       ...session,
