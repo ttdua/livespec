@@ -26,6 +26,7 @@ import { referencesMigrations } from "@livespec/references/server";
 import { verifyMigrations } from "@livespec/repo-git";
 import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { unitsMigrations } from "@livespec/units";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -65,6 +66,8 @@ const MODULES = [
   dialogsMigrations,
   changesMigrations,
   requestsMigrations,
+  // Milestone Inputs go through the session pool, which reads its sessions table.
+  sessionsMigrations,
   shapingsMigrations,
   unitsMigrations,
   // The units exit check reads the Verify runs of a plan phase.

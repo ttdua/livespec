@@ -90,6 +90,7 @@ import { startNotifications } from "./wire-notifications.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
+import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 
@@ -316,6 +317,7 @@ export async function composeApp(
       await scope.resolve(VerifyRunnerToken).recover();
       await startOrchestrator(scope);
       startSessions(scope);
+      await startShapingSessions(scope);
       startRequests(scope);
       startUnits(scope);
       await startNotifications(scope);

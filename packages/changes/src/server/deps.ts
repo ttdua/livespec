@@ -18,6 +18,7 @@ import type {
   InputSink,
   MainSessions,
   PackFlows,
+  PhaseEntries,
   PhaseExitCheck,
   ProjectRules,
   SpecDeltas,
@@ -36,6 +37,7 @@ export type ChangesServiceDeps = {
   readonly signals: readonly StatusSignalSource[];
   readonly sessions: MainSessions;
   readonly inputs: InputSink;
+  readonly phaseEntries: PhaseEntries;
   readonly stuck: StuckRequests;
   readonly clock: Clock;
   readonly ids: IdGenerator;

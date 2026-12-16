@@ -41,7 +41,7 @@ export type WorkBriefSource =
 
 const isHighSurrogate = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
 
-function cutText(text: string, max: number): string {
+export function cutText(text: string, max: number): string {
   if (text.length <= max) return text;
   let end = max - 1;
   if (end > 0 && isHighSurrogate(text.charCodeAt(end - 1))) end -= 1;

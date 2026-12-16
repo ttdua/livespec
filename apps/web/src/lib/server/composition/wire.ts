@@ -5,6 +5,7 @@ import {
   type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
+  type PhaseEntries,
   type PhaseExitCheck,
   type StatusSignalSource,
   type StuckRequests,
@@ -26,15 +27,15 @@ import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import type {
-  Clock,
-  EventBus,
-  GitPort,
-  IdGenerator,
-  Logger,
-  Tracer,
-  UsagePort,
-  VerifyPort,
+import {
+  type Clock,
+  type EventBus,
+  type GitPort,
+  type IdGenerator,
+  type Logger,
+  type Tracer,
+  type UsagePort,
+  type VerifyPort,
 } from "@livespec/contracts";
 import { createRegistry, singleton, value, type Resolver, type Scope } from "@livespec/di";
 import {
@@ -165,6 +166,7 @@ import {
   BoardStampsToken,
   BoardToken,
   SpecsServiceToken,
+  SessionPoolToken,
   SkillLibraryToken,
   StoreToken,
   TokenSourceToken,
@@ -180,6 +182,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
@@ -190,6 +193,7 @@ import { bindSettings, decorated, type SettingsDecorators } from "./wire-setting
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
+import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
@@ -259,6 +263,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   gateStatus?: GateStatus;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
+  /** Test override; Task 3 renders from the pinned pack by default. */
+  phaseEntries?: PhaseEntries;
   /** Replaces the units exit check (dev fixtures only); absent → the units service's check. */
   unitsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -337,7 +343,14 @@ export function wireApp(a: AppAdapters): Scope {
     // Spec order: the units exit check runs before the passed ones.
     exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
-    inputs: inputSinkOf(r.resolve(InputQueueToken)),
+    inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
+    phaseEntries:
+      a.phaseEntries ??
+      phaseEntriesOf({
+        packs: packsRepo,
+        materialiser: createMaterialiser(a.skills.root),
+        codec: bunSkillCodec,
+      }),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
@@ -781,7 +794,10 @@ export function wireApp(a: AppAdapters): Scope {
     bindUnits(
       bindNotifications(
         bindShapings(
-          bindRequests(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+          bindRequests(
+            bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+            a,
+          ),
           a,
           changesDepsOf,
         ),

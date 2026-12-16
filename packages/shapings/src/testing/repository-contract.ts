@@ -191,6 +191,34 @@ export function describeShapingRepositoryContract(label: string, setup: Setup): 
       expect((await repo.sourcesOf([])).size).toBe(0);
     });
 
+    test("content and tags round-trip", async () => {
+      await repo.insert(shapingOf("a"), [
+        { ...source(1, 12, "v1"), content: "Limit requests per IP", tags: ["backend", "testing"] },
+      ]);
+      expect((await repo.sources(id("a")))[0]).toMatchObject({
+        content: "Limit requests per IP",
+        tags: ["backend", "testing"],
+      });
+      expect((await repo.sourcesOf([id("a")])).get(id("a"))).toEqual([
+        {
+          kind: "issue",
+          number: 12,
+          version: "v1",
+          title: "issue 12",
+          content: "Limit requests per IP",
+          tags: ["backend", "testing"],
+        },
+      ]);
+    });
+
+    test("rows without content read back", async () => {
+      await repo.insert(shapingOf("a"), [source(1, 12, "v1")]);
+      const [read] = await repo.sources(id("a"));
+      expect(read).toBeDefined();
+      expect("content" in (read ?? {})).toBe(false);
+      expect("tags" in (read ?? {})).toBe(false);
+    });
+
     test("putRelated replaces a record with the same number and keeps the others", async () => {
       await repo.insert(shapingOf("a"), []);
       await repo.insert(shapingOf("b"), []);

@@ -1,0 +1,301 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type DomainEvent, type ProjectId, type SessionId } from "@livespec/contracts";
+import type { Scope } from "@livespec/di";
+import { fakeItemSource } from "@livespec/references/testing";
+import { file, skillMd } from "@livespec/skills/testing";
+import {
+  ChangesToken,
+  DeciderListToken,
+  InputQueueToken,
+  McpOriginToken,
+  PacksToken,
+  ProjectsToken,
+  RequestsToken,
+  SessionPoolToken,
+  StoreToken,
+  UserAnswersToken,
+  type AppDatabase,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { inputSinkOf } from "../../../apps/web/src/lib/server/composition/changes-adapters.ts";
+import { requestInputsOf } from "../../../apps/web/src/lib/server/composition/requests-adapters.ts";
+import {
+  createWorld,
+  mainSessionOf,
+  ScriptedAcpSessions,
+  seedProject,
+  startChange,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "../support/sessions.ts";
+
+/** Indexes `requirement/<changeId>` at version 1 when a change is created (gate evidence). */
+const requirementSource = fakeItemSource<AppDatabase>("requirements", {
+  "change.created": (e: DomainEvent) => [
+    {
+      op: "upsert",
+      item: {
+        kind: "requirement",
+        id: e.type === "change.created" ? e.payload.changeId : "none",
+        version: 1,
+        title: "Per-IP cap",
+        path: "",
+        text: "",
+        state: "open",
+        open: true,
+        updatedAt: new Date(0),
+      },
+    },
+  ],
+});
+
+const ORIGIN = "http://127.0.0.1:4321";
+
+let world: SessionWorld | undefined;
+const apps: Scope[] = [];
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
+  await world?.dispose();
+  world = undefined;
+});
+
+/** A flow with no gates and a change-iterations cap of 0, so the first counted return is over it. */
+const LOOP_MANIFEST = `name: loop
+phases:
+${["define:specify", "plan:plan", "build:build"]
+  .map((p) => {
+    const [id, kind] = p.split(":");
+    return `  - id: ${id}
+    kind: ${kind}
+    gate: self
+    checks: []
+    skills:
+      main:
+        required: [a]
+        optional: []
+    subagents: []
+    fragments: {}`;
+  })
+  .join("\n")}
+loops:
+  change_iterations: 0
+limits: {}
+`;
+
+/** Wired app with a counting decider whose transport always fails; one idle main session. */
+async function setup(o: { loop?: boolean } = {}) {
+  world = await createWorld();
+  const port = new ScriptedAcpSessions();
+  const calls = { count: 0 };
+  const app = wireSessions(world, {
+    agentSessions: port,
+    extra: {
+      env: { DECIDER_KEY: "key" },
+      referenceSources: [requirementSource],
+      systemOneTransport: {
+        fetch: async () => {
+          calls.count += 1;
+          return new Response("{}", { status: 500 });
+        },
+      },
+    },
+  });
+  apps.push(app);
+  const { projectId } = await seedProject(world, app);
+  app.resolve(McpOriginToken).set(ORIGIN);
+  if (o.loop === true) await useLoopPack(app, projectId);
+  const changeId = await startChange(app, projectId);
+  const session = await mainSessionOf(app, changeId);
+  if (session === undefined) throw new Error("no main session stored");
+  await until(() => port.delivered(session).length > 0, "context delivered", 2000);
+  port.finishTurn(session);
+  // Start also sends the first phase entry; it wakes the idle session for a second turn.
+  await until(() => port.delivered(session).length > 1, "phase entry delivered", 2000);
+  port.finishTurn(session);
+  await until(
+    async () => {
+      const listed = await app.resolve(SessionPoolToken).listSessions({ changeId });
+      return listed.find((s) => s.id === session)?.state === "idle";
+    },
+    "idle session",
+    2000,
+  );
+  // Only now: the open decision of the session must not hit the failing transport.
+  const added = await app.resolve(DeciderListToken).addEntry({
+    id: "e1",
+    url: "https://decider.example.test/v1",
+    model: "m",
+    keyEnv: "DECIDER_KEY",
+    timeoutMs: 1000,
+  });
+  expect(added.ok).toBe(true);
+  return { app, port, projectId, changeId, session, calls };
+}
+
+const triggersOf = (app: Scope, session: SessionId) =>
+  app
+    .resolve(StoreToken)
+    .selectFrom("session_effort_triggers")
+    .select(["kind", "trigger_id"])
+    .where("session_id", "=", session)
+    .execute();
+
+/** Whether every stored trigger with this id has an outcome; a settled id is never asked again. */
+const settled = async (app: Scope, triggerId: string) => {
+  const rows = await app
+    .resolve(StoreToken)
+    .selectFrom("session_effort_triggers")
+    .select("outcome")
+    .where("trigger_id", "=", triggerId)
+    .execute();
+  return rows.length > 0 && rows.every((r) => r.outcome !== null);
+};
+
+/** Effort requests (decisions) made for one trigger id; the transport itself retries a failure. */
+const decisionsFor = async (app: Scope, triggerId: string) =>
+  (
+    await app
+      .resolve(StoreToken)
+      .selectFrom("decider_decision_triggers")
+      .select("decision_id")
+      .where("trigger_id", "=", triggerId)
+      .execute()
+  ).length;
+
+describe("milestones through the session pool", () => {
+  test("Phase entry reaches the pool as a milestone", async () => {
+    const { app, changeId, session, calls } = await setup();
+    const before = await triggersOf(app, session);
+    expect(before).toEqual([]);
+    const moved = await app.resolve(ChangesToken).nextPhase(changeId, "user");
+    if (!moved.ok) throw new Error(moved.error.code);
+    expect(await triggersOf(app, session)).toEqual([
+      { kind: "phase", trigger_id: `change:${changeId}:phase:plan:1` },
+    ]);
+    await until(() => calls.count > 0, "decider call");
+    await until(() => settled(app, `change:${changeId}:phase:plan:1`), "trigger settled");
+    expect(await decisionsFor(app, `change:${changeId}:phase:plan:1`)).toBe(1);
+  }, 20_000);
+
+  test("Repeated phase entry asks once", async () => {
+    const { app, changeId, session, projectId, calls } = await setup();
+    const sink = inputSinkOf(app.resolve(InputQueueToken), () => app.resolve(SessionPoolToken));
+    const req = {
+      projectId,
+      sessionId: session,
+      key: `change:${changeId}:phase:plan:1`,
+      text: "phase entry",
+      trigger: { kind: "phase", id: `change:${changeId}:phase:plan:1` },
+    } as const;
+    for (let i = 0; i < 2; i++) {
+      const sent = await sink.enqueue(req);
+      expect(sent.ok).toBe(true);
+    }
+    expect(await triggersOf(app, session)).toHaveLength(1);
+    await until(() => calls.count > 0, "decider call");
+    await until(() => settled(app, req.key), "triggers settled");
+    expect(await decisionsFor(app, req.key)).toBe(1);
+    const inputs = await app.resolve(InputQueueToken).list({ sessionId: session });
+    expect(inputs.filter((i) => i.idempotencyKey === req.key)).toHaveLength(1);
+  }, 20_000);
+
+  test("Input without a trigger keeps the queue path", async () => {
+    const { app, changeId, session } = await setup();
+    const inputs = await app.resolve(InputQueueToken).list({ sessionId: session });
+    expect(inputs.map((i) => i.idempotencyKey)).toContain(`change:${changeId}:context`);
+    expect(await triggersOf(app, session)).toEqual([]);
+  }, 20_000);
+
+  test("Gate answer reaches the pool as a milestone", async () => {
+    const { app, changeId, session, projectId } = await setup();
+    const changes = app.resolve(ChangesToken);
+    const change = await changes.get(changeId);
+    if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
+    const { phaseId, kind, iteration } = change.value.state.phase;
+    const requests = app.resolve(RequestsToken);
+    const gate = await requests.open({
+      projectId,
+      kind: "define-gate",
+      subject: { kind: "change", changeId },
+      origin: { phaseId, phaseKind: kind, iteration },
+      asker: session,
+      content: {
+        ask: "Approve the spec?",
+        whyNow: "Define is done",
+        evidence: [
+          { kind: "change", id: changeId, version: change.value.version },
+          { kind: "requirement", id: changeId, version: 1 },
+        ],
+        ifNotAnswered: { blocking: true, onLater: "the change waits" },
+      },
+    });
+    if (!gate.ok) throw new Error(gate.error.code);
+    const view = await requests.get(gate.value.id);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await app.resolve(UserAnswersToken).answer(gate.value.id, {
+      optionId: "approve",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    expect((await triggersOf(app, session)).map((t) => t.kind)).toEqual(["gate"]);
+  }, 20_000);
+
+  test("Stuck answer reaches the pool as a milestone", async () => {
+    const { app, changeId, session } = await setup({ loop: true });
+    const changes = app.resolve(ChangesToken);
+    for (const phase of ["plan", "build"]) {
+      const moved = await changes.nextPhase(changeId, "user");
+      if (!moved.ok) throw new Error(`${phase}: ${moved.error.code}`);
+    }
+    const returned = await changes.returnToPhase(
+      changeId,
+      { phaseId: "define", reason: "the spec is wrong" },
+      "user",
+    );
+    if (!returned.ok) throw new Error(returned.error.code);
+    if (returned.value.kind !== "stuck-raised") throw new Error(returned.value.kind);
+    const requests = app.resolve(RequestsToken);
+    const view = await requests.get(returned.value.requestId);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await app.resolve(UserAnswersToken).answer(returned.value.requestId, {
+      optionId: "continue",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    const rows = await triggersOf(app, session);
+    expect(rows.filter((t) => t.kind === "answer")).toHaveLength(1);
+  }, 30_000);
+
+  test("Pool refusal is the port's failure", async () => {
+    const { app, projectId } = await setup();
+    const inputs = requestInputsOf(app.resolve(InputQueueToken), () =>
+      app.resolve(SessionPoolToken),
+    );
+    const refused = await inputs.enqueue({
+      projectId,
+      sessionId: idOf("session", "s-x"),
+      class: "answer",
+      key: "k",
+      text: "t",
+      trigger: { kind: "gate", id: "g" },
+    });
+    expect(!refused.ok && refused.error.code).toBe("session-not-found");
+  }, 20_000);
+});
+
+async function useLoopPack(app: Scope, projectId: ProjectId): Promise<void> {
+  const installed = await app.resolve(PacksToken).install({
+    source: { kind: "git", url: "https://example.test/loop.git", ref: "main" },
+    snapshot: {
+      revision: "r1",
+      files: [file("manifest.yaml", LOOP_MANIFEST), file("skills/a/SKILL.md", skillMd("a"))],
+    },
+  });
+  if (!installed.ok) throw new Error(installed.error.code);
+  const project = await app.resolve(ProjectsToken).get(projectId);
+  if (!project.ok) throw new Error(project.error.code);
+  const switched = await app
+    .resolve(ProjectsToken)
+    .changeSettings(projectId, project.value.settings.version, { workflowPack: "loop" });
+  if (!switched.ok) throw new Error(switched.error.code);
+}

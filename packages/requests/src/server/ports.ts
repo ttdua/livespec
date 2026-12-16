@@ -10,6 +10,7 @@ import type {
 } from "@livespec/contracts";
 import type { Reference } from "@livespec/references";
 import type { Kysely } from "kysely";
+import type { RequestTrigger } from "../domain/decision.ts";
 import type {
   EvidenceResolution,
   FindingsReport,
@@ -82,7 +83,8 @@ export type RequestInputs = {
     class: "answer" | "instruction";
     key: string;
     text: string;
-  }): Async<void, "invalid-input">;
+    trigger?: RequestTrigger;
+  }): Async<void, "invalid-input" | "session-not-found">;
 };
 
 export type MainSessionOf = { of(changeId: ChangeId): Promise<SessionId | undefined> };

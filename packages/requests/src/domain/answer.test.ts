@@ -168,3 +168,27 @@ describe("decideAnswer", () => {
     expect(fine.ok).toBe(true);
   });
 });
+
+describe("decideAnswer trigger", () => {
+  const ctx = { contentVersion: CV, findings: { ran: false, findings: [] } };
+  const run = (r: Request) => {
+    const d = decideAnswer(r, { optionId: "a", contentVersion: CV }, ctx, facts());
+    if (!d.ok) throw new Error("expected ok");
+    return d.value.inputs[0];
+  };
+  test("Gate answer carries gate", () => {
+    const r = openRequest({ kind: "define-gate", round: 2 });
+    expect(run(r)?.trigger).toEqual({ kind: "gate", id: `request:${rid}:round:2` });
+  });
+  test("Stuck and scope answers carry answer", () => {
+    for (const kind of ["stuck", "scope-decision"] as const) {
+      expect(run(openRequest({ kind }))?.trigger).toEqual({
+        kind: "answer",
+        id: `request:${rid}:answer`,
+      });
+    }
+  });
+  test("Questions carry no trigger", () => {
+    expect(run(openRequest())).not.toHaveProperty("trigger");
+  });
+});

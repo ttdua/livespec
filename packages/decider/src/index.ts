@@ -54,6 +54,7 @@ export type {
 } from "./rules/work.ts";
 export {
   boundWorkBrief,
+  cutText,
   LIST_MAX,
   LONG_TEXT_MAX,
   SHORT_TEXT_MAX,

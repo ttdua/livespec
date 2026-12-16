@@ -49,6 +49,7 @@ export type {
 export type { ShapingsServiceDeps } from "./server/deps.ts";
 export {
   createShapingsService,
+  type ListedSource,
   type ShapingDetail,
   type ShapingRow,
   type ShapingsService,

@@ -5,6 +5,7 @@ export {
   FakeInputSink,
   FakeMainSessions,
   FakePackFlows,
+  FakePhaseEntries,
   FakeProjectRules,
   FakeSpecDeltas,
   FakeStatusSignals,

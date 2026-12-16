@@ -27,6 +27,24 @@ export function mainRequest(over: Partial<OpenSessionRequest> = {}): OpenSession
   });
 }
 
+export const SHAPING = idOf("shaping", "shaping-1");
+
+export function shapingRequest(over: Partial<OpenSessionRequest> = {}): OpenSessionRequest {
+  return scoutRequest({
+    subject: { kind: "shaping", id: SHAPING },
+    role: "shaping",
+    work: { kind: "shaping" },
+    generation: 1,
+    taskId: "shaping:shaping-1",
+    brief: {
+      kind: "shaping",
+      title: "A shaping",
+      sources: [{ title: "#1 Issue", body: "" }],
+    },
+    ...over,
+  });
+}
+
 /** Polls until `predicate` holds, a bounded number of event-loop turns. */
 export async function until(predicate: () => boolean | Promise<boolean>): Promise<void> {
   for (let i = 0; i < 400; i++) {

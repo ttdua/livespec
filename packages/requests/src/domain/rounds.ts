@@ -4,10 +4,12 @@ import {
   makeEvent,
   refuse,
   requireOpen,
+  triggerOf,
   unchanged,
   type Decision,
   type Facts,
 } from "./decision.ts";
+import { requestTrigger } from "./milestone.ts";
 import type { InlineComment, Request } from "./request.ts";
 import type { NewRequestValid } from "./validate-request.ts";
 
@@ -57,6 +59,7 @@ export function decideRequestChanges(
         class: "answer",
         key: `request:${r.id}:round:${r.round}`,
         text: [`Changes requested: ${input.notes}`, ...lines].join("\n"),
+        ...triggerOf(requestTrigger(r, r.round, "changes-requested")),
       },
     ],
     clearDraft: true,
