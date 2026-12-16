@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `shaping-session`
-**Verified at**: `2026-12-15 23:54`
-**Iteration**: `2`
-**Verifier**: parent session (fresh `bun run check`, `openspec validate`) plus independent evidence from `superspec.verifier` (agent 4ce01a94), both in `/Users/naicoi/Projects/oss/livespec.shaping-session`
+**Verified at**: `2026-12-16 00:35`
+**Iteration**: `3`
+**Verifier**: parent session (fresh `bun run check`, `openspec validate`) plus independent evidence from `superspec.verifier` (agent a53b2c1c), both in `/Users/naicoi/Projects/oss/livespec.shaping-session`
 
 ---
 
@@ -64,11 +64,11 @@ Change 'shaping-session' is valid
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (one partially, see W1)
+- [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
 **Test command**: `bun run check` (typecheck, lint, format:check, test, build), run alone in the worktree
-**Result**: exit 0; `6525 pass, 4 skip, 0 fail`, 6529 tests across 705 files. Independent focused run by the verifier: `bun test packages/shapings packages/session-pool/src/server/shaping-sessions.test.ts tests/web/composition/shaping-session-request.test.ts tests/web/composition/shaping-sessions.test.ts tests/web/composition/compose.test.ts` → exit 0, 277 pass, 0 fail (twice). A first parent `bun run check` overlapping the verifier's run was terminated by SIGTERM and discarded.
+**Result**: exit 0; `6525 pass, 4 skip, 0 fail`, 6529 tests across 705 files (run alone, after the verifier finished). Independent focused run by the verifier: `bun test packages/shapings packages/session-pool/src/server/shaping-sessions.test.ts tests/web/composition/shaping-session-request.test.ts tests/web/composition/shaping-sessions.test.ts tests/web/composition/compose.test.ts` → 277 pass, 0 fail, 17 files (its exit code was not captured by its shell; the parent's full gate covers the same tests with exit 0).
 
 | Scenario | Test |
 |---|---|
@@ -84,7 +84,7 @@ Change 'shaping-session' is valid
 | A new version brings its own content | `commands.test.ts` › a new version brings its own content |
 | One call, every status | `server/reads.test.ts` (existing) |
 | The list leaves content out | `reads.test.ts` › the list leaves content out |
-| Restart keeps content and tags | **Partial (W1)**: `testing/repository-contract.ts` › content and tags round-trip (no store reopen) |
+| Restart keeps content and tags | `packages/shapings/src/server/commands.test.ts:604` › restart keeps the Shaping (new `openStore` handle, asserts the source's content and tags after `get`); also `testing/repository-contract.ts:194` › content and tags round-trip |
 | A source without an answer opens nothing | `packages/session-pool/src/server/shaping-sessions.test.ts` › a source without an answer opens nothing |
 | Ensuring twice opens one session | › ensuring twice opens one session |
 | A failed session is replaced | › a failed session is replaced |
@@ -132,26 +132,27 @@ Contracts entries:
 
 - [x] Working tree is clean (`git status --porcelain` empty)
 
-**Commit range**: `a0802862..1f4e69e0` (17 commits, including 2 lane merges)
+**Commit range**: `a0802862..9b1f435d` (20 commits, including 2 lane merges and receipts). Since the iteration 2 verify (`e5688166`), only `commands.test.ts` and `apply.md` changed; no production file.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting: —
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Issues**
 
 - CRITICAL: none.
-- WARNING W1: scenario "Restart keeps content and tags" (shaping › Shaping list read) has no test that reopens the store with a source carrying content and tags; the repository contract only round-trips them on one store, and the existing restart tests use sources without them. Recommendation: in `packages/shapings/src/server/commands.test.ts` › "restart keeps the Shaping" (line 603), give one source content and tags and assert `get` returns them after the reopen.
+- WARNING: none. (W1 from iteration 2 is closed by `c3094222`; a mutation dropping `content` in `rowToSource` fails the test.)
 - SUGGESTION S1: drop "at most 14" from design D7, or keep it as documentation; no code change.
 - SUGGESTION S2: split the merged failure-cap/retry test into two for sharper failures.
+- SUGGESTION S3: the plan's Scenario → test map names a few tests differently from the code (merged cap/retry test, the added log-payload test); align the names if the plan is reused.
 
 **Next step**:
 
-Fix W1 with a small test commit (optional before finalize), then run `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive`.
+Run `/opsx-continue` in the worktree to create the finalize artifact (rebase on `main`, which is ahead, and resolve any overlap with PR #213 in `wire.ts`, `compose.ts`, `tokens.ts`), then `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
