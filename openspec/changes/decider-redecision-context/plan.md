@@ -51,7 +51,11 @@ Rubric v3 empties the tier and effort tuning windows until v3 sessions accumulat
 | `SessionPoolDeps.progress` | new field | `readonly progress: ChangeProgress` | yes |
 | `WORK_CONTEXT_TIMEOUT_MS` (`session-pool/src/server/effort-context.ts`) | new | `2000` | no |
 | `effortContextOf` (`session-pool/src/server/effort-context.ts`) | new | `(core: PoolCore, rec: SessionRecord, batch: readonly StoredTrigger[], signals: readonly RiskSignal[]) => Promise<Pick<EffortDecisionRequest, "role" \| "phaseKind" \| "brief" \| "facts" \| "events">>` | no |
-| `changeProgressOf` (`apps/web/.../composition/change-progress.ts`) | new | `(d: { changes: Pick<ChangeRepository, "get">; facts: Pick<FactRepository, "list">; clock: Pick<Clock, "now"> }) => ChangeProgress` | no |
+| `changeProgressOf` (`apps/web/.../composition/change-progress.ts`) | new | `(d: { changes: Pick<ChangeRepository, "get">; facts: Pick<FactRepository, "attemptsOfChange" \| "reviewsOfChange"> }) => ChangeProgress` (deviation, final review I1: narrow reads instead of `list`, which scanned every fact kind across projects; no clock needed) | no |
+| `FactRepository.attemptsOfChange`, `FactRepository.reviewsOfChange` (`packages/usage/src/store/fact-repository.ts`) | new (deviation, final review I1) | `(changeId: ChangeId, since: Date, limit: number) => Promise<{ attempts \| reviews: readonly AttemptFact[] \| ReviewFact[]; truncated: boolean }>`, newest `limit` returned oldest first | yes (additive) |
+| `DecisionContext` (`decider-system-one/src/server/types.ts`) | modified (deviation) | `Omit<RedecisionInput, "offered"> & …`; the service derives `offered` from `supportedEfforts`, so callers do not supply it | no |
+| `effortRequestFor` | modified (deviation) | drops the caller's `events` from the sent request once merged into `timeline` | no |
+| `isContextInputKey` (`session-pool/src/server/effort-context.ts`) | new (final review M5) | `(key: string) => boolean`, pinned against the producers by `tests/repo/context-keys.test.ts` | no |
 
 ---
 
