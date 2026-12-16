@@ -427,6 +427,24 @@ describe("candidates", () => {
     expect(cand?.costPerMTokens).toBe(6);
   });
 
+  test("Score source is listed", async () => {
+    await agentChecked("m/user", "m/decider", "m/none");
+    await ready("m/user", { scores: { data: 0.9 } });
+    await ready("m/decider");
+    await ready("m/none");
+    await c.pools.applyScoring(ref("m/decider"), {
+      tier: "deep",
+      scores: SCORES,
+      reason: "r",
+    });
+    const sources = Object.fromEntries(
+      (await c.pools.candidates(q)).map((x) => [x.model.modelId, x]),
+    );
+    expect(sources["m/user"]?.scoresSource).toBe("user");
+    expect(sources["m/decider"]?.scoresSource).toBe("decider");
+    expect(sources["m/none"]).not.toHaveProperty("scoresSource");
+  });
+
   test("offeredEfforts maps the thinking levels", async () => {
     await agentChecked("m/a");
     expect(await c.pools.offeredEfforts(ref("m/a"))).toEqual(["low", "high"]);

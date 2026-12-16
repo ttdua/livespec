@@ -221,6 +221,26 @@ describe("launch", () => {
     expect(bed.port.requestOf(clamped)?.effort).toBe("medium");
   });
 
+  test("Each candidate carries its own efforts", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-a", levels: ["low", "high"] },
+        { id: "model-b", levels: ["medium", "xhigh"] },
+      ],
+    });
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    const request = bed.decider.requests[0] as {
+      candidates: { efforts?: string[] }[];
+      offeredEfforts: string[];
+    };
+    expect(request.candidates.map((c) => c.efforts)).toEqual([
+      ["low", "high"],
+      ["medium", "xhigh"],
+    ]);
+    expect(request.offeredEfforts.toSorted()).toEqual(["high", "low", "medium", "xhigh"]);
+  });
+
   test("Created and failed sessions publish events", async () => {
     bed = await createBed({ models: [{ id: "model-a" }] });
     const first = await openOk(bed, scoutRequest());
