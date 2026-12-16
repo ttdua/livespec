@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
 import { RUBRIC_VERSION, SESSION_RUBRIC } from "./rubric.ts";
 
 const WHAT = {
@@ -119,6 +120,48 @@ const RUBRIC_V2 = {
   },
 };
 
+/** Rubric version 3, copied verbatim so its fingerprint stays pinned. */
+const RUBRIC_V3 = {
+  version: 3,
+  tierInstruction: RUBRIC_V1.tierInstruction,
+  effortInstruction: RUBRIC_V2.effortInstruction,
+  modelInstruction: {
+    question: "Which candidate fits this work best?",
+    inspect: ["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"],
+    focus:
+      "Match the capabilities the work needs, from `workProfile.needs` and what `work` implies, against each candidate's scores, by the meaning of each tag in `tags`. `fit` is the weighted share of the profile's needs a candidate covers. Only the candidates of the tier the work gets are compared, so rank candidates within each tier. `implementerModel` and `reviewerIndependence` are context, not a rule.",
+  },
+  modePolicies: {
+    budget: "the cheapest candidate whose fit covers the work's needs",
+    standard: "the best fit; between close fits, the cheaper",
+    premium: "the best fit, whatever the cost",
+  },
+  tags: {
+    investigation: "read unfamiliar code, trace behavior, find where things live",
+    specification: "requirements, WHEN/THEN scenarios, interfaces and data models",
+    planning: "small independent units, each with one Verify",
+    writing: "proposals, durable docs, PR descriptions, briefings",
+    verification: "check a claim against evidence, refute when wrong",
+    backend: "server, domain, APIs",
+    frontend: "UI components, state, styling, accessibility",
+    data: "schemas, migrations, data transformation",
+    infrastructure: "build, CI, packaging, shell and system integration",
+    testing: "tests that fail first and prove the behavior",
+    debugging: "find the cause of a failure",
+    "code-review": "defects, scope violations, lowered standards in a diff",
+    "security-review": "vulnerabilities and unsafe patterns",
+    "ui-design": "visual and interaction judgement",
+    "long-context": "keeps track of large inputs and long sessions",
+    "tool-reliability": "calls tools correctly and recovers from tool errors",
+    "instruction-following": "does what was asked, within the stated scope",
+    speed: "answers quickly",
+  },
+  tiers: RUBRIC_V1.tiers,
+  efforts: RUBRIC_V1.efforts,
+  riskThreshold: RUBRIC_V2.riskThreshold,
+  risks: RUBRIC_V2.risks,
+};
+
 const sha = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -126,7 +169,8 @@ const sha = (value: unknown): string =>
 const FINGERPRINTS: Record<number, string> = {
   1: "5d91e58894582adab109f12b5330b9c60b8142f2da12ebd6a65928e31936b26b",
   2: "9667061376d63bd19edfe73b6468441f1198c1e0d153ab4138fc2ca161f678a2",
-  3: "1d9a1cbc2cc6ef39887364ffa4dfe41f73baaef69b4ad36ead19320759da8da9",
+  3: "d6d4bd7fbe5508cf542e54868be84dd9ef495e0aafb33da64e4e1ab49180600c",
+  4: "ecd40a2517e8748a4b7fc7a6fc41280dee025913e29acc5ebf97f4269ab80397",
 };
 
 const ANCHORS = {
@@ -141,9 +185,9 @@ const ANCHORS = {
 } as const;
 
 describe("session rubric", () => {
-  test("version is 3", () => {
-    expect(RUBRIC_VERSION).toBe(3);
-    expect(SESSION_RUBRIC.version).toBe(3);
+  test("version is 4", () => {
+    expect(RUBRIC_VERSION).toBe(4);
+    expect(SESSION_RUBRIC.version).toBe(4);
   });
 
   test("version 1 fingerprint stays pinned", () => {
@@ -154,12 +198,22 @@ describe("session rubric", () => {
     expect(sha(RUBRIC_V2)).toBe(FINGERPRINTS[2] ?? "");
   });
 
-  test("version 2 and 3 keep the version 1 levels", () => {
-    expect(RUBRIC_V2.tiers).toEqual(RUBRIC_V1.tiers);
-    expect(RUBRIC_V2.efforts).toEqual(RUBRIC_V1.efforts);
+  test("version 3 fingerprint stays pinned", () => {
+    expect(sha(RUBRIC_V3)).toBe(FINGERPRINTS[3] ?? "");
   });
 
-  test("version 3 keeps the version 1 levels and tier instruction", () => {
+  test("versions 2 and 3 keep the version 1 levels", () => {
+    expect(RUBRIC_V2.tiers).toEqual(RUBRIC_V1.tiers);
+    expect(RUBRIC_V2.efforts).toEqual(RUBRIC_V1.efforts);
+    expect(RUBRIC_V3.tiers).toEqual(RUBRIC_V1.tiers);
+    expect(RUBRIC_V3.efforts).toEqual(RUBRIC_V1.efforts);
+  });
+
+  test("version 4 keeps the version 3 levels, tier and model instructions, policies and tags", () => {
+    expect(SESSION_RUBRIC.modelInstruction).toEqual(RUBRIC_V3.modelInstruction);
+    expect(SESSION_RUBRIC.modePolicies).toEqual(RUBRIC_V3.modePolicies);
+    expect(SESSION_RUBRIC.tags).toEqual(RUBRIC_V3.tags);
+    expect(SESSION_RUBRIC.risks).toEqual(RUBRIC_V3.risks);
     expect(SESSION_RUBRIC.tiers).toEqual(RUBRIC_V1.tiers);
     expect(SESSION_RUBRIC.efforts).toEqual(RUBRIC_V1.efforts);
     expect(SESSION_RUBRIC.tierInstruction).toEqual(RUBRIC_V1.tierInstruction);
@@ -181,6 +235,37 @@ describe("session rubric", () => {
     expect(
       Object.fromEntries(Object.entries(SESSION_RUBRIC.risks).map(([k, r]) => [k, r.criteria])),
     ).toEqual(ANCHORS);
+  });
+
+  test("tag meanings cover every tag and trait", () => {
+    expect(Object.keys(SESSION_RUBRIC.tags).toSorted()).toEqual(
+      [...CAPABILITY_TAGS, ...OPERATING_TRAITS].toSorted(),
+    );
+    expect(SESSION_RUBRIC.tags.data).toBe("schemas, migrations, data transformation");
+  });
+
+  test("mode policies", () => {
+    expect(SESSION_RUBRIC.modePolicies).toEqual({
+      budget: "the cheapest candidate whose fit covers the work's needs",
+      standard: "the best fit; between close fits, the cheaper",
+      premium: "the best fit, whatever the cost",
+    });
+  });
+
+  test("model instruction", () => {
+    const { inspect, focus } = SESSION_RUBRIC.modelInstruction;
+    expect(inspect).toEqual(["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"]);
+    for (const text of [
+      "workProfile.needs",
+      "`work`",
+      "`tags`",
+      "within each tier",
+      "implementerModel",
+      "reviewerIndependence",
+      "not a rule",
+    ]) {
+      expect(focus).toContain(text);
+    }
   });
 
   test("level what texts are the specified ones", () => {

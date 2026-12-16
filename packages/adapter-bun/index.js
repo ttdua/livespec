@@ -1,6 +1,7 @@
 /** @import { Builder } from '@sveltejs/kit' */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { bundleRuntime, isHidden } from '@sveltejs/adapter-server';
 
 // bounds open file handles while every asset hashes concurrently
@@ -125,14 +126,13 @@ export default function (opts = {}) {
 				return;
 			}
 
-			const result = await Bun.build({
+			const result = await build_in_fresh_process({
 				...buildOptions,
 				sourcemap: buildOptions.sourcemap ?? 'external',
 				entrypoints: [entrypoint],
 				target: 'bun',
 				format: 'esm',
 				conditions: ['bun', 'node'],
-				throw: false,
 				outdir: out,
 				compile: {
 					outfile: 'server',
@@ -141,14 +141,12 @@ export default function (opts = {}) {
 				}
 			});
 			if (!result.success) {
-				for (const log of result.logs) {
-					// BuildMessage properties are not enumerable, so console.error(log) prints `{}`
-					const message = log.message ?? String(log);
-					if (log.level === 'error') builder.log.error(message);
-					else if (log.level === 'warning') builder.log.warn(message);
+				for (const { level, message } of result.logs) {
+					if (level === 'error') builder.log.error(message);
+					else if (level === 'warning') builder.log.warn(message);
 					else builder.log.info(message);
 				}
-				throw new AggregateError(result.logs);
+				throw new AggregateError(result.logs.map(({ message }) => new Error(message)));
 			}
 		},
 
@@ -170,6 +168,25 @@ export default function (opts = {}) {
 			}
 		}
 	};
+}
+
+/**
+ * `Bun.build` in a new process (see `compile.js`), so no resolver cache from this one applies.
+ * @param {import('bun').BuildConfig} config
+ * @returns {Promise<{ success: boolean, logs: Array<{ level: string, message: string }> }>}
+ */
+async function build_in_fresh_process(config) {
+	const child = Bun.spawn(
+		[process.execPath, fileURLToPath(new URL('./compile.js', import.meta.url))],
+		{
+			stdin: new Blob([JSON.stringify(config)]),
+			stdout: 'pipe',
+			stderr: 'inherit'
+		}
+	);
+	const [code, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+	if (code !== 0) throw new Error(`adapter-bun: the compile process exited with code ${code}`);
+	return JSON.parse(stdout);
 }
 
 /**

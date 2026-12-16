@@ -11,9 +11,9 @@ An effort re-decision sees only its triggers and risk signals: no work brief, ro
 - Impact: additive optional fields on `EffortDecisionRequest`; System One entries receive a different effort request state and question type.
 
 **Session rubric**
-- From: version 2 (#183); effort instruction inspects `work`, `facts`, `workProfile`, `riskSignals`.
-- To: version 3, shared by session and effort requests; the effort instruction also inspects `timeline` and `triggers`, and its focus tells how to weigh the timeline.
-- Impact: tuning windows restart on version 3; no release exists, so no field data is lost.
+- From: version 3 (#182 added the `model` instruction, mode policies and tag meanings to version 2 of #183); effort instruction inspects `work`, `facts`, `workProfile`, `riskSignals`.
+- To: version 4, shared by session and effort requests; the effort instruction also inspects `timeline` and `triggers`, and its focus tells how to weigh the timeline.
+- Impact: tuning windows restart on version 4; no release exists, so no field data is lost.
 
 **Single offerable effort**
 - An effort request with one offerable level calls no entry and records that level as a policy decision.

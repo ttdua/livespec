@@ -3,6 +3,7 @@ import {
   domainError,
   err,
   idOf,
+  type Effort,
   type ModelRef,
   type SessionDecisionRequest,
 } from "@livespec/contracts";
@@ -219,6 +220,26 @@ describe("launch", () => {
     const clamped = await openOk(bed, mainRequest({ generation: 1 }));
     await until(idle(clamped));
     expect(bed.port.requestOf(clamped)?.effort).toBe("medium");
+  });
+
+  test("Each candidate carries its own efforts", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-a", levels: ["low", "high"] },
+        { id: "model-b", levels: ["medium", "xhigh"] },
+      ],
+    });
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    const request = bed.decider.requests[0] as {
+      candidates: { efforts?: readonly Effort[] }[];
+      offeredEfforts: readonly Effort[];
+    };
+    expect(request.candidates.map((c) => c.efforts)).toEqual([
+      ["low", "high"],
+      ["medium", "xhigh"],
+    ]);
+    expect(request.offeredEfforts.toSorted()).toEqual(["high", "low", "medium", "xhigh"]);
   });
 
   test("Created and failed sessions publish events", async () => {

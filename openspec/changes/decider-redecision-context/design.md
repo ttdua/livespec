@@ -10,7 +10,7 @@
 
 ## Goals / Non-Goals
 
-**Goals:** see brainstorm.md: the creation work block plus a bounded timeline and the triggers, one Score scale under rubric v3, gap per rubric version.
+**Goals:** see brainstorm.md: the creation work block plus a bounded timeline and the triggers, one Score scale under rubric v4, gap per rubric version.
 
 **Non-Goals:** no DB migration, no new dependency, no UI, no tier re-decision, no change to cut points, margin, risk floor, trigger kinds, batching or eligibility.
 
@@ -37,9 +37,9 @@ The pool reads the session's delivered Inputs (`deps.queue.list({ sessionId }, {
 ### D6. Failures never block the decision
 The pool runs the phase, outcomes and Input reads in parallel, each raced against `deps.timers.after(WORK_CONTEXT_TIMEOUT_MS)`; a failed or late read leaves its part out (stored phase, or no events of that source) and logs a warning with the part and error name (`timeout` when late); a late answer is ignored. A failed `sessionRecords` read leaves out the `decided` events with a warning. A failure to read the effort parameters still fails as today.
 
-### D7. Shared Score question, no current effort, rubric v3
+### D7. Shared Score question, no current effort, rubric v4
 - `effortWire` sends `workProfile`, `work`, `facts`, `riskSignals`, `timeline`, `triggers` (no `sessionId`, `currentEffort`, `targetMix`) and the `effort` Score question from `SESSION_RUBRIC` with the offerable levels in rank order; `effortFrom` reads it with `readLevels`. With fewer than 2 levels the question is omitted, as in `scoreQuestions`.
-- `SESSION_RUBRIC.effortInstruction.inspect` gains `timeline` and `triggers`; the focus gains: "Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged." `RUBRIC_VERSION = 3`; the test keeps the v1 and v2 fingerprints and pins v3.
+- `SESSION_RUBRIC.effortInstruction.inspect` gains `timeline` and `triggers`; the focus gains: "Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged." `RUBRIC_VERSION = 4` (version 3 went to #182, which landed on main first); the test keeps the v1, v2 and v3 fingerprints and pins v4.
 - The current level stays in the request (`currentEffort`) for the service's lowering check, but is not sent to the entry. An entry's effort answer without probabilities is invalid (Score answer validity). `workProfile` omits the tag needs (they serve the model choice).
 
 ### D8. Single offerable effort makes no call
@@ -60,11 +60,11 @@ In `decideRedecision`, after the fix-round-5 rule and the eligibility keeps, whe
 - [Larger request per re-decision] → bounded by the stored brief bound, 20 events and 500 characters per Input; at most one re-decision per step.
 - [Input texts may hold user content sent to the decider entries] → the same entries already receive trigger texts (#160) and the brief; never stored on records or logged.
 - [Overview shape change (`creationGapByRole` → `creationGap`)] → no UI consumer today.
-- [Rubric v3 restarts the tuning windows] → no release exists.
+- [Rubric v4 restarts the tuning windows] → no release exists.
 
 ## Migration Plan
 
-No schema migration. Rollback is a revert. Effort records without a rubric version count as version 0 and never pair with v3 session decisions.
+No schema migration. Rollback is a revert. Effort records without a rubric version count as version 0 and never pair with v4 session decisions.
 
 ## Open Questions
 

@@ -22,6 +22,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import type { DeciderPort } from "@livespec/contracts";
 import type { DeciderStore } from "../server/ports.ts";
 import { createDeciderList } from "../server/decider-list.ts";
 import type { DecisionContext } from "../server/types.ts";
@@ -154,6 +155,8 @@ export type KitOptions = {
   random?: (n: number) => number;
   /** Share across restarts so record ids stay unique. */
   ids?: SequentialIdGenerator;
+  /** Used instead of the scripted decider for an entry when given. */
+  port?: (entryId: string) => DeciderPort;
 };
 
 /** A decider list over scripted deciders (one per entry id), an in-memory bus and fakes. */
@@ -172,7 +175,7 @@ export async function buildKit(options: KitOptions = {}) {
   const logger = recordingLogger();
   const list = createDeciderList({
     store,
-    ports: (entry) => deciders[entry.id] ?? new ScriptedDecider(),
+    ports: (entry) => options.port?.(entry.id) ?? deciders[entry.id] ?? new ScriptedDecider(),
     random: options.random ?? (() => 0),
     clock,
     ids: options.ids ?? new SequentialIdGenerator(),

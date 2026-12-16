@@ -230,7 +230,7 @@ The slot ledger SHALL hold at most one slot per session id, each with its model 
 - **THEN** the result is an error with code `invalid-role` and no slot is held
 
 ### Requirement: Candidates for a decision
-Listing candidates for a role SHALL return, as `ModelCandidate` values (model, tier, scores, blended cost per million tokens), the worker models whose agent is enabled and whose last check succeeded, which are enabled, available and have a tier, whose tier is `frontier` only when frontier is allowed, and for which a `work` acquire with that role would succeed. Listing MUST NOT hold a slot. The blended cost MUST be `(3 × input + output) / 4` and absent when either price is missing.
+Listing candidates for a role SHALL return, as `ModelCandidate` values (model, tier, scores, the source of the scores when the model has one, blended cost per million tokens), the worker models whose agent is enabled and whose last check succeeded, which are enabled, available and have a tier, whose tier is `frontier` only when frontier is allowed, and for which a `work` acquire with that role would succeed. Listing MUST NOT hold a slot. The blended cost MUST be `(3 × input + output) / 4` and absent when either price is missing.
 
 #### Scenario: Ineligible models are left out
 - **WHEN** the pool has an enabled tiered model, a disabled model, an untiered model, an unavailable model, and a `frontier` model, and frontier is not allowed
@@ -247,6 +247,10 @@ Listing candidates for a role SHALL return, as `ModelCandidate` values (model, t
 #### Scenario: Blended cost
 - **WHEN** a listed model costs input 3 and output 15 per million tokens
 - **THEN** its candidate has `costPerMTokens` 6
+
+#### Scenario: Score source is listed
+- **WHEN** one listed model's scores were edited by the user and another's were applied from a decider scoring, and a third has no scores
+- **THEN** their candidates carry score source `user`, `decider` and none
 
 ### Requirement: Traced pool commands
 Each command of the model pools service (`add-orchestrator-model`, `remove-orchestrator-model`, `add-agent`, `edit-agent`, `check-agent`, `edit-model`, `apply-scoring`, `report-cache-loss`) SHALL run inside a span of the injected `Tracer` named `pools.<command>`, with the agent id as attribute `agent.id` when known. A refused command MUST record its error code as attribute `error.code`.

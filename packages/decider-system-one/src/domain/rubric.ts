@@ -1,7 +1,7 @@
-import type { ModelTier } from "@livespec/contracts";
+import type { ModelTier, ProjectMode, Scored } from "@livespec/contracts";
 
 /** Raise on any edit of an instruction or level, and pin the new fingerprint. */
-export const RUBRIC_VERSION = 3;
+export const RUBRIC_VERSION = 4;
 
 export type Instruction = {
   readonly question: string;
@@ -26,6 +26,9 @@ export type SessionRubric = {
   readonly version: typeof RUBRIC_VERSION;
   readonly tierInstruction: Instruction;
   readonly effortInstruction: Instruction;
+  readonly modelInstruction: Instruction;
+  readonly modePolicies: Readonly<Record<ProjectMode, string>>;
+  readonly tags: Readonly<Record<Scored, string>>;
   readonly tiers: Readonly<Record<ModelTier, Level>>;
   readonly efforts: Readonly<Record<"low" | "medium" | "high" | "xhigh", Level>>;
   /** Probability strictly above which a risk answer counts as risky; never stored. */
@@ -34,6 +37,7 @@ export type SessionRubric = {
 };
 
 const INSPECT = ["`work`", "`facts`", "`workProfile`"] as const;
+const MODEL_INSPECT = ["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"] as const;
 
 const RISK_LIMITS =
   "You see descriptions, signals and path names only, never file contents. Answer from what the work says it changes; answer low when the change is not described.";
@@ -51,6 +55,37 @@ export const SESSION_RUBRIC: SessionRubric = {
     inspect: [...INSPECT, "`riskSignals`", "`timeline`", "`triggers`"],
     focus:
       "Judge the care each step needs, in absolute terms, not against any distribution of past work. Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged.",
+  },
+  modelInstruction: {
+    question: "Which candidate fits this work best?",
+    inspect: MODEL_INSPECT,
+    focus:
+      "Match the capabilities the work needs, from `workProfile.needs` and what `work` implies, against each candidate's scores, by the meaning of each tag in `tags`. `fit` is the weighted share of the profile's needs a candidate covers. Only the candidates of the tier the work gets are compared, so rank candidates within each tier. `implementerModel` and `reviewerIndependence` are context, not a rule.",
+  },
+  modePolicies: {
+    budget: "the cheapest candidate whose fit covers the work's needs",
+    standard: "the best fit; between close fits, the cheaper",
+    premium: "the best fit, whatever the cost",
+  },
+  tags: {
+    investigation: "read unfamiliar code, trace behavior, find where things live",
+    specification: "requirements, WHEN/THEN scenarios, interfaces and data models",
+    planning: "small independent units, each with one Verify",
+    writing: "proposals, durable docs, PR descriptions, briefings",
+    verification: "check a claim against evidence, refute when wrong",
+    backend: "server, domain, APIs",
+    frontend: "UI components, state, styling, accessibility",
+    data: "schemas, migrations, data transformation",
+    infrastructure: "build, CI, packaging, shell and system integration",
+    testing: "tests that fail first and prove the behavior",
+    debugging: "find the cause of a failure",
+    "code-review": "defects, scope violations, lowered standards in a diff",
+    "security-review": "vulnerabilities and unsafe patterns",
+    "ui-design": "visual and interaction judgement",
+    "long-context": "keeps track of large inputs and long sessions",
+    "tool-reliability": "calls tools correctly and recovers from tool errors",
+    "instruction-following": "does what was asked, within the stated scope",
+    speed: "answers quickly",
   },
   tiers: {
     basic: {

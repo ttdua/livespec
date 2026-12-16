@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Request context
-A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, the fix round in words, persona, risk and priority), the work brief when the caller gives one, as a structured object, the project mode, whether frontier is allowed, the risk signals the caller derived, each sent as its name and its meaning as `decider-rules` › "Risk signals from files" defines (never the paths that matched), the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates with tier, tag scores and cost, the offered efforts, and the offered tiers. The System One state sent to an entry for a session or effort request MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning. Only risk signal names listed in `decider-rules` › `RISK_SIGNALS` SHALL be sent; any other name in a context MUST be dropped from what is sent and MUST NOT raise the effort. The request SHALL ask five questions: `tier` over the offered tiers and `effort` over the offered efforts, as Score questions under "Session rubric", `model` over the candidates, as a Choice question, and `risk:irreversible` and `risk:security`, as noul questions under "Risk questions". An effort decision request SHALL carry the risk signals with their meanings the same way and MUST NOT ask a risk question. An effort decision request SHALL also carry, when the caller gives them, the session's role and current phase kind, its work brief (the same object its session request carried) and its work facts; the state sent to an entry SHALL hold them as `workProfile` (role and phase kind; the tag needs serve the model choice and are not sent), `work` and `facts`, each `null` when absent. A session request's state SHALL hold `timeline` as an empty timeline and `triggers` as an empty list, so both requests name the same fields. The state of an effort request MUST NOT carry the session's current effort level: the entry judges the work in absolute terms, and the current level is used only by the lowering check of *Effort level from cut points*. The effort request SHALL ask one question, `effort`, as the Score question of "Session rubric" over the offered efforts, so that a creation score and a re-decision score share one scale; an entry's effort answer without probabilities is therefore invalid under "Score answer validity", and an effort without a score comes only from a policy decision or a record stored before this change.
+A session decision request SHALL carry the work profile (role, phase and tag needs), the work facts when the caller gives them (difficulty, at most the first 50 files, the fix round in words, persona, risk and priority), the work brief when the caller gives one, as a structured object, the project mode, whether frontier is allowed, the risk signals the caller derived, each sent as its name and its meaning as `decider-rules` › "Risk signals from files" defines (never the paths that matched), the attempt number, the models already tried, the model that implemented the work under review, the app setting `reviewerIndependence` (whether the user wants a reviewer or verifier to avoid that model; absent from the caller's context means `false`), the eligible candidates, the offered efforts, and the offered tiers. Each candidate SHALL be sent with its tier, its tag scores, the source of its scores (`user` or `decider`, `null` when unknown), its cost per million tokens when known, its fit to the work profile's needs computed with the `decider-rules` fit formula, and its own supported efforts restricted to `low`, `medium`, `high` and `xhigh` in rank order (`null` when unknown). The fit SHALL only be sent as a fact: it MUST NOT filter, rank or replace a candidate. The System One state SHALL also carry `tags`, the meaning of every capability tag and operating trait as the session rubric of its version defines it. The System One state sent to an entry for a session or effort request MUST NOT carry the mode's target mix: the target mix is applied only by the cut points and tuning. Only risk signal names listed in `decider-rules` › `RISK_SIGNALS` SHALL be sent; any other name in a context MUST be dropped from what is sent and MUST NOT raise the effort. The request SHALL ask five questions: `tier` over the offered tiers and `effort` over the offered efforts, as Score questions under "Session rubric", `model` over the candidates, as a Choice question under "Session rubric", and `risk:irreversible` and `risk:security`, as noul questions under "Risk questions". An effort decision request SHALL carry the risk signals with their meanings the same way and MUST NOT ask a risk question. An effort decision request SHALL also carry, when the caller gives them, the session's role and current phase kind, its work brief (the same object its session request carried) and its work facts; the state sent to an entry SHALL hold them as `workProfile` (role and phase kind; the tag needs serve the model choice and are not sent), `work` and `facts`, each `null` when absent. A session request's state SHALL hold `timeline` as an empty timeline and `triggers` as an empty list, so both requests name the same fields. The state of an effort request MUST NOT carry the session's current effort level: the entry judges the work in absolute terms, and the current level is used only by the lowering check of *Effort level from cut points*. The effort request SHALL ask one question, `effort`, as the Score question of "Session rubric" over the offered efforts, so that a creation score and a re-decision score share one scale; an entry's effort answer without probabilities is therefore invalid under "Score answer validity", and an effort without a score comes only from a policy decision or a record stored before this change.
 
 An effort decision request SHALL carry a `timeline`: the events of the session since its creation, oldest first, each with its instant and one of these types:
 - `decided`: the session's creation decision (marked `creation`, with the tier it used, or the requested tier when it used none, and the effort it chose, from its effort data or else its answer; none when the record holds neither, as when no candidate was usable) and every later effort decision of the session, answered, kept after a failure or made by policy (its resulting level and the kinds of its triggers), all read by the service from its own records, at most the latest 20;
@@ -17,7 +17,27 @@ The timeline SHALL hold at most the latest 20 events, and the creation decision 
 
 #### Scenario: Candidates pass through unchanged
 - **WHEN** three candidates are given to the service
-- **THEN** the request sent to each entry lists the same three candidates in the same order with their tier, scores and cost
+- **THEN** the request sent to each entry lists the same three candidates in the same order with their tier, scores, score source, cost, fit and efforts
+
+#### Scenario: Candidate facts are sent
+- **WHEN** a session request whose needs are `backend` (`core`) and `speed` (`useful`) is sent with a candidate scored `backend` 0.9 and `speed` 0.3 by the user, costing 6 per million tokens and supporting `low`, `high`, `xhigh` and `max`
+- **THEN** its candidate state holds score source `user`, cost 6, fit 0.7 and efforts `low`, `high` and `xhigh`
+
+#### Scenario: Unknown facts are sent as null
+- **WHEN** a session request is sent with a candidate that has no score source and no efforts
+- **THEN** its candidate state holds score source `null` and efforts `null`
+
+#### Scenario: Fit does not reorder the candidates
+- **WHEN** a session request is sent with candidate A of fit 0.4 given before candidate B of fit 0.9
+- **THEN** the state and the `model` options list A before B
+
+#### Scenario: Tag meanings are sent
+- **WHEN** a session request is sent to a System One entry
+- **THEN** its state holds `tags` with one meaning for each of the 14 capability tags and 4 operating traits, `data` meaning schemas, migrations and data transformation
+
+#### Scenario: Migration brief reaches the entry with the data scores
+- **WHEN** a change main session whose brief summary is a database migration is decided with two `broad` candidates, A scoring `data` 0.3 and B scoring `data` 0.9, and the entry answers `model` with B the most probable
+- **THEN** the request state holds the brief, the `data` meaning in `tags` and each candidate's `data` score and fit, and the decision's model is B
 
 #### Scenario: Three questions are asked
 - **WHEN** a session request is sent to a System One entry for a project with frontier off
@@ -167,12 +187,12 @@ Each decision SHALL be stored with its change (when it has one), kind (`session`
 - **THEN** its record holds brief length 0
 
 #### Scenario: Record keeps the rubric version and brief length
-- **WHEN** a session decision is made under rubric version 3 with a work brief whose JSON is 812 characters
-- **THEN** its record holds rubric version 3 and brief length 812, and no record field holds the brief
+- **WHEN** a session decision is made under rubric version 4 with a work brief whose JSON is 812 characters
+- **THEN** its record holds rubric version 4 and brief length 812, and no record field holds the brief
 
 #### Scenario: Effort record keeps the rubric version
-- **WHEN** an effort decision of a `chat` batch is answered under rubric version 3, and another batch is kept after every entry failed
-- **THEN** both effort records hold rubric version 3, and neither holds the brief or the timeline
+- **WHEN** an effort decision of a `chat` batch is answered under rubric version 4, and another batch is kept after every entry failed
+- **THEN** both effort records hold rubric version 4, and neither holds the brief or the timeline
 
 #### Scenario: Records of a session in fixed queries
 - **WHEN** the records of a session are read with limit 20 against 3 and against 300 stored effort decisions of that session, with a counting store
@@ -187,26 +207,48 @@ Each decision SHALL be stored with its change (when it has one), kind (`session`
 - **THEN** it reads back unchanged, with no risk block
 
 ### Requirement: Session rubric
-The session questions and the effort question of an effort decision request SHALL be asked under one versioned rubric, version 3 since this change; the same `effort` question SHALL be sent at session creation and at a re-decision, so their scores share one scale. Version 2 added the risk questions, the risk threshold and `riskSignals` to the effort instruction's fields; version 3 adds `timeline` and `triggers` to them and a sentence to the effort focus, and keeps the tier instruction, the risk questions and their anchors, the risk threshold of 0.7 and the version 1 tier and effort levels; what "Risk questions" and "Risk floor" state for version 2 holds for version 3 unchanged. The `tier` and `effort` questions SHALL be System One Score questions whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`, and for `effort` also `riskSignals`, `timeline` and `triggers`) and a focus that states the axis (tier: the capability the work needs; effort: the care each step needs) and asks to judge the work in absolute terms, not against any distribution. The effort focus SHALL also say to judge the care the remaining work needs, to let failures and findings in the timeline raise it, and to lower it only when the timeline shows the work is simpler than judged.
+The session questions and the effort question of an effort decision request SHALL be asked under one versioned rubric, version 4 since this change; the same `effort` question SHALL be sent at session creation and at a re-decision, so their scores share one scale. Version 2 added the risk questions, the risk threshold and `riskSignals` to the effort instruction's fields; version 3 added the structured `model` instruction, the mode policies and the tag meanings; version 4 adds `timeline` and `triggers` to the effort instruction's fields and a sentence to the effort focus, and keeps the tier instruction, the `model` instruction, the mode policies, the tag meanings, the risk questions and their anchors, the risk threshold of 0.7 and the version 1 tier and effort levels; what "Risk questions" and "Risk floor" state for version 2 holds for version 4 unchanged. The `tier` and `effort` questions SHALL be System One Score questions whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`, and for `effort` also `riskSignals`, `timeline` and `triggers`) and a focus that states the axis (tier: the capability the work needs; effort: the care each step needs) and asks to judge the work in absolute terms, not against any distribution. The effort focus SHALL also say to judge the care the remaining work needs, to let failures and findings in the timeline raise it, and to lower it only when the timeline shows the work is simpler than judged. The `model` question SHALL be a System One Choice question whose instruction is structured as the question, the state fields to inspect (`work`, `facts`, `workProfile`, `candidates`, `tags`), a focus and the policy of the request's project mode. The focus SHALL state that the needs come from `workProfile.needs` and from what `work` implies, read by the tag meanings, and are matched against each candidate's scores; that only the candidates of the tier the work gets are compared, so candidates are ranked within each tier; and that the implementer's model and `reviewerIndependence` are context, not a rule. The policy SHALL be, by mode, the text the scenario "Policy follows the mode" lists. Each `model` option SHALL be keyed by the candidate id and described by its tier, its cost per million tokens (`null` when unknown), its fit and its strongest tags: at most its three highest-scored capability tags with a score above 0, highest first, in capability tag order on a tie.
 
 #### Scenario: Tier and effort are Score questions
 - **WHEN** a session request is sent to a System One entry
-- **THEN** its `tier` and `effort` questions have type `score` and the structured instruction of rubric version 3, its `model` question has type `choice`, and its `risk:irreversible` and `risk:security` questions have type `noul`
+- **THEN** its `tier` and `effort` questions have type `score` and the structured instruction of rubric version 4, its `model` question has type `choice`, and its `risk:irreversible` and `risk:security` questions have type `noul`
 
 #### Scenario: Version 1 is kept in the fingerprints
 - **WHEN** the rubric fingerprint test runs
-- **THEN** it pins the fingerprints of versions 1 and 2 unchanged and a new fingerprint for version 3
+- **THEN** it pins the fingerprints of versions 1, 2 and 3 unchanged and a new fingerprint for version 4
 
 #### Scenario: Creation and re-decision share the effort question
 - **WHEN** a session request and an effort decision request, both offering `low` to `xhigh`, are sent to a System One entry
 - **THEN** both `effort` questions have the same instruction and the same levels, and both states hold `timeline` and `triggers`, empty for the session request
 
 #### Scenario: Effort instruction names the timeline
-- **WHEN** the rubric version 3 `effort` instruction is read
+- **WHEN** the rubric version 4 `effort` instruction is read
 - **THEN** it inspects `work`, `facts`, `workProfile`, `riskSignals`, `timeline` and `triggers`, its focus mentions the timeline, and the `tier` instruction inspects `work`, `facts` and `workProfile`
 
+#### Scenario: Model question is structured
+- **WHEN** a session request is sent to a System One entry
+- **THEN** its `model` question's instruction holds the question, the fields `work`, `facts`, `workProfile`, `candidates` and `tags` to inspect, the focus and a policy, and the focus names `workProfile.needs`, `work`, `tags`, the comparison within each tier, and `implementerModel` and `reviewerIndependence` as context, not a rule
+
+#### Scenario: Policy follows the mode
+- **WHEN** session requests in modes `budget`, `standard` and `premium` are sent to a System One entry
+- **THEN** each request's `model` instruction carries exactly its mode's policy from this table:
+
+| Mode | Policy |
+|---|---|
+| `budget` | the cheapest candidate whose fit covers the work's needs |
+| `standard` | the best fit; between close fits, the cheaper |
+| `premium` | the best fit, whatever the cost |
+
+#### Scenario: Option describes the candidate
+- **WHEN** a session request needing `data` and `frontend` as `core` is sent with a `broad` candidate costing 6 per million tokens, scoring `data` 0.98, `backend` 0.8, `testing` 0.8, `frontend` 0.5 and `speed` 1
+- **THEN** its `model` option is described by tier `broad`, cost 6, fit 0.74 and strongest tags `data`, `backend` and `testing`
+
+#### Scenario: Unknown cost
+- **WHEN** a session request is sent with a candidate that has no cost
+- **THEN** its candidate state holds no cost and its `model` option describes the cost as `null`
+
 ### Requirement: Session rubric levels
-The levels of the `tier` question SHALL be the offered tiers and those of `effort` the offered efforts, each in rank order (`basic`, `broad`, `deep`, `frontier`; `low`, `medium`, `high`, `xhigh`). Each level SHALL be an object with the same fields, `what`, `not_for` and `examples`, and its `what` SHALL be the anchor of its rubric version, as the scenario "Rubric version 1 anchors" lists; rubric versions 2 and 3 SHALL keep the version 1 levels unchanged, for a session request and for an effort decision request alike.
+The levels of the `tier` question SHALL be the offered tiers and those of `effort` the offered efforts, each in rank order (`basic`, `broad`, `deep`, `frontier`; `low`, `medium`, `high`, `xhigh`). Each level SHALL be an object with the same fields, `what`, `not_for` and `examples`, and its `what` SHALL be the anchor of its rubric version, as the scenario "Rubric version 1 anchors" lists; rubric versions 2, 3 and 4 SHALL keep the version 1 levels unchanged, for a session request and for an effort decision request alike.
 
 #### Scenario: Rubric version 1 anchors
 - **WHEN** the levels of rubric version 1 are read
@@ -224,11 +266,11 @@ The levels of the `tier` question SHALL be the offered tiers and those of `effor
 | effort `xhigh` | irreversible, or the work already failed before |
 
 #### Scenario: Version 2 keeps the levels
-- **WHEN** the levels of rubric version 2 are read
+- **WHEN** the levels of rubric version 2 or version 3 are read
 - **THEN** they equal the levels of rubric version 1
 
-#### Scenario: Version 3 keeps the levels
-- **WHEN** the levels of rubric version 3 are read
+#### Scenario: Version 4 keeps the levels
+- **WHEN** the levels of rubric version 4 are read
 - **THEN** they equal the levels of rubric version 1
 
 #### Scenario: Levels are anchored and ordered
@@ -263,9 +305,13 @@ A tier or effort question with exactly one offered level SHALL NOT be sent: its 
 - **THEN** no entry is called and the level becomes `medium`
 
 ### Requirement: Rubric version
-Changing a session question's instruction or level MUST raise the rubric version. A repository test SHALL pin a fingerprint of the instructions and levels of each version and fail when they change without a new version; the fingerprint of every earlier version SHALL stay pinned.
+Changing a session question's instruction, level, mode policy or tag meaning MUST raise the rubric version. A repository test SHALL pin a fingerprint of the instructions, mode policies, tag meanings and levels of each version and fail when they change without a new version; the fingerprint of every earlier version SHALL stay pinned.
 
 #### Scenario: Edit without a version bump fails
-- **WHEN** a level is edited and the rubric version is left at 3
+- **WHEN** a level is edited and the rubric version is left at 4
+- **THEN** the rubric fingerprint test fails
+
+#### Scenario: Edited tag meaning without a version bump fails
+- **WHEN** the meaning of `data` is edited and the rubric version is left at 4
 - **THEN** the rubric fingerprint test fails
 

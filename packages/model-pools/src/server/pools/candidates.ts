@@ -23,6 +23,7 @@ function toCandidate(m: WorkerModel & { tier: NonNullable<WorkerModel["tier"]> }
     tier: m.tier,
     scores: m.scores ?? {},
     ...(cost === undefined ? {} : { costPerMTokens: cost }),
+    ...(m.scoresSource === undefined ? {} : { scoresSource: m.scoresSource }),
   };
 }
 

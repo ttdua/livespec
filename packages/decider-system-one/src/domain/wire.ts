@@ -13,8 +13,6 @@ import {
   type Effort,
   type EffortDecision,
   type EffortDecisionRequest,
-  type ModelCandidate,
-  type ModelRef,
   type ModelTier,
   type ModelScoring,
   type ModelScoringRequest,
@@ -27,6 +25,8 @@ import {
 import { RISK_SIGNAL_MEANINGS, knownSignals } from "@livespec/decider";
 import { inUnit, invalid, type Answers, type Invalid } from "./answers.ts";
 import { decodeDeciderContext } from "./context.ts";
+import { candidateState, modelId } from "./candidate-facts.ts";
+import { modelQuestion, type ModelQuestion } from "./model-question.ts";
 import { offerableEfforts } from "./offered.ts";
 import { recordOrNull } from "./record-or-null.ts";
 import { SESSION_RUBRIC, type Instruction, type Level, type RiskQuestion } from "./rubric.ts";
@@ -56,7 +56,7 @@ export type ScoreQuestion = {
   readonly instructions: Instruction;
   readonly criteria: readonly Level[];
 };
-export type Question = ChoiceQuestion | NoulQuestion | ScoreQuestion;
+export type Question = ChoiceQuestion | ModelQuestion | NoulQuestion | ScoreQuestion;
 
 export type WireRequest = {
   readonly state: Readonly<Record<string, unknown>>;
@@ -64,8 +64,6 @@ export type WireRequest = {
 };
 
 const REASON = "System One answer";
-
-const modelId = (m: ModelRef): string => `${m.agentId}/${m.modelId}`;
 
 function choice(instructions: string, options: readonly string[], what: string): ChoiceQuestion {
   return {
@@ -97,15 +95,6 @@ function riskQuestions(): Record<string, Question> {
       return [`risk:${key}`, { type: "noul", instructions, criteria } satisfies NoulQuestion];
     }),
   );
-}
-
-function candidateState(c: ModelCandidate) {
-  return {
-    id: modelId(c.model),
-    tier: c.tier,
-    scores: c.scores,
-    ...(c.costPerMTokens === undefined ? {} : { costPerMTokens: c.costPerMTokens }),
-  };
 }
 
 const inOrder = <T extends string>(offered: readonly T[], order: readonly T[]): readonly T[] =>
@@ -177,11 +166,7 @@ function scoreQuestions(r: SessionDecisionRequest): Record<string, Question> {
             criteria: tiers.map((t) => SESSION_RUBRIC.tiers[t]),
           } satisfies ScoreQuestion,
         }),
-    model: choice(
-      "Which candidate model fits this work best?",
-      r.candidates.map((c) => modelId(c.model)),
-      "model",
-    ),
+    model: modelQuestion(r),
     ...effortQuestion(r),
     ...riskQuestions(),
   };
@@ -199,7 +184,8 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       attempt: r.attempt,
       triedModels: r.triedModels.map(modelId),
       implementerModel: r.implementerModel === undefined ? null : modelId(r.implementerModel),
-      candidates: r.candidates.map(candidateState),
+      candidates: r.candidates.map((c) => candidateState(c, r.needs)),
+      tags: SESSION_RUBRIC.tags,
       riskSignals: riskSignalState(context.riskSignals),
       reviewerIndependence: context.reviewerIndependence,
       timeline: EMPTY_TIMELINE,

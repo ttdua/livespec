@@ -22,6 +22,8 @@ export type ModelCandidate = {
   readonly tier: ModelTier;
   readonly scores: Readonly<Partial<Record<Scored, number>>>;
   readonly costPerMTokens?: number;
+  readonly scoresSource?: "user" | "decider";
+  readonly efforts?: readonly Effort[];
 };
 
 export type Size = "small" | "medium" | "large";
