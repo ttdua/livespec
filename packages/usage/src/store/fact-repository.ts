@@ -40,6 +40,18 @@ export interface FactRepository {
   /** All retained attempts of the units, regardless of window. */
   attemptsOfUnits(ids: readonly UnitId[]): Promise<readonly AttemptFact[]>;
   mergedChangeIds(q: FactQuery): Promise<readonly ChangeId[]>;
+  /** Latest `limit` attempts of the change at or after `since`, oldest first. */
+  attemptsOfChange(
+    changeId: ChangeId,
+    since: Date,
+    limit: number,
+  ): Promise<{ readonly attempts: readonly AttemptFact[]; readonly truncated: boolean }>;
+  /** Latest `limit` reviews of the change at or after `since`, oldest first. */
+  reviewsOfChange(
+    changeId: ChangeId,
+    since: Date,
+    limit: number,
+  ): Promise<{ readonly reviews: readonly ReviewFact[]; readonly truncated: boolean }>;
   /**
    * Deletes facts older than `cutoff` from all five tables and returns the row count.
    * The five deletes are atomic only when the repository was built on a transaction
@@ -250,6 +262,38 @@ export function createFactRepository(db: Kysely<UsageDb>): FactRepository {
         .orderBy("event_id")
         .execute();
       return rows.map(toAttempt);
+    },
+
+    async attemptsOfChange(changeId, since, limit) {
+      const rows = await db
+        .selectFrom("usage_unit_attempts")
+        .selectAll()
+        .where("change_id", "=", changeId)
+        .where("at", ">=", since.getTime())
+        .orderBy("at", "desc")
+        .orderBy("event_id", "desc")
+        .limit(limit + 1)
+        .execute();
+      return {
+        attempts: rows.slice(0, limit).toReversed().map(toAttempt),
+        truncated: rows.length > limit,
+      };
+    },
+
+    async reviewsOfChange(changeId, since, limit) {
+      const rows = await db
+        .selectFrom("usage_reviews")
+        .selectAll()
+        .where("change_id", "=", changeId)
+        .where("at", ">=", since.getTime())
+        .orderBy("at", "desc")
+        .orderBy("event_id", "desc")
+        .limit(limit + 1)
+        .execute();
+      return {
+        reviews: rows.slice(0, limit).toReversed().map(toReview),
+        truncated: rows.length > limit,
+      };
     },
 
     async mergedChangeIds(q) {

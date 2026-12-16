@@ -34,8 +34,21 @@ const review = (changeId: ChangeId, n: number, min: number): ReviewFact => ({
 /** Only `state` is read by the adapter. */
 const changeWith = (state: unknown): never => Object.assign({}, { state }) as never;
 
-function build(attempts: AttemptFact[], reviews: ReviewFact[] = []) {
-  const queries: { from: Date; to: Date; changeId?: ChangeId }[] = [];
+function build(
+  attempts: AttemptFact[],
+  reviews: ReviewFact[] = [],
+  cutBy?: "attempts" | "reviews",
+) {
+  const calls: { changeId: ChangeId; since: Date; limit: number }[] = [];
+  const pick = <T extends { at: Date; changeId: ChangeId }>(
+    rows: T[],
+    changeId: ChangeId,
+    since: Date,
+    limit: number,
+  ) => {
+    const kept = rows.filter((r) => r.changeId === changeId && r.at >= since);
+    return { rows: kept.slice(-limit), truncated: kept.length > limit };
+  };
   const progress = changeProgressOf({
     changes: {
       get: async (id) =>
@@ -46,28 +59,18 @@ function build(attempts: AttemptFact[], reviews: ReviewFact[] = []) {
             : undefined,
     },
     facts: {
-      list: async (q): Promise<Facts> => {
-        queries.push(q);
-        const inWindow = <T extends { at: Date }>(rows: T[], changeId: ChangeId | undefined) =>
-          rows.filter(
-            (r) =>
-              r.at >= q.from &&
-              r.at < q.to &&
-              (q.changeId === undefined ||
-                (r as unknown as { changeId: ChangeId }).changeId === changeId),
-          );
-        return {
-          changes: [],
-          requests: [],
-          decisions: [],
-          attempts: inWindow(attempts, q.changeId),
-          reviews: inWindow(reviews, q.changeId),
-        };
+      attemptsOfChange: async (changeId, since, limit) => {
+        calls.push({ changeId, since, limit });
+        const got = pick(attempts, changeId, since, limit);
+        return { attempts: got.rows, truncated: got.truncated || cutBy === "attempts" };
+      },
+      reviewsOfChange: async (changeId, since, limit) => {
+        const got = pick(reviews, changeId, since, limit);
+        return { reviews: got.rows, truncated: got.truncated || cutBy === "reviews" };
       },
     },
-    clock: { now: () => NOW },
   });
-  return { progress, queries };
+  return { progress, calls };
 }
 
 describe("changeProgressOf", () => {
@@ -79,7 +82,7 @@ describe("changeProgressOf", () => {
   });
 
   test("outcomes are the change's attempts and reviews since the instant", async () => {
-    const { progress, queries } = build(
+    const { progress, calls } = build(
       [attempt(A, 1, 10), attempt(A, 2, 20), attempt(A, 3, 1), attempt(B, 1, 15)],
       [review(A, 1, 30), review(B, 1, 31)],
     );
@@ -90,9 +93,7 @@ describe("changeProgressOf", () => {
       { at: at(20), type: "attempt", round: 2, outcome: "green" },
       { at: at(30), type: "review", round: 1, findings: 3 },
     ]);
-    expect(queries[0]?.changeId).toBe(A);
-    expect(queries[0]?.from).toEqual(at(5));
-    expect(queries[0]?.to.getTime()).toBe(NOW.getTime() + 1);
+    expect(calls).toEqual([{ changeId: A, since: at(5), limit: 20 }]);
   });
 
   test("outcomes keep the latest limit and mark the cut", async () => {
@@ -102,5 +103,15 @@ describe("changeProgressOf", () => {
     expect(got.events).toHaveLength(20);
     expect(got.events[0]).toMatchObject({ round: 6 });
     expect(got.events[19]).toMatchObject({ round: 25 });
+  });
+
+  test("outcomes are truncated when either read was cut", async () => {
+    const got = await build([attempt(A, 1, 1)], [review(A, 1, 2)], "reviews").progress.outcomes(
+      A,
+      at(-1),
+      20,
+    );
+    expect(got.truncated).toBe(true);
+    expect(got.events).toHaveLength(2);
   });
 });

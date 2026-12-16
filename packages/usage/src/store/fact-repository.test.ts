@@ -223,3 +223,30 @@ test("deleteBefore removes old rows of all tables and counts them", async () => 
   expect(await repo.deleteBefore(day(2, 0))).toBe(0);
   expect(await repo.deleteBefore(day(9, 0))).toBe(8);
 });
+
+test("attemptsOfChange is bounded, newest kept, oldest first, since inclusive", async () => {
+  const db = await setup();
+  await seed(db);
+  const repo = createFactRepository(db);
+  const all = await repo.attemptsOfChange(c1, day(1), 10);
+  expect(all.truncated).toBe(false);
+  expect(all.attempts.map((a) => String(a.eventId))).toEqual(["a0", "a1"]);
+  const cut = await repo.attemptsOfChange(c1, day(1), 1);
+  expect(cut.truncated).toBe(true);
+  expect(cut.attempts.map((a) => String(a.eventId))).toEqual(["a1"]);
+  const later = await repo.attemptsOfChange(c1, day(2), 10);
+  expect(later.attempts.map((a) => String(a.eventId))).toEqual(["a1"]);
+  expect((await repo.attemptsOfChange(c2, day(1), 10)).attempts).toEqual([]);
+});
+
+test("reviewsOfChange is bounded, since inclusive and excludes other changes", async () => {
+  const db = await setup();
+  await seed(db);
+  const repo = createFactRepository(db);
+  const got = await repo.reviewsOfChange(c1, day(5), 10);
+  expect(got.truncated).toBe(false);
+  expect(got.reviews.map((r) => String(r.eventId))).toEqual(["v1"]);
+  expect((await repo.reviewsOfChange(c1, day(6), 10)).reviews).toEqual([]);
+  expect((await repo.reviewsOfChange(c2, day(1), 10)).reviews).toEqual([]);
+  expect((await repo.reviewsOfChange(c1, day(1), 0)).truncated).toBe(true);
+});

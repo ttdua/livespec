@@ -116,7 +116,6 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     progress: changeProgressOf({
       changes: sqliteChangeRepositories(r.resolve(StoreToken)),
       facts: createFactRepository(r.resolve(StoreToken)),
-      clock: r.resolve(ClockToken),
     }),
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
