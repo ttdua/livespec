@@ -79,6 +79,8 @@ export type MilestoneOptions = {
   readonly level?: Effort;
   readonly noop?: boolean;
   readonly at?: Date;
+  readonly answer?: string | null;
+  readonly rubricVersion?: number | null;
 };
 
 export function milestoneRecord(o: MilestoneOptions): DecisionRecord {
@@ -99,8 +101,9 @@ export function milestoneRecord(o: MilestoneOptions): DecisionRecord {
     occurredAt: o.at ?? nextInstant(),
     entry: o.entry ?? "A",
     failedEntries: [],
-    answer: null,
+    answer: o.answer === undefined ? null : o.answer,
     reason: "r",
+    ...(o.rubricVersion === null ? {} : { rubricVersion: o.rubricVersion ?? RUBRIC_VERSION }),
     effort: {
       ...(o.score === undefined ? {} : { score: o.score }),
       params: defined(EFFORT_SEED[MODE_INDEX[mode]]),
