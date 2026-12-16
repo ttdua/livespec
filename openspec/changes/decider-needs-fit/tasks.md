@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 `packages/contracts/src/ports/decider/port.ts`: add `scoresSource?: "user" | "decider"` and `efforts?: readonly Effort[]` to `ModelCandidate` (design D2); typecheck the workspace, no caller change needed.
-- [ ] 1.2 `packages/model-pools/src/server/pools/candidates.ts`: `toCandidate` maps `scoresSource` when the model has one; test "Score source is listed" in `packages/model-pools/src/server/model-pools.test.ts` (user, decider, none), failing first.
-- [ ] 1.3 `packages/session-pool/src/server/launch-decision.ts` › `request`: keep each candidate's `efforts` instead of stripping them; offered efforts unchanged; test "Each candidate carries its own efforts" in `packages/session-pool/src/server/launch.test.ts`, failing first.
+- [x] 1.1 `packages/contracts/src/ports/decider/port.ts`: add `scoresSource?: "user" | "decider"` and `efforts?: readonly Effort[]` to `ModelCandidate` (design D2); typecheck the workspace, no caller change needed.
+- [x] 1.2 `packages/model-pools/src/server/pools/candidates.ts`: `toCandidate` maps `scoresSource` when the model has one; test "Score source is listed" in `packages/model-pools/src/server/model-pools.test.ts` (user, decider, none), failing first.
+- [x] 1.3 `packages/session-pool/src/server/launch-decision.ts` › `request`: keep each candidate's `efforts` instead of stripping them; offered efforts unchanged; test "Each candidate carries its own efforts" in `packages/session-pool/src/server/launch.test.ts`, failing first.
 
 ## 2. Rubric version 2
 
