@@ -16,8 +16,8 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Rubric version 2 in `domain/rubric.ts`: risk questions with anchored criteria and text instructions, `riskThreshold` 0.7, effort instruction inspects `riskSignals`; levels unchanged; pin the v2 fingerprint next to v1 in `rubric.test.ts` (`decider-system-one` › "Session rubric", "Session rubric levels", "Risk questions")
-- [ ] 3.2 Wire in `domain/wire.ts`: session and effort state send known signals as `{ signal, means }`, unknown names dropped; session requests ask `risk:irreversible` and `risk:security`; read the answers into `riskProbabilities`, invalid when present and not a noul in 0..1 (`decider-system-one` › "Request context", "Risk answers")
+- [x] 3.1 Rubric version 2 in `domain/rubric.ts`: risk questions with anchored criteria and text instructions, `riskThreshold` 0.7, effort instruction inspects `riskSignals`; levels unchanged; pin the v2 fingerprint next to v1 in `rubric.test.ts` (`decider-system-one` › "Session rubric", "Session rubric levels", "Risk questions")
+- [x] 3.2 Wire in `domain/wire.ts`: session and effort state send known signals as `{ signal, means }`, unknown names dropped; session requests ask `risk:irreversible` and `risk:security`; read the answers into `riskProbabilities`, invalid when present and not a noul in 0..1 (`decider-system-one` › "Request context", "Risk answers")
 
 ## 4. Risk floor and its record (decider-system-one)
 
