@@ -16,7 +16,7 @@
 - **Branch**: `change/shaping-session`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `<filled after PR creation>`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/221`
 
 The worktree branch `shaping-session` was fast-forwarded into `change/shaping-session` (`a0802862..b8ba2039`), after merging `origin/main` (#213 orchestrator, #217 project-delete, #214 project-forge) into the worktree branch. One conflict in `apps/web/src/lib/server/composition/wire.ts` was resolved: `bindOrchestrator` wraps the chain that now also binds the Shaping sessions. No PR existed before finalize, so the outcome is `pr-created` rather than `pr-updated`.
 
@@ -33,7 +33,7 @@ Deviation from the schema steps (AGENTS.md overrides): worktrees are created and
 
 ## PR comment
 
-- **PR comment status**: `<filled after PR creation>`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/221#issuecomment-7757561206)
 
 ---
 
