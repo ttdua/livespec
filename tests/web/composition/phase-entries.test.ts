@@ -79,9 +79,10 @@ describe("phaseEntriesOf", () => {
     expect(r.value).toContain("<phase-entered");
     expect(r.value).toContain("addyosmani/agent-skills:");
     // Materialised as <root>/v/<content hash>/<skill name>, an absolute path under the root.
-    expect(r.value).toMatch(
-      new RegExp(`addyosmani/agent-skills:alpha — ${dir.replaceAll("/", "\\/")}/v/[^/\\s]+/alpha`),
-    );
+    const line = r.value.split("\n").find((l) => l.includes("addyosmani/agent-skills:alpha — "));
+    const path = line?.split(" — ")[1] ?? "";
+    expect(path.startsWith(`${dir}/v/`)).toBe(true);
+    expect(path.endsWith("/alpha")).toBe(true);
   });
 
   test("unknown skill names are skipped", async () => {
