@@ -15,8 +15,8 @@
 
 - **Branch**: `change/effort-milestones-wiring`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; the remote branch is created by this push)
-- **PR URL**: `N/A` (no PR existed at finalize; see PR comment below)
+- **Final state**: `pr-updated` (feature branch pushed; the push created the remote branch, then PR #220 was opened from it)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/220`
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (pending the PR-creation choice after the push)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/220#issuecomment-7757382896)
 
 ---
 
