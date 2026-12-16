@@ -60,7 +60,7 @@ describe("request context", () => {
     expect(sent["offeredEfforts"]).toEqual(["low", "high", "xhigh"]);
     expect(decodeDeciderContext(String(sent["context"]))).toEqual({
       targetMix: MODE_TARGETS["standard"],
-      riskSignals: ["touches-auth"],
+      riskSignals: ["migration"],
       reviewerIndependence: false,
       triggers: [],
     });

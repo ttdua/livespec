@@ -99,7 +99,7 @@ export function context(over: Partial<DecisionContext> = {}): DecisionContext {
     changeId: CHANGE,
     sessionId: SESSION,
     mode: "standard",
-    riskSignals: ["touches-auth"],
+    riskSignals: ["migration"],
     supportedEfforts: SUPPORTED_EFFORTS,
     sessionKind: "main",
     breaksCache: false,

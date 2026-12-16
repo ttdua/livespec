@@ -7,7 +7,7 @@ import {
   type SessionDecisionRequest,
 } from "@livespec/contracts";
 import { CAPABILITY_TAGS, OPERATING_TRAITS } from "@livespec/contracts";
-import { MODE_TARGETS } from "@livespec/decider";
+import { MODE_TARGETS, RISK_SIGNAL_MEANINGS } from "@livespec/decider";
 import { encodeDeciderContext } from "./context.ts";
 import { SESSION_RUBRIC } from "./rubric.ts";
 import { fromAnswers, toQuestions } from "./wire.ts";
@@ -34,11 +34,23 @@ const session: SessionDecisionRequest = {
   offeredTiers: ["basic", "broad", "deep"],
   context: encodeDeciderContext({
     targetMix: MODE_TARGETS.standard,
-    riskSignals: ["payments"],
+    riskSignals: ["migration"],
     reviewerIndependence: false,
     triggers: [],
   }),
 };
+
+const MEANT = { signal: "migration", means: RISK_SIGNAL_MEANINGS.migration };
+
+const withContext = <T extends { context?: string }>(r: T, riskSignals: string[]): T => ({
+  ...r,
+  context: encodeDeciderContext({
+    targetMix: MODE_TARGETS.standard,
+    riskSignals,
+    reviewerIndependence: false,
+    triggers: [],
+  }),
+});
 
 const effort: EffortDecisionRequest = {
   requestId: "r2",
@@ -93,7 +105,13 @@ describe("toQuestions", () => {
 
   test("three questions are asked", () => {
     const w = toQuestions("session", session);
-    expect(Object.keys(w.questions)).toEqual(["tier", "model", "effort"]);
+    expect(Object.keys(w.questions)).toEqual([
+      "tier",
+      "model",
+      "effort",
+      "risk:irreversible",
+      "risk:security",
+    ]);
     expect(levels(w.questions["tier"])).toHaveLength(3);
     expect(Object.keys(defined(w.questions["model"]).criteria)).toHaveLength(2);
     expect(levels(w.questions["effort"])).toHaveLength(2);
@@ -109,6 +127,37 @@ describe("toQuestions", () => {
     expect(questions["effort"]?.type).toBe("score");
     expect(questions["effort"]?.instructions).toEqual(SESSION_RUBRIC.effortInstruction);
     expect(questions["model"]?.type).toBe("choice");
+  });
+
+  test("risk questions are noul questions under the rubric", () => {
+    const { questions } = toQuestions("session", session);
+    for (const key of ["irreversible", "security"] as const) {
+      expect(questions[`risk:${key}`]).toEqual({
+        type: "noul",
+        instructions: SESSION_RUBRIC.risks[key].instructions,
+        criteria: SESSION_RUBRIC.risks[key].criteria,
+      });
+    }
+  });
+
+  test("an unknown signal name is dropped", () => {
+    const { state } = toQuestions("session", withContext(session, ["touches-auth", "migration"]));
+    expect(state["riskSignals"]).toEqual([MEANT]);
+  });
+
+  test("matched paths are sent nowhere else in state", () => {
+    const path = "db/migrations/002_add.ts";
+    const { state } = toQuestions("session", {
+      ...withContext(session, ["migration"]),
+      facts: { files: [path] },
+    });
+    expect(JSON.stringify({ ...state, facts: undefined })).not.toContain(path);
+  });
+
+  test("effort request carries the signals and only the effort question", () => {
+    const w = toQuestions("effort", withContext(effort, ["migration", "payments"]));
+    expect(w.state["riskSignals"]).toEqual([MEANT]);
+    expect(Object.keys(w.questions)).toEqual(["effort"]);
   });
 
   test("levels are anchored and ordered", () => {
@@ -147,9 +196,19 @@ describe("toQuestions", () => {
 
   test("a single offered level is not asked", () => {
     const w = toQuestions("session", { ...session, offeredEfforts: ["high"] });
-    expect(Object.keys(w.questions)).toEqual(["tier", "model"]);
+    expect(Object.keys(w.questions)).toEqual([
+      "tier",
+      "model",
+      "risk:irreversible",
+      "risk:security",
+    ]);
     const t = toQuestions("session", { ...session, offeredTiers: ["deep"] });
-    expect(Object.keys(t.questions)).toEqual(["model", "effort"]);
+    expect(Object.keys(t.questions)).toEqual([
+      "model",
+      "effort",
+      "risk:irreversible",
+      "risk:security",
+    ]);
   });
 
   test("brief and facts reach the entry", () => {
@@ -200,7 +259,7 @@ describe("toQuestions", () => {
   test("target mix is not sent, risk signals are", () => {
     const { state } = toQuestions("session", session);
     expect("targetMix" in state).toBe(false);
-    expect(state["riskSignals"]).toEqual(["payments"]);
+    expect(state["riskSignals"]).toEqual([MEANT]);
   });
 
   test("session state holds profile, mode, frontier, attempt, tried, implementer, candidates, context", () => {
@@ -212,7 +271,7 @@ describe("toQuestions", () => {
       attempt: 2,
       triedModels: ["agent-b/m-b"],
       implementerModel: "agent-a/m-a",
-      riskSignals: ["payments"],
+      riskSignals: [MEANT],
     });
     const listed = state["candidates"];
     expect(Array.isArray(listed) ? listed[0] : undefined).toEqual({
@@ -284,7 +343,7 @@ describe("toQuestions", () => {
         ...session,
         context: encodeDeciderContext({
           targetMix: MODE_TARGETS.standard,
-          riskSignals: ["payments"],
+          riskSignals: ["migration"],
           reviewerIndependence,
           triggers: [],
         }),
@@ -340,6 +399,42 @@ describe("fromAnswers", () => {
     expect(r.ok && r.value.tierProbabilities).toEqual({ basic: 0.2, broad: 0.5, deep: 0.3 });
     expect(r.ok && r.value.modelProbabilities).toEqual([0.2, 0.7]);
     expect(r.ok && r.value.effortProbabilities).toEqual({ low: 0.4, high: 0.6 });
+  });
+
+  describe("risk answers", () => {
+    const base = () => ({
+      model: pick("agent-a/m-a", ["agent-a/m-a", "agent-b/m-b"]),
+      effort: score(["low", "high"], [0.2, 0.8]),
+    });
+    const noulOf = (noul: number) => ({ type: "noul", noul });
+
+    test("are read into riskProbabilities", () => {
+      const r = fromAnswers("session", session, {
+        ...base(),
+        "risk:irreversible": noulOf(0.8),
+        "risk:security": noulOf(0.1),
+      });
+      expect(r.ok && r.value.riskProbabilities).toEqual({ irreversible: 0.8, security: 0.1 });
+    });
+
+    test("absent answers are accepted with no probability", () => {
+      const r = fromAnswers("session", session, base());
+      expect(r.ok && r.value.riskProbabilities).toBeUndefined();
+    });
+
+    test("out of range is invalid", () => {
+      expect(fromAnswers("session", session, { ...base(), "risk:security": noulOf(1.4) }).ok).toBe(
+        false,
+      );
+    });
+
+    test("a choice answer is invalid", () => {
+      const r = fromAnswers("session", session, {
+        ...base(),
+        "risk:security": pick("x", ["x"]),
+      });
+      expect(r.ok).toBe(false);
+    });
   });
 
   describe("session score answers", () => {
