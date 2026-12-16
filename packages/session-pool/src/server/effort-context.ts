@@ -85,7 +85,7 @@ async function inputEvents(
   );
   const kept = listed
     .filter((i: Input) => !isContextInputKey(i.idempotencyKey) && !sent.has(i.id))
-    .toSorted((a, b) => a.enqueuedAt.getTime() - b.enqueuedAt.getTime());
+    .toSorted((a, b) => a.enqueuedAt.getTime() - b.enqueuedAt.getTime() || a.position - b.position);
   const latest = kept.slice(-TIMELINE_MAX_EVENTS);
   const events: readonly TimelineEvent[] = latest.map((i) => ({
     at: i.enqueuedAt,

@@ -130,16 +130,17 @@ export function createEffortDecision(deps: Deps) {
     ctx: DecisionContext,
   ): Promise<TimelineEvents> {
     if (ctx.sessionId === undefined) return mergeTimeline([], req.events, false);
-    try {
-      const read = await store.sessionRecords(ctx.sessionId, TIMELINE_MAX_EVENTS);
-      return mergeTimeline(decidedEvents(read.session, read.efforts), req.events, read.truncated);
-    } catch (error) {
-      logger.warn("decider session records unreadable", {
-        part: "timeline",
-        err: error instanceof Error ? error.name : "unknown",
+    const read = await store
+      .sessionRecords(ctx.sessionId, TIMELINE_MAX_EVENTS)
+      .catch((error: unknown) => {
+        logger.warn("decider session records unreadable", {
+          part: "timeline",
+          err: error instanceof Error ? error.name : "unknown",
+        });
+        return undefined;
       });
-      return mergeTimeline([], req.events, false);
-    }
+    if (read === undefined) return mergeTimeline([], req.events, false);
+    return mergeTimeline(decidedEvents(read.session, read.efforts), req.events, read.truncated);
   }
 
   async function askBatch(

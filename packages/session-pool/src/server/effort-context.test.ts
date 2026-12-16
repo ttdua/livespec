@@ -117,6 +117,25 @@ describe("effortContextOf", () => {
     ]);
   });
 
+  test("Inputs with the same time keep the queue order", async () => {
+    const id = await main();
+    const first = await putInput(id, "instruction", "first", "o1");
+    const second = await putInput(id, "instruction", "second", "o2");
+    const at = new Date(2026, 11, 15, 10, 0);
+    const listed = [
+      { ...second, enqueuedAt: at },
+      { ...first, enqueuedAt: at },
+    ];
+    expect(second.position).toBeGreaterThan(first.position);
+    const rec = await bed.repo.find(id);
+    const queue = { ...bed.deps.queue, list: async () => listed };
+    const ctx = await effortContextOf({ deps: { ...bed.deps, queue } }, rec!, [], []);
+    expect(ctx.events?.events.map((e) => e.type === "input" && e.text)).toEqual([
+      "first",
+      "second",
+    ]);
+  });
+
   test("Shaping session sends Inputs and no outcomes", async () => {
     bed = await createBed({ tier: "deep" });
     bed.decider.answerNext("session", {
