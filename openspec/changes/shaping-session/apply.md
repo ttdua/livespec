@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `shaping-session`
-**Iteration**: `2`
-**Applied at**: `2026-12-15 23:20`
+**Iteration**: `3`
+**Applied at**: `2026-12-16 00:10`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `a0802862..7157d9fa` (plus receipt commits)
-- **Count**: `16` (including 2 lane merges and the iteration 1 receipt)
+- **Range**: `a0802862..c3094222` (plus receipt commits)
+- **Count**: `19` (including 2 lane merges and receipt commits)
 
 ---
 
@@ -52,6 +52,8 @@
 Final whole-branch review over `a0802862..e80effe8`: approve with notes; fix wave `e80effe8..c2bbd274` (reuse `errorName`, design note on a manual close). `bun run check` green (6524 pass, 0 fail).
 
 Iteration 2 (owner-approved follow-up of the review minors): `1415fa45..7157d9fa` pins the request shape with `toEqual`, adds a log-payload test (`recordingLogger`; a mutation adding a field fails it) and merges duplicate test imports. Scoped re-review: spec ✅; its typecheck doubt checked: `bun run typecheck` 0 errors.
+
+Iteration 3 (owner-approved, closes verify warning W1): `e5688166..c3094222` makes `commands.test.ts` › "restart keeps the Shaping" open with a source carrying content and tags and assert `get` returns them after the store is reopened (a mutation dropping `content` in `rowToSource` fails it). Scoped re-review: spec ✅, quality approved. `bun test packages/shapings` 202 pass 0 fail; typecheck, lint, format clean.
 
 Follow-ups tracked: #219 (replacement budget and backoff for Shaping sessions that keep exiting), #56 comment (manual new session calls `ShapingSessions.ensure`), #214, #215.
 
