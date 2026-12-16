@@ -111,6 +111,11 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     projects: { settings: projectSettingsOf(projects, logger) },
     appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
     riskFiles: riskFilesOf(sqliteUnitRepositories(r.resolve(StoreToken))),
+    // Temporary: answers no phase and no outcomes until the change progress binding lands.
+    progress: {
+      phase: async () => undefined,
+      outcomes: async () => ({ events: [], truncated: false }),
+    },
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),

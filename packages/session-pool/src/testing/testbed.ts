@@ -49,6 +49,7 @@ import { inMemorySessionRepository } from "../fakes/index.ts";
 import type { PoolTimers, SessionPoolDeps } from "../server/deps.ts";
 import { createMcpOrigin } from "../server/origin.ts";
 import { createSessionPool } from "../server/pool.ts";
+import { FakeChangeProgress } from "./fake-change-progress.ts";
 import { sessionsMigrations, type SessionRepository, type SessionsTables } from "../store/index.ts";
 import { sqliteSessionRepository } from "../store/index.ts";
 import type { OutboxTables } from "@livespec/store";
@@ -345,6 +346,8 @@ export async function createBed(options: BedOptions = {}) {
   const coreSkillRoles: SessionRole[] = [];
   let independence = options.reviewerIndependence ?? false;
 
+  const progress = new FakeChangeProgress();
+
   const deps: SessionPoolDeps = {
     db: store.db,
     repo,
@@ -358,6 +361,7 @@ export async function createBed(options: BedOptions = {}) {
     },
     riskFiles: options.riskFiles ?? (async () => []),
     ...(options.sessionRules === undefined ? {} : { sessionRules: options.sessionRules }),
+    progress,
     queue,
     delivery,
     mcp,
@@ -401,6 +405,7 @@ export async function createBed(options: BedOptions = {}) {
     timers,
     pools,
     deciders,
+    progress,
     queue,
     delivery,
     origin,

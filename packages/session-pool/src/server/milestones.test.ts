@@ -228,3 +228,24 @@ describe("milestones", () => {
     expect(effortRequests()).toBe(2);
   });
 });
+
+describe("milestones work context", () => {
+  test("Milestone of a main session sends the stored brief to the decider transport", async () => {
+    const brief = { kind: "change-main", name: "Add export" } as const;
+    bed = await createBed({ tier: "deep" });
+    bed.decider.answerNext("session", {
+      model: { agentId: "agent-a", modelId: "model-a" },
+      effort: "medium",
+      reason: "fits",
+    });
+    const id = await openIdle(bed, mainRequest({ brief }));
+    bed.progress.phaseOf.set(CHANGE, "review");
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "phase two", { kind: "phase", id: "m-1" });
+    await until(() => effortRequests() === 1);
+    const sent = bed.decider.requests[1] as Record<string, unknown>;
+    expect(sent["brief"]).toEqual(brief);
+    expect(sent["role"]).toBe("main");
+    expect(sent["phaseKind"]).toBe("review");
+  });
+});

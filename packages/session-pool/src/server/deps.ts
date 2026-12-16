@@ -18,6 +18,7 @@ import type {
   SessionRole,
   ShapingId,
   Tracer,
+  TimelineEvents,
   UsagePort,
   WorkBrief,
 } from "@livespec/contracts";
@@ -110,6 +111,14 @@ export type SessionPool = {
   dispose(): Promise<void>;
 };
 
+/** What the pool reads of a change at effort-request time; either read may reject or hang. */
+export type ChangeProgress = {
+  /** The change's current phase kind; `undefined` when it has none. */
+  phase(changeId: ChangeId): Promise<PhaseKind | undefined>;
+  /** Attempt and review events at or after `since`, the latest `limit`, marked when cut. */
+  outcomes(changeId: ChangeId, since: Date, limit: number): Promise<TimelineEvents>;
+};
+
 /** The service fields are narrowed to the methods the pool uses. */
 export type SessionPoolDeps = {
   readonly db: Kysely<OutboxTables & SessionsTables>;
@@ -133,6 +142,8 @@ export type SessionPoolDeps = {
   ) => Result<RulesSessionDecision, DomainError<"no-candidate">>;
   /** Files of a change's units, read at each decision of its main session; may reject. */
   readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
+  /** The change's phase and outcomes for effort requests. */
+  readonly progress: ChangeProgress;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;
   readonly delivery: Pick<InputDeliveryService, "deliver" | "requeue" | "watch" | "transfer">;
   readonly mcp: Pick<McpLibrary, "reportRuntimeTools" | "planSession">;

@@ -15,6 +15,7 @@ export {
   type RecordedLog,
   type RecordedSpan,
 } from "./testbed.ts";
+export { FakeChangeProgress } from "./fake-change-progress.ts";
 export {
   fakeAcpAgentCommand,
   linkFakeAgent,
