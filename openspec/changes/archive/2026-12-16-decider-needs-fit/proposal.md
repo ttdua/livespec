@@ -38,6 +38,8 @@ None.
 
 `decider-tier-scoring` and `decider-rules`, listed in #182, keep their requirements.
 
+> Rebase note (2026-12-16): `decider-risk-signals` (#223) merged first and took rubric version 2 for the risk questions, so this change ships as version 3; the fingerprints of versions 1 and 2 stay pinned.
+
 ## Impact
 
 - `packages/contracts`: `ModelCandidate` gains `scoresSource?` and `efforts?`.
