@@ -84,6 +84,41 @@ const RUBRIC_V1 = {
   },
 };
 
+/** Rubric version 2, copied verbatim so its fingerprint stays pinned. */
+const V2_INSPECT = ["`work`", "`facts`", "`workProfile`"];
+const V2_RISK_LIMITS =
+  "You see descriptions, signals and path names only, never file contents. Answer from what the work says it changes; answer low when the change is not described.";
+
+const RUBRIC_V2 = {
+  version: 2,
+  tierInstruction: RUBRIC_V1.tierInstruction,
+  effortInstruction: {
+    question: "How much effort does this work need?",
+    inspect: [...V2_INSPECT, "`riskSignals`"],
+    focus:
+      "Judge the care each step needs, in absolute terms, not against any distribution of past work.",
+  },
+  tiers: RUBRIC_V1.tiers,
+  efforts: RUBRIC_V1.efforts,
+  riskThreshold: 0.7,
+  risks: {
+    irreversible: {
+      instructions: `Would a mistake in this work be impossible to undo by reverting the code? Inspect \`work\`, \`facts\` and \`riskSignals\`. ${V2_RISK_LIMITS}`,
+      criteria: {
+        true: "if a mistake here were merged and released, reverting the code would not undo its effect: stored data or schema changed, a published contract or format others depend on, or history rewritten",
+        false: "a mistake here would be undone by reverting the code",
+      },
+    },
+    security: {
+      instructions: `Does this work change who can do or see what? Inspect \`work\`, \`facts\` and \`riskSignals\`. ${V2_RISK_LIMITS}`,
+      criteria: {
+        true: "the work changes who can do or see what: authentication, authorization, secrets, input handling at a trust boundary, or the isolation of what an agent may run",
+        false: "the work does not change who can do or see what",
+      },
+    },
+  },
+};
+
 const sha = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -91,6 +126,7 @@ const sha = (value: unknown): string =>
 const FINGERPRINTS: Record<number, string> = {
   1: "5d91e58894582adab109f12b5330b9c60b8142f2da12ebd6a65928e31936b26b",
   2: "9667061376d63bd19edfe73b6468441f1198c1e0d153ab4138fc2ca161f678a2",
+  3: "1d9a1cbc2cc6ef39887364ffa4dfe41f73baaef69b4ad36ead19320759da8da9",
 };
 
 const ANCHORS = {
@@ -105,16 +141,25 @@ const ANCHORS = {
 } as const;
 
 describe("session rubric", () => {
-  test("version is 2", () => {
-    expect(RUBRIC_VERSION).toBe(2);
-    expect(SESSION_RUBRIC.version).toBe(2);
+  test("version is 3", () => {
+    expect(RUBRIC_VERSION).toBe(3);
+    expect(SESSION_RUBRIC.version).toBe(3);
   });
 
   test("version 1 fingerprint stays pinned", () => {
     expect(sha(RUBRIC_V1)).toBe(FINGERPRINTS[1] ?? "");
   });
 
-  test("version 2 keeps the version 1 levels and instructions text", () => {
+  test("version 2 fingerprint stays pinned", () => {
+    expect(sha(RUBRIC_V2)).toBe(FINGERPRINTS[2] ?? "");
+  });
+
+  test("version 2 and 3 keep the version 1 levels", () => {
+    expect(RUBRIC_V2.tiers).toEqual(RUBRIC_V1.tiers);
+    expect(RUBRIC_V2.efforts).toEqual(RUBRIC_V1.efforts);
+  });
+
+  test("version 3 keeps the version 1 levels and tier instruction", () => {
     expect(SESSION_RUBRIC.tiers).toEqual(RUBRIC_V1.tiers);
     expect(SESSION_RUBRIC.efforts).toEqual(RUBRIC_V1.efforts);
     expect(SESSION_RUBRIC.tierInstruction).toEqual(RUBRIC_V1.tierInstruction);
@@ -160,7 +205,13 @@ describe("session rubric", () => {
   test("instructions inspect their state fields and state their axis", () => {
     const inspect = ["`work`", "`facts`", "`workProfile`"];
     expect(SESSION_RUBRIC.tierInstruction.inspect).toEqual(inspect);
-    expect(SESSION_RUBRIC.effortInstruction.inspect).toEqual([...inspect, "`riskSignals`"]);
+    expect(SESSION_RUBRIC.effortInstruction.inspect).toEqual([
+      ...inspect,
+      "`riskSignals`",
+      "`timeline`",
+      "`triggers`",
+    ]);
+    expect(SESSION_RUBRIC.effortInstruction.focus).toContain("timeline");
     expect(SESSION_RUBRIC.tierInstruction.focus).toContain("capability");
     expect(SESSION_RUBRIC.effortInstruction.focus).toContain("care");
     expect(SESSION_RUBRIC.tierInstruction.focus).toContain("absolute terms");

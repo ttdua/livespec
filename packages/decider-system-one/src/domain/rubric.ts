@@ -1,7 +1,7 @@
 import type { ModelTier } from "@livespec/contracts";
 
 /** Raise on any edit of an instruction or level, and pin the new fingerprint. */
-export const RUBRIC_VERSION = 2;
+export const RUBRIC_VERSION = 3;
 
 export type Instruction = {
   readonly question: string;
@@ -48,9 +48,9 @@ export const SESSION_RUBRIC: SessionRubric = {
   },
   effortInstruction: {
     question: "How much effort does this work need?",
-    inspect: [...INSPECT, "`riskSignals`"],
+    inspect: [...INSPECT, "`riskSignals`", "`timeline`", "`triggers`"],
     focus:
-      "Judge the care each step needs, in absolute terms, not against any distribution of past work.",
+      "Judge the care each step needs, in absolute terms, not against any distribution of past work. Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged.",
   },
   tiers: {
     basic: {
