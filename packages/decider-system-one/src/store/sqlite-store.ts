@@ -272,6 +272,47 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
       );
     },
 
+    async sessionRecords(sessionId, limit) {
+      const read = async (trx: Kysely<DecidersTables>) => {
+        const [sessionRow] = await trx
+          .selectFrom("decider_decisions")
+          .selectAll()
+          .where("session_id", "=", sessionId)
+          .where("kind", "=", "session")
+          .orderBy("occurred_at", "desc")
+          // Kysely does not type SQLite's implicit rowid, hence the raw reference.
+          .orderBy(sql`rowid`, "desc")
+          .limit(1)
+          .execute();
+        const latest = await trx
+          .selectFrom("decider_decisions")
+          .selectAll()
+          .where("session_id", "=", sessionId)
+          .where("kind", "=", "effort")
+          .orderBy("occurred_at", "desc")
+          .orderBy(sql`rowid`, "desc")
+          .limit(limit + 1)
+          .execute();
+        const kept = latest.slice(0, limit).toReversed();
+        const scope = trx
+          .selectFrom("decider_decisions")
+          .select("id")
+          .where(
+            "id",
+            "in",
+            kept.map((r) => r.id),
+          );
+        const efforts = await withTriggers(trx, kept, scope);
+        const session = sessionRow === undefined ? undefined : parseStoredDecision(sessionRow, []);
+        return {
+          ...(session === undefined ? {} : { session }),
+          efforts,
+          truncated: latest.length > limit,
+        };
+      };
+      return db.isTransaction ? read(db) : db.transaction().execute(read);
+    },
+
     async listTuningDecisions(mode, limit) {
       if (limit <= 0) return [];
       // One snapshot, so the effort set matches the session window; join the caller's transaction.

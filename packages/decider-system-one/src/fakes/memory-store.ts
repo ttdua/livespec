@@ -126,6 +126,21 @@ export function memoryDeciderStore(): DeciderStore {
       // Array.prototype.toSorted is stable, so ties keep insertion order.
       return copy(rows.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime()));
     },
+    async sessionRecords(sessionId, limit) {
+      const byTime = (a: DecisionRecord, b: DecisionRecord) =>
+        a.occurredAt.getTime() - b.occurredAt.getTime();
+      const own = decisions.filter((d) => d.sessionId === sessionId);
+      const session = own
+        .filter((d) => d.kind === "session")
+        .toSorted(byTime)
+        .at(-1);
+      const efforts = own.filter((d) => d.kind === "effort").toSorted(byTime);
+      return copy({
+        ...(session === undefined ? {} : { session }),
+        efforts: efforts.slice(-limit),
+        truncated: efforts.length > limit,
+      });
+    },
     async listTuningDecisions(mode, limit) {
       if (limit <= 0) return [];
       const byTime = (a: DecisionRecord, b: DecisionRecord) =>
