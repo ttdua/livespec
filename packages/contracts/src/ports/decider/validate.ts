@@ -66,8 +66,10 @@ export function validateSessionDecision(
 
 type SessionExtras = Pick<
   SessionDecision,
-  "tier" | "tierProbabilities" | "modelProbabilities" | "effortProbabilities"
+  "tier" | "tierProbabilities" | "modelProbabilities" | "effortProbabilities" | "riskProbabilities"
 >;
+
+const RISK_QUESTIONS = ["irreversible", "security"] as const;
 
 function validateSessionExtras(
   req: SessionDecisionRequest,
@@ -89,6 +91,11 @@ function validateSessionExtras(
     if (!p.ok) return p;
     extras.effortProbabilities = p.value;
   }
+  if (a["riskProbabilities"] !== undefined) {
+    const p = validateRiskProbabilities(a["riskProbabilities"]);
+    if (!p.ok) return p;
+    extras.riskProbabilities = p.value;
+  }
   const models = a["modelProbabilities"];
   if (models !== undefined) {
     if (
@@ -101,6 +108,21 @@ function validateSessionExtras(
     extras.modelProbabilities = [...models];
   }
   return ok(extras);
+}
+
+function validateRiskProbabilities(
+  input: unknown,
+): Result<NonNullable<SessionDecision["riskProbabilities"]>, Invalid> {
+  const raw = asRecord(input);
+  if (raw === null) return invalid("riskProbabilities must be an object");
+  const copy: { irreversible?: number; security?: number } = {};
+  for (const key of Object.keys(raw)) {
+    if (!isOneOf(RISK_QUESTIONS, key)) return invalid(`risk question ${key} is unknown`);
+    const v = raw[key];
+    if (!isProbability(v)) return invalid(`risk probability ${key} must be in [0,1]`);
+    copy[key] = v;
+  }
+  return ok(copy);
 }
 
 function isProbability(v: unknown): v is number {
