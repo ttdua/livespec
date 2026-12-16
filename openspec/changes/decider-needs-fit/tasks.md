@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `packages/decider-system-one/src/domain/rubric.test.ts`: failing tests for version 2, the `tags` meanings (14 capability tags and 4 operating traits, `data` = schemas, migrations and data transformation), the three mode policies worded as the delta spec table, the model instruction (question, inspect `work`/`facts`/`workProfile`/`candidates`/`tags`, focus naming `workProfile.needs`, `work`, `tags`, comparison within each tier, `implementerModel` and `reviewerIndependence` as context), unchanged tier and effort anchors, and a version 2 fingerprint entry next to the kept version 1 entry.
-- [ ] 2.2 `packages/decider-system-one/src/domain/rubric.ts`: `RUBRIC_VERSION = 2`; add `modelInstruction`, `modePolicies: Record<ProjectMode, string>` and `tags: Record<Scored, string>` (meanings from `docs/design/workbench/20-agents.md`, traits per design D1); pin the new fingerprint.
-- [ ] 2.3 Update tests that pin rubric version 1 as the current version to use `RUBRIC_VERSION` (grep `rubricVersion: 1` / `RUBRIC_VERSION` in `packages/decider-system-one/src`); keep explicit version 1 values where they are examples.
+- [x] 2.1 `packages/decider-system-one/src/domain/rubric.test.ts`: failing tests for version 2, the `tags` meanings (14 capability tags and 4 operating traits, `data` = schemas, migrations and data transformation), the three mode policies worded as the delta spec table, the model instruction (question, inspect `work`/`facts`/`workProfile`/`candidates`/`tags`, focus naming `workProfile.needs`, `work`, `tags`, comparison within each tier, `implementerModel` and `reviewerIndependence` as context), unchanged tier and effort anchors, and a version 2 fingerprint entry next to the kept version 1 entry.
+- [x] 2.2 `packages/decider-system-one/src/domain/rubric.ts`: `RUBRIC_VERSION = 2`; add `modelInstruction`, `modePolicies: Record<ProjectMode, string>` and `tags: Record<Scored, string>` (meanings from `docs/design/workbench/20-agents.md`, traits per design D1); pin the new fingerprint.
+- [x] 2.3 Update tests that pin rubric version 1 as the current version to use `RUBRIC_VERSION` (grep `rubricVersion: 1` / `RUBRIC_VERSION` in `packages/decider-system-one/src`); keep explicit version 1 values where they are examples.
 
 ## 3. Session wire: candidate facts, tag meanings, model question
 
