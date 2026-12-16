@@ -31,7 +31,7 @@ An effort re-decision sees only its triggers and risk signals: no work brief, ro
 - None.
 
 ### Modified Capabilities
-- `decider-system-one`: *Request context* (effort request content, timeline), *Recorded decisions and events* (effort record keeps rubric version; per-session record read), *Session rubric*, *Session rubric levels*, *Rubric version* (version 3), *Single level questions* (effort request).
+- `decider-system-one`: *Request context* (effort request content, timeline), *Recorded decisions and events* (effort record keeps rubric version; per-session record read), *Session rubric*, *Session rubric levels*, *Rubric version* (version 4), *Single level questions* (effort request).
 - `session-pool`: new requirements *Effort request work context*, *Effort request events*, *Failed work context read*.
 - `decider-tuning`: *Tuning overview* (gap per rubric version, shares), *Quality guard on lowering* (pairs of the current version).
 
