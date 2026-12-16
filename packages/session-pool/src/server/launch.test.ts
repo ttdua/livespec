@@ -345,33 +345,51 @@ describe("risk signals at launch", () => {
     expect(sent()[0]?.risky).not.toBe(true);
   });
 
-  test("Rules fallback sees the risk", async () => {
-    const seen: SessionRulesInput[] = [];
+  /** Launches a low-difficulty implementer on a model that fits it, the decider failing. */
+  async function rulesLaunch(files: readonly string[]) {
+    const results: ReturnType<typeof decideSessionByRules>[] = [];
     bed = await createBed({
-      models: [{ id: "model-a", tier: "basic" }],
+      models: [],
       sessionRules: (input) => {
-        seen.push(input);
-        return decideSessionByRules(input);
+        const result = decideSessionByRules(input);
+        results.push(result);
+        return result;
       },
     });
+    await bed.poolsRepo.saveModels([
+      {
+        ref: modelRef("model-a"),
+        enabled: true,
+        available: true,
+        thinkingLevels: ["low", "medium", "high", "xhigh"],
+        tier: "basic",
+        scores: { backend: 0.9, data: 0.9, testing: 0.9, infrastructure: 0.9, frontend: 0.9 },
+        cost: { input: 1, output: 4 },
+      },
+    ]);
     bed.decider.failNext("session", "unavailable");
     const id = await openOk(
       bed,
       scoutRequest({
         role: "implementer",
-        work: {
-          kind: "implementer",
-          difficulty: "low",
-          tags: [],
-          files: ["db/migrations/004.sql"],
-          fixRound: 0,
-        },
+        work: { kind: "implementer", difficulty: "low", tags: [], files, fixRound: 0 },
       }),
     );
     await until(idle(id));
-    expect(seen.map((i) => i.work.risky)).toEqual([true]);
-    // The testbed model fits the work poorly, so the fallback move may lift it past the floor.
-    expect(["high", "xhigh"]).toContain((await bed.repo.find(id))?.effort ?? "");
+    const first = results[0];
+    return { effort: (await bed.repo.find(id))?.effort, rule: first?.ok ? first.value : undefined };
+  }
+
+  test("Rules fallback sees the risk", async () => {
+    const run = await rulesLaunch(["db/migrations/004.sql"]);
+    expect(run.rule?.effortRule).toBe("risk-floor");
+    expect(run.effort).toBe("high");
+  });
+
+  test("Rules fallback without a migration file is not floored", async () => {
+    const run = await rulesLaunch(["src/a.ts"]);
+    expect(run.rule?.effortRule).toBe("work");
+    expect(run.effort).toBe("medium");
   });
 
   test("Failed unit read does not block", async () => {

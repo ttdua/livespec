@@ -4,8 +4,8 @@ import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { milestoneEligible } from "../domain/milestone.ts";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { sessionRiskSignals } from "./risk-signals.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { sessionRiskSignals } from "./risk-signals.ts";
 
 /** The new level when the decision changes it, and the record of the decision when one was made. */
 export type Asked = { readonly level?: Effort; readonly decisionId: string | null };

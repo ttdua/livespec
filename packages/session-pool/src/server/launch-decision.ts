@@ -21,8 +21,8 @@ import { errorName } from "../error-name.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
 import type { Decided } from "./launch-decisions.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
