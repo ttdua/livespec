@@ -83,7 +83,9 @@ limits: {}
 `;
 
 /** Wired app with a counting decider whose transport always fails; one idle main session. */
-async function setup(o: { loop?: boolean } = {}) {
+async function setup(
+  o: { loop?: boolean; fetch?: (url: string, init: RequestInit) => Promise<Response> } = {},
+) {
   world = await createWorld();
   const port = new ScriptedAcpSessions();
   const calls = { count: 0 };
@@ -93,10 +95,12 @@ async function setup(o: { loop?: boolean } = {}) {
       env: { DECIDER_KEY: "key" },
       referenceSources: [requirementSource],
       systemOneTransport: {
-        fetch: async () => {
-          calls.count += 1;
-          return new Response("{}", { status: 500 });
-        },
+        fetch:
+          o.fetch ??
+          (async () => {
+            calls.count += 1;
+            return new Response("{}", { status: 500 });
+          }),
       },
     },
   });
@@ -131,6 +135,19 @@ async function setup(o: { loop?: boolean } = {}) {
   expect(added.ok).toBe(true);
   return { app, port, projectId, changeId, session, calls };
 }
+
+type EffortBody = {
+  state: Record<string, unknown> & {
+    workProfile: { phaseKind: string };
+    timeline: { events: { tier?: unknown }[] };
+  };
+  questions: { effort: { type: string } };
+};
+
+const hasQuestion = (body: unknown, name: string): boolean =>
+  typeof body === "object" && body !== null && "questions" in body
+    ? typeof body.questions === "object" && body.questions !== null && name in body.questions
+    : false;
 
 const triggersOf = (app: Scope, session: SessionId) =>
   app
@@ -176,6 +193,45 @@ describe("milestones through the session pool", () => {
     await until(() => settled(app, `change:${changeId}:phase:plan:1`), "trigger settled");
     expect(await decisionsFor(app, `change:${changeId}:phase:plan:1`)).toBe(1);
   }, 20_000);
+
+  test("phase milestone request carries the launch brief", async () => {
+    const bodies: unknown[] = [];
+    const { app, port, changeId, session, calls } = await setup({
+      loop: true,
+      fetch: async (_url, init) => {
+        calls.count += 1;
+        bodies.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+        return new Response("{}", { status: 500 });
+      },
+    });
+    const moved = await app.resolve(ChangesToken).nextPhase(changeId, "user");
+    if (!moved.ok) throw new Error(moved.error.code);
+    await until(() => port.delivered(session).length > 2, "plan entry delivered", 2000);
+    port.finishTurn(session);
+    await until(() => settled(app, `change:${changeId}:phase:plan:1`), "plan settled");
+    const second = await app.resolve(ChangesToken).nextPhase(changeId, "user");
+    if (!second.ok) throw new Error(second.error.code);
+    await until(() => settled(app, `change:${changeId}:phase:build:1`), "build settled");
+    const row = await app
+      .resolve(StoreToken)
+      .selectFrom("sessions")
+      .select(["brief", "model_id", "effort"])
+      .where("id", "=", session)
+      .executeTakeFirstOrThrow();
+    const brief: unknown = row.brief === null ? null : JSON.parse(row.brief);
+    const asked = bodies.filter((b) => hasQuestion(b, "effort"));
+    const last = asked.at(-1) as EffortBody;
+    expect(last.state["work"]).toEqual(brief);
+    expect(last.state.workProfile.phaseKind).toBe("build");
+    expect(last.state.timeline.events[0]).toMatchObject({
+      type: "decided",
+      creation: true,
+      level: row.effort,
+    });
+    expect(last.state.timeline.events[0]?.tier).toBeDefined();
+    expect("currentEffort" in last.state).toBe(false);
+    expect(last.questions.effort.type).toBe("score");
+  }, 30_000);
 
   test("Repeated phase entry asks once", async () => {
     const { app, changeId, session, projectId, calls } = await setup();
