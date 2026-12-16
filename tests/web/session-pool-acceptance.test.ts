@@ -131,6 +131,8 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       command: await linkFakeAgent(world.dir, "pi-acp"),
     });
     await until(() => received(record, "session/prompt").length === 1, "first prompt", 2000);
+    // Start also steers the first phase entry into the running turn; wait for it first.
+    await until(() => received(record, "_session/steering").length === 1, "phase entry", 2000);
 
     const pool = app.resolve(SessionPoolToken);
     const signal = await pool.enqueue(session, {
@@ -140,7 +142,12 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       idempotencyKey: "signal-1",
     });
     if (!signal.ok) throw new Error(signal.error.code);
-    await until(() => received(record, "_session/steering").length === 1, "steering", 2000);
+    // Start also steers the first phase entry in; the signal is the one that names the CI failure.
+    const signalSteers = () =>
+      received(record, "_session/steering").filter((r) =>
+        JSON.stringify(r.params).includes("ci failed on main"),
+      );
+    await until(() => signalSteers().length === 1, "steering", 2000);
     expect(sentTexts(record).some((t) => t.includes("ci failed on main"))).toBe(true);
     expect(received(record, "session/prompt")).toHaveLength(1);
     await until(
@@ -214,7 +221,8 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     const scenario = await writeScenario(world, record, {});
     const { app, session, projectId } = await startOnFake(world, scenario, { breaksCache: true });
     const pool = app.resolve(SessionPoolToken);
-    await until(() => received(record, "session/prompt").length === 1, "context turn", 2000);
+    // Start sends the context Input, then the first phase entry as a second turn.
+    await until(() => received(record, "session/prompt").length === 2, "context turn", 2000);
     const levelSets = () =>
       received(record, "session/set_config_option").filter(
         (r) => isRecord(r.params) && r.params.configId === "level",

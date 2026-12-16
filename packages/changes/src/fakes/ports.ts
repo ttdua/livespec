@@ -14,7 +14,9 @@ import type {
   InputSink,
   MainSessions,
   PackFlows,
+  PhaseEntries,
   PhaseExitCheck,
+  PhaseTrigger,
   ProjectRuleValues,
   ProjectRules,
   SpecDeltas,
@@ -161,12 +163,46 @@ export class FakeMainSessions implements MainSessions {
 }
 
 export class FakeInputSink implements InputSink {
-  readonly inputs: { projectId: ProjectId; sessionId: SessionId; key: string; text: string }[] = [];
-  async enqueue(req: { projectId: ProjectId; sessionId: SessionId; key: string; text: string }) {
+  readonly inputs: {
+    projectId: ProjectId;
+    sessionId: SessionId;
+    key: string;
+    text: string;
+    trigger?: PhaseTrigger;
+  }[] = [];
+  private failures = 0;
+
+  /** The next `enqueue` is refused with `invalid-input`, once. */
+  failNext(): void {
+    this.failures += 1;
+  }
+  async enqueue(req: Parameters<InputSink["enqueue"]>[0]) {
+    if (this.failures > 0) {
+      this.failures -= 1;
+      return err(domainError("invalid-input", "input refused"));
+    }
     if (!this.inputs.some((i) => i.sessionId === req.sessionId && i.key === req.key)) {
       this.inputs.push(req);
     }
     return ok(undefined);
+  }
+}
+
+export class FakePhaseEntries implements PhaseEntries {
+  readonly calls: Parameters<PhaseEntries["render"]>[0][] = [];
+  private failures = 0;
+
+  /** The next `render` fails with `unavailable`, once. */
+  failNext(): void {
+    this.failures += 1;
+  }
+  async render(req: Parameters<PhaseEntries["render"]>[0]) {
+    this.calls.push(req);
+    if (this.failures > 0) {
+      this.failures -= 1;
+      return err(domainError("unavailable", "phase entry unavailable"));
+    }
+    return ok(`phase:${req.phase.phaseId}:${req.phase.iteration}`);
   }
 }
 

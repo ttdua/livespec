@@ -3,6 +3,7 @@ import { ok, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { InputQueue } from "@livespec/inputs";
 import type { PacksService, PackRepository } from "@livespec/packs";
+import type { SessionPool } from "@livespec/session-pool/server";
 import type { ProjectService } from "@livespec/projects";
 
 const DEFAULT_CHANGE_ITERATIONS = 3;
@@ -50,16 +51,18 @@ export function specDeltasOf(docs: Pick<DurableDocs, "delta">): SpecDeltas {
   return { has: async (id: ChangeId) => (await docs.delta(id)).length > 0 };
 }
 
-export function inputSinkOf(queue: Pick<InputQueue, "enqueue">): InputSink {
+/** Inputs with a trigger go through the session pool (effort milestone); others stay on the queue. */
+export function inputSinkOf(
+  queue: Pick<InputQueue, "enqueue">,
+  pool: () => Pick<SessionPool, "enqueue">,
+): InputSink {
   return {
-    enqueue: async ({ projectId, sessionId, key, text }) => {
-      const queued = await queue.enqueue({
-        projectId,
-        sessionId,
-        class: "instruction",
-        text,
-        idempotencyKey: key,
-      });
+    enqueue: async ({ projectId, sessionId, key, text, trigger }) => {
+      const input = { projectId, class: "instruction", text, idempotencyKey: key } as const;
+      const queued =
+        trigger === undefined
+          ? await queue.enqueue({ ...input, sessionId })
+          : await pool().enqueue(sessionId, input, trigger);
       return queued.ok ? ok(undefined) : queued;
     },
   };

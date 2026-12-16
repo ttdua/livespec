@@ -8,6 +8,7 @@ import type {
 } from "@livespec/changes";
 import { ok, parseId, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { InputQueue } from "@livespec/inputs";
+import type { SessionPool } from "@livespec/session-pool/server";
 import type { Reference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
 import type {
@@ -87,16 +88,23 @@ export const noReviewFindings: ReviewFindings = {
   ofPhase: async () => ({ ran: false, findings: [] }),
 };
 
-export function requestInputsOf(queue: Pick<InputQueue, "enqueue">): RequestInputs {
+/** Inputs with a trigger go through the session pool (effort milestone); others stay on the queue. */
+export function requestInputsOf(
+  queue: Pick<InputQueue, "enqueue">,
+  pool: () => Pick<SessionPool, "enqueue">,
+): RequestInputs {
   return {
     enqueue: async (req) => {
-      const queued = await queue.enqueue({
+      const input = {
         projectId: req.projectId,
-        sessionId: req.sessionId,
         class: req.class,
         text: req.text,
         idempotencyKey: req.key,
-      });
+      };
+      const queued =
+        req.trigger === undefined
+          ? await queue.enqueue({ ...input, sessionId: req.sessionId })
+          : await pool().enqueue(req.sessionId, input, req.trigger);
       return queued.ok ? ok(undefined) : queued;
     },
   };

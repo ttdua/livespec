@@ -478,3 +478,122 @@ describe("stale facts", () => {
     );
   });
 });
+
+describe("Phase entry after a move", () => {
+  const entries = (h: Harness) => h.inputs.inputs.filter((i) => i.key.includes(":phase:"));
+
+  test("Next phase sends the phase entry with its milestone", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.phaseEntries.calls.length = 0;
+    h.gates.approve(change.id, "define", 1);
+    must(await h.service.nextPhase(change.id, "agent"));
+    const key = `change:${change.id}:phase:plan:1`;
+    expect(entries(h).filter((i) => i.key === key)).toMatchObject([
+      { text: "phase:plan:1", trigger: { kind: "phase", id: key } },
+    ]);
+  });
+
+  test("Return sends the phase entry with the return", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "review");
+    h.phaseEntries.calls.length = 0;
+    must(
+      await h.service.returnToPhase(
+        change.id,
+        { phaseId: "plan", reason: "U3 needs a new unit" },
+        "agent",
+      ),
+    );
+    expect(h.phaseEntries.calls).toHaveLength(1);
+    expect(h.phaseEntries.calls[0]).toMatchObject({
+      returnedFrom: { phaseId: "review", reason: "U3 needs a new unit" },
+    });
+    expect(entries(h).at(-1)?.key).toBe(`change:${change.id}:phase:plan:2`);
+    expect(entries(h).at(-1)?.trigger).toBeDefined();
+  });
+
+  test("Stuck raised sends no phase entry", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    for (let n = 1; n <= 3; n++) {
+      await moveTo(h, change.id, "build");
+      must(await returnTo(h, change.id, "define"));
+    }
+    await moveTo(h, change.id, "build");
+    const before = h.inputs.inputs.length;
+    expect(must(await returnTo(h, change.id, "define")).kind).toBe("stuck-raised");
+    expect(h.inputs.inputs).toHaveLength(before);
+  });
+
+  test("Refused move sends nothing", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.deltas.add(change.id);
+    const before = h.inputs.inputs.length;
+    expect(codeOf(await h.service.nextPhase(change.id, "agent"))).toBe("phase-incomplete");
+    expect(h.inputs.inputs).toHaveLength(before);
+  });
+
+  test("Merge sends no phase entry", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    const before = h.inputs.inputs.length;
+    h.gates.approve(change.id, "ship", 1);
+    must(await h.service.recordMerge(change.id, "abc"));
+    expect(h.inputs.inputs).toHaveLength(before);
+  });
+
+  test("Failed render does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.phaseEntries.failNext();
+    const next = must(await h.service.nextPhase(change.id, "agent"));
+    expect(phaseOf(next).phaseId).toBe("plan");
+    expect(entries(h).map((i) => i.key)).toEqual([`change:${change.id}:phase:define:1`]);
+  });
+
+  test("A throwing render does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.phaseEntries.render = async () => {
+      throw new Error("disk full");
+    };
+    const next = must(await h.service.nextPhase(change.id, "agent"));
+    expect(phaseOf(next).phaseId).toBe("plan");
+  });
+
+  test("Refused enqueue does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.inputs.failNext();
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+  });
+
+  test("A throwing enqueue does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.inputs.enqueue = async () => {
+      throw new Error("pool gone");
+    };
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+  });
+
+  test("Change without a main session", async () => {
+    const h = await setup();
+    const created = await create(h, "x");
+    h.sessions.failNext();
+    must(await h.service.start(created.id, "user"));
+    h.gates.approve(created.id, "define", 1);
+    h.phaseEntries.calls.length = 0;
+    expect(phaseOf(must(await h.service.nextPhase(created.id, "agent"))).phaseId).toBe("plan");
+    expect(h.phaseEntries.calls).toEqual([]);
+    expect(h.inputs.inputs).toEqual([]);
+  });
+});

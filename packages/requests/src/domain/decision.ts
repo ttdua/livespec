@@ -21,12 +21,22 @@ import type {
 /** Time and ids reach the domain as values. */
 export type Facts = Readonly<{ now: Date; eventId: () => EventId }>;
 
+/** The effort milestone an Input opens: a gate decision or a Stuck/scope answer. */
+export type RequestTrigger = Readonly<{ kind: "gate" | "answer"; id: string }>;
+
 /** An Input to the asker; the service picks the session. */
 export type PlannedInput = Readonly<{
   class: "answer" | "instruction";
   key: string;
   text: string;
+  trigger?: RequestTrigger;
 }>;
+
+/** The `trigger` field of a planned Input, present only when there is one. */
+export const triggerOf = (
+  trigger: RequestTrigger | undefined,
+): { trigger: RequestTrigger } | Record<string, never> =>
+  trigger === undefined ? {} : { trigger };
 
 export type Outcome = Readonly<{
   request: Request;

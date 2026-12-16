@@ -84,6 +84,21 @@ describe("materialiser", () => {
   });
 });
 
+describe("materialiser locked winner", () => {
+  test.skipIf(asRoot)(
+    "a rename onto a locked winner folder returns the existing path",
+    async () => {
+      const m = createMaterialiser(root);
+      // A winner that is already locked: on macOS a rename onto it fails with EACCES.
+      const winner = await m.ensure({ name: "other", contentHash: "h1", files });
+      const dir = await m.ensure({ name: "x", contentHash: "h1", files });
+      expect(dir).toBe(join(root, "v", "h1", "x"));
+      expect(winner).toBe(join(root, "v", "h1", "other"));
+      expect((await readdir(join(root, "v"))).filter((n) => n.startsWith(".tmp-"))).toEqual([]);
+    },
+  );
+});
+
 describe("materialiser reuse", () => {
   test.skipIf(asRoot)("an existing unlocked folder is locked by ensure", async () => {
     await mkdir(join(root, "v", "h1", "x"), { recursive: true });

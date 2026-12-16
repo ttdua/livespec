@@ -1352,10 +1352,12 @@ describe("wireApp changes", () => {
     if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
     const sessionId = change.value.state.mainSession;
     if (sessionId === undefined) throw new Error("no session");
-    const inputs = await app.resolve(InputQueueToken).list({ sessionId });
+    // Start also sends the first phase entry (no trigger, so it stays on the queue, D6).
+    const inputs = (await app.resolve(InputQueueToken).list({ sessionId })).filter(
+      (i) => i.idempotencyKey === `change:${changeId}:context`,
+    );
     expect(inputs).toHaveLength(1);
     expect(inputs[0]?.class).toBe("instruction");
-    expect(inputs[0]?.idempotencyKey).toBe(`change:${changeId}:context`);
     await app.dispose();
   }, 5000);
 });

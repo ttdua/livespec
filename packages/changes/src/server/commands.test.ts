@@ -159,8 +159,9 @@ describe("Context package before Start", () => {
     expect(await kinds(h, change.id)).toEqual(["created", "context-amended"]);
     expect(h.eventTypes()).toEqual(["change.created", "change.step-recorded"]);
     must(await h.service.start(change.id, "user"));
-    expect(h.inputs.inputs).toHaveLength(1);
-    const text = present(h.inputs.inputs[0], "the delivered input").text;
+    const context = h.inputs.inputs.filter((i) => i.key === `change:${change.id}:context`);
+    expect(context).toHaveLength(1);
+    const text = present(context[0], "the delivered input").text;
     expect(text).toContain("Summary of ctx");
     expect(text).toContain("docs/a.md");
     expect(text).toContain("Mind the cache.");
