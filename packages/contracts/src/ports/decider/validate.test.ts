@@ -96,6 +96,25 @@ describe("validateSessionDecision", () => {
       expect(code(validateSessionDecision(sessionReq, answer))).toBe("invalid-answer");
     }
   });
+  test("session answer carries risk probabilities", () => {
+    const r = validateSessionDecision(sessionReq, {
+      ...good,
+      riskProbabilities: { irreversible: 0.8 },
+    });
+    expect(r.ok && r.value.riskProbabilities).toEqual({ irreversible: 0.8 });
+    const plain = validateSessionDecision(sessionReq, good);
+    expect(plain.ok && plain.value.riskProbabilities).toBeUndefined();
+  });
+  test("invalid risk probabilities are invalid", () => {
+    const bad = [
+      { ...good, riskProbabilities: { security: 1.4 } },
+      { ...good, riskProbabilities: { other: 0.2 } },
+      { ...good, riskProbabilities: 0.5 },
+    ];
+    for (const answer of bad) {
+      expect(code(validateSessionDecision(sessionReq, answer))).toBe("invalid-answer");
+    }
+  });
   test("unoffered model", () => {
     const r = validateSessionDecision(sessionReq, {
       ...good,
