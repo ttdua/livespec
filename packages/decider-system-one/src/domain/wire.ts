@@ -10,6 +10,7 @@ import {
   validateSessionDecision,
   type BuildModeDecision,
   type BuildModeRequest,
+  type Effort,
   type EffortDecision,
   type EffortDecisionRequest,
   type ModelCandidate,
@@ -20,6 +21,7 @@ import {
   type Result,
   type SessionDecision,
   type SessionDecisionRequest,
+  type TimelineEvents,
   type WorkFacts,
 } from "@livespec/contracts";
 import { RISK_SIGNAL_MEANINGS, knownSignals } from "@livespec/decider";
@@ -116,7 +118,9 @@ function tierLevels(r: SessionDecisionRequest): readonly ModelTier[] {
 
 const EFFORT_RANK = ["low", "medium", "high", "xhigh"] as const;
 
-function effortLevels(r: SessionDecisionRequest): readonly (typeof EFFORT_RANK)[number][] {
+function effortLevels(r: {
+  readonly offeredEfforts: readonly Effort[];
+}): readonly (typeof EFFORT_RANK)[number][] {
   const offered = offerableEfforts(r.offeredEfforts);
   return EFFORT_RANK.filter((e) => offered.includes(e));
 }
@@ -137,9 +141,32 @@ function factsState(facts: WorkFacts | undefined) {
   };
 }
 
+const EMPTY_TIMELINE = { events: [], truncated: false } as const;
+
+function timelineState(t: TimelineEvents | undefined) {
+  if (t === undefined) return EMPTY_TIMELINE;
+  return {
+    events: t.events.map((e) => ({ ...e, at: e.at.toISOString() })),
+    truncated: t.truncated,
+  };
+}
+
+/** The effort Score question, shared by creation and re-decision; absent below two levels. */
+function effortQuestion(r: {
+  readonly offeredEfforts: readonly Effort[];
+}): Record<string, Question> {
+  const efforts = effortLevels(r);
+  if (efforts.length < 2) return {};
+  const question: ScoreQuestion = {
+    type: "score",
+    instructions: SESSION_RUBRIC.effortInstruction,
+    criteria: efforts.map((e) => SESSION_RUBRIC.efforts[e]),
+  };
+  return { effort: question };
+}
+
 function scoreQuestions(r: SessionDecisionRequest): Record<string, Question> {
   const tiers = tierLevels(r);
-  const efforts = effortLevels(r);
   return {
     ...(tiers.length < 2
       ? {}
@@ -155,15 +182,7 @@ function scoreQuestions(r: SessionDecisionRequest): Record<string, Question> {
       r.candidates.map((c) => modelId(c.model)),
       "model",
     ),
-    ...(efforts.length < 2
-      ? {}
-      : {
-          effort: {
-            type: "score",
-            instructions: SESSION_RUBRIC.effortInstruction,
-            criteria: efforts.map((e) => SESSION_RUBRIC.efforts[e]),
-          } satisfies ScoreQuestion,
-        }),
+    ...effortQuestion(r),
     ...riskQuestions(),
   };
 }
@@ -183,6 +202,8 @@ function sessionWire(r: SessionDecisionRequest): WireRequest {
       candidates: r.candidates.map(candidateState),
       riskSignals: riskSignalState(context.riskSignals),
       reviewerIndependence: context.reviewerIndependence,
+      timeline: EMPTY_TIMELINE,
+      triggers: [],
     },
     questions: scoreQuestions(r),
   };
@@ -192,15 +213,14 @@ function effortWire(r: EffortDecisionRequest): WireRequest {
   const context = decodeDeciderContext(r.context);
   return {
     state: {
-      sessionId: r.sessionId,
-      currentEffort: r.currentEffort,
-      targetMix: context.targetMix,
+      workProfile: r.role === undefined ? null : { role: r.role, phaseKind: r.phaseKind ?? null },
+      work: r.brief ?? null,
+      facts: r.facts === undefined ? null : factsState(r.facts),
       riskSignals: riskSignalState(context.riskSignals),
+      timeline: timelineState(r.timeline),
       triggers: context.triggers,
     },
-    questions: {
-      effort: choice("How much effort does this work need?", r.offeredEfforts, "effort"),
-    },
+    questions: effortQuestion(r),
   };
 }
 
@@ -334,14 +354,12 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
 }
 
 function effortFrom(r: EffortDecisionRequest, answers: Answers) {
-  const effort = readChoice(answers, "effort", r.offeredEfforts);
+  const effort = readLevels(answers, "effort", effortLevels(r));
   if (!effort.ok) return effort;
   return validateEffortDecision(r, {
     effort: effort.value.choice,
     reason: REASON,
-    ...(effort.value.probabilities === undefined
-      ? {}
-      : { probabilities: effort.value.probabilities }),
+    probabilities: effort.value.probabilities,
   });
 }
 
