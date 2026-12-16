@@ -1,6 +1,7 @@
 import type { Async } from "../../kernel/result.ts";
 import type { ModelRef } from "../../kernel/records.ts";
 import type { SessionId, UnitId } from "../../kernel/ids.ts";
+import type { EffortTriggerKind } from "../../kernel/triggers.ts";
 import type {
   BuildMode,
   Difficulty,
@@ -27,6 +28,12 @@ export type Size = "small" | "medium" | "large";
 
 /** Most files a work facts record carries; the rest are dropped. */
 export const MAX_FACT_FILES = 50;
+
+/** Most timeline events a re-decision carries; the latest win. */
+export const TIMELINE_MAX_EVENTS = 20;
+
+/** Longest Input text kept on a timeline event; the rest is cut. */
+export const TIMELINE_INPUT_MAX_CHARS = 500;
 
 export type WorkFacts = {
   readonly difficulty?: Difficulty;
@@ -100,12 +107,41 @@ export type SessionDecision = {
   readonly riskProbabilities?: Readonly<{ irreversible?: number; security?: number }>;
 };
 
+export type TimelineEvent = { readonly at: Date } & (
+  | {
+      readonly type: "decided";
+      readonly creation: true;
+      readonly tier?: ModelTier;
+      readonly level: Effort;
+    }
+  | {
+      readonly type: "decided";
+      readonly creation: false;
+      readonly level: Effort;
+      readonly triggerKinds: readonly EffortTriggerKind[];
+    }
+  | { readonly type: "attempt"; readonly round: number; readonly outcome: "green" | "red" }
+  | { readonly type: "review"; readonly round: number; readonly findings: number }
+  | { readonly type: "input"; readonly inputClass: string; readonly text: string }
+);
+
+export type TimelineEvents = {
+  readonly events: readonly TimelineEvent[];
+  readonly truncated: boolean;
+};
+
 export type EffortDecisionRequest = {
   readonly requestId: string;
   readonly sessionId: SessionId;
   readonly currentEffort: Effort;
   readonly offeredEfforts: readonly Effort[];
   readonly context: string;
+  readonly role?: SessionRole;
+  readonly phaseKind?: PhaseKind;
+  readonly brief?: WorkBrief;
+  readonly facts?: WorkFacts;
+  readonly events?: TimelineEvents;
+  readonly timeline?: TimelineEvents;
 };
 
 export type EffortDecision = {

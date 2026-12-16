@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "../../kernel/ids.ts";
 import { CAPABILITY_TAGS, OPERATING_TRAITS } from "../../kernel/values.ts";
-import type { BuildModeRequest, EffortDecisionRequest, ModelScoringRequest } from "./port.ts";
+import {
+  TIMELINE_INPUT_MAX_CHARS,
+  TIMELINE_MAX_EVENTS,
+  type BuildModeRequest,
+  type EffortDecisionRequest,
+  type ModelScoringRequest,
+} from "./port.ts";
 import type { SessionDecisionRequest } from "./port.ts";
 import {
   validateBuildModeDecision,
@@ -261,5 +267,31 @@ describe("validateModelScoring", () => {
     expect(code(validateModelScoring(scoreReq, { ...scoring, reason: undefined }))).toBe(
       "invalid-answer",
     );
+  });
+});
+
+describe("effort decision request work context", () => {
+  const at = new Date("2026-12-16T00:00:00.000Z");
+  const brief = { kind: "implementer" as const, title: "t" };
+  const answer = { effort: "high", reason: "r" };
+
+  test("effort request with work context validates", () => {
+    const req: EffortDecisionRequest = {
+      ...effortReq,
+      role: "main",
+      phaseKind: "build",
+      brief,
+      events: { events: [{ type: "attempt", round: 1, outcome: "red", at }], truncated: false },
+    };
+    expect(code(validateEffortDecision(req, answer))).toBe("ok");
+  });
+
+  test("effort request without work context still validates", () => {
+    expect(code(validateEffortDecision(effortReq, answer))).toBe("ok");
+  });
+
+  test("timeline bounds are 20 events and 500 characters", () => {
+    expect(TIMELINE_MAX_EVENTS).toBe(20);
+    expect(TIMELINE_INPUT_MAX_CHARS).toBe(500);
   });
 });
