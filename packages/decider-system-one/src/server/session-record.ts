@@ -81,7 +81,10 @@ export function answeredDraft(
     answer: choice,
     reason: choice.reason,
     tier,
-    effort: effortBlock(base, data, choice.effort),
+    effort: {
+      ...effortBlock(base, data, choice.effort),
+      ...(data.risk === undefined ? {} : { risk: data.risk }),
+    },
   };
 }
 

@@ -43,6 +43,7 @@ export function answeredDraft(
       params: base.params,
       level: choice.level,
       noop: choice.noop,
+      ...(choice.risk === undefined ? {} : { risk: choice.risk }),
     },
   };
 }

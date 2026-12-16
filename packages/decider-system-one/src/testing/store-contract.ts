@@ -410,6 +410,42 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
       });
 
+      test("a risk block with and without a floor round trips and its absence stays absent", async () => {
+        const withFloor = decisionOf("r1", {
+          kind: "effort",
+          effort: {
+            params: params("budget"),
+            level: "high",
+            noop: false,
+            risk: {
+              signals: ["migration"],
+              probabilities: { irreversible: 0.4 },
+              threshold: 0.7,
+              floor: { from: "low", cause: "signal" },
+            },
+          },
+        });
+        const noFloor = decisionOf("r2", {
+          kind: "session",
+          effort: {
+            params: params("budget"),
+            level: "low",
+            noop: false,
+            risk: { signals: [], threshold: 0.7 },
+          },
+        });
+        const legacy = decisionOf("r3", {
+          kind: "effort",
+          effort: { params: params("budget"), level: "low", noop: false },
+        });
+        await store.insertDecision(withFloor);
+        await store.insertDecision(noFloor);
+        await store.insertDecision(legacy);
+        const read = await store.listDecisions(CHANGE_A);
+        expect(read).toEqual([withFloor, noFloor, legacy]);
+        expect(read[2]?.effort).not.toHaveProperty("risk");
+      });
+
       test("an effort record with two triggers round trips in trigger order", async () => {
         const record = decisionOf("d1", {
           sessionId: SESSION_1,

@@ -326,7 +326,93 @@ describe("rubric version and brief length in the record", () => {
     await k.list.decideSession(sessionRequest({ brief: brief() }), context(), () => rulesSession());
     const [rec] = await k.store.listDecisions(CHANGE);
     expect(rec?.entry).toBe("rules");
-    expect(rec?.rubricVersion).toBe(RUBRIC_VERSION);
+    expect(rec?.rubricVersion).toBe(2);
     expect(rec?.briefChars).toBe(JSON.stringify(brief()).length);
+  });
+});
+
+describe("risk floor on session decisions", () => {
+  const LOW_P = { low: 0.9, medium: 0.1, high: 0, xhigh: 0 };
+  const signal = () => context({ riskSignals: ["migration"] });
+  const noRulesCall = () => {
+    throw new Error("the rules must not be called");
+  };
+
+  test("Risk floor is not a rule", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", answer({ effort: "low", effortProbabilities: undefined }));
+    const r = await k.list.decideSession(sessionRequest(), signal(), noRulesCall);
+    expect(r.ok && [r.value.source, r.value.value.effort]).toEqual(["decider", "high"]);
+  });
+
+  test("Record keeps the risk data", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext(
+      "session",
+      answer({
+        effortProbabilities: { low: 0.1, medium: 0.9, high: 0, xhigh: 0 },
+        riskProbabilities: { irreversible: 0.4, security: 0.1 },
+      }),
+    );
+    await k.list.decideSession(sessionRequest(), signal(), () => rulesSession());
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.effort?.level).toBe("high");
+    expect(rec?.effort?.score).toBe(0.9);
+    expect(rec?.effort?.risk).toEqual({
+      signals: ["migration"],
+      probabilities: { irreversible: 0.4, security: 0.1 },
+      threshold: 0.7,
+      floor: { from: "medium", cause: "signal" },
+    });
+  });
+
+  test("Floor after the cut points", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("session", answer({ effortProbabilities: LOW_P, effort: "high" }));
+    const r = await k.list.decideSession(sessionRequest(), signal(), () => rulesSession());
+    expect(r.ok && r.value.value.effort).toBe("high");
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.effort?.score).toBe(0.1);
+    expect(rec?.effort?.risk?.floor).toEqual({ from: "low", cause: "signal" });
+  });
+
+  test("Copy fix stays low", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext(
+      "session",
+      answer({
+        effort: "low",
+        effortProbabilities: LOW_P,
+        riskProbabilities: { irreversible: 0.05, security: 0.05 },
+      }),
+    );
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    expect(r.ok && r.value.value.effort).toBe("low");
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.effort?.risk?.floor).toBeUndefined();
+  });
+
+  test("Rules after an empty tier hold no risk block", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext(
+      "session",
+      answer({ model: ref("m1"), modelProbabilities: [0.1, 0.2] }),
+    );
+    await k.list.decideSession(sessionRequest({ candidates: [m1, m2] }), signal(), () =>
+      rulesSession(),
+    );
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.entry).toBe("rules");
+    expect(rec?.answeredBy).toBe("A");
+    expect(rec?.effort).toBeDefined();
+    expect(rec?.effort).not.toHaveProperty("risk");
+  });
+
+  test("Risk answer out of range is invalid", async () => {
+    const k = await buildKit({ entryIds: ["A", "B"] });
+    k.decider("A").answerNext("session", answer({ riskProbabilities: { security: 1.4 } }));
+    k.decider("B").answerNext("session", answer());
+    const r = await k.list.decideSession(sessionRequest(), context(), () => rulesSession());
+    expect(r.ok && [r.value.entry, r.value.failedEntries]).toEqual(["B", ["A"]]);
   });
 });

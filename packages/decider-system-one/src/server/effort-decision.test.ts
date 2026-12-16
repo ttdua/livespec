@@ -163,13 +163,20 @@ describe("effort decision", () => {
     const k = await buildKit({ entryIds: ["A"] });
     const r = await k.list.decideEffort(
       req,
-      context({ fixRound: 5, sessionKind: "subagent", breaksCache: true }),
+      context({
+        fixRound: 5,
+        sessionKind: "subagent",
+        breaksCache: true,
+        riskSignals: ["migration"],
+      }),
     );
     expect(r.ok && [r.value.value.level, r.value.entry, r.value.source]).toEqual([
       "max",
       "rules",
       "rules",
     ]);
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.effort).not.toHaveProperty("risk");
     expect(k.decider("A").requests).toHaveLength(0);
     expect(k.bus.published).toHaveLength(1);
   });
@@ -395,5 +402,58 @@ describe("effort decision", () => {
     answerEffort(k);
     await k.list.decideEffort(req, context({ triggers: [trig("a", "phase", "hello")] }));
     expect(sentTriggers(k, 0)).toEqual([{ kind: "phase", text: "hello" }]);
+  });
+
+  describe("risk floor", () => {
+    const MEDP = { low: 0.15, medium: 0.85, high: 0, xhigh: 0 };
+    const signal = { riskSignals: ["migration"] };
+    const answerWith = (k: Kit, probabilities: typeof MEDP) =>
+      k.decider("A").answerNext("effort", { effort: "low", reason: "r", probabilities });
+
+    test("Floor on an effort re-decision", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      answerWith(k, { low: 1, medium: 0, high: 0, xhigh: 0 });
+      const r = await k.list.decideEffort(req, context({ ...signal, current: "high" }));
+      expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["high", true]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.level).toBe("high");
+      expect(rec?.effort?.risk).toEqual({
+        signals: ["migration"],
+        threshold: 0.7,
+        floor: { from: "low", cause: "signal" },
+      });
+    });
+
+    test("no signal gives the answered level", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      answerWith(k, { low: 1, medium: 0, high: 0, xhigh: 0 });
+      const r = await k.list.decideEffort(req, context({ current: "high" }));
+      expect(r.ok && r.value.value.level).toBe("low");
+    });
+
+    test("Answer floor is not carried to re-decisions", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      answerWith(k, MEDP);
+      const r = await k.list.decideEffort(req, context({ current: "high" }));
+      expect(r.ok && r.value.value.level).toBe("medium");
+    });
+
+    test("lowering check keeps high with a signal: noop, no floor", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      answerWith(k, { low: 0.1, medium: 0.2, high: 0.5, xhigh: 0.2 });
+      const r = await k.list.decideEffort(req, context({ ...signal, current: "high" }));
+      expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["high", true]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.risk?.floor).toBeUndefined();
+    });
+
+    test("every entry failed keeps the level with no risk block", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      k.decider("A").stallNext("effort");
+      const r = await k.list.decideEffort(req, context({ ...signal, current: "low" }));
+      expect(r.ok && [r.value.source, r.value.value.level]).toEqual(["kept", "low"]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort).not.toHaveProperty("risk");
+    });
   });
 });

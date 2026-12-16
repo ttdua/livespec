@@ -51,7 +51,10 @@ describe("request context", () => {
   test("offered efforts end at xhigh and context carries the target mix and risk", async () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", sessionAnswer);
-    const ctx = context({ supportedEfforts: ["low", "high", "xhigh", "max"] });
+    const ctx = context({
+      supportedEfforts: ["low", "high", "xhigh", "max"],
+      riskSignals: ["migration"],
+    });
     await k.list.decideSession(sessionRequest({ offeredEfforts: ["max"] }), ctx, () =>
       rulesSession(),
     );

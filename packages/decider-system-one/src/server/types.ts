@@ -23,7 +23,7 @@ import type {
 } from "@livespec/contracts";
 import type { ModelRule, RulesSessionDecision } from "@livespec/decider";
 import type { DeciderEntry, DeciderStrategy, EntryDraft, EntryError } from "../domain/entry.ts";
-import type { DecisionRecord, SessionTierRule } from "../domain/records.ts";
+import type { DecisionRecord, RiskBlock, SessionTierRule } from "../domain/records.ts";
 import type { DeciderStore } from "./ports.ts";
 import type { RedecisionInput } from "../domain/redecision.ts";
 
@@ -62,6 +62,7 @@ export type EffortChoice = {
   readonly reason: string;
   readonly score?: number;
   readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
+  readonly risk?: RiskBlock;
 };
 
 /** A session decision with the tier it used and the tier that was asked for. */
