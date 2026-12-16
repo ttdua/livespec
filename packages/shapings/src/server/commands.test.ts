@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { shapingFakesMigrations, type FakeDb } from "../fakes/index.ts";
+import type { ShapingSource } from "../domain/shaping.ts";
 import { shapingsMigrations } from "../store/index.ts";
 import { failOn } from "../testing/fail-on.ts";
 import {
@@ -602,7 +603,15 @@ describe("version, rows and rollback", () => {
   });
   test("restart keeps the Shaping", async () => {
     const hh = await setup();
-    const s = await open(hh, { key: "k" });
+    const source: ShapingSource = {
+      kind: "issue",
+      number: 12,
+      version: "v1",
+      title: "Issue 12",
+      content: "Limit requests per IP",
+      tags: ["backend", "data"],
+    };
+    const s = await open(hh, { key: "k", sources: [source] });
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
     must(await hh.service.recordProgress(s.id, "surveyed", "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
@@ -620,7 +629,9 @@ describe("version, rows and rollback", () => {
         shapingFakesMigrations,
       ]);
       const service = createShapingsService({ ...hh.deps, db: reopened });
-      expect(await snapshot(service)).toEqual(before);
+      const after = await snapshot(service);
+      expect(after).toEqual(before);
+      expect(after.detail.sources).toEqual([source]);
     } finally {
       await reopened.destroy();
     }
