@@ -75,6 +75,7 @@ export function outcomeOfRecord(record: DecisionRecord): DecisionOutcome<EffortC
     reason: record.reason,
     ...(effort.score === undefined ? {} : { score: effort.score }),
     ...(effort.probabilities === undefined ? {} : { probabilities: effort.probabilities }),
+    ...(effort.risk === undefined ? {} : { risk: effort.risk }),
   };
   const source = record.entry !== "rules" ? "decider" : record.answer === null ? "kept" : "rules";
   return {

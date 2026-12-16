@@ -424,6 +424,17 @@ describe("effort decision", () => {
       });
     });
 
+    test("a replayed floored decision keeps the risk block of its record", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      answerWith(k, { low: 1, medium: 0, high: 0, xhigh: 0 });
+      const first = await k.list.decideEffort(req, context({ ...signal, current: "high" }));
+      const replay = await k.list.decideEffort(req, context({ ...signal, current: "high" }));
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(replay.ok && first.ok && replay.value.recordId === first.value.recordId).toBe(true);
+      expect(replay.ok && replay.value.value.risk).toEqual(rec?.effort?.risk);
+      expect(replay.ok && replay.value.value.risk).toBeDefined();
+    });
+
     test("no signal gives the answered level", async () => {
       const k = await buildKit({ entryIds: ["A"] });
       answerWith(k, { low: 1, medium: 0, high: 0, xhigh: 0 });
