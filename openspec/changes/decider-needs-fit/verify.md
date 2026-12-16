@@ -6,8 +6,8 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `decider-needs-fit`
-**Verified at**: `2026-12-16 10:00`
-**Iteration**: `1`
+**Verified at**: `2026-12-16 11:30`
+**Iteration**: `2`
 **Verifier**: parent session (inline checks, fresh commands in `/Users/naicoi/Projects/oss/livespec.decider-needs-fit`)
 
 ---
@@ -63,16 +63,16 @@ Unchanged by design (confirmed): `git diff --name-only 5273971c..HEAD -- package
 - [x] The project test command was run fresh in this step
 
 **Test command**: `bun run check` (typecheck, lint, format:check, `bun test`, build) in the worktree
-**Result**: exit 0; `bun test`: 6779 pass, 4 skip, 0 fail, 6783 tests across 748 files
+**Result**: exit 0; `bun test`: 6780 pass, 4 skip, 0 fail, 6784 tests across 748 files
 
 | Scenario | Test |
 |---|---|
-| Candidates pass through unchanged | `wire.test.ts` "session state holds profile, mode, frontier, …" + "Fit does not reorder the candidates"; `server/decisions.test.ts` "candidates pass through unchanged and in order" |
+| Candidates pass through unchanged | `domain/wire.test.ts` "Candidates pass through unchanged" (every candidate state in order; fails when the candidates are reversed); `server/decisions.test.ts` "candidates pass through unchanged and in order" |
 | Candidate facts are sent | `domain/wire.test.ts` "Candidate facts are sent" (mixed and `max`-only efforts) |
 | Unknown facts are sent as null | `domain/wire.test.ts` "Unknown facts are sent as null" |
 | Fit does not reorder the candidates | `domain/wire.test.ts` "Fit does not reorder the candidates" |
 | Tag meanings are sent | `domain/wire.test.ts` "Tag meanings are sent"; `rubric.test.ts` tag meanings test |
-| Migration brief reaches the entry with the data scores | `server/system-one-session.test.ts` |
+| Migration brief reaches the entry with the data scores | `server/system-one-session.test.ts` (asserts model B and tier `broad`) |
 | Three questions are asked | `domain/wire.test.ts` "Three questions are asked" |
 | Model question is structured | `domain/wire.test.ts` "Model question is structured"; `rubric.test.ts` model instruction test |
 | Policy follows the mode | `domain/wire.test.ts` "Policy follows the mode"; `rubric.test.ts` mode policies test |
@@ -104,7 +104,7 @@ Unchanged by design (confirmed): `git diff --name-only 5273971c..HEAD -- package
 | `SessionRubric` | Matched | `domain/rubric.ts:19-24` |
 | wire `state.tags` | Matched | `domain/wire.ts:151` |
 | wire candidate state | Matched (`costPerMTokens` absent when unknown, `scoresSource`/`efforts` `null`, `fit`) | `domain/candidate-facts.ts:25-35` |
-| wire `questions.model` | Matched (`ModelQuestion` with `instructions: Instruction & { policy }`, options `ModelOption`) | `domain/model-question.ts:6-33`, `domain/wire.ts:56` |
+| wire `questions.model` | Matched (`ModelQuestion` with `instructions: Instruction & { policy }`, options `ModelOption` built from `candidateState`) | `domain/model-question.ts`, `domain/wire.ts:56` |
 | apply.md Contract deviations | none recorded; none found | — |
 
 Design: D1 tag meanings in the rubric (`rubric.ts:57`), D2 candidate facts (`candidate-facts.ts`), D3 model question and mode policies (`model-question.ts`, `rubric.ts:46-55`), D4 version 2 with v1 fingerprint kept (`rubric.test.ts:24`): all match.
@@ -119,24 +119,21 @@ Design: D1 tag meanings in the rubric (`rubric.ts:57`), D2 candidate facts (`can
 
 - [x] Working tree is clean (`git status --porcelain` → 0 lines before this receipt)
 
-**Commit range**: `5273971c..5536c944` (7 commits; this receipt adds one)
+**Commit range**: `5273971c..62d22fa4` (10 commits; this receipt adds one)
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: no CRITICAL or WARNING; suggestions remain (below)
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting: —
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Issues**
 
 - CRITICAL: none.
 - WARNING: none.
-- SUGGESTION:
-  - `packages/decider-system-one/src/server/system-one-session.test.ts`: also assert the decision's tier is `broad`, so the test pins the tier path the brief's probabilities are meant to take.
-  - `packages/decider-system-one/src/domain/model-question.ts:33` and `candidate-facts.ts:32`: `fit` is computed twice per candidate; pass it from one place if the wire grows.
-  - Rename or add a test titled "Candidates pass through unchanged" in `domain/wire.test.ts` that asserts every candidate in order, so the scenario maps by name.
+- SUGGESTION: none open. The three suggestions of iteration 1 are addressed in `d22e1f81`: the tier is asserted in the acceptance test, `fit` has a single source (`candidateState`), and a test carries the name "Candidates pass through unchanged".
 
 **Next step**:
 
