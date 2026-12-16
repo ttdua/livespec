@@ -78,8 +78,10 @@ describe("phaseEntriesOf", () => {
     if (!r.ok) throw new Error(r.error.message);
     expect(r.value).toContain("<phase-entered");
     expect(r.value).toContain("addyosmani/agent-skills:");
-    expect(r.value).toContain(join(dir));
-    expect(r.value).toContain("alpha");
+    // Materialised as <root>/v/<content hash>/<skill name>, an absolute path under the root.
+    expect(r.value).toMatch(
+      new RegExp(`addyosmani/agent-skills:alpha — ${dir.replaceAll("/", "\\/")}/v/[^/\\s]+/alpha`),
+    );
   });
 
   test("unknown skill names are skipped", async () => {
@@ -131,9 +133,23 @@ describe("phaseEntriesOf", () => {
 });
 
 describe("packRepoOf", () => {
-  test("shape", () => {
-    const pack = (source: PackSourceSpec): PackRecord => ({ id: "p", name: "n", source });
+  const pack = (source: PackSourceSpec, name = "n"): PackRecord => ({ id: "p", name, source });
+  const git = (url: string) => pack({ kind: "git", url, ref: "main" });
+
+  test("bundled and folder packs", () => {
     expect(packRepoOf(pack({ kind: "bundled" }))).toBe("addyosmani/agent-skills");
     expect(packRepoOf(pack({ kind: "folder", path: "/x" }))).toBe("local/n");
+    expect(packRepoOf(pack({ kind: "folder", path: "/x" }, "my pack!"))).toBe("local/my-pack-");
+  });
+
+  test("git URLs give owner/repo without .git", () => {
+    expect(packRepoOf(git("https://example.test/acme/loop.git"))).toBe("acme/loop");
+    expect(packRepoOf(git("https://example.test/acme/loop"))).toBe("acme/loop");
+    expect(packRepoOf(git("git@example.test:acme/loop.git"))).toBe("acme/loop");
+    expect(packRepoOf(git("https://example.test/a b/l@p.git"))).toBe("a-b/l-p");
+  });
+
+  test("a git URL without two segments falls back to local/<name>", () => {
+    expect(packRepoOf(git("loop.git"))).toBe("local/n");
   });
 });

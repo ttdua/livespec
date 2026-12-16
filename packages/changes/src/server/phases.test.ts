@@ -575,6 +575,16 @@ describe("Phase entry after a move", () => {
     expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
   });
 
+  test("A throwing enqueue does not refuse the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.gates.approve(change.id, "define", 1);
+    h.inputs.enqueue = async () => {
+      throw new Error("pool gone");
+    };
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+  });
+
   test("Change without a main session", async () => {
     const h = await setup();
     const created = await create(h, "x");
