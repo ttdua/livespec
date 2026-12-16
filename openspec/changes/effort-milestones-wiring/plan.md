@@ -202,11 +202,11 @@
 - Gate answer carries gate → `packages/requests/src/domain/answer.test.ts` "Gate answer carries gate"
 - Request changes on a gate carries gate → `packages/requests/src/domain/rounds.test.ts` "Request changes on a gate carries gate"
 - Each round of a gate is its own milestone → `rounds.test.ts` "Each round of a gate is its own milestone"
-- Shaping review answer carries gate → `packages/requests/src/server/effects.test.ts` "Shaping review answer carries gate"
+- Shaping review answer carries gate → `packages/requests/src/user/answers.test.ts` "Shaping review answer carries gate"
 - Stuck and scope answers carry answer → `answer.test.ts` "Stuck and scope answers carry answer"
 - Questions and discussion carry no trigger → `answer.test.ts` "Questions carry no trigger" + `packages/requests/src/domain/thread.test.ts` (`decideDiscuss` Input has no `trigger`) + `milestone.test.ts` "%s carries no trigger"
-- Application-raised request reaches the main session → `effects.test.ts` (updated)
-- Failed enqueue keeps the answer → `effects.test.ts` "Failed enqueue keeps the answer"
+- Application-raised request reaches the main session → `packages/requests/src/user/answers.test.ts` "an application-raised Stuck answer reaches the main session" (asserts trigger `answer`)
+- Failed enqueue keeps the answer → `packages/requests/src/user/answers.test.ts` "Failed enqueue keeps the answer"
 
 **session-pool**
 - Input reaches a running session at its next step → `tests/web/session-pool-acceptance.test.ts` (unchanged)
