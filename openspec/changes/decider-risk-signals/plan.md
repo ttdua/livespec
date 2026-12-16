@@ -49,7 +49,7 @@
 | `EffortChoiceData.risk` | modified | `readonly risk?: RiskBlock` (session path) in `domain/session-choice.ts` | no |
 | `EffortChoice.risk` | modified | `readonly risk?: RiskBlock` (effort path) in `server/types.ts` | no |
 | `SessionPoolDeps.riskFiles` | new | `(subject: SessionSubject) => Promise<readonly string[]>` | no |
-| `sessionRiskSignals` | new | `(core: PoolCore, r: SessionRecord) => Promise<readonly RiskSignal[]>` in `packages/session-pool/src/server/risk-signals.ts` | no |
+| `sessionRiskSignals` | new | `(core: RiskCore, r: SessionRecord) => Promise<readonly RiskSignal[]>` in `packages/session-pool/src/server/risk-signals.ts`, where `RiskCore` is `{ deps: Pick<SessionPoolDeps, "riskFiles" \| "logger"> }` (deviation, internal: narrowed from `PoolCore` so the unit test needs no full core; `PoolCore` satisfies it) | no |
 | `withRisk` | new | `(work: Work, signals: readonly RiskSignal[]) => Work` (non-empty signals → `{ ...work, risky: true }`; empty → the same `work`; never sets `false`) in the same file | no |
 | `riskFilesOf` | new | `(units: Pick<UnitRepository, "units">) => SessionPoolDeps["riskFiles"]` in `apps/web/.../wire-sessions.ts` | no |
 
