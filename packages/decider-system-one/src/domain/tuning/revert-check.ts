@@ -1,4 +1,4 @@
-import { creationPairs, raisedShare } from "./creation.ts";
+import { currentPairs, raisedShare } from "./creation.ts";
 import { countAfter } from "./eligibility.ts";
 import { planMarginCheck } from "./margin-action.ts";
 import { effortSamples, tierSamples } from "./samples.ts";
@@ -96,7 +96,7 @@ function cutCheck(
   if (report === undefined) return { records: [], needQuality: true };
   const isEffort = entry.parameter === "effort-cuts";
   const raised = isEffort
-    ? raisedShare(creationPairs(mode.decisions.filter((r) => r.occurredAt > entry.at)))
+    ? raisedShare(currentPairs(mode.decisions.filter((r) => r.occurredAt > entry.at)))
     : undefined;
   const current = isEffort
     ? ownValue("effort-cuts", mode.effort)

@@ -1,3 +1,4 @@
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import { describe, expect, test } from "bun:test";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import { defined } from "../testing/defined.ts";
@@ -55,7 +56,9 @@ describe("tuning overview", () => {
     expect(Object.keys(standard.mix.tierByRole)).toEqual(["implementer"]);
     const pending = standard.states.find((s) => s.parameter === "effort-cuts")?.pending;
     expect(pending?.reason).toBe("too few units");
-    expect(standard.creationGapByRole.main).toBeCloseTo(0.6, 9);
+    expect(standard.creationGap).toHaveLength(1);
+    expect(standard.creationGap[0]?.rubricVersion).toBe(RUBRIC_VERSION);
+    expect(standard.creationGap[0]?.byRole.main).toBeCloseTo(0.6, 9);
     expect(view.quality?.byEffort[0]?.units).toBe(12);
   });
 
@@ -75,7 +78,7 @@ describe("tuning overview", () => {
     );
     const view = await k.service.overview();
     const standard = view.modes.find((m) => m.mode === "standard");
-    expect(standard?.creationGapByRole.main).toBeCloseTo(1.0, 9);
+    expect(standard?.creationGap[0]?.byRole.main).toBeCloseTo(1.0, 9);
   });
 
   test("overview of an empty mode", async () => {

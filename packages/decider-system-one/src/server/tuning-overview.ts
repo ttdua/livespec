@@ -1,8 +1,9 @@
 import { isTriggered } from "../domain/tuning/triggered.ts";
 import { PROJECT_MODES, type SessionRole } from "@livespec/contracts";
 import {
-  creationGapByRole,
   creationPairs,
+  creationGapByVersion,
+  currentPairs,
   loweredShare,
   raisedShare,
 } from "../domain/tuning/creation.ts";
@@ -51,7 +52,10 @@ export type ModeOverview = {
     readonly raisedAtNextMilestone?: number;
     readonly loweredAtNextMilestone?: number;
   };
-  readonly creationGapByRole: Readonly<Partial<Record<SessionRole, number>>>;
+  readonly creationGap: readonly {
+    readonly rubricVersion: number;
+    readonly byRole: Readonly<Partial<Record<SessionRole, number>>>;
+  }[];
 };
 
 export type TuningOverview = {
@@ -72,7 +76,7 @@ function tierByRole(
 
 function sharesOf(m: ModeInput, input: Data): ModeOverview["shares"] {
   const flip = flipFlopShare(m.decisions, input.policy.window);
-  const pairs = creationPairs(m.decisions);
+  const pairs = currentPairs(m.decisions);
   const raised = raisedShare(pairs);
   const lowered = loweredShare(pairs);
   return {
@@ -128,7 +132,7 @@ export function modeOverview(m: ModeInput, input: Data): ModeOverview {
     },
     states: stateViews(m, input, efforts, tiers),
     shares: sharesOf(m, input),
-    creationGapByRole: creationGapByRole(creationPairs(m.decisions)),
+    creationGap: creationGapByVersion(creationPairs(m.decisions)),
   };
 }
 

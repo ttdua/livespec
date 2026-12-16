@@ -1,6 +1,7 @@
 import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import { effortBand } from "../effort-level.ts";
+import { RUBRIC_VERSION } from "../rubric.ts";
 import { EFFORT_RANK, type RankedEffort } from "../effort-score.ts";
 import type { DecisionRecord } from "../records.ts";
 
@@ -67,6 +68,10 @@ export function creationPairs(records: readonly DecisionRecord[]): readonly Crea
     )
     .flatMap((s) => pairOf(s, milestonesOf.get(s.sessionId) ?? []));
 }
+
+/** The pairs of the current rubric version: the only ones the raised and lowered shares count. */
+export const currentPairs = (records: readonly DecisionRecord[]): readonly CreationPair[] =>
+  creationPairs(records).filter((p) => p.rubricVersion === RUBRIC_VERSION);
 
 function shareWhere(
   pairs: readonly CreationPair[],
