@@ -23,6 +23,9 @@ const FAILED: unique symbol = Symbol("failed");
 
 const CONTEXT_KEY = /^(change:[^:]+:context|shaping:[^:]+:context:[^:]+)$/;
 
+/** Whether `key` is the idempotency key of a context Input (change or shaping). */
+export const isContextInputKey = (key: string): boolean => CONTEXT_KEY.test(key);
+
 /** What the reads need of the pool core. */
 type ContextCore = Pick<PoolCore, "deps">;
 
@@ -35,8 +38,11 @@ async function guarded<T>(
 ): Promise<T | typeof FAILED> {
   const { timers, logger } = core.deps;
   let timer: { cancel(): void } | undefined;
+  // Once the race is over (timeout won or read answered), a later failure is not logged again.
+  let settled = false;
   const late = new Promise<typeof FAILED>((resolve) => {
     timer = timers.after(WORK_CONTEXT_TIMEOUT_MS, () => {
+      settled = true;
       logger.warn("work context read timed out, deciding without it", {
         sessionId: rec.id,
         part,
@@ -49,17 +55,19 @@ async function guarded<T>(
     try {
       return await read();
     } catch (error) {
-      logger.warn("work context read failed, deciding without it", {
-        sessionId: rec.id,
-        part,
-        error: errorName(error),
-      });
+      if (!settled)
+        logger.warn("work context read failed, deciding without it", {
+          sessionId: rec.id,
+          part,
+          error: errorName(error),
+        });
       return FAILED;
     }
   })();
   try {
     return await Promise.race([answered, late]);
   } finally {
+    settled = true;
     timer?.cancel();
   }
 }
@@ -76,7 +84,7 @@ async function inputEvents(
     { states: ["delivered", "read", "acknowledged"] },
   );
   const kept = listed
-    .filter((i: Input) => !CONTEXT_KEY.test(i.idempotencyKey) && !sent.has(i.id))
+    .filter((i: Input) => !isContextInputKey(i.idempotencyKey) && !sent.has(i.id))
     .toSorted((a, b) => a.enqueuedAt.getTime() - b.enqueuedAt.getTime());
   const latest = kept.slice(-TIMELINE_MAX_EVENTS);
   const events: readonly TimelineEvent[] = latest.map((i) => ({

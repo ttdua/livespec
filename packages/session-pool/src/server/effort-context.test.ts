@@ -216,19 +216,22 @@ describe("effortContextOf", () => {
     );
   });
 
+  /** Waits until the hanging read has registered its timeout (reads that answered cancel theirs). */
+  const readsStarted = (before: number) => until(() => bed.timers.pending() > before);
+
+  const timeoutWarnings = () =>
+    bed.logger.logs.filter((l) => l.level === "warn" && l.fields?.["part"] === "phase");
+
   test("Hanging progress read is a failure", async () => {
     const id = await main({ phaseKind: "plan" });
     const release = bed.progress.hangNext("phase");
+    const before = bed.timers.pending();
     const pending = contextOf(id);
-    await Bun.sleep(10);
+    await readsStarted(before);
     bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
     const ctx = await pending;
     expect(ctx.phaseKind).toBe("plan");
-    expect(
-      bed.logger.logs.some(
-        (l) => l.fields?.["part"] === "phase" && l.fields["error"] === "timeout",
-      ),
-    ).toBe(true);
+    expect(timeoutWarnings().map((l) => l.fields?.["error"])).toEqual(["timeout"]);
     release();
   });
 
@@ -236,12 +239,31 @@ describe("effortContextOf", () => {
     const id = await main({ phaseKind: "plan" });
     bed.progress.phaseOf.set(CHANGE, "build");
     const release = bed.progress.hangNext("phase");
+    const before = bed.timers.pending();
     const pending = contextOf(id);
-    await Bun.sleep(10);
+    await readsStarted(before);
     bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
     const ctx = await pending;
+    const snapshot = structuredClone(ctx);
     release();
-    await Bun.sleep(10);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ctx).toEqual(snapshot);
     expect(ctx.phaseKind).toBe("plan");
+    expect(timeoutWarnings()).toHaveLength(1);
+  });
+
+  test("Late rejection after the timeout logs no second warning", async () => {
+    const id = await main({ phaseKind: "plan" });
+    const release = bed.progress.hangNext("phase");
+    const before = bed.timers.pending();
+    const pending = contextOf(id);
+    await readsStarted(before);
+    bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
+    await pending;
+    release(new Error("late failure"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(timeoutWarnings().map((l) => l.fields?.["error"])).toEqual(["timeout"]);
   });
 });

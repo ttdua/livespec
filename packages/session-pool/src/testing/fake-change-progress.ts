@@ -12,17 +12,17 @@ export class FakeChangeProgress implements ChangeProgress {
   calls = 0;
   private readonly failing = new Set<Part>();
   private readonly hanging = new Set<Part>();
-  private readonly released: (() => void)[] = [];
+  private readonly released: ((error?: Error) => void)[] = [];
 
   failNext(part: Part): void {
     this.failing.add(part);
   }
 
-  /** The next read of `part` does not answer until the returned function is called. */
-  hangNext(part: Part): () => void {
+  /** The next read of `part` does not answer until the returned function is called; with an error it rejects. */
+  hangNext(part: Part): (error?: Error) => void {
     this.hanging.add(part);
-    return () => {
-      for (const r of this.released.splice(0)) r();
+    return (error) => {
+      for (const r of this.released.splice(0)) r(error);
     };
   }
 
@@ -30,7 +30,9 @@ export class FakeChangeProgress implements ChangeProgress {
     this.calls++;
     if (this.failing.delete(part)) throw new Error(`${part} unavailable`);
     if (this.hanging.delete(part))
-      await new Promise<void>((resolve) => this.released.push(resolve));
+      await new Promise<void>((resolve, reject) =>
+        this.released.push((error) => (error === undefined ? resolve() : reject(error))),
+      );
   }
 
   async phase(changeId: ChangeId): Promise<PhaseKind | undefined> {
