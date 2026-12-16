@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Extract the `data` path test of `packages/decider/src/rules/profile.ts` into one exported predicate used by both the tag inference and the signals (`decider-rules` › "Unit tags inferred from files" stays green)
-- [ ] 1.2 Add `RISK_SIGNALS`, `RiskSignal`, `RISK_SIGNAL_MEANINGS`, `riskSignalsOf(files)` and `knownSignals(names)` in `packages/decider/src/rules/risk.ts`, exported from `@livespec/decider` (`decider-rules` › "Risk signals from files", "Risk signal meanings")
+- [x] 1.1 Extract the `data` path test of `packages/decider/src/rules/profile.ts` into one exported predicate used by both the tag inference and the signals (`decider-rules` › "Unit tags inferred from files" stays green)
+- [x] 1.2 Add `RISK_SIGNALS`, `RiskSignal`, `RISK_SIGNAL_MEANINGS`, `riskSignalsOf(files)` and `knownSignals(names)` in `packages/decider/src/rules/risk.ts`, exported from `@livespec/decider` (`decider-rules` › "Risk signals from files", "Risk signal meanings")
 
 ## 2. Risk probabilities on the decider port (contracts)
 
