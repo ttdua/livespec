@@ -162,6 +162,26 @@ describe("Main session", () => {
     expect(h.inputs.inputs).toHaveLength(2);
   });
 
+  test("A throwing context enqueue keeps Start committed and is retried", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    const enqueue = h.inputs.enqueue.bind(h.inputs);
+    h.inputs.enqueue = async () => {
+      throw new Error("pool gone");
+    };
+    const afterStart = must(await h.service.start(change.id, "user"));
+    expect(afterStart.state).toMatchObject({ stage: "started" });
+    expect(h.logger.logs.filter((l) => l.level === "warn").map((l) => l.fields)).toContainEqual(
+      expect.objectContaining({ call: "InputSink.enqueue", code: "enqueue-threw" }),
+    );
+    h.inputs.enqueue = enqueue;
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      `change:${change.id}:context`,
+      `change:${change.id}:phase:define:1`,
+    ]);
+  });
+
   test("Retry after the change moved delivers the current phase", async () => {
     const h = await setup();
     const change = await create(h, "x");

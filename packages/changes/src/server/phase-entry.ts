@@ -8,7 +8,7 @@ import {
 } from "@livespec/contracts";
 import type { Change, PhasePosition } from "../domain/change.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
-import { logPortFailure, mainSessionOf } from "./port-effects.ts";
+import { attempt, logPortFailure, mainSessionOf } from "./port-effects.ts";
 import type { PhaseTrigger } from "./ports.ts";
 
 type Delivery = Result<void, DomainError<"unavailable" | "no-main-session">>;
@@ -18,19 +18,6 @@ export const phaseEntryKey = (id: ChangeId, phase: Pick<PhasePosition, "phaseId"
   `change:${id}:phase:${phase.phaseId}:${phase.iteration}`;
 
 export const phaseTriggerOf = (key: string): PhaseTrigger => ({ kind: "phase", id: key });
-
-/** A port call that may reject: a throw becomes the failure `thrown`, so it stays post-commit. */
-async function attempt<T>(
-  call: () => Promise<Result<T, DomainError<string>>>,
-  thrown: string,
-): Promise<Result<T, { code: string }>> {
-  try {
-    const result = await call();
-    return result.ok ? result : err({ code: result.error.code });
-  } catch {
-    return err({ code: thrown });
-  }
-}
 
 /**
  * Renders the phase entry of the change's current phase and enqueues it on the main session.

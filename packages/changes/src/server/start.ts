@@ -18,7 +18,7 @@ import {
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
 import { deliverPhaseEntry } from "./phase-entry.ts";
-import { logPortFailure, mainSessionOf } from "./port-effects.ts";
+import { attempt, logPortFailure, mainSessionOf } from "./port-effects.ts";
 import { fromDecision, noFacts, notFound, runCommand, type ChangeResult } from "./run-command.ts";
 
 const unavailable = (): ChangeResult<never> =>
@@ -75,12 +75,16 @@ async function storeSession(
 }
 
 async function deliverContext(deps: ChangesServiceDeps, change: Change, session: SessionId) {
-  const enqueued = await deps.inputs.enqueue({
-    projectId: change.projectId,
-    sessionId: session,
-    key: contextKey(change.id),
-    text: contextText(change.context),
-  });
+  const enqueued = await attempt(
+    () =>
+      deps.inputs.enqueue({
+        projectId: change.projectId,
+        sessionId: session,
+        key: contextKey(change.id),
+        text: contextText(change.context),
+      }),
+    "enqueue-threw",
+  );
   if (enqueued.ok) return ok(change);
   logPortFailure(deps, "InputSink.enqueue", change, enqueued.error.code);
   return unavailable();
