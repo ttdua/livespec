@@ -31,9 +31,9 @@ Blocked by: 3
 
 Blocked by: 1, 4
 
-- [ ] 5.1 Add the `riskFiles(subject)` port to `SessionPoolDeps` and the testbed; derive the session's signals (implementer files, main-session inline units, none otherwise), failed read → no files and a warning (`session-pool` › "Session risk signals", "Failed risk file read")
-- [ ] 5.2 Send the signals in `launch-decision.ts` and mark the work risky for the request facts and the rules when any is present (`session-pool` › "Session decision")
-- [ ] 5.3 Send the signals in `effort-ask.ts` for every effort decision (`session-pool` › "Session risk signals")
+- [x] 5.1 Add the `riskFiles(subject)` port to `SessionPoolDeps` and the testbed; derive the session's signals (implementer files, main-session inline units, none otherwise), failed read → no files and a warning (`session-pool` › "Session risk signals", "Failed risk file read")
+- [x] 5.2 Send the signals in `launch-decision.ts` and mark the work risky for the request facts and the rules when any is present (`session-pool` › "Session decision")
+- [x] 5.3 Send the signals in `effort-ask.ts` for every effort decision (`session-pool` › "Session risk signals")
 
 ## 6. Composition and acceptance
 
