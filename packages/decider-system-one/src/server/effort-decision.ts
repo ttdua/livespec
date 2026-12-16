@@ -6,7 +6,10 @@ import {
   type DomainError,
   type EffortDecision,
   type EffortDecisionRequest,
+  type Logger,
   type Result,
+  TIMELINE_MAX_EVENTS,
+  type TimelineEvents,
   type Tracer,
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
@@ -18,6 +21,7 @@ import { riskFloor } from "../domain/risk-floor.ts";
 import { SESSION_RUBRIC } from "../domain/rubric.ts";
 import { decideRedecision, type RedecisionOutcome } from "../domain/redecision.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import { decidedEvents, mergeTimeline } from "../domain/timeline.ts";
 import type { EffortTrigger } from "../domain/triggers.ts";
 import type { AskEntries } from "./ask-entries.ts";
 import type { DecisionRecorder } from "./decision-events.ts";
@@ -33,7 +37,13 @@ import type {
   EffortChoice,
 } from "./types.ts";
 
-type Deps = { store: DeciderStore; ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
+type Deps = {
+  store: DeciderStore;
+  ask: AskEntries;
+  recorder: DecisionRecorder;
+  tracer: Tracer;
+  logger: Logger;
+};
 type Outcome = Result<DecisionOutcome<EffortChoice>, DecisionError>;
 type Draft = Parameters<DecisionRecorder["commit"]>[0];
 
@@ -49,7 +59,7 @@ const keptOutcome = (level: EffortChoice["level"], reason: string): Outcome => {
 };
 
 export function createEffortDecision(deps: Deps) {
-  const { store, ask, recorder, tracer } = deps;
+  const { store, ask, recorder, tracer, logger } = deps;
   const running = new Map<string, Promise<Outcome>>();
 
   /**
@@ -113,13 +123,31 @@ export function createEffortDecision(deps: Deps) {
     return err(domainError("store-failed", stored.error.message));
   }
 
+  /** The timeline of the session's own records and the caller's events; a failed read leaves the records out. */
+  async function timelineOf(
+    req: EffortDecisionRequest,
+    ctx: DecisionContext,
+  ): Promise<TimelineEvents> {
+    if (ctx.sessionId === undefined) return mergeTimeline([], req.events, false);
+    try {
+      const read = await store.sessionRecords(ctx.sessionId, TIMELINE_MAX_EVENTS);
+      return mergeTimeline(decidedEvents(read.session, read.efforts), req.events, read.truncated);
+    } catch (error) {
+      logger.warn("decider session records unreadable", {
+        part: "timeline",
+        err: error instanceof Error ? error.name : "unknown",
+      });
+      return mergeTimeline([], req.events, false);
+    }
+  }
+
   async function askBatch(
     req: EffortDecisionRequest,
     ctx: DecisionContext,
     params: EffortParameters,
     again: () => Promise<Outcome>,
   ): Promise<Outcome> {
-    const request = effortRequestFor(req, ctx);
+    const request = effortRequestFor(req, ctx, await timelineOf(req, ctx));
     const base = { ctx, requestId: req.requestId, params };
     const w = await ask("effort", (port) =>
       port.decideEffort(request).then((r) => (r.ok ? validateEffortDecision(request, r.value) : r)),

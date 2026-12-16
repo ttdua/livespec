@@ -3,6 +3,7 @@ import {
   offeredTiersFor,
   type EffortDecisionRequest,
   type SessionDecisionRequest,
+  type TimelineEvents,
 } from "@livespec/contracts";
 import { encodeDeciderContext } from "../domain/context.ts";
 import { offerableEfforts } from "../domain/offered.ts";
@@ -31,12 +32,16 @@ export function sessionRequestFor(
   };
 }
 
+/** The caller's `events` are merged into `timeline`, the one field the entry reads. */
 export function effortRequestFor(
   req: EffortDecisionRequest,
   ctx: DecisionContext,
+  timeline: TimelineEvents,
 ): EffortDecisionRequest {
+  const { events: _events, ...rest } = req;
   return {
-    ...req,
+    ...rest,
+    timeline,
     offeredEfforts: offerableEfforts(ctx.supportedEfforts),
     context: contextString(ctx, true),
   };
