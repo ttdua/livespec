@@ -1,5 +1,6 @@
 import {
   EFFORTS,
+  EFFORT_TRIGGER_KINDS,
   PHASE_KINDS,
   PRIORITIES,
   SESSION_ROLES,
@@ -7,7 +8,6 @@ import {
   type WorkBrief,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
-import { EFFORT_TRIGGER_KINDS } from "@livespec/decider-system-one";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
 import {

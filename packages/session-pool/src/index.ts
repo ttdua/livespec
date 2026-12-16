@@ -5,9 +5,9 @@ export * from "./domain/profiles.ts";
 export * from "./domain/schedule.ts";
 export * from "./domain/session.ts";
 export * from "./domain/stop-reason.ts";
+export * from "./domain/trigger-ref.ts";
 export * from "./domain/usage-map.ts";
 export * from "./domain/values.ts";
-export * from "./trigger-ref.ts";
 export type {
   LaunchFacts,
   TriggerOutcome,

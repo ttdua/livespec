@@ -1,5 +1,4 @@
-import { ok, type Span } from "@livespec/contracts";
-import { isMilestoneKind } from "@livespec/decider-system-one";
+import { isMilestoneKind, ok, type Span } from "@livespec/contracts";
 import type { Input } from "@livespec/inputs";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
