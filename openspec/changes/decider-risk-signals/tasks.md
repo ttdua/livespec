@@ -39,6 +39,6 @@ Blocked by: 1, 4
 
 Blocked by: 5
 
-- [ ] 6.1 Implement `riskFiles` in `apps/web/src/lib/server/composition/wire-sessions.ts` over the units repository (not dropped, build mode `inline`)
-- [ ] 6.2 Composition test in `tests/web/composition/sessions.test.ts`: a main session of a change with an inline unit on `db/migrations/` is never decided below `high`; a copy-fix change with no signal can be decided `low` (issue #183 acceptance criteria)
-- [ ] 6.3 `bun run check` green
+- [x] 6.1 Implement `riskFiles` in `apps/web/src/lib/server/composition/wire-sessions.ts` over the units repository (not dropped, build mode `inline`)
+- [x] 6.2 Composition test in `tests/web/composition/sessions.test.ts`: a main session of a change with an inline unit on `db/migrations/` is never decided below `high`; a copy-fix change with no signal can be decided `low` (issue #183 acceptance criteria)
+- [x] 6.3 `bun run check` green
