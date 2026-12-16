@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-15T11:32:48.974Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Cancel\" in \"Maintenance\"",
+        "target": {
+          "role": "button",
+          "name": "Cancel",
+          "within": "Maintenance"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/project-delete.journey.ts::Delete%20project%20action%20%2F%20Cancel%20keeps%20the%20project",
+      "targetId": "web",
+      "instructionDigest": "511671afd7d2e49e0497b20ea2b764129381f92a4df98630f90dce3872824353",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Cancel; the delete confirmation alert closed and the Delete project button is visible again, indicating the project was kept.",
+    "startPath": "/projects/28aa43c6-da2b-4ddc-b3c5-005d0112de2e/settings",
+    "endPath": "/projects/28aa43c6-da2b-4ddc-b3c5-005d0112de2e/settings",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Delete project"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "alert",
+        "name": "Delete acme/settings-a? The clone folder /home/u/ls_projects/acme/settings-a stays on disk."
+      },
+      {
+        "role": "button",
+        "name": "Confirm delete"
+      },
+      {
+        "role": "button",
+        "name": "Cancel"
+      }
+    ],
+    "endWaitMs": 12314,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

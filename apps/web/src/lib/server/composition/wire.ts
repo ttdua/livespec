@@ -15,6 +15,8 @@ import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts
 import { createCloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
 import { createCloneJobStore } from "#lib/features/projects/server/clone-job-store.ts";
 import { subscribeCloneProgress } from "#lib/features/projects/server/clone-progress.ts";
+import type { ForgeFactories } from "#lib/features/projects/server/forge-of.ts";
+import { createProjectForge } from "#lib/features/projects/server/project-forge.ts";
 import { createRepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -49,8 +51,6 @@ import {
   createScopeCheck,
   createTokenSource,
   type ForgeAdapters,
-  type GiteaForgeFactory,
-  type GithubForgeFactory,
 } from "@livespec/forge";
 import {
   createInputQueue,
@@ -153,6 +153,8 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
+  ProjectForgeToken,
+  ProjectHoldersToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -181,6 +183,7 @@ import {
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
+import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
@@ -190,6 +193,7 @@ import { bindNotifications, type NotificationAdapters } from "./wire-notificatio
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
+import { bindOrchestrator } from "./wire-orchestrator.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -200,7 +204,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   tracer: Tracer;
   forge: ForgeAdapters;
   /** Absent → the real GitHub and Gitea factories. */
-  forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+  forgeFactories?: ForgeFactories;
   /** Reads facts about the host machine. */
   environment: EnvironmentProbe;
   /** Wraps the project service where `ProjectsToken` is bound; absent → unchanged. */
@@ -214,9 +218,11 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
-  /** Absent → `unavailable` answers from `get_status`. */
+  /** Status of change and Shaping subjects; absent → `unavailable` answers from `get_status`. */
   statusReader?: StatusReader;
-  /** Absent → `unavailable` answers from `read_forge` and the Shaping forge effects. */
+  /** The orchestrator's pi-durable file, `<dataDir>/orchestrator.db`; absent → `startOrchestrator` fails. */
+  orchestratorDbPath?: string;
+  /** Absent → the production project forge over the project's connection. */
   projectForge?: ProjectForge;
   /** Absent → the real ACP probe. */
   agentProbe?: AgentProbe;
@@ -371,6 +377,12 @@ export function wireApp(a: AppAdapters): Scope {
       }),
     )
     .bind(
+      ProjectHoldersToken,
+      value<ProjectHolders>({
+        holders: async (id) => (await Promise.all(holderSources.map((s) => s.holders(id)))).flat(),
+      }),
+    )
+    .bind(
       PacksToken,
       singleton((r) =>
         decorated(
@@ -475,6 +487,21 @@ export function wireApp(a: AppAdapters): Scope {
             clock: a.clock,
             logger: a.logger,
             tracer: r.resolve(TracerToken),
+          }),
+      ),
+    )
+    .bind(
+      ProjectForgeToken,
+      singleton(
+        (r) =>
+          a.projectForge ??
+          createProjectForge({
+            projects: r.resolve(ProjectsToken),
+            connections: r.resolve(ForgeConnectionsToken),
+            factories: {
+              github: r.resolve(GithubForgeFactoryToken),
+              gitea: r.resolve(GiteaForgeFactoryToken),
+            },
           }),
       ),
     )
@@ -751,19 +778,24 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  return bindUnits(
-    bindNotifications(
-      bindShapings(
-        bindRequests(
-          bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+  return bindOrchestrator(
+    bindUnits(
+      bindNotifications(
+        bindShapings(
+          bindRequests(
+            bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+            a,
+          ),
           a,
+          changesDepsOf,
         ),
         a,
-        changesDepsOf,
       ),
       a,
     ),
     a,
+    changesDepsOf,
+    inputsDeps,
   ).build();
 }
 

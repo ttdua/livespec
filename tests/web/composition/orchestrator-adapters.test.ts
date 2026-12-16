@@ -1,0 +1,261 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { FakeMainSessions } from "@livespec/changes/fakes";
+import { idOf, type ChangeId, type DomainEvent, type ProjectId } from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  InMemoryGit,
+  ManualClock,
+  noopLogger,
+  noopTracer,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
+import type { Scope } from "@livespec/di";
+import { fakeForgeAdapters } from "@livespec/forge/testing";
+import { InMemoryStatusReader } from "@livespec/mcp/testing";
+import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
+import type { ChangesPort } from "@livespec/orchestrator";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
+import { installBundledPacks } from "@livespec/packs";
+import { createTestStore, type TestStore } from "@livespec/store/testing";
+import { statusReaderBySubject } from "../../../apps/web/src/lib/server/composition/orchestrator-adapters.ts";
+import {
+  AppSettingsToken,
+  ChangesToken,
+  PacksToken,
+  ProjectsToken,
+  RoutingLogToken,
+  type AppDatabase,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { OrchestratorDepsToken } from "../../../apps/web/src/lib/server/composition/wire-orchestrator.ts";
+import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { MODULES } from "../support/app-modules.ts";
+import { verifyFakes } from "./verify-fakes.ts";
+
+type Setup = Readonly<{
+  ts: TestStore<AppDatabase>;
+  app: Scope;
+  bus: InMemoryEventBus;
+  port: ChangesPort;
+  projectId: ProjectId;
+  changeId: ChangeId;
+}>;
+
+let current: Setup | undefined;
+afterEach(async () => {
+  await current?.app.dispose();
+  await current?.ts.dispose();
+  current = undefined;
+});
+
+async function setup(): Promise<Setup> {
+  const ts = await createTestStore<AppDatabase>({
+    modules: [...MODULES, orchestratorMigrations],
+  });
+  const bus = new InMemoryEventBus();
+  const app = wireApp({
+    bus,
+    store: ts.db,
+    clock: new ManualClock(new Date(0)),
+    ids: new SequentialIdGenerator(),
+    logger: noopLogger,
+    tracer: noopTracer,
+    forge: fakeForgeAdapters(),
+    git: new InMemoryGit(),
+    ...verifyFakes(),
+    skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    agentProbe: new ScriptedAgentProbe({}),
+    modelRegistry: new StaticModelRegistry([]),
+    mainSessions: new FakeMainSessions(),
+  });
+  await app.resolve(AppSettingsToken).ensure("/home/u");
+  await installBundledPacks(app.resolve(PacksToken));
+  const added = await app.resolve(ProjectsToken).add({
+    repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+    integrationBranch: "main",
+    connection: "conn-1",
+    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+  });
+  if (!added.ok) throw new Error(added.error.code);
+  const created = await app
+    .resolve(ChangesToken)
+    .create({ projectId: added.value.id, base: "per-ip-cap", context: { summary: "Cap" } }, "user");
+  if (!created.ok) throw new Error(created.error.code);
+  current = {
+    ts,
+    app,
+    bus,
+    port: app.resolve(OrchestratorDepsToken).changes,
+    projectId: added.value.id,
+    changeId: created.value.id,
+  };
+  return current;
+}
+
+const record = (s: Setup, messageId: string, evidence: readonly string[]) => ({
+  kind: "record" as const,
+  raw: {
+    projectId: s.projectId,
+    messageId,
+    routing: { decision: "attach", changeId: s.changeId },
+    reason: "explicit reference",
+    evidence,
+  },
+});
+
+const notesOf = async (s: Setup) => {
+  const change = await s.app.resolve(ChangesToken).get(s.changeId);
+  if (!change.ok) throw new Error(change.error.code);
+  return change.value.context.notes;
+};
+
+const typesAfter = (s: Setup, from: number) => s.bus.published.slice(from).map((e) => e.type);
+
+describe("orchestrator ChangesPort.appendContextAndRoute", () => {
+  test("a refused routing leaves no note and publishes nothing", async () => {
+    const s = await setup();
+    const before = s.bus.published.length;
+    const invalid = await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "also cover the CLI",
+      routing: record(s, "msg-1", []),
+    });
+    expect(!invalid.ok && invalid.error.code).toBe("invalid-routing");
+
+    const routed = await s.app.resolve(RoutingLogToken).record(record(s, "msg-2", ["x"]).raw);
+    expect(routed.ok).toBe(true);
+    const afterRecord = s.bus.published.length;
+    const again = await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "also cover the CLI",
+      routing: record(s, "msg-2", ["x"]),
+    });
+    expect(!again.ok && again.error.code).toBe("already-routed");
+
+    const missing = await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "also cover the CLI",
+      routing: { kind: "redirect", messageId: "msg-9", raw: { decision: "reply" } },
+    });
+    expect(!missing.ok && missing.error.code).toBe("routing-not-found");
+
+    expect(await notesOf(s)).toEqual([]);
+    expect(s.bus.published.length).toBe(afterRecord);
+    expect(typesAfter(s, before)).toEqual(["message.routed"]);
+  });
+
+  test("a valid routing stores the note and the record, events published after commit", async () => {
+    const s = await setup();
+    const seen: { type: string; notes: readonly string[] }[] = [];
+    const watch = async (e: DomainEvent) => {
+      seen.push({ type: e.type, notes: await notesOf(s) });
+    };
+    s.bus.subscribe("change.step-recorded", watch);
+    s.bus.subscribe("message.routed", watch);
+    const before = s.bus.published.length;
+
+    const stored = await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "also cover the CLI",
+      routing: record(s, "msg-1", ["cover the CLI"]),
+    });
+
+    expect(stored.ok && stored.value.routing).toEqual({
+      decision: "attach",
+      changeId: s.changeId,
+    });
+    expect(await notesOf(s)).toEqual(["also cover the CLI"]);
+    const kept = await s.app.resolve(RoutingLogToken).get(s.projectId, "msg-1");
+    expect(kept.ok).toBe(true);
+    expect(typesAfter(s, before)).toEqual(["change.step-recorded", "message.routed"]);
+    expect(seen).toEqual([
+      { type: "change.step-recorded", notes: ["also cover the CLI"] },
+      { type: "message.routed", notes: ["also cover the CLI"] },
+    ]);
+  });
+
+  test("a change of another project is not found and gets no note", async () => {
+    const s = await setup();
+    const other = idOf("project", "other");
+    const refused = await s.port.appendContextAndRoute({
+      projectId: other,
+      changeId: s.changeId,
+      note: "also cover the CLI",
+      routing: record({ ...s, projectId: other }, "msg-1", ["x"]),
+    });
+    expect(!refused.ok && refused.error.code).toBe("change-not-found");
+    expect(await notesOf(s)).toEqual([]);
+  });
+});
+
+describe("orchestrator ports over the app services", () => {
+  test("listOpen lists the project's changes that are not closed, with their status", async () => {
+    const s = await setup();
+    const closed = await s.app
+      .resolve(ChangesToken)
+      .create({ projectId: s.projectId, base: "dropped", context: { summary: "Drop" } }, "user");
+    if (!closed.ok) throw new Error(closed.error.code);
+    const abandoned = await s.app.resolve(ChangesToken).abandon(closed.value.id, "user");
+    expect(abandoned.ok).toBe(true);
+    const open = await s.port.listOpen(s.projectId);
+    expect(open.map((u) => u.id)).toEqual([s.changeId]);
+    expect(open[0]?.status).not.toBe("");
+  });
+
+  test("projects port answers the repository and the orchestrator model", async () => {
+    const s = await setup();
+    const projects = s.app.resolve(OrchestratorDepsToken).projects;
+    expect(await projects.get(s.projectId)).toMatchObject({
+      id: s.projectId,
+      repo: { host: "github.com", owner: "acme", name: "api" },
+      orchestratorModel: { agentId: idOf("agent", "agent-1"), modelId: "m-1" },
+    });
+    expect(await projects.get(idOf("project", "missing"))).toBeUndefined();
+  });
+});
+
+describe("statusReaderBySubject", () => {
+  const binding = (subject: { kind: "project" | "change"; id: string }) => ({
+    sessionId: idOf("session", "s1"),
+    projectId: idOf("project", "p1"),
+    subject:
+      subject.kind === "project"
+        ? { kind: "project" as const, id: idOf("project", subject.id) }
+        : { kind: "change" as const, id: idOf("change", subject.id) },
+    role: "orchestrator" as const,
+    taskId: "t1",
+  });
+
+  test("a project subject reads the orchestrator's project status, others the existing reader", async () => {
+    const asked: string[] = [];
+    const projectStatus = {
+      subject: { kind: "project" as const, id: "p1", title: "acme/api" },
+      phase: "",
+      status: "",
+      openRequests: [],
+      units: [],
+      allowedActions: [],
+    };
+    const other = new InMemoryStatusReader();
+    const reader = statusReaderBySubject(
+      {
+        projectStatus: async (id) => {
+          asked.push(id);
+          return { ok: true, value: projectStatus };
+        },
+      },
+      other,
+    );
+    expect(await reader.read(binding({ kind: "project", id: "p1" }))).toEqual({
+      ok: true,
+      value: projectStatus,
+    });
+    expect(asked).toEqual(["p1"]);
+    const change = await reader.read(binding({ kind: "change", id: "c1" }));
+    expect(change).toEqual(await other.read(binding({ kind: "change", id: "c1" })));
+    expect(asked).toEqual(["p1"]);
+  });
+});

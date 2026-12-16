@@ -1,0 +1,285 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Reference } from "@livespec/references";
+import type { NewChatMessage } from "../domain/message.ts";
+import type { ChatStore } from "../ports.ts";
+
+type Setup = () => Promise<{ store: ChatStore; dispose: () => Promise<void> }>;
+
+const P1 = idOf("project", "p1");
+const P2 = idOf("project", "p2");
+const C1 = idOf("change", "c1");
+
+export function newMessage(key: string, over: Partial<NewChatMessage> = {}): NewChatMessage {
+  return {
+    projectId: P1,
+    author: "user",
+    text: `text ${key}`,
+    references: [],
+    widgets: [],
+    key,
+    at: new Date(1000),
+    ...over,
+  };
+}
+
+export function describeChatStoreContract(label: string, setup: Setup): void {
+  describe(`chat store contract: ${label}`, () => {
+    let store: ChatStore;
+    let dispose: () => Promise<void>;
+    beforeEach(async () => {
+      ({ store, dispose } = await setup());
+    });
+    afterEach(() => dispose());
+
+    test("Sequence numbers are per project", async () => {
+      const a = await store.insert(newMessage("a"));
+      const b = await store.insert(newMessage("b"));
+      const c = await store.insert(newMessage("c", { projectId: P2 }));
+      expect([a.message.id, b.message.id, c.message.id]).toEqual(["msg-1", "msg-2", "msg-1"]);
+      expect([a.message.seq, b.message.seq, c.message.seq]).toEqual([1, 2, 1]);
+    });
+
+    test("the same key returns the same message", async () => {
+      const first = await store.insert(newMessage("a"));
+      const again = await store.insert(newMessage("a", { text: "other" }));
+      expect(first.added).toBe(true);
+      expect(again).toEqual({ message: first.message, added: false });
+      expect(await store.page(P1, { limit: 10 })).toHaveLength(1);
+      expect((await store.insert(newMessage("a", { projectId: P2 }))).added).toBe(true);
+    });
+
+    test("concurrent inserts with the same key store one message", async () => {
+      const results = await Promise.all([
+        store.insert(newMessage("a")),
+        store.insert(newMessage("a")),
+      ]);
+      expect(results[0].message).toEqual(results[1].message);
+      expect(results.filter((r) => r.added)).toHaveLength(1);
+      expect(await store.page(P1, { limit: 10 })).toHaveLength(1);
+    });
+
+    test("references and widgets are kept in order", async () => {
+      const chips: Reference[] = [
+        { kind: "change", id: "c1", version: 5 },
+        { kind: "request", id: "r1", version: 1 },
+      ];
+      const widgets: Reference[] = [
+        { kind: "document", id: "d1", version: 2 },
+        { kind: "change", id: "c1", version: 5 },
+      ];
+      const { message } = await store.insert(
+        newMessage("a", {
+          author: "orchestrator",
+          references: chips,
+          widgets,
+          thread: { kind: "change", id: C1 },
+          replyTo: "msg-1",
+        }),
+      );
+      expect(await store.get(P1, message.id)).toEqual(message);
+      expect(message.references).toEqual(chips);
+      expect(message.widgets).toEqual(widgets);
+      expect(message.thread).toEqual({ kind: "change", id: C1 });
+      expect(message.replyTo).toBe("msg-1");
+      expect(message.at).toEqual(new Date(1000));
+    });
+
+    test("get of an unknown message is undefined", async () => {
+      expect(await store.get(P1, "msg-9")).toBeUndefined();
+    });
+
+    test("Two pages", async () => {
+      for (let i = 1; i <= 30; i++) {
+        await store.insert(
+          newMessage(`k${i}`, { references: [{ kind: "change", id: `c${i}`, version: 1 }] }),
+        );
+      }
+      const first = await store.page(P1, { limit: 20 });
+      expect(first.map((m) => m.seq)).toEqual(Array.from({ length: 20 }, (_, i) => 30 - i));
+      expect(first[0]?.references).toEqual([{ kind: "change", id: "c30", version: 1 }]);
+      const last = first.at(-1);
+      const second = await store.page(P1, { beforeSeq: last?.seq ?? 0, limit: 20 });
+      expect(second.map((m) => m.seq)).toEqual(Array.from({ length: 10 }, (_, i) => 10 - i));
+      expect(await store.page(P2, { limit: 20 })).toEqual([]);
+    });
+
+    test("hand-back mark holds only at its attempt", async () => {
+      const { message } = await store.insert(newMessage("a"));
+      expect(await store.isHandedBack(P1, message.id, 2)).toBe(false);
+      await store.markHandedBack(P1, message.id, 2, new Date(5), "r");
+      expect(await store.isHandedBack(P1, message.id, 2)).toBe(true);
+      expect(await store.isHandedBack(P1, message.id, 3)).toBe(false);
+    });
+
+    test("pending submissions follow the attempt", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } }));
+      await store.insert(newMessage("o", { author: "orchestrator" }));
+      const b = (await store.insert(newMessage("b", { projectId: P2 }))).message;
+      expect(
+        (await store.pendingSubmissions()).map((x) => [
+          x.message.projectId,
+          x.message.id,
+          x.attempt,
+        ]),
+      ).toEqual([
+        [P1, a.id, 1],
+        [P2, b.id, 1],
+      ]);
+      expect((await store.pendingSubmissions(P2)).map((x) => x.message.id)).toEqual([b.id]);
+      await store.markSubmitted(P1, a.id, 1);
+      expect((await store.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([]);
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
+      expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 2],
+      ]);
+      await store.markSubmitted(P1, a.id, 2);
+      await store.markSubmitted(P1, a.id, 1);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+    });
+
+    test("a handed-back thread reply is pending at its attempt, a plain one is not", async () => {
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      const u = (await store.insert(newMessage("u", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.markSubmitted(P1, t.id, 1);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+      await store.markHandedBack(P1, t.id, 2, new Date(5), "not for this change");
+      expect(
+        (await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt, x.note]),
+      ).toEqual([[t.id, 2, "not for this change"]]);
+      await store.markSubmitted(P1, t.id, 2);
+      expect(await store.pendingSubmissions(P1)).toEqual([]);
+      expect(u.id).not.toBe(t.id);
+    });
+
+    test("the hand-back reason is kept with the mark", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "needs a new change");
+      expect((await store.pendingSubmissions(P1)).map((x) => x.note)).toEqual([
+        "needs a new change",
+      ]);
+    });
+
+    test("marking handed back reports whether it changed", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      expect(await store.markHandedBack(P1, a.id, 2, new Date(5), "r")).toBe(true);
+      expect(await store.markHandedBack(P1, a.id, 2, new Date(6), "again")).toBe(false);
+      expect(await store.markHandedBack(P1, a.id, 3, new Date(7), "later")).toBe(true);
+      expect(await store.markHandedBack(P1, "msg-9", 2, new Date(8), "r")).toBe(false);
+    });
+
+    test("submitted messages are user messages submitted at their attempt, thread replies included once handed over", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      const b = (await store.insert(newMessage("b"))).message;
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.insert(newMessage("o", { author: "orchestrator" }));
+      const other = (await store.insert(newMessage("x", { projectId: P2 }))).message;
+      // `t` is a thread reply the application routed itself: never submitted, never listed.
+      for (const m of [a, b]) await store.markSubmitted(P1, m.id, 1);
+      await store.markSubmitted(P2, other.id, 1);
+      expect(await store.submittedMessages(P1)).toEqual([
+        { id: a.id, attempt: 1 },
+        { id: b.id, attempt: 1 },
+      ]);
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
+      expect(await store.submittedMessages(P1)).toEqual([{ id: b.id, attempt: 1 }]);
+      await store.markSubmitted(P1, a.id, 2);
+      expect(await store.submittedMessages(P1)).toEqual([
+        { id: a.id, attempt: 2 },
+        { id: b.id, attempt: 1 },
+      ]);
+      // A thread reply handed back and resubmitted is a submitted message.
+      await store.markHandedBack(P1, t.id, 2, new Date(6), "r");
+      await store.markSubmitted(P1, t.id, 2);
+      expect((await store.submittedMessages(P1)).map((x) => x.id)).toEqual([a.id, b.id, t.id]);
+    });
+
+    test("pending thread replies are the user messages in a thread", async () => {
+      await store.insert(newMessage("a"));
+      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
+        .message;
+      await store.insert(
+        newMessage("o", { author: "orchestrator", thread: { kind: "change", id: C1 } }),
+      );
+      expect((await store.pendingThreadReplies()).map((m) => m.id)).toEqual([t.id]);
+    });
+
+    test("the conversation mapping is unique per project and counts wakes", async () => {
+      expect(await store.conversationOf(P1)).toBeUndefined();
+      expect(await store.recordWake(P1)).toBe(0);
+      expect(await store.saveConversation(P1, "conv-1")).toBe("conv-1");
+      expect(await store.saveConversation(P1, "conv-2")).toBe("conv-1");
+      expect(await store.saveConversation(P2, "conv-3")).toBe("conv-3");
+      expect(await store.recordWake(P1)).toBe(1);
+      expect(await store.recordWake(P1)).toBe(2);
+      expect(await store.conversationOf(P1)).toEqual({ conversationId: "conv-1", wakes: 2 });
+      expect(await store.conversationOf(P2)).toEqual({ conversationId: "conv-3", wakes: 0 });
+    });
+
+    test("undelivered events are kept once, oldest first, until forgotten", async () => {
+      await store.rememberUndelivered(P1, "e1", "r1");
+      await store.rememberUndelivered(P2, "e2", "r2");
+      await store.rememberUndelivered(P1, "e1", "other");
+      await store.rememberUndelivered(P1, "e3", "r3");
+      expect((await store.undelivered()).map((u) => [u.projectId, u.eventId, u.route])).toEqual([
+        [P1, "e1", "r1"],
+        [P2, "e2", "r2"],
+        [P1, "e3", "r3"],
+      ]);
+      expect((await store.undelivered(P2)).map((u) => u.eventId)).toEqual(["e2"]);
+      await store.forgetUndelivered(P1, "e1");
+      await store.forgetUndelivered(P1, "e1");
+      expect((await store.undelivered()).map((u) => u.eventId)).toEqual(["e2", "e3"]);
+    });
+
+    test("a failed redelivery is counted per undelivered event", async () => {
+      await store.rememberUndelivered(P1, "e1", "r1");
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(1);
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(2);
+      await store.rememberUndelivered(P1, "e1", "again");
+      expect(await store.recordRedeliveryFailure(P1, "e1")).toBe(3);
+      expect(await store.recordRedeliveryFailure(P1, "gone")).toBe(0);
+    });
+
+    test("own requests are remembered once", async () => {
+      expect(await store.isOwnRequest("rq1")).toBe(false);
+      await store.rememberOwnRequest("rq1");
+      await store.rememberOwnRequest("rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+      expect(await store.isOwnRequest("rq2")).toBe(false);
+    });
+
+    test("a scope decision is pending from its mark until it is resolved", async () => {
+      const C2 = idOf("change", "c2");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-2");
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(true);
+      expect(await store.hasPendingScopeDecision(P1, C2)).toBe(false);
+      expect(await store.hasPendingScopeDecision(P2, C1)).toBe(false);
+
+      await store.resolveScopeDecision(P1, "scope:p1:msg-1", "rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(true);
+      await store.resolveScopeDecision(P1, "scope:p1:msg-2", undefined);
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(false);
+      await store.resolveScopeDecision(P1, "scope:p1:msg-1", "rq1");
+      expect(await store.isOwnRequest("rq1")).toBe(true);
+    });
+
+    test("clearing pending scope decisions drops every unresolved mark and keeps own requests", async () => {
+      await store.markScopeDecisionPending(P1, C1, "scope:p1:msg-1");
+      await store.markScopeDecisionPending(P2, C1, "scope:p2:msg-1");
+      await store.resolveScopeDecision(P1, "scope:p1:msg-0", "rq0");
+      await store.clearPendingScopeDecisions();
+      expect(await store.hasPendingScopeDecision(P1, C1)).toBe(false);
+      expect(await store.hasPendingScopeDecision(P2, C1)).toBe(false);
+      expect(await store.isOwnRequest("rq0")).toBe(true);
+    });
+  });
+}

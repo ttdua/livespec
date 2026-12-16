@@ -27,7 +27,7 @@ import type {
   ScopeCheck,
   TokenSource,
 } from "@livespec/forge";
-import type { SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
+import type { ProjectForge, SessionTokens, ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { McpTables } from "@livespec/mcp/server";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { ConnectionsView } from "#lib/features/connections/server/connections-view.ts";
@@ -36,6 +36,7 @@ import type { RepositorySearch } from "#lib/features/projects/server/repository-
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
@@ -51,6 +52,8 @@ import type { AppSettingsService, ProjectService, ProjectsTables } from "@livesp
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
+import type { OrchestratorService } from "@livespec/orchestrator";
+import type { OrchestratorTables } from "@livespec/orchestrator/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
 import type { RequestsService, RequestsTables } from "@livespec/requests";
 import type { UnitsService, UnitsTables } from "@livespec/units";
@@ -89,7 +92,8 @@ export type AppDatabase = OutboxTables &
   SessionsTables &
   ShapingsTables &
   RequestsTables &
-  UnitsTables;
+  UnitsTables &
+  OrchestratorTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -111,6 +115,7 @@ export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections")
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const GiteaForgeFactoryToken = token<GiteaForgeFactory>("GiteaForgeFactory");
+export const ProjectForgeToken = token<ProjectForge>("ProjectForge");
 export const EnvironmentProbeToken = token<EnvironmentProbe>("EnvironmentProbe");
 export const ConnectionsViewToken = token<ConnectionsView>("ConnectionsView");
 export const RepositorySearchToken = token<RepositorySearch>("RepositorySearch");
@@ -174,3 +179,13 @@ export const DesktopNotifierToken = token<DesktopNotifier>("DesktopNotifier");
 export const DesktopNotificationsToken = token<{ ready: Promise<void>; stop(): void }>(
   "DesktopNotifications",
 );
+export const ProjectHoldersToken = token<ProjectHolders>("ProjectHolders");
+export const OrchestratorToken = token<OrchestratorService>("Orchestrator");
+/** The orchestrator runtime of the app: opened by `startOrchestrator`, closed on dispose. */
+export type OrchestratorRuntimeHolder = Readonly<{
+  /** Opens the runtime, connects the service to it and subscribes the project events. */
+  open(): Promise<void>;
+  /** Releases the event subscriptions, then closes the harness and its storage. */
+  close(): Promise<void>;
+}>;
+export const OrchestratorRuntimeToken = token<OrchestratorRuntimeHolder>("OrchestratorRuntime");

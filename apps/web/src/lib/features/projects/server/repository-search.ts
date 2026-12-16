@@ -4,18 +4,10 @@ import {
   type Async,
   type Clock,
   type ForgeErrorCode,
-  type ForgePort,
   type ForgeRepository,
-  type Result,
-  type DomainError,
 } from "@livespec/contracts";
-import type {
-  AccountRef,
-  Connection,
-  ForgeConnections,
-  GiteaForgeFactory,
-  GithubForgeFactory,
-} from "@livespec/forge";
+import type { AccountRef, ForgeConnections } from "@livespec/forge";
+import { forgeOf, type ForgeFactories } from "./forge-of.ts";
 
 export const SEARCH_LIMIT = 50;
 export const CACHE_MS = 300_000;
@@ -37,7 +29,7 @@ export interface RepositorySearch {
 
 type Deps = {
   connections: Pick<ForgeConnections, "get">;
-  factories: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
+  factories: ForgeFactories;
   clock: Clock;
 };
 
@@ -48,18 +40,12 @@ const nameOf = (r: ForgeRepository) => `${r.repo.owner}/${r.repo.name}`.toLowerC
 export function createRepositorySearch(d: Deps): RepositorySearch {
   const cache = new Map<AccountRef, Listing>();
 
-  function forgeOf(c: Connection): Result<ForgePort, DomainError<ForgeErrorCode>> {
-    return c.forge === "github"
-      ? d.factories.github.forConnection(c)
-      : d.factories.gitea.forConnection(c);
-  }
-
   async function listing(ref: AccountRef): Async<readonly ForgeRepository[], ForgeErrorCode> {
     const hit = cache.get(ref);
     if (hit !== undefined && d.clock.now().getTime() - hit.at < CACHE_MS) return ok(hit.repos);
     const connection = await d.connections.get(ref);
     if (!connection.ok) return err(connection.error);
-    const forge = forgeOf(connection.value);
+    const forge = forgeOf(d.factories, connection.value);
     if (!forge.ok) return err(forge.error);
     const listed = await forge.value.listRepositories();
     if (!listed.ok) return err(listed.error);

@@ -1,0 +1,159 @@
+import type { ChangesServiceDeps } from "@livespec/changes";
+import { singleton, token, type Registry, type Resolver } from "@livespec/di";
+import type { InputsDeps } from "@livespec/inputs";
+import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator";
+import {
+  createConversationLink,
+  createOrchestratorService,
+  openOrchestratorRuntime,
+  sqliteChatStore,
+  subscribeOrchestratorEvents,
+  unavailableModelSource,
+  type OrchestratorRuntime,
+} from "@livespec/orchestrator/server";
+import {
+  changesPortOf,
+  projectsPortOf,
+  requestsPortOf,
+  shapingsPortOf,
+} from "./orchestrator-adapters.ts";
+import {
+  ChangesToken,
+  ClockToken,
+  EventBusToken,
+  IdGeneratorToken,
+  InputQueueToken,
+  LoggerToken,
+  OrchestratorRuntimeToken,
+  OrchestratorToken,
+  ProjectsToken,
+  RequestsToken,
+  RoutingLogToken,
+  ShapingsToken,
+  StoreToken,
+  ToolCallsToken,
+  ToolRegistryToken,
+  TracerToken,
+  type OrchestratorRuntimeHolder,
+} from "./tokens.ts";
+import type { AppAdapters } from "./wire.ts";
+
+/** The service's conversation, filled with the runtime by `startOrchestrator`. */
+const ConversationLinkToken = token<ConversationLink>("OrchestratorConversationLink");
+
+/** The orchestrator service's deps, shared by the service and the four orchestrator tools. */
+export const OrchestratorDepsToken = token<OrchestratorDeps>("OrchestratorDeps");
+
+function orchestratorDeps(
+  r: Resolver,
+  changesDepsOf: (r: Resolver) => ChangesServiceDeps,
+  inputsDepsOf: (r: Resolver) => InputsDeps,
+): OrchestratorDeps {
+  const routingDeps = inputsDepsOf(r);
+  return {
+    chat: sqliteChatStore(r.resolve(StoreToken)),
+    inputs: r.resolve(InputQueueToken),
+    routing: r.resolve(RoutingLogToken),
+    routingDeps,
+    changes: changesPortOf({
+      store: r.resolve(StoreToken),
+      changes: r.resolve(ChangesToken),
+      changesDeps: changesDepsOf(r),
+      routingDeps,
+    }),
+    shapings: shapingsPortOf(r.resolve(ShapingsToken)),
+    requests: requestsPortOf(r.resolve(RequestsToken)),
+    projects: projectsPortOf(r.resolve(ProjectsToken)),
+    conversation: r.resolve(ConversationLinkToken),
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  };
+}
+
+/**
+ * Opens the runtime on `piDbPath` with the unavailable model source (until orchestrator providers
+ * exist), fills the link, then subscribes the project events: events before the fill would be lost.
+ */
+function runtimeHolder(r: Resolver, piDbPath: string | undefined): OrchestratorRuntimeHolder {
+  let runtime: OrchestratorRuntime | undefined;
+  let unsubscribe: (() => void) | undefined;
+  return {
+    async open() {
+      if (runtime !== undefined) return;
+      if (piDbPath === undefined) throw new Error("the orchestrator database path is not set");
+      const deps = r.resolve(OrchestratorDepsToken);
+      const opened = await openOrchestratorRuntime({
+        piDbPath,
+        source: unavailableModelSource,
+        registry: r.resolve(ToolRegistryToken),
+        calls: r.resolve(ToolCallsToken),
+        chat: deps.chat,
+        routing: deps.routing,
+        service: r.resolve(OrchestratorToken),
+        projects: deps.projects,
+        clock: deps.clock,
+        logger: deps.logger,
+        tracer: deps.tracer,
+      });
+      runtime = opened;
+      const link = r.resolve(ConversationLinkToken);
+      link.fill(opened);
+      unsubscribe = subscribeOrchestratorEvents(deps.bus, {
+        chat: deps.chat,
+        conversation: link,
+        logger: deps.logger,
+      });
+    },
+    async close() {
+      unsubscribe?.();
+      unsubscribe = undefined;
+      const open = runtime;
+      runtime = undefined;
+      await open?.close();
+    },
+  };
+}
+
+/**
+ * Binds the orchestrator service over a conversation link, so it and its tools resolve without
+ * the harness; the runtime is opened by `startOrchestrator` and closed on dispose.
+ */
+export function bindOrchestrator(
+  registry: Registry,
+  a: Pick<AppAdapters, "orchestratorDbPath">,
+  changesDepsOf: (r: Resolver) => ChangesServiceDeps,
+  inputsDepsOf: (r: Resolver) => InputsDeps,
+): Registry {
+  return registry
+    .bind(
+      ConversationLinkToken,
+      singleton(() => createConversationLink()),
+    )
+    .bind(
+      OrchestratorDepsToken,
+      singleton((r) => orchestratorDeps(r, changesDepsOf, inputsDepsOf)),
+    )
+    .bind(
+      OrchestratorToken,
+      singleton((r) => createOrchestratorService(r.resolve(OrchestratorDepsToken))),
+    )
+    .bind(
+      OrchestratorRuntimeToken,
+      singleton((r) => runtimeHolder(r, a.orchestratorDbPath), {
+        dispose: (holder) => holder.close(),
+      }),
+    );
+}
+
+/**
+ * Opens the orchestrator runtime, connects the service and its event subscriptions to it, then
+ * submits pending messages and routes pending thread replies; an app-start step. The tools must
+ * be registered before: the runtime reads the tool list when it opens.
+ */
+export async function startOrchestrator(scope: Resolver): Promise<void> {
+  await scope.resolve(OrchestratorRuntimeToken).open();
+  await scope.resolve(OrchestratorToken).start();
+}
