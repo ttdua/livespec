@@ -53,6 +53,23 @@ test("the cooldown is counted in milestone decisions", () => {
   expect(free.change).toBeDefined();
 });
 
+test("policy decisions count toward the margin cooldown", () => {
+  // after the rise: 60 answered trigger decisions and 40 single-offered-level ones, cooldown 100
+  const policy = Array.from({ length: 40 }, (_, k) =>
+    milestoneRecord({
+      sessionId: "x",
+      entry: "rules",
+      answer: "medium",
+      at: instantOf(122 + k),
+    }),
+  );
+  const decisions = [...flippy(), ...policy];
+  const free = plan(decisions, [state({ lastChangeAt: instantOf(61) })]);
+  expect(free.change).toBeDefined();
+  // one decision fewer after the rise: the cooldown still holds
+  expect(plan(decisions, [state({ lastChangeAt: instantOf(62) })]).change).toBeUndefined();
+});
+
 test("an effort target edit does not lift the margin cooldown", () => {
   const base = modeInput("standard", flippy());
   const edited = {
