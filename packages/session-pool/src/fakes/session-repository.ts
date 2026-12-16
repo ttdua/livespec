@@ -1,5 +1,4 @@
-import type { InputId, SessionId } from "@livespec/contracts";
-import { isMilestoneKind } from "@livespec/decider-system-one";
+import { isMilestoneKind, type InputId, type SessionId } from "@livespec/contracts";
 import { isLive } from "../domain/session.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type {

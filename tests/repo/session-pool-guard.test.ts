@@ -25,6 +25,8 @@ const IMPURE: { re: RegExp; label: string }[] = [
   { re: /\bprocess\./, label: "process." },
 ];
 
+const DECIDER_ROOT = "@livespec/decider-system-one";
+
 const ROOT_FORBIDDEN = ["kysely", "node:fs", "@agentclientprotocol/sdk", "./server", "./acp"];
 
 const isTest = (path: string) => path.endsWith(".test.ts");
@@ -68,6 +70,11 @@ export function findSessionPoolViolations(files: SourceFile[]): string[] {
     const code = stripComments(text);
     if (path.startsWith(DOMAIN)) violations.push(...domainViolations(path, code));
     if (path === ROOT_ENTRY) violations.push(...rootEntryViolations(path, code));
+    if (importSpecs(code).includes(DECIDER_ROOT)) {
+      violations.push(
+        `${path}: imports ${DECIDER_ROOT}; trigger kinds come from @livespec/contracts`,
+      );
+    }
   }
   return violations;
 }
@@ -128,6 +135,14 @@ describe("session-pool guard", () => {
 
   test("a root entry importing node:fs is reported", () => {
     const f = { path: ROOT_ENTRY, text: 'import { x } from "node:fs";' };
+    expect(findSessionPoolViolations([f]).some((m) => m.includes(f.path))).toBe(true);
+  });
+
+  test("a non-test import of the decider root entry is reported", () => {
+    const f = {
+      path: `${SRC}store/x.ts`,
+      text: 'import { MILESTONE_KINDS } from "@livespec/decider-system-one";',
+    };
     expect(findSessionPoolViolations([f]).some((m) => m.includes(f.path))).toBe(true);
   });
 

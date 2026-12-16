@@ -1,5 +1,5 @@
 import type { OutboxTables } from "@livespec/store";
-import { MILESTONE_KINDS } from "@livespec/decider-system-one";
+import { MILESTONE_KINDS } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
 import { isLive } from "../domain/session.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
