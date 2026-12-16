@@ -23,9 +23,9 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Pure `domain/risk-floor.ts`: raise to at least `high` (upward when `high` is not offered), cause `signal` / `answer` / `signal-and-answer`, floor recorded only when the level rose (`decider-system-one` › "Risk floor")
-- [ ] 4.2 Apply the floor to session decisions after `effortAtCreation` in `domain/session-choice.ts`, and to effort decisions after `effortLevel` in `server/effort-decision.ts` (signals only; `noop` from the floored level); never on rules or kept outcomes (`decider-system-one` › "Valid answer is final"; `decider-tier-scoring` › "Effort at creation")
-- [ ] 4.3 Record the risk block inside the effort JSON (`domain/records.ts`, `store/parse-stored.ts`), score kept pre-floor; older rows parse without it; memory and SQLite store contract tests (`decider-system-one` › "Recorded decisions and events", "Risk block"; `decider-tier-scoring` › "Session decision record")
+- [x] 4.1 Pure `domain/risk-floor.ts`: raise to at least `high` (upward when `high` is not offered), cause `signal` / `answer` / `signal-and-answer`, floor recorded only when the level rose (`decider-system-one` › "Risk floor")
+- [x] 4.2 Apply the floor to session decisions after `effortAtCreation` in `domain/session-choice.ts`, and to effort decisions after `effortLevel` in `server/effort-decision.ts` (signals only; `noop` from the floored level); never on rules or kept outcomes (`decider-system-one` › "Valid answer is final"; `decider-tier-scoring` › "Effort at creation")
+- [x] 4.3 Record the risk block inside the effort JSON (`domain/records.ts`, `store/parse-stored.ts`), score kept pre-floor; older rows parse without it; memory and SQLite store contract tests (`decider-system-one` › "Recorded decisions and events", "Risk block"; `decider-tier-scoring` › "Session decision record")
 
 ## 5. Session risk signals in the pool (session-pool)
 
