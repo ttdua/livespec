@@ -34,7 +34,7 @@ import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { requestsMigrations } from "@livespec/requests";
-import { unitsMigrations } from "@livespec/units";
+import { sqliteUnitRepositories, unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -217,13 +217,18 @@ export const changeWorktreeOf = (world: SessionWorld): string =>
   join(world.dir, "ls_projects", "acme", "api", ".worktrees", "per-ip-cap");
 
 /** Creates and starts a change; returns its id. */
-export async function startChange(app: Scope, projectId: ProjectId): Promise<ChangeId> {
+export async function startChange(
+  app: Scope,
+  projectId: ProjectId,
+  beforeStart?: (changeId: ChangeId) => Promise<void>,
+): Promise<ChangeId> {
   const changes = app.resolve(ChangesToken);
   const created = await changes.create(
     { projectId, base: "per-ip-cap", context: { summary: "Cap per IP" } },
     "user",
   );
   if (!created.ok) throw new Error(`create: ${created.error.code}`);
+  await beforeStart?.(created.value.id);
   const started = await changes.start(created.value.id, "user");
   if (!started.ok) throw new Error(`start: ${started.error.code}`);
   return created.value.id;
@@ -258,3 +263,66 @@ export async function until(
 }
 
 export const agentIdOf = (id: string): AgentId => idOf("agent", id);
+
+/** Writes one unit of the change; `riskFiles` reads units only and the unit tables have no foreign key. */
+export async function seedInlineUnit(
+  world: SessionWorld,
+  changeId: ChangeId,
+  unit: {
+    name: string;
+    files: readonly string[];
+    buildMode?: "inline" | "subagent";
+    dropped?: boolean;
+  },
+): Promise<void> {
+  const store = openStore<AppDatabase>(world.databasePath);
+  try {
+    await sqliteUnitRepositories(store).putUnits([
+      {
+        id: idOf("unit", `unit-${unit.name}`),
+        changeId,
+        name: unit.name,
+        position: 0,
+        contract: {
+          covers: [],
+          scenarios: [],
+          files: unit.files,
+          depends: [],
+          verify: "bun test",
+        },
+        classification: {
+          difficulty: "low",
+          tags: [],
+          buildMode: unit.buildMode ?? "inline",
+          buildModeBy: "user",
+        },
+        digest: "d",
+        dropped: unit.dropped ?? false,
+        budgetFrom: 0,
+      },
+    ]);
+  } finally {
+    await store.destroy();
+  }
+}
+
+/** A System One `answers` response: effort mass on the first level, both risks as given. */
+export function systemOneAnswer(a: {
+  model: string;
+  effortProbabilities: readonly [number, number, number];
+  risk: number;
+}): Response {
+  const score = (p: readonly number[]) => ({
+    type: "score",
+    probabilities: Object.fromEntries(p.map((v, i) => [String(i), v])),
+  });
+  return Response.json({
+    answers: {
+      tier: score([0, 0, 1]),
+      model: { type: "choice", choice: a.model },
+      effort: score(a.effortProbabilities),
+      "risk:irreversible": { type: "noul", noul: a.risk },
+      "risk:security": { type: "noul", noul: a.risk },
+    },
+  });
+}

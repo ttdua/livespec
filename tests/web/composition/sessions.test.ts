@@ -16,8 +16,10 @@ import {
   MODEL_ID,
   mainSessionOf,
   ScriptedAcpSessions,
+  seedInlineUnit,
   seedProject,
   startChange,
+  systemOneAnswer,
   until,
   wireSessions,
   type SessionWorld,
@@ -157,5 +159,65 @@ describe("session pool composition", () => {
     expect(opened.ok).toBe(true);
     await until(() => payloads.length > 0, "decider call");
     expect(payloads[0]).toContain('"reviewerIndependence":true');
+  });
+
+  /** The effort the main session was created with, deciding with all mass on `low`. */
+  async function mainEffort(
+    seed?: Parameters<typeof seedInlineUnit> extends [unknown, unknown, infer U] ? U : never,
+  ) {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const app = wireSessions(world, {
+      agentSessions: port,
+      extra: {
+        env: { DECIDER_KEY: "key" },
+        systemOneTransport: {
+          fetch: async () =>
+            systemOneAnswer({
+              model: `pool-agent/${MODEL_ID}`,
+              effortProbabilities: [1, 0, 0],
+              risk: 0.05,
+            }),
+        },
+      },
+    });
+    apps.push(app);
+    const { projectId } = await seedProject(world, app);
+    const w = world;
+    await app.resolve(DeciderListToken).addEntry({
+      id: "e1",
+      url: "https://decider.example.test/v1",
+      model: "m",
+      keyEnv: "DECIDER_KEY",
+      timeoutMs: 1000,
+    });
+    app.resolve(McpOriginToken).set(ORIGIN);
+    const changeId = await startChange(app, projectId, async (id) => {
+      if (seed !== undefined) await seedInlineUnit(w, id, seed);
+    });
+    const session = await mainSessionOf(app, changeId);
+    if (session === undefined) throw new Error("no main session stored");
+    await until(() => port.requestOf(session) !== undefined, "main session created");
+    return port.requestOf(session)?.effort;
+  }
+
+  test("Acceptance: migration unit is never below high", async () => {
+    expect(await mainEffort({ name: "m", files: ["db/migrations/002_add.ts"] })).toBe("high");
+  });
+
+  test("Subagent units are not counted", async () => {
+    expect(
+      await mainEffort({ name: "m", files: ["db/migrations/002_add.ts"], buildMode: "subagent" }),
+    ).toBe("low");
+  });
+
+  test("Dropped unit is not counted", async () => {
+    expect(
+      await mainEffort({ name: "m", files: ["db/migrations/002_add.ts"], dropped: true }),
+    ).toBe("low");
+  });
+
+  test("Acceptance: copy fix can be low", async () => {
+    expect(await mainEffort()).toBe("low");
   });
 });

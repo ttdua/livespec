@@ -21,6 +21,7 @@ import {
   type SessionPoolDeps,
   type SessionPool,
 } from "@livespec/session-pool/server";
+import { sqliteUnitRepositories, type UnitRepository } from "@livespec/units";
 import { contentHash, type Materialiser } from "@livespec/skills";
 import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
 import { mainSessionRequest } from "./main-session-request.ts";
@@ -88,6 +89,16 @@ export function appIndependenceOf(
   return { reviewerIndependence: async () => (await settings.get()).value.reviewerIndependence };
 }
 
+/** The files of a change's live inline units; subagent and dropped units are not the main session's work. A shaping has no units. */
+export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDeps["riskFiles"] {
+  return async (subject) => {
+    if (subject.kind !== "change") return [];
+    return (await units.units(subject.id))
+      .filter((u) => !u.dropped && u.classification.buildMode === "inline")
+      .flatMap((u) => u.contract.files);
+  };
+}
+
 function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
@@ -99,8 +110,7 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },
     appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
-    // Temporary until the units-backed implementation replaces it.
-    riskFiles: async () => [],
+    riskFiles: riskFilesOf(sqliteUnitRepositories(r.resolve(StoreToken))),
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
