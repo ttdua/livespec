@@ -7,7 +7,7 @@
 
 **Change**: `decider-needs-fit`
 **Finalized at**: `2026-12-16 12:30`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/decider-needs-fit`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (worktree branch `decider-needs-fit` fast-forwarded into the feature branch at `8db604d1`; feature branch pushed to `origin`)
-- **PR URL**: `N/A` (no PR before push; see PR comment)
+- **Final state**: `pr-open` (worktree branch `decider-needs-fit` fast-forwarded into the feature branch at `8db604d1`; feature branch pushed to `origin`; PR opened at finalize)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/222` (opened at finalize step 11)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/222#issuecomment-7758901994)
 
 ---
 
