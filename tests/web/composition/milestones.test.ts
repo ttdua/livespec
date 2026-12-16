@@ -218,6 +218,14 @@ describe("milestones through the session pool", () => {
       .select(["brief", "model_id", "effort"])
       .where("id", "=", session)
       .executeTakeFirstOrThrow();
+    const decided = await app
+      .resolve(StoreToken)
+      .selectFrom("decider_decisions")
+      .select("tier")
+      .where("session_id", "=", session)
+      .where("kind", "=", "session")
+      .executeTakeFirstOrThrow();
+    const used = JSON.parse(decided.tier ?? "{}") as { used?: string; requested?: string };
     const brief: unknown = row.brief === null ? null : JSON.parse(row.brief);
     const asked = bodies.filter((b) => hasQuestion(b, "effort"));
     const last = asked.at(-1) as EffortBody;
@@ -228,7 +236,8 @@ describe("milestones through the session pool", () => {
       creation: true,
       level: row.effort,
     });
-    expect(last.state.timeline.events[0]?.tier).toBeDefined();
+    expect(used.used ?? used.requested).toBeDefined();
+    expect(last.state.timeline.events[0]?.tier).toBe(used.used ?? used.requested);
     expect("currentEffort" in last.state).toBe(false);
     expect(last.questions.effort.type).toBe("score");
   }, 30_000);
