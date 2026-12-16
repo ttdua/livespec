@@ -16,7 +16,7 @@
 - **Branch**: `change/decider-risk-signals`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`. The worktree branch `decider-risk-signals` was fast-forwarded into the feature branch at `ce4c24a1`. The feature branch had no remote before this push.
-- **PR URL**: `N/A` (no PR yet; see PR comment)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/223`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (pending the PR-creation question to the owner)
+- **PR comment status**: `posted`
 
 ---
 
