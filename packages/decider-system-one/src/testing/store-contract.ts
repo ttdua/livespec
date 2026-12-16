@@ -596,6 +596,24 @@ export function deciderStoreContract(setup: Setup): void {
           expect(read.truncated).toBe(false);
         });
 
+        test("the later session decision wins", async () => {
+          await store.insertDecision(
+            decisionOf(
+              "s-old",
+              { kind: "session", sessionId: SESSION_1 },
+              "2026-12-01T09:00:00.000Z",
+            ),
+          );
+          await store.insertDecision(
+            decisionOf(
+              "s-new",
+              { kind: "session", sessionId: SESSION_1 },
+              "2026-12-01T09:30:00.000Z",
+            ),
+          );
+          expect((await store.sessionRecords(SESSION_1, 20)).session?.id).toBe("s-new");
+        });
+
         test("more than the limit gives the latest in time order, marked as cut", async () => {
           for (let i = 0; i < 25; i++) await store.insertDecision(effortAt(i));
           const read = await store.sessionRecords(SESSION_1, 20);
