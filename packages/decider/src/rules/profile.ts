@@ -20,7 +20,7 @@ const INFERENCE_RULES: readonly InferenceRule[] = [
   },
   {
     tag: "data",
-    matches: (file) => file.endsWith(".sql") || file.split("/").includes("migrations"),
+    matches: isDataFile,
   },
   {
     tag: "infrastructure",
@@ -30,6 +30,11 @@ const INFERENCE_RULES: readonly InferenceRule[] = [
       file.endsWith(".sh"),
   },
 ];
+
+/** Whether a file is a data file: a `.sql` file or one under a `migrations` directory. */
+export function isDataFile(file: string): boolean {
+  return file.endsWith(".sql") || file.split("/").includes("migrations");
+}
 
 /** Tags inferred from unit files: every matching rule adds its tag; distinct, first-appearance order. */
 export function inferUnitTags(files: readonly string[]): readonly CapabilityTag[] {
