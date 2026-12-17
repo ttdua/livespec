@@ -30,6 +30,7 @@ import { createSpecsService } from "#lib/features/specs/server/specs.service.ts"
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { createChatItemSource } from "#lib/features/chat/server/chat-item-source.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
+import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import {
   type Clock,
   type EventBus,
@@ -294,6 +295,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   decorateBoardService?: (service: BoardService) => BoardService;
   /** Dev seam wrapping the chat service (call counters); absent (and absent in the binary) → the plain service. */
   decorateChatService?: (service: ChatService) => ChatService;
+  /** Dev seam wrapping the chat version counters (stream-read counter); absent → the plain counters. */
+  decorateChatVersions?: (counters: ChatVersionCounters) => ChatVersionCounters;
   /** Dev seam wrapping the reference search (call counters); absent (and absent in the binary) → the plain search. */
   decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Process environment that decider entries read their keys from; absent → empty. */

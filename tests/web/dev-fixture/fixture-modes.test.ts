@@ -35,13 +35,17 @@ import {
   GiteaForgeFactoryToken,
   GithubForgeFactoryToken,
   ChatServiceToken,
+  ChatVersionsToken,
   CloneJobsToken,
   ConnectionsViewToken,
   EnvironmentProbeToken,
   ModelPoolsToken,
+  OrchestratorToken,
   ProjectForgeToken,
   ProjectsToken,
+  RoutingLogToken,
   RepositorySearchToken,
+  StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir = "";
@@ -87,9 +91,11 @@ const boardSeams = ({
   unitsExitCheck,
   decorateBoardService,
   decorateChatService,
+  decorateChatVersions,
   decorateReferenceSearch,
 }: ReturnType<typeof devFixtureAdapters>) => ({
   ...(decorateChatService === undefined ? {} : { decorateChatService }),
+  ...(decorateChatVersions === undefined ? {} : { decorateChatVersions }),
   ...(decorateReferenceSearch === undefined ? {} : { decorateReferenceSearch }),
   ...(mainSessions === undefined ? {} : { mainSessions }),
   ...(statusSignals === undefined ? {} : { statusSignals }),
@@ -175,6 +181,7 @@ describe("fixture modes", () => {
       "attention",
       "decorateBoardService",
       "decorateChatService",
+      "decorateChatVersions",
       "decorateReferenceSearch",
       "decorateSettingsServices",
       "decorateUsageReports",
@@ -374,10 +381,82 @@ describe("dev fixture chat", () => {
       expect(!down.ok && down.error.code).toBe("unavailable");
 
       await resetFixtureState(scope, handles);
-      expect(handles.chat.calls()).toEqual({ listMessages: 0, resolveMany: 0, related: 0 });
+      expect(handles.chat.calls()).toEqual({
+        listMessages: 0,
+        resolveMany: 0,
+        related: 0,
+        versions: 0,
+      });
       expect(handles.counters.snapshot().forgeLists).toBe(0);
       const left = await scope.resolve(ChatServiceToken).messages(seeded.projectId);
       expect(left.ok && left.value.entries).toEqual([]);
+      resetAppScopeForTest();
+    },
+    COMPOSE_HEAVY_TIMEOUT_MS,
+  );
+
+  test(
+    "flag on: posts and routing show in the chat, stream reads are counted, reset clears all chat state",
+    async () => {
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      const handles = fixtureHandles();
+      setDevComposer(async () => scope);
+      await resetFixtureState(scope, handles);
+      const seeded = await seedChatOn(chatSeedPorts(scope, handles), { messages: [] });
+      // what the chatPost and chatRoute commands do
+      const posted = await scope
+        .resolve(OrchestratorToken)
+        .postUserMessage({ projectId: seeded.projectId, text: "hello", key: "live-1" });
+      expect(posted.ok).toBe(true);
+      if (!posted.ok) return;
+      const routed = await scope.resolve(RoutingLogToken).record({
+        projectId: seeded.projectId,
+        messageId: posted.value.id,
+        routing: { decision: "reply" },
+        reason: "routed by the fixture",
+        evidence: ["fixture"],
+      });
+      expect(routed.ok).toBe(true);
+      const page = await scope.resolve(ChatServiceToken).messages(seeded.projectId);
+      const entry = page.ok
+        ? page.value.entries.find((e) => e.message.id === posted.value.id)
+        : undefined;
+      expect(entry?.routing?.current.decision).toBe("reply");
+
+      // a stream read is counted per yielded value, not per bus event
+      handles.chat.reset();
+      const abort = new AbortController();
+      const stream = scope.resolve(ChatVersionsToken).watch(seeded.projectId, abort.signal);
+      await stream.next();
+      expect(handles.chat.calls().versions).toBe(1);
+      abort.abort();
+      await stream.return(undefined);
+      const after = handles.chat.calls().versions;
+      await scope.resolve(OrchestratorToken).postUserMessage({
+        projectId: seeded.projectId,
+        text: "again",
+        key: "live-2",
+      });
+      expect(handles.chat.calls().versions).toBe(after);
+
+      // the reset leaves no chat state behind
+      await scope
+        .resolve(StoreToken)
+        .insertInto("orchestrator_own_requests")
+        .values({ request_id: "r" })
+        .execute();
+      await resetFixtureState(scope, handles);
+      const db = scope.resolve(StoreToken);
+      for (const table of [
+        "orchestrator_chat_messages",
+        "orchestrator_own_requests",
+        "orchestrator_pending_scope_decisions",
+        "orchestrator_undelivered_events",
+        "routing_records",
+      ] as const) {
+        expect(await db.selectFrom(table).selectAll().execute()).toEqual([]);
+      }
+      expect(handles.chat.calls().versions).toBe(0);
       resetAppScopeForTest();
     },
     COMPOSE_HEAVY_TIMEOUT_MS,

@@ -22,7 +22,6 @@ import {
   ConnectionsViewToken,
   DurableDocsToken,
   BrowserFeedsToken,
-  ChatVersionsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
@@ -377,25 +376,13 @@ export const chatMergeChange = command(chatMergeChangeSchema, async (input) => {
 });
 
 /**
- * Chat reads since the last reset: messages, reference resolutions and related reads, forge item
- * listings, and the version counters' total (it stops growing once no stream is open).
+ * Chat reads since the last reset (see `ChatCalls`): `listMessages`, `related`, `resolveMany`
+ * (`ReferenceSearch.resolveMany` only), `versions` (values served to live streams, so it stops
+ * growing once no stream is open) and `forgeLists` (item listings and searches on the fixture forges).
  */
 export const chatCalls = command(async () => {
   const handles = requireFixtures();
-  const scope = getRequestEvent().locals.scope;
-  const projects = await scope.resolve(ProjectsToken).list();
-  const counters = scope.resolve(ChatVersionsToken);
-  const versions = projects
-    .map((p) => counters.current(p.id))
-    .reduce((sum, v) => sum + v.latest + v.routing + v.items, 0);
-  const { listMessages, resolveMany, related } = handles.chat.calls();
-  return {
-    listMessages,
-    resolveMany,
-    related,
-    forgeLists: handles.counters.snapshot().forgeLists,
-    versions,
-  };
+  return { ...handles.chat.calls(), forgeLists: handles.counters.snapshot().forgeLists };
 });
 
 export const boardCalls = command(async () => {

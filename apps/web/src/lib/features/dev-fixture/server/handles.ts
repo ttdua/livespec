@@ -200,6 +200,7 @@ export function devFixtureAdapters(
       return handles.board.current;
     },
     decorateChatService: handles.chat.decorateChatService,
+    decorateChatVersions: handles.chat.decorateChatVersions,
     decorateReferenceSearch: handles.chat.decorateReferenceSearch,
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,

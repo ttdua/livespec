@@ -21,14 +21,18 @@ import {
  */
 export function bindChat(
   registry: Registry,
-  a: Pick<AppAdapters, "decorateChatService">,
+  a: Pick<AppAdapters, "decorateChatService" | "decorateChatVersions">,
 ): Registry {
   return registry
     .bind(
       ChatVersionsToken,
-      singleton((r) => createChatVersionCounters(r.resolve(EventBusToken)), {
-        dispose: (counters) => counters.dispose(),
-      }),
+      singleton(
+        (r) => {
+          const counters = createChatVersionCounters(r.resolve(EventBusToken));
+          return a.decorateChatVersions === undefined ? counters : a.decorateChatVersions(counters);
+        },
+        { dispose: (counters) => counters.dispose() },
+      ),
     )
     .bind(
       ChatServiceToken,

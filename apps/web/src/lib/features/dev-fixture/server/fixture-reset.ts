@@ -50,6 +50,9 @@ export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void
     "orchestrator_chat_refs",
     "orchestrator_chat_messages",
     "orchestrator_conversations",
+    "orchestrator_own_requests",
+    "orchestrator_pending_scope_decisions",
+    "orchestrator_undelivered_events",
     "routing_redirects",
     "routing_records",
   ] as const) {
