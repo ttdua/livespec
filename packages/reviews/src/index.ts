@@ -35,3 +35,10 @@ export type { ReviewsDb, ReviewsServiceDeps } from "./server/deps.ts";
 export { createReviewsService, type ReviewsService } from "./server/reviews-service.ts";
 export { reviewEffectHandlers } from "./server/effect-handlers.ts";
 export { attachReviewsLifecycle } from "./server/lifecycle.ts";
+export type { DeferredRow, FindingView, IncomingFinding, RoundView } from "./server/reads.ts";
+export type {
+  ReviewsExitCheck,
+  ReviewsFindingsReport,
+  ReviewsUnitReviews,
+} from "./server/adapters.ts";
+export { findingItemSource } from "./server/item-source.ts";

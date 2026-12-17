@@ -1,4 +1,11 @@
-import type { Async, ChangeId, FindingId, ReviewId, SessionId } from "@livespec/contracts";
+import type {
+  Async,
+  ChangeId,
+  FindingId,
+  ProjectId,
+  ReviewId,
+  SessionId,
+} from "@livespec/contracts";
 import type { BatchAnswer, ReviewErrorCode } from "../domain/errors.ts";
 import type { Finding, FindingDecision } from "../domain/finding.ts";
 import { resumeDecisions } from "./answers.ts";
@@ -8,6 +15,22 @@ import { requestFindingDecision, type DecisionCode } from "./decisions.ts";
 import type { ReviewsServiceDeps } from "./deps.ts";
 import { rebutFindings, submitFindings, submitVerdicts } from "./findings.ts";
 import { completeReview, openRound } from "./rounds.ts";
+import {
+  exitCheck,
+  reviewFindings,
+  unitReviews,
+  type ReviewsExitCheck,
+  type ReviewsFindingsReport,
+  type ReviewsUnitReviews,
+} from "./adapters.ts";
+import {
+  incomingFindings,
+  listDeferredFindings,
+  listFindings,
+  type DeferredRow,
+  type IncomingFinding,
+  type RoundView,
+} from "./reads.ts";
 
 /** The reviews service; every command runs in a span `reviews.<name>`. */
 export type ReviewsService = {
@@ -33,6 +56,12 @@ export type ReviewsService = {
   ): Async<FindingDecision, DecisionCode>;
   /** Records answered decisions the subscription missed; returns how many. */
   resumeDecisions(): Promise<number>;
+  listFindings(changeId: ChangeId): Promise<readonly RoundView[]>;
+  listDeferredFindings(projectId: ProjectId): Promise<readonly DeferredRow[]>;
+  incomingFindings(changeId: ChangeId): Promise<readonly IncomingFinding[]>;
+  readonly exitCheck: ReviewsExitCheck;
+  readonly reviewFindings: ReviewsFindingsReport;
+  readonly unitReviews: ReviewsUnitReviews;
 };
 
 export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
@@ -45,5 +74,11 @@ export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
     closeFindings: (changeId, items) => closeFindings(deps, changeId, items),
     requestFindingDecision: (findingId, input) => requestFindingDecision(deps, findingId, input),
     resumeDecisions: () => resumeDecisions(deps),
+    listFindings: (changeId) => listFindings(deps, changeId),
+    listDeferredFindings: (projectId) => listDeferredFindings(deps, projectId),
+    incomingFindings: (changeId) => incomingFindings(deps, changeId),
+    exitCheck: exitCheck(deps),
+    reviewFindings: reviewFindings(deps),
+    unitReviews: unitReviews(deps),
   };
 }

@@ -14,7 +14,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import { createEffectDispatcher } from "@livespec/store";
+import { createEffectDispatcher, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ChangeFact } from "../domain/change-fact.ts";
 import type { ReviewSubject } from "../domain/round.ts";
@@ -88,8 +88,10 @@ export const changeFact = (patch: Partial<ChangeFact> = {}): ChangeFact => ({
 });
 
 /** A migrated store and the service over every fake; change `CHANGE` is started in `review`. */
-export async function setupReviews() {
-  const store = await createTestStore<ReviewsDb>({ modules: [reviewsMigrations] });
+export async function setupReviews(options: { modules?: readonly ModuleMigrations[] } = {}) {
+  const store = await createTestStore<ReviewsDb>({
+    modules: [reviewsMigrations, ...(options.modules ?? [])],
+  });
   const fakes = {
     changes: new FakeChangeFacts(),
     heads: new FakeChangeHeads(),

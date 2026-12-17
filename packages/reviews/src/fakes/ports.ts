@@ -30,6 +30,7 @@ import type {
 /** An unset change is unknown. */
 export class FakeChangeFacts implements ChangeFacts {
   private readonly facts = new Map<ChangeId, ChangeFact>();
+  ofProjectCalls = 0;
   set(fact: ChangeFact): void {
     this.facts.set(fact.id, fact);
   }
@@ -37,6 +38,7 @@ export class FakeChangeFacts implements ChangeFacts {
     return this.facts.get(id);
   }
   async ofProject(projectId: ProjectId) {
+    this.ofProjectCalls += 1;
     return [...this.facts.values()].filter((f) => f.projectId === projectId);
   }
 }
@@ -186,10 +188,12 @@ export class FakeFollowUpWork implements FollowUpWork {
 
 export class FakeShapingFacts implements ShapingFacts {
   private readonly shapings = new Map<ProjectId, ShapingFact[]>();
+  ofProjectCalls = 0;
   set(projectId: ProjectId, shapings: ShapingFact[]): void {
     this.shapings.set(projectId, shapings);
   }
   async ofProject(projectId: ProjectId) {
+    this.ofProjectCalls += 1;
     return this.shapings.get(projectId) ?? [];
   }
 }
