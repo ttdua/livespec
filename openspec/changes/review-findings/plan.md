@@ -192,6 +192,7 @@
 - Produces `route(input: { category; severity; path?: string; subject: ReviewSubject; units: { unitId; files: string[] }[] }): { route: Route; severity: Severity }`.
 - Produces `validateFindings(items: unknown[]): { valid: { index; value: NewFinding }[]; refused: ItemRefusal[] }`.
 - Produces `decideDisposition(finding, item, facts): Result<Disposition, ItemRefusal["code"]>`, with facts `{ targetChange?: ChangeFact; originProjectId; originChangeId; commitVerified?: boolean; refVersion?: number; answeredUnrecorded: boolean }`.
+- Apply deviation (internal): facts also carry `at: string`; `ChangeFact` lives in `domain/change-fact.ts`; `decideOpen` refusal details are `{ requestId?: RequestId; findingIds?: FindingId[] }`; domain validation uses hand-written guards instead of Valibot because the domain purity guard allows only `@livespec/contracts` imports.
 - Produces `decideOpen(input: { prior: Round[] (same subject key, ordered); priorFindings: Finding[]; cap: number; budget: { budgetFrom: number; attempt: number; stuckRequestId?: RequestId }; stuckAnswer?: "continue" \| "not-continue" \| "pending" }): { kind: "open"; number; budget } \| { kind: "refuse"; code; details } \| { kind: "raise-stuck"; key: string; rounds: number; budget }` (the caller saves the returned budget; after `raise-stuck` it stores the request id).
 - Produces `evaluatePhase(input: { phase: { id; checks: string[] }; iteration; rounds: Round[]; findings: Finding[]; head: string }): ReviewIssue[]`.
 
