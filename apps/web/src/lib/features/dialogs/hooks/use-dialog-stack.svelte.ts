@@ -6,6 +6,7 @@ import {
   closeAbove,
   formatDialogRef,
   openDialog,
+  openOrReturn,
   planClose,
   stackFromUrl,
   stackToUrl,
@@ -16,6 +17,8 @@ import {
 export interface DialogStackHook {
   readonly stack: DialogStack;
   open(ref: DialogRef): void;
+  /** Opens `ref`, or returns to it (closing the dialogs above) when already in the stack. */
+  openOrReturn(ref: DialogRef): void;
   closeTop(): void;
   /** Closes everything above `index`; `-1` closes all. */
   closeAbove(index: number): void;
@@ -52,6 +55,12 @@ class DialogStackState implements DialogStackHook {
       reset: false,
       state: { dialogsPushed: this.#pushed + 1 },
     });
+  };
+
+  openOrReturn = (ref: DialogRef): void => {
+    const plan = openOrReturn(this.stack, ref);
+    if (plan.kind === "close-above") this.closeAbove(plan.index);
+    else if (plan.kind === "open") this.open(ref);
   };
 
   closeAbove = (index: number): void => {

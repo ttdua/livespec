@@ -32,3 +32,19 @@ export function chunkRefs(stack: DialogStack, size: number): DialogStack[] {
     chunks.push(distinct.slice(start, start + size));
   return chunks;
 }
+
+export type OpenOrReturn =
+  | { kind: "none" }
+  | { kind: "close-above"; index: number }
+  | { kind: "open"; stack: DialogStack };
+
+/**
+ * Opens `ref` unless it is already in the stack: the top is a no-op, a lower entry (the highest
+ * match) is returned to by closing everything above it.
+ */
+export function openOrReturn(stack: DialogStack, ref: DialogRef): OpenOrReturn {
+  const index = stack.findLastIndex((entry) => entry.kind === ref.kind && entry.id === ref.id);
+  if (index === -1) return { kind: "open", stack: [...stack, ref] };
+  if (index === stack.length - 1) return { kind: "none" };
+  return { kind: "close-above", index };
+}

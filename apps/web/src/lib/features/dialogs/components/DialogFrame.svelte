@@ -5,6 +5,7 @@
   import { getDialogStack } from "../hooks/use-dialog-stack.svelte.ts";
   import { useDialogItem } from "../hooks/use-dialog-item.svelte.ts";
   import ContentChangedBanner from "./ContentChangedBanner.svelte";
+  import DialogActions from "./DialogActions.svelte";
   import DialogBreadcrumb from "./DialogBreadcrumb.svelte";
   import NotFoundDialog from "./NotFoundDialog.svelte";
   import RelatedPanel from "./RelatedPanel.svelte";
@@ -23,6 +24,7 @@
 
 <div class="flex min-h-0 flex-1 flex-col">
   <DialogBreadcrumb {i} />
+  <DialogActions />
   {#if !dialogItem.ready}
     <p class="p-4 text-muted-foreground">Loading…</p>
   {:else if kind !== undefined && item !== null}
@@ -36,6 +38,9 @@
         </div>
       </ScrollArea>
       <ScrollArea class="w-72 shrink-0 border-l">
+        {#if kind.Related !== undefined}
+          <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
+        {/if}
         <RelatedPanel {kind} {item} onOpen={dialogs.open} />
       </ScrollArea>
     </div>

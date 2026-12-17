@@ -3,6 +3,7 @@ import {
   closeAbove,
   closeTop,
   openDialog,
+  openOrReturn,
   chunkRefs,
   type DialogStack,
 } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
@@ -52,5 +53,27 @@ describe("chunkRefs", () => {
 
   test("watches a repeated ref once, where it first appears", () => {
     expect(chunkRefs([a, b, a, c], 2)).toEqual([[a, b], [c]]);
+  });
+});
+
+describe("openOrReturn", () => {
+  test("Return closes the dialogs above", () => {
+    expect(openOrReturn([a, b, c], a)).toEqual({ kind: "close-above", index: 0 });
+  });
+
+  test("Not in the stack opens on top", () => {
+    expect(openOrReturn([a], b)).toEqual({ kind: "open", stack: [a, b] });
+  });
+
+  test("top is a no-op", () => {
+    expect(openOrReturn([a, b], { ...b })).toEqual({ kind: "none" });
+  });
+
+  test("openOrReturn picks the highest match", () => {
+    const chat = { kind: "chat", id: "p" };
+    expect(openOrReturn([chat, a, { ...chat }, b], chat)).toEqual({
+      kind: "close-above",
+      index: 2,
+    });
   });
 });

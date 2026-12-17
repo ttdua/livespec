@@ -33,6 +33,7 @@ import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts"
 import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
 import { createFixtureSource, type FixtureSource } from "./fixture-source.ts";
+import { fixtureRelatedSource } from "./fixture-related-source.ts";
 import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init.ts";
 import { createForgeFixture, type ForgeFixture } from "./forge-fixture.ts";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
@@ -164,7 +165,10 @@ export function devFixtureAdapters(
   handles.active = fixturesOn(env);
   handles.paths = foldersOf(env);
   const ui = {
-    dialogItemSources: new Map([["fixture", source]]),
+    dialogItemSources: new Map([
+      ["fixture", source],
+      ["fixture-related", fixtureRelatedSource],
+    ]),
     decorateUsageReports: (reports: UsageReports) => {
       counter.current = countingReports(reports);
       return counter.current;

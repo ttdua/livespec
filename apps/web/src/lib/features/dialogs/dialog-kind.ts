@@ -9,4 +9,6 @@ export interface DialogKind {
   /** Related groups in display order; `id` keys `ItemView.related`. */
   readonly groups: readonly { id: string; label: string }[];
   readonly Main: Component<MainPanelProps>;
+  /** Extra panel rendered above the related groups, for kinds with their own related content. */
+  readonly Related?: Component<MainPanelProps>;
 }
