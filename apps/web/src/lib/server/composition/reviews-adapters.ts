@@ -31,7 +31,7 @@ import type {
   UnitFiles,
 } from "@livespec/reviews";
 import type { ShapingsService } from "@livespec/shapings";
-import type { UnitRepository } from "@livespec/units";
+import type { Receipt, UnitRepository } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
 
 const DEFAULT_REVIEW_ROUNDS = 3;
@@ -128,6 +128,8 @@ export function unitFilesOf(units: Pick<UnitRepository, "units">): UnitFiles {
   };
 }
 
+const hasMergeCommit = (r: Receipt): boolean => r.merge !== undefined && "sha" in r.merge;
+
 /** Unit heads of the change's green finish receipts with a merge commit. */
 async function mergedUnitHeads(
   units: Pick<UnitRepository, "receipts">,
@@ -135,8 +137,7 @@ async function mergedUnitHeads(
 ): Promise<readonly string[]> {
   const receipts = await units.receipts(changeId);
   return receipts
-    .filter((r) => r.kind === "finish" && r.outcome === "green" && r.merge !== undefined)
-    .filter((r) => r.merge !== undefined && "sha" in r.merge)
+    .filter((r) => r.kind === "finish" && r.outcome === "green" && hasMergeCommit(r))
     .map((r) => r.sha);
 }
 
