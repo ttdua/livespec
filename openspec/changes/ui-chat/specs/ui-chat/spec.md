@@ -1,0 +1,282 @@
+## ADDED Requirements
+
+### Requirement: Chat dialog
+The project chat SHALL be the dialog kind `chat` with id the project id, opened in the dialog stack with the breadcrumb title `Chat`. Its main panel SHALL show the conversation and the composer, and its related panel the groups `Waiting for you`, `Running now` and `In this conversation`, in that order. An id that is not a project SHALL show the "Not found" dialog. A new message or routing MUST NOT show "Content changed" on the chat dialog.
+
+#### Scenario: Chat opens from the board
+- **WHEN** the user clicks `Chat` on the project board
+- **THEN** the chat dialog opens over the board, the URL has `d=chat:<projectId>`, and the related panel shows `Waiting for you`, `Running now` and `In this conversation` in that order
+
+#### Scenario: New message raises no banner
+- **WHEN** the chat is open and a message is posted
+- **THEN** the chat shows the message and no "Content changed" banner
+
+#### Scenario: Chat of an unknown project
+- **WHEN** the user opens a URL with `d=chat:<id>` for an id with no project
+- **THEN** the "Not found" dialog naming `chat` and that id is shown
+
+### Requirement: Opening the chat
+The `Chat` action on the project board, the `Chat` dialog action and the global shortcut `Ctrl+J` (`Meta+J` on macOS) SHALL open the chat of the project of the current page through "open or return" of the dialog stack: nothing happens when the chat is the top dialog, the dialogs above it close when it is lower in the stack, and otherwise it opens on top. On a page without a project, the shortcut SHALL do nothing.
+
+#### Scenario: Chat opens over a dialog
+- **WHEN** the user opens a spec requirement dialog and clicks its `Chat` action
+- **THEN** the chat opens on top and the breadcrumb ends with `Chat`
+
+#### Scenario: Opening the chat returns to it
+- **WHEN** the user opens the chat, opens a requirement from it, and presses `Ctrl+J`
+- **THEN** the requirement dialog closes and the chat is the top dialog, with one chat in the stack
+
+#### Scenario: Shortcut in the composer
+- **WHEN** the user types in the composer and presses `Ctrl+J`
+- **THEN** the chat stays the top dialog and the typed text is kept
+
+### Requirement: Composer prefilled from the dialog below
+When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
+
+#### Scenario: Prefilled chip
+- **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap` with an empty draft
+- **THEN** the composer holds a `Per-IP cap` chip and the cursor after it
+
+#### Scenario: Draft is kept
+- **WHEN** the user has typed `cover the CLI` in the composer, closes the chat, opens a requirement dialog and opens the chat from it
+- **THEN** the composer holds `cover the CLI` and no chip was added
+
+#### Scenario: Untouched prefill is replaced
+- **WHEN** the user opens the chat from requirement `Per-IP cap`, closes it without typing, and opens the chat from requirement `Retry-After`
+- **THEN** the composer holds only a `Retry-After` chip
+
+### Requirement: Chat state is kept
+The composer draft SHALL be saved as a dialog draft under the key `chat:<projectId>` and restored when the chat opens again, also after a reload. When the draft is too large to save, the composer SHALL keep the text and say the draft is not saved. The conversation's scroll position SHALL be kept per project while the tab is open, also when the chat is closed and opened again. Sending a message SHALL clear the draft.
+
+#### Scenario: Draft survives closing
+- **WHEN** the user types `cover the CLI` in the composer, closes the chat and opens it again
+- **THEN** the composer holds `cover the CLI`
+
+#### Scenario: Scroll position survives closing
+- **WHEN** the user scrolls up to an older message, closes the chat and opens it again
+- **THEN** the same message is in view
+
+### Requirement: Conversation
+The conversation SHALL list the project's messages oldest at the top and newest at the bottom, open scrolled to the newest, and load the next older page when the user scrolls to the top. Each message SHALL show its author (`You` or `Orchestrator`), its time and its text with its references as chips. New messages SHALL appear without a reload; when the user is not at the bottom, a `New messages` control SHALL scroll to them.
+
+#### Scenario: Older messages load on scroll
+- **WHEN** the project has 45 messages and the user scrolls to the top of the conversation
+- **THEN** the oldest messages are shown above the ones already shown
+
+#### Scenario: New message arrives live
+- **WHEN** the chat is open and the orchestrator posts a message
+- **THEN** the message appears at the bottom without a page reload
+
+#### Scenario: New messages control
+- **WHEN** the chat is scrolled up and a message is posted
+- **THEN** a `New messages` control appears, and activating it scrolls to the new message
+
+### Requirement: Threads
+A message in the thread of a change SHALL show the change as a reference chip; a message in the thread of a Shaping SHALL show a Shaping label with its title and status, not clickable until Shapings are referenceable. Each orchestrator message in a thread SHALL offer `Reply`; replying SHALL show the thread above the composer with a control to cancel it, and the sent message SHALL be posted as a reply to that message.
+
+#### Scenario: Reply goes to the thread
+- **WHEN** the user clicks `Reply` on an orchestrator message in the thread of change `per-ip-cap` and sends `use 429`
+- **THEN** the new message shows the thread chip `per-ip-cap`
+
+### Requirement: Sending a message
+`Enter` or the `Send` button SHALL send the composer text as a user message; `Shift+Enter` SHALL insert a line break, and `Enter` while a picker is open SHALL choose in the picker. A blank text or one whose stored text (chips included) is over 20000 characters MUST NOT be sent and SHALL show the reason under the composer. After sending, the message SHALL appear at the bottom with `routing…` and the composer SHALL be empty; a failed send SHALL keep the text and show the error.
+
+#### Scenario: Send a message
+- **WHEN** the user types `what is running?` and presses `Enter`
+- **THEN** the message `what is running?` appears at the bottom as `You` with `routing…`, and the composer is empty
+
+#### Scenario: Blank message is refused
+- **WHEN** the user types only spaces and presses `Enter`
+- **THEN** no message is sent and the composer says the message is empty
+
+#### Scenario: Too long message is refused
+- **WHEN** the user pastes 20001 characters and presses `Enter`
+- **THEN** no message is sent and the composer says the message is too long
+
+### Requirement: One message per composed text
+Each composed message SHALL carry one idempotency key, kept across retries of the same text until a send succeeds and renewed when the text changes, so a retry or a double send stores one message and an edited text is stored as sent.
+
+#### Scenario: Retry stores one message
+- **WHEN** a send is stored but its response is lost and the client sends again
+- **THEN** the project holds one message with that text
+
+#### Scenario: Edited text after a failed send
+- **WHEN** a send fails, the user edits the text and sends again
+- **THEN** the stored message holds the edited text
+
+### Requirement: Livespec references in the composer
+Typing `@` at the start of a word SHALL open a picker that searches the project's references with the typed text, with the kind prefixes of the reference search. Each result SHALL show its kind, path, title and state. `Up`, `Down`, `Enter`, `Tab` and a click SHALL choose a result, which replaces the typed `@` text with a chip; `Esc` SHALL close the picker only. A chip SHALL be removed as a whole by one `Backspace` after it. Text typed as `@name` without choosing a result SHALL stay plain text.
+
+#### Scenario: Choose a request
+- **WHEN** the user types `@Def` and chooses request `Define gate (2)` in the picker
+- **THEN** the composer shows a `Define gate (2)` chip in place of `@Def`
+
+#### Scenario: Kind prefix
+- **WHEN** the user types `@rq:def`
+- **THEN** the picker lists only requests
+
+#### Scenario: Escape closes the picker only
+- **WHEN** the user has the picker open and presses `Esc`
+- **THEN** the picker closes and the chat stays open
+
+#### Scenario: Chip removed as a whole
+- **WHEN** the user has the cursor right after a chip and presses `Backspace`
+- **THEN** the whole chip is removed
+
+### Requirement: Forge references in the composer
+Typing `#` at a word start SHALL open a picker of the repository's issues and pull requests: no text or digits list the open items filtered by number, other text searches the forge. Results SHALL show `#<number>`, `issue` or `PR`, title and state. A chosen result SHALL become a chip with kind `issue` or `pull-request`, the number as id, version 1, label `#<number> <title>`; typed `#<number>` stays text. Without a usable forge connection the picker SHALL say `Forge not connected`.
+
+#### Scenario: Issues and pull requests together
+- **WHEN** the repository has open issue 12 and open pull request 30 and the user types `#`
+- **THEN** the picker lists both, marked `issue` and `PR`
+
+#### Scenario: Choose a pull request
+- **WHEN** the user types `#30`, chooses pull request 30 `Add Retry-After header` and sends the message
+- **THEN** the message shows a pull request chip `#30 Add Retry-After header`
+
+#### Scenario: Typed number stays text
+- **WHEN** the user types `#99 is related`, without choosing a result, and sends it
+- **THEN** the message shows the text `#99 is related` with no chip
+
+#### Scenario: No forge connection
+- **WHEN** the user types `#` in a project whose connection cannot serve its repository
+- **THEN** the picker says `Forge not connected`
+
+### Requirement: Widgets
+An orchestrator message's widgets SHALL render below its text, each showing its item's current title and state, and SHALL update when the item changes while the chat is open. A card SHALL open its item as a reference chip does. A widget of a kind without a card SHALL render as a reference chip.
+
+#### Scenario: Widget shows the current state
+- **WHEN** the user opens the chat holding a widget of change `per-ip-cap` posted while it was in `define`, and the change is now in `build`
+- **THEN** the card shows `per-ip-cap` in `build`
+
+#### Scenario: Widget updates live
+- **WHEN** the chat is open on a widget of request `Define gate (2)` and the request is answered
+- **THEN** the card shows `answered` without a page reload
+
+#### Scenario: Widget of an abandoned change
+- **WHEN** the user opens the chat holding a widget of change `per-ip-cap`, which was abandoned
+- **THEN** the card shows `per-ip-cap` and `abandoned`
+
+### Requirement: Widget cards
+A widget of a change SHALL render as a Change card (name and state; for a change that is not closed also its status line and number of requests waiting for the user), of a request as a Request card (kind, ask, state), and of an issue or pull request as an Issue or PR card (number, title, state).
+
+#### Scenario: Change card content
+- **WHEN** the user opens the chat holding a widget of change `per-ip-cap`, started in `build` with one request waiting
+- **THEN** the card shows `per-ip-cap`, `phase build` and `1 waiting`
+
+### Requirement: Routing line
+Under each user message the chat SHALL show where the message went, from its current routing: `→ <change>` (a chip of the change) for `attach`, `→ Shaping` for `shape` (the Shaping's title is not known from the routing record until Shapings are referenceable), `→ answered` for `reply`, `→ command` for `command`, and `routing…` while it has no routing record. When the message was redirected, the line SHALL say `redirected` and list the earlier routings in its tooltip.
+
+#### Scenario: Attached message
+- **WHEN** the user opens the chat holding a message routed `attach` to change `per-ip-cap`
+- **THEN** its routing line reads `→` followed by a `per-ip-cap` chip
+
+#### Scenario: Command routing
+- **WHEN** the user opens the chat holding a message routed `command`
+- **THEN** its routing line reads `→ command`
+
+#### Scenario: Redirected routing
+- **WHEN** the user opens the chat holding a message routed `reply` and redirected to `attach` on `per-ip-cap`, and points at its routing line
+- **THEN** the line reads `→ per-ip-cap` and `redirected`, and its tooltip lists `→ answered`
+
+#### Scenario: Not routed yet
+- **WHEN** the user opens the chat holding a message without a routing record
+- **THEN** its routing line reads `routing…` and the message offers no `Redirect`
+
+#### Scenario: Routing arrives live
+- **WHEN** the chat is open on a message showing `routing…`, and it is routed `reply`
+- **THEN** its routing line reads `→ answered` without a page reload
+
+### Requirement: Redirect a message
+Each routed user message SHALL offer `Redirect`: `Send to change…` (changes not closed), `Open a Shaping` (title), `Add to Shaping…` (open Shapings), `Just answer`; an option equal to the current routing is disabled. Choosing one SHALL show the new routing at once and send the orchestrator's user redirect; on refusal the line returns to the stored routing with the reason. An unrouted message offers no `Redirect`; a redirect undoes no earlier Input or command.
+
+#### Scenario: Redirect to a change
+- **WHEN** the user redirects a message routed `reply` with `Send to change…` to started change `per-ip-cap`
+- **THEN** the routing line reads `→ per-ip-cap` and `redirected`
+
+#### Scenario: Redirect to a new Shaping
+- **WHEN** the user redirects a message routed `attach` with `Open a Shaping` titled `Per-user limits`
+- **THEN** the routing line reads `→ Shaping` and `redirected`, and the Shapings view lists `Per-user limits`
+
+#### Scenario: Redirect to an open Shaping
+- **WHEN** the user redirects a message with `Add to Shaping…` to open Shaping `Rate limits`
+- **THEN** the routing line reads `→ Shaping` and `redirected`
+
+#### Scenario: Just answer
+- **WHEN** the user redirects a message routed `attach` with `Just answer`
+- **THEN** the routing line reads `→ answered` and `redirected`
+
+#### Scenario: Current routing is disabled
+- **WHEN** the user opens `Redirect` on a message routed `shape`
+- **THEN** `Open a Shaping` and `Add to Shaping…` are disabled
+
+#### Scenario: Refused redirect
+- **WHEN** a redirect to a change is sent after that change was merged
+- **THEN** the routing line shows the stored routing again with the reason `change closed`
+
+### Requirement: Related panel
+The related panel SHALL show, live: `Waiting for you`, requests waiting for the user (ask, why now); `Running now`, started open changes and open Shapings with their status line; and `In this conversation`, every item referenced by a chip, widget or change thread of the loaded messages, once, grouped by kind, as reference chips. Rows of the first two groups SHALL show the title and status read with the panel and open the item's dialog when its kind has one. An empty group reads `None`.
+
+#### Scenario: Waiting request is listed
+- **WHEN** the user opens the chat of a project with a request `Define gate (2)` waiting for the user
+- **THEN** `Waiting for you` lists `Define gate (2)` with its why now
+
+#### Scenario: Running now
+- **WHEN** the user opens the chat of a project with started change `per-ip-cap` in `build`, a merged change and an open Shaping `Rate limits`
+- **THEN** `Running now` lists `per-ip-cap` with its status line and `Rate limits`, and not the merged change
+
+#### Scenario: Empty groups
+- **WHEN** the user opens the chat of a project with no messages, no running work and no waiting request
+- **THEN** each of the three groups reads `None`
+
+#### Scenario: Referenced items are listed once
+- **WHEN** the user opens the chat where two loaded messages reference change `per-ip-cap` and one references issue 12
+- **THEN** `In this conversation` lists `per-ip-cap` once under changes and `#12` under issues
+
+#### Scenario: Waiting list updates live
+- **WHEN** the chat is open and a request of the project is opened
+- **THEN** it appears in `Waiting for you` without a page reload
+
+### Requirement: Chat remote functions
+The chat SHALL use only `features/chat/remote/` and the shared reference functions of `ui-shell-dialogs`: `getMessages` (`query`, at most 30 messages with routing), `watchChat` (`query.live`, versions only), `getRelated` (`query`), `searchRefs`, `searchForge` (`query` per text), `sendMessage` (`form`), `redirectMessage` (`command`). Each argument MUST have a Valibot schema; each call MUST check the project exists and SHALL be traced as `remote:<file>/<name>`.
+
+#### Scenario: Unknown project is refused
+- **WHEN** `getMessages` is called with a project id that does not exist
+- **THEN** the call fails with status 404 and no message is read
+
+#### Scenario: Live stream yields versions only
+- **WHEN** a message is posted while `watchChat` is open
+- **THEN** the stream yields a new version value and no message content
+
+#### Scenario: Live stream stops on disconnect
+- **WHEN** the client closes `watchChat`
+- **THEN** the stream's event subscription is removed
+
+### Requirement: Chat mutations declare their refreshes
+`sendMessage` SHALL refresh the first page of `getMessages` and reconnect `watchChat` in the same request. `redirectMessage` SHALL apply an override of the message's routing on the client, refresh the loaded `getMessages` pages the client names and reconnect `watchChat`, in the same request.
+
+#### Scenario: Send refreshes in the same request
+- **WHEN** the client sends a message with `sendMessage`
+- **THEN** the response carries the refreshed first page of `getMessages` and no separate `getMessages` request follows
+
+#### Scenario: Redirect refreshes in the same request
+- **WHEN** the client redirects a message with `redirectMessage`
+- **THEN** the routing line changes before the response, and the response carries the refreshed page holding the message
+
+### Requirement: Forge chips are not refreshed by livespec events
+Livespec events that refresh widgets and the related panel MUST NOT refresh forge chips already resolved. Forge chips first shown by the opened chat, a send, a newly arrived message or an older page SHALL be resolved in one forge batch per render.
+
+#### Scenario: Change event does not read the forge
+- **WHEN** the chat shows a forge chip and a `change.started` event of the project is published
+- **THEN** the related panel refreshes and no forge list is read
+
+#### Scenario: New forge chip is resolved once
+- **WHEN** the chat is open and an orchestrator message with two forge chips arrives
+- **THEN** one forge list is read for both chips
+
+### Requirement: Chat requests do not grow with content
+Rendering the chat SHALL make the same number of remote requests and the same number of service calls whether the page holds 1 message or 30, with or without chips, widgets and forge chips: one `getMessages`, one `getRelated`, at most one reference resolution batch and at most one forge batch per render, and one forge list per forge batch.
+
+#### Scenario: One and thirty messages
+- **WHEN** the chat renders a page with 1 message and again a page with 30 messages holding 40 chips of 4 kinds, 10 widgets and 5 forge chips
+- **THEN** both renders make the same number of remote requests and the same number of `listMessages`, `resolveMany` and forge list calls
