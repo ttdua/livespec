@@ -64,3 +64,12 @@ test("Merged change is indexed closed", async () => {
   expect(byId.get(shipped.id)).toMatchObject({ state: "merged", open: 0 });
   expect(byId.get(gone.id)).toMatchObject({ state: "abandoned", open: 0 });
 });
+
+test("event for an unknown change indexes nothing", async () => {
+  const event = {
+    type: "change.created",
+    occurredAt: new Date(0).toISOString(),
+    payload: { changeId: "change_unknown" },
+  } as unknown as Parameters<typeof changeItemSource.read>[1];
+  expect(await changeItemSource.read(h.store.db as unknown as Kysely<DB>, event)).toEqual([]);
+});
