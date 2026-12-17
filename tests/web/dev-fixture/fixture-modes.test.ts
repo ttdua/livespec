@@ -81,6 +81,7 @@ const boardSeams = ({
   shapingSignals,
   gateStatus,
   unitsExitCheck,
+  reviewsExitCheck,
   decorateBoardService,
 }: ReturnType<typeof devFixtureAdapters>) => ({
   ...(mainSessions === undefined ? {} : { mainSessions }),
@@ -88,6 +89,7 @@ const boardSeams = ({
   ...(shapingSignals === undefined ? {} : { shapingSignals }),
   ...(gateStatus === undefined ? {} : { gateStatus }),
   ...(unitsExitCheck === undefined ? {} : { unitsExitCheck }),
+  ...(reviewsExitCheck === undefined ? {} : { reviewsExitCheck }),
   ...(decorateBoardService === undefined ? {} : { decorateBoardService }),
 });
 

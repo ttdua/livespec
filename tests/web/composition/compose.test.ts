@@ -28,6 +28,7 @@ import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
 import { unitsMigrations } from "@livespec/units";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -289,7 +290,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612190000_changes_create_tables");
     expect(applied).toContain("202612200000_sessions_create_tables");
     expect(applied).toContain("202612270000_units_create_tables");
-    expect(applied).toContain("202612280000_reviews_create_tables");
+    expect(applied).toContain("202612290000_reviews_create_tables");
     expect(
       await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
     ).toEqual([]);
@@ -952,6 +953,7 @@ describe("composeApp", () => {
       shapingsMigrations,
       requestsMigrations,
       unitsMigrations,
+      orchestratorMigrations,
     ]);
     await store.destroy();
     app = await compose(config());

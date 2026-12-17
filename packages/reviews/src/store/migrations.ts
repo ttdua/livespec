@@ -4,7 +4,7 @@ import { sql } from "kysely";
 export const reviewsMigrations: ModuleMigrations = {
   module: "reviews",
   migrations: {
-    "202612280000_reviews_create_tables": {
+    "202612290000_reviews_create_tables": {
       up: async (trx) => {
         await sql`
           create table review_round (

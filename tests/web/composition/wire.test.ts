@@ -43,6 +43,7 @@ import { failOn } from "@livespec/shapings/testing";
 import { openStore } from "@livespec/store";
 import { requestsMigrations } from "@livespec/requests";
 import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
@@ -150,6 +151,7 @@ const MODULES = [
   shapingsMigrations,
   requestsMigrations,
   unitsMigrations,
+  reviewsMigrations,
 ];
 
 describe("wireApp", () => {
