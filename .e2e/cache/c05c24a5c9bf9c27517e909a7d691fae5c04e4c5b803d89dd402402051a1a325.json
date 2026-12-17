@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T16:53:52.726Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap option \"change per-ip-cap phase define\" in \"Chat\"",
+        "target": {
+          "role": "option",
+          "name": "change per-ip-cap phase define",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::Livespec%20references%20in%20the%20composer%20%2F%20Chip%20removed%20as%20a%20whole",
+      "targetId": "web",
+      "instructionDigest": "60d8ada2cee2fc6a83880eece91cf9c107dfe1578aa5db3509aedac54b5da0b9",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected “change per-ip-cap phase define” from the References picker; the Message field now contains “per-ip-cap ” with the picker dismissed.",
+    "startPath": "/?d=chat:f1850ac4-e523-48cb-aebb-f3cb11250bf7",
+    "endPath": "/?d=chat:f1850ac4-e523-48cb-aebb-f3cb11250bf7",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "value": "per-ip-cap"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@per-ip",
+        "value": "@per-ip"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "change per-ip-cap phase define",
+        "states": ["selected"]
+      }
+    ],
+    "endWaitMs": 12834,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

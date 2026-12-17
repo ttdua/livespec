@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T16:54:17.003Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap option \"PR #30 Add Retry-After header open\" in \"Chat\"",
+        "target": {
+          "role": "option",
+          "name": "PR #30 Add Retry-After header open",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::Forge%20references%20in%20the%20composer%20%2F%20Choose%20a%20pull%20request",
+      "targetId": "web",
+      "instructionDigest": "d855f7e91186fe7f6008fcce911c2a6413b9dafc227d022e1b269c4e68026d63",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected PR #30, “Add Retry-After header,” in the Forge reference picker; it is now inserted in the composer.",
+    "startPath": "/?d=chat:4e37a96b-0157-442a-aeee-a33c06203c80",
+    "endPath": "/?d=chat:4e37a96b-0157-442a-aeee-a33c06203c80",
+    "endAnchors": [
+      {
+        "text": "#30 Add Retry-After header"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "value": "#30 Add Retry-After header"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "PR"
+      },
+      {
+        "text": "#30"
+      },
+      {
+        "text": "Add Retry-After header"
+      },
+      {
+        "text": "open"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "#30",
+        "value": "#30"
+      },
+      {
+        "role": "listbox",
+        "name": "Issues and pull requests"
+      },
+      {
+        "role": "option",
+        "name": "PR #30 Add Retry-After header open",
+        "states": ["selected"]
+      }
+    ],
+    "endWaitMs": 12534,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

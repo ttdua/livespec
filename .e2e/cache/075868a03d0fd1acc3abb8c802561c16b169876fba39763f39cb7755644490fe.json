@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T17:01:19.118Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Just answer\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Just answer"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-redirect.journey.ts::Redirect%20a%20message%20%2F%20Just%20answer",
+      "targetId": "web",
+      "instructionDigest": "78e0e30c2e56369b12c9bf9ad7c07ea77a4c70c17f6d448b12a7c6c49dedb778",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened Redirect on “is the cap tight?” and chose Just answer. The message now shows redirected to answered.",
+    "startPath": "/?d=chat:337363e2-918e-460d-8833-12e61dce0314",
+    "endPath": "/?d=chat:337363e2-918e-460d-8833-12e61dce0314",
+    "goneAnchors": [
+      {
+        "text": "→"
+      }
+    ],
+    "endWaitMs": 12363,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

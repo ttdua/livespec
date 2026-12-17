@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T17:03:41.763Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"per-ip-cap\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "per-ip-cap",
+          "within": "You"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-redirect.journey.ts::Redirect%20a%20message%20%2F%20Redirect%20to%20a%20change",
+      "targetId": "web",
+      "instructionDigest": "c068088671097e9310cfc0e3592726d694e81fae4a63f549736405645c74b401",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the per-ip-cap change. The message now shows it was redirected to change per-ip-cap (phase define).",
+    "startPath": "/?d=chat:04c72247-6963-4f29-8131-e076172ba642",
+    "endPath": "/?d=chat:04c72247-6963-4f29-8131-e076172ba642",
+    "endAnchors": [
+      {
+        "name": "→ answered",
+        "text": "→"
+      },
+      {
+        "name": "→ answered",
+        "text": "redirected"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "→ answered"
+      },
+      {
+        "role": "textbox",
+        "name": "Search changes",
+        "placeholder": "Search changes"
+      },
+      {
+        "role": "button",
+        "name": "per-ip-cap"
+      }
+    ],
+    "endWaitMs": 13974,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

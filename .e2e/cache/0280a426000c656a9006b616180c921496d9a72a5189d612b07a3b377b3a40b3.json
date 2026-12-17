@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T16:19:06.542Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-open.journey.ts::Chat%20from%20the%20board%20%2F%20Board%20offers%20Chat",
+      "targetId": "web",
+      "instructionDigest": "dbdefa7084c6be764be19ce8119b12775b93a8afe1dab145e281b3ff29226a61",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the board’s Chat button; the Chat dialog opened, showing no messages yet and a Message field.",
+    "startPath": "/projects/811f34b6-ec9a-43c4-a5fa-2cbb658ca3c6",
+    "endPath": "/projects/811f34b6-ec9a-43c4-a5fa-2cbb658ca3c6?d=chat%3A811f34b6-ec9a-43c4-a5fa-2cbb658ca3c6",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "link",
+        "name": "Chat"
+      },
+      {
+        "role": "listitem",
+        "name": "No messages yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "text": "None"
+      },
+      {
+        "role": "button",
+        "name": "Running now",
+        "states": ["expanded"]
+      }
+    ],
+    "endWaitMs": 12605,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

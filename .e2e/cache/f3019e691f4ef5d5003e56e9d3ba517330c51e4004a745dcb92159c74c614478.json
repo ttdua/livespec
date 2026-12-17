@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-17T17:01:51.842Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"requirement Burst living\" in \"rate-limit\"",
+        "target": {
+          "role": "button",
+          "name": "requirement Burst living",
+          "within": "rate-limit"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/reference-chips.journey.ts::Interactive%20references%20%2F%20Chip%20opens%20the%20item",
+      "targetId": "web",
+      "instructionDigest": "28c0e77eb8205036783641fdf822444628d310cb133fb3b36983e9e7a31809ce",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Burst requirement chip in the open rate-limit dialog. The Burst item opened in its own dialog with its details and history visible.",
+    "startPath": "/projects/9668b037-2c2f-45bf-ac64-cfd7eb1cc99e/specs?d=spec-capability%3A9668b037-2c2f-45bf-ac64-cfd7eb1cc99e%7E926cd5df-5f5a-4b50-98c8-db41124178d5",
+    "endPath": "/projects/9668b037-2c2f-45bf-ac64-cfd7eb1cc99e/specs?d=spec-capability%3A9668b037-2c2f-45bf-ac64-cfd7eb1cc99e%7E926cd5df-5f5a-4b50-98c8-db41124178d5&d=spec-requirement%3A9668b037-2c2f-45bf-ac64-cfd7eb1cc99e%7Ec752a3cc-14ef-45e7-aabb-86b93e1bdf88",
+    "endAnchors": [
+      {
+        "text": "livespec"
+      },
+      {
+        "role": "heading",
+        "name": "Burst"
+      },
+      {
+        "role": "link",
+        "name": "Burst"
+      },
+      {
+        "text": "not found"
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "seed-docs"
+      },
+      {
+        "text": "not started"
+      },
+      {
+        "text": "#12"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "text": "version 2 by tighten-limits"
+      },
+      {
+        "role": "button",
+        "name": "Requirements",
+        "states": ["expanded"]
+      },
+      {
+        "text": "requirement"
+      },
+      {
+        "text": "living"
+      },
+      {
+        "role": "dialog",
+        "name": "rate-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "src/limits/**"
+      }
+    ],
+    "endWaitMs": 12559,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
