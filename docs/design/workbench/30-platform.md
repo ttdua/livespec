@@ -447,6 +447,10 @@ reviews and later ones). The store has one SQLite connection: a port called
 inside `transact` that opens its own transaction deadlocks, so cross-module
 writes inside a unit go through the target module's `*InUnit` functions.
 
+The rule guards against half-done commands, stale copies (one module's view of
+another drifting after a missed event) and garbage (rows, sessions or effects
+left behind for a subject that is gone).
+
 Each side effect of a command is classified by two business questions:
 
 ```
@@ -465,11 +469,15 @@ a Verify run) follows R5.
 |---|---|
 | R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
 | R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction; never check outside and write after. |
-| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. |
 | R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
-| R5 | When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `reraiseStuck`, `resumeDecisions`). |
+| R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `reraiseStuck`, `resumeDecisions`). |
 | R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
 | R7 | The event bus notifies; it does not carry required work. A required reaction of another aggregate to an event also has a recovery: an outbox effect, or a `resume…` read at app start. |
+| R8 | A copy of another aggregate's data (priority and paused flag on session rows, the references index) is a projector run inside the writing unit (`attachProjectors`), or is rebuilt from its source with a reconcile at app start; never a bare bus handler. |
+| R9 | Closing an aggregate closes what depends on it (open requests, sessions, worktrees) through R3 or R4. A module that recovers its own state at start (session recovery) checks that the subject is still open before bringing anything back. |
+| R10 | An effect handler treats a target that is gone or already in the wanted state (a replaced session, a removed project) as done and logs it; it never fails into retries for it. A `failed` effect is shown to the user and can be retried. |
+| R11 | Outbox retention: `done` effects older than the retention period lose their payload and last error but keep their row, so the idempotency key still blocks a second run. |
 
 Where the current code stands:
 
@@ -478,12 +486,18 @@ Where the current code stands:
 | Shaping approval, review request (`shapings`) | R3 | follows |
 | Shaping forge writes, review follow-ups (`review-findings`) | R4, R7 | follows |
 | Change Start session (`ensureMainSession`), interrupt | R5 | follows |
-| Stuck raise (`changes` on the next return, `units` through `reraiseStuck`) | R5 | follows |
-| Closing the main session on abandon and merge (`changes`) | R4 | after commit, no repair: to fix |
-| The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix |
-| Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix |
-| Holder check of pack switch and project delete (#216) | R2 | checked outside the unit: to fix |
-| Effects dispatcher woken per event type, handlers listed in the Shapings wiring | R4 | to generalise: wake on committed `enqueuedEffects`, one handler map |
+| Stuck raise (`changes` after commit, `units` after commit with `reraiseStuck`) | R3 | same-store write outside the unit: to fix (#246) |
+| Amendment request (`units`) opened before the unit | R3 | orphan request on refusal: to fix (#246) |
+| Closing the main session on abandon and merge (`changes`) | R4, R9, R10 | after commit, no repair: to fix (#238) |
+| Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#243) |
+| Closing the Shaping session on approve and decline | R4, R9 | bus only, fire-and-forget: to fix (#245) |
+| Priority and paused copies on session rows; session recovery of closed subjects (`session-pool`) | R8, R9 | bus copy; recovery resumes any live session: to fix (#244) |
+| The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix (#239) |
+| Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix (#240) |
+| References index (`attachProjectors`) | R8 | follows |
+| `store_effects` never pruned; `failed` effects only logged | R10, R11 | to fix (#247) |
+| Holder check of pack switch and project delete (#216) | R2 | checked outside the unit: to fix (#216) |
+| Effects dispatcher woken per event type, handlers listed in the Shapings wiring | R4 | to generalise: wake on committed `enqueuedEffects`, one handler map (#241) |
 
 Alternatives rejected: in-unit everywhere (every target module needs
 `*InUnit` ports, and outside calls cannot join a SQLite transaction anyway);
