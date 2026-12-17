@@ -117,6 +117,24 @@ describe("review-round cap", () => {
     expect(h.reviewRequests.stuck).toHaveLength(1);
   });
 
+  test("a failing Stuck raise fails the call and the next open converges on one request", async () => {
+    await threeRounds();
+    const real = h.reviewRequests.raiseStuck.bind(h.reviewRequests);
+    let failing = true;
+    h.reviewRequests.raiseStuck = async (req) => {
+      const id = await real(req);
+      if (failing) throw new Error("requests unavailable");
+      return id;
+    };
+    await expect(h.open()).rejects.toThrow("requests unavailable");
+    failing = false;
+    const again = refusal(await h.open());
+    expect(again?.code).toBe("review-rounds-exhausted");
+    expect(again?.details).toEqual({ requestId: lastStuck() });
+    expect(h.reviewRequests.stuck).toHaveLength(1);
+    expect(requestOf(await h.open())).toBe(lastStuck());
+  });
+
   test("Continue restarts the budget", async () => {
     await threeRounds();
     await h.open();

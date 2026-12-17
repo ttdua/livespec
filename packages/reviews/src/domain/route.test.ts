@@ -33,6 +33,21 @@ describe("route", () => {
     const out = route({ ...base, category: "lowered-standards", severity: "minor", path: "x.ts" });
     expect(out).toEqual({ route: { kind: "fix-here" }, severity: "critical" });
   });
+  test("lowered-standards at a unit file reopens the unit as critical", () => {
+    const out = route({
+      ...base,
+      category: "lowered-standards",
+      severity: "minor",
+      path: "src/api.ts",
+    });
+    expect(out).toEqual({ route: { kind: "reopen-unit", unitId: api }, severity: "critical" });
+  });
+  test("out-of-scope in a unit round is a follow-up", () => {
+    const subject = { kind: "unit", unitId: form } as const;
+    expect(route({ ...base, subject, category: "out-of-scope", path: "src/api.ts" }).route).toEqual(
+      { kind: "follow-up" },
+    );
+  });
   test("defect at no unit file is fix-here", () => {
     expect(route({ ...base, path: "other.ts" }).route).toEqual({ kind: "fix-here" });
     expect(route(base).route).toEqual({ kind: "fix-here" });

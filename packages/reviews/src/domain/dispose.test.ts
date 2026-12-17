@@ -106,6 +106,16 @@ describe("decideDisposition", () => {
       ),
     ).toBe("target-not-open");
   });
+  test("refusals follow the spec order", () => {
+    const toOrigin = move(CHANGE);
+    expect(code(decideDisposition(pending, toOrigin, facts({ targetChange: target() })))).toBe(
+      "decision-pending",
+    );
+    const closed = target({ id: CHANGE, stage: "closed", closeOutcome: "merged" });
+    expect(code(decideDisposition(finding, toOrigin, facts({ targetChange: closed })))).toBe(
+      "invalid-target",
+    );
+  });
   test("moved-to-change and rejected succeed", () => {
     const moved = decideDisposition(finding, move(), facts({ targetChange: target() }));
     expect(moved).toEqual({

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { CHANGE, PROJECT, SESSION } from "../testing/builders.ts";
-import { findingItem, must, setupReviews, type Harness } from "./test-support.ts";
+import { changeFact, findingItem, must, setupReviews, type Harness } from "./test-support.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -213,6 +213,30 @@ describe("submitVerdicts", () => {
     const stored = await h.repo().findingsOfChange(CHANGE);
     expect(stored.every((f) => f.disposition === undefined)).toBe(true);
     expect(h.versions()).toEqual([1, 2, 3]);
+  });
+
+  test("a batch spanning two changes bumps each change once", async () => {
+    const second = idOf("change", "c9");
+    h.changes.set(changeFact({ id: second, name: "other" }));
+    h.heads.setHead(second, "def2");
+    const first = await roundWith(findingItem());
+    const round = must(await h.open({ changeId: second }));
+    const added = must(await h.service.submitFindings(round.id, [findingItem()]));
+    const before = h.published("reviews.changed").length;
+    const answer = must(
+      await h.service.submitVerdicts(verifier, [
+        { findingId: first.ids[0], verdict: "confirmed", reason: "a" },
+        { findingId: added.accepted[0]?.id, verdict: "confirmed", reason: "b" },
+      ]),
+    );
+    expect(answer.accepted).toHaveLength(2);
+    const events = h.published("reviews.changed").slice(before);
+    expect(events.map((e) => e.payload)).toEqual([
+      { changeId: CHANGE, version: h.versions().at(-1) },
+      { changeId: second, version: h.versions(second).at(-1) },
+    ]);
+    expect(h.versions()).toEqual([1, 2, 3]);
+    expect(h.versions(second)).toEqual([1, 2]);
   });
 
   test("Later verdict replaces the earlier one", async () => {
