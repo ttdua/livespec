@@ -124,6 +124,7 @@ export function bindReviews(registry: Registry): Registry {
  * while it was not subscribed; an app-start step that runs before the effects dispatcher starts.
  */
 export async function startReviews(r: Resolver): Promise<void> {
+  // Resolving the singleton is the side effect: it attaches the event subscriptions (the value is unused).
   r.resolve(ReviewsLifecycleToken);
   await r.resolve(ReviewsToken).resumeDecisions();
 }
