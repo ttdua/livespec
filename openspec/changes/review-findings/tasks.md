@@ -10,11 +10,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add optional `requiresNotes` to request options (domain type, `validate/validate-request.ts`, store mapping); default false
-- [ ] 2.2 Refuse an answer to an option with `requiresNotes` and empty notes with `invalid-answer` (`domain/answer.ts`)
-- [ ] 2.3 Add `withdraw(id, reason)` to the requests service (`server/requests-service.ts`, `server/commands.ts`), refusing answered or withdrawn requests with `request-closed`
-- [ ] 2.4 Test a finding-scoped `scope-decision` request: idempotent key, origin, four options, `answer` trigger on the answer Input
-- [ ] 2.5 Update the gate findings scenario to dispositions `fixed` and `rejected` (`domain/findings.test.ts`, gate read tests)
+- [x] 2.1 Add optional `requiresNotes` to request options (domain type, `validate/validate-request.ts`, store mapping); default false
+- [x] 2.2 Refuse an answer to an option with `requiresNotes` and empty notes with `invalid-answer` (`domain/answer.ts`)
+- [x] 2.3 Add `withdraw(id, reason)` to the requests service (`server/requests-service.ts`, `server/commands.ts`), refusing answered or withdrawn requests with `request-closed`
+- [x] 2.4 Test a finding-scoped `scope-decision` request: idempotent key, origin, four options, `answer` trigger on the answer Input
+- [x] 2.5 Update the gate findings scenario to dispositions `fixed` and `rejected` (`domain/findings.test.ts`, gate read tests)
 
 ## 3. Changes: incoming findings in the context Input
 
