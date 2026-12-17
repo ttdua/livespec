@@ -138,17 +138,11 @@ describe("listDeferredFindings", () => {
     expect(h.shapings.ofProjectCalls).toBe(1);
   });
 
-  test("Lost hand-off is flagged and the origin exit check is unchanged", async () => {
+  test("Lost hand-off is flagged", async () => {
     change(C9, { stage: "closed", closeOutcome: "abandoned" });
     await seedRound(closed("f1", { ...base, kind: "moved-to-change", changeId: C9 }));
     const rows = await h.service.listDeferredFindings(PROJECT);
     expect(rows).toMatchObject([{ handoffLost: true }]);
-    const issues = await h.service.exitCheck.issues({
-      change: { id: CHANGE },
-      phase: { id: "review", kind: "review", checks: [] },
-      iteration: 1,
-    });
-    expect(issues).toEqual([]);
   });
 
   test("Shaping outcomes", async () => {

@@ -23,12 +23,17 @@ async function round(patch: Record<string, unknown>, items: unknown[] = [], comp
   return { round: r, ids: added.accepted.map((f) => f.id) };
 }
 
+/** Moves the change to phase `id`, so the next round opens there. */
+async function enterPhase(id: string) {
+  h.changes.set({
+    ...(await h.changes.get(CHANGE))!,
+    phase: { id, kind: "review", iteration: 1, checks: [] },
+  });
+}
+
 describe("exitCheck", () => {
   test("Spec review findings block define", async () => {
-    h.changes.set({
-      ...(await h.changes.get(CHANGE))!,
-      phase: { id: "define", kind: "specify", iteration: 1, checks: [] },
-    });
+    await enterPhase("define");
     const { ids } = await round({}, [findingItem({ severity: "minor" })]);
     expect(
       await h.service.exitCheck.issues({
@@ -41,7 +46,8 @@ describe("exitCheck", () => {
     ]);
   });
 
-  test("A phase without a review is not blocked", async () => {
+  test("A phase without a review is not blocked, whatever other phases hold", async () => {
+    await round({}, [findingItem()]);
     expect(
       await h.service.exitCheck.issues({
         change: { id: CHANGE },
@@ -101,7 +107,8 @@ describe("reviewFindings.ofPhase", () => {
     });
   });
 
-  test("no round in the phase means ran false", async () => {
+  test("no round in the phase means ran false, whatever other phases hold", async () => {
+    await round({}, [findingItem()]);
     expect(await h.service.reviewFindings.ofPhase({ ...query, phaseId: "define" })).toEqual({
       ran: false,
       findings: [],
