@@ -11,3 +11,20 @@ export { decideDisposition, type DispositionFacts } from "./domain/dispose.ts";
 export { decideOpen, type OpenDecision, type OpenInput } from "./domain/rounds.ts";
 export { route, type RouteInput, type UnitFileSet } from "./domain/route.ts";
 export { validateFindings } from "./domain/validate-finding.ts";
+export type {
+  ChangeFacts,
+  ChangeHeads,
+  DecisionAnswer,
+  FindingDecisions,
+  FixEvidence,
+  FollowUpWork,
+  HandoffInputs,
+  ReviewLimits,
+  ReviewRequests,
+  ShapingFact,
+  ShapingFacts,
+  StuckAnswer,
+  UnitFiles,
+} from "./server/ports.ts";
+export type { ReviewsDb, ReviewsServiceDeps } from "./server/deps.ts";
+export { createReviewsService, type ReviewsService } from "./server/reviews-service.ts";

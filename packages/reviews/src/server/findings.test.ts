@@ -1,0 +1,295 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import { CHANGE, PROJECT, SESSION } from "../testing/builders.ts";
+import { findingItem, must, setupReviews, type Harness } from "./test-support.ts";
+
+let h: Harness;
+beforeEach(async () => {
+  h = await setupReviews();
+});
+afterEach(() => h.dispose());
+
+const at = (path: string) => findingItem({ location: { kind: "file", path } });
+const verifier = idOf("session", "verifier-1");
+const other = idOf("session", "verifier-2");
+
+async function roundWith(...items: unknown[]) {
+  const round = must(await h.open());
+  const added = must(await h.service.submitFindings(round.id, items));
+  return { round, ids: added.accepted.map((f) => f.id) };
+}
+
+describe("submitFindings", () => {
+  test("Batch answered per item", async () => {
+    const round = must(await h.open());
+    const answer = must(
+      await h.service.submitFindings(round.id, [
+        findingItem({ title: "one" }),
+        findingItem({ evidence: "" }),
+        findingItem({ title: "three" }),
+      ]),
+    );
+    expect(answer.accepted.map((f) => f.title)).toEqual(["one", "three"]);
+    expect(answer.refused).toEqual([
+      {
+        index: 1,
+        code: "invalid-finding",
+        issues: [{ path: "evidence", message: expect.any(String) }],
+      },
+    ]);
+    const stored = await h.repo().findingsOfRounds([round.id]);
+    expect(stored.map((f) => f.title)).toEqual(["one", "three"]);
+    expect(stored[0]).toMatchObject({ roundId: round.id, changeId: CHANGE, itemVersion: 1 });
+  });
+
+  test("Paths are normalised and bounded", async () => {
+    const round = must(await h.open());
+    const answer = must(
+      await h.service.submitFindings(round.id, [
+        at("./src/a.ts"),
+        at("/etc/passwd"),
+        at("../x.ts"),
+      ]),
+    );
+    expect(answer.accepted[0]?.location).toEqual({ kind: "file", path: "src/a.ts" });
+    expect(answer.refused.map((r) => [r.index, r.issues?.[0]?.path])).toEqual([
+      [1, "location.path"],
+      [2, "location.path"],
+    ]);
+  });
+
+  test("findings carry their routing proposal; unit files are read once", async () => {
+    const api = idOf("unit", "api");
+    h.unitFiles.set(CHANGE, [{ unitId: api, files: ["src/api.ts"] }]);
+    const round = must(await h.open());
+    const before = h.unitFiles.calls;
+    const answer = must(
+      await h.service.submitFindings(round.id, [
+        at("src/api.ts"),
+        findingItem({ category: "lowered-standards", severity: "minor" }),
+      ]),
+    );
+    expect(h.unitFiles.calls - before).toBe(1);
+    expect(answer.accepted.map((f) => [f.route, f.severity])).toEqual([
+      [{ kind: "reopen-unit", unitId: api }, "major"],
+      [{ kind: "fix-here" }, "critical"],
+    ]);
+  });
+
+  test("a reference location stores its current version; an unresolved one is refused", async () => {
+    h.fixEvidence.setRefVersion(PROJECT, "ref:req/r-3", 2);
+    const round = must(await h.open());
+    const answer = must(
+      await h.service.submitFindings(round.id, [
+        findingItem({ location: { kind: "reference", ref: "ref:req/r-3" } }),
+        findingItem({ location: { kind: "reference", ref: "ref:req/ghost" } }),
+      ]),
+    );
+    expect(answer.accepted[0]?.location).toEqual({
+      kind: "reference",
+      ref: "ref:req/r-3",
+      version: 2,
+    });
+    expect(answer.refused).toEqual([
+      {
+        index: 1,
+        code: "invalid-finding",
+        issues: [{ path: "location.ref", message: expect.any(String) }],
+      },
+    ]);
+  });
+
+  test("Submitting after completion is refused", async () => {
+    const round = must(await h.open());
+    must(await h.service.completeReview(round.id));
+    const answer = await h.service.submitFindings(round.id, [findingItem()]);
+    expect(!answer.ok && answer.error.code).toBe("round-not-open");
+    const unknown = await h.service.submitFindings(idOf("review", "ghost"), [findingItem()]);
+    expect(!unknown.ok && unknown.error.code).toBe("round-not-found");
+    expect(await h.repo().findingsOfChange(CHANGE)).toEqual([]);
+  });
+
+  test("Write publishes the version", async () => {
+    const round = must(await h.open());
+    expect(h.versions()).toEqual([1]);
+    must(await h.service.submitFindings(round.id, [findingItem()]));
+    expect(h.versions()).toEqual([1, 2]);
+    expect(await h.repo().version(CHANGE)).toBe(2);
+  });
+
+  test("a batch with nothing valid writes nothing", async () => {
+    const round = must(await h.open());
+    must(await h.service.submitFindings(round.id, [findingItem({ title: "" })]));
+    expect(h.versions()).toEqual([1]);
+  });
+
+  test("a 50-item batch is one transaction", async () => {
+    const round = must(await h.open());
+    const items = Array.from({ length: 50 }, (_, i) => findingItem({ title: `f${i}` }));
+    const answer = must(await h.service.submitFindings(round.id, items));
+    expect(answer.accepted).toHaveLength(50);
+    expect(h.versions()).toEqual([1, 2]);
+    expect(
+      h.tracer.spans.find((s) => s.name === "reviews.submitFindings")?.attributes,
+    ).toMatchObject({ "change.id": CHANGE });
+  });
+});
+
+describe("completeReview", () => {
+  test("Unit review event", async () => {
+    const form = idOf("unit", "form");
+    h.unitFiles.set(CHANGE, [{ unitId: form, files: ["src/form.ts"] }]);
+    const round = must(await h.open({ subject: { kind: "unit", unitId: "form" }, persona: "ux" }));
+    must(await h.service.submitFindings(round.id, [findingItem(), findingItem()]));
+    const done = must(await h.service.completeReview(round.id, "two issues"));
+    expect(done).toMatchObject({ state: "completed", summary: "two issues" });
+    expect(h.published("review.finished").map((e) => e.payload)).toEqual([
+      { changeId: CHANGE, unitId: form, phaseKind: "review", persona: "ux", round: 1, findings: 2 },
+    ]);
+  });
+
+  test("Whole-change review event", async () => {
+    const round = must(await h.open());
+    must(await h.service.completeReview(round.id));
+    const [event] = h.published("review.finished");
+    expect(event?.payload).toEqual({
+      changeId: CHANGE,
+      phaseKind: "review",
+      round: 1,
+      findings: 0,
+    });
+    expect(event && "projectId" in event ? event.projectId : undefined).toBe(PROJECT);
+    expect(h.versions()).toEqual([1, 2]);
+    expect(must(await h.open()).number).toBe(2);
+  });
+
+  test("a completed or unknown round cannot be completed", async () => {
+    const round = must(await h.open());
+    must(await h.service.completeReview(round.id));
+    const again = await h.service.completeReview(round.id);
+    expect(!again.ok && again.error.code).toBe("round-not-open");
+    const unknown = await h.service.completeReview(idOf("review", "ghost"));
+    expect(!unknown.ok && unknown.error.code).toBe("round-not-found");
+    expect(h.published("review.finished")).toHaveLength(1);
+  });
+});
+
+describe("submitVerdicts", () => {
+  test("Refuted finding stays open", async () => {
+    const { ids } = await roundWith(findingItem());
+    const answer = must(
+      await h.service.submitVerdicts(verifier, [
+        { findingId: ids[0], verdict: "refuted", reason: "covered by guard at line 12" },
+      ]),
+    );
+    expect(answer.refused).toEqual([]);
+    const f1 = answer.accepted[0];
+    expect(f1?.verdicts).toEqual([
+      {
+        verdict: "refuted",
+        reason: "covered by guard at line 12",
+        sessionId: verifier,
+        at: "2026-12-25T10:00:00.000Z",
+      },
+    ]);
+    expect(f1?.disposition).toBeUndefined();
+    expect(f1?.itemVersion).toBe(1);
+  });
+
+  test("Verdicts in one batch", async () => {
+    const { ids } = await roundWith(findingItem(), findingItem());
+    const answer = must(
+      await h.service.submitVerdicts(verifier, [
+        { findingId: ids[0], verdict: "confirmed", reason: "reproduced" },
+        { findingId: ids[1], verdict: "refuted", reason: "not reachable" },
+        { findingId: "f9", verdict: "confirmed", reason: "x" },
+      ]),
+    );
+    expect(answer.accepted.map((f) => f.verdicts.at(-1)?.verdict)).toEqual([
+      "confirmed",
+      "refuted",
+    ]);
+    expect(answer.refused).toEqual([{ index: 2, code: "finding-not-found" }]);
+    const stored = await h.repo().findingsOfChange(CHANGE);
+    expect(stored.every((f) => f.disposition === undefined)).toBe(true);
+    expect(h.versions()).toEqual([1, 2, 3]);
+  });
+
+  test("Later verdict replaces the earlier one", async () => {
+    const { ids } = await roundWith(findingItem());
+    const findingId = ids[0];
+    must(
+      await h.service.submitVerdicts(verifier, [{ findingId, verdict: "refuted", reason: "a" }]),
+    );
+    must(await h.service.submitVerdicts(other, [{ findingId, verdict: "confirmed", reason: "b" }]));
+    const f1 = await h.repo().getFinding(idOf("finding", String(findingId)));
+    expect(f1?.verdicts.map((v) => [v.verdict, v.sessionId])).toEqual([
+      ["refuted", verifier],
+      ["confirmed", other],
+    ]);
+  });
+
+  test("bad verdict items are refused alone", async () => {
+    const { ids } = await roundWith(findingItem(), findingItem());
+    must(
+      await h.service.closeFindings(CHANGE, [
+        { findingId: ids[1], kind: "rejected", reason: "dup" },
+      ]),
+    );
+    const answer = must(
+      await h.service.submitVerdicts(verifier, [
+        { findingId: ids[0], verdict: "confirmed", reason: "" },
+        { findingId: ids[0], verdict: "maybe", reason: "x" },
+        { findingId: ids[1], verdict: "confirmed", reason: "x" },
+        { findingId: ids[0], verdict: "confirmed", reason: "ok" },
+      ]),
+    );
+    expect(answer.refused).toEqual([
+      { index: 0, code: "invalid-verdict" },
+      { index: 1, code: "invalid-verdict" },
+      { index: 2, code: "finding-closed" },
+    ]);
+    expect(answer.accepted).toHaveLength(1);
+  });
+});
+
+describe("rebutFindings", () => {
+  test("Rebuttal is evidence only", async () => {
+    const { ids } = await roundWith(findingItem());
+    const answer = must(
+      await h.service.rebutFindings(CHANGE, [
+        { findingId: ids[0], evidence: "the guard exists" },
+        { findingId: "f2", evidence: "x" },
+        { findingId: ids[0], evidence: "" },
+      ]),
+    );
+    expect(answer.accepted[0]?.rebuttals).toEqual([
+      { evidence: "the guard exists", at: "2026-12-25T10:00:00.000Z" },
+    ]);
+    expect(answer.accepted[0]?.disposition).toBeUndefined();
+    expect(answer.refused).toEqual([
+      { index: 1, code: "finding-not-found" },
+      { index: 2, code: "invalid-rebuttal" },
+    ]);
+    expect(h.versions()).toEqual([1, 2, 3]);
+  });
+
+  test("a finding of another change is not found; a closed one is refused", async () => {
+    const { ids } = await roundWith(findingItem());
+    const elsewhere = await h.service.rebutFindings(idOf("change", "c9"), [
+      { findingId: ids[0], evidence: "x" },
+    ]);
+    expect(must(elsewhere).refused).toEqual([{ index: 0, code: "finding-not-found" }]);
+    must(
+      await h.service.closeFindings(CHANGE, [{ findingId: ids[0], kind: "rejected", reason: "r" }]),
+    );
+    const closed = must(
+      await h.service.rebutFindings(CHANGE, [{ findingId: ids[0], evidence: "x" }]),
+    );
+    expect(closed.refused).toEqual([{ index: 0, code: "finding-closed" }]);
+  });
+});
+
+test("reviewer session is the one given", async () => {
+  expect(must(await h.open()).reviewerSession).toBe(SESSION);
+});
