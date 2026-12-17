@@ -12,9 +12,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add `@livespec/references` to `packages/changes/package.json` (`bun add` workspace dependency) and update `tests/repo/changes-entries.test.ts` to the five allowed runtime dependencies (contracts, references, store, kysely, valibot)
-- [ ] 2.2 `packages/changes/src/server/item-source.ts` `changeItemSource` over `change.*` events (state `not started`, `phase <id>`, `paused`, `merged`, `abandoned`; text = context summary; open flag), exported from the root entry; tests "Started change is indexed with its phase", "Not started and paused states", "Merged change is indexed closed" with the references projector on a test store
-- [ ] 2.3 Attach it in `apps/web/src/lib/server/composition/wire.ts` after `unitItemSource`; composition test "Change item source feeds the index"
+- [x] 2.1 Add `@livespec/references` to `packages/changes/package.json` (`bun add` workspace dependency) and update `tests/repo/changes-entries.test.ts` to the five allowed runtime dependencies (contracts, references, store, kysely, valibot)
+- [x] 2.2 `packages/changes/src/server/item-source.ts` `changeItemSource` over `change.*` events (state `not started`, `phase <id>`, `paused`, `merged`, `abandoned`; text = context summary; open flag), exported from the root entry; tests "Started change is indexed with its phase", "Not started and paused states", "Merged change is indexed closed" with the references projector on a test store
+- [x] 2.3 Attach it in `apps/web/src/lib/server/composition/wire.ts` after `unitItemSource`; composition test "Change item source feeds the index"
 
 ## 3. User redirect (`orchestrator`)
 
