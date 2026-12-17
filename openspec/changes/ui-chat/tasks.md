@@ -29,10 +29,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 4.1 `openOrReturn(stack, ref)` in `apps/web/src/lib/features/dialogs/domain/stack.ts` returning `{ kind: "none" | "close-above", index } | { kind: "open", stack }`; unit tests "Return closes the dialogs above", "Not in the stack opens on top", top is a no-op
-- [ ] 4.2 `DialogStackHook.openOrReturn(ref)` in `hooks/use-dialog-stack.svelte.ts` using `closeAbove`/`open`
-- [ ] 4.3 Optional `Related` component on `DialogKind` (`dialog-kind.ts`); `DialogFrame.svelte` renders it instead of `RelatedPanel`; the dev fixture kind gains a `Related` variant (`fixture-related`) for the Playwright check in group 9
-- [ ] 4.4 Dialog action registry (`registerDialogActions`, `features/dialogs/actions.ts`) rendered after the breadcrumb in `DialogFrame.svelte`, project actions hidden on pages without a project; pure `visibleActions(actions, projectId)` tested in `tests/web/dialogs/actions.test.ts`
+- [x] 4.1 `openOrReturn(stack, ref)` in `apps/web/src/lib/features/dialogs/domain/stack.ts` returning `{ kind: "none" | "close-above", index } | { kind: "open", stack }`; unit tests "Return closes the dialogs above", "Not in the stack opens on top", top is a no-op
+- [x] 4.2 `DialogStackHook.openOrReturn(ref)` in `hooks/use-dialog-stack.svelte.ts` using `closeAbove`/`open`
+- [x] 4.3 Optional `Related` component on `DialogKind` (`dialog-kind.ts`); `DialogFrame.svelte` renders it instead of `RelatedPanel`; the dev fixture kind gains a `Related` variant (`fixture-related`) for the Playwright check in group 9
+- [x] 4.4 Dialog action registry (`registerDialogActions`, `features/dialogs/actions.ts`) rendered after the breadcrumb in `DialogFrame.svelte`, project actions hidden on pages without a project; pure `visibleActions(actions, projectId)` tested in `tests/web/dialogs/actions.test.ts`
 
 ## 5. Shared reference chips (`ui-shell-dialogs`, `ui-specs-view`)
 
