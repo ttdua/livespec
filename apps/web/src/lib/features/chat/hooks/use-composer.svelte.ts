@@ -30,6 +30,10 @@ import {
 import { composerDraftSchema } from "../schemas/chat.schema.ts";
 import { chatMutations } from "./chat-mutations.ts";
 
+type HitsQuery =
+  | { readonly kind: "refs"; readonly query: ReturnType<typeof searchRefs> }
+  | { readonly kind: "forge"; readonly query: ReturnType<typeof searchForge> };
+
 export type Thread = { readonly kind: "change" | "shaping"; readonly id: string };
 export type ReplyTarget = { readonly messageId: string; readonly thread: Thread };
 
@@ -100,11 +104,21 @@ class ComposerState implements ComposerHook {
   #reply = $state<ReplyTarget | undefined>();
   #fresh = newKey();
   #prefilled = false;
+  /** The query of the open picker, derived so one proxy lives while it is shown: a proxy nobody holds is collected and its cache entry evicted. */
+  readonly #hits: HitsQuery | undefined;
 
   constructor(projectId: () => string, below: () => BelowDialog) {
     this.#projectId = projectId;
     this.#below = below;
     this.#draft = useDialogDraft(() => `chat:${projectId()}`, composerDraftSchema);
+    this.#hits = $derived.by(() => {
+      const trigger = this.#trigger;
+      if (trigger === undefined || this.#closed) return undefined;
+      const args = { projectId: this.#projectId(), text: trigger.query };
+      return trigger.char === "@"
+        ? { kind: "refs" as const, query: searchRefs(args) }
+        : { kind: "forge" as const, query: searchForge(args) };
+    });
     $effect(() => this.#prefill());
   }
 
@@ -159,18 +173,17 @@ class ComposerState implements ComposerHook {
   get picker(): PickerView | undefined {
     const trigger = this.#trigger;
     if (trigger === undefined || this.#closed) return undefined;
-    return { trigger, index: this.#index, ...this.#search(trigger) };
+    return { trigger, index: this.#index, ...this.#search() };
   }
 
-  /** The search of the open picker; reads a remote only while a trigger is open. */
-  #search(trigger: Trigger): Pick<PickerView, "loading" | "items" | "message"> {
-    const projectId = this.#projectId();
-    if (trigger.char === "@") {
-      const found = searchRefs({ projectId, text: trigger.query });
-      return { loading: !found.ready, items: refItems(found.current ?? []), message: undefined };
+  /** The search of the open picker; its query is held in `#hits`, see the constructor. */
+  #search(): Pick<PickerView, "loading" | "items" | "message"> {
+    const found = this.#hits;
+    if (found?.kind === "refs") {
+      const { query } = found;
+      return { loading: !query.ready, items: refItems(query.current ?? []), message: undefined };
     }
-    const found = searchForge({ projectId, text: trigger.query });
-    const result = found.current;
+    const result = found?.query.current;
     if (result === undefined) return { loading: true, items: [], message: undefined };
     if (!result.ok) return { loading: false, items: [], message: FORGE_NOT_CONNECTED };
     return { loading: false, items: forgeItems(result.items), message: undefined };
