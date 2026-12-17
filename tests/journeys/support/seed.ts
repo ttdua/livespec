@@ -195,3 +195,44 @@ export async function seedWaitingRequest(
 ): Promise<void> {
   await callFixture(browser, "seedWaitingRequest", row);
 }
+
+const seededChatSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededChat = v.InferOutput<typeof seededChatSchema>;
+
+/** What `seedChat` stores; see the dev fixture for the placeholders `text` may hold. */
+export type ChatSeed = {
+  repo?: string;
+  forge?: "unavailable";
+  changes?: {
+    name: string;
+    start?: boolean;
+    phase?: string;
+    abandon?: boolean;
+    merge?: boolean;
+  }[];
+  requests?: { change: string; ask: string; whyNow: string }[];
+  shapings?: { title: string }[];
+  forgeItems?: {
+    number: number;
+    kind: "issue" | "pull-request";
+    title: string;
+    state: "open" | "closed" | "merged";
+  }[];
+  messages: {
+    author: "user" | "orchestrator";
+    text: string;
+    widgets?: string[];
+    thread?: string;
+    routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
+    redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+  }[];
+};
+
+/** Seeds one chat (design D14): messages with routing, changes, requests, Shapings and forge items. */
+export async function seedChat(browser: Browser, chat: ChatSeed): Promise<SeededChat> {
+  return v.parse(seededChatSchema, await callFixture(browser, "seedChat", { ...chat }));
+}

@@ -39,6 +39,22 @@ export interface ForgeFixture {
     /** `gh` lists the accounts this many times, then none (the account vanished). */
     dropAfterListings?: number | undefined;
   }): void;
+  /**
+   * Adds one GitHub account without touching the others (unlike `seedAccounts`, which starts
+   * over); returns its ref. Seeding the same user twice is a no-op.
+   */
+  addAccount(user: string): AccountRef;
+  /** Places an issue or pull request at a fixed number on the repository (`owner/name`). */
+  seedItem(
+    ref: AccountRef,
+    repo: string,
+    item: {
+      number: number;
+      kind: "issue" | "pull-request";
+      title: string;
+      state: "open" | "closed" | "merged";
+    },
+  ): void;
   /** The scopes the account's token reports; unset → everything required. */
   setScopes(ref: AccountRef, scopes: readonly string[]): void;
   /** Every scope check of the connection fails with `code`; `undefined` clears it. */
@@ -55,6 +71,7 @@ type Account = { host: string; user: string; token: string };
 type State = {
   gh: FakeGhCli;
   tea: FakeTeaLogins;
+  ghAccounts: readonly { host: string; user: string }[];
   ghFailure: ForgeErrorCode | undefined;
   ghListings: number;
   dropAfterListings: number | undefined;
@@ -69,6 +86,7 @@ function freshState(): State {
   return {
     gh: new FakeGhCli(),
     tea: new FakeTeaLogins(),
+    ghAccounts: [],
     ghFailure: undefined,
     ghListings: 0,
     dropAfterListings: undefined,
@@ -133,6 +151,36 @@ function scopeChecks(get: () => State, counters: FixtureCounters) {
   return { githubScopes, giteaProbe };
 }
 
+/** The forge whose item listings and searches are counted as `forgeLists`. */
+function countingForge(forge: InMemoryForge, counters: FixtureCounters): ForgePort {
+  return {
+    listRepositories: () => forge.listRepositories(),
+    listOpenIssues: (repo) => forge.listOpenIssues(repo),
+    searchIssues: (repo, text) => forge.searchIssues(repo, text),
+    listOpenItems(repo) {
+      counters.count("forgeLists");
+      return forge.listOpenItems(repo);
+    },
+    searchItems(repo, text) {
+      counters.count("forgeLists");
+      return forge.searchItems(repo, text);
+    },
+    getIssue: (repo, n) => forge.getIssue(repo, n),
+    createIssue: (repo, issue) => forge.createIssue(repo, issue),
+    ensureLabel: (repo, label) => forge.ensureLabel(repo, label),
+    addLabels: (repo, n, labels) => forge.addLabels(repo, n, labels),
+    removeLabel: (repo, n, label) => forge.removeLabel(repo, n, label),
+    comment: (repo, n, body) => forge.comment(repo, n, body),
+    closeIssue: (repo, n) => forge.closeIssue(repo, n),
+    createPullRequest: (repo, pr) => forge.createPullRequest(repo, pr),
+    updatePullRequest: (repo, n, patch) => forge.updatePullRequest(repo, n, patch),
+    getPullRequest: (repo, n) => forge.getPullRequest(repo, n),
+    closePullRequest: (repo, n) => forge.closePullRequest(repo, n),
+    getChecks: (repo, n) => forge.getChecks(repo, n),
+    squashMerge: (repo, n, opts) => forge.squashMerge(repo, n, opts),
+  };
+}
+
 function factories(forgeOf: (ref: AccountRef) => ForgePort) {
   const make = (kind: Connection["forge"]) => ({
     forConnection(c: Connection) {
@@ -178,7 +226,8 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
     s.scopes.clear();
     s.checkFailures.clear();
     s.gh = new FakeGhCli();
-    s.gh.setAccounts(a.github.map((user) => ({ host: GITHUB_HOST, user })));
+    s.ghAccounts = a.github.map((user) => ({ host: GITHUB_HOST, user }));
+    s.gh.setAccounts(s.ghAccounts);
     s.ghFailure = a.ghFails;
     s.dropAfterListings = a.dropAfterListings;
     if (s.ghFailure !== undefined) s.gh.failList(s.ghFailure);
@@ -198,8 +247,25 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
 
   return {
     adapters,
-    factories: factories(forgeOf),
+    factories: factories((ref) => countingForge(forgeOf(ref), counters)),
     seedAccounts,
+    addAccount(user) {
+      const ref = githubRef(user);
+      const s = state;
+      if (s.accounts.has(ref)) return ref;
+      s.ghAccounts = [...s.ghAccounts, { host: GITHUB_HOST, user }];
+      s.gh.setAccounts(s.ghAccounts);
+      s.gh.setToken(GITHUB_HOST, user, `tok-${user}`);
+      s.accounts.set(ref, { host: GITHUB_HOST, user, token: `tok-${user}` });
+      s.refByToken.set(`tok-${user}`, ref);
+      return ref;
+    },
+    seedItem(ref, repo, item) {
+      const account = state.accounts.get(ref);
+      if (account === undefined) throw new Error(`no seeded account ${ref}`);
+      const [owner = "", name = ""] = repo.split("/");
+      forgeOf(ref).seedItem({ host: account.host, owner, name }, item);
+    },
     setScopes: (ref, scopes) => void state.scopes.set(ref, scopes),
     failCheck(ref, code) {
       if (code === undefined) state.checkFailures.delete(ref);

@@ -21,6 +21,7 @@ import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
 import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
+import { chatCounters, type ChatCounter } from "./chat-counters.ts";
 import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
 import { createFixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
@@ -66,6 +67,8 @@ export type Handles = {
   signals: FixtureSignals;
   gates: FixtureGates;
   board: { current?: CountingBoard };
+  /** Chat read counters (`decorateChatService`, `decorateReferenceSearch`). */
+  chat: ChatCounter;
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -106,6 +109,7 @@ function createHandles(): Handles {
     ),
     gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
     board: {},
+    chat: chatCounters(),
   };
 }
 
@@ -195,6 +199,8 @@ export function devFixtureAdapters(
       handles.board.current = countingBoard(service);
       return handles.board.current;
     },
+    decorateChatService: handles.chat.decorateChatService,
+    decorateReferenceSearch: handles.chat.decorateReferenceSearch,
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,
     decorateSettingsServices: settingsCounter.decorators,

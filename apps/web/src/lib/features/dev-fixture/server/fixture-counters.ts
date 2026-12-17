@@ -5,6 +5,8 @@ export type FixtureCounts = {
   scopeChecks: number;
   tokenReads: number;
   projectLists: number;
+  /** `listOpenItems` and `searchItems` calls on the fixture forges. */
+  forgeLists: number;
 };
 
 export interface FixtureCounters {
@@ -17,7 +19,13 @@ export interface FixtureCounters {
 
 /** Call counters the e2e checks read to prove how often the app reaches a collaborator. */
 export function createFixtureCounters(): FixtureCounters {
-  const counts: FixtureCounts = { ghCalls: 0, scopeChecks: 0, tokenReads: 0, projectLists: 0 };
+  const counts: FixtureCounts = {
+    ghCalls: 0,
+    scopeChecks: 0,
+    tokenReads: 0,
+    projectLists: 0,
+    forgeLists: 0,
+  };
   return {
     count(name) {
       counts[name] += 1;
@@ -28,6 +36,7 @@ export function createFixtureCounters(): FixtureCounters {
       counts.scopeChecks = 0;
       counts.tokenReads = 0;
       counts.projectLists = 0;
+      counts.forgeLists = 0;
     },
     wrapProjects(service) {
       return {

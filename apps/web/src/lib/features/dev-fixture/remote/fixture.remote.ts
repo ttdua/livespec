@@ -22,12 +22,25 @@ import {
   ConnectionsViewToken,
   DurableDocsToken,
   BrowserFeedsToken,
+  ChatVersionsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
   ProjectsToken,
+  OrchestratorToken,
   RepositorySearchToken,
+  RequestsToken,
+  RoutingLogToken,
+  UserAnswersToken,
 } from "#lib/server/composition/tokens.ts";
+import {
+  chatAnswerRequestSchema,
+  chatMergeChangeSchema,
+  chatOpenRequestSchema,
+  chatPostSchema,
+  chatRouteSchema,
+  seedChatSchema,
+} from "../schemas/chat-seed.ts";
 import {
   addBoardChangeSchema,
   seedBoardSchema,
@@ -43,6 +56,9 @@ import {
 } from "../schemas/seed.ts";
 import { seedBoardScenario } from "../server/board-seed.ts";
 import { boardSeedPorts } from "../server/board-seed-ports.ts";
+import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
+import { openQuestion, seedChatOn } from "../server/chat-seed.ts";
+import { chatSeedPorts } from "../server/chat-seed-ports.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
@@ -272,6 +288,114 @@ export const addBoardChange = command(addBoardChangeSchema, async ({ projectId, 
   );
   if (!created.ok) throw new Error(created.error.message);
   return created.value.id;
+});
+
+/** Seeds one chat (design D14); returns the project id and the ids by name. */
+export const seedChat = command(seedChatSchema, async (input) => {
+  const handles = requireFixtures();
+  const seeded = await seedChatOn(chatSeedPorts(getRequestEvent().locals.scope, handles), input);
+  return { projectId: seeded.projectId, ids: seeded.ids };
+});
+
+/** Posts one more message, like a user or the orchestrator would; returns its id. */
+export const chatPost = command(chatPostSchema, async ({ projectId, author, text }) => {
+  requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const orchestrator = scope.resolve(OrchestratorToken);
+  const input = {
+    projectId: projectIdOf(projectId),
+    text,
+    key: `chat:live:${scope.resolve(IdGeneratorToken).next("event")}`,
+  };
+  const posted =
+    author === "user"
+      ? await orchestrator.postUserMessage(input)
+      : await orchestrator.postOrchestratorMessage(input);
+  return unwrap(posted).id;
+});
+
+/** Records the routing of a user message, as the orchestrator's `route_message` would. */
+export const chatRoute = command(chatRouteSchema, async (input) => {
+  requireFixtures();
+  const routed = await getRequestEvent()
+    .locals.scope.resolve(RoutingLogToken)
+    .record({
+      projectId: projectIdOf(input.projectId),
+      messageId: input.messageId,
+      routing: { decision: input.decision },
+      reason: "routed by the fixture",
+      evidence: ["fixture"],
+    });
+  if (!routed.ok && routed.error.code !== "already-routed") throw new Error(routed.error.message);
+});
+
+/** Answers a waiting request with its first option. */
+export const chatAnswerRequest = command(chatAnswerRequestSchema, async (input) => {
+  requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  const view = unwrap(await scope.resolve(RequestsToken).get(requestId.value));
+  const [option] = view.content.options;
+  if (option === undefined) throw new Error("the request has no option");
+  unwrap(
+    await scope
+      .resolve(UserAnswersToken)
+      .answer(requestId.value, { optionId: option.id, contentVersion: view.contentVersion }),
+  );
+});
+
+/** Opens a question about the named change (starting it first); returns the request id. */
+export const chatOpenRequest = command(chatOpenRequestSchema, async (input) => {
+  const handles = requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const projectId = projectIdOf(input.projectId);
+  const row = (await scope.resolve(ChangesToken).listChanges(projectId)).find(
+    (c) => c.name === input.change,
+  );
+  if (row === undefined) throw new Error(`no change named ${input.change}`);
+  const ports = chatSeedPorts(scope, handles);
+  const opened = await openQuestion(ports, projectId, row.id, {
+    ask: `Question about ${input.change}`,
+    whyNow: "Opened by the fixture",
+    key: `chat:open:${scope.resolve(IdGeneratorToken).next("request")}`,
+  });
+  return opened.id;
+});
+
+/** Merges the change (walking it through its phases), so a later redirect to it is refused. */
+export const chatMergeChange = command(chatMergeChangeSchema, async (input) => {
+  const handles = requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const changeId = parseId("change", input.changeId);
+  if (!changeId.ok) error(400, "Bad change id");
+  const ports = chatSeedPorts(scope, handles);
+  await mergeChange(
+    { ports: ports.steps, projectId: projectIdOf(input.projectId), scenario: "chat" },
+    changeId.value,
+  );
+});
+
+/**
+ * Chat reads since the last reset: messages, reference resolutions and related reads, forge item
+ * listings, and the version counters' total (it stops growing once no stream is open).
+ */
+export const chatCalls = command(async () => {
+  const handles = requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const projects = await scope.resolve(ProjectsToken).list();
+  const counters = scope.resolve(ChatVersionsToken);
+  const versions = projects
+    .map((p) => counters.current(p.id))
+    .reduce((sum, v) => sum + v.latest + v.routing + v.items, 0);
+  const { listMessages, resolveMany, related } = handles.chat.calls();
+  return {
+    listMessages,
+    resolveMany,
+    related,
+    forgeLists: handles.counters.snapshot().forgeLists,
+    versions,
+  };
 });
 
 export const boardCalls = command(async () => {

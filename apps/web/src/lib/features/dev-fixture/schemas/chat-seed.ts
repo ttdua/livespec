@@ -1,0 +1,90 @@
+import {
+  array,
+  boolean,
+  integer,
+  literal,
+  maxLength,
+  maxValue,
+  minLength,
+  minValue,
+  number,
+  object,
+  optional,
+  picklist,
+  pipe,
+  record,
+  regex,
+  string,
+} from "valibot";
+
+const slug = pipe(string(), regex(/^[a-z0-9]+(-[a-z0-9]+)*$/), maxLength(60));
+const line = pipe(string(), minLength(1), maxLength(500));
+const id = pipe(string(), minLength(1), maxLength(64));
+const decision = picklist(["reply", "command", "attach", "shape"]);
+const route = object({ decision, change: optional(slug) });
+
+const message = object({
+  author: picklist(["user", "orchestrator"]),
+  /** May hold `{change:<name>}` and `{request:<ask>}`, which become chips. */
+  text: pipe(string(), minLength(1), maxLength(2000)),
+  widgets: optional(pipe(array(pipe(string(), maxLength(200))), maxLength(10))),
+  /** `change:<name>` or `shaping:<title>` of a seeded one. */
+  thread: optional(pipe(string(), maxLength(200))),
+  routing: optional(route),
+  redirects: optional(pipe(array(route), maxLength(10))),
+});
+
+export const seedChatSchema = object({
+  repo: optional(slug),
+  /** `unavailable` keeps the project's connection unset-like (`conn-1`): the forge answers `unavailable`. */
+  forge: optional(literal("unavailable")),
+  changes: optional(
+    pipe(
+      array(
+        object({
+          name: slug,
+          start: optional(boolean()),
+          phase: optional(slug),
+          abandon: optional(boolean()),
+          merge: optional(boolean()),
+        }),
+      ),
+      maxLength(20),
+    ),
+  ),
+  requests: optional(pipe(array(object({ change: slug, ask: line, whyNow: line })), maxLength(20))),
+  shapings: optional(pipe(array(object({ title: line })), maxLength(5))),
+  forgeItems: optional(
+    pipe(
+      array(
+        object({
+          number: pipe(number(), integer(), minValue(1), maxValue(100_000)),
+          kind: picklist(["issue", "pull-request"]),
+          title: line,
+          state: picklist(["open", "closed", "merged"]),
+        }),
+      ),
+      maxLength(100),
+    ),
+  ),
+  messages: pipe(array(message), maxLength(200)),
+});
+
+export const chatPostSchema = object({
+  projectId: id,
+  author: picklist(["user", "orchestrator"]),
+  text: pipe(string(), minLength(1), maxLength(2000)),
+});
+
+export const chatRouteSchema = object({
+  projectId: id,
+  messageId: id,
+  decision: picklist(["reply", "command", "shape"]),
+});
+
+export const chatAnswerRequestSchema = object({ projectId: id, requestId: id });
+export const chatOpenRequestSchema = object({ projectId: id, change: slug });
+export const chatMergeChangeSchema = object({ projectId: id, changeId: id });
+
+/** What `seedChat` returns: the project, and the ids by name (`message-<n>` for the messages). */
+export const seededChatSchema = object({ projectId: string(), ids: record(string(), string()) });
