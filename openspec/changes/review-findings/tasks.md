@@ -63,11 +63,11 @@ Blocked by: 6
 
 Blocked by: 6
 
-- [ ] 8.1 `listFindings(changeId)` with a fixed number of queries
-- [ ] 8.2 `listDeferredFindings(projectId)` with live target state, Shaping-created changes and `handoff-lost`
-- [ ] 8.3 `incomingFindings(changeId)`
-- [ ] 8.4 Adapters: `PhaseExitCheck` (source `reviews`), `ReviewFindings.ofPhase` (all iterations, open `round:` entries), `UnitReviews.ofChange`
-- [ ] 8.5 `finding` item source on `reviews.changed`, upserting only changed items
+- [x] 8.1 `listFindings(changeId)` with a fixed number of queries
+- [x] 8.2 `listDeferredFindings(projectId)` with live target state, Shaping-created changes and `handoff-lost`
+- [x] 8.3 `incomingFindings(changeId)`
+- [x] 8.4 Adapters: `PhaseExitCheck` (source `reviews`), `ReviewFindings.ofPhase` (all iterations, open `round:` entries), `UnitReviews.ofChange`
+- [x] 8.5 `finding` item source on `reviews.changed`, upserting only changed items
 
 ## 9. Composition root wiring
 
