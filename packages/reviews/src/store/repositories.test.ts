@@ -49,12 +49,18 @@ describe("sqlite specifics", () => {
       await repo.insertRound(round);
       await repo.insertFindings([findingOf("f1", round)]);
       if (kind === "finding") {
-        await store.db.updateTable("review_finding").set({ [column]: "bogus" }).execute();
+        await store.db
+          .updateTable("review_finding")
+          .set({ [column]: "bogus" })
+          .execute();
         await expect(repo.getFinding(idOf("finding", "f1"))).rejects.toThrow(
           `corrupt review finding f1: ${message}`,
         );
       } else {
-        await store.db.updateTable("review_round").set({ [column]: 1.5 }).execute();
+        await store.db
+          .updateTable("review_round")
+          .set({ [column]: 1.5 })
+          .execute();
         await expect(repo.getRound(round.id)).rejects.toThrow(
           `corrupt review round r1: ${message}`,
         );

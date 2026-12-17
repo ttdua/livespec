@@ -158,9 +158,7 @@ type OpenFacts = {
 };
 
 type Raise = Extract<OpenDecision, { kind: "raise-stuck" }> & { subject: string };
-type Opened =
-  | { kind: "opened"; round: Round }
-  | { kind: "raise"; raise: Raise; facts: OpenFacts };
+type Opened = { kind: "opened"; round: Round } | { kind: "raise"; raise: Raise; facts: OpenFacts };
 
 const sameBudget = (a: RoundBudget, b: RoundBudget): boolean =>
   a.budgetFrom === b.budgetFrom && a.attempt === b.attempt && a.stuckRequestId === b.stuckRequestId;

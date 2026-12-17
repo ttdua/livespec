@@ -23,7 +23,7 @@ describe("parseId", () => {
       // Type-level: each parsed value is assignable to its own brand.
       const reviewId: ReviewId = review.value;
       const findingId: FindingId = finding.value;
-      expect([reviewId, findingId]).toEqual(["review-1", "finding-1"]);
+      expect([String(reviewId), String(findingId)]).toEqual(["review-1", "finding-1"]);
     }
   });
 

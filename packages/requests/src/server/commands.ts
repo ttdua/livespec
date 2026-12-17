@@ -175,8 +175,8 @@ export async function withdraw(
   const ran = await runCommand(deps, span, id, {
     gather: noFacts,
     decide: (r, _facts, f) => {
-      const open = requireOpen(r);
-      return open.ok ? decideWithdraw(r, reason, f) : open;
+      const state = requireOpen(r);
+      return state.ok ? decideWithdraw(r, reason, f) : state;
     },
   });
   return ran.ok ? ok(ran.value.outcome.request) : ran;
