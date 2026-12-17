@@ -176,6 +176,7 @@ describe("Main session", () => {
     );
     h.inputs.enqueue = enqueue;
     must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs.filter((i) => i.key === `change:${change.id}:context`)).toHaveLength(1);
     expect(h.inputs.inputs.map((i) => i.key)).toEqual([
       `change:${change.id}:context`,
       `change:${change.id}:phase:define:1`,
@@ -288,6 +289,26 @@ describe("Incoming findings", () => {
     const change = await create(h, "x");
     must(await h.service.start(change.id, "user"));
     expect(contextOf(h, change.id)).not.toContain("Incoming findings");
+  });
+
+  test("a failing incoming read keeps Start committed and is retried", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    const of = h.incoming.of.bind(h.incoming);
+    h.incoming.of = async () => {
+      throw new Error("reviews gone");
+    };
+    const afterStart = must(await h.service.start(change.id, "user"));
+    expect(afterStart.state).toMatchObject({ stage: "started" });
+    expect(h.logger.logs.filter((l) => l.level === "warn").map((l) => l.fields)).toContainEqual(
+      expect.objectContaining({ call: "IncomingFindings.of", code: "incoming-threw" }),
+    );
+    h.incoming.of = of;
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      `change:${change.id}:context`,
+      `change:${change.id}:phase:define:1`,
+    ]);
   });
 
   test("ensureMainSession after a failed open delivers them", async () => {
