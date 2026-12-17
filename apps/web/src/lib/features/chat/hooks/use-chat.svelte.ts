@@ -9,6 +9,7 @@ import {
 import type { RedirectChoice } from "../domain/redirect.ts";
 import type { ChatVersions, RelatedView } from "../domain/views.ts";
 import { getRelated, redirectMessage, watchChat } from "../remote/chat.remote.ts";
+import { chatMutations } from "./chat-mutations.ts";
 import { useChatPages, type ChatPages } from "./use-chat-pages.svelte.ts";
 
 export interface ChatHook {
@@ -51,7 +52,10 @@ class ChatState implements ChatHook {
       const previous = this.#seen;
       this.#seen = versions;
       // The first value only says where the counters stand: the reads that ran with it are current.
-      if (previous !== undefined) this.#refreshChanged(previous, versions);
+      // A mutation's own response carries the refreshed page and the reconnected versions.
+      if (previous !== undefined && !chatMutations.covered(this.#id())) {
+        this.#refreshChanged(previous, versions);
+      }
     });
   }
 
@@ -81,9 +85,11 @@ class ChatState implements ChatHook {
       .pagesHolding(messageId)
       .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
     try {
-      await redirectMessage({ projectId, messageId, target: choice }).updates(
-        ...overrides,
-        watchChat(projectId),
+      await chatMutations.run(projectId, () =>
+        redirectMessage({ projectId, messageId, target: choice }).updates(
+          ...overrides,
+          watchChat(projectId),
+        ),
       );
     } catch (cause) {
       this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
