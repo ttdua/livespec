@@ -240,6 +240,23 @@ describe("units composition", () => {
     }
   }, 10_000);
 
+  test("Change item source feeds the index", async () => {
+    const w = await setup();
+    try {
+      const created = await w.app
+        .resolve(ChangesToken)
+        .create(
+          { projectId: w.projectId, base: "per-ip-cap", context: { summary: "Cap per IP" } },
+          "user",
+        );
+      if (!created.ok) throw new Error(created.error.code);
+      const found = await w.app.resolve(ReferenceSearchToken).search(w.projectId, "per-ip");
+      expect(found.map((r) => [r.kind, r.title])).toEqual([["change", "per-ip-cap"]]);
+    } finally {
+      await w.dispose();
+    }
+  }, 10_000);
+
   test("Green on base fails the plan check", async () => {
     const w = await setup();
     try {

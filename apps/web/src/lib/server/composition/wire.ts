@@ -2,6 +2,7 @@ import {
   createChangeHolderSource,
   createChangesService,
   sqliteChangeRepositories,
+  changeItemSource,
   type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
@@ -309,7 +310,7 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, unitItemSource, ...(a.referenceSources ?? [])],
+      [requestItemSource, unitItemSource, changeItemSource, ...(a.referenceSources ?? [])],
       (index) => index,
     ),
     createUsageFactsProjector(),
