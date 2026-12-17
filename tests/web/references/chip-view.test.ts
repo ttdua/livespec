@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   chipView,
   forgeChipView,
+  forgeNumber,
 } from "../../../apps/web/src/lib/features/references/domain/chip-view.ts";
 
 describe("chipView", () => {
@@ -55,7 +56,7 @@ describe("forgeChipView", () => {
           state: "open",
           url,
         },
-        30,
+        "30",
         "pull-request",
       ),
     ).toEqual({
@@ -70,7 +71,7 @@ describe("forgeChipView", () => {
     const view = forgeChipView(
       "#7 Old bug",
       { status: "not-open", number: 7, kind: "issue", url },
-      7,
+      "7",
       "issue",
     );
     expect(view).toMatchObject({
@@ -84,12 +85,23 @@ describe("forgeChipView", () => {
     const view = forgeChipView(
       "#12 Bug",
       { status: "unavailable", number: 12, kind: "issue", url },
-      12,
+      "12",
       "issue",
     );
     expect(view).toMatchObject({ title: "Bug", state: "", href: url });
   });
   test("unresolved has no link", () => {
-    expect(forgeChipView("#12 Bug", undefined, 12, "issue").href).toBeUndefined();
+    expect(forgeChipView("#12 Bug", undefined, "12", "issue").href).toBeUndefined();
+  });
+});
+
+describe("forgeNumber", () => {
+  test("accepts a positive integer id", () => {
+    expect(forgeNumber("30")).toBe(30);
+  });
+  test("rejects ids that are not a positive integer", () => {
+    for (const id of ["", "abc", "0", "-3", "1.5", "NaN"]) {
+      expect(forgeNumber(id)).toBeUndefined();
+    }
   });
 });

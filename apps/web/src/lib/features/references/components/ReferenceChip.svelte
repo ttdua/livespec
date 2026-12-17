@@ -16,7 +16,11 @@
   const chip = useReferenceChip(() => ({ projectId, label, reference }));
   const forge = $derived(reference.kind === "issue" || reference.kind === "pull-request");
   const chipClass =
-    "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 align-baseline text-sm";
+    "group relative inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 align-baseline text-sm";
+  const tipClass =
+    "absolute bottom-full left-0 z-10 mb-1 max-w-xs truncate rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md";
+  const tipId = $props.id();
+  let open = $state(false);
 </script>
 
 <svelte:boundary>
@@ -34,17 +38,37 @@
     <button
       type="button"
       class={[chipClass, "hover:bg-muted"]}
-      title={view.path}
+      aria-describedby={view.path === undefined ? undefined : tipId}
       onclick={() => {
         if (chip.dialog !== undefined) dialogs.open(chip.dialog);
       }}
     >
       {@render livespecParts(view)}
+      {@render pathTip(view.path, true)}
     </button>
   {:else}
-    <span class={chipClass} title={view.path} role="link" aria-disabled="true" tabindex="0">
+    <button
+      type="button"
+      class={[chipClass, "hover:bg-muted"]}
+      aria-expanded={open}
+      aria-controls={tipId}
+      aria-describedby={tipId}
+      onclick={() => (open = !open)}
+    >
       {@render livespecParts(view)}
-    </span>
+      {@render pathTip(view.path ?? label, true)}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet pathTip(text: string | undefined, hoverable: boolean)}
+  {#if text !== undefined}
+    <span
+      id={tipId}
+      role="tooltip"
+      class={[tipClass, open ? "block" : "hidden", hoverable && "group-hover:block group-focus-visible:block"]}
+      >{text}</span
+    >
   {/if}
 {/snippet}
 
@@ -66,9 +90,16 @@
       {@render forgeParts(view)}
     </a>
   {:else}
-    <span class={chipClass} role="link" aria-disabled="true" tabindex="0">
+    <button
+      type="button"
+      class={[chipClass, "hover:bg-muted"]}
+      aria-expanded={open}
+      aria-controls={tipId}
+      onclick={() => (open = !open)}
+    >
       {@render forgeParts(view)}
-    </span>
+      {@render pathTip(label, false)}
+    </button>
   {/if}
 {/snippet}
 

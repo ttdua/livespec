@@ -49,6 +49,7 @@ function indexesByProject(args: readonly { projectId: string }[]): Map<string, n
   return groups;
 }
 
+/** The project, `undefined` when it does not exist; other read failures throw. */
 async function projectOf(
   projects: Pick<ProjectService, "get">,
   raw: string,
@@ -56,7 +57,10 @@ async function projectOf(
   const id = parseId("project", raw);
   if (!id.ok) return undefined;
   const found = await projects.get(id.value);
-  return found.ok ? found.value : undefined;
+  if (found.ok) return found.value;
+  const code: string = found.error.code;
+  if (code === "project-not-found") return undefined;
+  throw new Error(`project read failed: ${code}`);
 }
 
 type Parsed = { index: number; ref: Reference };

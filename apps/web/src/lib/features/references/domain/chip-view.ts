@@ -35,8 +35,14 @@ export type ForgeChipView = {
   href: string | undefined;
 };
 
+/** The forge item number of a reference id, or `undefined` when the id is not a positive integer. */
+export function forgeNumber(id: string): number | undefined {
+  const n = Number(id);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
 /** A stored label `#<n> <title>` shows its title after the number. */
-function titleOf(label: string, number: number): string {
+function titleOf(label: string, number: string): string {
   const prefix = `#${number} `;
   return label.startsWith(prefix) ? label.slice(prefix.length) : label;
 }
@@ -44,7 +50,7 @@ function titleOf(label: string, number: number): string {
 export function forgeChipView(
   label: string,
   view: ForgeItemView | undefined,
-  number: number,
+  number: string,
   kind: "issue" | "pull-request",
 ): ForgeChipView {
   const base = { number: `#${number}`, kindLabel: kind === "issue" ? "issue" : "PR" } as const;

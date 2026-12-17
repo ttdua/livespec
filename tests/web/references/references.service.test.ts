@@ -131,3 +131,19 @@ describe("resolveForgeItems", () => {
     );
   });
 });
+
+describe("project read errors", () => {
+  test("a non-missing project error propagates instead of reading as unknown", async () => {
+    const service = createReferencesService({
+      search: { resolveMany: async () => [] },
+      projects: {
+        get: async () => err(domainError("unavailable", "db down") as never),
+      },
+      forge: { forProject: async () => err(domainError("unavailable", "down")) },
+    });
+    await expect(service.resolveRefs([ref("p1", "a")])).rejects.toThrow("unavailable");
+    await expect(
+      service.resolveForgeItems([{ projectId: "p1", kind: "issue", number: 1 }]),
+    ).rejects.toThrow("unavailable");
+  });
+});

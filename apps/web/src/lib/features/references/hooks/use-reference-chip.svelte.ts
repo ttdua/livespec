@@ -2,7 +2,13 @@ import { parseId } from "@livespec/contracts";
 import { formatReference, type Reference } from "@livespec/references";
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 import { dialogKind } from "#lib/features/dialogs/index.ts";
-import { chipView, forgeChipView, type ChipView, type ForgeChipView } from "../domain/chip-view.ts";
+import {
+  chipView,
+  forgeChipView,
+  forgeNumber,
+  type ChipView,
+  type ForgeChipView,
+} from "../domain/chip-view.ts";
 import { dialogOf } from "../domain/dialog-of.ts";
 import { resolveForgeItem, resolveRef } from "../remote/references.remote.ts";
 
@@ -17,6 +23,7 @@ export interface ReferenceChipView {
   readonly dialog: DialogRef | undefined;
 }
 
+/** The getters `livespec` and `forge` each read `input()` and queue a batch call: the component must read each once per render. */
 export function useReferenceChip(input: () => ChipInput): ReferenceChipView {
   const dialog = (): DialogRef | undefined => {
     const { projectId, reference } = input();
@@ -35,9 +42,11 @@ export function useReferenceChip(input: () => ChipInput): ReferenceChipView {
     get forge() {
       const { projectId, label, reference } = input();
       const kind = reference.kind === "pull-request" ? "pull-request" : "issue";
-      const number = Number(reference.id);
+      const number = forgeNumber(reference.id);
+      if (number === undefined)
+        return Promise.resolve(forgeChipView(label, undefined, reference.id, kind));
       return resolveForgeItem({ projectId, kind, number }).then((view) =>
-        forgeChipView(label, view, number, kind),
+        forgeChipView(label, view, String(number), kind),
       );
     },
     get dialog() {
