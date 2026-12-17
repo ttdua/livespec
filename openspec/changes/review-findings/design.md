@@ -187,6 +187,11 @@ What already exists:
 - `review.finished` is published by `completeReview` with the ids from the round: `unitId` only for unit subjects, `persona` when set, and `findings` as the count recorded in the round.
 - The catalog grows from 47 to 48 types.
 
+### D14. Input limits and answer retries (added in apply, user-approved)
+- The batch commands are the MCP-facing boundary: at most 100 items per call (`batch-too-large`), field length caps, and stricter path checks (no `\`, `//` or NUL). `closeFindings` gathers git evidence sequentially, so one call cannot fan out unbounded git processes.
+- A failed answer application is retried up to 3 times and logged. If it still fails, `resumeDecisions` runs again on every effects dispatcher run as well as at start, so a user's answer never waits for a restart.
+- A deferred finding whose target is no longer known is listed as `handoff-lost` instead of being dropped.
+
 ### D13. Observability and composition
 - Commands use `traced(tracer, "reviews.<command>", { change.id, ... })`.
 - Reads use `tracer.span`.

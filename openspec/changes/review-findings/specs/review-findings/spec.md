@@ -133,7 +133,7 @@ Every stored finding SHALL carry a routing proposal from a pure function of the 
 - **THEN** the result is `decision-pending`
 
 ### Requirement: Applying a finding decision
-When a finding decision request is answered, the service SHALL apply the option: `fix-here` SHALL record the user's choice and set its routing proposal to `reopen-unit` when its file is in a unit's files and `fix-here` otherwise, and the finding stays open until it is closed `fixed` (the fix work itself belongs to the fix loop); `skip` SHALL close the finding `rejected` with the user's notes as the reason; `new-change` SHALL create, through the `FollowUpWork` port with key `finding:<finding id>`, a not-started change with the proposed name, `dependsOn` the finding's change while it is open or `followUpOf` it once closed, and a context package whose summary holds the finding's title and both reasons and whose references hold the finding reference `ref:finding/<finding id>@<item version>` (the finding itself reaches it as an incoming finding), then close the finding `new-change` with that change; `shaping` SHALL open, with the same key, a Shaping with the proposed title and a `reference` source with that finding reference carrying the finding text, then close the finding `needs-shaping` with that Shaping. Every disposition reason SHALL hold the agent's reason and the user's notes when given. The answer SHALL be recorded on the finding in one transaction that also enqueues an outbox effect to create the change or Shaping and record the disposition, retried by the effects dispatcher until it succeeds. The effect SHALL re-read the finding first and create nothing when it is already closed. An answer to a decision whose finding is already closed SHALL be recorded and change nothing else. A withdrawn request SHALL clear the pending decision and leave the finding open. At app start, `resumeDecisions` SHALL record every answered decision the event handler missed, read through the `FindingDecisions` port; applying twice MUST create nothing new.
+When a finding decision request is answered, the service SHALL apply the option: `fix-here` SHALL record the user's choice and set its routing proposal to `reopen-unit` when its file is in a unit's files and `fix-here` otherwise, and the finding stays open until it is closed `fixed` (the fix work itself belongs to the fix loop); `skip` SHALL close the finding `rejected` with the user's notes as the reason; `new-change` SHALL create, through the `FollowUpWork` port with key `finding:<finding id>`, a not-started change with the proposed name, `dependsOn` the finding's change while it is open or `followUpOf` it once closed, and a context package whose summary holds the finding's title and both reasons and whose references hold the finding reference `ref:finding/<finding id>@<item version>` (the finding itself reaches it as an incoming finding), then close the finding `new-change` with that change; `shaping` SHALL open, with the same key, a Shaping with the proposed title and a `reference` source with that finding reference carrying the finding text, then close the finding `needs-shaping` with that Shaping. Every disposition reason SHALL hold the agent's reason and the user's notes when given. The answer SHALL be recorded on the finding in one transaction that also enqueues an outbox effect to create the change or Shaping and record the disposition, retried by the effects dispatcher until it succeeds. The effect SHALL re-read the finding first and create nothing when it is already closed. An answer to a decision whose finding is already closed SHALL be recorded and change nothing else. A withdrawn request SHALL clear the pending decision and leave the finding open. When applying an answer fails, the handler SHALL retry it up to 3 times and log the failure; an answer still not applied SHALL be applied by `resumeDecisions`, which runs at app start and again whenever the effects dispatcher runs, recording every answered decision the event handler missed, read through the `FindingDecisions` port; applying twice MUST create nothing new.
 
 #### Scenario: New change from the user's choice
 - **WHEN** the user answers `new-change` on the decision for `f1` of open change `c1`
@@ -154,6 +154,10 @@ When a finding decision request is answered, the service SHALL apply the option:
 #### Scenario: A failed creation is retried
 - **WHEN** the follow-up fake answers `unavailable` for the Shaping of an answered decision once, then succeeds
 - **THEN** `f1` stays open after the failure and is closed `needs-shaping` after the retry
+
+#### Scenario: A failed answer is applied without a restart
+- **WHEN** applying the `skip` answer of `f1` fails four times in the event handler, and the effects dispatcher then runs
+- **THEN** `f1` is closed `rejected` with the user's notes, and a warning naming `f1` was logged
 
 #### Scenario: Withdrawal leaves the finding open
 - **WHEN** the decision request of `f1` is withdrawn
@@ -242,7 +246,7 @@ The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ra
 - **THEN** `listFindings` returns both rounds and the three findings with their verdicts and rebuttals, using the same number of queries as for a change with one finding, and an unknown change returns an empty list
 
 ### Requirement: Deferred findings read
-`listDeferredFindings(projectId)` SHALL return every finding of the project closed `moved-to-change`, `new-change` or `needs-shaping` whose target work is not finished, each with its origin change, title, severity, reason and target, and the target's current state read live through the `ChangeFacts` and `ShapingFacts` ports (for a change: name, stage, derived status, phase and priority; for a Shaping: title and derived status, and after approval the changes it created). A finding SHALL be listed until its target change is merged, or, for a Shaping, until every change it created is closed and at least one is merged. It SHALL be flagged `handoff-lost` when the target change is abandoned, the Shaping is declined, or every change the approved Shaping created is abandoned. The read MUST use a fixed number of queries and one call per facts port.
+`listDeferredFindings(projectId)` SHALL return every finding of the project closed `moved-to-change`, `new-change` or `needs-shaping` whose target work is not finished, each with its origin change, title, severity, reason and target, and the target's current state read live through the `ChangeFacts` and `ShapingFacts` ports (for a change: name, stage, derived status, phase and priority; for a Shaping: title and derived status, and after approval the changes it created). A finding SHALL be listed until its target change is merged, or, for a Shaping, until every change it created is closed and at least one is merged. It SHALL be flagged `handoff-lost` when the target change is abandoned or no longer known, the Shaping is declined or no longer known, or every change the approved Shaping created is abandoned; a finding whose target is not known MUST still be listed. The read MUST use a fixed number of queries and one call per facts port.
 
 #### Scenario: Who owns it and when
 - **WHEN** `f1` was moved to running change `c9` in `build`, and `f2` went to a Shaping that is `discussing`
@@ -255,6 +259,10 @@ The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ra
 #### Scenario: Shaping outcomes
 - **WHEN** the Shaping of `f2` is approved and creates changes `c11` and `c12`; then `c11` is merged and `c12` abandoned; and another Shaping of `f3` is declined
 - **THEN** after approval `f2` is listed with `c11` and `c12` and their states; after `c11` is merged and `c12` abandoned `f2` is no longer listed; and `f3` is listed with `handoff-lost`
+
+#### Scenario: Unknown target is listed as lost
+- **WHEN** the change facts no longer know the target change of `f1`
+- **THEN** `f1` is listed with `handoff-lost`
 
 #### Scenario: Merged target drops the row
 - **WHEN** `c9` is merged
@@ -303,3 +311,14 @@ Rounds, findings, verdicts, rebuttals, decisions and dispositions SHALL be store
 #### Scenario: Both repositories pass the contract
 - **WHEN** the repository contract suite runs against the SQLite and the in-memory repositories
 - **THEN** both pass
+
+### Requirement: Input limits
+Every batch command (`submitFindings`, `submitVerdicts`, `rebutFindings`, `closeFindings`) MUST refuse a call with more than 100 items with `batch-too-large`, storing nothing. A finding title MUST be at most 300 characters; evidence, suggested fix, verdict reason, rebuttal evidence and disposition reason at most 20 000 characters; a file path at most 1 000 characters and MUST NOT contain `\`, an empty segment (`//`) or a NUL character; a longer or invalid value MUST be refused for its item with an issue at its field. `closeFindings` SHALL gather the fix evidence of its items one after another.
+
+#### Scenario: Oversized batch is refused
+- **WHEN** 101 findings are submitted in one call
+- **THEN** the result is `batch-too-large` and nothing is stored
+
+#### Scenario: Oversized and unsafe fields are refused per item
+- **WHEN** findings are submitted with a 301-character title, a path `src\a.ts`, a path `src//a.ts`, and one valid finding
+- **THEN** the valid finding is stored, and the others are refused with issues at `title`, `location.path` and `location.path`
