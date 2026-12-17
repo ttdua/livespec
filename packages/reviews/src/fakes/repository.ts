@@ -13,6 +13,8 @@ function targetOf(f: Finding): string | undefined {
   return undefined;
 }
 
+const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** One shared in-memory state; the returned factory ignores its executor. */
 export function inMemoryReviewRepositories(): () => ReviewRepository {
   const rounds = new Map<ReviewId, Round>();
@@ -26,7 +28,14 @@ export function inMemoryReviewRepositories(): () => ReviewRepository {
       return rounds.get(id);
     },
     async roundsOfChange(changeId) {
-      return [...rounds.values()].filter((r) => r.changeId === changeId);
+      return [...rounds.values()]
+        .filter((r) => r.changeId === changeId)
+        .toSorted(
+          (a, b) =>
+            a.openedAt.getTime() - b.openedAt.getTime() ||
+            a.number - b.number ||
+            compareIds(a.id, b.id),
+        );
     },
     async roundsOfSubject(key) {
       return [...rounds.values()]
@@ -83,7 +92,7 @@ export function inMemoryReviewRepositories(): () => ReviewRepository {
       rounds.set(round.id, round);
     },
     async updateRound(round) {
-      rounds.set(round.id, round);
+      if (rounds.has(round.id)) rounds.set(round.id, round);
     },
     async insertFindings(batch) {
       for (const f of batch) {
@@ -92,7 +101,7 @@ export function inMemoryReviewRepositories(): () => ReviewRepository {
       }
     },
     async updateFinding(finding) {
-      findings.set(finding.id, finding);
+      if (findings.has(finding.id)) findings.set(finding.id, finding);
     },
     async bumpVersion(changeId) {
       const next = (versions.get(changeId) ?? 0) + 1;

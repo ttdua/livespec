@@ -53,6 +53,22 @@ export function describeReviewRepositoryContract(label: string, setup: Setup): v
       expect(ids).toEqual([idOf("review", "r1"), idOf("review", "r2")]);
     });
 
+    test("roundsOfChange breaks opening-time ties by number then id", async () => {
+      await repo.insertRound(roundOf("rb", { number: 2 }));
+      await repo.insertRound(roundOf("rc", { number: 1 }));
+      await repo.insertRound(roundOf("ra", { number: 2 }));
+      const ids = (await repo.roundsOfChange(CHANGE)).map((r) => r.id);
+      expect(ids).toEqual([idOf("review", "rc"), idOf("review", "ra"), idOf("review", "rb")]);
+    });
+
+    test("updateRound and updateFinding of a missing row store nothing", async () => {
+      const round = roundOf("ghost");
+      await repo.updateRound(round);
+      await repo.updateFinding(findingOf("ghost", round));
+      expect(await repo.getRound(round.id)).toBeUndefined();
+      expect(await repo.getFinding(idOf("finding", "ghost"))).toBeUndefined();
+    });
+
     test("roundsOfSubject spans iterations and separates units and personas", async () => {
       const unit = { kind: "unit" as const, unitId: idOf("unit", "u1") };
       const r1 = roundOf("r1", { number: 1, iteration: 1 });
@@ -197,7 +213,19 @@ export function describeReviewRepositoryContract(label: string, setup: Setup): v
           },
         ],
       });
-      await repo.insertFindings([pending, answered, findingOf("f3", round)]);
+      const quoted = findingOf("f4", round, {
+        decisions: [
+          {
+            n: 1,
+            requestId: idOf("request", "req-4"),
+            reason: 'say "state":"pending" here',
+            changeName: "c",
+            shapingTitle: "t",
+            state: "withdrawn",
+          },
+        ],
+      });
+      await repo.insertFindings([pending, answered, findingOf("f3", round), quoted]);
       expect((await repo.withPendingDecision()).map((f) => f.id)).toEqual([pending.id]);
       expect((await repo.findingByDecisionRequest(REQ))?.id).toBe(pending.id);
       expect((await repo.findingByDecisionRequest(idOf("request", "req-2")))?.id).toBe(answered.id);
