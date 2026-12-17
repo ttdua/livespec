@@ -13,7 +13,6 @@ import {
   evidenceResolverOf,
   gateStatusOf,
   mainSessionOf,
-  noReviewFindings,
   openRequestSignalsOf,
   requestInputsOf,
   stuckRequestsOf,
@@ -34,6 +33,7 @@ import {
   UserAnswersToken,
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
+import { reviewFindingsOf } from "./wire-reviews.ts";
 
 /** The requests deps, built once and shared by the service and the user answers. */
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
@@ -49,7 +49,7 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
     db: store,
     repos: sqliteRequestRepositories,
     evidence: evidenceResolverOf(changes, r.resolve(ReferenceSearchToken)),
-    findings: a.reviewFindings ?? noReviewFindings,
+    findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     mainSessions: mainSessionOf(changes),
     drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),

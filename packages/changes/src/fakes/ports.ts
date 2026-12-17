@@ -11,6 +11,8 @@ import {
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../domain/change.ts";
 import type {
   GateStatus,
+  IncomingFinding,
+  IncomingFindings,
   InputSink,
   MainSessions,
   PackFlows,
@@ -231,3 +233,14 @@ export class FakeStuckRequests implements StuckRequests {
 }
 
 export { FakeStuckRequests as InMemoryStuckRequests };
+
+export class FakeIncomingFindings implements IncomingFindings {
+  private readonly byChange = new Map<ChangeId, readonly IncomingFinding[]>();
+
+  set(changeId: ChangeId, findings: readonly IncomingFinding[]): void {
+    this.byChange.set(changeId, findings);
+  }
+  async of(changeId: ChangeId) {
+    return this.byChange.get(changeId) ?? [];
+  }
+}

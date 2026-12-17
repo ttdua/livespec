@@ -18,7 +18,6 @@ import { unitWorkspaceOf } from "./unit-workspace.ts";
 import {
   changeFactsOf,
   changeSpecOf,
-  noUnitReviews,
   planGatesOf,
   planLimitsOf,
   unitsExitCheckOf,
@@ -43,6 +42,7 @@ import {
   VerifyRunnerToken,
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
+import { unitReviewsOf } from "./wire-reviews.ts";
 
 type UnitsAdapters = Pick<AppAdapters, "unitReviews" | "knownSecrets">;
 
@@ -88,7 +88,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       pools: r.resolve(ModelPoolsToken),
     }),
     requests: unitRequestsOf({ requests, changes, units }),
-    reviews: a.unitReviews ?? noUnitReviews,
+    reviews: a.unitReviews ?? unitReviewsOf(r),
     digest: sha256Digest,
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),

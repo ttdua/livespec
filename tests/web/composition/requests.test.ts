@@ -28,6 +28,7 @@ import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -70,6 +71,7 @@ const MODULES = [
   sessionsMigrations,
   shapingsMigrations,
   unitsMigrations,
+  reviewsMigrations,
   // The units exit check reads the Verify runs of a plan phase.
   verifyMigrations,
 ];

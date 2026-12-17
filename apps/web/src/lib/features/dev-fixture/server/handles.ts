@@ -187,6 +187,7 @@ export function devFixtureAdapters(
     shapingSignals: handles.signals.shapings,
     gateStatus: handles.gates,
     unitsExitCheck: noUnitIssues,
+    reviewsExitCheck: noUnitIssues,
     decorateBoardService: (service) => {
       handles.board.current = countingBoard(service);
       return handles.board.current;

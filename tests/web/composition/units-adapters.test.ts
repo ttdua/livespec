@@ -33,7 +33,6 @@ import { unitWorkspaceOf } from "../../../apps/web/src/lib/server/composition/un
 import {
   changeFactsOf,
   changeSpecOf,
-  noUnitReviews,
   planGatesOf,
   planLimitsOf,
   unitsExitCheckOf,
@@ -267,10 +266,6 @@ test("PlanGates maps gateApproved", async () => {
   });
   expect(await gates.approved(C1, "plan", 2)).toBe(true);
   expect(calls).toEqual([[C1, "plan", 2]]);
-});
-
-test("default UnitReviews reports no review", async () => {
-  expect((await noUnitReviews.ofChange(C1)).size).toBe(0);
 });
 
 test("unit exit check passes the change's phase to exitIssues", async () => {

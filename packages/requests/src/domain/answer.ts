@@ -31,10 +31,14 @@ export type AnswerContext = Readonly<{
 
 const OWN = "own";
 
-function shapeProblem(input: AnswerInput): string | undefined {
+function shapeProblem(input: AnswerInput, r: Request): string | undefined {
   if (input.optionId === undefined || input.optionId === "") return "an option is required";
   if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
     return "an own answer needs text";
+  }
+  const chosen = r.content.options.find((o) => o.id === input.optionId);
+  if (chosen?.requiresNotes === true && (input.notes ?? "").trim() === "") {
+    return `the option ${chosen.id} needs notes`;
   }
   return undefined;
 }
@@ -51,14 +55,14 @@ function choiceText(r: Request, optionId: string, own: string | undefined): stri
   return label === undefined ? `Own answer: ${own ?? ""}` : `Chose: ${label}`;
 }
 
-/** Refusal order: invalid-answer, request-closed, awaiting-revision, unknown-option, stale, open-findings. */
+/** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings. */
 export function decideAnswer(
   r: Request,
   input: AnswerInput,
   ctx: AnswerContext,
   f: Facts,
 ): Decision {
-  const problem = shapeProblem(input);
+  const problem = shapeProblem(input, r);
   if (problem !== undefined) return refuse("invalid-answer", problem);
   const optionId = input.optionId ?? "";
   const open = requireOpen(r);

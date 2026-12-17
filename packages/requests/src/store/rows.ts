@@ -30,6 +30,7 @@ const ContentSchema = v.object({
       label: v.string(),
       consequence: v.string(),
       recommended: v.boolean(),
+      requiresNotes: v.exactOptional(v.boolean()),
     }),
   ),
   ifNotAnswered: v.object({ blocking: v.boolean(), onLater: v.string() }),
