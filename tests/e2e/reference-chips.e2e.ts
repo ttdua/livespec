@@ -1,11 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import {
-  chatDialog,
-  chatMessages,
-  chipMarkup,
-  openChat,
-  remoteName,
-} from "./support/chat.ts";
+import { chatDialog, chatMessages, chipMarkup, openChat, remoteName } from "./support/chat.ts";
 import {
   chatCalls,
   chatPost,
