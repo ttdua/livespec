@@ -10,10 +10,12 @@ import { traced } from "@livespec/contracts/app";
 import type { ChangeFact } from "../domain/change-fact.ts";
 import { decideDisposition, type DispositionFacts } from "../domain/dispose.ts";
 import type { BatchAnswer, ItemRefusal } from "../domain/errors.ts";
-import type { Disposition, Finding, FindingLocation } from "../domain/finding.ts";
+import { awaitingFollowUp } from "../domain/decision.ts";
+import type { Disposition, Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import { findingIdOf } from "./findings.ts";
+import { handOff } from "./handoff.ts";
 import type { ReviewRepository } from "./ports.ts";
 import { errorNameOf, nowIso, runWrite, type Touch } from "./run-command.ts";
 
@@ -24,14 +26,6 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 
 /** Port facts of one item, read before the unit. */
 type ItemFacts = Omit<DispositionFacts, "answeredUnrecorded"> & { touch: Touch };
-
-/** A decision answered `new-change` or `shaping` whose follow-up is not yet recorded. */
-const answeredUnrecorded = (f: Finding): boolean =>
-  f.decisions.some(
-    (d) =>
-      typeof d.state === "object" &&
-      (d.state.answered === "new-change" || d.state.answered === "shaping"),
-  );
 
 async function fixFacts(
   deps: ReviewsServiceDeps,
@@ -124,50 +118,12 @@ async function decideAll(
     }
     const decided = decideDisposition(finding, item, {
       ...itemFacts,
-      answeredUnrecorded: answeredUnrecorded(finding),
+      answeredUnrecorded: awaitingFollowUp(finding) !== undefined,
     });
     if (decided.ok) latest.set(finding.id, close(finding, decided.value, itemFacts));
     else refused.push({ index, code: decided.error });
   }
   return { closed: [...latest.values()], refused };
-}
-
-const locationText = (loc: FindingLocation): string =>
-  loc.kind === "file"
-    ? `${loc.path}${loc.line === undefined ? "" : `:${loc.line}`}`
-    : `${loc.ref}${loc.version === undefined ? "" : ` (version ${loc.version})`}`;
-
-function handoffText(finding: Finding, reason: string): string {
-  return [
-    `Incoming finding from change ${finding.changeId}: ${finding.title}`,
-    `Severity: ${finding.severity}`,
-    `Location: ${locationText(finding.location)}`,
-    `Evidence: ${finding.evidence}`,
-    `Suggested fix: ${finding.fix}`,
-    `Reason: ${reason}`,
-  ].join("\n");
-}
-
-/** Enqueues the handoff Input when the target's context Input is already enqueued (D8). */
-async function handOff(deps: ReviewsServiceDeps, closed: Closed): Promise<void> {
-  const { finding, target } = closed;
-  if (target === undefined || target.mainSession === undefined) return;
-  try {
-    if (!(await deps.handoff.contextDelivered(target.id))) return;
-    await deps.handoff.enqueue({
-      projectId: target.projectId,
-      sessionId: target.mainSession,
-      key: `finding:${finding.id}:handoff`,
-      text: handoffText(finding, finding.disposition?.reason ?? ""),
-    });
-  } catch (error) {
-    deps.logger.warn("reviews finding handoff not enqueued", {
-      findingId: finding.id,
-      changeId: target.id,
-      code: "handoff-failed",
-      errorName: errorNameOf(error),
-    });
-  }
 }
 
 /** Withdraws the decision requests a `fixed` disposition ended. */
@@ -205,7 +161,7 @@ export function closeFindings(
     if (!done.ok) throw new Error("closeFindings never refuses");
     for (const c of done.value.closed) {
       await withdrawDecisions(deps, c);
-      await handOff(deps, c);
+      await handOff(deps, c.finding, c.target);
     }
     const accepted = done.value.closed.map((c) => c.finding);
     return ok({ accepted, refused: done.value.refused });

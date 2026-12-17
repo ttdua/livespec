@@ -1,6 +1,7 @@
 import {
   idOf,
   type ChangeId,
+  type RequestId,
   type LogFields,
   type Logger,
   type Span,
@@ -13,6 +14,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import { createEffectDispatcher } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ChangeFact } from "../domain/change-fact.ts";
 import type { ReviewSubject } from "../domain/round.ts";
@@ -31,6 +33,7 @@ import {
 import { reviewsMigrations, sqliteReviewRepositories } from "../store/index.ts";
 import { CHANGE, PROJECT, SESSION } from "../testing/builders.ts";
 import type { ReviewsDb, ReviewsServiceDeps } from "./deps.ts";
+import { reviewEffectHandlers } from "./effect-handlers.ts";
 import { createReviewsService } from "./reviews-service.ts";
 
 export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
@@ -123,9 +126,36 @@ export async function setupReviews() {
       reviewerSession: SESSION,
       ...patch,
     });
+  const handlers = reviewEffectHandlers(deps);
+  const dispatcher = createEffectDispatcher({
+    db: store.db,
+    handlers,
+    clock,
+    onFailed: () => {},
+    onError: (error) => {
+      throw error;
+    },
+  });
+  /** Publishes one request event; fails the test when a subscriber throws. */
+  const publishRequest = async (
+    type: "request.answered" | "request.withdrawn",
+    requestId: RequestId,
+  ) => {
+    const base = { id: deps.ids.next("event"), occurredAt: clock.now(), projectId: PROJECT };
+    const report = await bus.publish([
+      type === "request.answered"
+        ? { ...base, type, payload: { requestId, optionId: "x" } }
+        : { ...base, type, payload: { requestId } },
+    ]);
+    if (report.failures.length > 0) throw report.failures[0]?.error;
+  };
   return {
     store,
     deps,
+    dispatcher,
+    handlers,
+    publishRequest,
+    effects: () => store.db.selectFrom("store_effects").selectAll().orderBy("id").execute(),
     service,
     clock,
     bus,
@@ -164,3 +194,18 @@ export const findingItem = (patch: Record<string, unknown> = {}) => ({
 });
 
 export const OTHER_PROJECT = idOf("project", "prj-2");
+
+/** A valid `requestFindingDecision` input. */
+export const decisionInput = (patch: Record<string, unknown> = {}) => ({
+  reason: "outside the rate-limit scope",
+  changeName: "limit-later",
+  shapingTitle: "Limit later",
+  consequences: {
+    "fix-here": "reopens a unit",
+    "new-change": "creates a change",
+    shaping: "opens a Shaping",
+    skip: "leaves the finding unfixed",
+  },
+  recommended: "new-change",
+  ...patch,
+});

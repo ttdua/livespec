@@ -6,7 +6,7 @@ import {
   type Result,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { transact } from "@livespec/store";
+import { transact, type NewEffect } from "@livespec/store";
 import { unitRepo, type ReviewsServiceDeps, type ReviewsUnit } from "./deps.ts";
 import type { ReviewRepository } from "./ports.ts";
 
@@ -16,11 +16,12 @@ export const MAX_ATTEMPTS = 3;
 /** A change whose review version a write raises. */
 export type Touch = { readonly changeId: ChangeId; readonly projectId: ProjectId };
 
-/** What a unit wrote: the answer, the changes it touched and its own events. */
+/** What a unit wrote: the answer, the changes it touched, its own events and outbox effects. */
 export type Written<V> = {
   readonly value: V;
   readonly touched: readonly Touch[];
   readonly events?: readonly DomainEvent[];
+  readonly effects?: readonly NewEffect[];
 };
 
 /** `"stale"` when state read before the unit no longer holds inside it. */
@@ -39,13 +40,17 @@ function reviewsChanged(deps: ReviewsServiceDeps, touch: Touch, version: number)
   };
 }
 
-/** Records the write's events, then raises the version of every touched change once. */
+/**
+ * Enqueues the write's effects and records its events, then raises the version of every
+ * touched change once.
+ */
 async function recordWrite<V>(
   deps: ReviewsServiceDeps,
   repo: ReviewRepository,
   uow: ReviewsUnit,
   written: Written<V>,
 ): Promise<void> {
+  for (const effect of written.effects ?? []) await uow.enqueueEffect(effect);
   for (const event of written.events ?? []) uow.recordEvent(event);
   const seen = new Set<ChangeId>();
   for (const touch of written.touched) {

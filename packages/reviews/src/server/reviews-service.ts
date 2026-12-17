@@ -1,8 +1,10 @@
-import type { Async, ChangeId, ReviewId, SessionId } from "@livespec/contracts";
+import type { Async, ChangeId, FindingId, ReviewId, SessionId } from "@livespec/contracts";
 import type { BatchAnswer, ReviewErrorCode } from "../domain/errors.ts";
-import type { Finding } from "../domain/finding.ts";
+import type { Finding, FindingDecision } from "../domain/finding.ts";
+import { resumeDecisions } from "./answers.ts";
 import type { Round } from "../domain/round.ts";
 import { closeFindings } from "./closing.ts";
+import { requestFindingDecision, type DecisionCode } from "./decisions.ts";
 import type { ReviewsServiceDeps } from "./deps.ts";
 import { rebutFindings, submitFindings, submitVerdicts } from "./findings.ts";
 import { completeReview, openRound } from "./rounds.ts";
@@ -24,6 +26,13 @@ export type ReviewsService = {
   /** Item: `{ findingId; evidence }`. */
   rebutFindings(changeId: ChangeId, items: unknown[]): Async<BatchAnswer<Finding>, never>;
   closeFindings(changeId: ChangeId, items: unknown[]): Async<BatchAnswer<Finding>, never>;
+  /** Input: `{ reason; changeName; shapingTitle; consequences; recommended? }`. */
+  requestFindingDecision(
+    findingId: FindingId,
+    input: unknown,
+  ): Async<FindingDecision, DecisionCode>;
+  /** Records answered decisions the subscription missed; returns how many. */
+  resumeDecisions(): Promise<number>;
 };
 
 export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
@@ -34,5 +43,7 @@ export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
     submitVerdicts: (sessionId, items) => submitVerdicts(deps, sessionId, items),
     rebutFindings: (changeId, items) => rebutFindings(deps, changeId, items),
     closeFindings: (changeId, items) => closeFindings(deps, changeId, items),
+    requestFindingDecision: (findingId, input) => requestFindingDecision(deps, findingId, input),
+    resumeDecisions: () => resumeDecisions(deps),
   };
 }

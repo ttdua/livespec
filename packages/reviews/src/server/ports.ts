@@ -10,6 +10,7 @@ import type {
 } from "@livespec/contracts";
 import type { Kysely } from "kysely";
 import type { ChangeFact } from "../domain/change-fact.ts";
+import type { DecisionAnswer } from "../domain/decision.ts";
 import type { DecisionOption, Finding } from "../domain/finding.ts";
 import type { UnitFileSet } from "../domain/route.ts";
 import type { Round, RoundBudget, SubjectKey } from "../domain/round.ts";
@@ -93,7 +94,7 @@ export type ReviewRequests = {
   stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
 };
 
-export type DecisionAnswer = { option: DecisionOption; notes?: string } | "withdrawn";
+export type { DecisionAnswer };
 
 export type FindingDecisions = {
   /** Idempotent by `key`. */
