@@ -15,6 +15,7 @@ import type {
   ChangeRepository,
   ChangeRepositoryFactory,
   GateStatus,
+  IncomingFindings,
   InputSink,
   MainSessions,
   PackFlows,
@@ -37,6 +38,7 @@ export type ChangesServiceDeps = {
   readonly signals: readonly StatusSignalSource[];
   readonly sessions: MainSessions;
   readonly inputs: InputSink;
+  readonly incoming: IncomingFindings;
   readonly phaseEntries: PhaseEntries;
   readonly stuck: StuckRequests;
   readonly clock: Clock;

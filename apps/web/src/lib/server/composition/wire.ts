@@ -344,6 +344,8 @@ export function wireApp(a: AppAdapters): Scope {
     exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
+    /** Until reviews are bound (#25): no incoming findings. */
+    incoming: { of: async () => [] },
     phaseEntries:
       a.phaseEntries ??
       phaseEntriesOf({

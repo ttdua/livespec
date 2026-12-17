@@ -15,6 +15,7 @@ import {
   startableRefusal,
   type StartInput,
 } from "../domain/lifecycle.ts";
+import type { IncomingFinding } from "./ports.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
 import { deliverPhaseEntry } from "./phase-entry.ts";
@@ -36,6 +37,16 @@ export function contextText(context: ContextPackage): string {
     ...list("References", context.references),
     ...list("Notes", context.notes),
   ].join("\n\n");
+}
+
+/** The `## Incoming findings` section appended to the context; empty when there are none. */
+export function incomingText(findings: readonly IncomingFinding[]): string {
+  if (findings.length === 0) return "";
+  const lines = findings.map(
+    (f) =>
+      `- ${f.title} [${f.severity}] at ${f.location} (from change ${f.originChangeId}, ${f.findingId}): ${f.reason}\n  Evidence: ${f.evidence}\n  Fix: ${f.fix}`,
+  );
+  return ["## Incoming findings", ...lines].join("\n\n");
 }
 
 async function gatherStart(
@@ -74,14 +85,29 @@ async function storeSession(
   return ran.result;
 }
 
+/** Reads the incoming findings; a throw is logged and returns undefined so Start stays committed. */
+async function incomingOf(deps: ChangesServiceDeps, change: Change) {
+  try {
+    return await deps.incoming.of(change.id);
+  } catch {
+    logPortFailure(deps, "IncomingFindings.of", change, "incoming-threw");
+    return undefined;
+  }
+}
+
 async function deliverContext(deps: ChangesServiceDeps, change: Change, session: SessionId) {
+  const incoming = await incomingOf(deps, change);
+  if (incoming === undefined) return unavailable();
+  const section = incomingText(incoming);
+  const text =
+    section === "" ? contextText(change.context) : `${contextText(change.context)}\n\n${section}`;
   const enqueued = await attempt(
     () =>
       deps.inputs.enqueue({
         projectId: change.projectId,
         sessionId: session,
         key: contextKey(change.id),
-        text: contextText(change.context),
+        text,
       }),
     "enqueue-threw",
   );

@@ -8,6 +8,7 @@ import {
 import {
   FakeExitCheck,
   FakeGateStatus,
+  FakeIncomingFindings,
   FakeInputSink,
   FakePhaseEntries,
   FakePackFlows,
@@ -126,6 +127,7 @@ async function setup() {
     signals: [signals.changes],
     sessions: createFixtureSessions(),
     inputs: new FakeInputSink(),
+    incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
     stuck: new FakeStuckRequests(),
     clock,

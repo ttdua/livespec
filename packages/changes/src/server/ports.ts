@@ -113,3 +113,19 @@ export type StuckRequests = {
     id: RequestId;
   }): Promise<"allowing" | "not-allowing" | "pending">;
 };
+
+/** A review finding linked to a change; delivered with its context package at Start. */
+export type IncomingFinding = Readonly<{
+  findingId: string;
+  title: string;
+  severity: string;
+  location: string;
+  evidence: string;
+  fix: string;
+  originChangeId: ChangeId;
+  reason: string;
+}>;
+
+export type IncomingFindings = {
+  of(changeId: ChangeId): Promise<readonly IncomingFinding[]>;
+};

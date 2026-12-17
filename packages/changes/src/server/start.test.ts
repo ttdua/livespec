@@ -254,3 +254,49 @@ describe("Main session", () => {
     expect(h.sessions.replaced).toEqual([]);
   });
 });
+
+describe("Incoming findings", () => {
+  const finding = (changeId: ChangeId) => ({
+    findingId: "finding-1",
+    title: "Missing guard",
+    severity: "major",
+    location: "src/a.ts:3",
+    evidence: "no null check",
+    fix: "add the check",
+    originChangeId: changeId,
+    reason: "out of scope",
+  });
+  const contextOf = (h: Harness, id: ChangeId) =>
+    h.inputs.inputs.find((i) => i.key === `change:${id}:context`)?.text ?? "";
+
+  test("Incoming findings are delivered at Start", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.incoming.set(change.id, [finding(change.id)]);
+    must(await h.service.start(change.id, "user"));
+    const text = contextOf(h, change.id);
+    expect(text).toContain("## Incoming findings");
+    expect(text.slice(text.indexOf("## Incoming findings"))).toContain("Missing guard");
+    for (const part of ["major", "src/a.ts:3", "out of scope", "no null check", "add the check"]) {
+      expect(text).toContain(part);
+    }
+    expect(text).toContain(String(change.id));
+  });
+
+  test("a change with none has no section", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    must(await h.service.start(change.id, "user"));
+    expect(contextOf(h, change.id)).not.toContain("Incoming findings");
+  });
+
+  test("ensureMainSession after a failed open delivers them", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.incoming.set(change.id, [finding(change.id)]);
+    h.sessions.failNext();
+    must(await h.service.start(change.id, "user"));
+    must(await h.service.ensureMainSession(change.id));
+    expect(contextOf(h, change.id)).toContain("## Incoming findings");
+  });
+});
