@@ -73,7 +73,7 @@ Blocked by: 6
 
 Blocked by: 2, 3, 7, 8
 
-- [ ] 9.1 Register `reviewsMigrations`; add the reviews service token and build it in a new `wire-reviews.ts` from store repositories, packs, units repository, Verify runner, `GitPort`, requests service, lazily resolved changes and shapings services, Shapings repository and Input queue
-- [ ] 9.2 Replace `noReviewFindings` and `noUnitReviews` defaults with the reviews adapters; append the reviews exit check after the units one; add the `finding` item source; bind `IncomingFindings` for changes
-- [ ] 9.3 Merge the `reviews.follow-up` effect handler into the dispatcher's handlers and wake it on `reviews.changed`; resolve every cross-module adapter lazily; attach the lifecycle subscription and run `resumeDecisions` at start; remove on disposal
-- [ ] 9.4 Composition tests: migrations on an old data dir, exit check bound, gates and units read reviews, follow-up handler, resume at start
+- [x] 9.1 Register `reviewsMigrations`; add the reviews service token and build it in a new `wire-reviews.ts` from store repositories, packs, units repository, Verify runner, `GitPort`, requests service, lazily resolved changes and shapings services, Shapings repository and Input queue
+- [x] 9.2 Replace `noReviewFindings` and `noUnitReviews` defaults with the reviews adapters; append the reviews exit check after the units one; add the `finding` item source; bind `IncomingFindings` for changes
+- [x] 9.3 Merge the `reviews.follow-up` effect handler into the dispatcher's handlers and wake it on `reviews.changed`; resolve every cross-module adapter lazily; attach the lifecycle subscription and run `resumeDecisions` at start; remove on disposal
+- [x] 9.4 Composition tests: migrations on an old data dir, exit check bound, gates and units read reviews, follow-up handler, resume at start
