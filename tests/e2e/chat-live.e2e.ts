@@ -109,7 +109,7 @@ test("Waiting list updates live", async ({ page }) => {
   const waiting = group.last();
   await expect(waiting.getByText("None")).toBeVisible();
   await chatOpenRequest(page, { projectId, change: "auth-refresh" });
-  await expect(waiting.getByText("Question about auth-refresh")).toBeVisible();
+  await expect(waiting.getByRole("button", { name: /Question about auth-refresh/ })).toBeVisible();
   await expect(waiting.getByText("None")).toHaveCount(0);
 });
 
