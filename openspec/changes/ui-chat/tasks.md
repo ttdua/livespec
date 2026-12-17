@@ -75,10 +75,10 @@ Blocked by: 2, 6, 7
 
 Blocked by: 7, 8
 
-- [ ] 9.1 `tests/e2e/chat-request-count.e2e.ts`: "One and thirty messages" (same remote requests and service calls; counts through a fixture counter command)
-- [ ] 9.2 `tests/e2e/chat-live.e2e.ts` (changes made by fixture commands while the page is open): "New message arrives live", "New messages control", "New message raises no banner", "Widget updates live", "Routing arrives live", "Waiting list updates live", "Refused redirect" (merge after the menu opened), "Live stream yields versions only", "Live stream stops on disconnect", "Change event does not read the forge", "New forge chip is resolved once"
-- [ ] 9.3 `tests/e2e/chat-remote.e2e.ts`: "Send refreshes in the same request", "Redirect refreshes in the same request", "Unknown project is refused", "Retry stores one message", "Edited text after a failed send", idle `watchChat` stays open on the compiled binary
-- [ ] 9.4 `tests/e2e/reference-chips.e2e.ts`: "Chips resolve in one batch" (1 vs 25 chips), "Markup in text is not rendered", "Chip shows title and state", "Item not in the index", "Open pull request chip", "Closed issue chip", "Forge unreachable" (rendered DOM), the path tooltip on hover and keyboard focus and the disclosure button of an unclickable chip, "Kind with its own related panel" (fixture `Related` kind)
+- [x] 9.1 `tests/e2e/chat-request-count.e2e.ts`: "One and thirty messages" (same remote requests and service calls; counts through a fixture counter command)
+- [x] 9.2 `tests/e2e/chat-live.e2e.ts` (changes made by fixture commands while the page is open): "New message arrives live", "New messages control", "New message raises no banner", "Widget updates live", "Routing arrives live", "Waiting list updates live", "Refused redirect" (merge after the menu opened), "Live stream yields versions only", "Live stream stops on disconnect", "Change event does not read the forge", "New forge chip is resolved once"
+- [x] 9.3 `tests/e2e/chat-remote.e2e.ts`: "Send refreshes in the same request", "Redirect refreshes in the same request", "Unknown project is refused", "Retry stores one message", "Edited text after a failed send", idle `watchChat` stays open on the compiled binary
+- [x] 9.4 `tests/e2e/reference-chips.e2e.ts`: "Chips resolve in one batch" (1 vs 25 chips), "Markup in text is not rendered", "Chip shows title and state", "Item not in the index", "Open pull request chip", "Closed issue chip", "Forge unreachable" (rendered DOM), the path tooltip on hover and keyboard focus and the disclosure button of an unclickable chip, "Kind with its own related panel" (fixture `Related` kind)
 
 ## 10. User journeys
 
