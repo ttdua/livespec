@@ -1,4 +1,4 @@
-import { singleton, type Registry } from "@livespec/di";
+import { singleton, type Registry, type Resolver } from "@livespec/di";
 import { createChatService } from "#lib/features/chat/server/chat.service.ts";
 import { createChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import type { AppAdapters } from "./wire.ts";
@@ -45,4 +45,9 @@ export function bindChat(
         return a.decorateChatService === undefined ? service : a.decorateChatService(service);
       }),
     );
+}
+
+/** Resolves the version counters so they subscribe now; events before this are not counted. An app-start step. */
+export function startChat(scope: Resolver): void {
+  scope.resolve(ChatVersionsToken);
 }

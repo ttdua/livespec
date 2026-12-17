@@ -32,3 +32,20 @@ test("the cursor inside a chip opens nothing", () => {
   const chip = formatChip("a b", { kind: "request", id: "r1", version: 1 });
   expect(detectTrigger(chip, 5)).toBeUndefined();
 });
+
+test("no trigger at the end of a chip or in text that follows one", () => {
+  const chip = formatChip("a b", { kind: "request", id: "r1", version: 1 });
+  expect(detectTrigger(chip, chip.length)).toBeUndefined();
+  expect(detectTrigger(chip, 0)).toBeUndefined();
+  expect(detectTrigger(`${chip}foo`, chip.length + 3)).toBeUndefined();
+});
+
+test("a trigger right after a chip starts at its own @", () => {
+  const chip = formatChip("a b", { kind: "request", id: "r1", version: 1 });
+  expect(detectTrigger(`${chip}@x`, chip.length + 2)).toEqual({
+    char: "@",
+    query: "x",
+    start: chip.length,
+    end: chip.length + 2,
+  });
+});

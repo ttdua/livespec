@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf, ok, type ProjectId } from "@livespec/contracts";
 import { InMemoryForge, ManualClock, noopLogger } from "@livespec/contracts/fakes";
-import { formatChip } from "@livespec/references";
 import type { RequestRow } from "@livespec/requests";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "@livespec/orchestrator/testing";
 import {
@@ -65,12 +64,13 @@ async function setup(opts: { forge?: "down" | "up"; waiting?: RequestRow[] } = {
     listShapings: 0,
     search: 0,
     forgeFor: 0,
+    lastLimit: undefined as number | undefined,
   };
   const service = createChatService({
     orchestrator: {
       listMessages: (p, o) => {
         calls.listMessages += 1;
-        lastLimit = o?.limit;
+        calls.lastLimit = o?.limit;
         return orch!.service.listMessages(p, o);
       },
       postUserMessage: (i) => orch!.service.postUserMessage(i),
@@ -112,7 +112,6 @@ async function setup(opts: { forge?: "down" | "up"; waiting?: RequestRow[] } = {
   });
   return { service, calls, orch, ch, sh };
 }
-let lastLimit: number | undefined;
 const project = (): ProjectId => P1;
 
 describe("messages", () => {
@@ -123,7 +122,7 @@ describe("messages", () => {
     }
     const page = must(await service.messages(project()));
     expect(page.entries).toHaveLength(PAGE_SIZE);
-    expect(lastLimit).toBe(30);
+    expect(calls.lastLimit).toBe(30);
     expect(calls.listMessages).toBe(1);
     expect(page.next).toBeDefined();
     const older = must(await service.messages(project(), page.next));
@@ -211,13 +210,21 @@ describe("send", () => {
   });
 
   test("a reply goes to the thread of its parent", async () => {
-    const { service, ch: c } = await setup();
-    const change = await create(c, "per-ip-cap");
-    const view = await service.send(project(), {
-      text: `see ${formatChip("x", { kind: "change", id: change.id, version: 1 })}`,
-      key: "k2",
-    });
-    expect(view.ok).toBe(true);
+    const { service, orch: o } = await setup();
+    const change = { id: o.changes.add({ id: "per-ip-cap", projectId: P1, stage: "started" }) };
+    const parent = must(
+      await orch!.service.postOrchestratorMessage({
+        projectId: P1,
+        text: "question",
+        key: "o1",
+        thread: { kind: "change", id: change.id },
+      }),
+    );
+    const sent = must(
+      await service.send(project(), { text: "use 429", key: "k2", replyTo: parent.id }),
+    );
+    expect(sent.message.replyTo).toBe(parent.id);
+    expect(sent.message.thread).toEqual({ kind: "change", id: change.id });
   });
 
   test("refusals keep their code", async () => {

@@ -95,6 +95,7 @@ import { startSessions } from "./wire-sessions.ts";
 import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
+import { startChat } from "./wire-chat.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
@@ -325,6 +326,7 @@ export async function composeApp(
       await startEffects(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
+      startChat(scope);
       await startOrchestrator(scope);
       startSessions(scope);
       await startShapingSessions(scope);
