@@ -1,6 +1,6 @@
 ---
 title: livespec workbench — platform
-summary: Tech stack, livespec tools per session, workflow packs that a project can switch, bundled skills delivered to every agent runtime, and the rule against tools that need a UI.
+summary: Tech stack, livespec tools per session, workflow packs that a project can switch, bundled skills delivered to every agent runtime, the rule against tools that need a UI, and the command atomicity rule for workflow aggregates.
 ---
 
 Status: **approved design reference** (2026-12-06).
@@ -439,3 +439,54 @@ under the app data dir, and delivers it by the agent's **delivery method**:
   (`sentry-trace`, `baggage`).
 - Scrubbing in `beforeSend`: cookies, forge tokens, env values
   and prompt or file contents; `sendDefaultPii` off.
+
+## 7. Command atomicity (decided, #165)
+
+One rule for every workflow aggregate (changes, Shapings, requests, units,
+reviews and later ones). The store has one SQLite connection: a port called
+inside `transact` that opens its own transaction deadlocks, so cross-module
+writes inside a unit go through the target module's `*InUnit` functions.
+
+Each side effect of a command is classified by two business questions:
+
+```
+If this side effect fails, does the user's decision still stand?
+  no  -> both happen or neither happens        -> in-unit (R3)
+  yes -> the decision is final
+         If this side effect is lost, does the workflow stall or go wrong?
+           yes -> it must eventually happen    -> outbox effect (R4)
+           no  -> nice to have                 -> after commit (R6)
+```
+
+A command that needs a result from outside the store to decide (a session id,
+a Verify run) follows R5.
+
+| # | Rule |
+|---|---|
+| R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
+| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction; never check outside and write after. |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). |
+| R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
+| R5 | When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `reraiseStuck`, `resumeDecisions`). |
+| R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
+| R7 | The event bus notifies; it does not carry required work. A required reaction of another aggregate to an event also has a recovery: an outbox effect, or a `resume…` read at app start. |
+
+Where the current code stands:
+
+| Place | Rule | State |
+|---|---|---|
+| Shaping approval, review request (`shapings`) | R3 | follows |
+| Shaping forge writes, review follow-ups (`review-findings`) | R4, R7 | follows |
+| Change Start session (`ensureMainSession`), interrupt | R5 | follows |
+| Stuck raise (`changes` on the next return, `units` through `reraiseStuck`) | R5 | follows |
+| Closing the main session on abandon and merge (`changes`) | R4 | after commit, no repair: to fix |
+| The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix |
+| Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix |
+| Holder check of pack switch and project delete (#216) | R2 | checked outside the unit: to fix |
+| Effects dispatcher woken per event type, handlers listed in the Shapings wiring | R4 | to generalise: wake on committed `enqueuedEffects`, one handler map |
+
+Alternatives rejected: in-unit everywhere (every target module needs
+`*InUnit` ports, and outside calls cannot join a SQLite transaction anyway);
+after commit with repair on read everywhere (each command needs its own
+repair code, and a missed repair leaves work half done with nothing to report
+it).
