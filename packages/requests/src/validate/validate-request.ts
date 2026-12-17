@@ -32,6 +32,7 @@ const option = v.object({
   label: text("label is required"),
   consequence: text("consequence is required"),
   recommended: v.optional(v.boolean(), false),
+  requiresNotes: v.optional(v.boolean(), false),
 });
 
 const subject = v.variant("kind", [

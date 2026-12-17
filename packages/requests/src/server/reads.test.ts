@@ -66,7 +66,7 @@ describe("get", () => {
     const r = must(await h.service.open(gate("plan-gate")));
     const findings = [
       { id: "f1", title: "a", severity: "minor", disposition: "fixed", open: false },
-      { id: "f2", title: "b", severity: "major", disposition: "rebutted", open: false },
+      { id: "f2", title: "b", severity: "major", disposition: "rejected", open: false },
     ];
     h.findings.set({ changeId: C1, phaseId: "plan", iteration: 1, review: "plan" }, findings);
     const before = h.findings.calls.length;

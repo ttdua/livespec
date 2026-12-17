@@ -36,6 +36,7 @@ export type RequestsService = {
   open(raw: unknown): Async<Request, RequestErrorCode>;
   revise(id: RequestId, raw: unknown, by: Reviser): Async<Request, RequestErrorCode>;
   reply(id: RequestId, sessionId: SessionId, text: string): Async<ThreadMessage, RequestErrorCode>;
+  withdraw(id: RequestId, reason: string): Async<Request, RequestErrorCode>;
   withdrawOpenOf(changeId: ChangeId, reason: string): Promise<number>;
   get(id: RequestId): Async<RequestView, "request-not-found">;
   listWaiting(projectId: ProjectId): Promise<readonly RequestRow[]>;
@@ -76,6 +77,8 @@ function commandsOf(deps: RequestsServiceDeps) {
       command("revise", { "request.id": id }, (s) => commands.revise(deps, s, id, raw, by)),
     reply: (id: RequestId, sessionId: SessionId, text: string) =>
       command("reply", { "request.id": id }, (s) => commands.reply(deps, s, id, sessionId, text)),
+    withdraw: (id: RequestId, reason: string) =>
+      command("withdraw", { "request.id": id }, (s) => commands.withdraw(deps, s, id, reason)),
     withdrawOpenOf: (changeId: ChangeId, reason: string) =>
       read("withdrawOpenOf", { "change.id": changeId }, (s) =>
         commands.withdrawOpenOf(deps, s, changeId, reason),

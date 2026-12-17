@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type RequestId } from "@livespec/contracts";
+import { decideAnswer } from "../domain/answer.ts";
 import type { EvidenceResolution, RequestOrigin, RequestSubject } from "../domain/request.ts";
 import type { EvidenceResolver } from "./ports.ts";
 import { createRequestsService } from "./requests-service.ts";
@@ -266,3 +267,85 @@ test("a resolver that queries the same store does not deadlock (ports outside th
   must(await service.revise(r.id, gate("define-gate").content, { application: true }));
   expect((await service.get(r.id)).ok).toBe(true);
 }, 2000);
+
+const decisionContent = {
+  ask: "Finding: missing index",
+  whyNow: "The finding has no fix in this change",
+  options: [
+    { id: "fix-here", label: "Fix in this change", consequence: "Reopens a unit" },
+    { id: "new-change", label: "New change", consequence: "Creates a change" },
+    { id: "shaping", label: "Open a Shaping", consequence: "Opens a Shaping" },
+    { id: "skip", label: "Skip", consequence: "Leaves it", requiresNotes: true },
+  ],
+};
+const decision = (key = "finding:f1:decision:1") =>
+  question(
+    {
+      kind: "scope-decision",
+      origin: { phaseId: "review", phaseKind: "review", iteration: 1 },
+      key,
+    },
+    decisionContent,
+  );
+
+describe("option requiring notes", () => {
+  test("is stored with the flag; other options read false", async () => {
+    const r = must(await h.service.open(decision()));
+    expect(r.content.options.map((o) => o.requiresNotes)).toEqual([false, false, false, true]);
+    expect((await stored(r.id))?.content.options.map((o) => o.requiresNotes)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+});
+
+describe("withdraw", () => {
+  test("withdraws one request and publishes one request.withdrawn; a second call is closed", async () => {
+    const r = must(await h.service.open(question()));
+    const done = must(await h.service.withdraw(r.id, "finding fixed"));
+    expect(done.state).toMatchObject({ stage: "withdrawn", reason: "finding fixed" });
+    expect(h.eventTypes().filter((t) => t === "request.withdrawn")).toHaveLength(1);
+    expect(codeOf(await h.service.withdraw(r.id, "again"))).toBe("request-closed");
+    expect(h.eventTypes().filter((t) => t === "request.withdrawn")).toHaveLength(1);
+  });
+
+  test("an answered request is closed and an unknown id is not found", async () => {
+    const r = must(await h.service.open(question()));
+    await answerStored(h, r.id, "a");
+    expect(codeOf(await h.service.withdraw(r.id, "x"))).toBe("request-closed");
+    expect(codeOf(await h.service.withdraw(idOf("request", "nope"), "x"))).toBe(
+      "request-not-found",
+    );
+  });
+});
+
+describe("finding decision", () => {
+  test("opens idempotently with the review origin and answers like any scope decision", async () => {
+    const first = must(await h.service.open(decision()));
+    const second = must(await h.service.open(decision()));
+    expect(second.id).toBe(first.id);
+    expect(first.origin).toEqual({ phaseId: "review", phaseKind: "review", iteration: 1 });
+    expect(first.asker).toBe(S1);
+    expect(first.content.options.map((o) => o.id)).toEqual([
+      "fix-here",
+      "new-change",
+      "shaping",
+      "skip",
+    ]);
+    const decided = must(
+      decideAnswer(
+        first,
+        { optionId: "new-change", contentVersion: "x" },
+        { contentVersion: "x", findings: undefined },
+        { now: h.clock.now(), eventId: () => idOf("event", "e1") },
+      ),
+    );
+    expect(decided.events.map((e) => e.type)).toEqual(["request.answered"]);
+    expect(decided.inputs[0]).toMatchObject({
+      trigger: { kind: "answer", id: `request:${first.id}:answer` },
+    });
+    expect(decided.inputs[0]?.trigger).toBeDefined();
+  });
+});

@@ -163,3 +163,20 @@ export async function withdrawOpenOf(
   }
   return withdrawn;
 }
+
+/** Withdraws one request; an answered or withdrawn request is refused as closed. */
+export async function withdraw(
+  deps: RequestsServiceDeps,
+  span: Span,
+  id: RequestId,
+  reason: string,
+): Promise<RequestResult<Request>> {
+  const ran = await runCommand(deps, span, id, {
+    gather: noFacts,
+    decide: (r, _facts, f) =>
+      r.state.stage === "open"
+        ? decideWithdraw(r, reason, f)
+        : err(domainError("request-closed", `request ${r.id} is closed`, { requestId: r.id })),
+  });
+  return ran.ok ? ok(ran.value.outcome.request) : ran;
+}

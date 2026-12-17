@@ -192,3 +192,51 @@ describe("decideAnswer trigger", () => {
     expect(run(openRequest())).not.toHaveProperty("trigger");
   });
 });
+
+describe("option requiring notes", () => {
+  const needing = openRequest({
+    content: {
+      ...content,
+      options: [
+        ...content.options,
+        {
+          id: "skip",
+          label: "Skip",
+          consequence: "leaves it",
+          recommended: false,
+          requiresNotes: true,
+        },
+      ],
+    },
+  });
+  const run = (input: Parameters<typeof decideAnswer>[1], r: Request = needing) =>
+    decideAnswer(r, input, { contentVersion: CV, findings: undefined }, facts());
+
+  test("without notes is invalid-answer; blank notes too", () => {
+    for (const notes of [undefined, "", "  "]) {
+      const d = run({
+        optionId: "skip",
+        contentVersion: CV,
+        ...(notes === undefined ? {} : { notes }),
+      });
+      expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
+    }
+  });
+
+  test("with notes answers and keeps them", () => {
+    const d = run({ optionId: "skip", notes: "accepted risk", contentVersion: CV });
+    if (!d.ok) throw new Error("expected ok");
+    expect(d.value.request.state).toMatchObject({
+      answer: { optionId: "skip", notes: "accepted risk" },
+    });
+  });
+
+  test("invalid-answer comes before request-closed", () => {
+    const d = run({ optionId: "skip", contentVersion: CV }, { ...needing, state: closed.state });
+    expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
+  });
+
+  test("an option without the flag needs no notes", () => {
+    expect(run({ optionId: "a", contentVersion: CV }).ok).toBe(true);
+  });
+});
