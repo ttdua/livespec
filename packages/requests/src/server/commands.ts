@@ -9,6 +9,7 @@ import {
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
+import { requireOpen } from "../domain/decision.ts";
 import { decideOpen } from "../domain/open.ts";
 import { decideRevise, decideWithdraw, type Reviser } from "../domain/rounds.ts";
 import { gateOrigin } from "../domain/findings.ts";
@@ -173,10 +174,10 @@ export async function withdraw(
 ): Promise<RequestResult<Request>> {
   const ran = await runCommand(deps, span, id, {
     gather: noFacts,
-    decide: (r, _facts, f) =>
-      r.state.stage === "open"
-        ? decideWithdraw(r, reason, f)
-        : err(domainError("request-closed", `request ${r.id} is closed`, { requestId: r.id })),
+    decide: (r, _facts, f) => {
+      const open = requireOpen(r);
+      return open.ok ? decideWithdraw(r, reason, f) : open;
+    },
   });
   return ran.ok ? ok(ran.value.outcome.request) : ran;
 }

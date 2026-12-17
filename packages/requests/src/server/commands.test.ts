@@ -346,6 +346,5 @@ describe("finding decision", () => {
     expect(decided.inputs[0]).toMatchObject({
       trigger: { kind: "answer", id: `request:${first.id}:answer` },
     });
-    expect(decided.inputs[0]?.trigger).toBeDefined();
   });
 });

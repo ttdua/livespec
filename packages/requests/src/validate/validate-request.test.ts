@@ -160,6 +160,11 @@ describe("validateNewRequest", () => {
     expect(code(raw)).toBe("ok");
   });
 
+  test("an option's requiresNotes defaults to false", () => {
+    const r = validateNewRequest(base);
+    expect(r.ok && r.value.content.options.map((o) => o.requiresNotes)).toEqual([false, false]);
+  });
+
   test("caller options on a gate are replaced by the single approve option", () => {
     const r = validateNewRequest(
       withContent(
