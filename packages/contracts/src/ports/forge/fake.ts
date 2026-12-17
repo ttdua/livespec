@@ -10,6 +10,7 @@ import {
   type ForgeErrorCode,
   type ForgeIssue,
   type ForgeIssueSummary,
+  type ForgeItemSummary,
   type ForgeLabel,
   type ForgePort,
   type ForgeRepository,
@@ -29,6 +30,8 @@ type RepoState = {
   readonly issues: IssueStore;
   readonly pulls: PullStore;
   readonly heads: Map<string, string>;
+  /** Raises the shared number counter past `n`. */
+  readonly reserve: (n: number) => void;
 };
 
 const AUTHOR = "livespec";
@@ -60,6 +63,9 @@ export class InMemoryForge implements ForgePort {
     const heads = new Map<string, string>();
     let number = 0;
     const next = () => ++number;
+    const reserve = (n: number) => {
+      number = Math.max(number, n);
+    };
     const base = `https://${r.repo.host}/${r.repo.owner}/${r.repo.name}`;
     this.#repos.set(key, {
       info: structuredClone({
@@ -73,6 +79,7 @@ export class InMemoryForge implements ForgePort {
         (b) => heads.get(b),
       ),
       heads,
+      reserve,
     });
   }
 
@@ -105,6 +112,41 @@ export class InMemoryForge implements ForgePort {
 
   async searchIssues(repo: RepoRef, text: string): Promise<R<readonly ForgeIssueSummary[]>> {
     return this.#in("searchIssues", repo, (s) => ok(s.issues.search(text).map(summary)));
+  }
+
+  async listOpenItems(repo: RepoRef): Promise<R<readonly ForgeItemSummary[]>> {
+    return this.#in("listOpenItems", repo, (s) =>
+      ok([...s.issues.listOpen().map(itemOf), ...s.pulls.listOpen().map(itemOf)]),
+    );
+  }
+
+  async searchItems(repo: RepoRef, text: string): Promise<R<readonly ForgeItemSummary[]>> {
+    return this.#in("searchItems", repo, (s) =>
+      ok([...s.issues.search(text).map(itemOf), ...s.pulls.search(text).map(itemOf)].slice(0, 50)),
+    );
+  }
+
+  /** Places an item at a fixed number; the shared counter moves past it. */
+  seedItem(
+    repo: RepoRef,
+    item: {
+      number: number;
+      kind: "issue" | "pull-request";
+      title: string;
+      state: "open" | "closed" | "merged";
+    },
+  ): void {
+    const s = this.#must(repo);
+    if (s.issues.has(item.number) || s.pulls.has(item.number)) {
+      throw new Error(`number ${item.number} is already used`);
+    }
+    if (item.kind === "issue") {
+      if (item.state === "merged") throw new Error("an issue cannot be merged");
+      s.issues.seed(item.number, item.title, item.state);
+    } else {
+      s.pulls.seed(item.number, item.title, item.state);
+    }
+    s.reserve(item.number);
   }
 
   async getIssue(repo: RepoRef, n: number): Promise<R<ForgeIssue>> {
@@ -210,6 +252,16 @@ export class InMemoryForge implements ForgePort {
       return body(state);
     });
   }
+}
+
+function itemOf(item: ForgeIssueSummary | PullRequest): ForgeItemSummary {
+  return {
+    number: item.number,
+    kind: "headSha" in item ? "pull-request" : "issue",
+    title: item.title,
+    state: item.state,
+    url: item.url,
+  };
 }
 
 function summary(issue: ForgeIssue): ForgeIssueSummary {

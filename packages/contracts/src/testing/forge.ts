@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import type { DomainError } from "../kernel/errors.ts";
 import type { Result } from "../kernel/result.ts";
 import type { RepoRef } from "../kernel/records.ts";
-import { type ForgeErrorCode, type ForgePort, withMarker } from "../ports/forge/port.ts";
+import {
+  type ForgeErrorCode,
+  type ForgeItemSummary,
+  type ForgePort,
+  withMarker,
+} from "../ports/forge/port.ts";
 
 export type ForgeSubject = {
   forge: ForgePort;
@@ -95,6 +100,43 @@ export function describeForgeContract(
       expect(numbers).toContain(b.number);
       expect(numbers).not.toContain(pr.number);
     });
+
+    test("open issues and pull requests are listed together", async () => {
+      const s = await setup();
+      const open = must(await s.forge.createIssue(s.repo, { title: "A", body: "B" }));
+      const closed = must(await s.forge.createIssue(s.repo, { title: "C", body: "B" }));
+      must(await s.forge.closeIssue(s.repo, closed.number));
+      const pr = await openPull(s);
+      const items = must(await s.forge.listOpenItems(s.repo));
+      const kindOf = (n: number) => items.find((i) => i.number === n)?.kind;
+      expect(kindOf(open.number)).toBe("issue");
+      expect(kindOf(pr.number)).toBe("pull-request");
+      expect(items.some((i) => i.number === closed.number)).toBe(false);
+    });
+
+    test(
+      "search finds a pull request by its title",
+      async () => {
+        const s = await setup();
+        const word = `zqpr${label.replace(/[^a-zA-Z]/g, "").toLowerCase()}search`;
+        const pr = must(
+          await s.forge.createPullRequest(s.repo, {
+            title: word,
+            body: "P",
+            head: s.headBranch,
+            base: s.baseBranch,
+          }),
+        );
+        const polls = Math.floor(s.settleMs / POLL_MS);
+        let hit: ForgeItemSummary | undefined;
+        for (let i = 0; i <= polls && hit === undefined; i++) {
+          if (i > 0) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+          hit = must(await s.forge.searchItems(s.repo, word)).find((h) => h.number === pr.number);
+        }
+        expect(hit?.kind).toBe("pull-request");
+      },
+      { timeout: searchTimeoutMs },
+    );
 
     test("closed issue leaves the open list", async () => {
       const s = await setup();

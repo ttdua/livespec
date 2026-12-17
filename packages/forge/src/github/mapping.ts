@@ -4,6 +4,7 @@ import type {
   ForgeComment,
   ForgeIssue,
   ForgeIssueSummary,
+  ForgeItemSummary,
   ForgeRepository,
   PullRequest,
 } from "@livespec/contracts";
@@ -89,6 +90,25 @@ export function toIssueSummary(json: GhIssue): ForgeIssueSummary {
     labels: json.labels.map((l) => (typeof l === "string" ? l : l.name)),
     url: json.html_url,
   };
+}
+
+/** A list or search hit; a `pull_request` field makes it a pull request, `merged_at` its merged state. */
+export function toItemSummary(json: GhIssue): ForgeItemSummary {
+  const pr = isPullRequestItem(json);
+  const merged = pr && mergedAt(json.pull_request) !== null;
+  return {
+    number: json.number,
+    kind: pr ? "pull-request" : "issue",
+    title: json.title,
+    state: merged ? "merged" : json.state === "open" ? "open" : "closed",
+    url: json.html_url,
+  };
+}
+
+function mergedAt(pull: unknown): string | null {
+  if (typeof pull !== "object" || pull === null || !("merged_at" in pull)) return null;
+  const value = pull.merged_at;
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
 export function toIssue(json: GhIssue, comments: readonly GhComment[]): ForgeIssue {

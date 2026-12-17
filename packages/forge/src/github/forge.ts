@@ -48,6 +48,9 @@ export function createGithubForge(opts: GithubForgeOptions): ForgePort {
     listOpenIssues: (repo) => run("listOpenIssues", repo, () => issues.listOpenIssues(http, repo)),
     searchIssues: (repo, text) =>
       run("searchIssues", repo, () => issues.searchIssues(http, repo, text)),
+    listOpenItems: (repo) => run("listOpenItems", repo, () => issues.listOpenItems(http, repo)),
+    searchItems: (repo, text) =>
+      run("searchItems", repo, () => issues.searchItems(http, repo, text)),
     getIssue: (repo, n) => run("getIssue", repo, () => issues.getIssue(http, repo, n)),
     createIssue: (repo, issue) =>
       run("createIssue", repo, () => issues.createIssue(http, marker, repo, issue)),

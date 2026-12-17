@@ -4,6 +4,7 @@ import type {
   ForgeComment,
   ForgeIssue,
   ForgeIssueSummary,
+  ForgeItemSummary,
   ForgeRepository,
   PullRequest,
 } from "@livespec/contracts";
@@ -86,6 +87,23 @@ export function toIssueSummary(json: GtIssue): ForgeIssueSummary {
     labels: json.labels.map((l) => l.name),
     url: json.html_url,
   };
+}
+
+/** A list or search hit; a non-null `pull_request` makes it a pull request, `merged` its merged state. */
+export function toItemSummary(json: GtIssue): ForgeItemSummary {
+  const pr = isPullRequestItem(json);
+  const merged = pr && mergedFlag(json.pull_request);
+  return {
+    number: json.number,
+    kind: pr ? "pull-request" : "issue",
+    title: json.title,
+    state: merged ? "merged" : json.state === "open" ? "open" : "closed",
+    url: json.html_url,
+  };
+}
+
+function mergedFlag(pull: unknown): boolean {
+  return typeof pull === "object" && pull !== null && "merged" in pull && pull.merged === true;
 }
 
 export function toIssue(json: GtIssue, comments: readonly GtComment[]): ForgeIssue {

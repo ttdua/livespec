@@ -106,6 +106,44 @@ describe("InMemoryForge", () => {
     expect(!result.ok && result.error.code).toBe("not-found");
   });
 
+  test("seedItem places a merged pull request that search finds", async () => {
+    const forge = newForge();
+    forge.seedItem(REPO, {
+      number: 30,
+      kind: "pull-request",
+      title: "seeded merged",
+      state: "merged",
+    });
+    const hits = await forge.searchItems(REPO, "seeded merged");
+    expect(hits.ok && hits.value).toEqual([
+      {
+        number: 30,
+        kind: "pull-request",
+        title: "seeded merged",
+        state: "merged",
+        url: "https://forge.test/acme/app/pull/30",
+      },
+    ]);
+  });
+
+  test("seedItem raises the number counter past the seeded number", async () => {
+    const forge = newForge();
+    forge.seedItem(REPO, { number: 30, kind: "issue", title: "seeded", state: "open" });
+    const next = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(next.ok && next.value.number).toBe(31);
+  });
+
+  test("seedItem refuses a used number and a merged issue", () => {
+    const forge = newForge();
+    forge.seedItem(REPO, { number: 5, kind: "issue", title: "a", state: "open" });
+    expect(() =>
+      forge.seedItem(REPO, { number: 5, kind: "issue", title: "b", state: "open" }),
+    ).toThrow();
+    expect(() =>
+      forge.seedItem(REPO, { number: 6, kind: "issue", title: "c", state: "merged" }),
+    ).toThrow();
+  });
+
   test("issues and pull requests share one number space", async () => {
     const forge = newForge();
     const issue = await forge.createIssue(REPO, { title: "T", body: "B" });

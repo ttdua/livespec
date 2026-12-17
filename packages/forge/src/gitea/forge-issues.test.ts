@@ -56,6 +56,36 @@ describe("Gitea issue reads", () => {
     });
   });
 
+  test("open items keep pull requests", async () => {
+    const t = setup([{ status: 200, body: [issue(1), issue(2, { pull_request: {} })] }]);
+    const r = await t.forge.listOpenItems(REPO);
+    expect(r.ok && r.value.map((i) => [i.number, i.kind])).toEqual([
+      [1, "issue"],
+      [2, "pull-request"],
+    ]);
+  });
+
+  test("items search is one request", async () => {
+    const t = setup([
+      {
+        status: 200,
+        body: [issue(1), issue(2, { state: "closed", pull_request: { merged: true } })],
+      },
+    ]);
+    const r = await t.forge.searchItems(REPO, "login");
+    expect(r.ok && r.value.map((i) => [i.number, i.kind, i.state])).toEqual([
+      [1, "issue", "open"],
+      [2, "pull-request", "merged"],
+    ]);
+    expect(t.requests).toHaveLength(1);
+    const u = urlOf(nth(t.requests, 0).url);
+    expect(u.pathname).toBe("/api/v1/repos/acme/app/issues");
+    expect(u.searchParams.get("q")).toBe("login");
+    expect(u.searchParams.get("state")).toBe("all");
+    expect(u.searchParams.get("limit")).toBe("50");
+    expect(u.searchParams.has("type")).toBe(false);
+  });
+
   test("searchIssues sends one request", async () => {
     const t = setup([
       {

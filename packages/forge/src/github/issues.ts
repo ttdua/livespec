@@ -9,6 +9,7 @@ import {
   type ForgeErrorCode,
   type ForgeIssue,
   type ForgeIssueSummary,
+  type ForgeItemSummary,
   type ForgeLabel,
   type ForgeRepository,
   type NewIssue,
@@ -20,6 +21,7 @@ import {
   toComment,
   toIssue,
   toIssueSummary,
+  toItemSummary,
   toRepository,
   GhCommentSchema,
   GhIssueSchema,
@@ -32,6 +34,7 @@ import { repoPath } from "./paths.ts";
 type F<T> = Async<T, ForgeErrorCode>;
 
 const SEARCH_PAGE_SIZE = "50";
+const SEARCH_LIMIT = 50;
 
 /** The 422 body of a create call; every field is advisory. */
 const ValidationErrorSchema = v.optional(
@@ -95,6 +98,58 @@ export async function searchIssues(
   );
   if (!answer.ok) return answer;
   return ok(answer.value.body.items.filter((i) => !isPullRequestItem(i)).map(toIssueSummary));
+}
+
+/** Open issues and pull requests, the same pages as `listOpenIssues`. */
+export async function listOpenItems(
+  http: GithubHttp,
+  repo: RepoRef,
+): F<readonly ForgeItemSummary[]> {
+  const items = await http.all(
+    {
+      op: "listOpenItems",
+      method: "GET",
+      path: `${repoPath(repo)}/issues`,
+      query: { state: "open" },
+    },
+    { atCap: "truncate", schema: v.array(GhIssueSchema) },
+  );
+  return items.ok ? ok(items.value.map(toItemSummary)) : items;
+}
+
+/** One search per kind (GitHub refuses a search without `is:`), merged by number, at most 50. */
+export async function searchItems(
+  http: GithubHttp,
+  repo: RepoRef,
+  text: string,
+): F<readonly ForgeItemSummary[]> {
+  const hits: ForgeItemSummary[] = [];
+  for (const kind of ["is:issue", "is:pull-request"] as const) {
+    const answer = await http.request(
+      {
+        op: "searchItems",
+        method: "GET",
+        path: "/search/issues",
+        query: {
+          q: `${text} repo:${repo.owner}/${repo.name} ${kind}`,
+          per_page: SEARCH_PAGE_SIZE,
+        },
+      },
+      v.object({ items: v.array(GhIssueSchema) }),
+    );
+    if (!answer.ok) return answer;
+    hits.push(...answer.value.body.items.map(toItemSummary));
+  }
+  return ok(uniqueByNumber(hits).slice(0, SEARCH_LIMIT));
+}
+
+function uniqueByNumber(items: readonly ForgeItemSummary[]): ForgeItemSummary[] {
+  const seen = new Set<number>();
+  return items.filter((item) => {
+    if (seen.has(item.number)) return false;
+    seen.add(item.number);
+    return true;
+  });
 }
 
 /** Reads one issue; a pull request is `not-found` (the issues API also serves them). */

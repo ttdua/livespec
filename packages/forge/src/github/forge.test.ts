@@ -86,6 +86,54 @@ describe("issue reads", () => {
     expect(u.searchParams.get("per_page")).toBe("50");
   });
 
+  test("open items keep pull requests", async () => {
+    const t = setup(pages(1, () => [issue(1), issue(2, { pull_request: {} })]));
+    const r = await t.forge.listOpenItems(REPO);
+    expect(r.ok && r.value.map((i) => [i.number, i.kind])).toEqual([
+      [1, "issue"],
+      [2, "pull-request"],
+    ]);
+  });
+
+  test("items search covers both kinds", async () => {
+    const t = setup([
+      { status: 200, body: { items: [issue(1)] } },
+      { status: 200, body: { items: [issue(2, { pull_request: {} })] } },
+    ]);
+    const r = await t.forge.searchItems(REPO, "login");
+    expect(r.ok && r.value.map((i) => [i.number, i.kind])).toEqual([
+      [1, "issue"],
+      [2, "pull-request"],
+    ]);
+    expect(t.requests).toHaveLength(2);
+    const queries = t.requests.map((q) => urlOf(q.url).searchParams.get("q"));
+    expect(queries).toEqual([
+      "login repo:acme/app is:issue",
+      "login repo:acme/app is:pull-request",
+    ]);
+  });
+
+  test("merged pull request state", async () => {
+    const merged = issue(3, {
+      pull_request: { merged_at: "2026-10-21T07:00:00Z" },
+      state: "closed",
+    });
+    const t = setup([
+      { status: 200, body: { items: [] } },
+      { status: 200, body: { items: [merged] } },
+    ]);
+    const r = await t.forge.searchItems(REPO, "login");
+    expect(r.ok && r.value).toEqual([
+      {
+        number: 3,
+        kind: "pull-request",
+        title: "t3",
+        state: "merged",
+        url: "https://github.com/acme/app/issues/3",
+      },
+    ]);
+  });
+
   test("getIssue reads the issue and every comment page", async () => {
     const t = setup([{ status: 200, body: issue(7) }, ...pages(2, (p) => [comment(p)])]);
     const r = await t.forge.getIssue(REPO, 7);

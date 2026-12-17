@@ -35,6 +35,15 @@ export type ForgeIssue = {
 
 export type ForgeIssueSummary = Omit<ForgeIssue, "comments" | "body">;
 
+/** An issue or pull request in a combined list or search. */
+export type ForgeItemSummary = {
+  readonly number: number;
+  readonly kind: "issue" | "pull-request";
+  readonly title: string;
+  readonly state: "open" | "closed" | "merged";
+  readonly url: string;
+};
+
 export type NewIssue = {
   readonly title: string;
   readonly body: string;
@@ -95,6 +104,10 @@ export interface ForgePort {
   listRepositories(): F<readonly ForgeRepository[]>;
   listOpenIssues(repo: RepoRef): F<readonly ForgeIssueSummary[]>;
   searchIssues(repo: RepoRef, text: string): F<readonly ForgeIssueSummary[]>;
+  /** Open issues and pull requests together. */
+  listOpenItems(repo: RepoRef): F<readonly ForgeItemSummary[]>;
+  /** Open and closed issues and pull requests together, at most 50 hits. */
+  searchItems(repo: RepoRef, text: string): F<readonly ForgeItemSummary[]>;
   getIssue(repo: RepoRef, n: number): F<ForgeIssue>;
   createIssue(repo: RepoRef, issue: NewIssue): F<ForgeIssue>;
   ensureLabel(repo: RepoRef, label: ForgeLabel): F<void>;
