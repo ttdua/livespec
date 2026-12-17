@@ -1,5 +1,5 @@
 import type { TuningParameter } from "@livespec/contracts";
-import { creationPairs, raisedShare } from "./creation.ts";
+import { currentPairs, raisedShare } from "./creation.ts";
 import { guard } from "./guard.ts";
 import { planCutSet, type CutSetPlan } from "./candidate.ts";
 import { type ChangeAction, type ModeInput, type StateAction, type StepInput } from "./types.ts";
@@ -38,7 +38,7 @@ function dueLowering(
   const report = input.quality?.guard;
   if (report === undefined) return { records: [], needQuality: true };
   const groups = kind === "effort" ? report.byEffort : report.byTier;
-  const raised = kind === "effort" ? raisedShare(creationPairs(mode.decisions)) : undefined;
+  const raised = kind === "effort" ? raisedShare(currentPairs(mode.decisions)) : undefined;
   const verdict = guard(plan.pairs, groups, raised, input.policy, kind);
   const metrics = { ...plan.metrics, guard: verdict.snapshot };
   if (!verdict.holds) return pending(verdict.reason ?? "quality", metrics);

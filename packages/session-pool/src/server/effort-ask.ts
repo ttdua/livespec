@@ -4,6 +4,7 @@ import { milestoneEligible } from "../domain/milestone.ts";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { effortContextOf } from "./effort-context.ts";
 import { sessionRiskSignals } from "./risk-signals.ts";
 
 /** The new level when the decision changes it, and the record of the decision when one was made. */
@@ -47,12 +48,13 @@ export async function askEffort(
   const { deps } = core;
   const offered = await deps.pools.offeredEfforts(model);
   const texts = await Promise.all(triggers.map((t) => textOf(core, t)));
+  const signals = await sessionRiskSignals(core, rec);
   const ctx: DecisionContext = {
     projectId: rec.projectId,
     ...(rec.subject.kind === "change" ? { changeId: rec.subject.id } : {}),
     sessionId: rec.id,
     mode: (await deps.projects.settings(rec.projectId)).mode,
-    riskSignals: await sessionRiskSignals(core, rec),
+    riskSignals: signals,
     supportedEfforts: offered,
     sessionKind: rec.role === "shaping" ? "shaping" : "main",
     breaksCache: false,
@@ -64,6 +66,7 @@ export async function askEffort(
     current,
     highest: offered.at(-1) ?? EFFORTS[EFFORTS.length - 1] ?? current,
   };
+  const work = await effortContextOf(core, rec, triggers, signals);
   const decided = await deps.deciders.decideEffort(
     {
       requestId: requestIdOf(rec, triggers),
@@ -71,6 +74,7 @@ export async function askEffort(
       currentEffort: current,
       offeredEfforts: offered,
       context: "",
+      ...work,
     },
     ctx,
   );

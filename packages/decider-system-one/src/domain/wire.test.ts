@@ -322,7 +322,49 @@ describe("toQuestions", () => {
     ]);
   });
 
-  test("session state carries no triggers", () => {
+  test("effort request asks the rubric Score question", () => {
+    const w = toQuestions("effort", effort);
+    const s = toQuestions("session", { ...session, offeredEfforts: effort.offeredEfforts });
+    expect(w.questions["effort"]?.type).toBe("score");
+    expect(w.questions["effort"]).toEqual(s.questions["effort"]);
+    expect(w.questions["effort"]?.instructions).toEqual(SESSION_RUBRIC.effortInstruction);
+  });
+
+  test("effort state carries brief and profile, no target mix or current effort", () => {
+    const brief = { kind: "change-main" as const, name: "n" };
+    const w = toQuestions("effort", {
+      ...withContext(effort, ["migration"]),
+      role: "main",
+      phaseKind: "build",
+      brief,
+      facts: { difficulty: "high" },
+      timeline: {
+        events: [{ at: new Date("2026-06-01T09:00:00Z"), type: "review", round: 1, findings: 2 }],
+        truncated: true,
+      },
+    });
+    expect(Object.keys(w.state).toSorted()).toEqual(
+      ["facts", "riskSignals", "timeline", "triggers", "work", "workProfile"].toSorted(),
+    );
+    expect(w.state["workProfile"]).toEqual({ role: "main", phaseKind: "build" });
+    expect(w.state["work"]).toEqual(brief);
+    expect(recordOf(w.state["facts"])["difficulty"]).toBe("high");
+    expect(w.state["timeline"]).toEqual({
+      events: [{ at: "2026-06-01T09:00:00.000Z", type: "review", round: 1, findings: 2 }],
+      truncated: true,
+    });
+  });
+
+  test("absent parts are null, empty timeline", () => {
+    const w = toQuestions("effort", effort);
+    expect(w.state["workProfile"]).toBeNull();
+    expect(w.state["work"]).toBeNull();
+    expect(w.state["facts"]).toBeNull();
+    expect(w.state["timeline"]).toEqual({ events: [], truncated: false });
+    expect(w.state["triggers"]).toEqual([]);
+  });
+
+  test("session state holds an empty timeline and no triggers", () => {
     const { state } = toQuestions("session", {
       ...session,
       context: encodeDeciderContext({
@@ -332,13 +374,13 @@ describe("toQuestions", () => {
         triggers: [{ kind: "chat", text: "x" }],
       }),
     });
-    expect(state).not.toHaveProperty("triggers");
+    expect(state["timeline"]).toEqual({ events: [], truncated: false });
+    expect(state["triggers"]).toEqual([]);
   });
 
-  test("effort wire keeps targetMix and a choice question", () => {
-    const w = toQuestions("effort", effort);
-    expect(w.state["targetMix"]).toBeDefined();
-    expect(w.questions["effort"]?.type).toBe("choice");
+  test("one offerable level sends no effort question", () => {
+    const w = toQuestions("effort", { ...effort, offeredEfforts: ["high"] });
+    expect(w.questions["effort"]).toBeUndefined();
   });
 
   test("independence setting is sent as context", () => {
@@ -360,9 +402,10 @@ describe("toQuestions", () => {
   });
 
   test("effort: offered efforts exactly, never max", () => {
-    const w = toQuestions("effort", effort);
-    expect(Object.keys(defined(w.questions["effort"]).criteria)).toEqual([
-      ...effort.offeredEfforts,
+    const w = toQuestions("effort", { ...effort, offeredEfforts: ["low", "high", "max"] });
+    expect(levels(w.questions["effort"])).toEqual([
+      SESSION_RUBRIC.efforts.low,
+      SESSION_RUBRIC.efforts.high,
     ]);
   });
 
@@ -531,15 +574,19 @@ describe("fromAnswers", () => {
     });
   });
 
-  test("effort choice carries probabilities", () => {
-    const r = fromAnswers("effort", effort, { effort: pick("high", effort.offeredEfforts) });
-    expect(r.ok && r.value.probabilities).toEqual(probs(effort.offeredEfforts));
+  test("effort answer read by level index", () => {
+    const r = fromAnswers("effort", effort, {
+      effort: score(effort.offeredEfforts, [0.1, 0.2, 0.6, 0.1]),
+    });
+    expect(r.ok && r.value.effort).toBe("high");
+    expect(r.ok && r.value.probabilities).toEqual({ low: 0.1, medium: 0.2, high: 0.6, xhigh: 0.1 });
   });
 
-  test("effort answer without probabilities is ok and has none", () => {
+  test("effort answer without probabilities is invalid", () => {
     const r = fromAnswers("effort", effort, { effort: { type: "choice", choice: "high" } });
-    expect(r.ok && r.value.effort).toBe("high");
-    expect(r.ok && "probabilities" in r.value).toBe(false);
+    expect(!r.ok && r.error.code).toBe("invalid-answer");
+    const s = fromAnswers("effort", effort, { effort: { type: "score", score: 2 } });
+    expect(!s.ok && s.error.code).toBe("invalid-answer");
   });
 
   test("session and build-mode answers without probabilities are ok", () => {
@@ -555,16 +602,15 @@ describe("fromAnswers", () => {
   });
 
   test("choice outside the options is invalid-answer", () => {
-    const r = fromAnswers("effort", effort, { effort: pick("max", effort.offeredEfforts) });
+    const r = fromAnswers("build-mode", buildMode, {
+      buildMode: pick("max", ["inline", "subagent"]),
+    });
     expect(!r.ok && r.error.code).toBe("invalid-answer");
   });
 
   test.each([
-    ["wrong keys", { type: "choice", choice: "low", probabilities: { low: 1 } }],
-    [
-      "out of range",
-      { type: "choice", choice: "low", probabilities: probs(effort.offeredEfforts, 2) },
-    ],
+    ["wrong keys", score(["a"], [1])],
+    ["out of range", score(["a", "b", "c", "d"], [2, 0, 0, 0])],
     ["wrong type", { type: "noul", noul: 0.5 }],
     ["not object", 5],
   ])("malformed effort answer %s", (_n, answer) => {

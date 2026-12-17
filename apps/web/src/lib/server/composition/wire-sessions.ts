@@ -24,6 +24,8 @@ import {
 import { sqliteUnitRepositories, type UnitRepository } from "@livespec/units";
 import { contentHash, type Materialiser } from "@livespec/skills";
 import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
+import { createFactRepository } from "@livespec/usage";
+import { changeProgressOf } from "./change-progress.ts";
 import { mainSessionRequest } from "./main-session-request.ts";
 import {
   AgentSessionsToken,
@@ -111,6 +113,10 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
     projects: { settings: projectSettingsOf(projects, logger) },
     appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
     riskFiles: riskFilesOf(sqliteUnitRepositories(r.resolve(StoreToken))),
+    progress: changeProgressOf({
+      changes: sqliteChangeRepositories(r.resolve(StoreToken)),
+      facts: createFactRepository(r.resolve(StoreToken)),
+    }),
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),

@@ -11,6 +11,8 @@ import {
   stepInput,
 } from "../../testing/tuning-windows.ts";
 import { planCutSet } from "./candidate.ts";
+import { RUBRIC_VERSION } from "../rubric.ts";
+import { POLICY_SEED } from "./policy.ts";
 import { planStep } from "./step.ts";
 
 /** Effort mix 18/30/36/16 (distance 8) against 10/30/40/20. */
@@ -349,4 +351,68 @@ test("no quality read is requested once a revert is chosen", () => {
   );
   expect(plan.change?.cause).toBe("revert");
   expect(plan.needQuality).toBe(false);
+});
+
+/** `count` main-session pairs created low; the first `raised` are first decided high, the rest stay low. */
+const raisedPairs = (count: number, rubricVersion: number | null, raised = count) =>
+  Array.from({ length: count }, (_, k) => [
+    sessionRecord({
+      mode: "budget",
+      role: "main",
+      sessionId: `pair-${k}`,
+      effortScore: 0.2,
+      at: instantOf(1000 + k),
+      rubricVersion,
+    }),
+    milestoneRecord({
+      mode: "budget",
+      sessionId: `pair-${k}`,
+      score: k < raised ? 1.4 : 0.2,
+      at: instantOf(2000 + k),
+      rubricVersion,
+    }),
+  ]).flat();
+
+test("older rubric pairs do not count in the raise guard", () => {
+  const records = [...sessions("budget", HIGH_HEAVY, []), ...raisedPairs(10, null)];
+  const plan = planStep(
+    stepInput([modeInput("budget", records)], {
+      states: [pendingState("effort-cuts", "budget")],
+      quality: { guard: goodQuality, revert: {} },
+    }),
+  );
+  expect(plan.change).toMatchObject({ parameter: "effort-cuts", cause: "tune" });
+});
+
+test("current rubric pairs count in the raise guard", () => {
+  // 10 current-version pairs, 4 raised: share 40 exceeds raisedMax 30.
+  const records = [...sessions("budget", HIGH_HEAVY, []), ...raisedPairs(10, RUBRIC_VERSION, 4)];
+  const plan = planStep(
+    stepInput([modeInput("budget", records)], {
+      policy: { ...POLICY_SEED, raisedMax: 30 },
+      states: [pendingState("effort-cuts", "budget")],
+      quality: { guard: goodQuality, revert: {} },
+    }),
+  );
+  expect(plan.change).toBeUndefined();
+  expect(plan.records).toMatchObject([{ kind: "pending" }]);
+});
+
+test("no current-version pairs cause no revert", () => {
+  const records = [...sessions("standard", EFFORT_8, TIER_12)];
+  const old = raisedPairs(10, null).map((r) => ({ ...r, mode: "standard" as const }));
+  const state: TuningState = {
+    parameter: "effort-cuts",
+    mode: "standard",
+    awaitingCheck: { entryId: "h1", at: awaitingEntry.at },
+  };
+  const plan = planStep(
+    stepInput([modeInput("standard", [...records, ...old])], {
+      states: [state],
+      awaiting: [awaitingEntry],
+      quality: { revert: { h1: goodQuality } },
+    }),
+  );
+  expect(plan.change?.cause).not.toBe("revert");
+  expect(plan.records).toMatchObject([{ kind: "checked", key: "h1", reason: "kept" }]);
 });

@@ -16,7 +16,7 @@ export function createDeciderList(deps: DeciderListDeps): DeciderList {
   const ask = createAskEntries({ reserveStart, ports, logger });
   const recorder = createDecisionRecorder(deps);
   const decisions = createDecisions({ ask, recorder, tracer });
-  const decideEffort = createEffortDecision({ store, ask, recorder, tracer });
+  const decideEffort = createEffortDecision({ store, ask, recorder, tracer, logger });
   const decideSession = createSessionDecision({ store, ask, recorder, tracer, logger });
   return {
     decideSession,

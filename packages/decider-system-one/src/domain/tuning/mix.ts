@@ -3,6 +3,7 @@ import { effortBand } from "../effort-level.ts";
 import type { EffortParameters } from "../effort-params.ts";
 import type { RankedEffort } from "../effort-score.ts";
 import type { DecisionRecord } from "../records.ts";
+import { isPolicyRecord, isTriggered } from "./triggered.ts";
 import { tierCutPointsOf } from "../session-choice.ts";
 import type { TierParameters } from "../tier-params.ts";
 import type { EffortSample, TierSample } from "./samples.ts";
@@ -30,15 +31,18 @@ const RANKS: Mix = {
 const percentOf = (count: number, total: number): number =>
   total === 0 ? 0 : (count * 100) / total;
 
-/** Percent of the records an entry did not answer (the rules fell back). */
+/** The effort decisions the shares count: triggered ones the rules did not settle by policy. */
+const isCounted = (r: DecisionRecord): boolean => isTriggered(r) && !isPolicyRecord(r);
+
+/** Percent of the session and counted effort records an entry did not answer (rules fell back). */
 export function rulesFallbackShare(records: readonly DecisionRecord[]): number {
-  const decided = records.filter((r) => r.kind === "session" || r.kind === "effort");
+  const decided = records.filter((r) => r.kind === "session" || isCounted(r));
   return percentOf(decided.filter((r) => r.entry === "rules").length, decided.length);
 }
 
 /** Percent of effort decisions that kept the current level. */
 export function noopShare(records: readonly DecisionRecord[]): number {
-  const efforts = records.filter((r) => r.kind === "effort" && r.effort !== undefined);
+  const efforts = records.filter((r) => isCounted(r) && r.effort !== undefined);
   return percentOf(efforts.filter((r) => r.effort?.noop === true).length, efforts.length);
 }
 

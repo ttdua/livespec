@@ -1,6 +1,7 @@
 import type { Effort } from "@livespec/contracts";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
 import type { DecisionDraft } from "./decision-events.ts";
 import type { DecisionContext, DecisionOutcome, EffortChoice } from "./types.ts";
 
@@ -16,6 +17,7 @@ function baseDraft({
     ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
     kind: "effort",
     mode: ctx.mode,
+    rubricVersion: RUBRIC_VERSION,
     ...(ctx.triggers.length === 0
       ? {}
       : { triggers: ctx.triggers.map((t) => ({ kind: t.kind, id: t.id })) }),

@@ -6,18 +6,23 @@ import {
   type DomainError,
   type EffortDecision,
   type EffortDecisionRequest,
+  type Logger,
   type Result,
+  TIMELINE_MAX_EVENTS,
+  type TimelineEvents,
   type Tracer,
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import { knownSignals } from "@livespec/decider";
 import type { EffortParameters } from "../domain/effort-params.ts";
 import { effortLevel } from "../domain/effort-level.ts";
+import { offerableEfforts } from "../domain/offered.ts";
 import { effortScore } from "../domain/effort-score.ts";
 import { riskFloor } from "../domain/risk-floor.ts";
 import { SESSION_RUBRIC } from "../domain/rubric.ts";
 import { decideRedecision, type RedecisionOutcome } from "../domain/redecision.ts";
 import type { DecisionRecord } from "../domain/records.ts";
+import { decidedEvents, mergeTimeline } from "../domain/timeline.ts";
 import type { EffortTrigger } from "../domain/triggers.ts";
 import type { AskEntries } from "./ask-entries.ts";
 import type { DecisionRecorder } from "./decision-events.ts";
@@ -33,7 +38,13 @@ import type {
   EffortChoice,
 } from "./types.ts";
 
-type Deps = { store: DeciderStore; ask: AskEntries; recorder: DecisionRecorder; tracer: Tracer };
+type Deps = {
+  store: DeciderStore;
+  ask: AskEntries;
+  recorder: DecisionRecorder;
+  tracer: Tracer;
+  logger: Logger;
+};
 type Outcome = Result<DecisionOutcome<EffortChoice>, DecisionError>;
 type Draft = Parameters<DecisionRecorder["commit"]>[0];
 
@@ -49,7 +60,7 @@ const keptOutcome = (level: EffortChoice["level"], reason: string): Outcome => {
 };
 
 export function createEffortDecision(deps: Deps) {
-  const { store, ask, recorder, tracer } = deps;
+  const { store, ask, recorder, tracer, logger } = deps;
   const running = new Map<string, Promise<Outcome>>();
 
   /**
@@ -113,13 +124,32 @@ export function createEffortDecision(deps: Deps) {
     return err(domainError("store-failed", stored.error.message));
   }
 
+  /** The timeline of the session's own records and the caller's events; a failed read leaves the records out. */
+  async function timelineOf(
+    req: EffortDecisionRequest,
+    ctx: DecisionContext,
+  ): Promise<TimelineEvents> {
+    if (ctx.sessionId === undefined) return mergeTimeline([], req.events, false);
+    const read = await store
+      .sessionRecords(ctx.sessionId, TIMELINE_MAX_EVENTS)
+      .catch((error: unknown) => {
+        logger.warn("decider session records unreadable", {
+          part: "timeline",
+          err: error instanceof Error ? error.name : "unknown",
+        });
+        return undefined;
+      });
+    if (read === undefined) return mergeTimeline([], req.events, false);
+    return mergeTimeline(decidedEvents(read.session, read.efforts), req.events, read.truncated);
+  }
+
   async function askBatch(
     req: EffortDecisionRequest,
     ctx: DecisionContext,
     params: EffortParameters,
     again: () => Promise<Outcome>,
   ): Promise<Outcome> {
-    const request = effortRequestFor(req, ctx);
+    const request = effortRequestFor(req, ctx, await timelineOf(req, ctx));
     const base = { ctx, requestId: req.requestId, params };
     const w = await ask("effort", (port) =>
       port.decideEffort(request).then((r) => (r.ok ? validateEffortDecision(request, r.value) : r)),
@@ -167,13 +197,10 @@ export function createEffortDecision(deps: Deps) {
     ctx: DecisionContext,
     params: EffortParameters,
     level: EffortChoice["level"],
+    reason: string,
     again: () => Promise<Outcome>,
   ): Promise<Outcome> {
-    const choice: EffortChoice = {
-      level,
-      noop: level === ctx.current,
-      reason: "fix round 5 uses the highest supported level",
-    };
+    const choice: EffortChoice = { level, noop: level === ctx.current, reason };
     const draft = ruledDraft({ ctx, requestId: req.requestId, params }, [], choice, true);
     return commitBatch(draft, choice, "rules", again);
   }
@@ -194,13 +221,16 @@ export function createEffortDecision(deps: Deps) {
     const batch: DecisionContext = { ...ctx, triggers: pending };
     const again = () => decideBatch(req, ctx, policy, attempt + 1);
     return policy.action === "fixed"
-      ? fixedBatch(req, batch, params, policy.level, again)
+      ? fixedBatch(req, batch, params, policy.level, policy.reason, again)
       : askBatch(req, batch, params, again);
   }
 
   return (req: EffortDecisionRequest, ctx: DecisionContext): DecisionResult<EffortChoice> =>
     traced(tracer, "deciders.effort", {}, async (span) => {
-      const policy = decideRedecision(ctx);
+      const policy = decideRedecision({
+        ...ctx,
+        offered: offerableEfforts(ctx.supportedEfforts),
+      });
       const result =
         policy.action === "keep"
           ? keptOutcome(ctx.current, policy.reason)

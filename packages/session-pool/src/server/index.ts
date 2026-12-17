@@ -10,6 +10,7 @@ export {
 } from "./shaping-sessions.ts";
 export type { SessionRepository } from "../store/index.ts";
 export type {
+  ChangeProgress,
   CoreSkillPaths,
   McpOrigin,
   OpenSessionRequest,

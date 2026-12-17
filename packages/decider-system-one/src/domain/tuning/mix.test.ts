@@ -89,3 +89,27 @@ test("a gap of exactly the band is in band", () => {
   const target = { basic: 20, broad: 53, deep: 26, frontier: 1 };
   expect(distance({ ...target, frontier: 2 + 1e-12 }, target, POLICY_SEED, "tier")).toBe(0);
 });
+
+test("shares ignore records without a trigger", () => {
+  const records = [
+    milestoneRecord({ sessionId: "x", triggers: [] }),
+    milestoneRecord({ sessionId: "x", entry: "rules" }),
+    milestoneRecord({ sessionId: "x", noop: true }),
+    milestoneRecord({ sessionId: "x" }),
+  ];
+  expect(rulesFallbackShare(records)).toBeCloseTo(100 / 3, 9);
+  expect(noopShare(records)).toBeCloseTo(100 / 3, 9);
+});
+
+test("policy decisions count in no share", () => {
+  const records = [
+    milestoneRecord({ sessionId: "x", answer: "high" }),
+    milestoneRecord({ sessionId: "x", answer: "high", noop: true }),
+    milestoneRecord({ sessionId: "x", answer: "low", noop: true }),
+    milestoneRecord({ sessionId: "x", entry: "rules" }),
+    milestoneRecord({ sessionId: "x", entry: "rules", answer: "high", kind: "chat" }),
+    milestoneRecord({ sessionId: "x", entry: "rules", answer: "medium", kind: "gate" }),
+  ];
+  expect(rulesFallbackShare(records)).toBe(25);
+  expect(noopShare(records)).toBe(50);
+});

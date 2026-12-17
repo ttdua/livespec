@@ -134,6 +134,56 @@ describe("sqlite decider store specifics", () => {
     expect(await countFor(2000)).toBe(3);
   });
 
+  test("records of a session use the same query count for 3 and 300 efforts", async () => {
+    const countFor = async (efforts: number) => {
+      const queries: string[] = [];
+      const t = await createTestStore<Db>({ modules: [decidersMigrations] });
+      try {
+        const records = Array.from({ length: efforts }, (_, j) =>
+          decisionOf(
+            `e${j}`,
+            {
+              kind: "effort",
+              mode: "standard",
+              sessionId: SESSION_1,
+              triggers: [{ kind: "gate", id: `m${j}` }],
+            },
+            new Date(Date.UTC(2026, 11, 1) + j * 1000).toISOString(),
+          ),
+        );
+        await t.db.transaction().execute(async (trx) => {
+          for (let i = 0; i < records.length; i += 50) {
+            await trx
+              .insertInto("decider_decisions")
+              .values(records.slice(i, i + 50).map(decisionToRow))
+              .execute();
+          }
+          const triggers = records.flatMap(triggerRows);
+          for (let i = 0; i < triggers.length; i += 50) {
+            await trx
+              .insertInto("decider_decision_triggers")
+              .values(triggers.slice(i, i + 50))
+              .execute();
+          }
+        });
+        queries.length = 0;
+        const counted = t.db.withPlugin({
+          transformQuery: (args) => args.node,
+          transformResult: async (args) => {
+            queries.push(String(args.queryId.queryId));
+            return args.result;
+          },
+        });
+        const read = await sqliteDeciderStore(counted).sessionRecords(SESSION_1, 20);
+        expect(read.efforts).toHaveLength(Math.min(efforts, 20));
+        return queries.length;
+      } finally {
+        await t.dispose();
+      }
+    };
+    expect(await countFor(300)).toBe(await countFor(3));
+  });
+
   test("a trigger reused in the same session maps to decision-exists", async () => {
     const sqlite = sqliteDeciderStore(store.db);
     const triggers = [{ kind: "gate" as const, id: "m1" }];

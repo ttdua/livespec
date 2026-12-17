@@ -59,6 +59,18 @@ export interface DeciderStore {
   /** Decisions of one change in time order (`occurredAt`, then insertion). */
   listDecisions(changeId: ChangeId): Promise<readonly DecisionRecord[]>;
   /**
+   * The session's own decision and its latest `limit` effort decisions with their triggers, in
+   * time order, and whether older ones were left out; a fixed number of queries.
+   */
+  sessionRecords(
+    sessionId: SessionId,
+    limit: number,
+  ): Promise<{
+    readonly session?: DecisionRecord;
+    readonly efforts: readonly DecisionRecord[];
+    readonly truncated: boolean;
+  }>;
+  /**
    * The latest `limit` session decisions of `mode` plus every effort decision of their sessions,
    * in time order (`occurredAt`, then insertion).
    */

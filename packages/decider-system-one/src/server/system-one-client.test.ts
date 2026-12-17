@@ -29,10 +29,10 @@ const req: EffortDecisionRequest = {
 const good = {
   answers: {
     effort: {
-      type: "choice",
-      choice: "high",
+      type: "score",
+      score: 1,
       confidence: 0.2,
-      probabilities: { low: 0.3, high: 0.7 },
+      probabilities: { "0": 0.3, "1": 0.7 },
     },
   },
 };

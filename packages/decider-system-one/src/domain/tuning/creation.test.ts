@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { milestoneRecord, sessionRecord } from "../../testing/tuning-records.ts";
-import { creationGapByRole, creationPairs, loweredShare, raisedShare } from "./creation.ts";
+import { RUBRIC_VERSION } from "../rubric.ts";
+import {
+  creationGapByRole,
+  creationGapByVersion,
+  creationPairs,
+  loweredShare,
+  raisedShare,
+} from "./creation.ts";
 
 test("a main session created at 0.2 and first at 1.4 counts as raised with gap 1.2", () => {
   const records = [
@@ -30,4 +37,25 @@ test("a session without a scored first milestone gives no pair", () => {
     milestoneRecord({ sessionId: "x", entry: "rules" }),
   ];
   expect(creationPairs(records)).toHaveLength(0);
+});
+
+test("pairs only within one rubric version", () => {
+  const records = [
+    sessionRecord({ role: "main", sessionId: "x", effortScore: 0.2, rubricVersion: null }),
+    milestoneRecord({ sessionId: "x", score: 1.4 }),
+  ];
+  expect(creationPairs(records)).toHaveLength(0);
+});
+
+test("gap per rubric version", () => {
+  const records = [
+    sessionRecord({ role: "main", sessionId: "a", effortScore: 0.2, rubricVersion: null }),
+    milestoneRecord({ sessionId: "a", score: 1.4, rubricVersion: null }),
+    sessionRecord({ role: "main", sessionId: "b", effortScore: 0.8 }),
+    milestoneRecord({ sessionId: "b", score: 1.0 }),
+  ];
+  const gap = creationGapByVersion(creationPairs(records));
+  expect(gap.map((g) => g.rubricVersion)).toEqual([0, RUBRIC_VERSION]);
+  expect(gap[0]?.byRole.main).toBeCloseTo(1.2, 9);
+  expect(gap[1]?.byRole.main).toBeCloseTo(0.2, 9);
 });

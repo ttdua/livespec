@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { isRecord, type EffortDecisionRequest } from "@livespec/contracts";
+import { isRecord, type EffortDecisionRequest, type TimelineEvent } from "@livespec/contracts";
+import { RUBRIC_VERSION } from "../domain/rubric.ts";
+import { milestoneRecord, sessionRecord } from "../testing/tuning-records.ts";
+import type { DeciderStore } from "./ports.ts";
+import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import type { DecisionContext } from "./types.ts";
 import type { EffortTrigger } from "../domain/triggers.ts";
 import { buildKit, CHANGE, context, SESSION } from "../testing/service-kit.ts";
@@ -466,5 +470,200 @@ describe("effort decision", () => {
       const [rec] = await k.store.listDecisions(CHANGE);
       expect(rec?.effort).not.toHaveProperty("risk");
     });
+  });
+});
+
+describe("effort decision timeline and record", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 5, 1, 9, minute));
+  const attempt = (minute: number): TimelineEvent => ({
+    at: at(minute),
+    type: "attempt",
+    round: 1,
+    outcome: "red",
+  });
+  const answer = (k: Kit) =>
+    k.decider("A").answerNext("effort", { effort: "high", reason: "r", probabilities: P });
+  const sentTimeline = (k: Kit) => {
+    const sent = k.decider("A").requests[0];
+    return isRecord(sent) ? sent["timeline"] : undefined;
+  };
+  const seedSession = async (k: Kit) => {
+    const session = sessionRecord({ sessionId: "session-1", at: at(0) });
+    await k.store.insertDecision(session);
+    await k.store.insertDecision(
+      milestoneRecord({ sessionId: "session-1", kind: "gate", level: "high", at: at(41) }),
+    );
+  };
+
+  test("timeline of decisions and caller events reaches the entry", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    await seedSession(k);
+    answer(k);
+    await k.list.decideEffort(
+      { ...req, events: { events: [attempt(20)], truncated: false } },
+      context(),
+    );
+    const timeline = sentTimeline(k);
+    const events =
+      isRecord(timeline) && Array.isArray(timeline["events"]) ? timeline["events"] : [];
+    expect(events.map((e) => (isRecord(e) ? e["type"] : undefined))).toEqual([
+      "decided",
+      "attempt",
+      "decided",
+    ]);
+  });
+
+  test("failed record read does not block", async () => {
+    const base = memoryDeciderStore();
+    const store: DeciderStore = {
+      ...base,
+      sessionRecords: async () => {
+        throw new TypeError("secret-row");
+      },
+    };
+    const k = await buildKit({ store, entryIds: ["A"] });
+    answer(k);
+    const r = await k.list.decideEffort(
+      { ...req, events: { events: [attempt(20)], truncated: false } },
+      context(),
+    );
+    expect(r.ok && r.value.source).toBe("decider");
+    const timeline = sentTimeline(k);
+    expect(isRecord(timeline) ? timeline["events"] : undefined).toHaveLength(1);
+    const line = k.logger.lines.find((l) => l.level === "warn");
+    expect(JSON.stringify(line)).toContain("TypeError");
+    expect(JSON.stringify(line)).not.toContain("secret-row");
+    expect(await k.store.listDecisions(CHANGE)).toHaveLength(1);
+  });
+
+  test("replayed batch reads no records", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answer(k);
+    await k.list.decideEffort(req, context());
+    let reads = 0;
+    const read = k.store.sessionRecords.bind(k.store);
+    k.store.sessionRecords = async (...a) => {
+      reads += 1;
+      return read(...a);
+    };
+    const again = await k.list.decideEffort(req, context());
+    expect(again.ok && again.value.replayed).toBe(true);
+    expect(reads).toBe(0);
+    expect(k.decider("A").requests).toHaveLength(1);
+  });
+
+  test("no session, no record read", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    let reads = 0;
+    k.store.sessionRecords = async () => {
+      reads += 1;
+      return { efforts: [], truncated: false };
+    };
+    answer(k);
+    const { sessionId: _s, ...noSession } = context();
+    await k.list.decideEffort(req, noSession);
+    expect(reads).toBe(0);
+  });
+
+  test("fix round five reads no records", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    let reads = 0;
+    k.store.sessionRecords = async () => {
+      reads += 1;
+      return { efforts: [], truncated: false };
+    };
+    await k.list.decideEffort(req, context({ fixRound: 5 }));
+    expect(reads).toBe(0);
+  });
+
+  test("effort record keeps the rubric version", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    answer(k);
+    await k.list.decideEffort(req, context());
+    await k.list.decideEffort(req, context({ triggers: [{ kind: "chat", id: "m-2", text: "x" }] }));
+    const records = await k.store.listDecisions(CHANGE);
+    expect(records).toHaveLength(2);
+    expect(records.map((r) => r.rubricVersion)).toEqual([RUBRIC_VERSION, RUBRIC_VERSION]);
+    expect(JSON.stringify(records)).not.toContain("timeline");
+  });
+
+  test("risk floor still applies after the Score answer", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").answerNext("effort", {
+      effort: "low",
+      reason: "r",
+      probabilities: { low: 1, medium: 0, high: 0, xhigh: 0 },
+    });
+    const r = await k.list.decideEffort(
+      req,
+      context({ riskSignals: ["migration"], current: "low" }),
+    );
+    expect(r.ok && r.value.value.level).toBe("high");
+  });
+});
+
+describe("single offerable effort", () => {
+  test("single offered effort makes no call", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const ctx = context({ current: "high", supportedEfforts: ["high", "max"] });
+    const chat = { triggers: [{ kind: "chat" as const, id: "c-1", text: "x" }] };
+    const r = await k.list.decideEffort(req, { ...ctx, ...chat });
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(r.ok && [r.value.entry, r.value.value.level, r.value.value.noop]).toEqual([
+      "rules",
+      "high",
+      true,
+    ]);
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.entry).toBe("rules");
+    expect(rec?.answer).toEqual({ effort: "high", reason: "single offered level" });
+    expect(rec?.triggers).toEqual([{ kind: "chat", id: "c-1" }]);
+    const again = await k.list.decideEffort(req, { ...ctx, ...chat });
+    expect(again.ok && [again.value.replayed, again.value.recordId]).toEqual([
+      true,
+      r.ok ? r.value.recordId : "",
+    ]);
+    expect(k.decider("A").requests).toHaveLength(0);
+  });
+
+  test("single offered effort below the current level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({
+        current: "xhigh",
+        supportedEfforts: ["medium"],
+        riskSignals: ["migration"],
+        triggers: [{ kind: "gate", id: "g-1", text: "" }],
+      }),
+    );
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["medium", false]);
+  });
+
+  test("no offerable effort keeps the level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({ current: "high", supportedEfforts: ["max"] }),
+    );
+    expect(r.ok && [r.value.source, r.value.recordId, r.value.value.level]).toEqual([
+      "kept",
+      "",
+      "high",
+    ]);
+    expect(k.decider("A").requests).toHaveLength(0);
+    expect(await k.store.listDecisions(CHANGE)).toHaveLength(0);
+  });
+
+  test("fix round five wins over a single offered level", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    const r = await k.list.decideEffort(
+      req,
+      context({ current: "high", fixRound: 5, supportedEfforts: ["high", "max"] }),
+    );
+    expect(r.ok && r.value.value.level).toBe("max");
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.reason).toBe("fix round 5 uses the highest supported level");
   });
 });

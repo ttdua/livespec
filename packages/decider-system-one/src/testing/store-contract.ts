@@ -568,6 +568,71 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(idOf("change", "change-none"))).toEqual([]);
       });
 
+      describe("records of a session", () => {
+        const effortAt = (i: number, sessionId = SESSION_1) =>
+          decisionOf(
+            `e${sessionId}-${i}`,
+            {
+              kind: "effort",
+              mode: "standard",
+              sessionId,
+              triggers: [{ kind: "gate", id: `m${sessionId}-${i}` }],
+            },
+            new Date(Date.UTC(2026, 11, 1, 10, i)).toISOString(),
+          );
+
+        test("session decision and efforts of one session", async () => {
+          await store.insertDecision(
+            decisionOf("s1", { kind: "session", sessionId: SESSION_1 }, "2026-12-01T09:00:00.000Z"),
+          );
+          await store.insertDecision(
+            decisionOf("s2", { kind: "session", sessionId: SESSION_2 }, "2026-12-01T09:00:00.000Z"),
+          );
+          for (const i of [2, 0, 1]) await store.insertDecision(effortAt(i));
+          await store.insertDecision(effortAt(0, SESSION_2));
+          const read = await store.sessionRecords(SESSION_1, 20);
+          expect(read.session?.id).toBe("s1");
+          expect(read.efforts.map((r) => r.id)).toEqual([0, 1, 2].map((i) => `e${SESSION_1}-${i}`));
+          expect(read.truncated).toBe(false);
+        });
+
+        test("the later session decision wins", async () => {
+          await store.insertDecision(
+            decisionOf(
+              "s-old",
+              { kind: "session", sessionId: SESSION_1 },
+              "2026-12-01T09:00:00.000Z",
+            ),
+          );
+          await store.insertDecision(
+            decisionOf(
+              "s-new",
+              { kind: "session", sessionId: SESSION_1 },
+              "2026-12-01T09:30:00.000Z",
+            ),
+          );
+          expect((await store.sessionRecords(SESSION_1, 20)).session?.id).toBe("s-new");
+        });
+
+        test("more than the limit gives the latest in time order, marked as cut", async () => {
+          for (let i = 0; i < 25; i++) await store.insertDecision(effortAt(i));
+          const read = await store.sessionRecords(SESSION_1, 20);
+          expect(read.session).toBeUndefined();
+          expect(read.efforts.map((r) => r.id)).toEqual(
+            Array.from({ length: 20 }, (_, i) => `e${SESSION_1}-${i + 5}`),
+          );
+          expect(read.efforts[0]?.triggers).toEqual([{ kind: "gate", id: `m${SESSION_1}-5` }]);
+          expect(read.truncated).toBe(true);
+        });
+
+        test("an unknown session reads empty", async () => {
+          expect(await store.sessionRecords(SESSION_2, 20)).toEqual({
+            efforts: [],
+            truncated: false,
+          });
+        });
+      });
+
       test("tuning decisions with a limit of zero or less are empty", async () => {
         await store.insertDecision(
           decisionOf("d1", { kind: "session", mode: "standard", sessionId: SESSION_1 }),

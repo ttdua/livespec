@@ -1,12 +1,14 @@
 import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import { effortBand } from "../effort-level.ts";
+import { RUBRIC_VERSION } from "../rubric.ts";
 import { EFFORT_RANK, type RankedEffort } from "../effort-score.ts";
 import type { DecisionRecord } from "../records.ts";
 
 export type CreationPair = {
   readonly sessionId: string;
   readonly role?: SessionRole;
+  readonly rubricVersion: number;
   readonly creationScore: number;
   readonly creationLevel: RankedEffort;
   readonly firstScore: number;
@@ -24,8 +26,12 @@ function scoredOf(r: DecisionRecord): Scored | undefined {
   return { score, level: effortBand(score, r.effort.params) };
 }
 
-function firstScored(milestones: readonly DecisionRecord[]): Scored | undefined {
-  const ordered = milestones.toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+const versionOf = (r: DecisionRecord): number => r.rubricVersion ?? 0;
+
+function firstScored(milestones: readonly DecisionRecord[], version: number): Scored | undefined {
+  const ordered = milestones
+    .filter((m) => versionOf(m) === version)
+    .toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
   return ordered.map(scoredOf).find((s) => s !== undefined);
 }
 
@@ -34,12 +40,13 @@ function pairOf(
   milestones: readonly DecisionRecord[],
 ): readonly CreationPair[] {
   const creation = scoredOf(session);
-  const first = firstScored(milestones);
+  const first = firstScored(milestones, versionOf(session));
   if (creation === undefined || first === undefined) return [];
   return [
     {
       sessionId: session.sessionId ?? session.id,
       ...(session.role === undefined ? {} : { role: session.role }),
+      rubricVersion: versionOf(session),
       creationScore: creation.score,
       creationLevel: creation.level,
       firstScore: first.score,
@@ -61,6 +68,10 @@ export function creationPairs(records: readonly DecisionRecord[]): readonly Crea
     )
     .flatMap((s) => pairOf(s, milestonesOf.get(s.sessionId) ?? []));
 }
+
+/** The pairs of the current rubric version: the only ones the raised and lowered shares count. */
+export const currentPairs = (records: readonly DecisionRecord[]): readonly CreationPair[] =>
+  creationPairs(records).filter((p) => p.rubricVersion === RUBRIC_VERSION);
 
 function shareWhere(
   pairs: readonly CreationPair[],
@@ -91,4 +102,14 @@ export function creationGapByRole(
     gaps[role] = group.reduce((sum, p) => sum + (p.firstScore - p.creationScore), 0) / group.length;
   }
   return gaps;
+}
+
+/** The creation gap per rubric version, ordered by version. */
+export function creationGapByVersion(pairs: readonly CreationPair[]): readonly {
+  readonly rubricVersion: number;
+  readonly byRole: Readonly<Partial<Record<SessionRole, number>>>;
+}[] {
+  return [...Map.groupBy(pairs, (p) => p.rubricVersion)]
+    .toSorted(([a], [b]) => a - b)
+    .map(([rubricVersion, group]) => ({ rubricVersion, byRole: creationGapByRole(group) }));
 }
