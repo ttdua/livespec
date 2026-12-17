@@ -1,5 +1,6 @@
 import type { ChangeId, DocId, ProjectId, Result } from "@livespec/contracts";
 import type { ChangesService } from "@livespec/changes";
+import { formatChip } from "@livespec/references";
 import * as v from "valibot";
 import type { DeltaWrite, DocItem, DocKind, DurableDocs } from "@livespec/durable-docs";
 
@@ -94,6 +95,16 @@ const decision = (title: string, body: string): Content => ({
   supersededBy: null,
 });
 
+/** A requirement text holding a requirement chip, a change chip and an issue chip. */
+function burstText(perIp: DocId, changeId: ChangeId): string {
+  const chips = [
+    formatChip(CAP, { kind: "requirement", id: perIp, version: 1 }),
+    formatChip(SEED_DOCS, { kind: "change", id: changeId, version: 1 }),
+    formatChip("#12 Rate limit bug", { kind: "issue", id: "12", version: 1 }),
+  ];
+  return `Bursts SHALL be absorbed, as ${chips.join(", ")} explain.`;
+}
+
 type OfKind<K extends DocKind> = Extract<DocItem, { kind: K }>;
 
 function find<K extends DocKind>(
@@ -113,7 +124,7 @@ async function seedDocs(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
       purpose: "Caps requests.",
       paths: ["src/limits/**"],
     });
-    await add(
+    const perIp = await add(
       deps,
       projectId,
       changeId,
@@ -125,7 +136,7 @@ async function seedDocs(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
       projectId,
       changeId,
       "requirement",
-      requirement(cap, "Burst", "Bursts SHALL be absorbed."),
+      requirement(cap, "Burst", burstText(perIp, changeId)),
     );
     await add(deps, projectId, changeId, "product", {
       text: "Livespec keeps specs live.\nSecond line.",

@@ -1,0 +1,47 @@
+import { parseId } from "@livespec/contracts";
+import { formatReference, type Reference } from "@livespec/references";
+import type { DialogRef } from "#lib/features/dialogs/domain.ts";
+import { dialogKind } from "#lib/features/dialogs/index.ts";
+import { chipView, forgeChipView, type ChipView, type ForgeChipView } from "../domain/chip-view.ts";
+import { dialogOf } from "../domain/dialog-of.ts";
+import { resolveForgeItem, resolveRef } from "../remote/references.remote.ts";
+
+export type ChipInput = { projectId: string; label: string; reference: Reference };
+
+export interface ReferenceChipView {
+  /** A livespec chip, batched with every other chip of the render. */
+  readonly livespec: Promise<ChipView>;
+  /** A forge chip, batched with every other forge chip of the render. */
+  readonly forge: Promise<ForgeChipView>;
+  /** The dialog the chip opens, when its kind is registered. */
+  readonly dialog: DialogRef | undefined;
+}
+
+export function useReferenceChip(input: () => ChipInput): ReferenceChipView {
+  const dialog = (): DialogRef | undefined => {
+    const { projectId, reference } = input();
+    const id = parseId("project", projectId);
+    if (!id.ok) return undefined;
+    return dialogOf(reference, id.value, (kind) => dialogKind(kind) !== undefined);
+  };
+  return {
+    get livespec() {
+      const { projectId, label, reference } = input();
+      const target = dialog();
+      return resolveRef({ projectId, ref: formatReference(reference) }).then((view) =>
+        chipView(label, view, target !== undefined),
+      );
+    },
+    get forge() {
+      const { projectId, label, reference } = input();
+      const kind = reference.kind === "pull-request" ? "pull-request" : "issue";
+      const number = Number(reference.id);
+      return resolveForgeItem({ projectId, kind, number }).then((view) =>
+        forgeChipView(label, view, number, kind),
+      );
+    },
+    get dialog() {
+      return dialog();
+    },
+  };
+}
