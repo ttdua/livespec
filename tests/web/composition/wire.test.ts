@@ -106,6 +106,8 @@ import {
   SkillLibraryToken,
   SpecInitToken,
   BoardToken,
+  ChatServiceToken,
+  ChatVersionsToken,
   SpecsExportToken,
   WebTelemetryToken,
   type AppDatabase,
@@ -785,6 +787,76 @@ limits: {}
     const board = app.resolve(BoardToken);
     expect(typeof board.read).toBe("function");
     expect(app.resolve(BoardToken)).toBe(board);
+    await app.dispose();
+  });
+
+  test("Chat services resolve", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const bus = new InMemoryEventBus();
+    const app = wireApp({
+      bus,
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const chat = app.resolve(ChatServiceToken);
+    const versions = app.resolve(ChatVersionsToken);
+    expect(typeof chat.messages).toBe("function");
+    expect(app.resolve(ChatVersionsToken)).toBe(versions);
+    const project = idOf("project", "p1");
+    const post = () =>
+      bus.publish([
+        {
+          id: idOf("event", "e1"),
+          type: "chat.message-posted",
+          occurredAt: new Date(0),
+          projectId: project,
+          payload: { messageId: "msg-1", author: "user" },
+        },
+      ]);
+    await post();
+    expect(versions.current(project).latest).toBe(1);
+    await app.dispose();
+    await post();
+    expect(versions.current(project).latest).toBe(1);
+  });
+
+  test("decorateChatService and decorateReferenceSearch wrap their services", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    let wrappedChat = false;
+    let wrappedSearch = false;
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+      decorateChatService: (s) => {
+        wrappedChat = true;
+        return s;
+      },
+      decorateReferenceSearch: (s) => {
+        wrappedSearch = true;
+        return s;
+      },
+    });
+    app.resolve(ChatServiceToken);
+    expect([wrappedChat, wrappedSearch]).toEqual([true, true]);
     await app.dispose();
   });
 

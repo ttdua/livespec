@@ -28,6 +28,7 @@ import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import {
   type Clock,
   type EventBus,
@@ -79,6 +80,7 @@ import {
   createReferenceSearch,
   createReferencesProjector,
   type ItemSource,
+  type ReferenceSearch,
 } from "@livespec/references/server";
 import {
   createVerifyRunner,
@@ -198,6 +200,7 @@ import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
+import { bindChat } from "./wire-chat.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -288,6 +291,10 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Dev seam wrapping the board service; absent (and absent in the binary) → the plain service. */
   decorateBoardService?: (service: BoardService) => BoardService;
+  /** Dev seam wrapping the chat service (call counters); absent (and absent in the binary) → the plain service. */
+  decorateChatService?: (service: ChatService) => ChatService;
+  /** Dev seam wrapping the reference search (call counters); absent (and absent in the binary) → the plain search. */
+  decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -560,9 +567,13 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       ReferenceSearchToken,
-      singleton((r) =>
-        createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
-      ),
+      singleton((r) => {
+        const search = createReferenceSearch({
+          db: r.resolve(StoreToken),
+          tracer: r.resolve(TracerToken),
+        });
+        return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
+      }),
     );
   const registry = bindDeciders(bindMcp(base, a), a)
     .bind(GitToken, value(a.git))
@@ -791,24 +802,27 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  return bindOrchestrator(
-    bindUnits(
-      bindNotifications(
-        bindShapings(
-          bindRequests(
-            bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+  return bindChat(
+    bindOrchestrator(
+      bindUnits(
+        bindNotifications(
+          bindShapings(
+            bindRequests(
+              bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+              a,
+            ),
             a,
+            changesDepsOf,
           ),
           a,
-          changesDepsOf,
         ),
         a,
       ),
       a,
+      changesDepsOf,
+      inputsDeps,
     ),
     a,
-    changesDepsOf,
-    inputsDeps,
   ).build();
 }
 

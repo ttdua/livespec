@@ -83,6 +83,8 @@ import {
   type Store,
 } from "./tokens.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
+import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
+import type { ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
@@ -101,6 +103,8 @@ export type UiAdapters = {
   waitingRequests?: WaitingRequests;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   decorateBoardService?: (service: BoardService) => BoardService;
+  decorateChatService?: (service: ChatService) => ChatService;
+  decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -303,6 +307,12 @@ export async function composeApp(
       ...(deps.ui?.decorateBoardService === undefined
         ? {}
         : { decorateBoardService: deps.ui.decorateBoardService }),
+      ...(deps.ui?.decorateChatService === undefined
+        ? {}
+        : { decorateChatService: deps.ui.decorateChatService }),
+      ...(deps.ui?.decorateReferenceSearch === undefined
+        ? {}
+        : { decorateReferenceSearch: deps.ui.decorateReferenceSearch }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;

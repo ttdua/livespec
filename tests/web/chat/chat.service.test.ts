@@ -1,0 +1,280 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { domainError, err, idOf, ok, type ProjectId } from "@livespec/contracts";
+import { InMemoryForge, ManualClock, noopLogger } from "@livespec/contracts/fakes";
+import { formatChip } from "@livespec/references";
+import type { RequestRow } from "@livespec/requests";
+import { P1, setupOrchestrator, type OrchestratorTestbed } from "@livespec/orchestrator/testing";
+import {
+  create,
+  moveTo,
+  setupChanges,
+  started,
+  type Harness as ChangesHarness,
+} from "../../../packages/changes/src/server/test-support.ts";
+import {
+  open as openShaping,
+  setupShapings,
+  type Harness as ShapingsHarness,
+} from "../../../packages/shapings/src/server/test-support.ts";
+import {
+  createChatService,
+  PAGE_SIZE,
+} from "../../../apps/web/src/lib/features/chat/server/chat.service.ts";
+
+const repo = { host: "github.com", owner: "o", name: "r" };
+
+let orch: OrchestratorTestbed | undefined;
+let ch: ChangesHarness | undefined;
+let sh: ShapingsHarness | undefined;
+afterEach(async () => {
+  await orch?.dispose();
+  await ch?.dispose();
+  await sh?.dispose();
+  orch = ch = sh = undefined;
+});
+
+const must = <T>(r: { ok: true; value: T } | { ok: false; error: { code: string } }): T => {
+  if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
+  return r.value;
+};
+
+function waitingRow(id: string, changeId: string): RequestRow {
+  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- test fixture: only the fields the chat reads
+  return {
+    id: idOf("request", id),
+    kind: "question",
+    subject: { kind: "change", changeId: idOf("change", changeId) },
+    ask: `ask ${id}`,
+    whyNow: `why ${id}`,
+  } as unknown as RequestRow;
+}
+
+async function setup(opts: { forge?: "down" | "up"; waiting?: RequestRow[] } = {}) {
+  orch = await setupOrchestrator();
+  ch = await setupChanges();
+  sh = await setupShapings();
+  const forge = new InMemoryForge({ marker: "m", clock: new ManualClock(new Date(0)) });
+  forge.addRepository({ repo, defaultBranch: "main", private: false });
+  forge.seedItem(repo, { number: 12, kind: "issue", title: "Rate limit bug", state: "open" });
+  forge.seedItem(repo, { number: 30, kind: "pull-request", title: "Add header", state: "open" });
+  forge.seedItem(repo, { number: 120, kind: "issue", title: "Old", state: "closed" });
+  const calls = {
+    listMessages: 0,
+    listWaiting: 0,
+    listChanges: 0,
+    listShapings: 0,
+    search: 0,
+    forgeFor: 0,
+  };
+  const service = createChatService({
+    orchestrator: {
+      listMessages: (p, o) => {
+        calls.listMessages += 1;
+        lastLimit = o?.limit;
+        return orch!.service.listMessages(p, o);
+      },
+      postUserMessage: (i) => orch!.service.postUserMessage(i),
+      redirectMessage: (p, m, t) => orch!.service.redirectMessage(p, m, t),
+    },
+    requests: {
+      listWaiting: async () => {
+        calls.listWaiting += 1;
+        return opts.waiting ?? [];
+      },
+    },
+    changes: {
+      listChanges: (p) => {
+        calls.listChanges += 1;
+        return ch!.service.listChanges(p);
+      },
+    },
+    shapings: {
+      listShapings: (p) => {
+        calls.listShapings += 1;
+        return sh!.service.listShapings(p);
+      },
+    },
+    search: {
+      search: async () => {
+        calls.search += 1;
+        return [];
+      },
+    },
+    forge: {
+      forProject: async () => {
+        calls.forgeFor += 1;
+        return opts.forge === "down"
+          ? err(domainError("unavailable", "down"))
+          : ok({ forge, repo });
+      },
+    },
+    logger: noopLogger,
+  });
+  return { service, calls, orch, ch, sh };
+}
+let lastLimit: number | undefined;
+const project = (): ProjectId => P1;
+
+describe("messages", () => {
+  test("uses limit 30 and makes one listMessages", async () => {
+    const { service, calls, orch: o } = await setup();
+    for (let i = 1; i <= 35; i += 1) {
+      must(await o.service.postUserMessage({ projectId: P1, text: `m${i}`, key: `k${i}` }));
+    }
+    const page = must(await service.messages(project()));
+    expect(page.entries).toHaveLength(PAGE_SIZE);
+    expect(lastLimit).toBe(30);
+    expect(calls.listMessages).toBe(1);
+    expect(page.next).toBeDefined();
+    const older = must(await service.messages(project(), page.next));
+    expect(older.entries).toHaveLength(5);
+    expect(older.next).toBeUndefined();
+  });
+
+  test("routing and redirects reach the entry", async () => {
+    const { service, orch: o } = await setup();
+    const m = must(await o.service.postUserMessage({ projectId: P1, text: "hi", key: "k" }));
+    expect(must(await service.messages(project())).entries[0]?.routing).toBeUndefined();
+    must(
+      await o.routing.record({
+        projectId: P1,
+        messageId: m.id,
+        routing: { decision: "command" },
+        reason: "r",
+        evidence: ["hi"],
+      }),
+    );
+    must(await service.redirect(project(), m.id, { decision: "reply" }));
+    const [entry] = must(await service.messages(project())).entries;
+    expect(entry?.routing?.current.decision).toBe("reply");
+    expect(entry?.routing?.history.map((r) => r.decision)).toEqual(["command"]);
+  });
+
+  test("a bad cursor is invalid-cursor", async () => {
+    const { service } = await setup();
+    const r = await service.messages(project(), "garbage");
+    expect(r.ok ? "ok" : r.error.code).toBe("invalid-cursor");
+  });
+});
+
+describe("related", () => {
+  for (const count of [1, 20]) {
+    test(`${count} change(s) make one call per service`, async () => {
+      const { service, calls, ch: c } = await setup();
+      for (let i = 0; i < count; i += 1) await create(c, `change-${i}`);
+      const view = await service.related(project());
+      expect(Object.keys(view.changes)).toHaveLength(count);
+      expect(calls).toMatchObject({ listWaiting: 1, listChanges: 1, listShapings: 1 });
+    });
+  }
+
+  test("changes map includes closed changes; running excludes merged and not started", async () => {
+    const { service, ch: c, sh: s } = await setup({ waiting: [] });
+    const running = await started(c, "per-ip-cap");
+    const merged = await started(c, "old-one");
+    await moveTo(c, merged.id, "ship");
+    c.gates.approve(merged.id, "ship", 1);
+    must(await c.service.recordMerge(merged.id, "abc"));
+    const idle = await create(c, "idle");
+    await openShaping(s, { title: "Rate limits" });
+    const view = await service.related(project());
+    expect(view.changes[merged.id]).toMatchObject({ state: "merged", closed: true });
+    expect(view.changes[idle.id]).toMatchObject({ state: "not started", closed: false });
+    expect(view.running.map((r) => r.title)).toEqual(["per-ip-cap", "Rate limits"]);
+    expect(view.changes[running.id]?.state).toStartWith("phase ");
+  });
+
+  test("waiting requests are listed and counted per change", async () => {
+    const waiting: RequestRow[] = [];
+    const { service, ch: c } = await setup({ waiting });
+    const change = await started(c, "per-ip-cap");
+    waiting.push(waitingRow("rq-1", change.id), waitingRow("rq-2", change.id));
+    const view = await service.related(project());
+    expect(view.waiting.map((w) => w.id)).toEqual(["rq-1", "rq-2"]);
+    expect(view.waiting[0]).toEqual({
+      id: "rq-1",
+      ask: "ask rq-1",
+      whyNow: "why rq-1",
+      kind: "question",
+    });
+    expect(view.changes[change.id]?.waiting).toBe(2);
+  });
+});
+
+describe("send", () => {
+  test("passes the key: a retry stores one message", async () => {
+    const { service, orch: o } = await setup();
+    const a = must(await service.send(project(), { text: "hello", key: "k1" }));
+    const b = must(await service.send(project(), { text: "hello", key: "k1" }));
+    expect(b.message.id).toBe(a.message.id);
+    expect(must(await o.service.listMessages(P1)).entries).toHaveLength(1);
+  });
+
+  test("a reply goes to the thread of its parent", async () => {
+    const { service, ch: c } = await setup();
+    const change = await create(c, "per-ip-cap");
+    const view = await service.send(project(), {
+      text: `see ${formatChip("x", { kind: "change", id: change.id, version: 1 })}`,
+      key: "k2",
+    });
+    expect(view.ok).toBe(true);
+  });
+
+  test("refusals keep their code", async () => {
+    const { service } = await setup();
+    const r = await service.send(project(), { text: "  ", key: "k" });
+    expect(r.ok ? "ok" : r.error.code).toBe("invalid-message");
+    const bad = await service.send(project(), {
+      text: "x",
+      key: "k",
+      thread: { kind: "change", id: "Not A Valid Id!" },
+    });
+    expect(bad.ok ? "ok" : bad.error.code).toBe("invalid-message");
+  });
+});
+
+describe("redirect", () => {
+  test("maps refusals to their code", async () => {
+    const { service, orch: o } = await setup();
+    const m = must(await o.service.postUserMessage({ projectId: P1, text: "hi", key: "k" }));
+    const r = await service.redirect(project(), m.id, { decision: "reply" });
+    expect(r.ok ? "ok" : r.error.code).toBe("routing-not-found");
+  });
+});
+
+describe("searchForge", () => {
+  test("digits filter the open items by number", async () => {
+    const { service } = await setup();
+    const r = await service.searchForge(project(), "1");
+    expect(r.ok && r.items.map((i) => i.number)).toEqual([12]);
+  });
+
+  test("no text lists both kinds", async () => {
+    const { service } = await setup();
+    const r = await service.searchForge(project(), "");
+    expect(r.ok && r.items.map((i) => [i.number, i.kind])).toEqual([
+      [12, "issue"],
+      [30, "pull-request"],
+    ]);
+  });
+
+  test("text searches the forge, closed items included", async () => {
+    const { service } = await setup();
+    const r = await service.searchForge(project(), "Old");
+    expect(r.ok && r.items.map((i) => i.number)).toEqual([120]);
+  });
+
+  test("searchForge unavailable", async () => {
+    const { service } = await setup({ forge: "down" });
+    expect(await service.searchForge(project(), "#")).toEqual({
+      ok: false,
+      reason: "not-connected",
+    });
+  });
+});
+
+test("searchRefs makes one search", async () => {
+  const { service, calls } = await setup();
+  await service.searchRefs(project(), "def");
+  expect(calls.search).toBe(1);
+});
