@@ -23,6 +23,11 @@ export interface ChatHook {
 const sameVersion = (a: ChatVersions, b: ChatVersions, field: keyof ChatVersions): boolean =>
   a[field] === b[field];
 
+/** A refresh that fails is retried by the next live version; nothing to report meanwhile. */
+function settle(refresh: Promise<unknown>): void {
+  refresh.catch(() => undefined);
+}
+
 class ChatState implements ChatHook {
   readonly pages: ChatPages;
   readonly #id: () => string;
@@ -59,12 +64,12 @@ class ChatState implements ChatHook {
   /** A new message or routing refreshes the pages; an item event refreshes the related read and the chips. */
   #refreshChanged(before: ChatVersions, now: ChatVersions): void {
     const projectId = this.#id();
-    if (!sameVersion(before, now, "routing")) void this.pages.refreshAll();
-    else if (!sameVersion(before, now, "latest")) void this.pages.refreshFirst();
+    if (!sameVersion(before, now, "routing")) settle(this.pages.refreshAll());
+    else if (!sameVersion(before, now, "latest")) settle(this.pages.refreshFirst());
     if (sameVersion(before, now, "items")) return;
-    void getRelated(projectId).refresh();
+    settle(getRelated(projectId).refresh());
     for (const ref of refreshableRefs(this.pages.entries))
-      void resolveRef({ projectId, ref }).refresh();
+      settle(resolveRef({ projectId, ref }).refresh());
   }
 
   redirect = async (messageId: string, choice: RedirectChoice): Promise<void> => {

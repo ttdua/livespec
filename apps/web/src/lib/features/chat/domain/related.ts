@@ -7,7 +7,12 @@ import {
 } from "@livespec/references";
 import type { ChatEntryView } from "./views.ts";
 
-export type ReferencedItem = { readonly reference: Reference; readonly label?: string };
+export type ReferencedItem = {
+  readonly reference: Reference;
+  readonly label?: string;
+  /** `false` when the app built the reference (a change thread): it has no stored version to compare. */
+  readonly tracked?: boolean;
+};
 export type ReferencedGroup = {
   readonly kind: ReferenceKind;
   readonly items: readonly ReferencedItem[];
@@ -25,7 +30,10 @@ function referencesOf(entry: ChatEntryView): ReferencedItem[] {
     if (parsed.ok) found.push({ reference: parsed.value });
   }
   if (message.thread?.kind === "change") {
-    found.push({ reference: { kind: "change", id: message.thread.id, version: 1 } });
+    found.push({
+      reference: { kind: "change", id: message.thread.id, version: 1 },
+      tracked: false,
+    });
   }
   return found;
 }
@@ -40,7 +48,11 @@ export function referencedItems(entries: readonly ChatEntryView[]): readonly Ref
     for (const item of referencesOf(entry)) {
       const key = `${item.reference.kind}/${item.reference.id}`;
       const earlier = seen.get(key);
-      if (earlier === undefined || (earlier.label === undefined && item.label !== undefined)) {
+      const better =
+        earlier !== undefined &&
+        ((earlier.tracked === false && item.tracked !== false) ||
+          (earlier.label === undefined && item.label !== undefined));
+      if (earlier === undefined || better) {
         seen.set(key, item);
       }
     }

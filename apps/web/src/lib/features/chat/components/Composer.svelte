@@ -94,6 +94,9 @@
       aria-label="Message"
       aria-multiline="true"
       aria-controls={composer.picker === undefined ? undefined : pickerId}
+      aria-activedescendant={composer.picker === undefined || composer.picker.items.length === 0
+        ? undefined
+        : `${pickerId}-${composer.picker.index}`}
       aria-autocomplete="list"
       class="border-input max-h-40 min-h-9 min-w-0 flex-1 overflow-y-auto rounded-lg border bg-transparent px-2.5 py-1.5 text-sm whitespace-pre-wrap outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       oninput={onInput}

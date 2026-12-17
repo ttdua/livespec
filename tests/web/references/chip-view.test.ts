@@ -105,3 +105,25 @@ describe("forgeNumber", () => {
     }
   });
 });
+
+describe("chipView without version tracking", () => {
+  const changed = {
+    status: "changed",
+    kind: "change",
+    title: "t",
+    path: "",
+    state: "build",
+    open: true,
+    referencedVersion: 1,
+    version: 4,
+  } as const;
+  test("a system-built chip never shows the changed mark", () => {
+    expect(chipView("t", changed, true).marks).toEqual(["changed"]);
+    expect(chipView("t", changed, true, false).marks).toEqual([]);
+  });
+  test("not found still shows", () => {
+    expect(chipView("t", { status: "missing", referencedVersion: 1 }, true, false).marks).toEqual([
+      "not found",
+    ]);
+  });
+});

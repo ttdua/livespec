@@ -1,11 +1,14 @@
-import { atBottom, showNewMessages } from "../domain/scroll.ts";
+import { untrack } from "svelte";
+import { atBottom, followsNew, restoreTarget, showNewMessages } from "../domain/scroll.ts";
 import { rememberAnchor, scrollAnchor } from "./chat-memory.svelte.ts";
 
 export interface ChatScroll {
   /** The `New messages` control shows. */
   readonly newMessages: boolean;
-  /** The element that scrolls the conversation. */
+  /** The element that scrolls the conversation; call once when it exists. Returns the detach. */
   attach(node: HTMLElement): () => void;
+  /** Restores the remembered position once the first messages are rendered. */
+  restoreOnce(): void;
   /** Scrolls to the newest message. */
   toBottom(): void;
   /** Keeps the view while older messages are added above it. */
@@ -15,17 +18,29 @@ export interface ChatScroll {
 class ChatScrollState implements ChatScroll {
   readonly #projectId: () => string;
   readonly #newest: () => string | undefined;
+  readonly #ready: () => boolean;
   #node: HTMLElement | undefined;
   #bottom = $state(true);
   #seen = $state<string | undefined>();
+  #restored = false;
+  #followed: string | undefined;
 
-  constructor(projectId: () => string, newest: () => string | undefined) {
+  constructor(projectId: () => string, newest: () => string | undefined, ready: () => boolean) {
     this.#projectId = projectId;
     this.#newest = newest;
-    // A message that arrives while the user is at the bottom scrolls into view.
+    this.#ready = ready;
+    // The first rendered list restores the remembered position, once.
+    $effect(() => {
+      if (this.#ready()) untrack(() => this.restoreOnce());
+    });
+    // A newer message follows the user only while they are at the bottom.
     $effect(() => {
       const id = this.#newest();
-      if (id !== undefined && this.#bottom) queueMicrotask(() => this.toBottom());
+      untrack(() => {
+        if (!this.#restored || !followsNew(this.#bottom, id, this.#followed)) return;
+        this.#followed = id;
+        queueMicrotask(() => this.toBottom());
+      });
     });
   }
 
@@ -35,29 +50,38 @@ class ChatScrollState implements ChatScroll {
 
   attach = (node: HTMLElement): (() => void) => {
     this.#node = node;
-    this.#restore(node);
     const onScroll = (): void => this.#measure(node);
     node.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      this.#remember(node);
+      if (this.#restored) this.#remember(node);
       node.removeEventListener("scroll", onScroll);
       this.#node = undefined;
+      this.#restored = false;
     };
   };
 
-  /** The remembered message back in view, or the newest when none was remembered. */
-  #restore(node: HTMLElement): void {
-    const anchor = scrollAnchor(this.#projectId());
-    const target =
-      anchor === undefined ? null : node.querySelector(`[data-message-id="${CSS.escape(anchor)}"]`);
-    if (target === null) node.scrollTop = node.scrollHeight;
-    else target.scrollIntoView({ block: "start" });
+  restoreOnce = (): void => {
+    const node = this.#node;
+    if (node === undefined || this.#restored) return;
+    this.#restored = true;
+    const target = restoreTarget(
+      scrollAnchor(this.#projectId()),
+      (id) => this.#find(node, id) !== null,
+    );
+    if (target.kind === "anchor") this.#find(node, target.id)?.scrollIntoView({ block: "start" });
+    else node.scrollTop = node.scrollHeight;
+    this.#followed = this.#newest();
     this.#measure(node);
+  };
+
+  #find(node: HTMLElement, id: string): Element | null {
+    return node.querySelector(`[data-message-id="${CSS.escape(id)}"]`);
   }
 
   #measure(node: HTMLElement): void {
-    this.#bottom = atBottom(node);
-    if (this.#bottom) this.#seen = this.#newest();
+    const bottom = atBottom(node);
+    if (bottom !== this.#bottom) this.#bottom = bottom;
+    if (bottom) this.#seen = untrack(() => this.#newest());
   }
 
   /** On close: the first message in view, or nothing when the user is at the bottom. */
@@ -89,6 +113,7 @@ class ChatScrollState implements ChatScroll {
 export function useChatScroll(
   projectId: () => string,
   newest: () => string | undefined,
+  ready: () => boolean,
 ): ChatScroll {
-  return new ChatScrollState(projectId, newest);
+  return new ChatScrollState(projectId, newest, ready);
 }

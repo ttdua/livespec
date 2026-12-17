@@ -12,7 +12,13 @@ import {
 import { dialogOf } from "../domain/dialog-of.ts";
 import { resolveForgeItem, resolveRef } from "../remote/references.remote.ts";
 
-export type ChipInput = { projectId: string; label: string; reference: Reference };
+export type ChipInput = {
+  projectId: string;
+  label: string;
+  reference: Reference;
+  /** `false` for a chip the app builds itself: it has no stored version to differ from. */
+  trackVersion?: boolean;
+};
 
 export interface ReferenceChipView {
   /** A livespec chip, batched with every other chip of the render. */
@@ -33,10 +39,10 @@ export function useReferenceChip(input: () => ChipInput): ReferenceChipView {
   };
   return {
     get livespec() {
-      const { projectId, label, reference } = input();
+      const { projectId, label, reference, trackVersion } = input();
       const target = dialog();
       return resolveRef({ projectId, ref: formatReference(reference) }).then((view) =>
-        chipView(label, view, target !== undefined),
+        chipView(label, view, target !== undefined, trackVersion ?? true),
       );
     },
     get forge() {

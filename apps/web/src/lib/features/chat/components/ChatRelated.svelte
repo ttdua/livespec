@@ -23,7 +23,7 @@
     <Collapsible.Content class="mt-1 flex flex-col gap-2">
       {#each related?.waiting ?? [] as row (row.id)}
         <div class="flex flex-col items-start gap-0.5 text-sm">
-          <ReferenceChip {projectId} label={row.ask} reference={{ kind: "request", id: row.id, version: 1 }} />
+          <ReferenceChip {projectId} label={row.ask} reference={{ kind: "request", id: row.id, version: 1 }} trackVersion={false} />
           <span class="text-xs text-muted-foreground">{row.whyNow}</span>
         </div>
       {:else}
@@ -37,7 +37,7 @@
       {#each related?.running ?? [] as row (row.kind + "/" + row.id)}
         <div class="flex flex-col items-start gap-0.5 text-sm">
           {#if row.kind === "change"}
-            <ReferenceChip {projectId} label={row.title} reference={{ kind: "change", id: row.id, version: 1 }} />
+            <ReferenceChip {projectId} label={row.title} reference={{ kind: "change", id: row.id, version: 1 }} trackVersion={false} />
           {:else}
             <ShapingLabel title={row.title} status={row.status} />
           {/if}
@@ -57,7 +57,7 @@
         <div class="flex flex-col items-start gap-1">
           <span class="text-xs text-muted-foreground">{group.kind}</span>
           {#each group.items as entry (entry.reference.kind + "/" + entry.reference.id)}
-            <ReferenceChip {projectId} label={entry.label ?? entry.reference.id} reference={entry.reference} />
+            <ReferenceChip {projectId} label={entry.label ?? entry.reference.id} reference={entry.reference} trackVersion={entry.tracked !== false} />
           {/each}
         </div>
       {:else}

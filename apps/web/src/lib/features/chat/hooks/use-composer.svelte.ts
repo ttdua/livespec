@@ -4,9 +4,10 @@ import { referenceOf } from "#lib/features/references/domain.ts";
 import {
   COMPOSER_ERRORS,
   composerError,
+  draftAction,
+  isEmptyDraft,
   editedDraft,
   insertChip,
-  isEmptyDraft,
   prefilledDraft,
   removeChipBefore,
   type ComposerDraft,
@@ -183,8 +184,9 @@ class ComposerState implements ComposerHook {
       this.#failure = undefined;
       try {
         // The response carries the refreshed first page and the reconnected live stream.
+        const sentText = this.text;
         const sent = await form.submit().updates(getMessages({ projectId }), watchChat(projectId));
-        if (sent) await this.#sent();
+        if (sent) this.#sent(sentText);
         else this.#failure = form.fields.text.issues()?.[0]?.message ?? "The message was not sent";
       } catch (cause) {
         this.#failure = cause instanceof Error ? cause.message : "The message was not sent";
@@ -194,22 +196,35 @@ class ComposerState implements ComposerHook {
     });
   }
 
-  async #sent(): Promise<void> {
-    this.#local = undefined;
-    this.#trigger = undefined;
+  /** The message is stored: reset the composer unless the user already typed something else. */
+  #sent(sentText: string): void {
     this.#attempted = false;
     this.#reply = undefined;
+    if (this.text !== sentText) return;
+    this.#local = undefined;
+    this.#trigger = undefined;
     this.#fresh = newKey();
-    await this.#draft.clear();
+    void this.#clear();
   }
 
   edit = (text: string, cursor: number): void => {
     const draft = editedDraft(this.#current, text, newKey());
     this.#failure = undefined;
     this.#local = draft;
-    if (!isEmptyDraft(draft)) this.#draft.set(draft);
+    const action = draftAction(draft, this.#draft.value !== undefined);
+    if (action === "save") this.#draft.set(draft);
+    else if (action === "clear") void this.#clear();
     this.#openTrigger(text, cursor);
   };
+
+  /** A failed clear leaves the old draft stored; the text on screen stays right, so nothing is shown. */
+  async #clear(): Promise<void> {
+    try {
+      await this.#draft.clear();
+    } catch {
+      // The next edit saves or clears again.
+    }
+  }
 
   caret = (cursor: number): void => this.#openTrigger(this.text, cursor);
 

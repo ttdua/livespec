@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Reference } from "@livespec/references";
   import { formatReference } from "@livespec/references";
   import { getDialogStack } from "#lib/features/dialogs/index.ts";
   import { chipView } from "#lib/features/references/domain.ts";
@@ -7,12 +8,12 @@
 
   interface Props {
     projectId: string;
-    requestId: string;
+    reference: Reference;
   }
 
-  let { projectId, requestId }: Props = $props();
+  let { projectId, reference }: Props = $props();
+  const requestId = $derived(reference.id);
   const dialogs = getDialogStack();
-  const reference = $derived({ kind: "request" as const, id: requestId, version: 1 });
   const chip = useReferenceChip(() => ({ projectId, label: requestId, reference }));
   const view = $derived(resolveRef({ projectId, ref: formatReference(reference) }));
 </script>

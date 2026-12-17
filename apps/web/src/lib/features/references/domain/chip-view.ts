@@ -10,8 +10,16 @@ export type ChipView = {
   clickable: boolean;
 };
 
-/** What a livespec chip shows: the current title and state, else its stored label. */
-export function chipView(label: string, view: RefView | undefined, clickable: boolean): ChipView {
+/**
+ * What a livespec chip shows: the current title and state, else its stored label. `trackVersion`
+ * is false for chips the app builds itself (no stored version to compare), which never show `changed`.
+ */
+export function chipView(
+  label: string,
+  view: RefView | undefined,
+  clickable: boolean,
+  trackVersion = true,
+): ChipView {
   if (view === undefined) return { title: label, kind: "", marks: [], clickable };
   if (view.status === "missing") {
     return { title: label, kind: "", marks: ["not found"], clickable };
@@ -20,7 +28,7 @@ export function chipView(label: string, view: RefView | undefined, clickable: bo
     title: view.title,
     kind: view.kind,
     state: view.state,
-    marks: view.status === "changed" ? ["changed"] : [],
+    marks: trackVersion && view.status === "changed" ? ["changed"] : [],
     ...(view.path === "" ? {} : { path: view.path }),
     clickable,
   };

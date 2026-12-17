@@ -45,8 +45,8 @@ describe("redirect", () => {
     expect(redirect({ decision: "shape", title: "" }).success).toBe(false);
     expect(redirect({ decision: "shape", title: "   " }).success).toBe(false);
     expect(redirect({ decision: "shape", title: "x".repeat(121) }).success).toBe(false);
-    const ok = redirect({ decision: "shape", title: " x".repeat(1) + "y".repeat(118) });
-    expect(ok.success).toBe(true);
+    expect(redirect({ decision: "shape", title: ` ${"x".repeat(120)} ` }).success).toBe(true);
+    expect(redirect({ decision: "shape", title: ` ${"x".repeat(121)} ` }).success).toBe(false);
     expect(redirect({ decision: "shape", title: "x".repeat(120) }).success).toBe(true);
   });
 

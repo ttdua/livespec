@@ -23,6 +23,7 @@
   const scroll = useChatScroll(
     () => projectId,
     () => pages.entries[0]?.message.id,
+    () => pages.ready && list !== undefined,
   );
   const replyLabel = $derived.by(() => {
     const thread = composer.reply?.thread;
@@ -36,6 +37,7 @@
   let list = $state<HTMLElement>();
   let top = $state<HTMLElement>();
 
+  // Attached once per list element; the position is restored when the first messages are rendered.
   $effect(() => (list === undefined ? undefined : scroll.attach(list)));
 
   // Loading the next older page when the top of the conversation scrolls into view.

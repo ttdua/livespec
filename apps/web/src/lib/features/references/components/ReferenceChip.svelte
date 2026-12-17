@@ -9,11 +9,13 @@
     projectId: string;
     label: string;
     reference: Reference;
+    /** `false` for a chip the app builds itself (thread, routing target, related row). */
+    trackVersion?: boolean;
   }
 
-  let { projectId, label, reference }: Props = $props();
+  let { projectId, label, reference, trackVersion = true }: Props = $props();
   const dialogs = getDialogStack();
-  const chip = useReferenceChip(() => ({ projectId, label, reference }));
+  const chip = useReferenceChip(() => ({ projectId, label, reference, trackVersion }));
   const forge = $derived(reference.kind === "issue" || reference.kind === "pull-request");
   const chipClass =
     "group relative inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 align-baseline text-sm";

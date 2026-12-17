@@ -42,6 +42,7 @@
         {projectId}
         label={related?.changes[thread.id]?.name ?? thread.id}
         reference={{ kind: "change", id: thread.id, version: 1 }}
+        trackVersion={false}
       />
     {:else if thread?.kind === "shaping"}
       <ShapingLabel title={shaping?.title ?? thread.id} status={shaping?.status ?? ""} />
@@ -50,9 +51,9 @@
   <p class="text-sm"><RichText {projectId} text={message.text} /></p>
   {#each widgets as widget (widget.kind + "/" + widget.id)}
     {#if cardKind(widget) === "change"}
-      <ChangeCard {projectId} changeId={widget.id} {related} />
+      <ChangeCard {projectId} reference={widget} {related} />
     {:else if cardKind(widget) === "request"}
-      <RequestCard {projectId} requestId={widget.id} />
+      <RequestCard {projectId} reference={widget} />
     {:else if cardKind(widget) === "forge"}
       <ForgeCard {projectId} reference={widget} label={`#${widget.id}`} />
     {:else}

@@ -27,6 +27,7 @@ class ChatPagesState implements ChatPages {
   /** The entries earlier reads of the first page held; keeps the older pages gapless. */
   #carry: readonly ChatEntryView[] = [];
   #latched = false;
+  #carryProject: string | undefined;
 
   constructor(id: () => string) {
     this.#id = id;
@@ -51,6 +52,11 @@ class ChatPagesState implements ChatPages {
   }
 
   get entries(): readonly ChatEntryView[] {
+    const projectId = this.#id();
+    if (this.#carryProject !== projectId) {
+      this.#carryProject = projectId;
+      this.#carry = [];
+    }
     const first: ChatPageView | undefined = this.#first.current;
     const entries = mergeEntries(
       first,

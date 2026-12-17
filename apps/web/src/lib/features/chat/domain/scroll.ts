@@ -19,3 +19,24 @@ export const showNewMessages = (
   newestId: string | undefined,
   seenId: string | undefined,
 ): boolean => !bottom && newestId !== undefined && newestId !== seenId;
+
+export type RestoreTarget =
+  | { readonly kind: "anchor"; readonly id: string }
+  | { readonly kind: "bottom" };
+
+/** Where a freshly shown conversation scrolls: the remembered message when it is loaded, else the newest. */
+export function restoreTarget(
+  anchor: string | undefined,
+  isLoaded: (id: string) => boolean,
+): RestoreTarget {
+  return anchor !== undefined && isLoaded(anchor)
+    ? { kind: "anchor", id: anchor }
+    : { kind: "bottom" };
+}
+
+/** A newer message follows the user to the bottom only when they were already there. */
+export const followsNew = (
+  bottom: boolean,
+  newestId: string | undefined,
+  followedId: string | undefined,
+): boolean => bottom && newestId !== undefined && newestId !== followedId;

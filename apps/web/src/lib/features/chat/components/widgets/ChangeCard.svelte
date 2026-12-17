@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Reference } from "@livespec/references";
   import { getDialogStack } from "#lib/features/dialogs/index.ts";
   import { ReferenceChip, useReferenceChip } from "#lib/features/references/index.ts";
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
@@ -7,13 +8,13 @@
 
   interface Props {
     projectId: string;
-    changeId: string;
+    reference: Reference;
     related: RelatedView | undefined;
   }
 
-  let { projectId, changeId, related }: Props = $props();
+  let { projectId, reference, related }: Props = $props();
+  const changeId = $derived(reference.id);
   const dialogs = getDialogStack();
-  const reference = $derived({ kind: "change" as const, id: changeId, version: 1 });
   const card = $derived(related === undefined ? undefined : changeCardView(changeId, related));
   const chip = useReferenceChip(() => ({ projectId, label: changeId, reference }));
 </script>

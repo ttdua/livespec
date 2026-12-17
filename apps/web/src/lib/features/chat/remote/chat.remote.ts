@@ -1,7 +1,6 @@
 import { error, invalid } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query, requested } from "$app/server";
-import { parseId, type ProjectId } from "@livespec/contracts";
-import type { RedirectTarget } from "@livespec/orchestrator";
+import type { ProjectId } from "@livespec/contracts";
 import { boardProject } from "#lib/features/board/server/board-guard.ts";
 import { projectIdSchema } from "#lib/features/shell/domain.ts";
 import { appScope } from "#lib/server/composition/app-scope.ts";
@@ -16,6 +15,7 @@ import {
   searchArgSchema,
   sendSchema,
 } from "../schemas/chat.schema.ts";
+import { redirectTargetOf, threadOf } from "../server/chat-input.ts";
 import { redirectStatus } from "../server/chat-status.ts";
 
 /** Live streams of one chat per page. */
@@ -69,12 +69,6 @@ export const searchForge = query(searchArgSchema, async ({ projectId, text }) =>
   return s.resolve(ChatServiceToken).searchForge(id, text);
 });
 
-const threadOf = (field: string | undefined) => {
-  if (field === undefined || field === "") return undefined;
-  const [kind, id] = field.split(":");
-  return { kind: kind === "shaping" ? ("shaping" as const) : ("change" as const), id: id ?? "" };
-};
-
 /** Stores the message; the response carries the refreshed first page and a reconnected live stream. */
 export const sendMessage = form(sendSchema, async (input, issue) => {
   const s = scope();
@@ -90,38 +84,20 @@ export const sendMessage = form(sendSchema, async (input, issue) => {
     if (sent.error.details?.["issue"] === "text") invalid(issue.text(sent.error.message));
     error(400, sent.error.message);
   }
-  void getMessages({ projectId: input.projectId }).refresh();
+  getMessages({ projectId: input.projectId })
+    .refresh()
+    .catch(() => undefined);
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return { id: sent.value.message.id };
 });
-
-function targetOf(raw: {
-  decision: string;
-  changeId?: string;
-  shapingId?: string;
-  title?: string;
-}): RedirectTarget {
-  if (raw.decision === "reply") return { decision: "reply" };
-  if (raw.decision === "attach") {
-    const changeId = parseId("change", raw.changeId ?? "");
-    if (!changeId.ok) error(404, "Change not found");
-    return { decision: "attach", changeId: changeId.value };
-  }
-  if (raw.shapingId !== undefined) {
-    const shapingId = parseId("shaping", raw.shapingId);
-    if (!shapingId.ok) error(404, "Shaping not found");
-    return { decision: "shape", shapingId: shapingId.value };
-  }
-  return { decision: "shape", title: raw.title ?? "" };
-}
 
 /** Redirects a routed message; the client overrides the line, the response refreshes the loaded pages. */
 export const redirectMessage = command(redirectSchema, async (input) => {
   const s = scope();
   const id = await projectOf(input.projectId, s.resolve(ProjectsToken));
-  const redirected = await s
-    .resolve(ChatServiceToken)
-    .redirect(id, input.messageId, targetOf(input.target));
+  const target = redirectTargetOf(input.target);
+  if (!target.ok) error(404, target.error.message);
+  const redirected = await s.resolve(ChatServiceToken).redirect(id, input.messageId, target.value);
   if (!redirected.ok) error(redirectStatus(redirected.error.code), redirected.error.code);
   await requested(getMessages, PAGES_LIMIT).refreshAll();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();

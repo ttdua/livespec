@@ -80,3 +80,9 @@ export function forgeChipOf(item: {
     ref: { kind: item.kind, id: String(item.number), version: 1 },
   };
 }
+
+/** What an edit does to the stored draft: save it, clear a stored one the edit emptied, or nothing. */
+export function draftAction(draft: ComposerDraft, hasStored: boolean): "save" | "clear" | "none" {
+  if (!isEmptyDraft(draft)) return "save";
+  return hasStored ? "clear" : "none";
+}
