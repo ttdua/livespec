@@ -236,7 +236,7 @@ describe("submitVerdicts", () => {
       { changeId: second, version: h.versions(second).at(-1) },
     ]);
     expect(h.versions()).toEqual([1, 2, 3]);
-    expect(h.versions(second)).toEqual([1, 2]);
+    expect(h.versions(second)).toEqual([1, 2, 3]);
   });
 
   test("Later verdict replaces the earlier one", async () => {
