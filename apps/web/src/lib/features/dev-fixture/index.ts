@@ -17,7 +17,7 @@ export const fixtureKind: DialogKind = {
 /** Development-only kind with its own `Related` panel; used by the dialog shell e2e checks. */
 export const fixtureRelatedKind: DialogKind = {
   kind: "fixture-related",
-  groups: [],
+  groups: [{ id: "work", label: "Work" }],
   Main: FixtureRelatedMain,
   Related: FixtureRelated,
 };

@@ -40,9 +40,9 @@
       <ScrollArea class="w-72 shrink-0 border-l">
         {#if kind.Related !== undefined}
           <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
-        {/if}
-        <RelatedPanel {kind} {item} onOpen={dialogs.open} />
-      </ScrollArea>
+        {:else}
+          <RelatedPanel {kind} {item} onOpen={dialogs.open} />
+        {/if}      </ScrollArea>
     </div>
   {:else}
     <ScrollArea class="min-h-0 flex-1">

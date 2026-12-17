@@ -1,8 +1,6 @@
 import { createContext } from "svelte";
 import { getShortcuts } from "#lib/shared/hooks/use-shortcuts.svelte.ts";
 import type { DialogStackHook } from "../stack-hook.ts";
-
-export type { DialogStackHook };
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import {
@@ -15,6 +13,8 @@ import {
   stackToUrl,
   type DialogRef,
 } from "../domain.ts";
+
+export type { DialogStackHook };
 
 export const [getDialogStack, setDialogStack] = createContext<DialogStackHook>();
 
