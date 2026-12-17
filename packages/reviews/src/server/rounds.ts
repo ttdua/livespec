@@ -26,8 +26,7 @@ import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import type { ReviewRepository, StuckAnswer } from "./ports.ts";
 import { runWrite, type Attempt, type Work } from "./run-command.ts";
 
-type OpenCode = ReviewErrorCode;
-type Refused = DomainError<OpenCode>;
+type Refused = DomainError<ReviewErrorCode>;
 
 const Text = v.pipe(v.string(), v.trim(), v.nonEmpty());
 const OpenSchema = v.object({
@@ -159,7 +158,9 @@ type OpenFacts = {
 };
 
 type Raise = Extract<OpenDecision, { kind: "raise-stuck" }> & { subject: string };
-type Opened = { kind: "opened"; round: Round } | { kind: "raise"; raise: Raise };
+type Opened =
+  | { kind: "opened"; round: Round }
+  | { kind: "raise"; raise: Raise; facts: OpenFacts };
 
 const sameBudget = (a: RoundBudget, b: RoundBudget): boolean =>
   a.budgetFrom === b.budgetFrom && a.attempt === b.attempt && a.stuckRequestId === b.stuckRequestId;
@@ -190,8 +191,8 @@ function openWork(
   deps: ReviewsServiceDeps,
   req: OpenRequest,
   facts: OpenFacts,
-): Work<Opened, OpenCode> {
-  return async (repo): Promise<Attempt<Opened, OpenCode>> => {
+): Work<Opened, ReviewErrorCode> {
+  return async (repo): Promise<Attempt<Opened, ReviewErrorCode>> => {
     const state = await subjectState(repo, req, facts.change);
     if (!sameBudget(state.budget, facts.budget)) return "stale";
     const { cap, stuckAnswer } = facts;
@@ -203,7 +204,7 @@ function openWork(
     if (decision.kind === "refuse") return err(refusalOf(decision));
     if (decision.kind === "raise-stuck") {
       return ok({
-        value: { kind: "raise", raise: { ...decision, subject: state.key } },
+        value: { kind: "raise", raise: { ...decision, subject: state.key }, facts },
         touched: [],
       });
     }
@@ -245,22 +246,19 @@ async function raiseStuck(
 }
 
 /** Opens a review round at the change head (D3, D11). */
-export function openRound(deps: ReviewsServiceDeps, input: unknown): Async<Round, OpenCode> {
+export function openRound(deps: ReviewsServiceDeps, input: unknown): Async<Round, ReviewErrorCode> {
   const req = parseOpen(input);
   const changeId = req.ok ? req.value.changeId : "";
   return traced(deps.tracer, "reviews.openRound", { "change.id": changeId }, async () => {
     if (!req.ok) return req;
-    let facts: OpenFacts | undefined;
     const opened = await runWrite(deps, `review subject of ${changeId}`, async () => {
       const gathered = await gatherOpen(deps, req.value);
       if (!gathered.ok) return gathered;
-      facts = gathered.value;
       return ok(openWork(deps, req.value, gathered.value));
     });
     if (!opened.ok) return opened;
     if (opened.value.kind === "opened") return ok(opened.value.round);
-    if (facts === undefined) throw new Error("openRound decided without facts");
-    const requestId = await raiseStuck(deps, req.value, facts, opened.value.raise);
+    const requestId = await raiseStuck(deps, req.value, opened.value.facts, opened.value.raise);
     return err(
       domainError("review-rounds-exhausted", "review rounds are exhausted", { requestId }),
     );
