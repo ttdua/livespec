@@ -44,11 +44,11 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 Ports (`ChangeFacts`, `ChangeHeads`, `UnitFiles`, `FixEvidence`, `ReviewLimits`, `ReviewRequests`, `FindingDecisions`, `FollowUpWork`, `ShapingFacts`, `HandoffInputs`) and their fakes; service deps and `run-command` transaction with optimistic retry, `reviews.changed` version, publish after commit, traced spans
-- [ ] 6.2 `openRound` with refusal order, head pinning, re-review rule and review-round cap with Stuck requests
-- [ ] 6.3 `submitFindings` (batch, per-item answers, routing stored with severity raise) and `completeReview` (`review.finished` payload)
-- [ ] 6.4 `submitVerdicts` (batch, per-item answers, history, `disputed`) and `rebutFindings` (batch) with `finding-not-found` and `finding-closed`
-- [ ] 6.5 `closeFindings`: `fixed` (green merged unit receipt at the commit or a descendant, reference version later than at submit), `rejected`, `moved-to-change` (`invalid-target`, `target-not-open`), refusals in order, withdraw of a pending decision on `fixed`, handoff Input when the target's context Input exists
+- [x] 6.1 Ports (`ChangeFacts`, `ChangeHeads`, `UnitFiles`, `FixEvidence`, `ReviewLimits`, `ReviewRequests`, `FindingDecisions`, `FollowUpWork`, `ShapingFacts`, `HandoffInputs`) and their fakes; service deps and `run-command` transaction with optimistic retry, `reviews.changed` version, publish after commit, traced spans
+- [x] 6.2 `openRound` with refusal order, head pinning, re-review rule and review-round cap with Stuck requests
+- [x] 6.3 `submitFindings` (batch, per-item answers, routing stored with severity raise) and `completeReview` (`review.finished` payload)
+- [x] 6.4 `submitVerdicts` (batch, per-item answers, history, `disputed`) and `rebutFindings` (batch) with `finding-not-found` and `finding-closed`
+- [x] 6.5 `closeFindings`: `fixed` (green merged unit receipt at the commit or a descendant, reference version later than at submit), `rejected`, `moved-to-change` (`invalid-target`, `target-not-open`), refusals in order, withdraw of a pending decision on `fixed`, handoff Input when the target's context Input exists
 
 ## 7. Reviews service: finding decisions
 
