@@ -30,6 +30,7 @@ import {
 import {
   ChangesToken,
   ClockToken,
+  EffectDispatcherToken,
   EventBusToken,
   GitToken,
   IdGeneratorToken,
@@ -106,9 +107,15 @@ export function bindReviews(registry: Registry): Registry {
     )
     .bind(
       ReviewsLifecycleToken,
-      singleton((r) => ({ stop: attachReviewsLifecycle(r.resolve(ReviewsDepsToken)) }), {
-        dispose: (lifecycle) => lifecycle.stop(),
-      }),
+      singleton(
+        (r) => ({
+          // The dispatcher is resolved when an answer fails, never while binding.
+          stop: attachReviewsLifecycle(r.resolve(ReviewsDepsToken), () => {
+            void r.resolve(EffectDispatcherToken).wake();
+          }),
+        }),
+        { dispose: (lifecycle) => lifecycle.stop() },
+      ),
     );
 }
 
@@ -131,6 +138,7 @@ export function reviewsEffectHandlers(r: Resolver): ReviewsHandlers {
   const handlers = () => reviewEffectHandlers(r.resolve(ReviewsDepsToken));
   return {
     "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
+    "reviews.resume": (effect) => handlers()["reviews.resume"](effect),
   } satisfies ReviewsHandlers;
 }
 

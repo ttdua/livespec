@@ -376,6 +376,38 @@ describe("reviews composition", () => {
     }
   }, 10_000);
 
+  test("A failed answer is applied after the dispatcher runs, without a restart", async () => {
+    const w = await setup();
+    try {
+      const changeId = await changeIn(w, "review");
+      const findingId = await openFinding(w, changeId);
+      const requestId = await requestDecision(w, findingId);
+      const requests = w.app.resolve(RequestsToken);
+      const view = await requests.get(requestId);
+      if (!view.ok) throw new Error(view.error.code);
+      const realGet = requests.get.bind(requests);
+      let down = true;
+      requests.get = async (id) => {
+        if (down) throw new Error("requests unavailable");
+        return realGet(id);
+      };
+      const answered = await w.app.resolve(UserAnswersToken).answer(requestId, {
+        optionId: "skip",
+        contentVersion: view.value.contentVersion,
+        notes: "accepted risk",
+      });
+      expect(answered.ok).toBe(true);
+      expect((await findingOf(w, changeId, findingId))?.disposition).toBeUndefined();
+      down = false;
+      await w.app.resolve(EffectDispatcherToken).runDue();
+      expect((await findingOf(w, changeId, findingId))?.disposition).toMatchObject({
+        kind: "rejected",
+      });
+    } finally {
+      await dispose(w);
+    }
+  }, 10_000);
+
   test("A new change gets the finding once", async () => {
     const w = await setup();
     try {

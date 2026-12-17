@@ -9,7 +9,7 @@ import {
 } from "../domain/decision.ts";
 import type { Finding, FindingDecision } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
-import { FOLLOW_UP_EFFECT } from "./answers.ts";
+import { FOLLOW_UP_EFFECT, RESUME_EFFECT, resumeDecisions } from "./answers.ts";
 import { findingRef } from "./decisions.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import { findingText, handOff } from "./handoff.ts";
@@ -128,6 +128,12 @@ async function runFollowUp(deps: ReviewsServiceDeps, effect: EffectToRun): Promi
 
 export function reviewEffectHandlers(
   deps: ReviewsServiceDeps,
-): Readonly<Record<typeof FOLLOW_UP_EFFECT, EffectHandler>> {
-  return { [FOLLOW_UP_EFFECT]: (effect) => runFollowUp(deps, effect) };
+): Readonly<Record<typeof FOLLOW_UP_EFFECT | typeof RESUME_EFFECT, EffectHandler>> {
+  return {
+    [FOLLOW_UP_EFFECT]: (effect) => runFollowUp(deps, effect),
+    // A failing read throws, so the dispatcher retries it.
+    [RESUME_EFFECT]: async () => {
+      await resumeDecisions(deps);
+    },
+  };
 }

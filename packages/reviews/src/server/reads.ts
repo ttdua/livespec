@@ -120,6 +120,25 @@ function shapingTarget(
   };
 }
 
+const UNKNOWN = "unknown";
+
+const unknownChange = (changeId: ChangeId): DeferredChange => ({
+  kind: "change",
+  changeId,
+  name: UNKNOWN,
+  stage: "closed",
+  status: UNKNOWN,
+  priority: UNKNOWN,
+});
+
+const unknownShaping = (shapingId: ShapingId): DeferredShaping => ({
+  kind: "shaping",
+  shapingId,
+  title: UNKNOWN,
+  status: UNKNOWN,
+  changes: [],
+});
+
 function rowOf(
   finding: Finding,
   target: DeferredRow["target"],
@@ -147,14 +166,16 @@ function deferredRow(
   if (d === undefined) return undefined;
   if (d.kind === "moved-to-change" || d.kind === "new-change") {
     const fact = changes.get(d.changeId);
-    const target = fact === undefined ? undefined : changeRow(fact);
+    // A target the facts no longer know is a lost hand-off, not a dropped row.
+    if (fact === undefined) return rowOf(finding, unknownChange(d.changeId), true);
+    const target = changeRow(fact);
     return target === undefined
       ? undefined
-      : rowOf(finding, target, fact?.closeOutcome === "abandoned");
+      : rowOf(finding, target, fact.closeOutcome === "abandoned");
   }
   if (d.kind !== "needs-shaping") return undefined;
   const shaping = shapings.get(d.shapingId);
-  if (shaping === undefined) return undefined;
+  if (shaping === undefined) return rowOf(finding, unknownShaping(d.shapingId), true);
   const { target, finished, lost } = shapingTarget(shaping, changes);
   return finished ? undefined : rowOf(finding, target, lost);
 }

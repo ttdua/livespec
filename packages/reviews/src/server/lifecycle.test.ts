@@ -237,3 +237,29 @@ describe("resumeDecisions", () => {
 });
 
 const codeOf = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
+
+describe("a failed answer", () => {
+  test("A failed answer is applied without a restart", async () => {
+    const { f1, requestId } = await decided();
+    h.decisions.setAnswer(requestId, { option: "skip", notes: "accepted risk" });
+    const real = h.decisions.answered.bind(h.decisions);
+    let failures = 4;
+    h.decisions.answered = async (ids) => {
+      if (failures > 0 && ids.includes(requestId)) {
+        failures -= 1;
+        throw new Error("requests unavailable");
+      }
+      return real(ids);
+    };
+    await h.publishRequest("request.answered", requestId).catch(() => {});
+    expect((await stored(f1)).disposition).toBeUndefined();
+    expect(
+      h.logger.logs.some((l) => l.level === "warn" && JSON.stringify(l.fields).includes(f1)),
+    ).toBe(true);
+    await h.dispatcher.runDue();
+    expect((await stored(f1)).disposition).toMatchObject({
+      kind: "rejected",
+      reason: expect.stringContaining("accepted risk"),
+    });
+  });
+});

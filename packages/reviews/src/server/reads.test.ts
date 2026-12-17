@@ -211,3 +211,26 @@ describe("incomingFindings", () => {
     });
   });
 });
+
+describe("unknown targets", () => {
+  test("Unknown target is listed as lost", async () => {
+    h.shapings.set(PROJECT, []);
+    await seedRound(
+      closed("f1", { ...base, kind: "moved-to-change", changeId: C9 }),
+      closed("f2", { ...base, kind: "needs-shaping", shapingId: S1 }),
+    );
+    const rows = await h.service.listDeferredFindings(PROJECT);
+    expect(rows).toMatchObject([
+      {
+        findingId: idOf("finding", "f1"),
+        handoffLost: true,
+        target: { kind: "change", changeId: C9 },
+      },
+      {
+        findingId: idOf("finding", "f2"),
+        handoffLost: true,
+        target: { kind: "shaping", shapingId: S1 },
+      },
+    ]);
+  });
+});

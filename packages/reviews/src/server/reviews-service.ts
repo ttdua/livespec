@@ -39,16 +39,25 @@ export type ReviewsService = {
   submitFindings(
     roundId: ReviewId,
     items: unknown[],
-  ): Async<BatchAnswer<Finding>, "round-not-found" | "round-not-open">;
+  ): Async<BatchAnswer<Finding>, "round-not-found" | "round-not-open" | "batch-too-large">;
   completeReview(
     roundId: ReviewId,
     summary?: string,
   ): Async<Round, "round-not-found" | "round-not-open">;
   /** Item: `{ findingId; verdict: "confirmed" | "refuted"; reason }`. */
-  submitVerdicts(sessionId: SessionId, items: unknown[]): Async<BatchAnswer<Finding>, never>;
+  submitVerdicts(
+    sessionId: SessionId,
+    items: unknown[],
+  ): Async<BatchAnswer<Finding>, "batch-too-large">;
   /** Item: `{ findingId; evidence }`. */
-  rebutFindings(changeId: ChangeId, items: unknown[]): Async<BatchAnswer<Finding>, never>;
-  closeFindings(changeId: ChangeId, items: unknown[]): Async<BatchAnswer<Finding>, never>;
+  rebutFindings(
+    changeId: ChangeId,
+    items: unknown[],
+  ): Async<BatchAnswer<Finding>, "batch-too-large">;
+  closeFindings(
+    changeId: ChangeId,
+    items: unknown[],
+  ): Async<BatchAnswer<Finding>, "batch-too-large">;
   /** Input: `{ reason; changeName; shapingTitle; consequences; recommended? }`. */
   requestFindingDecision(
     findingId: FindingId,

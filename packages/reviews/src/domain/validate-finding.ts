@@ -1,11 +1,10 @@
 import type { ItemRefusal } from "./errors.ts";
 import type { FindingCategory, FindingLocation, NewFinding, Severity } from "./finding.ts";
 
-type Issue = { path: string; message: string };
-type Parsed<T> = { value?: T; issues: Issue[] };
+import { isRecord, text } from "./raw.ts";
+import { MAX_TEXT, MAX_TITLE, tooLong, unsafePath, type Issue } from "./limits.ts";
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+type Parsed<T> = { value?: T; issues: Issue[] };
 
 const isSeverity = (v: unknown): v is Severity =>
   v === "critical" || v === "major" || v === "minor" || v === "nit";
@@ -13,12 +12,11 @@ const isSeverity = (v: unknown): v is Severity =>
 const isCategory = (v: unknown): v is FindingCategory =>
   v === "defect" || v === "decision" || v === "out-of-scope" || v === "lowered-standards";
 
-const text = (v: unknown): string | undefined =>
-  typeof v === "string" && v.trim() !== "" ? v : undefined;
-
 const issueAt = (path: string, message: string): Issue[] => [{ path, message }];
 
 function pathProblem(path: string): string | undefined {
+  const unsafe = unsafePath(path);
+  if (unsafe !== undefined) return unsafe;
   if (path.startsWith("/")) return "path must be relative";
   if (path.split("/").includes("..")) return "path must not contain ..";
   return undefined;
@@ -77,7 +75,13 @@ function parseOne(item: unknown): Parsed<NewFinding> {
   const location = locationOf(item["location"]);
   const evidence = required(text(item["evidence"]), "evidence", "evidence must not be empty");
   const fix = required(text(item["fix"]), "fix", "fix must not be empty");
-  const issues = [severity, category, title, location, evidence, fix].flatMap((p) => p.issues);
+  const issues = [
+    ...[severity, category, title, location, evidence, fix].flatMap((p) => p.issues),
+    ...tooLong("title", title.value, MAX_TITLE),
+    ...tooLong("evidence", evidence.value, MAX_TEXT),
+    ...tooLong("fix", fix.value, MAX_TEXT),
+  ];
+  if (issues.length > 0) return { issues };
   if (
     severity.value === undefined ||
     category.value === undefined ||

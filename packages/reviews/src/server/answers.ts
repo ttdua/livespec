@@ -8,6 +8,9 @@ import { nowIso, runWrite } from "./run-command.ts";
 
 export const FOLLOW_UP_EFFECT = "reviews.follow-up";
 
+/** The outbox effect that records the answers the event handler could not. */
+export const RESUME_EFFECT = "reviews.resume";
+
 /** The outbox effect that creates the follow-up work of an answered decision. */
 export const followUpEffect = (finding: Finding): NewEffect => ({
   kind: FOLLOW_UP_EFFECT,

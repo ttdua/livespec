@@ -256,3 +256,54 @@ describe("closeFindings", () => {
     ).toMatchObject({ "change.id": CHANGE });
   });
 });
+
+describe("closeFindings input limits", () => {
+  test("more than 100 items are refused and nothing is stored", async () => {
+    const { ids } = await findings(findingItem());
+    const item = { findingId: ids[0], kind: "rejected", reason: "dup" };
+    const refused = await h.service.closeFindings(
+      CHANGE,
+      Array.from({ length: 101 }, () => item),
+    );
+    expect(!refused.ok && refused.error.code).toBe("batch-too-large");
+    expect((await stored(ids[0])).disposition).toBeUndefined();
+  });
+
+  test("a disposition reason over 20 000 characters is refused for its item", async () => {
+    const { ids } = await findings(findingItem(), findingItem());
+    const answer = must(
+      await h.service.closeFindings(CHANGE, [
+        { findingId: ids[0], kind: "rejected", reason: "r".repeat(20_001) },
+        { findingId: ids[1], kind: "rejected", reason: "r".repeat(20_000) },
+      ]),
+    );
+    expect(answer.refused).toEqual([
+      {
+        index: 0,
+        code: "invalid-disposition",
+        issues: [{ path: "reason", message: expect.any(String) }],
+      },
+    ]);
+    expect(answer.accepted).toHaveLength(1);
+  });
+
+  test("fix evidence is gathered one item after another", async () => {
+    const { ids } = await findings(findingItem(), findingItem(), findingItem());
+    let running = 0;
+    let peak = 0;
+    const verify = h.fixEvidence.commitVerified.bind(h.fixEvidence);
+    h.fixEvidence.commitVerified = async (...args) => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await Promise.resolve();
+      await Promise.resolve();
+      running -= 1;
+      return verify(...args);
+    };
+    await h.service.closeFindings(
+      CHANGE,
+      ids.map((findingId) => ({ findingId, kind: "fixed", evidence: { commit: "c2" } })),
+    );
+    expect(peak).toBe(1);
+  });
+});

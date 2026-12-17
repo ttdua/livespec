@@ -167,6 +167,7 @@ export function fixEvidenceOf(deps: {
       const located = heads.length === 0 ? undefined : await deps.refs(changeId);
       if (located === undefined) return false;
       const dir = changePath(located.ref);
+      // A commit is its own ancestor, so `sha === after` was already reviewed: not a fix.
       const reviewed = await deps.git.isAncestor(dir, sha, after);
       if (!reviewed.ok || reviewed.value) return false;
       for (const head of heads) {

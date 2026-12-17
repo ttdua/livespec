@@ -14,17 +14,18 @@ import type { BatchAnswer, ItemRefusal, ItemRefusalCode } from "../domain/errors
 import type { Finding, NewFinding, Verdict } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { route, type UnitFileSet } from "../domain/route.ts";
+import { isTooLarge, MAX_BATCH_ITEMS, MAX_TEXT, tooLong } from "../domain/limits.ts";
+import { isRecord, text } from "../domain/raw.ts";
 import { validateFindings } from "../domain/validate-finding.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import type { ReviewRepository } from "./ports.ts";
 import { nowIso, runWrite, type Touch } from "./run-command.ts";
 
-type Raw = Record<string, unknown>;
 type Indexed<T> = { index: number; value: T };
 
-const isRecord = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
-const text = (v: unknown): string | undefined =>
-  typeof v === "string" && v.trim() !== "" ? v : undefined;
+/** The refusal of a batch with more items than one call may carry. */
+export const tooLarge = () =>
+  err(domainError("batch-too-large", `at most ${MAX_BATCH_ITEMS} items per call`));
 
 /** The finding id of a batch item, when it parses as one. */
 export function findingIdOf(item: unknown): FindingId | undefined {
@@ -95,7 +96,8 @@ export function submitFindings(
   deps: ReviewsServiceDeps,
   roundId: ReviewId,
   items: readonly unknown[],
-): Async<BatchAnswer<Finding>, "round-not-found" | "round-not-open"> {
+): Async<BatchAnswer<Finding>, "round-not-found" | "round-not-open" | "batch-too-large"> {
+  if (isTooLarge(items)) return Promise.resolve(tooLarge());
   return traced(deps.tracer, "reviews.submitFindings", { "review.id": roundId }, (span) =>
     runWrite(deps, `review round ${roundId}`, async () => {
       const round = await readRepo(deps).getRound(roundId);
@@ -120,7 +122,9 @@ export function submitFindings(
 
 /** A per-item change of an open finding, or the refusal of the item. */
 type ItemUpdate = (finding: Finding) => Finding;
-type ParsedItem = { findingId: FindingId; update: ItemUpdate } | { code: ItemRefusalCode };
+type ParsedItem =
+  | { findingId: FindingId; update: ItemUpdate }
+  | { code: ItemRefusalCode; issues?: ItemRefusal["issues"] };
 
 /**
  * Applies per-item updates to open findings in one unit. A finding of another change (when
@@ -138,7 +142,7 @@ export async function updateFindings(
       const refused: ItemRefusal[] = [];
       for (const [index, item] of parsed.entries()) {
         if ("code" in item) {
-          refused.push({ index, code: item.code });
+          refused.push({ index, code: item.code, ...(item.issues ? { issues: item.issues } : {}) });
           continue;
         }
         const finding = latest.get(item.findingId) ?? (await repo.getFinding(item.findingId));
@@ -170,9 +174,11 @@ async function saveUpdated(
 ) {
   const accepted = [...latest.values()];
   const touched: Touch[] = [];
+  const rounds = new Map<ReviewId, Round | undefined>();
   for (const f of accepted) {
     await repo.updateFinding(f);
-    const round = await repo.getRound(f.roundId);
+    if (!rounds.has(f.roundId)) rounds.set(f.roundId, await repo.getRound(f.roundId));
+    const round = rounds.get(f.roundId);
     if (round !== undefined) touched.push(touchOf(round));
   }
   return { value: { accepted, refused }, touched };
@@ -185,7 +191,10 @@ function parseVerdict(item: unknown, sessionId: SessionId, at: string): ParsedIt
   if (findingId === undefined || !isRecord(item)) return { code: "finding-not-found" };
   const verdict = VERDICTS.find((x) => x === item["verdict"]);
   const reason = text(item["reason"]);
-  if (verdict === undefined || reason === undefined) return { code: "invalid-verdict" };
+  const issues = tooLong("reason", reason, MAX_TEXT);
+  if (verdict === undefined || reason === undefined || issues.length > 0) {
+    return { code: "invalid-verdict", ...(issues.length > 0 ? { issues } : {}) };
+  }
   const entry: Verdict = { verdict, reason, sessionId, at };
   return { findingId, update: (f) => ({ ...f, verdicts: [...f.verdicts, entry] }) };
 }
@@ -195,7 +204,8 @@ export function submitVerdicts(
   deps: ReviewsServiceDeps,
   sessionId: SessionId,
   items: readonly unknown[],
-): Async<BatchAnswer<Finding>, never> {
+): Async<BatchAnswer<Finding>, "batch-too-large"> {
+  if (isTooLarge(items)) return Promise.resolve(tooLarge());
   return traced(
     deps.tracer,
     "reviews.submitVerdicts",
@@ -215,7 +225,10 @@ function parseRebuttal(item: unknown, at: string): ParsedItem {
   const findingId = findingIdOf(item);
   if (findingId === undefined || !isRecord(item)) return { code: "finding-not-found" };
   const evidence = text(item["evidence"]);
-  if (evidence === undefined) return { code: "invalid-rebuttal" };
+  const issues = tooLong("evidence", evidence, MAX_TEXT);
+  if (evidence === undefined || issues.length > 0) {
+    return { code: "invalid-rebuttal", ...(issues.length > 0 ? { issues } : {}) };
+  }
   return { findingId, update: (f) => ({ ...f, rebuttals: [...f.rebuttals, { evidence, at }] }) };
 }
 
@@ -224,7 +237,8 @@ export function rebutFindings(
   deps: ReviewsServiceDeps,
   changeId: ChangeId,
   items: readonly unknown[],
-): Async<BatchAnswer<Finding>, never> {
+): Async<BatchAnswer<Finding>, "batch-too-large"> {
+  if (isTooLarge(items)) return Promise.resolve(tooLarge());
   return traced(deps.tracer, "reviews.rebutFindings", { "change.id": changeId }, async () => {
     const at = nowIso(deps);
     const parsed = items.map((item) => parseRebuttal(item, at));

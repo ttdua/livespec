@@ -2,6 +2,8 @@ import { err, idOf, ok, type ChangeId, type ProjectId, type Result } from "@live
 import type { ChangeFact } from "./change-fact.ts";
 import type { ItemRefusal } from "./errors.ts";
 import type { Disposition, Finding } from "./finding.ts";
+import { MAX_TEXT, tooLong, type Issue } from "./limits.ts";
+import { isRecord, text as rawText, type Raw } from "./raw.ts";
 
 export type DispositionFacts = {
   /** Timestamp the caller stamps on the disposition. */
@@ -22,11 +24,7 @@ type Parsed =
   | { kind: "rejected"; reason: string; verification?: string }
   | { kind: "moved-to-change"; reason: string; changeId: ChangeId };
 
-type Raw = Record<string, unknown>;
-
-const isRecord = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
-const text = (v: unknown): string | undefined =>
-  typeof v === "string" && v.trim() !== "" ? v : undefined;
+const text = rawText;
 
 function parseFixed(item: Raw): Parsed | undefined {
   const evidence = item["evidence"];
@@ -42,8 +40,13 @@ function parseFixed(item: Raw): Parsed | undefined {
   };
 }
 
+/** The field issues of a disposition item: a reason over the limit. */
+export function dispositionIssues(item: unknown): Issue[] {
+  return isRecord(item) ? tooLong("reason", item["reason"], MAX_TEXT) : [];
+}
+
 function parseItem(item: unknown): Parsed | undefined {
-  if (!isRecord(item)) return undefined;
+  if (!isRecord(item) || dispositionIssues(item).length > 0) return undefined;
   const reason = text(item["reason"]);
   if (item["kind"] === "fixed") return parseFixed(item);
   if (item["kind"] === "rejected" && reason !== undefined) {

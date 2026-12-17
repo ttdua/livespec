@@ -293,3 +293,92 @@ describe("rebutFindings", () => {
 test("reviewer session is the one given", async () => {
   expect(must(await h.open()).reviewerSession).toBe(SESSION);
 });
+
+describe("input limits", () => {
+  const codeOf = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
+  const many = (n: number, make: (i: number) => unknown) =>
+    Array.from({ length: n }, (_, i) => make(i));
+
+  test("Oversized batch is refused", async () => {
+    const round = must(await h.open());
+    const refused = await h.service.submitFindings(
+      round.id,
+      many(101, () => findingItem()),
+    );
+    expect(codeOf(refused)).toBe("batch-too-large");
+    expect(await h.repo().findingsOfRounds([round.id])).toEqual([]);
+    const full = must(
+      await h.service.submitFindings(
+        round.id,
+        many(100, () => findingItem()),
+      ),
+    );
+    expect(full.accepted).toHaveLength(100);
+  });
+
+  test("Oversized and unsafe fields are refused per item", async () => {
+    const round = must(await h.open());
+    const answer = must(
+      await h.service.submitFindings(round.id, [
+        findingItem({ title: "t".repeat(301) }),
+        at("src\\a.ts"),
+        at("src//a.ts"),
+        at("src/\0a.ts"),
+        at(`${"a".repeat(1_000)}/b.ts`),
+        findingItem({ evidence: "e".repeat(20_001) }),
+        findingItem({ fix: "f".repeat(20_001) }),
+        findingItem({ title: "t".repeat(300), evidence: "e".repeat(20_000) }),
+      ]),
+    );
+    expect(answer.accepted).toHaveLength(1);
+    expect(answer.refused.map((r) => [r.index, r.issues?.[0]?.path])).toEqual([
+      [0, "title"],
+      [1, "location.path"],
+      [2, "location.path"],
+      [3, "location.path"],
+      [4, "location.path"],
+      [5, "evidence"],
+      [6, "fix"],
+    ]);
+  });
+
+  test("verdicts and rebuttals: batch cap and field caps", async () => {
+    const { ids } = await roundWith(findingItem());
+    const verdict = (reason: string) => ({ findingId: ids[0], verdict: "confirmed", reason });
+    expect(
+      codeOf(
+        await h.service.submitVerdicts(
+          verifier,
+          many(101, () => verdict("x")),
+        ),
+      ),
+    ).toBe("batch-too-large");
+    const v = must(
+      await h.service.submitVerdicts(verifier, [verdict("r".repeat(20_001)), verdict("ok")]),
+    );
+    expect(v.refused).toEqual([
+      {
+        index: 0,
+        code: "invalid-verdict",
+        issues: [{ path: "reason", message: expect.any(String) }],
+      },
+    ]);
+    const rebut = (evidence: string) => ({ findingId: ids[0], evidence });
+    expect(
+      codeOf(
+        await h.service.rebutFindings(
+          CHANGE,
+          many(101, () => rebut("x")),
+        ),
+      ),
+    ).toBe("batch-too-large");
+    const r = must(await h.service.rebutFindings(CHANGE, [rebut("e".repeat(20_001)), rebut("ok")]));
+    expect(r.refused).toEqual([
+      {
+        index: 0,
+        code: "invalid-rebuttal",
+        issues: [{ path: "evidence", message: expect.any(String) }],
+      },
+    ]);
+  });
+});

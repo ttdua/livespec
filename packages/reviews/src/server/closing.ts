@@ -8,21 +8,18 @@ import {
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { ChangeFact } from "../domain/change-fact.ts";
-import { decideDisposition, type DispositionFacts } from "../domain/dispose.ts";
+import { decideDisposition, dispositionIssues, type DispositionFacts } from "../domain/dispose.ts";
+import { isTooLarge } from "../domain/limits.ts";
+import { field, str } from "../domain/raw.ts";
 import type { BatchAnswer, ItemRefusal } from "../domain/errors.ts";
 import { awaitingFollowUp } from "../domain/decision.ts";
 import type { Disposition, Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
-import { findingIdOf } from "./findings.ts";
+import { findingIdOf, tooLarge } from "./findings.ts";
 import { handOff } from "./handoff.ts";
 import type { ReviewRepository } from "./ports.ts";
 import { errorNameOf, nowIso, runWrite, type Touch } from "./run-command.ts";
-
-type Raw = Record<string, unknown>;
-const isRecord = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
-const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined);
-const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 /** Port facts of one item, read before the unit. */
 type ItemFacts = Omit<DispositionFacts, "answeredUnrecorded"> & { touch: Touch };
@@ -98,6 +95,12 @@ function close(finding: Finding, disposition: Disposition, facts: ItemFacts): Cl
 
 type Decided = { closed: Closed[]; refused: ItemRefusal[] };
 
+/** The field issues behind an `invalid-disposition` refusal. */
+function issuesOf(code: ItemRefusal["code"], item: unknown): Pick<ItemRefusal, "issues"> {
+  const issues = code === "invalid-disposition" ? dispositionIssues(item) : [];
+  return issues.length > 0 ? { issues } : {};
+}
+
 /** Decides every item on the findings reloaded in the unit; items apply in order. */
 async function decideAll(
   repo: ReviewRepository,
@@ -121,7 +124,7 @@ async function decideAll(
       answeredUnrecorded: awaitingFollowUp(finding) !== undefined,
     });
     if (decided.ok) latest.set(finding.id, close(finding, decided.value, itemFacts));
-    else refused.push({ index, code: decided.error });
+    else refused.push({ index, code: decided.error, ...issuesOf(decided.error, item) });
   }
   return { closed: [...latest.values()], refused };
 }
@@ -147,11 +150,14 @@ export function closeFindings(
   deps: ReviewsServiceDeps,
   changeId: ChangeId,
   items: readonly unknown[],
-): Async<BatchAnswer<Finding>, never> {
+): Async<BatchAnswer<Finding>, "batch-too-large"> {
+  if (isTooLarge(items)) return Promise.resolve(tooLarge());
   return traced(deps.tracer, "reviews.closeFindings", { "change.id": changeId }, async () => {
     const done = await runWrite<Decided, never>(deps, `findings of ${changeId}`, async () => {
       const at = nowIso(deps);
-      const facts = await Promise.all(items.map((item) => gatherItem(deps, changeId, item, at)));
+      const facts: (ItemFacts | undefined)[] = [];
+      // One item after another: a call must not fan out into unbounded git processes.
+      for (const item of items) facts.push(await gatherItem(deps, changeId, item, at));
       return ok(async (repo) => {
         const decided = await decideAll(repo, changeId, items, facts);
         for (const c of decided.closed) await repo.updateFinding(c.finding);

@@ -1,4 +1,5 @@
 export type ReviewErrorCode =
+  | "batch-too-large"
   | "invalid-round"
   | "change-not-active"
   | "unknown-unit"
