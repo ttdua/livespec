@@ -20,8 +20,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add the `IncomingFindings` port to `packages/changes/src/server/ports.ts` and `deps.ts`, with a fake in `fakes/ports.ts` (default: none)
-- [ ] 3.2 Append the `Incoming findings` section to the context Input text in `server/start.ts` (`deliverContext`), for Start and `ensureMainSession`; no section when the port returns none
+- [x] 3.1 Add the `IncomingFindings` port to `packages/changes/src/server/ports.ts` and `deps.ts`, with a fake in `fakes/ports.ts` (default: none)
+- [x] 3.2 Append the `Incoming findings` section to the context Input text in `server/start.ts` (`deliverContext`), for Start and `ensureMainSession`; no section when the port returns none
 
 ## 4. Reviews package: skeleton, domain types and store
 
