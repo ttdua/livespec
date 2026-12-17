@@ -753,19 +753,27 @@ export const briefs: Record<string, Brief> = {
   "mcp-tools-change": {
     goal: "The main agent's and subagents' livespec tools.",
     scope: [
-      "Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_findings`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.",
-      "Subagents: `record_scout_findings`, `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_findings`, `complete_review`, `submit_verdict`.",
-      "Item tools (`edit_spec_delta`, `rebut_findings`, `write_durable_docs_table`, `record_scout_findings`, `submit_findings`) take 1 to N items, may be called any number of times, and answer each item on its own.",
+      "Main agent: `write_change_document`, `edit_spec_delta`, `write_plan`, `request_unit_amendment`, `start_unit`, `finish_unit`, `dispatch_subagent`, `send_note_to_subagent`, `request_gate`, `ask_question`, `report_stuck`, `request_dependency`, `rebut_findings`, `close_findings`, `request_finding_decision`, `write_durable_docs_table`, `acknowledge_message`, `report_progress`, `hand_back_message`.",
+      "Subagents: `record_scout_findings`, `submit_scout_result`, `submit_unit_report`, `ask_parent`, `submit_findings`, `complete_review`, `submit_verdicts`.",
+      "Item tools (`edit_spec_delta`, `rebut_findings`, `close_findings`, `write_durable_docs_table`, `record_scout_findings`, `submit_findings`, `submit_verdicts`) take 1 to N items, may be called any number of times, and answer each item on its own.",
       "State validation per phase kind (for example `start_unit` only in a `build` phase).",
+      "Review tools over the `@livespec/reviews` service (#25); the tools only call it, every rule lives in the service:\n  - `dispatch_subagent` with role `reviewer` opens the round (`openRound`: subject whole change or one unit, optional persona, advisory flag from the pack's subagent policy) before the reviewer session starts, and passes the round id in the reviewer's binding; a refusal (`round-open`, `previous-round-open-findings`, `review-rounds-exhausted` with its Stuck request id) is the tool's answer.\n  - `submit_findings` (reviewer): 1 to N findings, each severity `critical | major | minor | nit`, category `defect | decision | out-of-scope | lowered-standards`, title, location (repository-relative file path with an optional line, or a reference), evidence and suggested fix; the round comes from the binding.\n  - `complete_review` (reviewer): optional one-line summary; no verdict.\n  - `submit_verdicts` (verifier): 1 to N items, each a finding id, `verdict` (`confirmed` or `refuted`) and a reason; a later verdict replaces the earlier one. The key is `verdict`, not `outcome` (the registry refuses `outcome` keys).\n  - `rebut_findings` (main): 1 to N items, each a finding id and evidence; a rebuttal never closes a finding.\n  - `close_findings` (main): 1 to N items, each a finding id and one disposition the agent may record: `fixed` (a commit covered by a green merged unit receipt, or a revised spec item or plan unit reference), `rejected` (reason, optional verification), `moved-to-change` (an open change of the project, found with `search_project`, and a reason). `new-change` and `needs-shaping` are refused (`user-decision-required`): only the user's answer creates them.\n  - `request_finding_decision` (main): one open finding with no handling change, a reason it is not fixed here, a proposed change name, a Shaping title, a consequence per option and an optional recommended option; opens a blocking `scope-decision` request with the options fix here, new change, Shaping and skip.",
+      '`get_status` adds, for a change: its open findings per phase (severity, route, verdict, pending decision), the findings linked to it from other changes (`incomingFindings`), and, for the project, the deferred findings with their target\'s live status and a `handoff-lost` flag (`listDeferredFindings`), so an agent answers "what is still open, why, who handles it and when" without asking.',
     ],
     accept: [
       "Every tool is refused outside the phase kinds that allow it.",
       "No tool takes an answer or outcome.",
+      "Every review tool is a thin call to the reviews service and returns its per-item answers unchanged; `close_findings` refuses `new-change` and `needs-shaping` with `user-decision-required`.",
+      "`submit_verdicts` accepts 1 to N verdicts and answers each on its own.",
+      "`get_status` of a change lists its open findings, its incoming findings and the project's deferred findings with their target's status.",
     ],
     refs: [
       ["P", "Change main agent"],
       ["P", "Subagents"],
       ["P", "Commits (who commits what)"],
+    ],
+    external: [
+      "`review-findings` change artifacts (#25): `openspec/changes/review-findings/` (spec `review-findings`, design D5–D9).",
     ],
   },
   "mcp-library": {

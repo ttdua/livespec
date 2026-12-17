@@ -139,7 +139,7 @@ invalid ones come back with their reason. Where a task has an end, a separate
 (for a review round: clean or not) is derived by the application from the
 recorded items and their verdicts: agents judge each item (severity, verifier
 verdict), code aggregates them. Tools that take one action (`request_gate`,
-`report_stuck`, `submit_verdict` for its one finding) stay single.
+`report_stuck`) stay single.
 
 ### Shared read tools (every session)
 
@@ -199,6 +199,8 @@ normally do; the application commits what it renders and checks the rest.
 | `report_stuck` | Creates a stuck request with the attempts, a hypothesis and 2–3 options. | A cap is reached. |
 | `request_dependency` | Proposes a dependency on another change; becomes a new-dependency request. | Work outside the change is needed first. |
 | `rebut_findings` | Records 1 to N rebuttals of review findings, each with evidence; shown on the Ship gate. | The agent believes findings are wrong. |
+| `close_findings` | Closes 1 to N review findings, each with one disposition the agent may record: `fixed` (fix commit covered by a green merged unit receipt, or the revised spec item or plan unit), `rejected` (reason, optional verification) or `moved-to-change` (an open change and a reason). | Every finding is closed before a re-review and before leaving the phase. |
+| `request_finding_decision` | Asks the user, as a `scope-decision` request, how to handle one valid finding no open change handles: fix here, new change, Shaping or skip. | A finding is out of this change's scope and no open change takes it. |
 | `write_durable_docs_table` | Upserts 1 to N rows: per durable doc, updated or not needed and why. | Ship. |
 | `acknowledge_message` | One-line acknowledgement under the user's message. | Once per user message. |
 | `report_progress` | Progress, `ready` or `blocked` for the timeline and the orchestrator. | After a meaningful step; at the end of a phase. |
@@ -214,7 +216,7 @@ normally do; the application commits what it renders and checks the rest.
 | implementer | `ask_parent` | Asks the main agent a question and ends the turn; the answer arrives as an Input. | The task cannot continue without information only the parent has. |
 | reviewer | `submit_findings` | Records 1 to N findings, each with severity, location, evidence and suggested fix. | As defects are found, in any batches. |
 | reviewer | `complete_review` | Closes the review round at the reviewed `HEAD`, with an optional one-line summary; no verdict (the application derives `review-clean`). | End of the review. |
-| verifier | `submit_verdict` | Confirms or refutes one finding, with the reason. | End of the verification. |
+| verifier | `submit_verdicts` | Confirms or refutes 1 to N findings, each with the reason. | As findings are verified, in any batches. |
 
 ### Agent built-in tools per role (pi: `--tools`)
 
