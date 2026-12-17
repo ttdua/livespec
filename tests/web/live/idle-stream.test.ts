@@ -148,6 +148,7 @@ test("the chat live stream stays open and alive past the connection idle timeout
     const arg = [projectId];
     const known = await fetch(remoteUrl(server.base, CHAT, "getMessages", [{ projectId }]));
     expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
+    await known.arrayBuffer();
     const abort = new AbortController();
     const chat = watch(
       await fetch(remoteUrl(server.base, CHAT, "watchChat", arg), {

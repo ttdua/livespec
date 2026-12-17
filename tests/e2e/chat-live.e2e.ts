@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chatDialog, chatMessages, chipMarkup, openChat, settled } from "./support/chat.ts";
+import {
+  chatDialog,
+  chatMessages,
+  chipMarkup,
+  holdRoute,
+  openChat,
+  remoteRequests,
+  sendText,
+  settled,
+} from "./support/chat.ts";
 import {
   chatAnswerRequest,
   chatCalls,
@@ -56,7 +65,9 @@ test("New message raises no banner", async ({ page }) => {
   await openChat(page, projectId);
   await chatPost(page, { projectId, author: "orchestrator", text: "second message" });
   await expect(message(page, "second message")).toBeVisible();
-  await expect(chatDialog(page).getByText("Content changed")).toHaveCount(0);
+  // Negative check over a settle window: the banner must not show up late either.
+  const banner = chatDialog(page).getByText("Content changed");
+  expect(await settled(() => banner.count(), 4)).toBe(0);
 });
 
 test("Widget updates live", async ({ page }) => {
@@ -92,11 +103,14 @@ test("Waiting list updates live", async ({ page }) => {
     messages: [{ author: "orchestrator", text: "hello" }],
   });
   await openChat(page, projectId);
-  const waiting = chatDialog(page).getByRole("button", { name: /Waiting for you/ });
-  await expect(waiting).toBeVisible();
-  await expect(chatDialog(page).getByText("Question about auth-refresh")).toHaveCount(0);
+  const group = chatDialog(page).locator("div", {
+    has: page.getByRole("button", { name: "Waiting for you" }),
+  });
+  const waiting = group.last();
+  await expect(waiting.getByText("None")).toBeVisible();
   await chatOpenRequest(page, { projectId, change: "auth-refresh" });
-  await expect(chatDialog(page).getByText("Question about auth-refresh").first()).toBeVisible();
+  await expect(waiting.getByText("Question about auth-refresh")).toBeVisible();
+  await expect(waiting.getByText("None")).toHaveCount(0);
 });
 
 test("Refused redirect", async ({ page }) => {
@@ -176,9 +190,10 @@ test("Live stream stops on disconnect", async ({ browser, page }) => {
   await chatPost(page, { projectId, author: "orchestrator", text: "seen by the viewer" });
   await expect.poll(async () => (await chatCalls(page)).versions).toBeGreaterThan(watching);
   await viewer.close();
-  const closed = await settled(async () => (await chatCalls(page)).versions);
+  // The server notices the closed connection after a while: wait for a long quiet window.
+  const closed = await settled(async () => (await chatCalls(page)).versions, 8);
   await chatPost(page, { projectId, author: "orchestrator", text: "nobody watches" });
-  const after = await settled(async () => (await chatCalls(page)).versions);
+  const after = await settled(async () => (await chatCalls(page)).versions, 4);
   expect(after).toBe(closed);
 });
 
@@ -218,4 +233,25 @@ test("New forge chip is resolved once", async ({ page }) => {
   await expect(arrived.getByRole("link", { name: /First issue/ })).toBeVisible();
   await expect(arrived.getByRole("link", { name: /First pull request/ })).toBeVisible();
   expect((await settled(async () => (await chatCalls(page)).forgeLists)) - before).toBe(1);
+});
+
+test("Event during a send is refreshed", async ({ page }) => {
+  const { projectId } = await seedChat(page, {
+    messages: [{ author: "orchestrator", text: "first message" }],
+  });
+  await openChat(page, projectId);
+  await settled(() => page.evaluate(() => performance.getEntriesByType("resource").length));
+  const held = holdRoute(page, "sendMessage");
+  const requests = remoteRequests(page);
+  await sendText(page, "sent while an event happens");
+  await held.reached;
+  // The server stored the send; this message arrives while its response is still on the way.
+  await chatPost(page, { projectId, author: "orchestrator", text: "posted during the send" });
+  held.release();
+  await expect(message(page, "posted during the send")).toBeVisible();
+  await expect(message(page, "sent while an event happens")).toBeVisible();
+  await settled(async () => requests.names().length);
+  // One read for the event; the send itself added none.
+  expect(requests.names().filter((n) => n === "getMessages")).toHaveLength(1);
+  expect(requests.names().filter((n) => n === "sendMessage")).toHaveLength(1);
 });

@@ -1,11 +1,10 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import {
   chatDialog,
   chatMessages,
   chipMarkup,
   openChat,
   remoteName,
-  remoteRequests,
 } from "./support/chat.ts";
 import {
   chatCalls,
@@ -16,6 +15,11 @@ import {
   whenHydrated,
   type ChatSeedArg,
 } from "./support/fixture.ts";
+import {
+  FIXTURE_CAPABILITY,
+  FIXTURE_SCENARIO,
+  INDEX_FIXTURES_CHANGE,
+} from "../../apps/web/src/lib/features/dev-fixture/server/fixture-reference-source.ts";
 import { untilQuiet } from "./support/request-count.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -87,43 +91,36 @@ test("Chips resolve in one batch / chat text", async ({ browser, page }) => {
       forgeItems: FORGE_ITEMS,
       messages: [{ author: "orchestrator", text: `chips ${chips(count)}` }],
     });
-  const open = (count: number) => async (own: Page, requests: Requests) => {
-    await expect(message(own, "chips").locator("a, button")).toHaveCount(count);
-    await untilQuiet(() => requests.names.length);
-  };
-  const three = await seed("chips-three", 3);
+  const one = await seed("chips-one", 1);
   const many = await seed("chips-many", 25);
-  const small = await measured(browser, page, async (own, requests) => {
-    await own.goto(`/?d=chat:${three.projectId}`);
-    await open(3)(own, requests);
-  });
-  const large = await measured(browser, page, async (own, requests) => {
-    await own.goto(`/?d=chat:${many.projectId}`);
-    await open(25)(own, requests);
-  });
-  expect(small.resolveMany).toBeGreaterThan(0);
-  expect(small.forgeLists).toBe(1);
-  expect(large).toEqual(small);
+  const render = (projectId: string, count: number) =>
+    measured(browser, page, async (own, requests) => {
+      await own.goto(`/?d=chat:${projectId}`);
+      await expect(message(own, "chips").locator("a, button")).toHaveCount(count);
+      await untilQuiet(() => requests.names.length);
+    });
+  const small = await render(one.projectId, 1);
+  const large = await render(many.projectId, 25);
+  expect(small).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 0, forgeLists: 0 });
+  expect(large).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 1, forgeLists: 1 });
 });
 
 test("Chips resolve in one batch / dialog text", async ({ browser, page }) => {
   // The text of the requirement `Burst` holds three chips of three kinds.
   const id = await seedSpecs(page, "chips-batch");
-  const text = await measured(browser, page, async (own) => {
+  const text = await measured(browser, page, async (own, requests) => {
     await own.goto(`/projects/${id}/specs`);
     await whenHydrated(own);
     await own.getByRole("button", { name: /rate-limit/ }).click();
-    const requirement = own.getByRole("dialog").last();
-    const requests = remoteRequests(own);
-    await requirement.getByRole("button", { name: /Burst/ }).click();
+    await own.getByRole("dialog").last().getByRole("button", { name: /Burst/ }).click();
     const burst = own.getByRole("dialog").last();
     await expect(burst.getByRole("link", { name: /Rate limit bug/ })).toBeVisible();
     await expect(burst.getByRole("button", { name: /seed-docs/ })).toBeVisible();
     await expect(burst.getByRole("button", { name: /Per-IP cap/ })).toBeVisible();
-    expect(requests.names().filter((n) => n === "resolveRef")).toHaveLength(1);
-    expect(requests.names().filter((n) => n === "resolveForgeItem")).toHaveLength(1);
+    await untilQuiet(() => requests.names.length);
   });
-  expect(text.resolveMany).toBeGreaterThanOrEqual(1);
+  // The specs project has no connected forge account: the forge batch is one request, it lists nothing.
+  expect(text).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 1, forgeLists: 0 });
 });
 
 test("Markup in text is not rendered", async ({ page }) => {
@@ -209,27 +206,47 @@ test("Forge unreachable", async ({ page }) => {
   await expect(chip).toHaveAttribute("href", "https://github.com/acme/chat/issues/12");
 });
 
+/** Moves the focus with real Tab presses until it rests on `target`. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(target).toBeFocused({ timeout: 200 });
+  }).toPass({ timeout: 10_000, intervals: [0] });
+}
+
 test("Chip path tooltip on hover and keyboard focus", async ({ page }) => {
-  const id = await seedSpecs(page, "chip-tooltip");
-  await page.goto(`/projects/${id}/specs`);
-  await whenHydrated(page);
-  await page.getByRole("button", { name: /rate-limit/ }).click();
-  await page.getByRole("dialog").last().getByRole("button", { name: /Burst/ }).click();
-  const dialog = page.getByRole("dialog").last();
-  await expect(dialog.getByText("Bursts SHALL be absorbed")).toBeVisible();
-  // A change chip has no dialog yet: it is the disclosure kind of chip, its tooltip names the item.
-  const chip = dialog.getByRole("button", { name: /seed-docs/ });
-  const tip = chip.getByRole("tooltip");
-  await expect(tip).toBeHidden();
-  await chip.hover();
-  await expect(tip).toBeVisible();
-  await page.mouse.move(0, 0);
-  await expect(tip).toBeHidden();
-  await page.keyboard.press("Shift");
-  await chip.focus();
-  await expect(tip).toBeVisible();
-  await chip.blur();
-  await expect(tip).toBeHidden();
+  const { projectId } = await seedChat(page, {
+    changes: [{ name: INDEX_FIXTURES_CHANGE }],
+    messages: [
+      {
+        author: "orchestrator",
+        text: `caps ${chipMarkup("Fixture capability", "capability", FIXTURE_CAPABILITY.id)} and ${chipMarkup("Fixture scenario", "scenario", FIXTURE_SCENARIO.id)}`,
+      },
+    ],
+  });
+  await openChat(page, projectId);
+  const line = message(page, "caps");
+  // A capability has a dialog (clickable chip); a scenario has none (disclosure chip).
+  for (const [name, path] of [
+    [/Fixture capability/, FIXTURE_CAPABILITY.path],
+    [/Fixture scenario/, FIXTURE_SCENARIO.path],
+  ] as const) {
+    const chip = line.getByRole("button", { name });
+    const tip = chip.getByRole("tooltip");
+    await expect(chip).toContainText(path === FIXTURE_CAPABILITY.path ? "capability" : "scenario");
+    await expect(tip).toBeHidden();
+    await chip.hover();
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveText(path);
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeHidden();
+    await chatDialog(page).getByRole("textbox", { name: "Message" }).focus();
+    await tabTo(page, chip);
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveText(path);
+    await chatDialog(page).getByRole("textbox", { name: "Message" }).focus();
+    await expect(tip).toBeHidden();
+  }
 });
 
 test("Disclosure of an unclickable chip", async ({ page }) => {

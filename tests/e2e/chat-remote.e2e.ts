@@ -2,13 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   chatDialog,
   chatMessages,
+  holdRoute,
   openChat,
   remoteName,
   remoteRequests,
   sendText,
   settled,
 } from "./support/chat.ts";
-import { seedChat, resetFixture, whenHydrated } from "./support/fixture.ts";
+import { chatCalls, seedChat, resetFixture, whenHydrated } from "./support/fixture.ts";
 
 const CHAT_REMOTE = "/src/lib/features/chat/remote/chat.remote.ts";
 
@@ -64,25 +65,32 @@ test("Redirect refreshes in the same request", async ({ page }) => {
   const line = chatMessages(page).filter({ hasText: "route me" });
   await expect(line).toContainText("→ command");
   await settled(() => page.evaluate(() => performance.getEntriesByType("resource").length));
+  // The response is held back: the client override shows the new routing before it arrives.
+  const held = holdRoute(page, "redirectMessage");
   const requests = remoteRequests(page);
-  const redirect = page.waitForResponse((r) => remoteName(r.url()) === "redirectMessage");
   await line.getByRole("button", { name: "Redirect" }).click();
   await page.getByRole("menuitem", { name: "Just answer" }).click();
-  // The line changes from the client override, before the response arrives.
+  await held.reached;
   await expect(line).toContainText("→ answered");
-  await redirect;
+  held.release();
+  await expect(line).toContainText("redirected");
   await settled(async () => requests.names().length);
   expect(requests.names().filter((n) => n === "redirectMessage")).toHaveLength(1);
   expect(requests.names()).not.toContain("getMessages");
   await expect(line).toContainText("→ answered");
-  await expect(line).toContainText("redirected");
 });
 
 test("Unknown project is refused", async ({ page }) => {
-  await page.goto("/");
+  const { projectId } = await seedChat(page, {
+    messages: [{ author: "orchestrator", text: "first message" }],
+  });
+  await openChat(page, projectId);
+  await settled(async () => (await chatCalls(page)).listMessages);
+  const before = await chatCalls(page);
   await expect
     .poll(() => remoteStatus(page, "getMessages", { projectId: "no-such-project" }))
     .toBe(404);
+  expect((await chatCalls(page)).listMessages).toBe(before.listMessages);
 });
 
 test("Retry stores one message", async ({ page }) => {

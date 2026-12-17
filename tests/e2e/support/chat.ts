@@ -21,7 +21,7 @@ export const chipMarkup = (label: string, kind: string, id: string | number): st
   `@[${label}](ref:${kind}/${id}@1)`;
 
 /** Resolves with the last value once `read` returned it over three samples in a row. */
-export async function settled(read: () => Promise<number>): Promise<number> {
+export async function settled(read: () => Promise<number>, samples = 3): Promise<number> {
   let last = -1;
   let stable = 0;
   await expect
@@ -34,7 +34,7 @@ export async function settled(read: () => Promise<number>): Promise<number> {
       },
       { intervals: [500], timeout: 30_000 },
     )
-    .toBeGreaterThanOrEqual(3);
+    .toBeGreaterThanOrEqual(samples);
   return last;
 }
 
@@ -57,4 +57,26 @@ export async function sendText(page: Page, text: string): Promise<void> {
   const editor = chatDialog(page).getByRole("textbox", { name: "Message" });
   await editor.fill(text);
   await chatDialog(page).getByRole("button", { name: "Send" }).click();
+}
+
+/**
+ * Holds the response of the remote `name`: the server handles the request at once, the client gets
+ * the answer after `release()`. `reached` resolves when the request was handled and is held.
+ */
+export function holdRoute(page: Page, name: string): { reached: Promise<void>; release(): void } {
+  let release = (): void => undefined;
+  const released = new Promise<void>((done) => (release = done));
+  let reach = (): void => undefined;
+  const reached = new Promise<void>((done) => (reach = done));
+  void page.route(
+    (url) => remoteName(url.href) === name,
+    async (route) => {
+      const response = await route.fetch();
+      reach();
+      await released;
+      await route.fulfill({ response });
+      await page.unroute((url) => remoteName(url.href) === name);
+    },
+  );
+  return { reached, release: () => release() };
 }
