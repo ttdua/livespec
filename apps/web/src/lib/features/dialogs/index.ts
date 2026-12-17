@@ -10,4 +10,6 @@ export {
 } from "./actions.ts";
 // Client-safe re-export for features that reconnect the stack's stream (the dev fixture's edit flow).
 export { watchItems } from "./remote/item.remote.ts";
+// Client-safe re-export for the chat composer, which prefills from the title of the dialog below.
+export { getItem } from "./remote/item.remote.ts";
 export { dialogKind } from "./kinds.ts";

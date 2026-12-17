@@ -1,0 +1,107 @@
+import { resolveRef } from "#lib/features/references/index.ts";
+import { refreshableRefs } from "../domain/refresh-refs.ts";
+import {
+  REDIRECT_FALLBACK_REASON,
+  redirectReason,
+  routingOfChoice,
+  withRouting,
+} from "../domain/redirect.ts";
+import type { RedirectChoice } from "../domain/redirect.ts";
+import type { ChatVersions, RelatedView } from "../domain/views.ts";
+import { getRelated, redirectMessage, watchChat } from "../remote/chat.remote.ts";
+import { useChatPages, type ChatPages } from "./use-chat-pages.svelte.ts";
+
+export interface ChatHook {
+  readonly pages: ChatPages;
+  /** The related read; `undefined` while it loads. */
+  readonly related: RelatedView | undefined;
+  /** Why the last redirect of a message was refused. */
+  refusal(messageId: string): string | undefined;
+  redirect(messageId: string, choice: RedirectChoice): Promise<void>;
+}
+
+const sameVersion = (a: ChatVersions, b: ChatVersions, field: keyof ChatVersions): boolean =>
+  a[field] === b[field];
+
+class ChatState implements ChatHook {
+  readonly pages: ChatPages;
+  readonly #id: () => string;
+  readonly #related: ReturnType<typeof getRelated>;
+  #seen: ChatVersions | undefined;
+  #refusals = $state<Readonly<Record<string, string>>>({});
+
+  constructor(id: () => string, live: boolean) {
+    this.#id = id;
+    this.pages = useChatPages(id);
+    this.#related = $derived(getRelated(id()));
+    if (live) this.#follow(id);
+  }
+
+  /** Follows the live versions; only the main panel does, the related panel reads the same queries. */
+  #follow(id: () => string): void {
+    const live = $derived(watchChat(id()));
+    $effect(() => {
+      const versions = live.current;
+      if (versions === undefined) return;
+      const previous = this.#seen;
+      this.#seen = versions;
+      // The first value only says where the counters stand: the reads that ran with it are current.
+      if (previous !== undefined) this.#refreshChanged(previous, versions);
+    });
+  }
+
+  get related(): RelatedView | undefined {
+    return this.#related.current;
+  }
+
+  refusal = (messageId: string): string | undefined => this.#refusals[messageId];
+
+  /** A new message or routing refreshes the pages; an item event refreshes the related read and the chips. */
+  #refreshChanged(before: ChatVersions, now: ChatVersions): void {
+    const projectId = this.#id();
+    if (!sameVersion(before, now, "routing")) void this.pages.refreshAll();
+    else if (!sameVersion(before, now, "latest")) void this.pages.refreshFirst();
+    if (sameVersion(before, now, "items")) return;
+    void getRelated(projectId).refresh();
+    for (const ref of refreshableRefs(this.pages.entries))
+      void resolveRef({ projectId, ref }).refresh();
+  }
+
+  redirect = async (messageId: string, choice: RedirectChoice): Promise<void> => {
+    const projectId = this.#id();
+    const { [messageId]: _cleared, ...rest } = this.#refusals;
+    this.#refusals = rest;
+    const to = routingOfChoice(choice, new Date().toISOString());
+    const overrides = this.pages
+      .pagesHolding(messageId)
+      .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
+    try {
+      await redirectMessage({ projectId, messageId, target: choice }).updates(
+        ...overrides,
+        watchChat(projectId),
+      );
+    } catch (cause) {
+      this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
+    }
+  };
+}
+
+function reasonOf(cause: unknown): string {
+  if (typeof cause === "object" && cause !== null && "body" in cause) {
+    const { body } = cause;
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+    ) {
+      return redirectReason(body.message);
+    }
+  }
+  return REDIRECT_FALLBACK_REASON;
+}
+
+/** `live` follows the chat's live versions and refreshes what changed; one panel does, not both. */
+export function useChat(id: () => string, live: boolean): ChatHook {
+  return new ChatState(id, live);
+}

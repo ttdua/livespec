@@ -28,6 +28,7 @@ import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import { createChatItemSource } from "#lib/features/chat/server/chat-item-source.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import {
   type Clock,
@@ -799,6 +800,7 @@ export function wireApp(a: AppAdapters): Scope {
           new Map([
             ...(a.dialogItemSources ?? []),
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
+            ["chat", createChatItemSource(r.resolve(ProjectsToken))],
           ]),
       ),
     );

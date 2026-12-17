@@ -32,11 +32,17 @@
       <ContentChangedBanner onReload={dialogItem.reload} />
     {/if}
     <div class="flex min-h-0 flex-1">
-      <ScrollArea class="min-w-0 flex-1">
-        <div class="p-4">
+      {#if kind.fill === true}
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
         </div>
-      </ScrollArea>
+      {:else}
+        <ScrollArea class="min-w-0 flex-1">
+          <div class="p-4">
+            <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
+          </div>
+        </ScrollArea>
+      {/if}
       <ScrollArea class="w-72 shrink-0 border-l">
         {#if kind.Related !== undefined}
           <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />

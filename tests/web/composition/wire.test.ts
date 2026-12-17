@@ -191,6 +191,7 @@ describe("wireApp", () => {
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     app.resolve(DialogDraftsToken);
     expect([...app.resolve(DialogItemSourcesToken).keys()].toSorted()).toEqual([
+      "chat",
       "spec-capability",
       "spec-constraints",
       "spec-decision",
@@ -546,7 +547,7 @@ limits: {}
     });
     const merged = app.resolve(DialogItemSourcesToken);
     expect(merged.get("fixture")).toBe(sources.get("fixture"));
-    expect(merged.size).toBe(sources.size + 6);
+    expect(merged.size).toBe(sources.size + 7);
     expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
