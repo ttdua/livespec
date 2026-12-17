@@ -35,10 +35,10 @@ Blocked by: 1
 
 Blocked by: 4
 
-- [ ] 5.1 Pure routing function with ordered rules and path matching
-- [ ] 5.2 Pure finding validation (per item, field issues) and disposition validation with the ordered refusals
-- [ ] 5.3 Pure round rules: numbering per subject key across iterations, re-review rule, cap decision (Stuck key with attempt counter)
-- [ ] 5.4 Pure clean/exit evaluation per phase id (open findings any iteration, open rounds, `review-missing`, `review-stale` only with `review-clean`; unit rounds not head-checked)
+- [x] 5.1 Pure routing function with ordered rules and path matching
+- [x] 5.2 Pure finding validation (per item, field issues) and disposition validation with the ordered refusals
+- [x] 5.3 Pure round rules: numbering per subject key across iterations, re-review rule, cap decision (Stuck key with attempt counter)
+- [x] 5.4 Pure clean/exit evaluation per phase id (open findings any iteration, open rounds, `review-missing`, `review-stale` only with `review-clean`; unit rounds not head-checked)
 
 ## 6. Reviews service: rounds, findings, verdicts, closing
 
