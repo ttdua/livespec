@@ -20,11 +20,11 @@
   let step = $state<RedirectOptionId | undefined>();
   let text = $state("");
   const options = $derived(redirectOptions(current));
-  const changes = $derived(
-    step === "change"
-      ? openChangeHits(searchRefs({ projectId, text: `chg:${text}` }).current ?? [], related)
-      : [],
+  // The derived value holds the query: a proxy nobody holds is collected and its cache entry evicted.
+  const search = $derived(
+    step === "change" ? searchRefs({ projectId, text: `chg:${text}` }) : undefined,
   );
+  const changes = $derived(openChangeHits(search?.current ?? [], related));
   const shapings = $derived(step === "add-shaping" ? openShapings(related) : []);
   const title = $derived(text.trim());
 
