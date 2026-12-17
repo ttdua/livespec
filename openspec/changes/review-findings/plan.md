@@ -277,6 +277,7 @@
 - Produces `attachReviewsLifecycle(deps, service): () => void`, which subscribes to `request.answered` and `request.withdrawn` and returns the unsubscribe.
 - Produces `reviewEffectHandlers(deps): Record<"reviews.follow-up", EffectHandler>`.
 - Produces `ReviewsService.resumeDecisions`.
+- Apply deviations (internal): `attachReviewsLifecycle(deps)` takes no service; a pure `findingDecisionContent(req, mainSession?)` builds the request content (ask, labels, `requiresNotes`, asker) and the Task 9 `findingDecisionsOf` adapter MUST use it; `Written.effects` lets a write enqueue outbox effects in its transaction; the handoff moved to `server/handoff.ts`.
 
 - [ ] **Step 1:** Decision tests:
   - "Unhandled finding goes to the user": the decisions fake gets ask `Finding: <title>`, the four options with labels `Fix in this change`, `New change`, `Open a Shaping` and `Skip`, `skip` `requiresNotes`, and key `finding:f1:decision:1`

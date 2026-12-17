@@ -54,10 +54,10 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 `requestFindingDecision` with the request content mapping, `decision-pending` and `finding-closed`
-- [ ] 7.2 Lifecycle subscription to `request.answered` and `request.withdrawn`: `fix-here` re-route, `skip` → `rejected` with notes, `new-change`/`shaping` recorded with an outbox effect `reviews.follow-up`
-- [ ] 7.3 Effect handler: re-read the finding, create the change or Shaping through `FollowUpWork` with key `finding:<id>`, record the disposition, handoff when the target's context Input is already enqueued; nothing when the finding is closed
-- [ ] 7.4 `resumeDecisions` for answers missed by the subscription; idempotent
+- [x] 7.1 `requestFindingDecision` with the request content mapping, `decision-pending` and `finding-closed`
+- [x] 7.2 Lifecycle subscription to `request.answered` and `request.withdrawn`: `fix-here` re-route, `skip` → `rejected` with notes, `new-change`/`shaping` recorded with an outbox effect `reviews.follow-up`
+- [x] 7.3 Effect handler: re-read the finding, create the change or Shaping through `FollowUpWork` with key `finding:<id>`, record the disposition, handoff when the target's context Input is already enqueued; nothing when the finding is closed
+- [x] 7.4 `resumeDecisions` for answers missed by the subscription; idempotent
 
 ## 8. Reviews reads, adapters and item source
 
