@@ -25,14 +25,15 @@ async function addToOpenShaping(
 }
 
 /**
- * Adds the message to the open Shaping `target` names, or opens one titled `title` with key
- * `route:<projectId>:<messageId>`; a replay finds the same Shaping and adds no second source.
+ * Adds the message to the open Shaping `target` names, or opens one titled `title` with `key`
+ * (default `route:<projectId>:<messageId>`); a replay finds the same Shaping and adds no second source.
  */
 export async function shapeRouting(
   deps: OrchestratorDeps,
   message: ChatMessage,
   target: string | undefined,
   title: string | undefined,
+  key = `route:${message.projectId}:${message.id}`,
 ): Async<RouteOutcome, ServiceErrorCode> {
   const source: MessageSource = { kind: "message", messageId: message.id, version: "1" };
   if (target !== undefined) {
@@ -49,7 +50,7 @@ export async function shapeRouting(
     projectId: message.projectId,
     title,
     sources: [source],
-    key: `route:${message.projectId}:${message.id}`,
+    key,
   });
   if (!opened.ok) return opened;
   // A replay reuses the Shaping; its source may be missing only when the first open crashed mid-way.

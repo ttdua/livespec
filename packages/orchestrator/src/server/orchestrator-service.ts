@@ -5,6 +5,7 @@ import type { SubjectStatus } from "@livespec/mcp";
 import type { ChatMessage } from "../domain/message.ts";
 import type { ChatPage } from "../ports.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+import type { ServiceErrorCode } from "./ports.ts";
 import { reportRelay } from "./event-routing.ts";
 import { routeFallback } from "./fallback.ts";
 import { handBack } from "./hand-back.ts";
@@ -16,6 +17,7 @@ import {
   type UserPostInput,
 } from "./post.ts";
 import { projectStatus } from "./project-status.ts";
+import { redirectMessage, type RedirectTarget } from "./redirect.ts";
 import { redeliverUndelivered } from "./subscribe-events.ts";
 import { resumePending } from "./thread.ts";
 
@@ -46,6 +48,12 @@ export interface OrchestratorService {
     messageId: string,
     reason: string,
   ): Async<RoutingRecord, "message-not-found" | "invalid-routing" | "routing-not-found">;
+  /** Sends a routed user message elsewhere; see `RedirectTarget`. */
+  redirectMessage(
+    projectId: ProjectId,
+    messageId: string,
+    target: RedirectTarget,
+  ): Async<RoutingRecord, ServiceErrorCode>;
   /** Routes pending thread replies and submits pending messages; call after the link is filled. */
   start(): Promise<void>;
 }
@@ -81,6 +89,8 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
     projectStatus: (p) => span("project-status", p, () => projectStatus(deps, p)),
     routeFallback: (p, messageId, reason) =>
       span("route-fallback", p, () => routeFallback(deps, p, messageId, reason)),
+    redirectMessage: (p, messageId, target) =>
+      span("redirect-message", p, () => redirectMessage(deps, p, messageId, target)),
     start: () =>
       deps.tracer.span("orchestrator.start", async () => {
         // No open is in flight at start, so a mark left by a crash would only suppress relays.

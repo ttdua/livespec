@@ -51,4 +51,27 @@ describe("logs", () => {
     expect(s.logger.logs.length).toBeGreaterThan(0);
     expect(JSON.stringify(s.logger.logs)).not.toContain("secret");
   });
+
+  test("Redirect logs carry no text", async () => {
+    const s = (current = await setupOrchestrator());
+    const failing = {
+      ...s.deps,
+      conversation: {
+        ...s.conversation,
+        submitMessage: async () => {
+          throw new Error("secret plan leaked by the adapter");
+        },
+      },
+    };
+    const { createOrchestratorService } = await import("./orchestrator-service.ts");
+    const service = createOrchestratorService(failing);
+    const m = must(
+      await service.postUserMessage({ projectId: P1, text: "secret plan", key: "k1" }),
+    );
+    must(await service.routeFallback(P1, m.id, "r"));
+    must(await service.redirectMessage(P1, m.id, { decision: "shape", title: "Plan" }));
+    must(await service.redirectMessage(P1, m.id, { decision: "reply" }));
+    expect(s.logger.logs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(s.logger.logs)).not.toContain("secret");
+  });
 });
