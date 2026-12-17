@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `ForgeItemSummary` and `listOpenItems(repo)` / `searchItems(repo, text)` to `ForgePort` (`packages/contracts/src/ports/forge/port.ts`); add the two scenarios of "ForgePort issues" to the contract suite (`packages/contracts/src/testing/forge.ts`), failing on the fake first
-- [ ] 1.2 Implement both in `InMemoryForge` (`packages/contracts/src/ports/forge/fake.ts`, `parts/issue-store.ts`, `parts/pull-store.ts`) until the contract suite passes on the fake; add a `seedItem(repo, { number, kind, title, state })` helper that places issue 12 or merged PR 30 and moves the shared number counter past it
-- [ ] 1.3 GitHub adapter (`packages/forge/src/github/issues.ts`, `forge.ts`): open items keep `pull_request` items as `pull-request`; items search sends `is:issue` and `is:pull-request` searches and merges by number (≤ 50); unit tests "Open items keep pull requests", "Items search covers both kinds"; re-record or extend the recorded exchanges so the contract suite passes offline
-- [ ] 1.4 Gitea adapter (`packages/forge/src/gitea/issues.ts`, `forge.ts`): same, search without `type`; unit tests and recorded exchanges; contract suite passes offline
-- [ ] 1.5 Update every other `ForgePort` implementation or stub the typecheck reports (`bun run typecheck`)
+- [x] 1.1 Add `ForgeItemSummary` and `listOpenItems(repo)` / `searchItems(repo, text)` to `ForgePort` (`packages/contracts/src/ports/forge/port.ts`); add the two scenarios of "ForgePort issues" to the contract suite (`packages/contracts/src/testing/forge.ts`), failing on the fake first
+- [x] 1.2 Implement both in `InMemoryForge` (`packages/contracts/src/ports/forge/fake.ts`, `parts/issue-store.ts`, `parts/pull-store.ts`) until the contract suite passes on the fake; add a `seedItem(repo, { number, kind, title, state })` helper that places issue 12 or merged PR 30 and moves the shared number counter past it
+- [x] 1.3 GitHub adapter (`packages/forge/src/github/issues.ts`, `forge.ts`): open items keep `pull_request` items as `pull-request`; items search sends `is:issue` and `is:pull-request` searches and merges by number (≤ 50); unit tests "Open items keep pull requests", "Items search covers both kinds"; re-record or extend the recorded exchanges so the contract suite passes offline
+- [x] 1.4 Gitea adapter (`packages/forge/src/gitea/issues.ts`, `forge.ts`): same, search without `type`; unit tests and recorded exchanges; contract suite passes offline
+- [x] 1.5 Update every other `ForgePort` implementation or stub the typecheck reports (`bun run typecheck`)
 
 ## 2. Change item source (`change-lifecycle`, `composition-root`)
 
