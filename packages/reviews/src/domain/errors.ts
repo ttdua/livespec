@@ -33,3 +33,11 @@ export type ItemRefusal = {
 };
 
 export type BatchAnswer<T> = { accepted: T[]; refused: ItemRefusal[] };
+
+/** Structurally equal to `changes`' `ExitIssue`. */
+export type ReviewIssue = {
+  source: "reviews";
+  code: "open-finding" | "review-open" | "review-missing" | "review-stale";
+  message: string;
+  subject?: string;
+};
