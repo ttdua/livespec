@@ -3,14 +3,7 @@ import type { ChangeId, DocId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, DurableDocs, ItemByKind } from "@livespec/durable-docs";
 import type { PackRepository } from "@livespec/packs";
 import type { RequestQueries } from "@livespec/requests";
-import type {
-  ChangeFacts,
-  ChangeSpec,
-  PlanGates,
-  PlanLimits,
-  UnitReviews,
-  UnitsService,
-} from "@livespec/units";
+import type { ChangeFacts, ChangeSpec, PlanGates, PlanLimits, UnitsService } from "@livespec/units";
 
 type ChangeReads = Pick<ChangeRepository, "get">;
 type ChangeInfo = NonNullable<Awaited<ReturnType<ChangeFacts["get"]>>>;
@@ -146,9 +139,6 @@ export function planGatesOf(queries: Pick<RequestQueries, "gateApproved">): Plan
     approved: (changeId, phaseId, iteration) => queries.gateApproved(changeId, phaseId, iteration),
   };
 }
-
-/** Until review findings are bound (#25): no unit has a review. */
-export const noUnitReviews: UnitReviews = { ofChange: async () => new Map() };
 
 /** The units service's exit issues as a phase exit check of the changes service. */
 export function unitsExitCheckOf(units: Pick<UnitsService, "exitIssues">): PhaseExitCheck {

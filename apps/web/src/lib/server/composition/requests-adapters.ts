@@ -19,7 +19,6 @@ import type {
   RequestInputs,
   RequestOrigin,
   RequestQueries,
-  ReviewFindings,
 } from "@livespec/requests";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 
@@ -82,11 +81,6 @@ export function evidenceResolverOf(
     },
   };
 }
-
-/** Until review findings are bound (#25): every review is reported as not run. */
-export const noReviewFindings: ReviewFindings = {
-  ofPhase: async () => ({ ran: false, findings: [] }),
-};
 
 /** Inputs with a trigger go through the session pool (effort milestone); others stay on the queue. */
 export function requestInputsOf(

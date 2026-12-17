@@ -9,6 +9,7 @@ import {
 } from "@livespec/shapings";
 import { createEffectDispatcher } from "@livespec/store";
 import { openRequestShapingSignals } from "./shaping-agent-adapters.ts";
+import { reviewsEffectHandlers } from "./wire-reviews.ts";
 import {
   changeCreatorOf,
   packPinsOf,
@@ -39,8 +40,9 @@ export type ShapingAdapters = {
 };
 
 /**
- * Binds the effects dispatcher (woken by `shaping.approved`) and the Shapings service (which
- * activates queued Shapings on `app.settings-changed`); each unsubscribes on dispose.
+ * Binds the effects dispatcher (Shaping forge and reviews follow-up handlers, woken by
+ * `shaping.approved` and `reviews.changed`) and the Shapings service (which activates queued
+ * Shapings on `app.settings-changed`); each unsubscribes on dispose.
  */
 export function bindShapings(
   registry: Registry,
@@ -57,10 +59,13 @@ export function bindShapings(
           const logger = r.resolve(LoggerToken);
           const dispatcher = createEffectDispatcher({
             db: r.resolve(StoreToken),
-            handlers: shapingEffectHandlers(shapingForgeOf(r.resolve(ProjectForgeToken))),
+            handlers: {
+              ...shapingEffectHandlers(shapingForgeOf(r.resolve(ProjectForgeToken))),
+              ...reviewsEffectHandlers(r),
+            },
             clock: r.resolve(ClockToken),
             onFailed: (effect) =>
-              logger.error("shaping effect failed", {
+              logger.error("effect failed", {
                 kind: effect.kind,
                 key: effect.idempotencyKey,
               }),
@@ -71,11 +76,15 @@ export function bindShapings(
             tracer: r.resolve(TracerToken),
             ...(a.scheduler === undefined ? {} : { scheduler: a.scheduler }),
           });
-          const unsubscribe = r
-            .resolve(EventBusToken)
-            // `wake()` never rejects (store docs), so the floating promise needs no catch.
-            .subscribe("shaping.approved", () => void dispatcher.wake());
-          unsubscribers.set(dispatcher, unsubscribe);
+          const bus = r.resolve(EventBusToken);
+          // `wake()` never rejects (store docs), so the floating promises need no catch.
+          const stops = [
+            bus.subscribe("shaping.approved", () => void dispatcher.wake()),
+            bus.subscribe("reviews.changed", () => void dispatcher.wake()),
+          ];
+          unsubscribers.set(dispatcher, () => {
+            for (const stop of stops) stop();
+          });
           return dispatcher;
         },
         {

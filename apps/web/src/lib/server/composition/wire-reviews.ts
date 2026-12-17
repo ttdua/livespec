@@ -1,0 +1,155 @@
+import {
+  sqliteChangeRepositories,
+  type IncomingFindings,
+  type PhaseExitCheck,
+} from "@livespec/changes";
+import { singleton, token, type Registry, type Resolver } from "@livespec/di";
+import { sqliteRepository as sqlitePacksRepository } from "@livespec/packs";
+import type { ReviewFindings } from "@livespec/requests";
+import {
+  attachReviewsLifecycle,
+  createReviewsService,
+  reviewEffectHandlers,
+  sqliteReviewRepositories,
+  type ReviewsServiceDeps,
+} from "@livespec/reviews";
+import { sqliteUnitRepositories, type UnitReviews } from "@livespec/units";
+import { packFlowsOf } from "./changes-adapters.ts";
+import { changeRefsOf } from "./change-refs.ts";
+import { findingDecisionsOf, reviewRequestsOf } from "./review-requests.ts";
+import {
+  changeFactsOf,
+  changeHeadsOf,
+  fixEvidenceOf,
+  followUpWorkOf,
+  handoffInputsOf,
+  reviewLimitsOf,
+  shapingFactsOf,
+  unitFilesOf,
+} from "./reviews-adapters.ts";
+import {
+  ChangesToken,
+  ClockToken,
+  EventBusToken,
+  GitToken,
+  IdGeneratorToken,
+  InputQueueToken,
+  LoggerToken,
+  PacksToken,
+  ProjectsToken,
+  ReferenceSearchToken,
+  RepoWorkspaceToken,
+  RequestsToken,
+  ReviewsLifecycleToken,
+  ReviewsToken,
+  ShapingsToken,
+  StoreToken,
+  TracerToken,
+} from "./tokens.ts";
+
+/**
+ * The deps object shared by the service, its lifecycle and its effect handlers. Every adapter
+ * that reaches the changes, requests or Shapings services resolves them on first use, so no
+ * resolution cycle forms (those services depend on the reviews adapters).
+ */
+const ReviewsDepsToken = token<ReviewsServiceDeps>("ReviewsDeps");
+
+function reviewsDeps(r: Resolver): ReviewsServiceDeps {
+  const store = r.resolve(StoreToken);
+  const changes = sqliteChangeRepositories(store);
+  const units = sqliteUnitRepositories(store);
+  const refs = changeRefsOf(changes, r.resolve(ProjectsToken));
+  const requests = { requests: () => r.resolve(RequestsToken), changes };
+  return {
+    db: store,
+    repos: sqliteReviewRepositories,
+    changes: changeFactsOf({
+      changes,
+      listing: () => r.resolve(ChangesToken),
+      flows: packFlowsOf(r.resolve(PacksToken), sqlitePacksRepository(store)),
+    }),
+    heads: changeHeadsOf(refs, r.resolve(RepoWorkspaceToken)),
+    unitFiles: unitFilesOf(units),
+    fixEvidence: fixEvidenceOf({
+      units,
+      refs,
+      git: r.resolve(GitToken),
+      search: r.resolve(ReferenceSearchToken),
+    }),
+    limits: reviewLimitsOf(changes, sqlitePacksRepository(store)),
+    reviewRequests: reviewRequestsOf(requests),
+    decisions: findingDecisionsOf(requests),
+    followUp: followUpWorkOf({
+      changes: () => r.resolve(ChangesToken),
+      shapings: () => r.resolve(ShapingsToken),
+    }),
+    shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken), changes),
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    bus: r.resolve(EventBusToken),
+    logger: r.resolve(LoggerToken),
+    tracer: r.resolve(TracerToken),
+  };
+}
+
+/** Binds the reviews service and its request-event lifecycle. */
+export function bindReviews(registry: Registry): Registry {
+  return registry
+    .bind(
+      ReviewsDepsToken,
+      singleton((r) => reviewsDeps(r)),
+    )
+    .bind(
+      ReviewsToken,
+      singleton((r) => createReviewsService(r.resolve(ReviewsDepsToken))),
+    )
+    .bind(
+      ReviewsLifecycleToken,
+      singleton((r) => ({ stop: attachReviewsLifecycle(r.resolve(ReviewsDepsToken)) }), {
+        dispose: (lifecycle) => lifecycle.stop(),
+      }),
+    );
+}
+
+/**
+ * Subscribes the reviews service to request events, then records the finding decisions answered
+ * while it was not subscribed; an app-start step that runs before the effects dispatcher starts.
+ */
+export async function startReviews(r: Resolver): Promise<void> {
+  r.resolve(ReviewsLifecycleToken);
+  await r.resolve(ReviewsToken).resumeDecisions();
+}
+
+type ReviewsHandlers = ReturnType<typeof reviewEffectHandlers>;
+
+/**
+ * The reviews follow-up effect handler; the reviews deps are resolved when an effect runs, so
+ * the dispatcher (bound before the services) forms no resolution cycle.
+ */
+export function reviewsEffectHandlers(r: Resolver): ReviewsHandlers {
+  const handlers = () => reviewEffectHandlers(r.resolve(ReviewsDepsToken));
+  return {
+    "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
+  } satisfies ReviewsHandlers;
+}
+
+/** The reviews exit check of the changes service, resolving the reviews service on first use. */
+export function reviewsExitCheck(r: Resolver): PhaseExitCheck {
+  return { issues: (input) => r.resolve(ReviewsToken).exitCheck.issues(input) };
+}
+
+/** The review findings the requests service's gates read, resolved on first use. */
+export function reviewFindingsOf(r: Resolver): ReviewFindings {
+  return { ofPhase: (q) => r.resolve(ReviewsToken).reviewFindings.ofPhase(q) };
+}
+
+/** The per-unit review state the units service reads, resolved on first use. */
+export function unitReviewsOf(r: Resolver): UnitReviews {
+  return { ofChange: (id) => r.resolve(ReviewsToken).unitReviews.ofChange(id) };
+}
+
+/** The incoming findings the changes service delivers at Start, resolved on first use. */
+export function incomingFindingsOf(r: Resolver): IncomingFindings {
+  return { of: (changeId) => r.resolve(ReviewsToken).incomingFindings(changeId) };
+}

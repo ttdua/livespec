@@ -27,6 +27,7 @@ import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
+import { unitsMigrations } from "@livespec/units";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -100,6 +101,7 @@ import {
   WebTelemetryToken,
   UserAnswersToken,
   UnitsToken,
+  ReviewsToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -259,6 +261,7 @@ describe("composeApp", () => {
     expect(await app.resolve(RequestsToken).listWaiting(idOf("project", "p"))).toEqual([]);
     app.resolve(UserAnswersToken);
     expect((await app.resolve(UnitsToken).listUnits(idOf("change", "c"))).units).toEqual([]);
+    expect(await app.resolve(ReviewsToken).listFindings(idOf("change", "c"))).toEqual([]);
     expect(await app.resolve(DeciderListToken).listDeciders()).toEqual({
       entries: [],
       strategy: "ordered",
@@ -286,6 +289,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612190000_changes_create_tables");
     expect(applied).toContain("202612200000_sessions_create_tables");
     expect(applied).toContain("202612270000_units_create_tables");
+    expect(applied).toContain("202612280000_reviews_create_tables");
     expect(
       await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
     ).toEqual([]);
@@ -922,6 +926,36 @@ describe("composeApp", () => {
     await store.destroy();
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("unit").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("Data directory from before the reviews migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("review_round").selectAll().execute();
     expect(rows).toEqual([]);
   });
 

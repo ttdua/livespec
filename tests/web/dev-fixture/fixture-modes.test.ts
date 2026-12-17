@@ -178,6 +178,7 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "reviewsExitCheck",
       "shapingSignals",
       "skillFolderRoots",
       "specInit",
