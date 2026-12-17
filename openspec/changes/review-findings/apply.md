@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `review-findings`
-**Iteration**: `1`
-**Applied at**: `2026-12-17 23:40`
+**Iteration**: `2`
+**Applied at**: `2026-12-18 01:10`
 **Executor**: `subagent-driven-development`
 
 Implementer seat: `superspec.implementer`. Task review seat and final whole-branch review: `superspec.task-reviewer`.
@@ -24,8 +24,8 @@ Implementer seat: `superspec.implementer`. Task review seat and final whole-bran
 
 ## Commits
 
-- **Range**: `62a9c80b..HEAD` (HEAD is the commit that adds this receipt; before it, `f599a0fc`)
-- **Count**: `28` (27 before this receipt)
+- **Range**: `62a9c80b..HEAD` (HEAD is the commit that adds this receipt; before it, `e73e59a8`)
+- **Count**: `38` (37 before this receipt)
 
 ---
 
@@ -76,6 +76,7 @@ Implementer seat: `superspec.implementer`. Task review seat and final whole-bran
 | Task 8 | sequential | `aa62bf04..d0098875` | Approved after fix round 1 | n/a |
 | Task 9 | sequential | `f3c7ef39..9ef55f18` | Approved | n/a |
 | Final review fix wave | sequential | `86e88128..5385f46b` | Final review "With fixes" → scoped re-review Approved | n/a |
+| Iteration 2: deferred minors | sequential | `490f29f9..e73e59a8` | Approved (minor: `withdraw` closed-request message now from shared `requireOpen`; code unchanged) | n/a |
 
 Ruling: tasks 1–3 were eligible for parallel lanes but ran sequentially (one writer, small tasks; cost: wall-clock only). Tasks 7 and 8 ran sequentially because they share files.
 
@@ -83,15 +84,24 @@ Ruling: tasks 1–3 were eligible for parallel lanes but ran sequentially (one w
 
 ## Validation (last runs)
 
+- Iteration 2: `bun run check` green (7208 pass, 0 fail); no UI change, journeys not re-run.
+
 - `bun run check` (typecheck, lint, format:check, test, build): green. Tests: 7182+ pass, 0 fail (final fix wave run).
 - `bun run test:journeys:replay` (Chrome headless shell 159.0.8154.59): 124/124 pass. The script exits 1 only on a pre-existing `rm` permission error while cleaning `.e2e/data/skills` (read-only fixture files, gitignored output).
 
-## Deferred minors (not blocking; from task and final reviews)
+## Remaining review items and their disposition
 
-- reviews: `findingByDecisionRequest` read before the retry `try`; no delay between in-handler retries; unused `reviews.resume` payload `requestId`.
-- reviews: `HandoffInputs.contextDelivered` scans all project Inputs (no keyed lookup); a crash between recording and handoff loses only the handoff Input (the finding stays in `incomingFindings`).
-- reviews: `rounds.ts` facts via a closure; optional `stuck.ts` split; missing tests for a `raiseStuck` throw and a two-change verdict batch; fake vs SQLite ordering and upsert differences; `withPendingDecision` `LIKE` without recheck; route/dispose edge-case tests.
-- requests/changes/contracts: test-clarity nits (redundant assertions, a validate-level `requiresNotes` default test, a shared closed-request error helper).
+Iteration 2 fixed the deferred minors approved by the user (no-orphan gap in the decision lookup retry, fake/SQLite parity, pending recheck, named corrupt rows, named-risk tests, `rounds.ts` closure, test nits). What remains, with its disposition:
+
+- **moved-to-change #40 / #165:** a crash between recording a hand-off and its Input loses only the Input. `get_status` (#40) lists incoming findings every turn, and same-transaction delivery belongs to atomic commands (#165).
+- **new-change #236:** `HandoffInputs.contextDelivered` scans the project's Inputs. A keyed lookup needs a public `@livespec/inputs` API change.
+- **new-change #235:** `test:journeys*` exit 1 on read-only materialised skills in `.e2e/data`. This is pre-existing and not caused by this change.
+- **rejected:**
+  - Finding ref recomputed at effect time: D7 accepts `changed`, and `read_item` returns the current finding.
+  - Orphan request after a stale open: the idempotent key reuses it.
+  - No delay between in-handler retries: the outbox effect has the backoff.
+  - Old migration name: never shipped.
+  - `withdraw` refusal message now from the shared `requireOpen`: same code, details dropped.
 
 ---
 
