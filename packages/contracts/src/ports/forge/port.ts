@@ -128,6 +128,32 @@ export interface ForgePort {
   ): F<MergeResult>;
 }
 
+/** Cap on combined item searches. */
+export const ITEM_SEARCH_LIMIT = 50;
+
+/**
+ * Merges the issue hits and the pull-request hits of one search: de-duplicated by number
+ * (first kind wins), then interleaved so that a full list of one kind cannot push the
+ * other out, capped at `ITEM_SEARCH_LIMIT`.
+ */
+export function mergeItemHits(
+  issues: readonly ForgeItemSummary[],
+  pulls: readonly ForgeItemSummary[],
+): ForgeItemSummary[] {
+  const seen = new Set<number>();
+  const out: ForgeItemSummary[] = [];
+  const longest = Math.max(issues.length, pulls.length);
+  for (let i = 0; i < longest && out.length < ITEM_SEARCH_LIMIT; i++) {
+    for (const item of [issues[i], pulls[i]]) {
+      if (item === undefined || seen.has(item.number)) continue;
+      seen.add(item.number);
+      out.push(item);
+      if (out.length === ITEM_SEARCH_LIMIT) break;
+    }
+  }
+  return out;
+}
+
 /** Body as stored on the forge: marker line, blank line, then the body. */
 export function withMarker(marker: string, body: string): string {
   return `${marker}\n\n${body}`;

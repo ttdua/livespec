@@ -14,6 +14,7 @@ import {
   type ForgeLabel,
   type ForgePort,
   type ForgeRepository,
+  mergeItemHits,
   type MergeResult,
   type NewIssue,
   type NewPullRequest,
@@ -116,13 +117,13 @@ export class InMemoryForge implements ForgePort {
 
   async listOpenItems(repo: RepoRef): Promise<R<readonly ForgeItemSummary[]>> {
     return this.#in("listOpenItems", repo, (s) =>
-      ok([...s.issues.listOpen().map(itemOf), ...s.pulls.listOpen().map(itemOf)]),
+      ok([...s.issues.listOpen().map(issueItem), ...s.pulls.listOpen().map(pullItem)]),
     );
   }
 
   async searchItems(repo: RepoRef, text: string): Promise<R<readonly ForgeItemSummary[]>> {
     return this.#in("searchItems", repo, (s) =>
-      ok([...s.issues.search(text).map(itemOf), ...s.pulls.search(text).map(itemOf)].slice(0, 50)),
+      ok(mergeItemHits(s.issues.search(text).map(issueItem), s.pulls.search(text).map(pullItem))),
     );
   }
 
@@ -254,10 +255,20 @@ export class InMemoryForge implements ForgePort {
   }
 }
 
-function itemOf(item: ForgeIssueSummary | PullRequest): ForgeItemSummary {
+function issueItem(item: ForgeIssueSummary): ForgeItemSummary {
   return {
     number: item.number,
-    kind: "headSha" in item ? "pull-request" : "issue",
+    kind: "issue",
+    title: item.title,
+    state: item.state,
+    url: item.url,
+  };
+}
+
+function pullItem(item: PullRequest): ForgeItemSummary {
+  return {
+    number: item.number,
+    kind: "pull-request",
     title: item.title,
     state: item.state,
     url: item.url,

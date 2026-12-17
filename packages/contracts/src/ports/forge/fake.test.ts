@@ -3,7 +3,7 @@ import type { RepoRef } from "../../kernel/records.ts";
 import { describeForgeContract } from "../../testing/forge.ts";
 import { ManualClock } from "../clock/fake.ts";
 import { InMemoryForge } from "./fake.ts";
-import { withMarker } from "./port.ts";
+import { mergeItemHits, withMarker } from "./port.ts";
 
 const MARKER = "<!-- livespec -->";
 const REPO: RepoRef = { host: "forge.test", owner: "acme", name: "app" };
@@ -126,6 +126,17 @@ describe("InMemoryForge", () => {
     ]);
   });
 
+  test("items search keeps a pull request when issues fill the cap", async () => {
+    const forge = newForge();
+    for (let n = 1; n <= 50; n++) {
+      forge.seedItem(REPO, { number: n, kind: "issue", title: "flood", state: "open" });
+    }
+    forge.seedItem(REPO, { number: 100, kind: "pull-request", title: "flood pr", state: "open" });
+    const hits = await forge.searchItems(REPO, "flood");
+    expect(hits.ok && hits.value.length).toBe(50);
+    expect(hits.ok && hits.value.some((h) => h.kind === "pull-request")).toBe(true);
+  });
+
   test("seedItem raises the number counter past the seeded number", async () => {
     const forge = newForge();
     forge.seedItem(REPO, { number: 30, kind: "issue", title: "seeded", state: "open" });
@@ -149,5 +160,33 @@ describe("InMemoryForge", () => {
     const issue = await forge.createIssue(REPO, { title: "T", body: "B" });
     const pr = await forge.createPullRequest(REPO, PR);
     expect(issue.ok && pr.ok && issue.value.number !== pr.value.number).toBe(true);
+  });
+});
+
+describe("mergeItemHits", () => {
+  const hit = (number: number, kind: "issue" | "pull-request") => ({
+    number,
+    kind,
+    title: "t",
+    state: "open" as const,
+    url: "u",
+  });
+
+  test("keeps the first kind when a number appears in both lists", () => {
+    const merged = mergeItemHits(
+      [hit(7, "issue")],
+      [hit(7, "pull-request"), hit(8, "pull-request")],
+    );
+    expect(merged.map((h) => [h.number, h.kind])).toEqual([
+      [7, "issue"],
+      [8, "pull-request"],
+    ]);
+  });
+
+  test("interleaves so a full list of one kind keeps the other", () => {
+    const issues = Array.from({ length: 60 }, (_, i) => hit(i + 1, "issue"));
+    const merged = mergeItemHits(issues, [hit(500, "pull-request")]);
+    expect(merged.length).toBe(50);
+    expect(merged.some((h) => h.kind === "pull-request")).toBe(true);
   });
 });

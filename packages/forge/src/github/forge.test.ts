@@ -113,6 +113,26 @@ describe("issue reads", () => {
     ]);
   });
 
+  test("items search keeps a pull request when the issue search is full", async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => issue(i + 1));
+    const t = setup([
+      { status: 200, body: { items: fifty } },
+      { status: 200, body: { items: [issue(100, { pull_request: {} })] } },
+    ]);
+    const r = await t.forge.searchItems(REPO, "login");
+    expect(r.ok && r.value.length).toBe(50);
+    expect(r.ok && r.value.some((i) => i.number === 100 && i.kind === "pull-request")).toBe(true);
+  });
+
+  test("items search de-duplicates by number across the two kinds", async () => {
+    const t = setup([
+      { status: 200, body: { items: [issue(7)] } },
+      { status: 200, body: { items: [issue(7, { pull_request: {} })] } },
+    ]);
+    const r = await t.forge.searchItems(REPO, "login");
+    expect(r.ok && r.value.map((i) => i.number)).toEqual([7]);
+  });
+
   test("merged pull request state", async () => {
     const merged = issue(3, {
       pull_request: { merged_at: "2026-10-21T07:00:00Z" },

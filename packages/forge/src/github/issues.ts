@@ -10,6 +10,7 @@ import {
   type ForgeIssue,
   type ForgeIssueSummary,
   type ForgeItemSummary,
+  mergeItemHits,
   type ForgeLabel,
   type ForgeRepository,
   type NewIssue,
@@ -34,7 +35,6 @@ import { repoPath } from "./paths.ts";
 type F<T> = Async<T, ForgeErrorCode>;
 
 const SEARCH_PAGE_SIZE = "50";
-const SEARCH_LIMIT = 50;
 
 /** The 422 body of a create call; every field is advisory. */
 const ValidationErrorSchema = v.optional(
@@ -123,7 +123,7 @@ export async function searchItems(
   repo: RepoRef,
   text: string,
 ): F<readonly ForgeItemSummary[]> {
-  const hits: ForgeItemSummary[] = [];
+  const byKind: ForgeItemSummary[][] = [];
   for (const kind of ["is:issue", "is:pull-request"] as const) {
     const answer = await http.request(
       {
@@ -138,18 +138,10 @@ export async function searchItems(
       v.object({ items: v.array(GhIssueSchema) }),
     );
     if (!answer.ok) return answer;
-    hits.push(...answer.value.body.items.map(toItemSummary));
+    byKind.push(answer.value.body.items.map(toItemSummary));
   }
-  return ok(uniqueByNumber(hits).slice(0, SEARCH_LIMIT));
-}
-
-function uniqueByNumber(items: readonly ForgeItemSummary[]): ForgeItemSummary[] {
-  const seen = new Set<number>();
-  return items.filter((item) => {
-    if (seen.has(item.number)) return false;
-    seen.add(item.number);
-    return true;
-  });
+  const [issues = [], pulls = []] = byKind;
+  return ok(mergeItemHits(issues, pulls));
 }
 
 /** Reads one issue; a pull request is `not-found` (the issues API also serves them). */
