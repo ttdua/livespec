@@ -186,8 +186,10 @@ class ComposerState implements ComposerHook {
       try {
         // The response carries the refreshed first page and the reconnected live stream.
         const sentText = this.text;
-        const sent = await chatMutations.run(projectId, () =>
-          form.submit().updates(getMessages({ projectId }), watchChat(projectId)),
+        const sent = await chatMutations.run(
+          projectId,
+          () => form.submit().updates(getMessages({ projectId }), watchChat(projectId)),
+          () => watchChat(projectId).current,
         );
         if (sent) this.#sent(sentText);
         else this.#failure = form.fields.text.issues()?.[0]?.message ?? "The message was not sent";

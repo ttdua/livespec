@@ -1,4 +1,5 @@
 import { resolveRef } from "#lib/features/references/index.ts";
+import { createVersionFollower, type VersionChange } from "../domain/version-follower.ts";
 import { refreshableRefs } from "../domain/refresh-refs.ts";
 import {
   REDIRECT_FALLBACK_REASON,
@@ -33,7 +34,7 @@ class ChatState implements ChatHook {
   readonly pages: ChatPages;
   readonly #id: () => string;
   readonly #related: ReturnType<typeof getRelated>;
-  #seen: ChatVersions | undefined;
+  readonly #follower = createVersionFollower();
   #refusals = $state<Readonly<Record<string, string>>>({});
 
   constructor(id: () => string, live: boolean) {
@@ -49,14 +50,17 @@ class ChatState implements ChatHook {
     $effect(() => {
       const versions = live.current;
       if (versions === undefined) return;
-      const previous = this.#seen;
-      this.#seen = versions;
       // The first value only says where the counters stand: the reads that ran with it are current.
       // A mutation's own response carries the refreshed page and the reconnected versions.
-      if (previous !== undefined && !chatMutations.covered(this.#id())) {
-        this.#refreshChanged(previous, versions);
-      }
+      this.#apply(this.#follower.observe(versions, chatMutations.covered(this.#id())));
     });
+    $effect(() =>
+      chatMutations.onRelease(id(), (carried) => {
+        if (carried !== undefined) this.#follower.rebase(carried);
+        // What happened besides the mutation (a reply, a routing, a request) is read now.
+        this.#apply(this.#follower.flush());
+      }),
+    );
   }
 
   get related(): RelatedView | undefined {
@@ -64,6 +68,10 @@ class ChatState implements ChatHook {
   }
 
   refusal = (messageId: string): string | undefined => this.#refusals[messageId];
+
+  #apply(change: VersionChange | undefined): void {
+    if (change !== undefined) this.#refreshChanged(change.before, change.now);
+  }
 
   /** A new message or routing refreshes the pages; an item event refreshes the related read and the chips. */
   #refreshChanged(before: ChatVersions, now: ChatVersions): void {
@@ -85,11 +93,14 @@ class ChatState implements ChatHook {
       .pagesHolding(messageId)
       .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
     try {
-      await chatMutations.run(projectId, () =>
-        redirectMessage({ projectId, messageId, target: choice }).updates(
-          ...overrides,
-          watchChat(projectId),
-        ),
+      await chatMutations.run(
+        projectId,
+        () =>
+          redirectMessage({ projectId, messageId, target: choice }).updates(
+            ...overrides,
+            watchChat(projectId),
+          ),
+        () => watchChat(projectId).current,
       );
     } catch (cause) {
       this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
