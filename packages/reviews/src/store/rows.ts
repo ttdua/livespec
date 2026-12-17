@@ -17,6 +17,9 @@ const Str = v.string();
 const Int = v.pipe(v.number(), v.integer());
 const OPTIONS = ["fix-here", "new-change", "shaping", "skip"] as const;
 
+const SEVERITIES = ["critical", "major", "minor", "nit"] as const;
+const CATEGORIES = ["defect", "decision", "out-of-scope", "lowered-standards"] as const;
+
 const LocationSchema = v.variant("kind", [
   v.object({ kind: v.literal("file"), path: Str, line: v.exactOptional(Int) }),
   v.object({ kind: v.literal("reference"), ref: Str, version: v.exactOptional(Int) }),
@@ -87,6 +90,8 @@ export function rowToRound(row: ReviewRoundTable): Round {
   if (row.state !== "open" && row.state !== "completed") {
     throw new Error(`corrupt ${owner}: invalid state`);
   }
+  if (!Number.isInteger(row.iteration)) throw new Error(`corrupt ${owner}: invalid iteration`);
+  if (!Number.isInteger(row.number)) throw new Error(`corrupt ${owner}: invalid number`);
   return {
     id: storedId("review", owner, row.id),
     projectId: storedId("project", owner, row.project_id),
@@ -179,15 +184,16 @@ export function rowToFinding(row: ReviewFindingTable): Finding {
   if (row.choice !== null && choice === undefined) {
     throw new Error(`corrupt ${owner}: invalid choice`);
   }
+  const severity = SEVERITIES.find((x) => x === row.severity);
+  if (severity === undefined) throw new Error(`corrupt ${owner}: invalid severity`);
+  const category = CATEGORIES.find((x) => x === row.category);
+  if (category === undefined) throw new Error(`corrupt ${owner}: invalid category`);
   return {
     id: storedId("finding", owner, row.id),
     roundId: storedId("review", owner, row.round_id),
     changeId: storedId("change", owner, row.change_id),
-    severity: v.parse(v.picklist(["critical", "major", "minor", "nit"]), row.severity),
-    category: v.parse(
-      v.picklist(["defect", "decision", "out-of-scope", "lowered-standards"]),
-      row.category,
-    ),
+    severity,
+    category,
     title: row.title,
     location,
     evidence: row.evidence,

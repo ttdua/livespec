@@ -77,10 +77,13 @@ export function sqliteReviewRepository(db: Kysely<ReviewsTables>): ReviewReposit
           .where("target_id", "=", changeId)
           .where("disposition_kind", "in", ["moved-to-change", "new-change"]),
       ),
-    withPendingDecision: () =>
-      findingsWhere((q) =>
+    async withPendingDecision() {
+      // The LIKE only narrows the scan; the state is rechecked on the parsed decisions.
+      const rows = await findingsWhere((q) =>
         q.where("decisions", "like", '%"state":"pending"%').where("disposition", "is", null),
-      ),
+      );
+      return rows.filter((f) => f.decisions.some((d) => d.state === "pending"));
+    },
     async findingByDecisionRequest(requestId) {
       const rows = await findingsWhere((q) =>
         q.where("decisions", "like", `%"requestId":"${requestId}"%`),
