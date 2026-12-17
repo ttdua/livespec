@@ -195,6 +195,7 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "referenceSources",
       "shapingSignals",
       "skillFolderRoots",
       "specInit",
