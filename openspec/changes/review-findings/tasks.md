@@ -27,9 +27,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 4.1 Scaffold `packages/reviews` from `packages/units` (package.json with root, `fakes`, `testing` entries; allowed deps only); add `tests/repo/reviews-entries.test.ts` and `tests/repo/reviews-guard.test.ts`
-- [ ] 4.2 Domain types: round, subject key, finding (severity, category, location, evidence, fix), routing proposal, verdict history, rebuttals, decision link, dispositions
-- [ ] 4.3 Store: `reviews` migrations (rounds, findings with item version, budget, version), schema, SQLite repository, in-memory repository, shared repository contract suite run against both
+- [x] 4.1 Scaffold `packages/reviews` from `packages/units` (package.json with root, `fakes`, `testing` entries; allowed deps only); add `tests/repo/reviews-entries.test.ts` and `tests/repo/reviews-guard.test.ts`
+- [x] 4.2 Domain types: round, subject key, finding (severity, category, location, evidence, fix), routing proposal, verdict history, rebuttals, decision link, dispositions
+- [x] 4.3 Store: `reviews` migrations (rounds, findings with item version, budget, version), schema, SQLite repository, in-memory repository, shared repository contract suite run against both
 
 ## 5. Reviews pure rules
 
