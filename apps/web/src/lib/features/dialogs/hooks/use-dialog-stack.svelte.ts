@@ -1,5 +1,8 @@
 import { createContext } from "svelte";
 import { getShortcuts } from "#lib/shared/hooks/use-shortcuts.svelte.ts";
+import type { DialogStackHook } from "../stack-hook.ts";
+
+export type { DialogStackHook };
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import {
@@ -11,18 +14,7 @@ import {
   stackFromUrl,
   stackToUrl,
   type DialogRef,
-  type DialogStack,
 } from "../domain.ts";
-
-export interface DialogStackHook {
-  readonly stack: DialogStack;
-  open(ref: DialogRef): void;
-  /** Opens `ref`, or returns to it (closing the dialogs above) when already in the stack. */
-  openOrReturn(ref: DialogRef): void;
-  closeTop(): void;
-  /** Closes everything above `index`; `-1` closes all. */
-  closeAbove(index: number): void;
-}
 
 export const [getDialogStack, setDialogStack] = createContext<DialogStackHook>();
 

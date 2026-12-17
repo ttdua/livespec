@@ -1,4 +1,4 @@
-import type { DialogStackHook } from "./hooks/use-dialog-stack.svelte.ts";
+import type { DialogStackHook } from "./stack-hook.ts";
 
 /** A button in every dialog header, registered once at startup. */
 export type DialogAction = {
