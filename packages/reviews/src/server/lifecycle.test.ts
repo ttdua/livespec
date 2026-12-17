@@ -262,4 +262,36 @@ describe("a failed answer", () => {
       reason: expect.stringContaining("accepted risk"),
     });
   });
+
+  test("A failing finding lookup is retried, warned and resumed", async () => {
+    const { f1, requestId } = await decided();
+    h.decisions.setAnswer(requestId, { option: "skip", notes: "accepted risk" });
+    let failures = 4;
+    const real = h.deps.repos;
+    detach();
+    detach = attachReviewsLifecycle({
+      ...h.deps,
+      repos: (executor) => {
+        const repo = real(executor);
+        return {
+          ...repo,
+          findingByDecisionRequest: async (id) => {
+            if (failures > 0) {
+              failures -= 1;
+              throw new Error("store unavailable");
+            }
+            return repo.findingByDecisionRequest(id);
+          },
+        };
+      },
+    });
+    await h.publishRequest("request.answered", requestId).catch(() => {});
+    expect((await stored(f1)).disposition).toBeUndefined();
+    expect(
+      h.logger.logs.some((l) => l.level === "warn" && JSON.stringify(l.fields).includes(requestId)),
+    ).toBe(true);
+    expect((await h.effects()).map((e) => e.kind)).toEqual(["reviews.resume"]);
+    await h.dispatcher.runDue();
+    expect((await stored(f1)).disposition).toMatchObject({ kind: "rejected" });
+  });
 });
