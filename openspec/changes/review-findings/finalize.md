@@ -16,7 +16,7 @@
 - **Branch**: `change/review-finding`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A`. No PR existed at closeout; the push creates the remote tracking branch.
+- **PR URL**: `https://github.com/ttdua/livespec/pull/237`. It was opened in step 11, after the push; no PR existed before.
 
 Deviation: the feature branch had no upstream, so step 3's `git pull` was skipped. The fast-forward merge of `review-findings` succeeded.
 
@@ -33,7 +33,7 @@ Deviation: AGENTS.md requires Worktrunk, so the worktree was removed with `wt re
 
 ## PR comment
 
-- **PR comment status**: set after step 11 (see the follow-up commit)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/237#issuecomment-7803616357)
 
 ---
 
