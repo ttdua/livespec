@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `reviews.changed` (`changeId`, `version`) to the domain event catalog in `packages/contracts/src/events/catalog.ts` and `EVENT_TYPE_KEYS`; update `catalog.test.ts` (48 types, payload scenario, sample)
-- [ ] 1.2 Add `review` and `finding` to `ID_KINDS` with `ReviewId` and `FindingId`; extend the ids tests
-- [ ] 1.3 Handle the new type in every exhaustive switch the typecheck reports
+- [x] 1.1 Add `reviews.changed` (`changeId`, `version`) to the domain event catalog in `packages/contracts/src/events/catalog.ts` and `EVENT_TYPE_KEYS`; update `catalog.test.ts` (48 types, payload scenario, sample)
+- [x] 1.2 Add `review` and `finding` to `ID_KINDS` with `ReviewId` and `FindingId`; extend the ids tests
+- [x] 1.3 Handle the new type in every exhaustive switch the typecheck reports
 
 ## 2. Requests: notes-required options, finding decisions, withdraw
 
