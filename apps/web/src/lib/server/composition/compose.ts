@@ -85,7 +85,7 @@ import {
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
-import type { ReferenceSearch } from "@livespec/references/server";
+import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
@@ -174,6 +174,8 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
+    /** Extra reference index sources (dev fixtures); absent → none. */
+    referenceSources?: readonly ItemSource<AppDatabase>[];
     /** Runs the desktop notifier commands; absent → `runCommand`. */
     runCommand?: CommandRunner;
     ui?: UiAdapters;
@@ -274,6 +276,7 @@ export async function composeApp(
       ...(deps.wrapProjects === undefined ? {} : { wrapProjects: deps.wrapProjects }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
+      ...(deps.referenceSources === undefined ? {} : { referenceSources: deps.referenceSources }),
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),

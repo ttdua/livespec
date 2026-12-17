@@ -17,6 +17,7 @@
   <Collapsible.Trigger class="w-full text-left text-sm font-medium">{text}</Collapsible.Trigger>
 {/snippet}
 
+{#if chat.ready}
 <div class="flex flex-col gap-2 p-4">
   <Collapsible.Root open>
     {@render heading("Waiting for you")}
@@ -66,3 +67,4 @@
     </Collapsible.Content>
   </Collapsible.Root>
 </div>
+{/if}

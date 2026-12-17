@@ -23,7 +23,7 @@
   const scroll = useChatScroll(
     () => projectId,
     () => pages.entries[0]?.message.id,
-    () => pages.ready && list !== undefined,
+    () => chat.ready && list !== undefined,
   );
   const replyLabel = $derived.by(() => {
     const thread = composer.reply?.thread;
@@ -60,7 +60,7 @@
   <div bind:this={list} class="min-h-0 flex-1 overflow-y-auto px-4" data-chat-list>
     {#if pages.error !== undefined}
       <p role="alert" class="py-4 text-sm text-destructive">{pages.error}</p>
-    {:else if !pages.ready}
+    {:else if !chat.ready}
       <p class="py-4 text-sm text-muted-foreground">Loading…</p>
     {:else}
       <div bind:this={top} class="h-px"></div>

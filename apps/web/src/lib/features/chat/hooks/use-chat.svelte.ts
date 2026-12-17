@@ -17,6 +17,11 @@ export interface ChatHook {
   readonly pages: ChatPages;
   /** The related read; `undefined` while it loads. */
   readonly related: RelatedView | undefined;
+  /**
+   * The first page and the related read have both arrived (or the related read failed). Chips
+   * render only then, so those of the messages and of the related panel share one batch.
+   */
+  readonly ready: boolean;
   /** Why the last redirect of a message was refused. */
   refusal(messageId: string): string | undefined;
   redirect(messageId: string, choice: RedirectChoice): Promise<void>;
@@ -60,6 +65,12 @@ class ChatState implements ChatHook {
         // What happened besides the mutation (a reply, a routing, a request) is read now.
         this.#apply(this.#follower.flush());
       }),
+    );
+  }
+
+  get ready(): boolean {
+    return (
+      this.pages.ready && (this.#related.current !== undefined || this.#related.error !== undefined)
     );
   }
 
