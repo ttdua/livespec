@@ -141,6 +141,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "shaping.step-recorded":
     case "specs.exported":
     case "units.changed":
+    case "reviews.changed":
     case "verify.finished":
     case "verify.output":
     case "verify.started":

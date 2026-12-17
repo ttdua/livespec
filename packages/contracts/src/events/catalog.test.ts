@@ -84,6 +84,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "session.activity": { sessionId: idOf("session", "session-1"), version: 3 },
   "units.changed": { changeId, version: 3 },
   "chat.message-posted": { messageId: "msg-1", author: "user" },
+  "reviews.changed": { changeId, version: 1 },
   "project.clone-progress": {
     repo: { host: "h", owner: "o", name: "n" },
     phase: "receiving",
@@ -156,6 +157,7 @@ function describeType(e: DomainEvent): string {
     case "session.activity":
     case "units.changed":
     case "chat.message-posted":
+    case "reviews.changed":
       return e.type;
     default:
       return assertNever(e);
@@ -163,7 +165,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 47 types in catalog order without duplicates", () => {
+  test("lists the 48 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "project.removed",
@@ -212,8 +214,9 @@ describe("event catalog", () => {
       "session.activity",
       "units.changed",
       "chat.message-posted",
+      "reviews.changed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(47);
+    expect(new Set(EVENT_TYPES).size).toBe(48);
   });
 
   test("Shaping lifecycle events", () => {
@@ -435,8 +438,17 @@ describe("event catalog", () => {
     expect(e.type).toBe("units.changed");
     const payload: EventPayloads["units.changed"] = { changeId, version: 3 };
     expect(payload).toEqual({ changeId, version: 3 });
-    expect(EVENT_TYPES.at(-2)).toBe("units.changed");
-    expect(EVENT_TYPES.at(-1)).toBe("chat.message-posted");
+    expect(EVENT_TYPES.at(-3)).toBe("units.changed");
+    expect(EVENT_TYPES.at(-2)).toBe("chat.message-posted");
+    expect(EVENT_TYPES.at(-1)).toBe("reviews.changed");
+  });
+
+  test("reviews.changed carries changeId and version", () => {
+    const e: DomainEvent = build("reviews.changed");
+    expect(e.type).toBe("reviews.changed");
+    const payload: EventPayloads["reviews.changed"] = { changeId, version: 1 };
+    expect(payload).toEqual({ changeId, version: 1 });
+    expect(EVENT_TYPES).toContain("reviews.changed");
   });
 
   test("session activity and requeued input payloads carry their fields", () => {
