@@ -86,10 +86,7 @@ export function scoutAgentPortsOf(r: Resolver): ScoutAgentPorts {
   return {
     surveys: {
       stateOf: async (taskId) => (await service().byTask(taskId))?.state.kind,
-      record: async (taskId, items) => {
-        const done = await service().recordFindings(taskId, items);
-        return done;
-      },
+      record: (taskId, items) => service().recordFindings(taskId, items),
       submit: async (taskId, result) => {
         const done = await service().submit(taskId, result);
         if (!done.ok) return done;

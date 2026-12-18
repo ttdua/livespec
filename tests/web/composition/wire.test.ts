@@ -102,6 +102,7 @@ import {
   RequestsToken,
   SessionPoolToken,
   ScoutsToken,
+  ShapingSessionsToken,
   StoreToken,
   TracePropagatorToken,
   TracerToken,
@@ -133,8 +134,11 @@ import { sqliteInputsRepositories } from "@livespec/inputs";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   createWorld,
+  MODEL_ID,
+  changeWorktreeOf,
   ScriptedAcpSessions,
   seedProject,
+  shapingSessionsOf,
   until,
   wireSessions,
 } from "../support/sessions.ts";
@@ -2170,7 +2174,9 @@ describe("Scout results in the app", () => {
   const setup = async (extra: Partial<AppAdapters> = {}, port = new ScriptedAcpSessions()) => {
     const world = await createWorld();
     const app = wireSessions(world, { agentSessions: port, extra });
-    const { projectId } = await seedProject(world, app);
+    const { projectId, agentId } = await seedProject(world, app, {
+      command: "claude-agent-acp",
+    });
     const opened = await app.resolve(ShapingsToken).open(
       {
         projectId,
@@ -2184,7 +2190,7 @@ describe("Scout results in the app", () => {
     const parent = await app.resolve(SessionPoolToken).open({
       role: "shaping",
       subject: { kind: "shaping", id: shapingId },
-      cwd: "/w",
+      cwd: changeWorktreeOf(world),
       work: { kind: "shaping" },
       generation: 1,
       taskId: `shaping:${shapingId}`,
@@ -2202,7 +2208,17 @@ describe("Scout results in the app", () => {
       await app.dispose();
       await world.dispose();
     };
-    return { app, world, port, projectId, shapingId, parent: parent.value, parentBinding, done };
+    return {
+      app,
+      world,
+      port,
+      projectId,
+      agentId,
+      shapingId,
+      parent: parent.value,
+      parentBinding,
+      done,
+    };
   };
   type T = Awaited<ReturnType<typeof setup>>;
 
@@ -2250,6 +2266,16 @@ describe("Scout results in the app", () => {
     });
     expect(recorded).toMatchObject({ outcome: "ok", data: { recorded: [0], rejected: [] } });
     expect(await submit(t, binding)).toMatchObject({ outcome: "ok" });
+    expect(await submit(t, binding)).toMatchObject({
+      outcome: "refused",
+      message: expect.stringContaining("the survey is submitted"),
+    });
+    expect(
+      await app_call(t.app, binding, "record_scout_findings", { findings: [FINDING] }),
+    ).toMatchObject({ outcome: "refused" });
+    expect(
+      await app_call(t.app, t.parentBinding, "record_scout_findings", { findings: [FINDING] }),
+    ).toMatchObject({ outcome: "unavailable" });
     await t.app.resolve(EffectDispatcherToken).runDue();
     const signals = await signalsOf(t.app, t.parent);
     expect(signals).toHaveLength(1);
@@ -2278,20 +2304,17 @@ describe("Scout results in the app", () => {
 
   test("Scout fails and is reported", async () => {
     const t = await setup();
-    const { scoutId, record } = await dispatch(t);
+    // A scout is offered basic-tier models only; the parent session stays pending.
+    const edited = await t.app
+      .resolve(ModelPoolsToken)
+      .editModel({ agentId: t.agentId, modelId: MODEL_ID }, { tier: "basic" });
+    if (!edited.ok) throw new Error(edited.error.code);
     t.app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
-    await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(scoutId, "failed");
-    await t.app.resolve(EventBusToken).publish([
-      {
-        id: idOf("event", "scout-ended"),
-        occurredAt: new Date(0),
-        projectId: t.projectId,
-        type: "session.ended",
-        payload: { sessionId: scoutId, reason: "failed" },
-      },
-    ]);
-    const survey = t.app.resolve(ScoutsToken);
-    await until(async () => (await survey.byTask(record.taskId))?.state.kind === "abandoned");
+    const { scoutId, record } = await dispatch(t);
+    await until(() => t.port.requestOf(scoutId) !== undefined, "scout launched");
+    t.port.emit(scoutId, { kind: "exited", code: 1 });
+    const scouts = t.app.resolve(ScoutsToken);
+    await until(async () => (await scouts.byTask(record.taskId))?.state.kind === "abandoned");
     await t.app.resolve(EffectDispatcherToken).runDue();
     const signals = await signalsOf(t.app, t.parent);
     expect(signals).toHaveLength(1);
@@ -2331,19 +2354,19 @@ describe("Scout results in the app", () => {
     await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(t.parent, "failed");
     expect(await submit(t, binding)).toMatchObject({ outcome: "ok" });
     await t.app.resolve(EffectDispatcherToken).runDue();
-    // The parent is the latest of its role: the Input waits on it for its replacement to read.
+    // The failed parent is the latest of its role: the Input waits on it.
     expect(await signalsOf(t.app, t.parent)).toHaveLength(1);
-    const replacement = await t.app.resolve(SessionPoolToken).open({
-      role: "shaping",
-      subject: { kind: "shaping", id: t.shapingId },
-      cwd: "/w",
-      work: { kind: "shaping" },
-      generation: 2,
-      taskId: `shaping:${t.shapingId}`,
-      projectId: t.projectId,
-    });
-    if (!replacement.ok) throw new Error(replacement.error.code);
-    expect(await signalsOf(t.app, t.parent)).toHaveLength(1);
+    await t.app.resolve(ShapingSessionsToken).ensure(t.shapingId);
+    const rows = (await shapingSessionsOf(t.app, t.shapingId)).filter((s) => s.role === "shaping");
+    const replacement = rows.at(-1);
+    if (replacement === undefined || replacement.id === t.parent) throw new Error("no replacement");
+    expect(rows.length).toBeGreaterThan(1);
+    const held = await signalsOf(t.app, replacement.id);
+    expect(held.filter((i) => i.text.includes("SUMMARY-1"))).toHaveLength(1);
+    const unread = await t.app
+      .resolve(InputQueueToken)
+      .list({ sessionId: t.parent }, { states: ["queued", "delivered"] });
+    expect(unread.filter((i) => i.class === "signal")).toHaveLength(0);
     await t.done();
   });
 });
