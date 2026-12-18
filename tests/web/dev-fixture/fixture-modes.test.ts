@@ -111,7 +111,6 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
   const adapters = devFixtureAdapters(env);
   const { dialogItemSources, attention } = adapters;
   const { forge, forgeFactories, git, environment, modelRegistry, wrapProjects } = adapters;
-  const { orchestratorModelGuard } = adapters;
   app = await composeApp(config(), {
     input: { argv: [], env: {}, platform: process.platform, home: "/home/u" },
     home: "/home/u",
@@ -127,7 +126,6 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     ...(git === undefined ? {} : { git }),
     ...(environment === undefined ? {} : { environment }),
     ...(modelRegistry === undefined ? {} : { modelRegistry }),
-    ...(orchestratorModelGuard === undefined ? {} : { orchestratorModelGuard }),
     ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
   return app;
@@ -199,7 +197,6 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
-      "orchestratorModelGuard",
       "referenceSources",
       "reviewsExitCheck",
       "shapingSignals",
