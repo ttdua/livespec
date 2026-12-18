@@ -104,7 +104,7 @@ export function checkResult(raw: unknown): Result<ScoutResult, Issues> {
   const given = raw["openPoints"];
   let openPoints: string[] = [];
   if (!Array.isArray(given) || given.length > MAX_LIST) {
-    out.push({ path: "openPoints", message: `must hold at most ${MAX_LIST} items` });
+    out.push({ path: "openPoints", message: `must be an array of at most ${MAX_LIST} items` });
   } else {
     openPoints = given.map((p, i) => text(out, `openPoints.${i}`, p, MAX_OPEN_POINT));
   }

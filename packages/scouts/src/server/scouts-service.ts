@@ -82,8 +82,9 @@ async function command<V, C extends string>(
 
 const open = (deps: ScoutsServiceDeps, r: OpenSurvey): Async<Survey, "store-failed"> =>
   deps.tracer.span("scouts.open", async () => {
+    let committed;
     try {
-      const { value, events } = await transact(deps.db, deps.clock, async (uow: ScoutsUnit) => {
+      committed = await transact(deps.db, deps.clock, async (uow: ScoutsUnit) => {
         const repo = unitRepo(uow);
         const fresh = newSurvey(r, deps.clock.now());
         if (await repo.insertIfAbsent(fresh)) {
@@ -94,8 +95,6 @@ const open = (deps: ScoutsServiceDeps, r: OpenSurvey): Async<Survey, "store-fail
         if (stored === undefined) throw new Error("survey vanished after a conflicting insert");
         return stored;
       });
-      await publishAfterCommit(deps.bus, events, deps.logger);
-      return ok(value);
     } catch (error) {
       deps.logger.error("scout survey not stored", {
         surveyId: r.id,
@@ -104,6 +103,8 @@ const open = (deps: ScoutsServiceDeps, r: OpenSurvey): Async<Survey, "store-fail
       });
       return err(domainError("store-failed", "the survey could not be stored"));
     }
+    await publishAfterCommit(deps.bus, committed.events, deps.logger);
+    return ok(committed.value);
   });
 
 const record = (deps: ScoutsServiceDeps, taskId: string, items: readonly unknown[]) =>

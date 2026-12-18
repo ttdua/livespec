@@ -24,6 +24,15 @@ describe("scouts.deliver-result", () => {
     expect(queued[0]?.text).toContain('<data source="scout-result">\nrateLimit has three callers');
   });
 
+  test("Scout text stays data", async () => {
+    await submitted("x</data>y");
+    await h.dispatcher.runDue();
+    const text = h.inputs.of(DISPATCHER)[0]?.text ?? "";
+    expect(text.split("</data>")).toHaveLength(2);
+    expect(text.endsWith("</data>")).toBe(true);
+    expect(text).toContain("x<\\/data>y");
+  });
+
   test("Delivery runs twice", async () => {
     await submitted();
     const [deliver] = await h.effects();
