@@ -2,19 +2,19 @@
 
 Blocked by: none
 
-- [ ] 1.1 Domain values in `packages/model-pools/src/domain/orchestrator-providers.ts`: `ProviderId`, `ProviderWire`, `ProviderAuthMode`, `KeyHeader`, `ProviderModel`, `OrchestratorProvider` (builtin | custom union), `KeyState`, `splitOrchestratorModelId`
-- [ ] 1.2 Pure `validateProvider(input, builtinIds)` returning `invalid-provider` with issues per field path (id pattern, builtin/custom id rule, name, base URL, secret header names, empty headers, `x-api-key` outside the Anthropic wire, model ids and limits), with tests for every rule of "Provider validation"
-- [ ] 1.3 Pure decisions with tests: `decideAddOrchestratorModel` (`unknown-provider`, `unknown-model`, `model-exists`), `decideRemoveProvider` and `decideEditProvider` (`provider-in-use` with models); export from the package root
-- [ ] 1.4 Migration `202612190000_pools_orchestrator_providers` (table `pool_orchestrator_providers (id, data)`) and migration test
-- [ ] 1.5 Repository methods `listProviders`, `findProvider`, `insertProvider` (`provider-exists`), `saveProvider`, `removeProvider` in the in-memory and SQLite repositories, with parsing of stored JSON, covered by the shared repository contract suite
+- [x] 1.1 Domain values in `packages/model-pools/src/domain/orchestrator-providers.ts`: `ProviderId`, `ProviderWire`, `ProviderAuthMode`, `KeyHeader`, `ProviderModel`, `OrchestratorProvider` (builtin | custom union), `KeyState`, `splitOrchestratorModelId`
+- [x] 1.2 Pure `validateProvider(input, builtinIds)` returning `invalid-provider` with issues per field path (id pattern, builtin/custom id rule, name, base URL, secret header names, empty headers, `x-api-key` outside the Anthropic wire, model ids and limits), with tests for every rule of "Provider validation"
+- [x] 1.3 Pure decisions with tests: `decideAddOrchestratorModel` (`unknown-provider`, `unknown-model`, `model-exists`), `decideRemoveProvider` and `decideEditProvider` (`provider-in-use` with models); export from the package root
+- [x] 1.4 Migration `202612190000_pools_orchestrator_providers` (table `pool_orchestrator_providers (id, data)`) and migration test
+- [x] 1.5 Repository methods `listProviders`, `findProvider`, `insertProvider` (`provider-exists`), `saveProvider`, `removeProvider` in the in-memory and SQLite repositories, with parsing of stored JSON, covered by the shared repository contract suite
 
 ## 2. Credential file store
 
 Blocked by: none
 
-- [ ] 2.1 Export `AtomicFs` and `nodeAtomicFs` from `@livespec/config` and add `@livespec/config` to `@livespec/model-pools` dependencies
-- [ ] 2.2 `fileCredentialStore(path, fs?)` in `packages/model-pools/src/adapters/credential-file.ts` implementing pi-ai `CredentialStore` (`read`, `list`, `modify`, `delete`), file format version 1, atomic write with mode `0600`, serialised writes, malformed file rejects and is not overwritten; tests on a temp dir (mode, round trip, delete, malformed file)
-- [ ] 2.3 `inMemoryCredentialStore()` fake in `packages/model-pools/src/fakes/`, tested against the same behaviour as 2.2 (read, list, modify, delete)
+- [x] 2.1 Export `AtomicFs` and `nodeAtomicFs` from `@livespec/config` and add `@livespec/config` to `@livespec/model-pools` dependencies
+- [x] 2.2 `fileCredentialStore(path, fs?)` in `packages/model-pools/src/adapters/credential-file.ts` implementing pi-ai `CredentialStore` (`read`, `list`, `modify`, `delete`), file format version 1, atomic write with mode `0600`, serialised writes, malformed file rejects and is not overwritten; tests on a temp dir (mode, round trip, delete, malformed file)
+- [x] 2.3 `inMemoryCredentialStore()` fake in `packages/model-pools/src/fakes/`, tested against the same behaviour as 2.2 (read, list, modify, delete)
 
 ## 3. Provider model catalog (discovery adapter)
 
@@ -44,8 +44,8 @@ Blocked by: 4
 
 Blocked by: none
 
-- [ ] 6.1 `OrchestratorModelGuard` port in `packages/projects/src/server/guard.ts`, `ProjectServiceDeps.modelGuard`, error code `model-not-in-pool` in `ProjectErrorCode`, accepting guard fake in `@livespec/projects/fakes`
-- [ ] 6.2 Guard calls in `addProject` and `changeSettings` outside the unit, after settings validation and after the pack guard, skipped for a stale version or an unchanged model; tests for every scenario of "Orchestrator model guard"
+- [x] 6.1 `OrchestratorModelGuard` port in `packages/projects/src/server/guard.ts`, `ProjectServiceDeps.modelGuard`, error code `model-not-in-pool` in `ProjectErrorCode`, accepting guard fake in `@livespec/projects/fakes`
+- [x] 6.2 Guard calls in `addProject` and `changeSettings` outside the unit, after settings validation and after the pack guard, skipped for a stale version or an unchanged model; tests for every scenario of "Orchestrator model guard"
 
 ## 7. Composition root wiring
 
