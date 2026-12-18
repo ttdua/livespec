@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type AgentId } from "@livespec/contracts";
+import type { OrchestratorProvider } from "../domain/orchestrator-providers.ts";
 import {
   PI_AI_AGENT_ID,
   type OrchestratorModel,
@@ -45,6 +46,31 @@ export function orchestratorOf(modelId: string, notes = "default"): Orchestrator
   return { ref: { agentId: PI_AI_AGENT_ID, modelId }, notes };
 }
 
+export const CUSTOM_PROVIDER: OrchestratorProvider = {
+  kind: "custom",
+  id: "commandcode",
+  name: "Command Code",
+  wire: "openai-completions",
+  baseUrl: "https://api.commandcode.ai/provider/v1",
+  headers: { "X-Org": "acme" },
+  auth: "api-key",
+  keyHeader: "authorization",
+  models: [
+    {
+      id: "gpt-6-sol",
+      name: "GPT 6 Sol",
+      contextWindow: 1050000,
+      maxTokens: 128000,
+      reasoning: true,
+    },
+  ],
+};
+export const BUILTIN_PROVIDER: OrchestratorProvider = {
+  kind: "builtin",
+  id: "anthropic",
+  name: "Anthropic",
+};
+
 export function poolsRepositoryContract(setup: Setup): void {
   describe("pools repository contract", () => {
     let repo: PoolsRepository;
@@ -70,6 +96,35 @@ export function poolsRepositoryContract(setup: Setup): void {
       const again = await repo.insertOrchestrator(orchestratorOf("anthropic/claude-opus-5"));
       expect(again.ok).toBe(false);
       if (!again.ok) expect(again.error.code).toBe("model-exists");
+    });
+
+    test("providers insert, find, list, save and remove", async () => {
+      expect(await repo.insertProvider(CUSTOM_PROVIDER)).toEqual({ ok: true, value: undefined });
+      expect((await repo.insertProvider(BUILTIN_PROVIDER)).ok).toBe(true);
+      expect(await repo.findProvider("commandcode")).toEqual(CUSTOM_PROVIDER);
+      expect(await repo.findProvider("nothing")).toBeUndefined();
+      expect(await repo.listProviders()).toEqual([BUILTIN_PROVIDER, CUSTOM_PROVIDER]);
+
+      const renamed = { ...CUSTOM_PROVIDER, name: "Gateway" };
+      await repo.saveProvider(renamed);
+      expect(await repo.findProvider("commandcode")).toEqual(renamed);
+
+      expect(await repo.removeProvider("commandcode")).toBe(true);
+      expect(await repo.removeProvider("commandcode")).toBe(false);
+      expect(await repo.listProviders()).toEqual([BUILTIN_PROVIDER]);
+    });
+
+    test("a duplicate provider is refused with provider-exists", async () => {
+      await repo.insertProvider(CUSTOM_PROVIDER);
+      const again = await repo.insertProvider({ ...CUSTOM_PROVIDER, name: "Other" });
+      expect(again.ok).toBe(false);
+      if (!again.ok) expect(again.error.code).toBe("provider-exists");
+      expect(await repo.findProvider("commandcode")).toEqual(CUSTOM_PROVIDER);
+    });
+
+    test("saving an unknown provider does not create it", async () => {
+      await repo.saveProvider(CUSTOM_PROVIDER);
+      expect(await repo.listProviders()).toEqual([]);
     });
 
     test("agents insert, find and save, keeping lastCheck dates", async () => {
