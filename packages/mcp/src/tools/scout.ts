@@ -3,15 +3,9 @@ import * as v from "valibot";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
 import type { ScoutAgentPorts, ScoutSurveys } from "../scout-ports.ts";
 import { failed } from "./port-errors.ts";
+import { evidence, int, line, list, text } from "./schema.ts";
 
 const ROLES = ["scout"] as const;
-
-const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
-const line = (min: number, max: number) =>
-  v.pipe(v.string(), v.minLength(min), v.maxLength(max), v.regex(/^[^\r\n]*$/, "must be one line"));
-const list = <T extends v.GenericSchema>(item: T, min: number, max: number) =>
-  v.pipe(v.array(item), v.minLength(min), v.maxLength(max));
-const int = (min: number) => v.pipe(v.number(), v.integer(), v.minValue(min));
 
 const REFUSALS = {
   none: "this session has no survey",
@@ -29,12 +23,6 @@ function stateCheck(surveys: ScoutSurveys) {
     return ok(undefined);
   };
 }
-
-const evidence = v.variant("kind", [
-  v.strictObject({ kind: v.literal("file"), path: text(500), line: int(1) }),
-  v.strictObject({ kind: v.literal("command"), command: text(2000), output: text(20000) }),
-  v.strictObject({ kind: v.literal("link"), url: text(2000) }),
-]);
 
 const recordArgs = v.strictObject({
   findings: list(

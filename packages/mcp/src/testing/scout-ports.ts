@@ -84,6 +84,7 @@ export function createInMemoryScoutAgentPorts(): InMemoryScoutAgentPorts {
           return err(domainError("invalid-result", "the result is invalid", { issues: rules }));
         }
         calls.submits.push({ taskId, ...result });
+        states.set(taskId, "submitted");
         return ok({ surveyId: idOf("session", taskId), findings: stored.get(taskId) ?? 0 });
       },
     },

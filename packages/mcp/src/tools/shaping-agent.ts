@@ -9,16 +9,10 @@ import type {
   ShapingStates,
 } from "../shaping-ports.ts";
 import { failed } from "./port-errors.ts";
+import { evidence, int, line, list, text } from "./schema.ts";
 import { checkShapingState } from "./shaping-state.ts";
 
 const ROLES = ["shaping"] as const;
-
-const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
-const line = (min: number, max: number) =>
-  v.pipe(v.string(), v.minLength(min), v.maxLength(max), v.regex(/^[^\r\n]*$/, "must be one line"));
-const list = <T extends v.GenericSchema>(item: T, min: number, max: number) =>
-  v.pipe(v.array(item), v.minLength(min), v.maxLength(max));
-const int = (min: number) => v.pipe(v.number(), v.integer(), v.minValue(min));
 
 /** The tool's state check, refusing with the first reason (design D2). */
 function stateCheck(states: ShapingStates, allowInReview: boolean) {
@@ -36,12 +30,6 @@ function shapingOf(ctx: ToolContext) {
 }
 
 // ---------- record_findings (design D5) ----------
-
-const evidence = v.variant("kind", [
-  v.strictObject({ kind: v.literal("file"), path: text(500), line: int(1) }),
-  v.strictObject({ kind: v.literal("command"), command: text(2000), output: text(20000) }),
-  v.strictObject({ kind: v.literal("link"), url: text(2000) }),
-]);
 
 const findingsArgs = v.strictObject({
   findings: list(
