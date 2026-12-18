@@ -36,9 +36,9 @@ Blocked by: 1, 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 `piProviderOf(provider)` in `packages/model-pools/src/adapters/pi-providers.ts`: built-in from `@earendil-works/pi-ai/providers/all`; custom with `createProvider`, the lazy wire API and an `apiKey` auth that never reads `ctx.env` (key placement per key header, placeholder for auth `none`)
-- [ ] 5.2 `createOrchestratorModelSource({ pools, credentials, authContext })` in `packages/model-pools/src/adapters/pi-model-source.ts`: one `MutableModels`, `check` answering `not-in-pool`, `unknown-provider`, `no-credential` or ready, syncing providers before ready
-- [ ] 5.3 Tests for every scenario of "Orchestrator model source", including a `Bun.serve` OpenAI-compatible endpoint receiving the completion with `Authorization: Bearer <key>` and `OPENAI_API_KEY` set in `process.env` giving `no-credential`
+- [x] 5.1 `piProviderOf(provider)` in `packages/model-pools/src/adapters/pi-providers.ts`: built-in from `@earendil-works/pi-ai/providers/all`; custom with `createProvider`, the lazy wire API and an `apiKey` auth that never reads `ctx.env` (key placement per key header, placeholder for auth `none`)
+- [x] 5.2 `createOrchestratorModelSource({ pools, credentials, authContext })` in `packages/model-pools/src/adapters/pi-model-source.ts`: one `MutableModels`, `check` answering `not-in-pool`, `unknown-provider`, `no-credential` or ready, syncing providers before ready
+- [x] 5.3 Tests for every scenario of "Orchestrator model source", including a `Bun.serve` OpenAI-compatible endpoint receiving the completion with `Authorization: Bearer <key>` and `OPENAI_API_KEY` set in `process.env` giving `no-credential`
 
 ## 6. Project orchestrator model guard
 
