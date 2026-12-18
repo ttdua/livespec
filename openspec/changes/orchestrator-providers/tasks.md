@@ -51,11 +51,11 @@ Blocked by: none
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `wire.ts`: model pools built with `fileCredentialStore(<data dir>/orchestrator-credentials.json)`, `httpProviderModelCatalog`, the usage adapter over the project service and the built-in provider ids; project service gets the model guard over the model pools service; both resolved lazily; `AppAdapters` gains `orchestratorCredentialsPath` and optional `providerCatalog` and `credentials` overrides; `compose.ts` passes the path from the data dir
-- [ ] 7.2 `wire-orchestrator.ts`: the runtime opens with `createOrchestratorModelSource` over the model pools service, the credentials and `isolatedAuthContext`, replacing `unavailableModelSource`
-- [ ] 7.3 `add-project.ts` maps `model-not-in-pool` to the `model` field; the project settings service and `domain-error.ts` map it for settings changes; tests in `tests/web/projects/` and `tests/web/settings/`
-- [ ] 7.4 `AppAdapters.orchestratorModelGuard` override; existing wiring tests that add projects with refs outside a pool pass the accepting guard, `compose` tests seed a provider and pool model; repo invariant tests (`tests/repo/model-pools-*`) updated for the new exports and dependency
-- [ ] 7.5 `tests/web/composition` tests: "Model pools service uses the app store and limits", "Orchestrator keys live in the data directory", "Project and pool guard each other", "Data directory from before the orchestrator providers migration", "App wiring before providers exist", "App wiring uses the orchestrator pool"
+- [x] 7.1 `wire.ts`: model pools built with `fileCredentialStore(<data dir>/orchestrator-credentials.json)`, `httpProviderModelCatalog`, the usage adapter over the project service and the built-in provider ids; project service gets the model guard over the model pools service; both resolved lazily; `AppAdapters` gains `orchestratorCredentialsPath` and optional `providerCatalog` and `credentials` overrides; `compose.ts` passes the path from the data dir
+- [x] 7.2 `wire-orchestrator.ts`: the runtime opens with `createOrchestratorModelSource` over the model pools service, the credentials and `isolatedAuthContext`, replacing `unavailableModelSource`
+- [x] 7.3 `add-project.ts` maps `model-not-in-pool` to the `model` field; the project settings service and `domain-error.ts` map it for settings changes; tests in `tests/web/projects/` and `tests/web/settings/`
+- [x] 7.4 `AppAdapters.orchestratorModelGuard` override; existing wiring tests that add projects with refs outside a pool pass the accepting guard, `compose` tests seed a provider and pool model; repo invariant tests (`tests/repo/model-pools-*`) updated for the new exports and dependency
+- [x] 7.5 `tests/web/composition` tests: "Model pools service uses the app store and limits", "Orchestrator keys live in the data directory", "Project and pool guard each other", "Data directory from before the orchestrator providers migration", "App wiring before providers exist", "App wiring uses the orchestrator pool"
 
 ## 8. Remote functions for providers
 
