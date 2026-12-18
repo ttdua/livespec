@@ -102,6 +102,7 @@ export type ScoutStart = {
   task: string;
 };
 
+/** Starting a scout also opens its survey; when that fails the scout is closed and no task is enqueued. */
 export type ScoutSessions = {
   start(r: ScoutStart): Async<{ sessionId: SessionId }, string>;
 };

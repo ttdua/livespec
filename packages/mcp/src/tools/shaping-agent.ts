@@ -1,47 +1,18 @@
-import { domainError, err, isRecord, ok, PRIORITIES } from "@livespec/contracts";
+import { domainError, err, ok, PRIORITIES } from "@livespec/contracts";
 import { parseReference, type Reference } from "@livespec/references";
 import * as v from "valibot";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
 import type {
   FindingInput,
-  PortError,
   PortIssue,
   ShapingAgentPorts,
   ShapingStates,
 } from "../shaping-ports.ts";
+import { failed } from "./port-errors.ts";
+import { evidence, int, line, list, text } from "./schema.ts";
 import { checkShapingState } from "./shaping-state.ts";
 
 const ROLES = ["shaping"] as const;
-
-const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
-const line = (min: number, max: number) =>
-  v.pipe(v.string(), v.minLength(min), v.maxLength(max), v.regex(/^[^\r\n]*$/, "must be one line"));
-const list = <T extends v.GenericSchema>(item: T, min: number, max: number) =>
-  v.pipe(v.array(item), v.minLength(min), v.maxLength(max));
-const int = (min: number) => v.pipe(v.number(), v.integer(), v.minValue(min));
-
-// ---------- failure messages (design D3) ----------
-
-const strings = (x: unknown): readonly string[] =>
-  Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : [];
-
-function issuePairs(x: unknown): readonly string[] {
-  if (!Array.isArray(x)) return [];
-  return x.flatMap((i: unknown) =>
-    isRecord(i) && typeof i.path === "string" && typeof i.message === "string"
-      ? [`${i.path}: ${i.message}`]
-      : [],
-  );
-}
-
-/** `message: path: message; …`, or the missing fields or unresolved references. */
-function issueMessage(error: PortError): string {
-  const d = error.details ?? {};
-  const parts = [...issuePairs(d["issues"]), ...strings(d["missing"]), ...strings(d["references"])];
-  return parts.length === 0 ? error.message : `${error.message}: ${parts.join("; ")}`;
-}
-
-const failed = (error: PortError) => err(domainError(error.code, issueMessage(error)));
 
 /** The tool's state check, refusing with the first reason (design D2). */
 function stateCheck(states: ShapingStates, allowInReview: boolean) {
@@ -59,12 +30,6 @@ function shapingOf(ctx: ToolContext) {
 }
 
 // ---------- record_findings (design D5) ----------
-
-const evidence = v.variant("kind", [
-  v.strictObject({ kind: v.literal("file"), path: text(500), line: int(1) }),
-  v.strictObject({ kind: v.literal("command"), command: text(2000), output: text(20000) }),
-  v.strictObject({ kind: v.literal("link"), url: text(2000) }),
-]);
 
 const findingsArgs = v.strictObject({
   findings: list(
